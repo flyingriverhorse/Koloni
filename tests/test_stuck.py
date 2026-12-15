@@ -55,6 +55,7 @@ def test_a_stalled_turn_says_who_stands_where_and_what_it_waits_on(
         lambda s: any(m["status"] == "streaming" and m["content"] for m in s["messages"]),
     )
     said = _stuck(snap)
+    assert agent(snap, "Coder")["copy"] == {"state": "no_branch"}  # (in the project itself)
     a.release()
     wait_run(client, cid, run_id)
     lines = said.splitlines()
