@@ -70,9 +70,9 @@ def test_old_check_kinds_are_read_the_removed_ones_ignored(db):
         session.flush()
         session.add(Conversation(id="c", project_id="p", title="c"))
         session.commit()
-        found = proof.checks_of(session, session.get_one(Conversation, "c"))
-    assert "ui" in found.on and "docs" not in found.on
-    assert not {"slides", "diagram", "data", "test"} & found.on
+        found = proof.checks_of(session)
+    assert "ui" in found and "docs" not in found
+    assert not {"slides", "diagram", "data", "test"} & found
 
 
 def test_old_check_kinds_saved_still_take_a_change(client):

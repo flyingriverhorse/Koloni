@@ -8,7 +8,7 @@ from fastapi import testclient
 CHAT = re.compile(r"^(?:https?://[^/]+)?/api/conversations/([0-9a-f]+)$")
 PROJECT = re.compile(r"^(?:https?://[^/]+)?/api/projects/([0-9a-f]+)$")
 # What no chat sets itself (Settings in one place, slices 2 and 3): the app's (`PATCH
-# /api/settings`) - an explicit list: a chat has a word of its own on `after_change` ("on" / "off").
+# /api/settings`) - an explicit list.
 APP_WIDE = {"spawn_approval", "when_away", "away_minutes", "lead_work", "lead_hands_code"} | {
     "spawn_max_depth",
     "spawn_max_agents",
@@ -31,7 +31,6 @@ APP_SETTINGS = {
 }
 # Slice 3's, which the tests of before set through a project's PATCH: sent where Settings sends them.
 FROM_PROJECT = {
-    "after_change",
     "fix_rounds",
     "git_commit",
     "check_kinds",
@@ -47,6 +46,10 @@ FROM_PROJECT = {
     "search_agy",
     "notify_desktop",
 }
+# After a change, gone in 0.2.0 (refused by name, 422): a project's PATCH of a test written before
+# drops it - every project's checks are as "check" was. shortcut: kept for the take-in scenarios'
+# set-up (K3b's files); drop this once no test sends it.
+GONE_FROM_PROJECT = {"after_change"}
 
 
 # The approvals and their kin the app's own page alone may send (security review 0.1.0, 9). And a
@@ -100,6 +103,7 @@ class TestClient(testclient.TestClient):
         project = PROJECT.match(str(url))
         if project and isinstance(json, dict):
             assert not APP_SETTINGS & set(json), f"the app's settings go to /api/settings: {json}"
+            json = {key: value for key, value in json.items() if key not in GONE_FROM_PROJECT}
             app = {key: json[key] for key in FROM_PROJECT & set(json)}
             if app:
                 done = super().patch("/api/settings", json=app, headers=kwargs.get("headers"))

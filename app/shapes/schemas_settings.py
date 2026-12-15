@@ -8,7 +8,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.shapes.schemas import (
     MAX_AWAY_MINUTES,
-    AfterChange,
     CheckKind,
     JudgeRisky,
     LeadWork,
@@ -56,15 +55,12 @@ class AppSettingsOut(Out):
     # Whether commands see secret files as denied or empty; whether a test key is planted.
     hide_secrets: bool
     canary: bool
-    # When the work is done (`app.checked.proof`): what run_checks checks of work that changed
-    # code; whether what is taken from a sub-agent is offered for a commit; Check by kind of work
-    # - {kind: on}, left out: on, but `proof.OFF_UNLESS_TICKED`. (Fix rounds, gone in 0.2.0, stays
-    # in the database, read by nothing.)
-    after_change: AfterChange
+    # When the work is done (`app.checked.proof`): whether what is taken from a sub-agent is
+    # offered for a commit; Check by kind of work (How agents work › More) - {kind: on}, left out:
+    # on, but `proof.OFF_UNLESS_TICKED`. (Fix rounds and After a change, gone in 0.2.0, stay in the
+    # database, read by nothing.)
     git_commit: bool
     check_kinds: dict[str, bool] = {}
-    # 0162: Nothing because the user had turned "Finish only when the tests pass" off: said.
-    after_change_from_off: bool
     # Limits and money: what this calendar month's messages may cost in every project and in chats
     # with no folder, in the prices' currency; the most tokens a turn's agents may report before
     # it is stopped; the most agents at work at once in all of KOLONİ; a turn's sub-agents - at
@@ -106,7 +102,11 @@ class AppSettingsPatch(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def null_only_where_none_is_a_value(cls, data):
-        """Refuse a null for any setting that has no none (422 naming them)."""
+        """Refuse a setting gone (`GONES`) and a null for any setting that has no none (422 naming
+        them)."""
+        for names, said in GONES:
+            if isinstance(data, dict) and (gone := sorted(names & data.keys())):
+                raise ValueError(f"{', '.join(gone)}: {said}")
         if isinstance(data, dict) and (
             sent := sorted(
                 name
@@ -131,7 +131,6 @@ class AppSettingsPatch(BaseModel):
     longest_command: int | None = Field(default=None, ge=0, le=LONGEST_MINUTES, strict=True)
     hide_secrets: bool | None = None
     canary: bool | None = None
-    after_change: AfterChange | None = None
     git_commit: bool | None = None
     # The kinds switched, merged into what is saved (a kind left out keeps its switch).
     check_kinds: dict[CheckKind, bool] | None = None
@@ -163,15 +162,23 @@ class AppSettingsPatch(BaseModel):
     new_chat_model_id: str | None = Field(default=None, max_length=200)
 
 
-# What a project's PATCH and a chat's refuse (`schemas._refused`): the app's settings - but a chat
-# keeps its own Test and review changes (`after_change`, "on" / "off"), and is refused the old
-# `lead_hands_code` switch besides.
+# What a project's PATCH and a chat's refuse (`schemas._refused`): the app's settings - and a chat
+# the old `lead_hands_code` switch besides.
 _APPS = frozenset(AppSettingsPatch.model_fields)
 NOT_OWN = {
     "project": _APPS,
-    "chat": (_APPS - {"after_change"}) | {"lead_hands_code"},
+    "chat": _APPS | {"lead_hands_code"},
     "said": "not set here - the same in every project and chat: Settings",
 }
-# Check what I said first's settings, gone in 0.2.0: refused by name as Settings refuses them.
+# Check what I said first's settings, gone in 0.2.0: refused by name - in Settings, a project's and
+# a chat's PATCH - never a 200 that wrote nothing.
 GONE = frozenset({"full_auto_check", "judge_words"})
 GONE_SAID = "gone in 0.2.0 with Check what I said first - nothing sets it"
+# After a change (Settings) and a chat's own Test and review changes, gone in 0.2.0 - both
+# `after_change`: whether to run the checks and have a change reviewed is the Orchestrator's.
+CHECKS_GONE = frozenset({"after_change"})
+CHECKS_GONE_SAID = (
+    "gone in 0.2.0 - the Orchestrator judges when to run the project's tests and have a change "
+    "reviewed; to skip them, say so in the chat (reload a page left open from before)"
+)
+GONES = ((GONE, GONE_SAID), (CHECKS_GONE, CHECKS_GONE_SAID))

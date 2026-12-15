@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.agent.words import CHECKS_YOURS, OWN_TESTS
+from app.checked.checks_now import NOT_CHECKED_ASKED
 from app.db.models import Agent, FileChange, Run
 from app.workspace.changes import DELETED_SHA
 from tests.fakes import ScriptedExecutor
@@ -93,39 +94,41 @@ def test_a_deleted_test_is_a_failed_row(make_client, wait_run, project_dir):
     assert ("failed", "Test removed: tests/test_old.py") in rows, rows
 
 
-def test_nothing_asks_for_no_test(make_client, wait_run, project_dir):
-    client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([])
-    )
-    cid, run_id = begin(client, project_dir, after_change="nothing")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed" and asked_for_a_test(model) == 0
-    assert texts(snap) == ["Not checked: After a change is set to Nothing"]
-    assert all(CHECKS_YOURS not in str(call[0]["content"]) for call in model.calls)
+def old_off(client, cid=None) -> None:
+    """After a change saved at Nothing - and a chat's own "off" - as an old database keeps them:
+    gone in 0.2.0, read by nothing."""
+    from app.db.models import Conversation
+    from app.db.settings_models import app_settings
+
+    with client.app.state.session_factory() as session:
+        app_settings(session).after_change = "nothing"
+        if cid is not None:
+            session.get_one(Conversation, cid).after_change = "off"
+        session.commit()
 
 
-def test_a_chat_with_checks_off_is_not_asked(make_client, wait_run, project_dir):
-    # (S10: off for this chat - nothing is checked, nothing asked, nothing told.)
+@pytest.mark.parametrize("chat_off", [False, True])
+def test_where_nothing_or_off_was_saved_the_lead_is_told_and_nothing_asked(
+    make_client, wait_run, project_dir, chat_off
+):
     client, model = make_client(
         [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([])
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={"permission_mode": "full_auto", "lead_hands_code": False, "after_change": "off"},
-            headers=OWN,
-        ).status_code
-        == 200
+    old_off(client, cid if chat_off else None)
+    client.patch(
+        f"/api/conversations/{cid}",
+        json={"permission_mode": "full_auto", "lead_hands_code": False},
+        headers=OWN,
     )
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"
     ]["id"]
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed" and asked_for_a_test(model) == 0
-    assert texts(snap) == ["Not checked: off for this chat"]
-    assert all(CHECKS_YOURS not in str(call[0]["content"]) for call in model.calls)
+    assert texts(snap) == [NOT_CHECKED_ASKED]
+    assert all(CHECKS_YOURS in str(call[0]["content"]) for call in model.calls)
 
 
 def test_the_lead_is_told_what_koloni_checks_at_every_step(make_client, wait_run, project_dir):
@@ -155,7 +158,9 @@ def test_a_coder_is_told_to_run_nearby_tests(make_client, wait_run, project_dir)
     assert OWN_TESTS not in str(model.calls_of["Lead"][0][0]["content"])
 
 
-def test_a_coder_is_told_nothing_of_nearby_tests_under_nothing(make_client, wait_run, project_dir):
+def test_a_coder_is_told_to_run_nearby_tests_where_settings_once_said_nothing(
+    make_client, wait_run, project_dir
+):
     client, model = make_client(
         {
             "Lead": [spawn("Coder", "fix it"), text("done")],
@@ -163,9 +168,10 @@ def test_a_coder_is_told_nothing_of_nearby_tests_under_nothing(make_client, wait
         },
         executor=ScriptedExecutor([]),
     )
-    cid, run_id = begin(client, project_dir, after_change="nothing")
+    old_off(client)
+    cid, run_id = begin(client, project_dir)
     wait_run(client, cid, run_id)
-    assert OWN_TESTS not in str(model.calls_of["Coder"][0][0]["content"])
+    assert OWN_TESTS in str(model.calls_of["Coder"][0][0]["content"])
 
 
 @pytest.mark.skipif(__import__("shutil").which("git") is None, reason="git is not installed")

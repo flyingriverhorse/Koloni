@@ -292,17 +292,9 @@ def test_a_recipes_work_at_auto_edit_runs_the_check_first_and_a_failing_one_is_a
         }
     )
     teams = teams_of(client)
-    # (k-sira-016: After a change Nothing - here the card's own check is what is tried. Set before
-    # the turn starts.)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}, headers=OWN).json()[
         "id"
     ]
-    assert (
-        client.patch(
-            f"/api/projects/{pid}", json={"after_change": "nothing"}, headers=OWN
-        ).status_code
-        == 200
-    )
     # (0.1.7: the root part's test command, which Take in's check narrows to the Coder's test - set
     # before the turn starts: set after it, as `manual`'s own was replaced, the lead's check could
     # run first, on `manual`'s `git version` - "not run", the work applied, no card. Seen on macOS

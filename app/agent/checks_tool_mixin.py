@@ -128,7 +128,7 @@ class ChecksToolMixin(StatusToolMixin):
     def _proof_lead(self: "AgentRunner", ctx: Ctx) -> str:
         """What the Orchestrator is told of the checks: the main check is its run_checks
         (`CHECKS_YOURS`; its agents, what they run: `ContextMixin._history_sub`'s `OWN_TESTS`)
-        and, under Test and review, that a review is a Reviewer it opens (`REVIEW_YOURS`) - and,
+        and that a review is a Reviewer it opens (`REVIEW_YOURS`) - and,
         where it has run_checks, that a step tied to a condition waits for its green."""
         offered = self._checks_offered(ctx)
         # (`_checks_said`: the checks of the turn, read once by `_checks_told`)

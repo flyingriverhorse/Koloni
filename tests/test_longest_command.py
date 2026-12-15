@@ -62,7 +62,7 @@ def test_with_none_a_command_runs_with_no_limit_unless_it_asks_for_one(
         [long_run(), long_run(7200, "r2"), long_run(86401, "r3"), text("ran")],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, after_change="nothing")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     # (the old cap was 600 s, and 120 where none was asked for: neither is there)
     assert waited == [None, 7200]
@@ -83,7 +83,7 @@ def test_a_set_limit_is_a_commands_most_and_its_default(make_client, wait_run, p
         [long_run(1801), long_run(id="r2"), long_run(1800, "r3"), text("ran")], executor=executor
     )
     client.patch("/api/settings", json={"longest_command": 30}, headers=ORIGIN)
-    cid, run_id = begin(client, project_dir, after_change="nothing")
+    cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
     said = [t["result"] for t in snap["tool_calls"] if t["name"] == "run_command"]
     assert said[0].startswith("error: timeout_seconds must be between 1 and 1800, the longest")

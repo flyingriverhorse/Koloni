@@ -636,8 +636,8 @@ class CandidatesMixin:
         under exactly the permission rule the end check uses for them: it adds no new command, and
         nothing the candidate's own run of that line could not do, under the end check's own rule -
         and where the candidate's role runs no command, nothing runs without the user's card.
-        The lines: none where the end check would run no test for this work (`proof.checks_of`,
-        `proof.needs_tests`: each said "not run"); else the project's test runs for `paths`, the
+        The lines: none where the end check would run no test for this work (`proof.needs_tests`:
+        each said "not run"); else the project's test runs for `paths`, the
         candidate's changed files (`_test_runs`, the end check's reader), each narrowed to the
         tests related to `old` - those of them there at the start: never by a file the candidate
         added, so its own new test is not "the related tests" - in its `copy`
@@ -660,12 +660,9 @@ class CandidatesMixin:
             project = self._project(session, child.cid)
             if project is None:
                 return []
-            checks = proof.checks_of(
-                session, session.get_one(Conversation, child.cid), session.get(Run, child.run_id)
-            )
             project_id = project.id
         runs = await asyncio.to_thread(self._test_runs, child, None, paths)
-        if "tests" not in checks.on or not proof.needs_tests(paths):
+        if not proof.needs_tests(paths):
             return [] if start else [_unrun(run, CHECKS_OFF) for run in runs if run.command]
         ran: list[Ran] = []
         moved = (

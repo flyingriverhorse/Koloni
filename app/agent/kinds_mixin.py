@@ -144,12 +144,11 @@ class KindsMixin:
             )
         ws = self._ws(ctx)
         written = _set_up(_written(held.changes, made), held.style_set_up)
-        checks = held.checks
-        if not written or checks.setting != "check":  # (Tests only: tests)
+        if not written:
             return None
         rows = []
         for kind, paths in written.items():
-            if kind not in checks.on:  # (off in Check by kind of work)
+            if kind not in held.checks:  # (off in Check by kind of work)
                 rows.append(
                     proof.row(
                         kind,
@@ -504,16 +503,13 @@ class KindsMixin:
         return None
 
     def _kinds_left(
-        self: "AgentRunner", session, run_id: str, cid: str, found: list[Change], held: "Proof"
+        self: "AgentRunner", session, run_id: str, found: list[Change], held: "Proof"
     ) -> list[Row]:
-        """Where the turn wrote such files under Test and review and the kinds' last look does not
-        stand for them: never made (run_checks' pass stopped at the failing tests), or made before
-        the last change - said, never an old result for the new work."""
+        """Where the turn wrote such files and the kinds' last look does not stand for them: never
+        made (run_checks' pass stopped at the failing tests), or made before the last change -
+        said, never an old result for the new work."""
         written = _set_up(_written(found), held.style_set_up)
-        on = proof.checks_of(
-            session, session.get_one(Conversation, cid), session.get(Run, run_id)
-        ).on
-        if not set(written) & on:
+        if not set(written) & proof.checks_of(session):
             return []
         if held.kinds_seen is None:
             return [proof.row("kinds", "not_run", NOT_REACHED.format(kinds=_shown(written)))]

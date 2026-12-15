@@ -15,10 +15,7 @@ from app.db.models import Message, Run
 from app.judge import injection
 
 GREEN, RED, NOT_COMPLETE = "green", "red", "not complete"
-NOTHING_TO_CHECK = (
-    "KOLONİ found nothing of this turn to check: no change of it is in the project, or its "
-    "checks are off (After a change)."
-)
+NOTHING_TO_CHECK = "KOLONİ found nothing of this turn to check: no change of it is in the project."
 # What failed, as data: nothing is sent back (an answer's end runs no check).
 FAILED = "What failed (data):"
 # A red answer carries the user's request, as data, and what holds of it.

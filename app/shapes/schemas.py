@@ -90,10 +90,6 @@ LeadWork = Literal["delegates", "decides", "itself"]
 WhenAway = Literal["waits", "lead"]
 # Full auto's judge's "risky": refused, its agent goes on (as Claude Code's auto mode), or a card.
 JudgeRisky = Literal["refuse", "ask"]
-# After a change (`app.checked.proof.AFTER_CHANGE`): shown as Test and review, Tests only, Nothing.
-AfterChange = Literal["check", "tests", "nothing"]
-# Test and review changes, for one chat; None (not sent as such) the project's.
-ChatAfterChange = Literal["off", "on"]
 # The kinds of work KOLONİ checks after it wrote them (`proof_kinds.KINDS`, and the pages "ui").
 CheckKind = Literal["docs", "ui", "config", "scripts", "style"]
 # How a team's finished branch reaches the user's: merged here, or pushed as a
@@ -106,10 +102,10 @@ MAX_CHAT_TEAMS = 6
 
 def _refused(data, of: str):
     """A project's or a chat's PATCH with what is not its own (`schemas_settings.NOT_OWN`) or a
-    setting gone (`GONE`): a 422 that names it, never a 200 that wrote nothing."""
-    from app.shapes.schemas_settings import GONE, GONE_SAID, NOT_OWN  # (it imports this module)
+    setting gone (`GONES`): a 422 that names it, never a 200 that wrote nothing."""
+    from app.shapes.schemas_settings import GONES, NOT_OWN  # (it imports this module)
 
-    for names, said in ((NOT_OWN[of], NOT_OWN["said"]), (GONE, GONE_SAID)):
+    for names, said in ((NOT_OWN[of], NOT_OWN["said"]), *GONES):
         if isinstance(data, dict) and (sent := sorted(names & data.keys())):
             raise ValueError(f"{', '.join(sent)}: {said}")
     return data
@@ -401,8 +397,6 @@ class ConversationOut(Out):
     model_id: str | None
     # Each new message starts with a plan turn the user approves first.
     plan_first: bool
-    # Test and review changes, for this chat; None: the project's After a change.
-    after_change: ChatAfterChange | None
     # A page shown in the Workspace runs its scripts without asking ("Always run in
     # this chat"); off, each page asks.
     page_scripts: bool
@@ -498,8 +492,8 @@ class ProjectDeletePreviewOut(BaseModel):
 
 class ConversationPatch(BaseModel):
     """A chat's changes (a field left out is kept). An app setting (`PATCH /api/settings`) sent here
-    is refused, not dropped unsaid - all but `after_change`, which a chat keeps of its own - and so
-    is the old `lead_hands_code`."""
+    is refused, not dropped unsaid - and so are the old `lead_hands_code` and a setting gone
+    (`after_change`, a chat's own Test and review changes until 0.2.0)."""
 
     @model_validator(mode="before")
     @classmethod
@@ -514,8 +508,6 @@ class ConversationPatch(BaseModel):
     provider_id: str | None = None
     model_id: str | None = Field(default=None, max_length=200)
     plan_first: bool | None = None
-    # Left out: kept as it is. Null: the project's After a change.
-    after_change: ChatAfterChange | None = None
     page_scripts: bool | None = None
     # Sent as null to go back to the Lead role's level; left out to keep it.
     lead_effort: Effort | None = None
