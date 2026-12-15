@@ -77,7 +77,8 @@ def test_the_users_stop_ends_one_background_child_and_keeps_its_copy(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     assert stop(client, agent(snap, "Coder")["id"]).status_code == 204
-    snap = until(client, cid, lambda s: statuses(s)["Coder"] == "cancelled")
+    # (its stop commits its half work on its branch: git's own time)
+    snap = until(client, cid, lambda s: statuses(s)["Coder"] == "cancelled", timeout=LONG)
     assert statuses(snap)["Tester"] == "running"  # the other goes on
     assert not (project_dir / "a.txt").exists()  # nothing reached the project
     assert agent(snap, "Coder")["error"] == "stopped by the user"
