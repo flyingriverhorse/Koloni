@@ -202,7 +202,10 @@ async def codex_windows(
     the command, other output, past WINDOW_SECONDS: the page then has models.dev's.
     shortcut: the live form, which may refresh the catalogue over the network (`--bundled` would
     not, and would lag behind the account's models); not measured offline - take `--bundled`
-    if it is seen to hang there."""
+    if it is seen to hang there.
+    shortcut: an older Codex without `debug models` is taken to end at once with a usage error
+    (not measured on an old version; one that waited would cost WINDOW_SECONDS once per list read):
+    ask its `--version` first if one is seen to wait."""
     try:
         client = CodexCliClient(executable, home=home, **more)
         code, printed, _ = await client.run_status(["debug", "models"], WINDOW_SECONDS)
