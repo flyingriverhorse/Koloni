@@ -17,6 +17,10 @@ from app.teams.board import FOR_TEAM
 from tests.conftest import Gate
 from tests.test_backlog import setup, task_turn
 from tests.test_backlog_auto import worked
+from tests.test_candidates_evidence import (  # noqa: F401  (autouse: as the app runs)
+    take_in_on,
+    taken_in,
+)
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -280,13 +284,15 @@ def done(snap, *ids) -> bool:
 
 
 def test_a_measured_pick_goes_in_without_writing_over_the_recipes_copy(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, monkeypatch
 ):
     """Through the real pick (`_pick`): a group of a Candidates step and a Docs writer's step, at
     Full auto. The Docs writer works in the recipe's copy and changes a.py there after the
     candidates were seeded and before the pick; the winner changed a.py and b.py. Its b.py goes
     in, the recipe copy's a.py stays, the Orchestrator is told so, and the winner's a.py is on
-    record as thrown away."""
+    record as thrown away. (K3a: in a git project - the recipe's copy is its lead's worktree - and
+    the Orchestrator takes the lead's branch in once it reports.)"""
+    git_folder(project_dir, monkeypatch)
     drawn = graph(
         [
             part("build", "Build it", {"candidates": "Coder", "most": 2}, group="g"),
@@ -297,16 +303,21 @@ def test_a_measured_pick_goes_in_without_writing_over_the_recipes_copy(
     )
     loser, docs = Gate(), Gate()
     client, _model = make_client(
-        {
-            "Lead": [spawns("Coder", "Coder", "Docs writer"), text("done")],
-            "Coder": [step(write("a.py", "x\n")), loser.step(text("built"))],
-            "Coder 2": [
-                step(write("a.py", "a longer one\n", id="w2")),
-                step(write("b.py", "b\n", id="w3")),
-                text("built"),
-            ],
-            "Docs writer": [docs.step(step(write("a.py", "the docs\n", id="wd"))), text("done")],
-        }
+        taken_in(
+            {
+                "Lead": [spawns("Coder", "Coder", "Docs writer"), text("done")],
+                "Coder": [step(write("a.py", "x\n")), loser.step(text("built"))],
+                "Coder 2": [
+                    step(write("a.py", "a longer one\n", id="w2")),
+                    step(write("b.py", "b\n", id="w3")),
+                    text("built"),
+                ],
+                "Docs writer": [
+                    docs.step(step(write("a.py", "the docs\n", id="wd"))),
+                    text("done"),
+                ],
+            }
+        )
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=drawn)
     # Both candidates seeded and at work (the loser held at its end), then the recipe's copy
@@ -329,8 +340,9 @@ def test_a_measured_pick_goes_in_without_writing_over_the_recipes_copy(
                 )
             ).tuples()
         )
+    # (the lead's branch went in by its merge: its files are on record as merged)
     assert {
         ("Coder 2", "a.py", "discarded"),
-        ("Coder 2", "b.py", "applied"),
-        ("Docs writer", "a.py", "applied"),
+        ("Coder 2", "b.py", "merged"),
+        ("Docs writer", "a.py", "merged"),
     } <= records, records
