@@ -10,8 +10,13 @@ moves back into `tests/test_copy_runner.py` once decided.
    worktree add failed): Coder works in the project itself" - a plain copy took a free name.
 3. A worktree a Stop left (its command could not be killed, `copies.remove` failing) is still on
    disk after the next start, though no card holds it - a plain copy left so was cleared there.
+4. Not a finding: KOLONİ's own take-in of a plain copy (`_merge`, whose `_record_merge` fault keeps
+   the copy) still runs - a candidate's winner into a lead that works in the project, a named
+   branch git refuses -, and an old card's Take in all does not reach `_record_merge`: pinned here
+   until that path goes (the last test).
 """
 
+from app.agent import AgentRunner
 from app.config import load_settings
 from app.main import create_app
 from app.workspace import copies
@@ -184,3 +189,30 @@ def test_a_copy_stop_threw_away_is_not_kept_at_the_next_start_though_its_folder_
     with again(settings_env) as client:
         assert client.get(f"/api/conversations/{cid}").json()["merges"] == []
         assert kept_folders(settings_env) == []
+
+
+def test_a_fault_while_the_changes_are_put_on_record_keeps_the_copy_without_its_links(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    (project_dir / "node_modules" / "pkg").mkdir(parents=True)
+
+    def record(self, *given):
+        raise RuntimeError("the database is locked")
+
+    monkeypatch.setattr(AgentRunner, "_record_merge", record)
+    client, model, cid, run_id = one(
+        make_client,
+        project_dir,
+        [step(write("AGENTS.md", "A")), text("A done")],
+        permission_mode="auto_edit",
+    )
+    snap = wait_run(client, cid, run_id)
+    copy = here(client, snap)
+    assert (copy / "AGENTS.md").read_text(encoding="utf-8") == "A"  # not thrown away
+    assert not (copy / "node_modules").exists()  # and leads nowhere
+    assert (project_dir / "node_modules" / "pkg").is_dir()
+    assert not (project_dir / "AGENTS.md").exists()
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["kept_in"] == str(copy)
+    assert [f["status"] for f in snap["file_changes"]] == ["in_copy"]
+    assert snap["claims"] == []
