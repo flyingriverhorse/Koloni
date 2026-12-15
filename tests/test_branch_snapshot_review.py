@@ -1403,3 +1403,35 @@ def test_the_kept_card_says_what_of_yours_is_not_in_the_branch(make_client, wait
     merge = card(client, cid, "kept")
     assert merge["branch"]["not_taken"] == NOT_IN_BRANCH.format(count=2, files=".env, token.json")
     assert merge["branch"]["note"] is None
+
+
+@needs_merge_base
+@pytest.mark.parametrize("by", ["take_in", "the user's Merge"])
+def test_the_merged_card_still_says_what_of_yours_is_not_in_the_branch(
+    make_client, wait_run, repo, by
+):
+    """K-yeni-duzen F13: the merged card keeps `NOT_IN_BRANCH` - before, `_merge_waiting` read it
+    again from a copy loaded from disk, which knows nothing of what its snapshot left out."""
+    from tests.test_take_in_tool import model_of, result_of, take
+
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), text("A done")],
+        then=[take()] if by == "take_in" else (),
+        wip={"notes.txt": "mine\n", ".env": "KEY=1\n", "token.json": "{}\n"},
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    coder = next(a for a in snap["agents"] if a["name"] == "Coder")
+    assert coder["copy"]["state"] == "own", coder["copy"]
+    if by == "take_in":
+        said = result_of(model_of(client), "t")
+        assert said.startswith("MERGED "), said
+    else:
+        merge = card(client, cid, "kept")
+        assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert merge["status"] == "applied" and merge["commit"]["state"] == "committed"
+    assert merge["branch"]["not_taken"] == NOT_IN_BRANCH.format(count=2, files=".env, token.json")
+    assert merge["branch"]["note"] is None

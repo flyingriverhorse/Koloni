@@ -36,6 +36,7 @@ from app.agent.take_in_texts import (
     AT_WORK,
     CONFLICTED,
     DISCARD_HOLDS,
+    FROM_HEAD_FACT,
     HELD_BACK,
     HELD_CARD,
     HELD_THEIRS,
@@ -65,6 +66,7 @@ from app.agent.take_in_texts import (
     WAY_THEIRS,
     WORKTREE_KEPT,
 )
+from app.agent.waiting import _unsaved_names as _unsaved_names
 from app.agent.waiting import held_name as held_name
 from app.agent.waiting import paths_said as paths_said
 from app.agent.words import AGENT_TERMINAL, PLAN_GO, SECRET_IN_COPY, SECRET_NOT_SHOWN
@@ -74,7 +76,7 @@ from app.shapes.serialize import merge_out, message_out
 from app.teams.roles import can_change_things
 from app.teams.team import only_in_project
 from app.toolbox.tools import ToolError
-from app.workspace import copies, secret_in_branch
+from app.workspace import copies, secret_in_branch, secret_in_push
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -372,9 +374,13 @@ class TakeInMixin:
             self._set_agent(owner.cid, owner.agent_id, copy={**record, "tip": branch[1]["tip"]})
         state = branch[1] if branch else {}
         may = waiting.clause_of(waiting.tests_of(check), files, copy.project, why, state)
-        return waiting.facts_line(  # (named by its card)
+        facts = waiting.facts_line(  # (named by its card)
             named, files, state.get("name"), check, may, state.get("conflicts")
         )
+        # (Where it began from the last commit, not the user's folder, as its card says: F11.)
+        if branch and copy.from_head:
+            facts += " " + FROM_HEAD_FACT.format(branch=copy.branch, why=copy.from_head)
+        return facts
 
     async def _branch_waits(
         self: "AgentRunner", owner: Ctx, copy: copies.Copy, ended, finished: bool = True
@@ -472,9 +478,9 @@ class TakeInMixin:
         }
         # (Nothing to merge and nothing in its worktree: 0.1.13's own end, the branch goes. Where
         # git could not look, or the worktree holds what is not committed, it ends on a card:
-        # nothing is removed that was not looked at.)
+        # nothing is removed that was not looked at. KOLONİ's own links in it are no work.)
         holds = look["note"] or (
-            None if look["files"] else await asyncio.to_thread(git.unsaved, copy.root)
+            None if look["files"] else await asyncio.to_thread(waiting.unsaved_work, copy)
         )
         if not look["files"] and not holds:
             return None
@@ -628,7 +634,11 @@ class TakeInMixin:
         state.update(
             {key: look[key] for key in ("conflicts", "dirty", "tip")},
             note=why or noted,
-            **said_too,
+            # (How it began is the card's: a copy loaded from disk knows neither - F11, F13.)
+            **{
+                **said_too,
+                **{key: state[key] for key in ("started", "not_taken") if state.get(key)},
+            },
         )
         if pr is not None and not why:
             return await self._pr_waiting(ctx, merge_id, copy, look, files, state, said, pr)
@@ -1245,8 +1255,9 @@ def _pr_held(state: dict, pr: dict, look: dict, secret: list[str]) -> str | None
     one: git did not say, a secret KOLONİ knows in what it would push, gh cannot open one - or,
     said once on the card and opened on the next click (the card keeps what it said:
     "asks_shown", "config_shown"), what `_pr_asks` says, or git's config changed since the turn's
-    first worktree. None: it may be opened."""
-    from app.agent import BRANCH_SECRET, PR_CONFIG  # (it imports this)
+    first worktree. None: it may be opened. A file of it named as a secret for a push
+    (`secret_in_push`: credentials.py, never a deletion) is said once too, by its names (F12)."""
+    from app.agent import BRANCH_SECRET, PR_CONFIG, PR_NAMED_SECRET  # (it imports this)
 
     if why := (
         look["note"]
@@ -1254,6 +1265,12 @@ def _pr_held(state: dict, pr: dict, look: dict, secret: list[str]) -> str | None
         or (pr["off"] and f"a pull request cannot be opened: {pr['off']}")
     ):
         return why
+    named = sorted(
+        path for path, one in look["files"].items() if one != "D" and secret_in_push(path)
+    )
+    if named and named != state.get("named_shown"):
+        state["named_shown"] = named
+        return PR_NAMED_SECRET.format(files=waiting.paths_said(named))
     if pr["asks"] and pr["asks"] != state.get("asks_shown"):
         state["asks_shown"] = pr["asks"]
         return pr["asks"]
@@ -1417,32 +1434,6 @@ def tip_now(project: Path, branch: str) -> str | None:
 def _tip_known(project: Path, branch: str) -> tuple[str | None, bool]:
     """`git.branch_tip`: the commit a branch is at now, and whether git said."""
     return git.branch_tip(project, branch)
-
-
-def _unsaved_names(tree: Path) -> list[str]:
-    """What a worktree holds that is not committed, by name (`git status`, no filter run): a
-    file changed, or new. ["?"] where git does not say: it counts as holding."""
-    try:
-        exe, _folder = git.repository(tree)
-        code, out, _said = git._in(
-            tree,
-            exe,
-            *git.UNASKED,
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--untracked-files=all",
-            "--no-renames",
-            seconds=git.SHORT_SECONDS,
-            **git.UNASKED_ENV,
-            **git._no_filters(tree, exe, git.SHORT_SECONDS),
-        )
-    except (git.Refused, OSError):
-        return ["?"]
-    if code != 0:
-        return ["?"]
-    found = out.decode("utf-8", "surrogateescape").split("\0")
-    return sorted(entry[3:] for entry in found if len(entry) > 3)
 
 
 def _project_key(project: Path | str) -> str:

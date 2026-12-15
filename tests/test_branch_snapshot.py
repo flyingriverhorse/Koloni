@@ -16,6 +16,7 @@ from app.agent import (
     PR_SNAPSHOT,
     take_in_gates,
 )
+from app.agent.take_in_texts import FROM_HEAD_FACT
 from app.workspace import copies
 from tests import test_dal_takim
 from tests.conftest import Gate
@@ -606,8 +607,7 @@ def test_a_branch_whose_agent_changed_nothing_goes_with_its_snapshot(make_client
 def test_a_branch_from_your_last_commit_says_so_on_its_kept_card(
     make_client, wait_run, repo, monkeypatch
 ):
-    # (0.1.14, before any Merge: the card says it. What the merged card keeps of it waits for the
-    # fix of `_as_branch` - test_branch_snapshot_old_order.)
+    # (0.1.14, before any Merge: the card says it - and the merged card keeps it, below.)
     monkeypatch.setattr(git, "merge_base_known", lambda _git: False)
     client, cid, run_id = on_branch(
         make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], wip=MINE
@@ -620,6 +620,43 @@ def test_a_branch_from_your_last_commit_says_so_on_its_kept_card(
     )
     assert merge["branch"]["note"] is None
     assert porcelain(repo) == [" M a.txt", "?? notes.txt"]
+
+
+@pytest.mark.parametrize("by", ["take_in", "the user's Merge"])
+def test_a_branch_from_your_last_commit_still_says_so_once_merged(
+    make_client, wait_run, repo, monkeypatch, by
+):
+    """K-yeni-duzen F11: the merged card keeps `FROM_HEAD` - before, `_merge_waiting` read it again
+    from a copy loaded from disk, which knows no `from_head`, and wrote None over it. And the
+    Orchestrator is told it in the facts its take_in goes by."""
+    monkeypatch.setattr(git, "merge_base_known", lambda _git: False)
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), text("A done")],
+        then=[take()] if by == "take_in" else (),
+        wip=MINE,
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    coder = next(a for a in snap["agents"] if a["name"] == "Coder")
+    assert coder["copy"]["state"] == "own", coder["copy"]
+    version = run(repo, "--version").removeprefix("git version ").split()[0]
+    why = git.OLD_GIT.format(version=version)
+    told = next(t["result"] for t in snap["tool_calls"] if t["name"] == "spawn_agent")
+    assert FROM_HEAD_FACT.format(branch="koloni/fix", why=why) in told, told
+    if by == "take_in":
+        assert result_of(model_of(client), "t").startswith("MERGED "), result_of(
+            model_of(client), "t"
+        )
+    else:
+        merge = card(client, cid, "kept")
+        assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert merge["status"] == "applied" and merge["commit"]["state"] == "committed"
+    assert merge["branch"]["started"] == FROM_HEAD.format(branch="koloni/fix", why=why)
+    assert merge["branch"]["note"] is None
+    assert lines(repo)[1] == "TWO-agent" and porcelain(repo) == [" M a.txt", "?? notes.txt"]
 
 
 # --- a branch copy's file merges line by line from what it was made of (W-1 Task 4) -------------

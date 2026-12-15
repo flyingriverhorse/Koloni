@@ -74,6 +74,35 @@ def calls_of(snap, name):
     ]
 
 
+def stood(client, cid, seen):
+    """The chat's snapshot now, kept in `seen` for a failure to say."""
+    seen[:] = [client.get(f"/api/conversations/{cid}").json()]
+    return seen[0]
+
+
+def said_of(snap):
+    """Where a turn stood, for a failure: its runs, cards, agents, questions, KOLONİ's lines, the
+    Lead's last words and what each of its list_dir calls answered."""
+    lead = next((a["id"] for a in snap["agents"] if not a["depth"]), None)
+    return {
+        "runs": [(r["status"], r["error"]) for r in snap["runs"]],
+        "merges": [m["status"] for m in snap["merges"]],
+        "agents": [(a["name"], a["status"]) for a in snap["agents"]],
+        "questions": [(q["question"][:80], q["status"]) for q in snap["questions"]],
+        "koloni": [m["content"][:160] for m in snap["messages"] if m["role"] == "koloni"],
+        "lead said": [
+            m["content"][:80]
+            for m in snap["messages"]
+            if m["role"] == "assistant" and m["agent_id"] == lead
+        ][-2:],
+        "list_dir": [
+            (t["status"], (t["result"] or "")[:60].replace("\n", "|"))
+            for t in snap["tool_calls"]
+            if t["name"] == "list_dir"
+        ],
+    }
+
+
 def circles(n, start=0):  # (the same call, with the same result, again and again)
     return [step(call("list_dir", {}, f"c{i}")) for i in range(start, start + n)]
 
@@ -170,9 +199,16 @@ def test_stopped_after_the_user_took_a_branch_in_the_turn_is_completed(
 ):
     """F6 (B-413's own path, on a branch): the Coder's work waits on its kept card, the user's
     Take in merges it, then the Orchestrator goes round and the user says Stop here - the turn's
-    work is in the project: completed, with KOLONİ's line, as after a copy's Take in."""
+    work is in the project: completed, with KOLONİ's line, as after a copy's Take in.
+    (The Lead goes round only once the Take in is in: a merge landing between its calls is a change
+    of the turn, which starts the circling count again - CI on Linux met that, the turn ending on
+    "never said" with no question. That is right, and no circling then.)"""
+    from tests.conftest import Gate
+
+    held = Gate()
     coder = [step(write("notes.txt", "A")), text("A done")]
-    lead = [SPAWN, *circles(LOOP), *circles(LOOP, LOOP), text("never said")]
+    first, *rest = circles(LOOP)
+    lead = [SPAWN, held.step(first), *rest, *circles(LOOP, LOOP), text("never said")]
     client, cid, run_id = begin(make_client, repo, {"Lead": lead, "Coder": coder}, mode="auto_edit")
     seen = []
 
@@ -189,7 +225,11 @@ def test_stopped_after_the_user_took_a_branch_in_the_turn_is_completed(
     ]
     card = kept_card()[0]
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200  # (Take in)
-    answer(client, asked(until(client, cid, asked, timeout=3 * LONG)), "Stop here")
+    held.release()  # (the Lead goes round from here)
+    with contextlib.suppress(AssertionError):
+        until_true(lambda: asked(stood(client, cid, seen)), "the question", scaled(3 * LONG))
+    assert asked(seen[0]), said_of(seen[0])
+    answer(client, asked(seen[0]), "Stop here")
     snap = wait_run(client, cid, run_id, timeout=3 * LONG)
     assert (repo / "notes.txt").read_text(encoding="utf-8") == "A"
     assert [m["status"] for m in snap["merges"]] == ["applied"]
@@ -460,17 +500,37 @@ def test_a_worktree_folder_that_could_not_be_deleted_does_not_keep_the_agent_fro
 
 
 @needs_git
+@pytest.mark.parametrize("links", ["as made here", "as git on POSIX sees them"])
 def test_a_worktree_a_stop_left_with_no_card_goes_at_the_next_start(
     settings_env,
     repo,  # noqa: F811
     monkeypatch,
+    links,
 ):
     """Its command could not be killed, say: the folder is still there, no card holds it - and it
-    holds nothing git has not committed. At the next start it goes, as a plain copy left so did."""
+    holds nothing git has not committed. At the next start it goes, as a plain copy left so did.
+    KOLONİ's own link of the project's `.venv` in the worktree is no work of the agent's: on POSIX
+    git sees a link as a file, which `.venv/` (a folder's pattern) does not ignore - CI on Linux
+    and macOS met a card for it, "1 file changed, not saved in git". A file there stands in for it
+    on every platform - to KOLONİ a link still (`_is_link`), as a POSIX symlink is."""
     from tests.conftest import Gate
 
-    monkeypatch.setattr(app.workspace.copies, "remove", lambda *given: None)
+    if links != "as made here":
+        is_link = app.workspace.copies._is_link
+
+        def as_git_sees_it(link, target):
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.write_text("a link to the project's folder, as git on POSIX sees one")
+
+        monkeypatch.setattr(app.workspace.copies, "_link", as_git_sees_it)
+        monkeypatch.setattr(
+            app.workspace.copies,
+            "_is_link",
+            lambda path: is_link(path) or (path.name == ".venv" and path.is_file()),
+        )
     held = Gate()
+    cannot = monkeypatch.context()  # (a folder that cannot be deleted - till the app closes)
+    cannot.__enter__().setattr(app.workspace.copies, "remove", lambda *given: None)
     app_ = create_app(
         load_settings(settings_env),
         model=ScriptedModel(
@@ -492,8 +552,12 @@ def test_a_worktree_a_stop_left_with_no_card_goes_at_the_next_start(
         assert client.post(f"/api/runs/{run['run']['id']}/cancel").status_code in (200, 202)
         until(client, cid, lambda s: s["runs"][0]["status"] == "cancelled", 3 * LONG)
         held.release()
-        assert len(worktree_folders(settings_env)) == 1
-    monkeypatch.undo()
+        (folder,) = worktree_folders(settings_env)
+        if links != "as made here":
+            assert (folder / app.workspace.copies.TREE / ".venv").is_file()  # (as git sees it)
+        snap = client.get(f"/api/conversations/{cid}").json()
+        assert snap["merges"] == [], said_of(snap)  # (no card: it changed nothing)
+    cannot.__exit__(None, None, None)
     with again(settings_env) as client:
         assert client.get(f"/api/conversations/{cid}").json()["merges"] == []
     assert worktree_folders(settings_env) == []
