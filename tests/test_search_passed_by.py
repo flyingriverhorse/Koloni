@@ -259,6 +259,42 @@ ASKED_AT_FULL_AUTO = [
 ]
 
 
+# F640 (live at Full auto, "It searches the whole folder, and the folder holds a secret file"): a
+# filter handed a pipe's text and no path searches no folder - its pattern's `*`, `(` or `|` is no
+# wildcard, case pattern or join. Made-up commits; the same filter twice; in a `;` chain.
+READS_THE_PIPE = [
+    "git diff ed9d8b7 88c2a9e -- tests | Select-String -Pattern 'test\\(|split\\('; git diff "
+    "--stat ed9d8b7 88c2a9e; git diff ed9d8b7 88c2a9e -- app | Select-String -Pattern "
+    "'function (split|share)'",
+    "git diff ed9d8b7 88c2a9e -- tests | Select-String -Pattern '^[+-].*(split|share)'",
+    "git diff a b | Select-String -Pattern 'a.*b'; git diff a b | Select-String -Pattern 'a.*b'",
+    "git diff a b | sls 'x?y'",
+    "git diff a b | grep 'a.*b'",
+    "git diff a b | findstr 'a.*b'",
+    "git diff a b | rg 'a.*b'",
+    "git diff a b | rg -n x",
+]
+SEARCHES_THE_FOLDER = [
+    "Select-String -Pattern 'a.*b'",  # (no pipe, no path: where it runs)
+    "sls x",
+    "rg x",
+    "git diff a b | rg x .",  # (a path beside the pipe: that folder)
+    "git diff a b | grep -r x",
+    "git diff a b | Select-String x -Path *",
+    "rg -g '*.env' KEY .",  # (a value of an option, never taken for the pattern)
+]
+
+
+def test_a_filter_of_a_pipes_text_searches_no_folder(tmp_path):
+    from app.shell.commands import search_reason
+
+    (tmp_path / ".env").write_text("KEY=made-up\n", encoding="utf-8")
+    for line in READS_THE_PIPE:
+        assert search_reason(line, tmp_path) == "", line
+    for line in SEARCHES_THE_FOLDER:
+        assert search_reason(line, tmp_path), line
+
+
 @pytest.mark.parametrize("line", ASKED_AT_FULL_AUTO)
 def test_a_line_that_reaches_koloni_a_secret_or_a_steering_file_is_asked(line):
     assert asked_at_full_auto(line), line

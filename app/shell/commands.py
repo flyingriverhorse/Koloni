@@ -4932,7 +4932,7 @@ _OPTIONS: dict[str, tuple[frozenset[str], frozenset[str], bool]] = {
 # rg's, grep's or Select-String's past their flags (`rg -n "a|b"`) - holds no `|` or `;` that
 # chains. Only these: a quoted script a shell is handed (`bash -lc "a | b"`) does chain.
 _QUOTED_VALUE = re.compile(
-    r"""(?i)(?<![\w-])((?:-pattern|-e|--regexp|(?:rg|grep|egrep|fgrep|sls|select-string)"""
+    r"""(?i)(?<![\w-])((?:-pattern|-e|--regexp|(?:rg|grep|egrep|fgrep|sls|select-string|findstr)"""
     r"""(?:\s+-[\w-]+)*)\s+)("[^"]*"|'[^']*')"""
 )
 # A PowerShell variable, as PowerShell reads its name: in any case, `${f}` and `$script:f` too
@@ -5114,6 +5114,8 @@ def _scope(  # noqa: C901
         paths = plain if told else plain[1:]
         if not told and not plain:
             return None
+        if not paths and handed == ([], []):  # (rg fed a pipe's text, no path: it reads that)
+            return handed
     # (no path: where it runs)
     found = [_plain(p, base, root) for raw in paths or ["."] for p in raw.split(",")]
     return None if None in found else ([p for p in found if p is not None], globs)
@@ -5124,7 +5126,8 @@ def _search_scopes(  # noqa: C901
 ) -> list[Scope]:
     """The scope of each search of the whole folder a command makes (`searches_folder`), against
     `root` where given, from `cwd` (the folder's own path to where it runs): [] for none."""
-    # (Read with a case's patterns out - `*) rg x` is rg's - and as written: `case` may be a word.)
+    # (A search's own pattern first - its `(` is no case's -, then a case's patterns out.)
+    command = _QUOTED_VALUE.sub(read_edges.seen_in, command)
     if cased and (bare := _uncased(command)) != command:
         return _search_scopes(bare, root, cwd, False) + _search_scopes(command, root, cwd, False)
     # (A variable `_known_values` reads is its path; any other a wildcard - `gc $f` may read
@@ -5133,9 +5136,7 @@ def _search_scopes(  # noqa: C901
     known = _known_values(command)
     unset = read_edges.VALUE_SET.sub(" ", command)  # (`$x = rg KEY ..` is rg's)
     raw = _VAR_RE.sub(lambda found: known.get((found[1] or found[2]).casefold(), found[0]), unset)
-    raw = _QUOTED_VALUE.sub(
-        lambda found: found[1] + re.sub(r"[|;&<>]", " ", found[2]), re.sub(r"\d?>&\d", " ", raw)
-    )
+    raw = _QUOTED_VALUE.sub(read_edges.seen_in, re.sub(r"\d?>&\d", " ", raw))
     seen = re.sub(r"[\"'`()$@]|\{(?!\})|(?<!\{)\}", " ", re.sub(r"\$[\w:]+", "?*", raw))
     found: list[Scope] = []
     listed, texts, lists, lister = False, True, None, False
@@ -5194,8 +5195,8 @@ def _search_scopes(  # noqa: C901
         names = program in _SEARCHERS and "--files" in rest
         piped = before == "|" and texts
         grep = program == "git" and _after_options(rest, _GIT_VALUE_OPTIONS)[:1] == ["grep"]
-        if program in ("rg", "ripgrep") and not names:
-            found.append(scope("rg"))
+        if program in ("rg", "ripgrep") and not names:  # (no path, fed text: rg reads the pipe)
+            found.append(scope("rg", handed=([], []) if piped else None))
         elif (
             program in _GREPS
             and not fed
