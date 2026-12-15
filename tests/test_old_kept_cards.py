@@ -1,0 +1,281 @@
+"""K1 (15 Dec 2026): a card an older KOLONİ kept - a sub-agent's plain copy on disk, waiting for the
+user's Take in or Discard - is still theirs after the upgrade, and the slice that deletes the plain
+copy path must keep it so. Its folder and its records are written here as 0.1.13 left them (its
+`tree/`, `base/`, `base.json`; its turn, agent and card rows), never by today's runner, and the
+app starts on them as after an upgrade: the card is taken in or discarded by the user's click; a
+card whose folder is gone says so and deletes nothing; a file the copy held back for a secret is
+never written. What the later slice adds (C18, C19, Take in all on a card with a file changed
+meanwhile) is `xfail(strict=True)` here: it fails on today's code, and turns green there."""
+
+import hashlib
+import json
+import os
+import shutil
+import stat
+
+import pytest
+from sqlalchemy import select
+
+from app.agent.words import SECRET_IN_COPY
+from app.db.models import Agent, Conversation, FileChange, Merge, Message, Project, Run, ToolCall
+from app.db.session import make_engine, make_session_factory, upgrade_db
+from app.main import create_app
+from app.workspace import copies
+from tests.keyed import TestClient
+from tests.test_chat_flow import text
+from tests.test_take_in_branch import finished
+from tests.test_take_in_scenarios import ORIGIN, lines, needs_git
+
+# The agent's id names its copy's folder (`recover_copies` reads its records by it: no "-").
+AGENT = "0ld0c0der0000000000000000000013"
+BASE = {"hello.py": "print('hi')\n", "a.txt": "one\n"}
+TREE = {"hello.py": "print('hi')\n", "a.txt": "ONE\n", "new.txt": "new\n"}
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    from app.agent import take_in_gates
+
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
+def old_card(settings, project, place="project", tree=TREE, secret_held=()):
+    """A sub-agent's kept copy and its card as 0.1.13 left them at its end, `place`: the project's
+    own `.koloni/copies/` (a project with no git) or the runtime's copies folder; the copy's folder."""
+    (project / "a.txt").write_bytes(BASE["a.txt"].encode())
+    runtime = settings.runtime_root
+    held = (
+        copies.in_project(project, runtime, copies.FOLDER)
+        if place == "project"
+        else copies.folder(runtime)
+    ) / AGENT
+    for folder, files in ((held / "base", BASE), (held / "tree", tree)):
+        for path, body in files.items():
+            (folder / path).parent.mkdir(parents=True, exist_ok=True)
+            (folder / path).write_bytes(body.encode())
+    digests = {path: hashlib.sha256(body.encode()).hexdigest() for path, body in BASE.items()}
+    said = {"files": digests, "joined": {}, "git": False, "left": [], "secret_held": [*secret_held]}
+    (held / "base.json").write_text(json.dumps(said), encoding="utf-8")
+    upgrade_db(settings.db_path)
+    with make_session_factory(make_engine(settings.db_path))() as s:
+        for row in (
+            Project(id="p", name="p", root_path=str(project)),
+            Conversation(id="c", project_id="p"),
+            Run(id="r", conversation_id="c", status="completed", by_user=True),
+            Message(id="m", conversation_id="c", run_id="r", role="assistant", content="done"),
+        ):
+            s.add(row)
+            s.flush()
+        s.add(
+            Agent(
+                id=AGENT,
+                run_id="r",
+                role_name="Coder",
+                name="Coder",
+                tools=["write_file"],
+                depth=1,
+                status="completed",
+                copy={"state": "own", "tree": str(held / "tree")},
+            )
+        )
+        s.flush()
+        s.add(
+            ToolCall(
+                id="t",
+                run_id="r",
+                agent_id=AGENT,
+                message_id="m",
+                seq=1,
+                provider_call_id="w",
+                name="write_file",
+                arguments="{}",
+                status="succeeded",
+            )
+        )
+        s.flush()
+        s.add(
+            FileChange(
+                id="f",
+                run_id="r",
+                agent_id=AGENT,
+                tool_call_id="t",
+                path="new.txt",
+                kind="create",
+                after_content="new\n",
+                after_sha=hashlib.sha256(b"new\n").hexdigest(),
+                status="in_copy",
+            )
+        )
+        shown = [
+            {"path": path, "kind": "changed" if path in BASE else "new", "state": "ready"}
+            for path in tree
+            if tree[path] != BASE.get(path)
+        ]
+        s.add(
+            Merge(
+                run_id="r",
+                agent_id=AGENT,
+                status="interrupted",
+                kept_in=str(held / "tree"),
+                files=[{**one, "diff": None, "note": None} for one in shown],
+            )
+        )
+        s.commit()
+    return held
+
+
+def upgraded(settings, monkeypatch):
+    """The app started again on the old records - in a new process: no project known yet."""
+    monkeypatch.setattr(copies, "_PROJECTS", {})
+    client = TestClient(create_app(settings), base_url="http://127.0.0.1:8790")
+    client.headers["Origin"] = ORIGIN
+    return client
+
+
+def card_of(client):
+    (card,) = client.get("/api/conversations/c").json()["merges"]
+    return card
+
+
+def files(card):
+    return {one["path"]: one["state"] for one in card["files"]}
+
+
+def read(project, path):
+    return (project / path).read_bytes().decode()
+
+
+@pytest.mark.parametrize("place", ["project", "runtime"])
+@pytest.mark.parametrize("decision", ["approve", "reject"])
+def test_an_old_kept_copy_is_still_taken_or_discarded_after_the_upgrade(
+    settings, project_dir, monkeypatch, place, decision
+):
+    held = old_card(settings, project_dir, place)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        assert card["status"] == "kept" and card["kept_in"] == str(held / "tree")
+        assert files(card) == {"a.txt": "ready", "new.txt": "ready"}
+        said = client.post(f"/api/merges/{card['id']}/{decision}")
+        assert said.status_code == 200, said.text
+        if decision == "approve":
+            assert said.json()["status"] == "applied"
+            assert (read(project_dir, "a.txt"), read(project_dir, "new.txt")) == ("ONE\n", "new\n")
+        else:
+            assert said.json()["status"] == "rejected"
+            assert read(project_dir, "a.txt") == "one\n" and not (project_dir / "new.txt").exists()
+        assert not held.exists()  # (decided: its folder is done with)
+        assert read(project_dir, "hello.py") == "print('hi')\n"
+
+
+def test_an_old_kept_copy_never_writes_over_a_file_changed_in_the_project_since(
+    settings, project_dir, monkeypatch
+):
+    held = old_card(settings, project_dir)
+    (project_dir / "a.txt").write_bytes(b"THE USER'S OWN\n")  # (after 0.1.13)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        assert card["status"] == "kept" and files(card)["new.txt"] == "ready"
+        assert files(card)["a.txt"] != "ready"
+        client.post(f"/api/merges/{card['id']}/approve")
+        assert read(project_dir, "a.txt") == "THE USER'S OWN\n"
+        assert (held / "tree" / "a.txt").read_bytes().decode() == "ONE\n"  # (kept)
+        assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
+        assert not held.exists() and read(project_dir, "a.txt") == "THE USER'S OWN\n"
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="K3b (A.3): an old card's Take in all writes its unchanged files and says the other",
+)
+def test_take_in_all_on_an_old_card_writes_what_is_unchanged_and_leaves_the_other(
+    settings, project_dir, monkeypatch
+):
+    held = old_card(settings, project_dir)
+    (project_dir / "a.txt").write_bytes(b"THE USER'S OWN\n")
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        said = client.post(f"/api/merges/{card['id']}/approve")
+        assert said.status_code == 200, said.text
+        assert read(project_dir, "new.txt") == "new\n"
+        assert read(project_dir, "a.txt") == "THE USER'S OWN\n" and held.exists()
+
+
+def test_an_old_kept_copy_whose_folder_is_gone_says_so_and_deletes_nothing(
+    settings, project_dir, monkeypatch
+):
+    held = old_card(settings, project_dir)
+    shutil.rmtree(held)  # (deleted by hand, or by a cleaner, before the upgrade)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        assert card["status"] == "discarded" and card["kept_in"] is None
+        assert {one["state"] for one in card["files"]} == {"refused"}
+        assert all(
+            "the folder its files were kept in is gone" in one["note"] for one in card["files"]
+        )
+    assert sorted(one.name for one in project_dir.iterdir()) == [".koloni", "a.txt", "hello.py"]
+    assert (
+        read(project_dir, "a.txt") == "one\n" and read(project_dir, "hello.py") == "print('hi')\n"
+    )
+
+
+def test_an_old_copys_held_secret_is_still_not_given(settings, project_dir, monkeypatch):
+    # (0.1.13 wrote down the paths a copy held back for a secret given in its turn: `secret_held`)
+    tree = {**TREE, "cfg.py": "KEY = 'made-up-old-value-5501'\n"}
+    old_card(settings, project_dir, tree=tree, secret_held=("cfg.py",))
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        assert files(card)["cfg.py"] == "refused"
+        (cfg,) = [one for one in card["files"] if one["path"] == "cfg.py"]
+        assert cfg["note"] == SECRET_IN_COPY and cfg["diff"] is None
+        client.post(f"/api/merges/{card['id']}/approve")
+        assert read(project_dir, "a.txt") == "ONE\n"  # (the rest goes in)
+        assert not (project_dir / "cfg.py").exists()
+        with client.app.state.session_factory() as session:
+            paths = session.scalars(select(FileChange.path).where(FileChange.status == "applied"))
+            assert "cfg.py" not in set(paths)
+
+
+# --- a waiting branch's card (made by today's runner: that path stays) ------------------------
+# (One whose worktree is there merges after a restart: `test_take_in_branch.py`'s
+# `test_the_same_merge_works_after_a_restart`, a module with take_in on.)
+
+
+def _writable(func, path, _exc):
+    os.chmod(path, stat.S_IWRITE)  # (git writes its objects read-only)
+    func(path)
+
+
+@needs_git
+@pytest.mark.xfail(strict=True, reason="K3b (C18): a gone worktree's card merges from its ref")
+def test_a_waiting_branch_whose_worktree_is_gone_still_merges_from_its_ref(
+    make_client, wait_run, project_dir
+):
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    client.__exit__(None, None, None)
+    shutil.rmtree(os.path.dirname(merge["kept_in"]), onexc=_writable)  # (deleted by hand)
+    client, _model = make_client({})
+    client.headers["Origin"] = ORIGIN
+    (kept,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert kept["status"] == "kept", kept
+    done = client.post(f"/api/merges/{merge['id']}/approve")
+    assert done.status_code == 200, done.text
+    assert lines(project_dir)[1] == "TWO-agent"
+
+
+@needs_git
+@pytest.mark.xfail(strict=True, reason="K3b (C19): a refused branch commit stays a branch card")
+def test_a_branch_whose_commit_was_refused_stays_a_branch_card(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    from app import git
+    from app.agent import AgentRunner
+
+    async def refused(self, owner, copy):
+        raise git.Refused("a hook said no")
+
+    monkeypatch.setattr(AgentRunner, "_branch_ready", refused)
+    _client, _cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    assert (merge["taken"] or {}).get("waits") is True, merge
+    assert (merge["branch"] or {}).get("name") == "koloni/two", merge
