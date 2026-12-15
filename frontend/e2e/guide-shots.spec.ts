@@ -874,9 +874,7 @@ test.describe('proven finish (0.1.6)', () => {
     await setProject(page, { check_command: '' })
   })
 
-  test('Settings: Check by kind of work and the app’s test runs where they are; the level menu', async ({
-    page,
-  }) => {
+  test('Settings: Check by kind of work and the app’s test runs where they are; the level menu', async ({ page }) => {
     await openFreshConversation(page)
     // (Full auto's judge as a project has it, 0.1.9: on - its switch in the menu; a risky command refused, a new
     // KOLONİ's since 0.1.13.)
