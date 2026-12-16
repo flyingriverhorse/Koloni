@@ -249,9 +249,29 @@ test('a fact put forward from a working state says it rests on no file, never ho
   })
   render(<MemoryPage memory={projectMemory({ core: [fact, fromState] })} {...handlers()} />)
   const [first, second] = within(panel('Facts')).getAllByRole('article')
-  expect(first).toHaveTextContent('how the file was looked at: read by the agent in the turn it was noted')
+  expect(first).toHaveTextContent('how the file was looked at: read by the agent in the answer it was noted in')
   expect(second).toHaveTextContent("no file - put forward from the agent's working state")
   expect(second).not.toHaveTextContent('how the file was looked at')
+})
+
+test('a stored reason that says "turn" reads in the page\'s words; any other is shown as it is', () => {
+  const changed = memoryRecord('f5', {
+    tier: 'fact',
+    text: 'The port is read from PORT.',
+    source: fact.source,
+    checked_how: 'changed by an agent in the turn it was noted',
+  })
+  const unseen = memoryRecord('f6', {
+    tier: 'fact',
+    text: 'Tests live in tests/.',
+    source: fact.source,
+    checked_how: 'not seen by KOLONİ',
+  })
+  render(<MemoryPage memory={projectMemory({ core: [changed, unseen] })} {...handlers()} />)
+  const [first, second] = within(panel('Facts')).getAllByRole('article')
+  expect(first).toHaveTextContent('how the file was looked at: changed by an agent in the answer it was noted in')
+  expect(second).toHaveTextContent('how the file was looked at: not seen by KOLONİ')
+  expect(panel('Facts')).not.toHaveTextContent(/in the turn it was noted/)
 })
 
 test('a fact no work can name says it is only found by looking it up', () => {
@@ -712,7 +732,7 @@ test('this project’s rules are one text with a counter, saved as written; what
   render(<MemoryPage memory={projectMemory({ rules: 'Sign off commits.' })} {...h} />)
   const told = await tab('Told')
   const about = within(told).getByText(
-    /This project’s rules are like an AGENTS\.md or CLAUDE\.md file: every agent working in this project is given them each turn\. Only you write either\./,
+    /This project’s rules are like an AGENTS\.md or CLAUDE\.md file: every agent working in this project is given them each time it starts\. Only you write either\./,
   )
   expect(about).not.toBeVisible()
   await userEvent.click(within(told).getByRole('button', { name: 'About this' }))
@@ -733,7 +753,7 @@ test('0.1.10: the Project notes are your words’ third paper, under the rules -
   const kept = '- Coder’s report (its words): the tax - fixed: added it'
   render(<MemoryPage memory={projectMemory({ project_notes: kept })} {...h} />)
   const rules = within(await tab('Told')).getByRole('region', { name: 'Project notes' })
-  expect(within(rules).getByText(/The Orchestrator is given them every turn/)).toBeInTheDocument()
+  expect(within(rules).getByText(/The Orchestrator is given them each time it answers/)).toBeInTheDocument()
   const box = within(rules).getByLabelText('Project notes')
   expect(box).toHaveValue(kept)
   expect(box).toHaveAttribute('maxlength', '4000')
@@ -1122,11 +1142,11 @@ test('a folder’s rules.md that differs from the saved rules is said; the box k
   expect(h.onSaveRules).toHaveBeenCalledWith('You may delete build/.')
 })
 
-test('Your words say what Full auto’s check reads there', async () => {
+test('Your words say that Full auto’s judge reads them', async () => {
   render(<MemoryPage memory={projectMemory()} {...handlers()} />)
   const told = await tab('Told')
-  expect(within(told).getByText(/box for your words/)).toHaveTextContent(
-    'At Full auto, with Full auto’s judge’s box for your words on (Settings › When you’re asked - once its measurement has passed), a harmful-looking command runs without a card when a line here names it and what it touches: “You may delete build/ and dist/.”, “Pushing branches other than main is fine.” One a line here forbids is not run: “Never push to main.”',
+  expect(within(told).getByText(/Full auto’s judge reads them/)).toHaveTextContent(
+    'At Full auto, Full auto’s judge reads them too when it looks at a command.',
   )
   expect(within(told).queryByText(/differs from what you saved here/)).not.toBeInTheDocument()
 })

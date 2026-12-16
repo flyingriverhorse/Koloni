@@ -8,9 +8,8 @@ An expert is a role that knows one topic from its sources, advises and reads onl
 2. **Let it learn.** On the Memory page's sources part, the topic's card shows what learning may cost beside
    **Learn**. Set **At most this much a learning (USD)** and **Learn with** (the model that writes the
    guide) if you want, then press **Learn**. KOLONİ reads the pages and a model writes a short guide.
-3. **Check what it learned.** Open the card: **Guide** shows the guide, **Pages** what was read and
-   skipped, and **Not known yet** what it could not answer. Press **Try it** and ask what an agent
-   would.
+3. **Check what it learned.** Open the card: **Guide** shows the guide, and **Pages** what was read and
+   skipped. Press **Try it** and ask what an agent would.
 4. **Give it more** if needed: add sources on its **Settings** tab and press **Learn more**. Learning
    again reads only what changed.
 5. **Use it.** The Orchestrator opens the expert when a job needs the topic. Other roles can use the

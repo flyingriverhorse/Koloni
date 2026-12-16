@@ -9,7 +9,9 @@ import pytest
 from sqlalchemy import select
 
 from app import git
+from app.agent.take_in_mixin import own_branch
 from app.db.models import Agent, Merge, Run
+from app.git.copies import BRANCH_PREFIX
 from tests.test_chat_flow import text
 from tests.test_git_view import run
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
@@ -121,7 +123,7 @@ def test_switch_waits_for_work_a_take_in_a_kept_copy_and_a_clean_tree(make_clien
         session.add(coder)
         session.commit()
         coder_id = coder.id
-    assert refused() == "Coder is at work — wait for the turn to end"
+    assert refused() == "Coder is at work — wait for the answer to end"
     with factory() as session:
         session.get_one(Run, run_id).status = "completed"
         session.get_one(Agent, coder_id).status = "completed"
@@ -129,12 +131,20 @@ def test_switch_waits_for_work_a_take_in_a_kept_copy_and_a_clean_tree(make_clien
         session.add(merge)
         session.commit()
         merge_id = merge.id
-    assert refused() == "Coder's finished work waits — Take in or Discard it first"
+    assert refused() == "Coder's finished work waits — copy what you want from it, or Discard it"
     with factory() as session:
         kept = session.get_one(Merge, merge_id)
         kept.status, kept.kept_in = "interrupted", str(repo)
+        kept.files = [{"path": "a.txt", "kind": "new", "state": "ready", "note": None}]
         session.commit()
     assert refused() == "Coder's work is kept in its copy — Take in or Discard it first"
+    with factory() as session:  # (nothing ready: only copied by hand, then Discard)
+        kept = session.get_one(Merge, merge_id)
+        kept.files = [{"path": "a.txt", "kind": "changed", "state": "conflict", "note": None}]
+        session.commit()
+    assert (
+        refused() == "Coder's work is kept in its copy — copy what you want from it, or Discard it"
+    )
     with factory() as session:
         session.get_one(Merge, merge_id).status = "discarded"
         session.commit()
@@ -194,7 +204,9 @@ def test_a_copy_says_the_branch_it_was_made_on(make_client, wait_run, repo):
     coder = next(
         a for a in client.get(f"/api/conversations/{cid}").json()["agents"] if a["name"] == "Coder"
     )
-    assert coder["copy"] == {"state": "own", "branch": "main"}
+    # (and the branch of its own it works on: 0.2.0)
+    on_branch = BRANCH_PREFIX + own_branch("Coder", coder["id"])
+    assert coder["copy"] == {"state": "own", "branch": "main", "on_branch": on_branch}
 
 
 # --- agents and branches: reading needs no switch; a switch under another's work is asked ----

@@ -1,19 +1,16 @@
 """No path of a file Take in refuses for a secret given on a card - one whose content holds the
-value, or whose name (a file's or a folder's) does - is told to a model in three places: the
-review's brief (`_diff_for_review`) and what an opener is told of files not taken in
-(`not_applied`) say such a file in one fixed sentence, no path; the end check's look of kept work
-(`merge.kept_work`) leaves it out, as Take in does. In the turn the value was given in, and in a
-later one (Fix it), where the value is gone and the copy knows only which paths held it
-(`Copy.secret_held`). The review's and the look's text are also masked of every value KOLONİ
-knows now (`raw.hidden`): one given in a Fix it turn, which that turn's copy is not told of."""
+value, or whose name (a file's or a folder's) does - is told to a model in the review's brief
+(`_diff_for_review`): it says such a file in one fixed sentence, no path. (What an opener was
+told of a plain copy's files not taken in went with the plain take-in, K3b-2.) In the answer the
+value was given in, and in a later one, where the value is gone and the copy knows only which paths held it
+(`Copy.secret_held`). The review's text is also masked of every value KOLONİ knows now
+(`raw.hidden`): one given in a later answer, which that copy is not told of."""
 
 import asyncio
-from types import SimpleNamespace
 
 import pytest
 
 from app.agent import AgentRunner, merge
-from app.agent.not_applied import not_applied
 from app.agent.words import SECRET_NOT_SHOWN
 from app.llm import raw
 from app.shell.commands import spellings_of
@@ -67,46 +64,18 @@ def reviewed(copy) -> str:
     return said
 
 
-def kept(copy) -> dict[str, str]:
-    found = {one.path: shown for one, shown in merge.kept_work(copy, "lead")}
-    assert not [path for path in REFUSED if path in found], found
-    assert not [one for one in GIVEN if one in "".join([*found, *found.values()])], found
-    assert "+two" in found["plain.txt"], found
-    return found
-
-
 def test_the_reviews_diff_names_no_file_refused_for_the_secret(copy):
     assert QUOTED in GIVEN and SECRET in GIVEN
     reviewed(copy)
-
-
-def test_kept_work_leaves_out_every_file_refused_for_the_secret(copy):
-    kept(copy)
 
 
 def test_in_a_later_turn_the_review_names_none_of_them(later):
     reviewed(later)
 
 
-def test_in_a_later_turn_kept_work_leaves_them_out(later):
-    kept(later)
-
-
-@pytest.mark.parametrize("when", ["copy", "later"])
-@pytest.mark.parametrize("why", [None, "the user discarded it"])
-def test_what_an_opener_is_told_names_none_of_them(when, why, request):
-    held = request.getfixturevalue(when)
-    files = {path: one for path, *_ in held.changes() if (one := merge._merge_file(held, path))}
-    assert [path for path in REFUSED if files[path]["state"] == "refused"] == list(REFUSED)
-    told = not_applied(SimpleNamespace(name="the recipe"), files, why)
-    assert not [one for one in GIVEN if one in told], told
-    assert not [path for path in REFUSED if path in told], told
-    assert f"{SECRET_NOT_SHOWN} ({len(REFUSED)} files)" in told and "plain.txt" in told, told
-
-
-def test_a_value_given_in_a_fix_it_turn_is_masked_in_the_review_and_the_look(later, monkeypatch):
-    """A Fix it turn's copy is loaded with no values of its own (`secrets` empty); one the user
-    gives in that turn is known to KOLONİ's masker (`raw.use`: every running turn's), not to it."""
+def test_a_value_given_in_a_later_answer_is_masked_in_the_review(later, monkeypatch):
+    """A later answer's copy is loaded with no values of its own (`secrets` empty); one the user
+    gives then is known to KOLONİ's masker (`raw.use`: every running answer's), not to it."""
     new = "second-made-up-value-7788"
     (later.root / "cfg.py").write_text(f"KEY = '{new}'\n", encoding="utf-8")
     monkeypatch.setattr(raw, "_source", lambda: [new])
@@ -114,5 +83,3 @@ def test_a_value_given_in_a_fix_it_turn_is_masked_in_the_review_and_the_look(lat
     monkeypatch.setattr(raw, "_read_at", 0.0)
     said = reviewed(later)
     assert new not in said and f"KEY = '{raw.HIDDEN}'" in said, said
-    found = kept(later)
-    assert new not in found["cfg.py"] and raw.HIDDEN in found["cfg.py"], found

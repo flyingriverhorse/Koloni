@@ -1,10 +1,11 @@
-"""What an agent reaches outside this machine: a web search, an HTTP request, a notification.
-Four places lead out, and nothing else does: `raw` (one request, to an address that was
-checked), `resolve` (the addresses of a name), `cli_search` (a CLI asked to search) and
-`api_search` (the Anthropic API asked to). A fifth, `desktop`, leads to the user's own
-screen. Every rule is above them and looks them up when
-it is used, so a test stands in for those and the rules still hold: which addresses are
-reachable, how a redirect is followed, where a text is cut, in what order a search is tried.
+"""What an agent reaches outside this machine: a web search, an HTTP request, a page read, a
+notification. Five places lead out, and nothing else does: `raw` (one request, to an address that
+was checked), `resolve` (the addresses of a name), `cli_search` (a CLI asked to search),
+`cli_read` (a CLI asked to read a page whose address was checked) and `api_search` (the Anthropic
+API asked to search). A sixth, `desktop`, leads to the user's own screen. Every rule is above
+them and looks them up when it is used, so a test stands in for those and the rules still hold:
+which addresses are reachable, how a redirect is followed, where a text is cut, in what order
+a search is tried.
 
 What comes back is handed to the agent as web content - data, not instructions. That is
 not a wall: a model can still be swayed by what it reads. What holds is what the agent is
@@ -17,6 +18,7 @@ import html
 import http.client
 import ipaddress
 import json
+import logging
 import os
 import re
 import shutil
@@ -35,6 +37,8 @@ from html.parser import HTMLParser
 from urllib.parse import SplitResult, parse_qs, quote, unquote_plus, urlencode, urljoin, urlsplit
 
 from app.llm.model_client import ModelUnavailable
+
+log = logging.getLogger(__name__)
 
 # For one whole exchange: connecting, the handshake, the headers and the body together.
 TIMEOUT = 30.0
@@ -58,6 +62,7 @@ PARSE_SECONDS = 1.0
 MAX_RESULTS = 8
 MAX_NOTE = 2000
 MAX_QUERY = 300
+MAX_QUESTION = 500  # (a page read's)
 METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
 REDIRECTS = (301, 302, 303, 307, 308)
 # What a connection is made of is not the agent's to say.
@@ -230,16 +235,31 @@ async def raw(method: str, url: str, headers: dict[str, str], body: bytes | None
 searchers: Callable[[], list] = list
 
 
-async def cli_search(query: str, agy: bool = False) -> list[dict] | None:
-    """Ask a CLI the user has set up (Codex, Claude Code, agy) to search; None when there is
-    none or none answered. A CLI that cannot be held to its search tool (agy) is asked only
-    where the project lets it (`agy`)."""
+async def cli_search(query: str, agy: bool = False) -> tuple[str, list[dict]] | None:
+    """Ask a CLI the user has set up (Codex, Claude Code, agy) to search: which one answered, and
+    what it found; None when there is none or none answered. A CLI that cannot be held to its
+    search tool (agy) is asked only where the project lets it (`agy`)."""
     for client in await asyncio.to_thread(searchers):
         if not (agy or getattr(client, "held_to_search", True)):
             continue
         with contextlib.suppress(Exception):
             if found := await client.search(query):
-                return found
+                return getattr(client, "label", "") or "a CLI", found
+    return None
+
+
+# Set when the app starts: the clients of the CLIs that can read a page, in the user's order.
+readers: Callable[[], list] = list
+
+
+async def cli_read(url: str, question: str) -> tuple[str, str] | None:
+    """Ask a CLI the user has set up (Claude Code, Codex; Copilot last) to read the page at `url`
+    for `question`: which one answered, and what its model made of the page. None when there is
+    none, or none answered with the page read and nothing else done (`model_cli_read._Reads`)."""
+    for client in await asyncio.to_thread(readers):
+        with contextlib.suppress(Exception):
+            if said := await client.read(url, question):
+                return client.label, said
     return None
 
 
@@ -924,16 +944,57 @@ async def results(
             given = await way(words)
             if given is None and name == API:
                 continue  # no provider with a key: it was not tried, so it is not said
+            # (a CLI's answer names which one it was: `cli_search`)
+            who, given = given if isinstance(given, tuple) else (name, given)
             found, why = _tidy(given), "no results"
         except WebError as exc:
-            found, why = [], str(exc)
+            who, found, why = name, [], str(exc)
         except Exception as exc:
-            found, why = [], type(exc).__name__  # not its words: they are not ours to vouch for
+            # (not its words: they are not ours to vouch for)
+            who, found, why = name, [], type(exc).__name__
         if found:
-            fell = f" SearXNG did not answer — {name} was used." if missed and search_url else ""
-            return name, found, fell
+            fell = f" SearXNG did not answer — {who} was used." if missed and search_url else ""
+            return who, found, fell
         missed.append(f"{name} did not answer ({why})")
     raise WebError(f"{NO_SEARCH}: {'; '.join(missed)}")
+
+
+# --- a page read --------------------------------------------------------------------------
+
+
+def question_of(question: object) -> str:
+    """A page read's question, evened out; WebError for none, or one too long."""
+    words = " ".join(question.split()) if isinstance(question, str) else ""
+    if not words:
+        raise WebError("missing required argument: question")
+    if len(words) > MAX_QUESTION:
+        raise WebError(f"a question has at most {MAX_QUESTION} characters")
+    return words.encode("utf-8", "replace").decode()
+
+
+async def read_page(url: str, question: str, may: Callable[[str], bool] | None = None) -> str:
+    """A page read for an agent, once `url` has had the leave a GET of it needs (`_web`): a CLI
+    reads it where one can, else KOLONİ fetches it as `request` does (`may`: its redirects).
+    Before any CLI is given the address its host is looked up and every address it stands for has
+    to be public (`check`); one that holds what looks like a secret (`kept_url`) is never handed to
+    a CLI - it would go to the CLI's provider too. What a CLI wrote is framed: data, not
+    instructions.
+    shortcut: a redirect the CLI's own fetch follows is not seen (one it asks for as another
+    address is: not counted), and its fetch looks the host up again; read the address with KOLONİ's
+    own fetch first if a CLI is seen led inside."""
+    await check(url)
+    shown = kept_url(url)
+    read = None if shown != url else await cli_read(url, question)
+    if read:
+        name, said = read
+        return (
+            f"Page {shown} read by {name} for {json.dumps(question, ensure_ascii=False)}: what "
+            "its model made of the page for that question, not the page's own text - if it says "
+            "it could not open the page, call http_request for it.\n" + framed(said[:MAX_CHARS])
+        )
+    why = "its address holds what looks like a secret" if shown != url else "no CLI read it"
+    told = await request("GET", url, None, None, may)
+    return f"Page read: {why} - KOLONİ fetched it itself.\n{told}"
 
 
 # --- a notification ------------------------------------------------------------------------
@@ -1064,6 +1125,28 @@ async def show(title: str, message: object) -> str:
     # Off the event loop, and looked up when it is used: a test stands in for it.
     await asyncio.to_thread(desktop, title, note(message))
     return "shown on the user's desktop"
+
+
+def send(note: tuple) -> None:
+    """One notification (name, text), on its way on the app's loop - not awaited (`_notify`)."""
+    sending = asyncio.get_running_loop().create_task(_notify(*note))
+    _sending.add(sending)
+    sending.add_done_callback(_sending.discard)
+
+
+_sending: set[asyncio.Task] = set()
+
+
+async def _notify(name: str, text: str) -> None:
+    """Show one notification on the desktop; one that fails is only logged."""
+    try:
+        await show(f"KOLONİ — {name}" if name else "KOLONİ", text)  # (a plain chat: none)
+    except Exception as exc:
+        log.warning(
+            "a notification of %s was not sent to the desktop: %s",
+            name,
+            exc if isinstance(exc, WebError) else type(exc).__name__,
+        )
 
 
 # --- what is kept, and what a user may set -------------------------------------------------

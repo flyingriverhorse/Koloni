@@ -10,12 +10,14 @@ import pytest
 
 import app.llm.model_native
 from app.agent.tiers_mixin import REFUSED_LAST
-from app.llm import raw
+from app.llm import cli_surface, raw
 from app.llm.model_native import _edits_patch, _files, _heredoc_patch
 from app.workspace import SECRET_CARD
+from tests.conftest import scaled
 from tests.test_agent_writes import wait_status
 from tests.test_agents_teams_scenarios import patch_role, spawn
 from tests.test_chat_flow import text
+from tests.test_claim_scenarios import git_project
 from tests.test_claude_native import nothing_was_asked
 from tests.test_codex_app_server_scenarios import ADD_B, card_for, heredoc, proposed, watched
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
@@ -25,7 +27,16 @@ from tests.test_spawn import begin, step
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 APPROVE, REJECT = "approve-once", "reject"
 ACCOUNT = ("someone-on-github", "someone@example.com")
+P4 = {"protocol": 4, "version": "1.0.114"}  # (a Copilot that speaks protocol 4, as 1.0.114 does)
 UNASKED = "ran without KOLONİ being asked (GitHub Copilot CLI's own rules)"
+
+
+@pytest.fixture
+def p3_below_full_auto(monkeypatch):
+    """A protocol-3 Copilot run natively below Full auto all the same: how its requests are read,
+    as at Full auto, where it runs so (below it, its talker runs: `cli_surface._copilot`)."""
+    checked = cli_surface.checked
+    monkeypatch.setattr(cli_surface, "checked", lambda client, _asks=False: checked(client))
 
 
 def answers(copilot_native):  # noqa: F811
@@ -48,16 +59,17 @@ def test_at_ask_copilots_command_is_a_card_and_runs_once_approved(
         [
             {"shell": "pytest -q", "output": "2 passed", "touches": {"ran.txt": "x"}},
             {"say": "Tests pass."},
-        ]
+        ],
+        **P4,  # (below Full auto a Copilot on protocol 3 runs as its talker)
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert (asked["status"], asked["command"], asked["origin"]) == ("proposed", "pytest -q", "cli")
     assert not (project_dir / "ran.txt").exists()  # nothing ran before the yes
     assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(copilot_native) == [("shell", APPROVE)]
+    assert answers(copilot_native) == [("hook", APPROVE)]
     (done,) = snap["commands"]  # one record: the card is the command
     assert (done["status"], done["exit_code"]) == ("exited", 0)
     assert done["output"].strip() == "2 passed"
@@ -70,14 +82,14 @@ def test_at_ask_a_rejected_command_is_rejected_and_never_runs(
     project_dir,  # noqa: F811
 ):
     client, provider = copilot_native(
-        [{"shell": "pytest -q", "touches": {"ran.txt": "x"}}, {"say": "Left it."}]
+        [{"shell": "pytest -q", "touches": {"ran.txt": "x"}}, {"say": "Left it."}], **P4
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"  # a rejection carries the turn on
-    assert answers(copilot_native) == [("shell", REJECT)]
+    assert answers(copilot_native) == [("hook", REJECT)]
     assert not (project_dir / "ran.txt").exists()
     assert [c["status"] for c in snap["commands"]] == ["rejected"]
     assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "denied")]
@@ -446,9 +458,7 @@ def test_a_copilot_that_never_answers_is_stopped(
 ):
     # (Its version is waited for for its error: not 10 s here. Before its run, one that says
     # nothing runs the old way - `test_cli_surface`: here its run is reached all the same.)
-    from app.llm import cli_surface
-
-    async def unchecked(client):
+    async def unchecked(client, _asks=False):
         return client
 
     monkeypatch.setattr(cli_surface, "checked", unchecked)
@@ -572,6 +582,7 @@ def test_a_turn_that_ends_aborted_is_not_a_success(
 # above; these are of a version that does.)
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_the_content_asked_about_is_its_file_edit_not_its_new_file_contents(
     copilot_native,
     wait_run,
@@ -579,25 +590,27 @@ def test_the_content_asked_about_is_its_file_edit_not_its_new_file_contents(
 ):
     # (An empty newFileContents is not a deletion: what it will hold is in fileEdits.)
     client, provider = copilot_native(
-        [{"write": "notes.txt", "content": "kept\n", "contents": "", "edits": True}, {"say": "ok"}]
+        [{"write": "GEMINI.md", "content": "kept\n", "contents": "", "edits": True}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
-    card = proposed(client, cid, "notes.txt")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    card = proposed(client, cid, "GEMINI.md")
     assert "+kept" in card["diff"]
     client.post(f"/api/file-changes/{card['id']}/approve")
     wait_run(client, cid, run_id)
-    assert (project_dir / "notes.txt").read_text(encoding="utf-8") == "kept\n"
+    assert (project_dir / "GEMINI.md").read_text(encoding="utf-8") == "kept\n"
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_a_deletion_is_asked_about_as_one(copilot_native, wait_run, project_dir):  # noqa: F811
-    client, provider = copilot_native([{"delete": "hello.py", "edits": True}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    client, provider = copilot_native([{"delete": "AGENTS.md", "edits": True}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "hello.py" in question["question"] and "delete" in question["question"]
+    assert "AGENTS.md" in question["question"] and "delete" in question["question"]
     client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Deny"}, headers=ORIGIN)
     wait_run(client, cid, run_id)
     assert answers(copilot_native) == [("write", REJECT)]
-    assert hello(project_dir) == "print('hi')\n"
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "print('hi')\n"
 
 
 def test_without_file_edits_a_write_elsewhere_than_it_names_is_rejected(
@@ -708,6 +721,7 @@ def test_a_command_naming_a_secret_outside_or_a_standing_file_is_a_card_at_full_
     assert not (project_dir / ".github").exists()
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_at_auto_edit_copilots_read_only_word_can_only_make_a_command_asked(
     copilot_native,
     wait_run,
@@ -868,6 +882,7 @@ def test_only_a_whole_single_quoted_here_string_to_apply_patch_is_a_patch(comman
     assert _heredoc_patch(command, "C:/p", powershell=True) is None
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_at_auto_edit_copilots_powershell_patch_is_taken_as_a_patch_without_a_card(
     copilot_native,
     wait_run,
@@ -915,6 +930,7 @@ def test_a_powershell_patch_copilot_asks_to_run_outside_its_sandbox_stays_a_comm
     assert answers(copilot_native) == [("shell", REJECT)] and not (project_dir / "b.py").exists()
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 def test_copilots_powershell_patch_with_a_second_command_stays_a_command_card(
     copilot_native,
     wait_run,
@@ -930,25 +946,6 @@ def test_copilots_powershell_patch_with_a_second_command_stays_a_command_card(
     client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert answers(copilot_native) == [("shell", REJECT)] and hello(project_dir) != "x"
-
-
-def test_a_rejected_powershell_patch_writes_nothing_and_closes_its_card(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider = copilot_native(
-        [{"shell": here_string(ADD_B), "touches": {"b.py": "x"}}, {"say": "ok"}]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
-    card = proposed(client, cid, "b.py")
-    assert "+print('b')" in card["diff"]
-    client.post(f"/api/file-changes/{card['id']}/reject")
-    snap = wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("shell", REJECT)] and not (project_dir / "b.py").exists()
-    assert [(f["path"], f["status"]) for f in snap["file_changes"]] == [("b.py", "rejected")]
-    assert snap["commands"] == []
-    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 
 # --- 11. The security review's probes (rev-r183): each stays a command ----------------------
@@ -1090,6 +1087,7 @@ def test_after_a_command_that_may_move_copilots_shell_a_patch_is_asked_as_a_comm
     assert [c["command"] for c in snap["commands"]] == [before, here_string(ADD_B)]
 
 
+@pytest.mark.usefixtures("p3_below_full_auto")
 @pytest.mark.parametrize("shell_type", [None, "cmd"])
 def test_a_here_string_in_a_shell_not_said_to_be_powershell_stays_a_command(
     copilot_native,
@@ -1218,9 +1216,10 @@ def test_a_new_shell_is_kolonis_own_word_never_one_copilot_or_its_model_sends(
                     "fullCommandText": SCRATCH_LINE,
                     "shellType": "powershell",
                     "new_shell": True,
+                    "at_root": True,
                 },
                 "tool": "powershell",
-                "args": {"command": SCRATCH_LINE, "new_shell": True},
+                "args": {"command": SCRATCH_LINE, "new_shell": True, "at_root": True},
             },
             {"say": "ok"},
         ],
@@ -1303,8 +1302,9 @@ def test_on_a_copilot_whose_shell_was_not_read_work_in_the_scratch_is_still_a_ca
     monkeypatch,  # noqa: F811
 ):
     # (By its own `status.get`; one that does not say runs the old way, `test_cli_surface`.
-    # Before the run its version is waited for, VERSION_SECONDS: not 10 s here.)
-    monkeypatch.setattr(app.llm.model_native, "VERSION_SECONDS", 1.0)
+    # Before the run its version is waited for, VERSION_SECONDS, a fake's start with it: at 1 s a
+    # loaded CI runner went past it, ran the old way and made no card - three times in two days.)
+    monkeypatch.setattr(app.llm.model_native, "VERSION_SECONDS", scaled(10.0))
     scratch(project_dir)
     client, provider = copilot_native([{"shell": SCRATCH_LINE}, {"say": "ok"}], **told)
     cid, run_id = start(client, project_dir, provider)
@@ -1315,23 +1315,34 @@ def test_on_a_copilot_whose_shell_was_not_read_work_in_the_scratch_is_still_a_ca
     assert answers(copilot_native) == [("shell", REJECT)]
 
 
-def test_in_a_working_copy_a_new_shells_work_in_the_scratch_is_still_a_card(
+@pytest.mark.parametrize(
+    "told", [{"version": READ}, P4], ids=["its-own-new-shell", "kolonis-prefix-at-its-hook"]
+)
+def test_in_a_working_copy_a_command_is_judged_at_its_root_only_where_kolonis_prefix_put_it(
+    told,
     copilot_native,
     wait_run,
     project_dir,
     monkeypatch,  # noqa: F811
 ):
-    # (Natively it works in the project - `own_copy` - so a copy is reached only by saying it
-    # may work in one; this guard alone makes the card, so this passes before k-copilot-cd too.)
-    from app.llm.model_native import CopilotNativeClient
+    # (Protocol 4: KOLONİ's prefix puts it at the worktree's root, judged there as a Claude Code
+    # Bash's in its worktree - Full auto runs it. Protocol 3: its own new shell was read in the
+    # project only, so in a worktree where it runs is not known - a card. K3a: the Coder works on a
+    # branch of a git project; where git holds none it works in the project itself.)
     from tests.test_native_copies import LEAD, begin
 
-    monkeypatch.setattr(CopilotNativeClient, "own_copy", True)
+    git_project(project_dir, monkeypatch)
     scratch(project_dir)
     client, provider = copilot_native(
-        [{"shell": SCRATCH_LINE}, {"say": "ok"}], default_steps=LEAD, version=READ
+        [{"shell": SCRATCH_LINE}, {"say": "ok"}], default_steps=LEAD, **told
     )
     cid, run_id = begin(client, project_dir, provider)
+    if told is P4:
+        snap = wait_run(client, cid, run_id)
+        assert next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+        assert answers(copilot_native) == [("hook", APPROVE)]
+        assert [(c["command"], c["cwd"]) for c in snap["commands"]] == [(SCRATCH_LINE, ".")]
+        return
     asked = card_for(client, cid, SCRATCH_LINE)
     assert asked["cwd"] is None and asked["danger"].startswith("Climbs out of .koloni/tmp")
     client.post(f"/api/commands/{asked['id']}/reject")
@@ -1344,70 +1355,6 @@ def test_in_a_working_copy_a_new_shells_work_in_the_scratch_is_still_a_card(
 # or edit; its arguments are the patch's text, and it asks one write with fileEdits.)
 
 TWO = "*** Begin Patch\n*** Add File: a.txt\n+made a\n*** Add File: b.txt\n+made b\n*** End Patch"
-
-
-def test_a_one_file_apply_patch_is_its_file_card(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider = copilot_native(
-        [{"patch": f"*** Begin Patch\n{UPDATE_HELLO}\n*** End Patch"}, {"say": "Patched."}]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
-    card = proposed(client, cid, "hello.py")
-    assert "+print('hello')" in card["diff"]
-    assert hello(project_dir) == "print('hi')\n"  # nothing written before the yes
-    client.post(f"/api/file-changes/{card['id']}/approve")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(copilot_native) == [("write", APPROVE)]
-    assert hello(project_dir) == "print('hello')\n"
-    assert [(f["path"], f["status"]) for f in snap["file_changes"]] == [("hello.py", "applied")]
-    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
-
-
-def test_a_two_file_apply_patch_is_asked_file_by_file_and_both_are_taken_in(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider = copilot_native([{"patch": TWO}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
-    for path in ("a.txt", "b.txt"):
-        card = proposed(client, cid, path)
-        assert f"+made {path[0]}" in card["diff"]
-        assert not (project_dir / "a.txt").exists()  # nothing before every file's yes
-        client.post(f"/api/file-changes/{card['id']}/approve")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(copilot_native) == [("write", APPROVE)]
-    assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
-        ("a.txt", "applied"),
-        ("b.txt", "applied"),
-    ]
-    assert (project_dir / "b.txt").read_text(encoding="utf-8") == "made b\n"
-    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
-
-
-def test_one_refused_file_of_an_apply_patch_refuses_it_all(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider = copilot_native([{"patch": TWO}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
-    client.post(f"/api/file-changes/{proposed(client, cid, 'a.txt')['id']}/approve")
-    client.post(f"/api/file-changes/{proposed(client, cid, 'b.txt')['id']}/reject")
-    snap = wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("write", REJECT)]
-    assert not (project_dir / "a.txt").exists() and not (project_dir / "b.txt").exists()
-    # (the one approved is closed as never made: its patch was declined)
-    assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
-        ("a.txt", "failed"),
-        ("b.txt", "rejected"),
-    ]
-    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 
 def test_an_apply_patch_that_ran_unasked_names_each_file(
@@ -1460,3 +1407,78 @@ def test_an_unasked_patch_names_only_the_files_its_lines_say():
         text = f"*** Begin Patch\n*** Add File: a.txt\n+x{sep}*** Add File: b.txt\n*** End Patch"
         item = _written("apply_patch", "c", text, False, True)["item"]
         assert item["unasked"] == ["a.txt"] and item["parts"] == ["c:0"], sep
+
+
+# (0.2.0: at Auto-edit an ordinary file is written at once; a file that steers agents keeps its diff
+# card - so do the apply_patch cards below.)
+UPDATE_AGENTS = UPDATE_HELLO.replace("hello.py", "AGENTS.md")
+TWO_STANDING = TWO.replace("a.txt", "AGENTS.md").replace("b.txt", "CLAUDE.md")
+
+
+@pytest.mark.usefixtures("p3_below_full_auto")
+def test_a_one_file_apply_patch_is_its_file_card(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    client, provider = copilot_native(
+        [{"patch": f"*** Begin Patch\n{UPDATE_AGENTS}\n*** End Patch"}, {"say": "Patched."}]
+    )
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    card = proposed(client, cid, "AGENTS.md")
+    assert "+print('hello')" in card["diff"]
+    written = project_dir / "AGENTS.md"
+    assert written.read_text(encoding="utf-8") == "print('hi')\n"  # nothing before the yes
+    client.post(f"/api/file-changes/{card['id']}/approve")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert answers(copilot_native) == [("write", APPROVE)]
+    assert written.read_text(encoding="utf-8") == "print('hello')\n"
+    assert [(f["path"], f["status"]) for f in snap["file_changes"]] == [("AGENTS.md", "applied")]
+    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
+
+
+@pytest.mark.usefixtures("p3_below_full_auto")
+def test_a_two_file_apply_patch_is_asked_file_by_file_and_both_are_taken_in(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider = copilot_native([{"patch": TWO_STANDING}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    for path, made in (("AGENTS.md", "a"), ("CLAUDE.md", "b")):
+        card = proposed(client, cid, path)
+        assert f"+made {made}" in card["diff"]
+        assert not (project_dir / "AGENTS.md").exists()  # nothing before every file's yes
+        client.post(f"/api/file-changes/{card['id']}/approve")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert answers(copilot_native) == [("write", APPROVE)]
+    assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
+        ("AGENTS.md", "applied"),
+        ("CLAUDE.md", "applied"),
+    ]
+    assert (project_dir / "CLAUDE.md").read_text(encoding="utf-8") == "made b\n"
+    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
+
+
+@pytest.mark.usefixtures("p3_below_full_auto")
+def test_one_refused_file_of_an_apply_patch_refuses_it_all(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider = copilot_native([{"patch": TWO_STANDING}, {"say": "ok"}])
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    client.post(f"/api/file-changes/{proposed(client, cid, 'AGENTS.md')['id']}/approve")
+    client.post(f"/api/file-changes/{proposed(client, cid, 'CLAUDE.md')['id']}/reject")
+    snap = wait_run(client, cid, run_id)
+    assert answers(copilot_native) == [("write", REJECT)]
+    assert not (project_dir / "AGENTS.md").exists() and not (project_dir / "CLAUDE.md").exists()
+    # (the one approved is closed as never made: its patch was declined)
+    assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
+        ("AGENTS.md", "failed"),
+        ("CLAUDE.md", "rejected"),
+    ]
+    assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]

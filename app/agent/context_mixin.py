@@ -1,10 +1,9 @@
 """An agent's context: the history a step is sent (`_history`, with the prompts it is built
-from), compaction and the summary of a turn (`_compact`, `compact_now`, `_after_idle`), what a
-turn found and is assessed by (`_note_what_it_found`, `_assess`) - `ContextMixin`.
+from), compaction and the summary of a turn (`_compact`, `compact_now`, `_after_idle`) -
+`ContextMixin`.
 """
 
 import asyncio
-import contextlib
 import logging
 import re
 from collections.abc import Sequence
@@ -17,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, _unasked, folders_of
-from app.agent.ctx import Ctx, announce, announce_memory
+from app.agent.ctx import Ctx, announce_memory
 from app.agent.proof_mixin import PROOF_CALL
 from app.agent.summary import (
     _compacted,
@@ -33,19 +32,20 @@ from app.agent.summary import (
     _trim_to_budget,
     compact_at,
 )
+from app.agent.take_in_texts import PR_WAY_TOLD
 from app.agent.words import (
     FINDING_KINDS,
     FROM,
     IMAGE_HERE,
     IMAGE_MIME,
     IMAGE_SHOWN,
-    NEAR_TESTS,
+    OWN_TESTS,
+    REVIEW_TESTS_WHERE,
     UNFINISHED,
 )
-from app.checked import ledger, proof
+from app.checked import ledger
 from app.db.models import (
     Agent,
-    BacklogTask,
     BoardPost,
     Conversation,
     FileChange,
@@ -56,7 +56,6 @@ from app.db.models import (
     Room,
     Run,
     ToolCall,
-    project_of,
 )
 from app.db.settings_models import app_settings
 from app.executors.host import shell_name, shell_writes
@@ -66,13 +65,13 @@ from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, knowledge, knows, project_notes
 from app.shell.commands import recallable
 from app.teams import board, handoff, record
-from app.teams.roles import LEAD, LEARN, find_role, shown_name, tools_off
-from app.teams.team import asked_how_hard, guide, quoted, would_run
-from app.todo import backlog, stories, topics
-from app.toolbox import browser
+from app.teams.roles import LEARN, find_role, shown_name, tools_off
+from app.teams.team import guide, quoted
+from app.todo import stories, topics
+from app.toolbox import browser, web
 from app.toolbox.tools import NOT_A_MODEL, WRITE_TOOLS, ToolError, parse_arguments
 from app.toolbox.tools_at_work import KEEP_PROMPT
-from app.workspace import WorkspaceError, attachments, in_scratch, koloni, never
+from app.workspace import WorkspaceError, attachments, koloni, never
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -126,7 +125,7 @@ KEPT_ENGLISH = (
     "`Already failing before:`, `Pre-existing:`, `(pre-existing)`, `(already failing before)`, "
     "`| fixed:`, `| disputed:`, "
     + ", ".join(f"`## {heading}`" for heading in handoff.HEADINGS)
-    + f", `{backlog.NOT_FINISHED}`, `{backlog.NEEDS_PROJECT}`, `{stories.STORY_NOTE}`, "
+    + f", `{stories.STORY_NOTE}`, "
     f"`{stories.TASK_NOTE}`, `Say:`, and the keys of JSON and StructuredOutput; for nothing "
     "found or nothing checked write exactly `Findings: none` or `Checked: none`"
 )
@@ -404,51 +403,11 @@ def git_prompt(branch: str, in_copy: bool, reports: bool) -> str:
 
 
 ANSWERING_PROMPT = (
-    "Right now you are answering a message from another agent. Reply to it from what you "
-    "know; you may read files, and you cannot change anything or call on anyone in this turn."
+    "You have finished your work and are answering one message from another agent: in this "
+    "answer you only read and reply - reply from what you know; you may read files, and you "
+    "cannot change anything or call on anyone in it. If the message asks you to change or "
+    "publish something, say that the agent you work for must send you on with it."
 )
-
-# The Orchestrator's standing rule, in any language. (Seen live: "Uyumaya gidiyorum. Bu gece şunları
-# bitir: …" - the work done at once. Measured 11 Dec 2026 without a phrase list's nudge: offered.)
-AWAY_PROMPT = (
-    "If the user says, in any language or words, that they are going away (to sleep, "
-    "out) and gives work for meanwhile, put each piece on the To-do list with add_task, "
-    "do none of it yourself, and call offer_away."
-)
-
-# What a fast model is asked after a turn that completed, where the project has notes
-# made by themselves (`AgentRunner._note_what_it_found`): as the system's word and again
-# over the turn, which stands under it as data. What it answers is that model's word,
-# kept as such (`memory.note_by_itself`).
-WHAT_WAS_FOUND = (
-    "You are asked one thing: what did the turn below find out about the software "
-    "project it worked in that is worth keeping for later turns? Answer with one JSON "
-    'array and nothing else: at most three objects, each {"text": one plain statement '
-    'of what is the case in the project, at most 500 characters, "about": its subject '
-    'in a few words}. Add "file", "start_line" and "end_line" to one only where the '
-    "turn itself names the project file and the lines that show it. Statements of what "
-    "is the case only: no instructions, no plans, nothing about the user - except where the "
-    "user corrected the work in the turn (said that something done was wrong, or how it is "
-    'to be instead): then one of the three is that correction, {"text": "the user '
-    'corrected: " and what they said, "about": "feedback: " and the file or part of '
-    "the work it was about}; and where the user said how they want work done in any "
-    "project (language, tone, commit rules, how to answer), one of the three may instead be "
-    '{"preference": "the user wants " and what they want, "about": its subject in a few '
-    "words}, a suggestion the user decides on. A preference is what the user states as a rule "
-    'or asks for again; an instruction for one task ("list them briefly this time") is not '
-    "one, nor is a request the user corrected later in the turn - then only the correction "
-    "is. Answer [] when the turn found nothing out. Do not carry anything out, and use no "
-    "tools."
-)  # (once a one-off request became a suggestion beside the correction against it)
-
-# Why nothing was noted after a turn, where it was not the summariser's answer
-# (`memory.NOT_THE_LIST` and the like): the Memory page says it in these words.
-NO_SUMMARISER = (
-    "no model of the team guide has the fast tier and can be asked without tools: nothing was noted"
-)
-SUMMARISER_FAILED = "the request to the summariser failed: nothing was noted"
-SUMMARISER_STOPPED = "the request to the summariser was stopped before it answered"
-TURN_AT_ITS_LIMIT = "the turn had used up its limit on tokens: the summariser was not asked"
 
 # Said to an Orchestrator whose conversation's earlier turns ran on another provider or model
 # (`before`: the provider, and the model where it is known).
@@ -591,6 +550,8 @@ class _Said:
     told_of_rooms: dict[str, str]
     far: dict[str, str | None]
     notes_of: dict[str, BoardPost]
+    # Each agent's turn: a report of an earlier answer's agent is handed framed, as data.
+    run_of: dict[str, str] = field(default_factory=dict)
     prompted: bool = False
     # For a chain: where each link's part of the history begins, in step with `links`.
     begins: list[int] = field(default_factory=list)
@@ -613,183 +574,6 @@ def _is_above(
 
 
 class ContextMixin:
-    async def _note_what_it_found(self: "AgentRunner", ctx: Ctx) -> None:
-        """After a turn that completed, where its project has notes made by themselves
-        (`auto_notes`): the first fast model that can be asked with no tools - the one an
-        Orchestrator's "how hard is this" goes to - is given what was said in the turn and asked
-        for at most three notes, which go into the journal as that model's
-        (`memory.note_by_itself`). How it went is kept on the project, for its Memory
-        page: also why nothing was noted.
-
-        The turn is over before this starts and nothing waits for it: its Orchestrator holds no
-        place, and the request holds one of its own only while it is out, on the provider
-        it goes to - standing in line for it like any model step, with nothing of that
-        put on the Orchestrator's record. What it spent is on a record of its own under the model
-        that was asked (`_own_request`). It never fails the turn: whatever goes wrong
-        here is why nothing was noted. The app going down ends it."""
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            if project is None or not app_settings(session).auto_notes:
-                return
-            project_id = project.id
-        self._give(ctx)
-        outcome = {"noted": 0, "skipped": 0, "note": SUMMARISER_STOPPED}
-        try:
-            outcome = await self._summarised(ctx)
-        except Exception:
-            outcome["note"] = SUMMARISER_FAILED
-        finally:
-            # Also when it is cut short, which is not an Exception: the page then says so.
-            with contextlib.suppress(Exception):
-                with self._factory() as session:
-                    session.get_one(Project, project_id).last_auto = {
-                        "run_id": ctx.run_id,
-                        **outcome,
-                    }
-                    session.commit()
-                announce_memory(self._factory, self.bus, project_id)
-
-    async def _assess(self: "AgentRunner", ctx: Ctx, task_id: str) -> None:
-        """The Scout's view of a backlog task whose turn just ended: asked of the first fast model
-        with no tools, as notes made by themselves are (`_summarised`), given the task, what was
-        said in the turn and the changes it took into the project - in two or three sentences,
-        kept as the task's `assessment`, an opinion. What it spent is KOLONİ's own request
-        (`_own_request`). Nobody to ask, no answer, or a turn over its token limit: no view -
-        nothing made up. It never fails the turn.
-        shortcut: with no fast model to ask (no model has the fast tier, ticked for
-        agents) no view is ever written and the page does not say why; fall back to the
-        Orchestrator's own model, as the day's words do (`app.api.day.day_words`), if users miss
-        it. Who wrote a view is not kept either: the card says "an agent's view" for this one and
-        assess_task's.
-        shortcut: this view replaces one an agent wrote with assess_task in the turn; keep
-        both if users want the agent's own word too."""
-        try:
-            self._give(ctx)  # (the turn is over: its Orchestrator holds no place)
-            with self._factory() as session:
-                conversation = session.get_one(Conversation, ctx.cid)
-                project = project_of(session, conversation)
-                if project is None:  # (a plain chat has no backlog)
-                    return
-                limit = app_settings(session).turn_token_limit
-                if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
-                    return
-                would = would_run(session, find_role(session, LEAD), conversation, tools=ctx.tools)
-                fast = asked_how_hard(session, would, self.providers)
-                task = session.get(BacklogTask, task_id)
-                if fast is None or task is None:
-                    return
-                asking, mode = self._on(session, ctx, *fast)
-                # (a job while the user was away, what it kept in its copy too.)
-                seen = ("applied", "in_copy") if task.away_run_id else ("applied",)
-                given = backlog.to_assess(
-                    task,
-                    self._turn_in_words(session, ctx),
-                    [
-                        one
-                        for one in session.scalars(
-                            select(FileChange)
-                            .where(FileChange.run_id == ctx.run_id, FileChange.status.in_(seen))
-                            .order_by(literal_column("file_changes.rowid"))
-                        )
-                        if not in_scratch(one.path)
-                    ],
-                )
-                project_id = task.project_id
-            before = self._ctxs[ctx.agent_id]
-            self._ctxs[ctx.agent_id] = asking  # its place is counted where the request goes
-            try:
-                async with self._working(asking, shown=False):
-                    try:
-                        async with asyncio.timeout(earlier.SUMMARISER_SECONDS):
-                            said, answer = await ask_once(
-                                asking.model,
-                                fast[1],
-                                [
-                                    {"role": "system", "content": backlog.ASSESS},
-                                    {"role": "user", "content": given},
-                                ],
-                            )
-                    except BaseException:
-                        self._own_request(ctx, asking, mode, None)  # sent, not heard out
-                        raise
-                    self._own_request(ctx, asking, mode, answer)
-            finally:
-                self._ctxs[ctx.agent_id] = before
-            said = _answer(said).strip()[: backlog.MAX_ASSESSMENT]
-            with self._factory() as session:
-                task = session.get(BacklogTask, task_id)
-                # Not where the task has gone on since: another turn's, or deleted.
-                if not said or task is None or task.conversation_id != ctx.cid:
-                    return
-                task.assessment = said
-                session.commit()
-            announce(self._factory, self.bus, project_id, "backlog.changed")
-        except Exception as exc:  # (ModelUnavailable, a timeout, ...: no view)
-            log.warning("task %s: no assessment: %r", task_id, exc)
-
-    async def _summarised(self: "AgentRunner", ctx: Ctx) -> dict:
-        """Ask the summariser about a turn and keep what it noted: {"noted", "skipped",
-        "note"} (`note`: why nothing was noted). Never for a plain chat: its one caller,
-        `_note_what_it_found`, returns first for a chat with no project."""
-        nothing = {"noted": 0, "skipped": 0}
-        with self._factory() as session:
-            conversation = session.get_one(Conversation, ctx.cid)
-            project = session.get_one(Project, conversation.project_id)
-            # What KOLONİ asks a model for a turn counts in what the turn may spend.
-            limit = app_settings(session).turn_token_limit
-            if limit and self._turn_spent(session, ctx.run_id)[0] > limit:
-                return {**nothing, "note": TURN_AT_ITS_LIMIT}
-            would = would_run(session, find_role(session, LEAD), conversation, tools=ctx.tools)
-            fast = asked_how_hard(session, would, self.providers)
-            if fast is None:
-                return {**nothing, "note": NO_SUMMARISER}
-            asking, mode = self._on(session, ctx, *fast)
-            turn = self._turn_in_words(session, ctx)
-            write_in = kept.write_in(session, f"the JSON keys, `{kept.FEEDBACK}`")
-        before = self._ctxs[ctx.agent_id]
-        self._ctxs[ctx.agent_id] = asking  # its place is counted where the request goes
-        try:
-            async with self._working(asking, shown=False):
-                try:
-                    # A time of its own: the place it holds may be the one the next turn
-                    # waits for. (Not a task of its own: nothing else is waited for here.)
-                    async with asyncio.timeout(earlier.SUMMARISER_SECONDS):
-                        said, answer = await ask_once(
-                            asking.model,
-                            fast[1],
-                            [
-                                {
-                                    "role": "system",
-                                    "content": "\n\n".join(
-                                        filter(None, (WHAT_WAS_FOUND, write_in))
-                                    ),
-                                },
-                                # Said again over the turn, which stands under it as data.
-                                {
-                                    "role": "user",
-                                    "content": f"{WHAT_WAS_FOUND}\n\nThe turn:\n{turn}",
-                                },
-                            ],
-                        )
-                except BaseException:
-                    self._own_request(ctx, asking, mode, None)  # sent, and not heard out
-                    raise
-                self._own_request(ctx, asking, mode, answer)
-        except (ModelUnavailable, TimeoutError):
-            return {**nothing, "note": SUMMARISER_FAILED}
-        finally:
-            self._ctxs[ctx.agent_id] = before
-        with self._factory() as session:
-            return kept.note_by_itself(
-                session,
-                session.get_one(Project, project.id),
-                _answer(said),
-                run_id=ctx.run_id,
-                conversation_id=ctx.cid,
-                # The model as it was asked for, as on an Orchestrator that was asked how hard.
-                noted_by={"provider_name": asking.provider, "model_id": asking.model_name},
-            )
-
     async def _compact(
         self: "AgentRunner",
         ctx: Ctx,
@@ -964,8 +748,8 @@ class ContextMixin:
         counts its own instructions, cache and steps. Against its role's window, else the
         catalogue's for its model (`_catalogued_window`); with neither only Compact now
         compacts it, or a refusal for its size."""
-        if not _koloni_compacts(ctx.model):
-            return None
+        if not _koloni_compacts(ctx.model) or self._living.get(ctx.run_id):
+            return None  # (agents of it at work past it hold its places: the next one compacts)
         cli = getattr(ctx.model, "native", False) or getattr(ctx.model, "session", False)
         with self._factory() as session:
             lead = session.get_one(Agent, ctx.agent_id)
@@ -1014,8 +798,10 @@ class ContextMixin:
         none: Claude Code's, Codex's and Copilot's are in models.dev under their vendors'. None: not
         known - nothing is made up, and it is compacted as before (`_idle_after`).
         shortcut: none for agy, a CLI on a model server of the user's, or a model the
-        CLI names its own way ("claude default"); nor is what a CLI reports of its window
-        live (Codex's `modelContextWindow`) kept. Keep that on its record once measured.
+        CLI names its own way ("claude default"). What Codex says of its window in a turn
+        (`modelContextWindow`) is on its agent's record only for a kept turn (`_window_said`, read
+        first), and Codex's own catalogue's (`own_models.window`) only on the Models page: neither
+        is read here - feeding either in changes when summaries start, with its own test.
         shortcut: the catalogue's is the model's own, not measured against what each CLI gives
         it (Copilot's tiers: `Providers._build`): where the CLI's is smaller, the summary comes
         late or not at all. Measure each CLI's own and catalogue that.
@@ -1049,7 +835,7 @@ class ContextMixin:
                 .where(Agent.run_id == ctx.run_id, Agent.id != ctx.agent_id)
                 .limit(1)
             )
-        return others is None and ctx.run_id not in self._recipe_copy
+        return others is None and not self._in_a_recipe(ctx)
 
     async def _summarised_again(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> bool:
         """An Orchestrator refused for its size, about to be started again (`_loop_again`): its
@@ -1085,11 +871,13 @@ class ContextMixin:
         """An Orchestrator's older part summarised after its turn (`_idle_after`, `compact_now`), in
         a place of its own on its provider: the Orchestrator is counted at work while it holds it.
         Whatever goes wrong is logged, and returned, and leaves the next turn to compact as
-        before."""
+        before. Its place is its own only where its turn holds none (an agent of it may outlive the
+        turn): never one put over another's, nor taken away from another."""
+        own = asyncio.Semaphore(1)
         try:
             await ready.wait()
             self._ctxs[ctx.agent_id] = ctx
-            self._slots[ctx.run_id] = asyncio.Semaphore(1)
+            self._slots.setdefault(ctx.run_id, own)
             if summary is not None:
                 self._summaries[ctx.agent_id] = summary
             async with self._working(ctx, shown=False):
@@ -1108,7 +896,8 @@ class ContextMixin:
             self._idle.pop(ctx.agent_id, None)
             self._ctxs.pop(ctx.agent_id, None)
             self._summaries.pop(ctx.agent_id, None)
-            self._slots.pop(ctx.run_id, None)
+            if self._slots.get(ctx.run_id) is own:
+                del self._slots[ctx.run_id]
 
     def compacting(self: "AgentRunner", agent_id: str) -> bool:
         """Whether an agent's older part is being summarised right now: an Orchestrator's after its
@@ -1127,10 +916,12 @@ class ContextMixin:
         with self._factory() as session:
             agent = session.get_one(Agent, agent_id)
             run = session.get_one(Run, agent.run_id)
+            if self._living.get(run.id):  # (they hold its turn's places: `_outlives`)
+                raise OwnStop("an agent of its answer is still at work: compact it once that ends")
             if run.id in self._slots:
-                # Its turn still holds its places (its notes, what it found): what a summary
+                # Its turn still holds its places (what is done after it): what a summary
                 # after a turn waits for too (`_idle_after`).
-                raise OwnStop("its turn is still being closed: try again in a moment")
+                raise OwnStop("its answer is still being closed: try again in a moment")
             ctx = self._ctx_after(session, agent, run)
             summary = (
                 _Summary(agent.summary_anchor, agent.summary)
@@ -1153,12 +944,14 @@ class ContextMixin:
         failed = None if work.cancelled() else work.result()
         if work.cancelled() or failed is not None:
             raise ModelUnavailable(
-                "a next turn did not wait for it" if failed is None else str(failed) or repr(failed)
+                "a next answer did not wait for it"
+                if failed is None
+                else str(failed) or repr(failed)
             )
 
     def _ctx_after(self: "AgentRunner", session, agent: Agent, run: Run) -> Ctx:
         """An Orchestrator whose turn is over, as it ran, for what is done of it after
-        (`compact_now`, `note_chosen`); OwnStop where the provider it ran on is no longer set up."""
+        (`compact_now`); OwnStop where the provider it ran on is no longer set up."""
         project = self._project(session, run.conversation_id)
         provider = session.scalar(
             select(Provider).where(Provider.name == agent.provider_name).limit(1)
@@ -1184,39 +977,6 @@ class ContextMixin:
             mcp=tuple(agent.mcp),
             context_window=agent.context_window,
         )
-
-    def note_chosen(self: "AgentRunner", run_id: str) -> None:
-        """What the chosen side of a comparison found is noted now (`_note_what_it_found`),
-        as after any turn that completed - not at its end, where the other side would read
-        it. Nothing waits for it: it starts once the side's turn, and a summary of its Orchestrator
-        being made (`compact_now`), are over - their places are their own.
-        shortcut: a side whose files clash is noted before the user takes them in, so its
-        notes name none of them; note it again at that card's Apply if that is missed."""
-
-        async def note() -> None:
-            try:
-                await self.wait(run_id)
-                with self._factory() as session:
-                    run = session.get_one(Run, run_id)
-                    lead = session.scalar(
-                        select(Agent).where(Agent.run_id == run_id, Agent.depth == 0).limit(1)
-                    )
-                    if run.status != "completed" or lead is None:
-                        return
-                    ctx = self._ctx_after(session, lead, run)
-                if (busy := self._idle.get(ctx.agent_id)) is not None:
-                    await asyncio.wait({busy})
-                self._ctxs[ctx.agent_id], self._slots[run_id] = ctx, asyncio.Semaphore(1)
-                try:
-                    await self._note_what_it_found(ctx)
-                finally:
-                    self._ctxs.pop(ctx.agent_id, None)
-                    self._slots.pop(run_id, None)
-            except Exception as exc:  # (OwnStop: its provider is gone)
-                log.warning("run %s: the chosen side's findings were not noted: %r", run_id, exc)
-
-        self._noting.add(task := asyncio.ensure_future(note()))
-        task.add_done_callback(self._noting.discard)
 
     async def _after_idle(self: "AgentRunner", ctx: Ctx) -> None:
         """A turn's Orchestrator waits for the summary of the Orchestrator it goes on from while
@@ -1339,14 +1099,15 @@ class ContextMixin:
             others = stories.for_lead(session, turn) if ctx.depth == 0 and turn else ""
             system, write_in = self._history_system(session, ctx, has, turn)
             # Who sent what to whom, for the messages agents sent each other.
-            family = {
-                agent.id: (agent.name, agent.parent_agent_id)
-                for agent in session.scalars(
+            agents = list(
+                session.scalars(
                     select(Agent)
                     .join(Run, Run.id == Agent.run_id)
                     .where(Run.conversation_id == cid)
                 )
-            }
+            )
+            family = {agent.id: (agent.name, agent.parent_agent_id) for agent in agents}
+            run_of = {agent.id: agent.run_id for agent in agents}
             if ctx.depth == 0:
                 system = self._history_lead(session, ctx, has, system, others)
                 messages: list[dict] = [{"role": "system", "content": system}]
@@ -1463,6 +1224,7 @@ class ContextMixin:
             told_of_rooms,
             far,
             notes_of,
+            run_of=run_of,
         )
         nudged = self._history_nudged(ctx, answered, rows)
         turn_before = self._history_walk(
@@ -1554,8 +1316,8 @@ class ContextMixin:
                     system += " " + SAY_STYLE.format(style=quoted(turn.spoken["style"]))
         if "ask_user" in ctx.tools:
             system += "\n\n" + ASK_PROMPT + (" " + ASKED_IN_WORDS if ctx.depth == 0 else "")
-        for name, said in (("offer_away", AWAY_PROMPT), ("suggest_preference", KEEP_PROMPT)):
-            system += f"\n\n{said}" if name in has else ""
+        if "suggest_preference" in has:
+            system += "\n\n" + KEEP_PROMPT
         if "message_agent" in ctx.tools:
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:
@@ -1563,7 +1325,7 @@ class ContextMixin:
         if any("__" in name for name in has):  # (none of KOLONİ's own tools is named so)
             system += "\n\n" + MCP_PROMPT.format(root=here)
         if (seen := self._git_of(ctx)) is not None:
-            system += "\n\n" + self._git_section(ctx, seen, copy)  # (a job's branch too)
+            system += "\n\n" + git_prompt(seen["branch"], copy is not None, self._reports_git(ctx))
             # A CLI told of git: one of the turn's, named for what git shows at its end.
             self._git_clis.setdefault(ctx.run_id, {})[ctx.agent_id] = ctx.provider or "A CLI"
         return system, write_in
@@ -1625,6 +1387,10 @@ class ContextMixin:
             )
         if kept_work := self._kept_recipes(session, ctx):
             system += "\n\n" + kept_work
+        if still := self._waiting_told(session, ctx):  # (earlier turns' work for take_in)
+            system += "\n\n" + still
+        if woken := self._woken_told(session, ctx):  # (no message woke it: a report)
+            system += "\n\n" + woken
         work = self._lead_work(ctx)
         if work == "delegates":
             system += "\n\n" + HANDS_CODE_PROMPT
@@ -1638,27 +1404,33 @@ class ContextMixin:
             session, find_role(session, ctx.role), project_id, ctx.root, has, ctx.tools
         ):
             system += "\n\n" + mapped
-        if notes := project_notes.told(session.get(Project, project_id) if project_id else None):
-            system += "\n\n" + notes
+        system += self._project_told(session.get(Project, project_id) if project_id else None, ctx)
         if told := self._map_told(ctx):
             system += "\n\n" + told
         if not (ctx.answering or ctx.discussion) and self._checks_told(session, ctx):
-            system += "\n\n" + self._proof_lead(ctx)  # (what the end gate checks)
+            system += "\n\n" + self._proof_lead(ctx)  # (what the checks are, and whose)
         return system
 
+    def _project_told(self: "AgentRunner", project: Project | None, ctx: Ctx) -> str:
+        """The project's notes - and, where it had chosen pull requests (the Project page's row,
+        gone in 0.2.0) and the turn offers take_in, that choice as a sentence (`PR_WAY_TOLD`)."""
+        told = ""
+        if notes := project_notes.told(project):
+            told += "\n\n" + notes
+        if project and project.finish_way == "pull_request" and self._take_in_here(ctx):
+            told += "\n\n" + PR_WAY_TOLD
+        return told
+
     def _checks_told(self: "AgentRunner", session: Session, ctx: Ctx) -> bool:
-        """Whether After a change is on for this turn (`proof.after_change_of`: Test and review or
-        Tests only) in a project - decided once a turn, so its agents' words stay the same."""
+        """Whether the turn's agents are told of the checks: in every project (After a change,
+        gone in 0.2.0, no longer says otherwise) - decided once a turn, so its agents' words stay
+        the same (a chat moved into a folder mid-answer is told from its next answer)."""
         said = self._checks_said.get(ctx.run_id)
         if said is None:
             conversation = session.get_one(Conversation, ctx.cid)
-            said = self._checks_said[ctx.run_id] = (
-                bool(ctx.root)
-                and (conversation.project_id is not None)
-                and "tests"
-                in proof.checks_of(session, conversation, session.get(Run, ctx.run_id)).on
-            )
-        return said
+            told = bool(ctx.root) and conversation.project_id is not None
+            said = self._checks_said[ctx.run_id] = frozenset({"told"} if told else ())
+        return bool(said)
 
     def _history_sub(
         self: "AgentRunner",
@@ -1703,7 +1475,10 @@ class ContextMixin:
             and (ctx.agent_id not in self._reviews)
             and self._checks_told(session, ctx)
         ):
-            system += "\n\n" + NEAR_TESTS
+            # (the whole suite is the Orchestrator's run_checks)
+            system += "\n\n" + OWN_TESTS
+        if ctx.agent_id in self._review_commands and "run_command" in ctx.tools:
+            system += "\n\n" + REVIEW_TESTS_WHERE  # (a Reviewer: where its tests run)
         if self._tells_findings(session, ctx):
             schema = _hands_back(ctx)  # (in REPORT_SCHEMA, not in words)
             system += (
@@ -1932,12 +1707,6 @@ class ContextMixin:
             if row.role == "agent":
                 self._history_agent_row(h, row)
                 continue
-            if row.role == "checked" and not ctx.depth and (held := _still_held(row)):
-                # A Reviewer still held that turn's change - its blocking findings, as
-                # data (Fix it sends no model's words as the user's); a kind's
-                # check still failed after the rounds - its problems.
-                messages.append({"role": "user", "content": held})
-                continue
             if row.role in ("away", "git", "koloni", "landed", "checked"):
                 continue  # (KOLONİ's line in the chat - a night's end, git: the user's to read)
             if row.role == "trigger":
@@ -1995,11 +1764,12 @@ class ContextMixin:
         name = family.get(sender or "", ("another agent", None))[0]
         if sender in h.far:
             relation, name = "elsewhere", h.far[sender] or name
+        # (an earlier answer's agent's report, adopted by this one: `_adopt_notes`)
+        said = row.content
+        if sender in h.run_of and h.run_of[sender] != row.run_id:
+            said = web.framed(said, self._framed_as(sender, name))
         messages.append(
-            {
-                "role": "user",
-                "content": self._from(ctx, row.id, sender, name, relation, row.content),
-            }
+            {"role": "user", "content": self._from(ctx, row.id, sender, name, relation, said)}
         )
 
     def _history_user_row(self: "AgentRunner", h: _Said, row: Message) -> None:
@@ -2198,12 +1968,3 @@ class ContextMixin:
             # returned since. A request that ends on its own words would be taken as a
             # reply to go on writing (or refused), so it is told where things stand.
             messages.append(Transient(role="user", content=CALL_RETURNED))
-
-
-def _still_held(row: Message) -> str | None:
-    """`review_mixin.review_held` and `kinds_mixin.kinds_held`, one after the other (imported
-    here: they import from this module)."""
-    from app.agent.kinds_mixin import kinds_held
-    from app.agent.review_mixin import review_held
-
-    return "\n\n".join(filter(None, (review_held(row), kinds_held(row)))) or None

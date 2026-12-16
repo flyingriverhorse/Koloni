@@ -26,7 +26,7 @@ from pathlib import Path, PureWindowsPath
 
 from app.checked.ledger import TESTS
 from app.extensions.skills import RUNS_AS_IT_LOADS, front
-from app.llm import mcp_bridge
+from app.llm import codex_listing, mcp_bridge
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents
 from app.llm.delivery import NOT_SENT, Deliveries, Delivery, steer_asked
 from app.llm.model_cli import (
@@ -179,7 +179,7 @@ TOOL_WAIT_SECONDS = 24 * 60 * 60
 # day: `tool_timeout_sec`); nor whether it sends notifications/cancelled for such a call, which
 # ends it all the same (`model_session._given_up`). Read a live turn's lines when one comes again.
 CALLS_OUTLIVED = (
-    "KOLONİ: {label} ended its turn before a call of KOLONİ's tools had finished; the turn waits "
+    "KOLONİ: {label} ended its answer before a call of KOLONİ's tools had finished; KOLONİ waits "
     "for that call to end - what it comes to is on the record, not in this answer."
 )
 # The most a kept Codex thread may hold before KOLONİ goes on in it no more
@@ -312,7 +312,7 @@ PATCH_FILE = re.compile(r"\*\*\* (Add|Update|Delete) File: (.+)")
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 # What `_decide` asks its runner (`call_tool`) of such a command: true where it may be a patch.
 PATCH_MAY_RUN = "patch_may_run"
-# ☾ Away: not a tool either - its hook saying one of KOLONİ's tools is used by a sub-agent of the
+# Not a tool either - its hook saying one of KOLONİ's tools is used by a sub-agent of the
 # CLI's own (`agent_type`), before that call comes: the call is put under that sub-agent.
 USED_INSIDE = "used_inside"
 
@@ -374,8 +374,8 @@ def _heredoc_patch(command: str, cwd: str, powershell: bool = False) -> list[dic
 def _tool_patch(text: str, cwd: str) -> list[dict] | None:
     """The changes of Copilot's own apply_patch (its arguments are the patch's text).
     They are read as `_heredoc_patch` reads a patch's lines. None where it is anything more, holds a
-    control character (CR too: its grammar ends lines with LF) or names a path that is no plain one
-    in the folder it works in (`_odd_path`)."""
+    control character (CR too: its grammar ends lines with LF) or names a path its file tools'
+    would not be (`_tool_path`: a whole one is judged where it leads, `_approve`'s `inside`)."""
     lines = text.split("\n")
     if lines[-1] == "":
         lines.pop()  # (its grammar's last LF is its own)
@@ -385,10 +385,10 @@ def _tool_patch(text: str, cwd: str) -> list[dict] | None:
         or (lines[0], lines[-1]) != ("*** Begin Patch", "*** End Patch")
     ):
         return None
-    return _patch_lines(lines[1:-1], cwd)
+    return _patch_lines(lines[1:-1], cwd, lambda path: _tool_path(path, Path(cwd)) is None)
 
 
-def _patch_lines(lines: list[str], cwd: str) -> list[dict] | None:
+def _patch_lines(lines: list[str], cwd: str, odd: Callable[[str], bool] = _odd_path) -> list | None:
     """The changes a patch's lines say (between its Begin and End), as Codex says a patch's
     (`_files` reads them), its paths taken from `cwd`; None where a line is no patch's."""
     changes: list[dict] = []
@@ -401,7 +401,7 @@ def _patch_lines(lines: list[str], cwd: str) -> list[dict] | None:
         )
         text = header[2] if header else line[13:] if moved else ""
         named = Path(text.strip(" \t"))
-        if (header or moved) and _odd_path(text):
+        if (header or moved) and odd(text):
             return None  # (a path out of the folder it runs in stays a command's)
         if header:
             changes.append(
@@ -762,8 +762,8 @@ class CodexNativeClient(CliStepClient):
     # Whether it is given KOLONİ's tools to work with other agents and the user.
     collaborates = True
     # Whether a sub-agent run by it is started in a working copy of the project
-    # (`app.workspace.copies`). Measured for Codex and Claude Code (9 Oct 2026); native agy too, not
-    # measured (`app.llm.model_agy`).
+    # (`app.workspace.copies`). Measured for Codex and Claude Code (9 Oct 2026), Copilot (13 Dec
+    # 2026); native agy too, not measured (`app.llm.model_agy`).
     own_copy = True
     rules = NATIVE_RULES
     # Why the run stops where a command of its own comes though it has no shell.
@@ -2317,6 +2317,7 @@ class CodexSessionClient(CodexNativeClient):
         Each tool call is a step of its own (it names no message: `on_message` is not told)."""
         server = ToolServer(tools or [], call_tool)
         workdir: Path | None = None
+        listed = codex_listing.Listed()  # (its line as sent, and its listings let through)
 
         async def on_item(phase: str, item: dict) -> None:
             # Its context and plan are shown live; a tool of its own that did anything (a
@@ -2325,6 +2326,8 @@ class CodexSessionClient(CodexNativeClient):
                 if on_live:
                     on_live(item)
             elif phase == "completed" and item.get("status") not in ("failed", "declined"):
+                if listed.let_through(self, item):
+                    return  # (KOLONİ's MCP resources listed, none: logged)
                 server._end(
                     OwnStop(
                         f"{self.label} used a tool of its own "
@@ -2339,6 +2342,7 @@ class CodexSessionClient(CodexNativeClient):
             bridge_config = bridge_file(server, workdir)
             command, shim = self._command()
             arguments = await asyncio.to_thread(self._native_arguments, workdir, bridge_config)
+            listed.line.extend(arguments)
             copies = await asyncio.to_thread(image_copies, messages, workdir)
             given = [
                 {
@@ -2580,6 +2584,7 @@ CLAUDE_OF = {
     "run_command": CLAUDE_SHELLS,
     "web_search": ("WebSearch",),
     "http_request": ("WebFetch",),
+    "read_page": ("WebFetch",),
 }
 
 
@@ -3917,22 +3922,22 @@ COPILOT_SESSION_CAP = 100_000
 # Said on the agent's record where its session is kept no longer for its size (`AgentRunner`).
 SESSION_FULL = (
     "{label}'s session holds {used:,} tokens, {at}% or more of {window:,}: it is not gone on in. "
-    "The topic's next turn starts a new session, sent the topic's history as KOLONİ keeps it - "
+    "The topic's next answer starts a new session, sent the topic's history as KOLONİ keeps it - "
     "summarised by KOLONİ past that share"
 )
 SESSION_UNSIZED = (
-    "{label} did not say how large its session is: it is not gone on in. The topic's next turn "
+    "{label} did not say how large its session is: it is not gone on in. The topic's next answer "
     "starts a new session, sent the topic's history as KOLONİ keeps it"
 )
 # Said once on the agent's record where its kept session could not go on (`_kept_turn`).
 SESSION_ANEW = (
-    "{label} could not go on in its session of the earlier turns ({why}): it was started in a new "
+    "{label} could not go on in its session of earlier answers ({why}): it was started in a new "
     "session, sent the whole conversation"
 )
 # Said on the agent's record where Codex compacted its kept thread itself (`contextCompaction`).
 CODEX_COMPACTED = (
-    "Codex compacted its thread: what it knows of the earlier turns is its own summary now, which "
-    "KOLONİ cannot read - the topic's next turn starts a new thread, sent the history KOLONİ keeps"
+    "Codex compacted its thread: what it knows of earlier answers is its own summary now, which "
+    "KOLONİ cannot read - the topic's next answer starts a new thread, sent KOLONİ's own history"
 )
 
 
@@ -3971,7 +3976,7 @@ def _compacted(data: dict, hide: Callable[[str], str]) -> dict:
     sizes = f" ({before:,} -> {after:,} tokens)" if before is not None and after is not None else ""
     return _copilot_line(
         "compaction",
-        f"Copilot compacted its session{sizes}: what it knows of the earlier turns is its own "
+        f"Copilot compacted its session{sizes}: what it knows of the earlier answers is its own "
         "summary now",
     )
 
@@ -4370,16 +4375,16 @@ def _all_named(root: Path, named: str, paths: list[str]) -> bool:
 
 class CopilotNativeClient(CodexNativeClient):
     """GitHub Copilot CLI working natively, on the user's GitHub account or a model server of their
-    own: its own file and shell tools in the project folder. It runs headless and asks before
-    each command, write and read; KOLONİ answers as it answers Codex's requests
-    (`AgentRunner._approve`) and writes down what its events say it did."""
+    own: its own file and shell tools in the project folder (a sub-agent: its worktree). It runs
+    headless and asks before each command, write and read; KOLONİ answers as it answers Codex's
+    requests (`AgentRunner._approve`) and writes down what its events say it did."""
 
     command = "copilot"
     label = "GitHub Copilot CLI"
     asks = True
     looks_by_running = False  # it has a view tool of its own
     session_cap = COPILOT_SESSION_CAP
-    own_copy = False  # not measured in a copy: it works in the project
+    own_copy = True  # (real CLI, 13 Dec 2026: works there; its apply_patch out declined)
     commands_held = False  # (until its own session says it has a sandbox, `talk`)
     # Read-only it is given only its view tool; its commands have no read-only
     # sandbox here, so a role that runs them is not had read-only.
@@ -4392,6 +4397,7 @@ class CopilotNativeClient(CodexNativeClient):
     efforts = CopilotSessionClient.efforts
     effort_flag = CopilotSessionClient.effort_flag
     effort_words = CopilotSessionClient.effort_words
+    own_web = False  # no web tool of its own given: KOLONİ's are bridged (`NativeMixin`)
     # Seen live: it sent its patch as a command (`git apply`), refused, and gave up the
     # change. Its own file tools are file cards - create and edit, or apply_patch on models that
     # have no others; KOLONİ's write tools it has only read-only.
@@ -5201,8 +5207,7 @@ class CopilotNativeClient(CodexNativeClient):
                         **({"model": self._session.sent} if self._model else {}),
                         # Only the tools KOLONİ judges: its own, and KOLONİ's by the names
                         # Copilot gives an MCP server's tools (`CopilotSessionClient`). Read-only:
-                        # of its own only view - no shell, no edit (`_approve` refuses
-                        # them too).
+                        # of its own only view - no shell, no edit (`_approve` refuses them too).
                         "availableTools": [
                             *(COPILOT_READS if read_only else COPILOT_TOOLS),
                             *(COPILOT_PREFIX + name for name in self._offered),
@@ -5292,7 +5297,7 @@ class CopilotNativeClient(CodexNativeClient):
             if not keeping.done():
                 keeping.cancel()
                 broke = broke or ModelUnavailable(
-                    f"{self.label}'s turn ended, but KOLONİ could not put all it did on record "
+                    f"{self.label}'s answer ended, but KOLONİ could not put all it did on record "
                     f"in {RECORD_SECONDS:g} seconds"
                 )
             complaint = b""
@@ -5552,9 +5557,9 @@ class CopilotNativeClient(CodexNativeClient):
                             for one in request.get("commands") or []
                         ),
                         "urls": urls,
-                        # (KOLONİ's own word, last: nothing it was sent can be it.
-                        # `_approve_command`; Codex's `_decide` sends none.)
+                        # (KOLONİ's own words, last: none it was sent. `_approve_command`)
                         "new_shell": new_shell and not where,
+                        "at_root": kind == "hook" and new_shell and not where,
                     },
                 )
         elif named and what == "write":

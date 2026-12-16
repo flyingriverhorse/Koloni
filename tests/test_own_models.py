@@ -90,7 +90,8 @@ def marks(client, made, again=False) -> dict:
 @pytest.mark.anyio
 async def test_codex_lists_its_models_over_its_app_server_page_by_page(tmp_path, monkeypatch):
     monkeypatch.setenv("FAKE_APP_SERVER", "pages")
-    listed = await own_models.codex(None, tmp_path / "home", launcher=FAKE_CODEX)
+    listed, windows = await own_models.codex(None, tmp_path / "home", launcher=FAKE_CODEX)
+    assert windows["gpt-6.3-astra"] == (272000, 95)  # (its own catalogue's: `test_model_windows`)
     rows = own_models._rows("codex_cli", listed)
     assert [r["name"] for r in rows] == [
         "gpt-6.2-sol",

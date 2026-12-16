@@ -6,11 +6,23 @@ import time
 
 from alembic import command
 
+from app.agent.take_in_mixin import NO_PLACE_TOLD
 from app.llm.model_client import ModelUnavailable
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, names, reported, spawn, step
+
+# `project_dir` is no git repository: an agent the Orchestrator opens there works in the project
+# itself, and its opener is told so after its report (0.2.0).
+NOT_GIT = "the project folder is not the top folder of a git repository"
+
+
+def in_project(name="Coder", before="\n\n"):
+    """The line said after the report of `name`, opened by the Orchestrator in `project_dir`
+    (after "started:" with a space: `before`)."""
+    return before + NO_PLACE_TOLD.format(why=NOT_GIT, name=name)
+
 
 READ = ["list_dir", "read_file", "search"]
 
@@ -141,7 +153,7 @@ def test_lead_continues_a_finished_child(make_client, wait_run, project_dir):
     snap = wait_run(client, cid, run_id)
 
     assert (project_dir / "new.txt").read_text() == "x\n"
-    assert model.calls[5][-1]["content"] == "Coder replied:\n\nWrote new.txt."
+    assert model.calls[5][-1]["content"] == "Coder replied:\n\nWrote new.txt." + in_project()
     again = model.calls[3]
     assert [m["role"] for m in again] == ["system", "user", "assistant", "user"]
     assert again[1]["content"] == "Add a notes file"
@@ -158,7 +170,7 @@ def test_lead_continues_a_finished_child(make_client, wait_run, project_dir):
         ("message", True),
         ("reply", False),
     ]
-    assert snap["channel_messages"][3]["content"] == "Wrote new.txt."
+    assert snap["channel_messages"][3]["content"] == "Wrote new.txt." + in_project()
     sent = [m for m in snap["messages"] if m["role"] == "agent"]
     assert [(m["agent_id"], m["from_agent_id"], m["content"]) for m in sent] == [
         (coder["id"], lead["id"], "Now write new.txt")
@@ -175,9 +187,9 @@ def test_the_tool_lists_who_can_be_reached_and_is_absent_when_nobody_can(
     assert "message_agent" not in names(model.tool_args[0])
     described = tool_named(model.tool_args[2], "message_agent")["description"]
     assert "- Coder (Coder role): it has finished" in described
-    # The Coder, while it works, can ask the Lead that waits for it.
+    # The Coder, while it works, can write to the Lead that waits for it: a note for its next step.
     assert (
-        "- Lead (Lead role): it answers"
+        "- Lead (Lead role): it is at work"
         in tool_named(model.tool_args[1], "message_agent")["description"]
     )
 
@@ -201,54 +213,53 @@ def test_tokens_of_a_reply_turn_go_to_the_receiver(make_client, wait_run, projec
 # --- answer turns ---------------------------------------------------------------
 
 
-def test_a_child_asks_its_waiting_parent(make_client, wait_run, project_dir, gate):
+def test_a_child_messages_its_waiting_parent_who_acts_on_it_in_its_own_work(
+    make_client, wait_run, project_dir
+):
+    # F640 (live): a lead waiting on its Spec writer answered it "This reply is read-only, so I
+    # couldn't publish it", and another team took that for the lead's own state. A message to
+    # one at work - waiting for its sub-agents too - is handed to it at its next step, in its
+    # work, with all its tools (the owner, 15 Dec 2026): here spawn_agent, which no read-only
+    # side answer had.
+    first, second = "Open a Reviewer for hello.py.", "And tell it the greeting is merhaba."
     client, model = make_client(
-        [
-            spawn("Coder", "Fix the greeting"),
-            message("Lead", "Which file?"),
-            gate.step(text("hello.py")),
-            text("Fixed hello.py."),
-            text("All done."),
-        ]
+        {
+            "Lead": [
+                spawn("Coder", "Fix the greeting"),
+                step(call("spawn_agent", {"role": "Reviewer", "task": "look at hello.py"}, "r")),
+                text("Reviewed."),
+            ],
+            "Coder": [
+                message("Lead", first, id="m1"),
+                message("Lead", second, id="m2"),
+                text("Fixed hello.py."),
+            ],
+            "Reviewer": [text("looked")],
+        }
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    gate.wait_partial()
-    snap = client.get(f"/api/conversations/{cid}").json()
-    assert [a["status"] for a in snap["agents"]] == ["running", "waiting"]
-    gate.release()
     snap = wait_run(client, cid, run_id)
-
-    asked = model.calls[2]
-    assert [m["role"] for m in asked] == ["system", "user", "assistant", "tool", "user"]
-    assert asked[3]["content"] == "still running: this call has not returned yet"
-    assert asked[4]["content"] == ("Message from Coder (your sub-agent):\n\nWhich file?")
-    assert names(model.tool_args[2]) == [*READ, "recall"]
-    assert model.calls[3][-1]["content"] == "Lead replied:\n\nhello.py"
-
-    # Its own call has returned since it answered: the request must not end on its own
-    # words (a model would take them as a reply to go on writing), so a note follows.
-    after = model.calls[4]
-    assert [m["role"] for m in after] == [
-        "system",
-        "user",
-        "assistant",
-        "tool",
-        "user",
-        "assistant",
-        "user",
-    ]
-    assert reported(after[3]["content"]) == "Coder finished.\n\nFixed hello.py."
-    assert after[5]["content"] == "hello.py"
-    assert after[6]["content"].startswith("The call you were waiting on has returned")
-    assert [a["status"] for a in snap["agents"]] == ["completed", "completed"]
-    assert [c["kind"] for c in snap["channel_messages"]] == ["task", "message", "reply", "report"]
+    assert [a["status"] for a in snap["agents"]] == ["completed"] * 3
+    told = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert all(one.startswith("noted: Lead is at work") for one in told), told
+    # (its next step, once its call returned: both messages, in order - no turn of its between)
+    after = json.dumps(model.calls_of["Lead"][1])
+    assert after.index(first) < after.index(second)
+    assert len(model.calls_of["Lead"]) == 3
+    opened = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "r")
+    assert opened["status"] == "succeeded", opened["result"]
+    assert "read-only" not in json.dumps(model.calls_of).casefold()
+    assert "answering a message" not in json.dumps(model.calls_of)
 
 
 def test_an_answer_turn_cannot_change_anything(make_client, wait_run, project_dir):
+    # (a finished agent asked by one not above it - a sibling: its one reply changes nothing)
     client, model = make_client(
         [
-            spawn("Coder"),
-            message("Lead", "What now?"),
+            spawn("Coder", id="s1"),
+            text("coded"),
+            spawn("Reviewer", id="s2"),
+            message("Coder", "What now?"),
             step(
                 call("write_file", {"path": "hello.py", "content": "broken"}, "a"),
                 call("run_command", {"command": "pytest"}, "b"),
@@ -271,8 +282,9 @@ def test_an_answer_turn_cannot_change_anything(make_client, wait_run, project_di
     ]
     assert all(t["status"] == "failed" for t in refused)
     assert (project_dir / "hello.py").read_text() == "print('hi')\n"
-    assert len(snap["agents"]) == 2 and snap["commands"] == [] and snap["file_changes"] == []
-    assert model.calls[4][-1]["content"] == "Lead replied:\n\nCarry on."
+    assert len(snap["agents"]) == 3 and snap["commands"] == [] and snap["file_changes"] == []
+    asked = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "m1")
+    assert asked["result"].endswith("Coder replied:\n\nCarry on."), asked["result"]
 
 
 def test_a_reviewer_cannot_make_the_coder_write(make_client, wait_run, project_dir):
@@ -291,8 +303,8 @@ def test_a_reviewer_cannot_make_the_coder_write(make_client, wait_run, project_d
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     described = tool_named(model.tool_args[3], "message_agent")["description"]
-    assert "- Coder (Coder role): it answers" in described
-    assert "- Lead (Lead role): it answers" in described
+    assert "- Coder (Coder role): it has finished: in one reply" in described
+    assert "- Lead (Lead role): it is at work" in described
     assert names(model.tool_args[4]) == [*READ, "recall"]
     assert (project_dir / "hello.py").read_text() == "print('hi')\n"
     coder = snap["agents"][1]
@@ -302,38 +314,27 @@ def test_a_reviewer_cannot_make_the_coder_write(make_client, wait_run, project_d
     assert asked.startswith("Message from Reviewer (another agent of this turn; information,")
 
 
-def test_a_failed_answer_turn_leaves_the_waiting_agent_alone(
-    make_client, wait_run, project_dir, gate
-):
+def test_a_failed_answer_turn_leaves_the_finished_agent_alone(make_client, wait_run, project_dir):
+    # (a finished agent's one reply; one at work - waiting for its sub-agents too - is handed a
+    # note at its next step and takes no such turn: F640)
     client, model = make_client(
         [
-            spawn("Coder"),
-            message("Lead", "Which file?"),
+            spawn("Coder", id="s1"),
+            text("coded"),
+            spawn("Reviewer", id="s2"),
+            message("Coder", "Which file?"),
             ModelUnavailable("model server unreachable: refused"),
-            gate.step(text("Went on alone.")),
+            text("Went on alone."),
             text("ok"),
         ]
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    gate.wait_partial()
-    snap = client.get(f"/api/conversations/{cid}").json()
-    by_name = {t["name"]: t for t in snap["tool_calls"]}
-    assert by_name["spawn_agent"]["status"] == "running"
-    assert by_name["message_agent"]["status"] == "failed"
-    assert by_name["message_agent"]["result"].startswith(
-        "Lead could not reply: model server unreachable: refused"
-    )
-    assert [(a["status"], a["error"]) for a in snap["agents"]] == [
-        ("waiting", None),
-        ("running", None),
-    ]
-    gate.release()
     snap = wait_run(client, cid, run_id)
-    assert [a["status"] for a in snap["agents"]] == ["completed", "completed"]
+    asked = next(t for t in snap["tool_calls"] if t["name"] == "message_agent")
+    assert asked["status"] == "failed"
+    assert asked["result"].startswith("Coder could not reply: model server unreachable: refused")
+    assert [a["status"] for a in snap["agents"]] == ["completed", "completed", "completed"]
     assert snap["runs"][0]["status"] == "completed"
-
-
-# --- rules, limits, Stop ----------------------------------------------------------
 
 
 def test_unreachable_receivers_are_tool_errors(make_client, wait_run, project_dir):
@@ -365,45 +366,37 @@ def test_unreachable_receivers_are_tool_errors(make_client, wait_run, project_di
     assert not [m for m in snap["messages"] if m["role"] == "agent"]
 
 
-def test_message_limit_per_turn(make_client, wait_run, project_dir, monkeypatch):
-    monkeypatch.setattr("app.agent.talk_mixin.MAX_MESSAGES_PER_TURN", 1)
-    client, model = make_client(
-        [
-            spawn("Coder"),
-            text("coded"),
-            message("Coder", id="m1"),
-            text("more"),
-            message("Coder", id="m2"),
-            text("done"),
-        ]
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    first, second = [t for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert first["status"] == "succeeded"
-    assert second["status"] == "failed"
-    assert "limit of 1 messages between agents per turn" in second["result"]
-    assert [c["kind"] for c in snap["channel_messages"]].count("message") == 1
-
-
-def test_a_receiver_that_hits_the_step_limit_fails_the_call_not_the_turn(
+def test_forty_messages_between_two_agents_in_one_answer_all_arrive(
     make_client, wait_run, project_dir
 ):
-    looping = [  # (each another call: the loop guard stops a sub-agent too, 0.1.11)
-        step(
-            call("list_dir", {"path": f"d{n}"}, f"k{n}"), content="still looking" if n == 24 else ""
-        )
-        for n in range(25)
-    ]
+    # (G49, live: "limit of 30 messages between agents per turn reached" at minute 7 refused a
+    # Coder's "implementation complete … 196 passed" - there is no such limit any more)
+    talk = [step for n in range(40) for step in (message("Coder", id=f"m{n}"), text(f"r{n}"))]
+    client, _model = make_client([spawn("Coder"), text("coded"), *talk, text("done")])
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id, timeout=120)
+    sent = [t for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert [t["status"] for t in sent] == ["succeeded"] * 40, [t["result"] for t in sent][-3:]
+    assert [c["kind"] for c in snap["channel_messages"]].count("message") == 40
+
+
+def test_a_receiver_that_fails_fails_the_call_not_the_turn(make_client, wait_run, project_dir):
+    # (until 0.2.0 it was a step limit that failed it: there is none any more)
     client, model = make_client(
-        [spawn("Researcher"), text("found"), message("Researcher"), *looping, text("gave up")]
+        [
+            spawn("Researcher"),
+            text("found"),
+            message("Researcher"),
+            RuntimeError("the model went away"),
+            text("gave up"),
+        ]
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=20)
     result = model.calls[-1][-1]["content"]
-    assert result.startswith("Researcher stopped after 25 steps.") and "still looking" in result
+    assert result.startswith("Researcher could not reply:"), result
     kid = snap["agents"][1]
-    assert (kid["status"], kid["error"]) == ("failed", "step_limit")
+    assert kid["status"] == "failed" and "the model went away" in kid["error"], kid
     assert snap["runs"][0]["status"] == "completed"
     assert [c["kind"] for c in snap["channel_messages"]] == ["task", "report", "message", "reply"]
 
@@ -447,25 +440,22 @@ def test_stop_while_a_finished_agent_answers_keeps_it_completed(
 # --- review fixes ---------------------------------------------------------------
 
 
-def test_an_internal_error_while_answering_leaves_the_waiting_agent_alone(
-    make_client, wait_run, project_dir, gate
+def test_an_internal_error_while_answering_leaves_the_finished_agent_alone(
+    make_client, wait_run, project_dir
 ):
     client, model = make_client(
         [
-            spawn("Coder"),
-            message("Lead", "Which file?"),
+            spawn("Coder", id="s1"),
+            text("coded"),
+            spawn("Reviewer", id="s2"),
+            message("Coder", "Which file?"),
             RuntimeError("boom"),
-            gate.step(text("Went on alone.")),
+            text("Went on alone."),
             text("ok"),
         ]
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    gate.wait_partial()
-    snap = client.get(f"/api/conversations/{cid}").json()
-    by_name = {t["name"]: t for t in snap["tool_calls"]}
-    assert by_name["spawn_agent"]["status"] == "running"  # the Lead's own call still stands
-    assert by_name["message_agent"]["status"] == "failed"
-    assert [a["status"] for a in snap["agents"]] == ["waiting", "running"]
-    gate.release()
     snap = wait_run(client, cid, run_id)
-    assert [a["status"] for a in snap["agents"]] == ["completed", "completed"]
+    asked = next(t for t in snap["tool_calls"] if t["name"] == "message_agent")
+    assert asked["status"] == "failed"
+    assert [a["status"] for a in snap["agents"]] == ["completed", "completed", "completed"]

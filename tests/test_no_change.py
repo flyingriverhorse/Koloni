@@ -45,6 +45,7 @@ def test_a_coder_done_with_no_file_changed_is_said_so_first_and_a_reviewer_is_no
     assert kids["Lead"]["changed_nothing"] is None
     # (its report on record stays its own words)
     assert kids["Coder"]["report"] == "## Done\nAdded subtract and two tests."
+    assert kids["Coder"]["copy"] == {"state": "no_branch"}  # (it worked in the project itself)
     # The Orchestrator is told what the line means.
     assert "KOLONİ: this agent changed no file" in model.calls[0][0]["content"]
 

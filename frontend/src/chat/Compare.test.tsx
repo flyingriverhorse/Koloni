@@ -256,11 +256,11 @@ test('once one is used, the other side’s rows are one closed row, and the pick
   expect(folded).toHaveTextContent('alpha.py')
   expect(container.querySelectorAll('details.tool-run')).toHaveLength(1) // the used side's rows stand as they were
   expect(screen.getByText(/beta\.py/)).toBeVisible()
-  await userEvent.click(screen.getByRole('button', { name: 'Undo these changes' }))
-  expect(screen.getByRole('region', { name: 'Undo these changes' })).toBeInTheDocument()
+  // (0.2.0: no Undo of the pick - git's revert takes work back)
+  expect(screen.queryByRole('button', { name: 'Undo these changes' })).toBeNull()
 })
 
-test('two sides of one provider go by their models; a pick that changed no files says its answer goes on, with nothing to undo', async () => {
+test('two sides of one provider go by their models; a pick that changed no files says its answer goes on', async () => {
   const ready: Compare = {
     id: 'k',
     conversation_id: 'c',
@@ -343,9 +343,17 @@ test('while both work their files stay in their copies; a pick that clashes says
     chosen_run_id: 'a',
     sides: [side('a', 'pa', 'alpha-1', 'One.', { kept: true }), side('b', 'pb', 'beta-1', 'Two.', { kept: false })],
   }
-  const { unmount: gone } = render(view(vi.fn().mockResolvedValue(chosen), { ...state, merges: [clash] }))
+  // Every file changed meanwhile: nothing to take in - the card offers no Take in, and the line names none.
+  const { unmount: all } = render(view(vi.fn().mockResolvedValue(chosen), { ...state, merges: [clash] }))
   expect(await screen.findByRole('status')).toHaveTextContent(
-    /^The project changed meanwhile: say whose side is taken where they clash\.$/,
+    /^The project changed meanwhile: copy what you want of it by hand from its folder\.$/,
+  )
+  expect(screen.queryByRole('button', { name: 'Take in' })).toBeNull()
+  all()
+  const some: Merge = { ...clash, files: [...clash.files, kept('ma', 'a').files[0]] }
+  const { unmount: gone } = render(view(vi.fn().mockResolvedValue(chosen), { ...state, merges: [some] }))
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    /^The project changed meanwhile: Take in takes what it did not change; copy the rest by hand\.$/,
   )
   expect(screen.queryByRole('button', { name: 'Undo these changes' })).toBeNull()
   expect(screen.queryByText('Files they write stay in their own copies until you pick one.')).toBeNull()

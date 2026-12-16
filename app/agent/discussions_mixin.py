@@ -36,7 +36,6 @@ from app.shapes.serialize import discussion_out, discussion_post_out
 from app.teams import candidates_apart
 from app.teams.discussion import (
     NOT_BETWEEN,
-    SPEECH_STEPS,
     WHY,
     fit,
     is_pass,
@@ -47,7 +46,6 @@ from app.teams.discussion import (
 )
 from app.teams.roles import (
     Door,
-    can_change_things,
     closed,
     effective_tools,
     find_agent_role,
@@ -194,7 +192,7 @@ class DiscussionsMixin:
                 raise ToolError("another discussion is going on in this turn; wait for it")
             conversation = session.get_one(Conversation, ctx.cid)
             own = app_settings(session)
-            mode, approval = conversation.permission_mode, own.spawn_approval
+            approval = own.spawn_approval
             max_depth, max_agents = own.spawn_max_depth, own.spawn_max_agents
             budget = own.discussion_budget
             states = dict(
@@ -228,7 +226,7 @@ class DiscussionsMixin:
                 new = sum(1 for _known, spec in plans if spec is not None)
                 self._discuss_within(session, ctx, role, new, opened, max_depth, max_agents)
                 tools = effective_tools(role.tools, self._caps(ctx))
-                self._discuss_unasked(role, tools, mode, approval)
+                self._discuss_unasked(role, approval)
                 # shortcut: no `step` here (no pass-over as a step): a recipe's discussion member
                 # on a provider it cannot be a step on is refused below; pass it if that is seen.
                 would = would_run(session, role, conversation, tools=tools)
@@ -261,8 +259,6 @@ class DiscussionsMixin:
             )
             if between and not self._leads_teams(session, ctx):
                 raise ToolError(NOT_BETWEEN.format(teams=", ".join(between)))
-        if any(spec is not None for _known, spec in plans):
-            await self._recipe_copy_ready(ctx)
         members = self._discuss_opens(ctx, call_id, topic, plans, recipe)
 
         with self._factory() as session:
@@ -420,15 +416,11 @@ class DiscussionsMixin:
                 "can be opened. Invite agents that already exist."
             )
 
-    def _discuss_unasked(
-        self: "AgentRunner", role: Role, tools: list[str], mode: str, approval: str
-    ) -> None:
+    def _discuss_unasked(self: "AgentRunner", role: Role, approval: str) -> None:
         """`_discuss`: a new member is opened only where that needs nobody's approval: refused
-        where the app's spawn approval is "always", or is "auto" at the Ask level for a role that
-        can change things - open it with spawn_agent first, which asks, then invite it by name."""
-        if approval == "always" or (
-            approval == "auto" and mode == "ask" and can_change_things(tools)
-        ):
+        where the app's spawn approval is "always" - open it with spawn_agent first, which asks,
+        then invite it by name."""
+        if approval == "always":
             raise ToolError(
                 f"opening a {role.name} needs the user's approval: open it with "
                 "spawn_agent first, then invite it by its name"
@@ -709,7 +701,6 @@ class DiscussionsMixin:
             own_calls=set(),
             speech_ids=[],
             discussion=discussion_id,
-            max_steps=SPEECH_STEPS,
             model=model,
             tools=tuple(t for t in member.tools if t in ANSWER_TOOLS),
         )
@@ -754,7 +745,5 @@ class DiscussionsMixin:
                 .order_by(literal_column("messages.rowid").desc())
             ).first()
         if status != "completed":
-            if error == "step_limit":
-                return False, "it did not get to the point"
             return False, self._told(turn.agent_id, error)
         return True, (words or "").strip()

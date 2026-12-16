@@ -13,7 +13,7 @@ afterEach(() => resetStoreForTests())
 
 const props = {
   running: false,
-  permissionMode: 'ask' as const,
+  permissionMode: 'auto_edit' as const,
   onSend: vi.fn().mockResolvedValue(undefined),
   onStop: vi.fn(),
   onPermissionMode: vi.fn(),
@@ -43,7 +43,7 @@ test('while running, Stop appears and a new message can still be queued, After t
   await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
   expect(onStop).toHaveBeenCalled()
   await userEvent.type(screen.getByLabelText('Message'), 'also do this')
-  await userEvent.click(screen.getByRole('button', { name: 'After this turn' }))
+  await userEvent.click(screen.getByRole('button', { name: 'After this answer' }))
   expect(onSend).toHaveBeenCalledWith('also do this', false)
 })
 
@@ -82,7 +82,7 @@ test('while running, Stop is a square with no words on the status line over the 
   expect(stop).toHaveTextContent(/^$/)
   expect(stop).toHaveAttribute('title')
   expect(stop.closest('.composer-status')).toBe(container.querySelector('.composer-box')!.firstElementChild)
-  expect(queue).toHaveAttribute('title', 'Send now: the Orchestrator reads it in this turn')
+  expect(queue).toHaveAttribute('title', 'Send now: the Orchestrator reads it while it answers')
   // Where their words are not shown, the names stay (and a tooltip says them).
   expect(screen.getByRole('button', { name: 'More' })).toHaveAttribute('title', 'More')
 })
@@ -98,7 +98,7 @@ test('a failed send keeps the draft and shows the reason', async () => {
 test('the permission level’s menu reports the new level', async () => {
   const onPermissionMode = vi.fn()
   render(<Composer {...props} onPermissionMode={onPermissionMode} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Ask before changes' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Auto-edit files' }))
   await userEvent.click(
     within(screen.getByRole('dialog', { name: 'Permission level' })).getByRole('menuitemradio', { name: 'Full auto' }),
   )
@@ -137,16 +137,15 @@ test('the model on the status line over the box, New topic under it, 📎 first 
     default_model: 'gpt-6-luna',
     models: [],
   } as unknown as Provider
-  const model = <ModelPicker providers={[copilot]} providerId={null} modelId={null} leadAuto onSave={vi.fn()} />
+  const model = <ModelPicker providers={[copilot]} providerId={null} modelId={null} onSave={vi.fn()} />
   render(<Composer {...props} model={model} topic={{ title: 'Fix the greeting' }} />)
-  const whole = 'Orchestrator: automatic · Copilot · gpt-6-luna'
+  const whole = 'Copilot · gpt-6-luna'
   const button = screen.getByRole('button', { name: `Model: ${whole}` })
   expect(button).toHaveAttribute('title', expect.stringMatching(new RegExp(`^${whole}: `)))
-  // shown model first; the provider and the lead are the parts that give way
+  // shown model first; the provider is the part that gives way
   const label = button.querySelector('.model-picker-label')!
-  expect(label).toHaveTextContent('gpt-6-luna · Copilot · Orchestrator: automatic')
+  expect(label).toHaveTextContent('gpt-6-luna · Copilot')
   expect(label.querySelector('.model-picker-provider')).toHaveTextContent('· Copilot')
-  expect(label.querySelector('.model-picker-lead')).toHaveTextContent('· Orchestrator: automatic')
   expect(button.closest('.composer-status')).not.toBeNull()
   const [below, bar] = ['.composer-below', '.composer-bar'].map(at => document.querySelector<HTMLElement>(at)!)
   expect(within(below).getByRole('button', { name: 'New topic' })).toBeInTheDocument()
@@ -158,9 +157,9 @@ test('the model on the status line over the box, New topic under it, 📎 first 
 
 test('the level shows its short name; its button and tooltip say it in full, and what it does', () => {
   const { rerender } = render(<Composer {...props} />)
-  const level = screen.getByRole('button', { name: 'Permission level: Ask before changes' })
-  expect(level).toHaveTextContent(/^Ask$/)
-  expect(level).toHaveAttribute('title', 'Ask before changes: Each file change and command waits for your card')
+  const level = screen.getByRole('button', { name: 'Permission level: Auto-edit files' })
+  expect(level).toHaveTextContent(/^Auto-edit$/)
+  expect(level).toHaveAttribute('title', 'Auto-edit files: Writes files at once (revertible); commands still ask')
   rerender(<Composer {...props} permissionMode="full_auto" />)
   expect(screen.getByRole('button', { name: 'Permission level: Full auto' })).toHaveTextContent(/^Full auto$/)
 })
@@ -442,7 +441,15 @@ test('/<role> task: a chip with its sign; the message asks the Lead to hand the 
   expect(box).toHaveFocus()
   expect(box).toHaveAccessibleDescription(/Coder role/)
   await userEvent.type(box, 'fix the tests{Enter}')
-  expect(onSend).toHaveBeenCalledWith('Ask a sub-agent in the Coder role to do this: fix the tests', false)
+  // (KOLONİ's words around the task count as pasted: never quoted as the user's ask for a push)
+  expect(onSend).toHaveBeenCalledWith(
+    'Ask a sub-agent in the Coder role to do this: fix the tests',
+    false,
+    undefined,
+    undefined,
+    undefined,
+    [[0, 46]],
+  )
   // the chip goes with the message
   expect(screen.queryByText('/Coder')).not.toBeInTheDocument()
 })
@@ -542,24 +549,17 @@ test('Plan first is set in the level’s menu only: the row has no button for it
   rerender(<Composer {...props} planFirst onPlanFirst={onPlanFirst} />)
   expect(menu().getByRole('switch', { name: 'Plan first' })).toBeChecked()
   // On, the level says so; it is the row's only button that does.
-  const level = screen.getByRole('button', { name: 'Permission level: Ask before changes, Plan first on' })
-  expect(level).toHaveTextContent(/^Ask · plan$/)
+  const level = screen.getByRole('button', { name: 'Permission level: Auto-edit files, Plan first on' })
+  expect(level).toHaveTextContent(/^Auto-edit · plan$/)
   expect(screen.getAllByRole('button', { name: /Plan first/ })).toEqual([level])
 })
 
-test('the level in the row says " · no checks" where this chat’s changes are not checked (S10)', async () => {
-  const onChange = vi.fn()
-  render(<Composer {...props} checks={{ command: 'pytest', rounds: 2, chat: 'off', project: 'check', onChange }} />)
-  expect(screen.getByRole('button', { name: 'Permission level: Ask before changes, no checks' })).toHaveTextContent(
-    /^Ask · no checks$/,
-  )
+test('the level’s menu has no Test and review changes switch (0.2.0: whether to run the checks is the Orchestrator’s)', async () => {
+  render(<Composer {...props} />)
   await userEvent.click(screen.getByRole('button', { name: /^Permission level:/ }))
-  await userEvent.click(
-    within(screen.getByRole('dialog', { name: 'Permission level' })).getByRole('switch', {
-      name: 'Test and review changes',
-    }),
-  )
-  expect(onChange).toHaveBeenLastCalledWith(null)
+  const menu = within(screen.getByRole('dialog', { name: 'Permission level' }))
+  expect(menu.queryByRole('switch', { name: /Test and review/ })).toBeNull()
+  expect(screen.getByRole('button', { name: /^Permission level:/ })).not.toHaveTextContent(/no checks/)
 })
 
 test('/plan turns Plan first over, before a Planner role of the same start; without a conversation it is off', async () => {
@@ -613,7 +613,15 @@ test('one chosen puts its text in the box, {args} what was typed after its name;
   expect(box).toHaveValue('Write tests for login form. $& login form')
   expect(menu()).not.toBeInTheDocument()
   await userEvent.type(box, '!{Enter}')
-  expect(onSend).toHaveBeenCalledWith('Write tests for login form. $& login form!', false)
+  // (an own command's text is filled in, as pasted; what is typed after it is typed)
+  expect(onSend).toHaveBeenCalledWith(
+    'Write tests for login form. $& login form!',
+    false,
+    undefined,
+    undefined,
+    undefined,
+    [[0, 30]],
+  )
 })
 
 test('a text with no {args} has what was typed added after it', async () => {
@@ -642,6 +650,10 @@ test('with a role, it becomes that role’s chip with the text; a role that is g
   expect(onSend).toHaveBeenCalledWith(
     'Ask a sub-agent in the Translator role to do this: Translate to Turkish: hello',
     false,
+    undefined,
+    undefined,
+    undefined,
+    [[0, 72]],
   )
   await userEvent.type(box, '/gone it{Enter}')
   expect(box).toHaveValue('Do it')
@@ -691,7 +703,26 @@ test('pasted code is put in the box fenced, said under it, and one press puts it
   await userEvent.clear(box)
   paste(box, CODE)
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-  expect(onSend).toHaveBeenCalledWith('```python\nimport os\n\ndef greet(name):\n    return name\n```', false)
+  const fenced = '```python\nimport os\n\ndef greet(name):\n    return name\n```'
+  expect(onSend).toHaveBeenCalledWith(fenced, false, undefined, undefined, undefined, [[0, fenced.length]])
+})
+
+test('what was pasted is sent as its range, in code points; a dropped text too; typed alone, nothing more', async () => {
+  const onSend = vi.fn().mockResolvedValue(undefined)
+  render(<Composer {...props} onSend={onSend} />)
+  const box = screen.getByRole('textbox', { name: 'Message' })
+  await userEvent.type(box, 'İ😀 ok ')
+  // (not taken: the browser puts the text in itself - the change after the paste event)
+  expect(paste(box, 'push it to main')).toBe(true)
+  fireEvent.change(box, { target: { value: 'İ😀 ok push it to main' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  expect(onSend).toHaveBeenLastCalledWith('İ😀 ok push it to main', false, undefined, undefined, undefined, [[6, 21]])
+  // A drop says so itself (`inputType`), with no paste event.
+  fireEvent.input(box, { target: { value: 'Push it.' }, inputType: 'insertFromDrop' })
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  expect(onSend).toHaveBeenLastCalledWith('Push it.', false, undefined, undefined, undefined, [[0, 8]])
+  await userEvent.type(box, 'Push it.{Enter}')
+  expect(onSend).toHaveBeenLastCalledWith('Push it.', false)
 })
 
 test('the note goes with the next edit, or a few seconds on; prose is pasted as it is', async () => {
@@ -761,7 +792,14 @@ test('after a role’s chip: the chip stays, the offsets are the text’s, and t
   await userEvent.clear(box)
   paste(box, CODE)
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
-  expect(onSend).toHaveBeenCalledWith(`Ask a sub-agent in the Coder role to do this:\n${FENCED}`, false)
+  expect(onSend).toHaveBeenCalledWith(
+    `Ask a sub-agent in the Coder role to do this:\n${FENCED}`,
+    false,
+    undefined,
+    undefined,
+    undefined,
+    [[0, 46 + FENCED.length]],
+  )
 })
 
 test('pasted into a fence the user opened, it goes as it is', () => {
@@ -815,7 +853,7 @@ test('one box: status line, message, one row - Attach, level, Auto-read, Dictate
       .map(b => b.getAttribute('aria-label') ?? b.textContent),
   ).toEqual([
     'Attach',
-    'Permission level: Ask before changes',
+    'Permission level: Auto-edit files',
     // (Auto-read and Dictate stand before Send where this browser can speak and listen: jsdom can neither.)
     'Send',
   ])
@@ -843,7 +881,7 @@ test('the placeholder says what a message does now: ask, write into this turn, a
   rerender(<Composer {...props} scope="c" running />)
   expect(screen.getByLabelText('Message')).toHaveAttribute(
     'placeholder',
-    'Write to the Orchestrator - it reads it in this turn…',
+    'Write to the Orchestrator - it reads it while it answers…',
   )
   useApp.setState({
     conv: convState({
@@ -930,7 +968,7 @@ test('/model opens the model’s window while a turn runs too', async () => {
     default_model: 'gpt-6-luna',
     models: [],
   } as unknown as Provider
-  const model = <ModelPicker providers={[copilot]} providerId={null} modelId={null} leadAuto onSave={vi.fn()} />
+  const model = <ModelPicker providers={[copilot]} providerId={null} modelId={null} onSave={vi.fn()} />
   useApp.setState({ conv: convState({ runs: [run('r')], agents: [agent('r')] }), projectId: 'p' })
   render(<Composer {...props} scope="c" running model={model} />)
   expect(document.querySelector('.composer-status-running')).not.toBeNull()

@@ -269,7 +269,7 @@ def test_every_kind_of_file_that_is_not_written_unattended_says_why():
     }
 
 
-@pytest.mark.parametrize("level", ["ask", "auto_edit", "full_auto"])
+@pytest.mark.parametrize("level", ["auto_edit", "full_auto"])
 def test_a_turn_the_user_started_writes_such_files_on_their_word_at_every_level(
     make_client, wait_run, project_dir, level
 ):
@@ -379,7 +379,7 @@ def test_with_the_user_there_a_rule_still_covers_the_command_with_more_arguments
             ]
         },
         executor=executor,
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     allow(client, cid, "python hello.py")
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "run it"}).json()[

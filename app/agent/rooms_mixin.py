@@ -77,7 +77,7 @@ def _taken(session: Session, role: Role) -> str:
     """What an agent that would make a role of a name already taken is told."""
     if is_team_lead(session, role):  # (its agent is opened only once its team starts)
         return (
-            f"there is already a role named {role.name}: a team's coordinator - "
+            f"there is already a role named {role.name}: a team's lead - "
             f"{LEADS_LATER}. Make no role for it"
         )
     if is_judge(role):
@@ -96,8 +96,8 @@ class RoomsMixin:
         """Tell the chat, once, that Codex as the Orchestrator in native mode often does the work
         itself instead of running the chat's teams and recipes (`CODEX_NATIVE_NO_RECIPE`): it may
         open the teams' roles over KOLONİ's tools, but often opens no sub-agent and writes the code
-        itself; in step mode it runs them. Said as the Orchestrator's turn starts (after
-        `_by_how_hard`, which may move it to another model), at a chat whose teams are on (`_rows`).
+        itself; in step mode it runs them. Said as the Orchestrator's turn starts, at a chat whose
+        teams are on (`_rows`).
         Nothing for another CLI, a sub-agent, or where it was said already."""
         if ctx.depth or not getattr(ctx.model, "native", False):
             return
@@ -248,18 +248,16 @@ class RoomsMixin:
         """Add a role an agent proposes to the user's list: ("succeeded", words), or ("denied",
         words) where the user declines. `args`: its name, description, instructions and tools - and,
         for an expert, what it knows and its sources. The user is asked on a card
-        (`_create_role_card`) at Ask, and below Full auto where the role is to read an address or
-        research a topic on the web. ToolError where the arguments are wrong, the name or the
-        expert's folder is taken, or an expert's sources need web tools the creating agent's role
-        does not make. The new role is in no team."""
+        (`_create_role_card`) below Full auto: a role is instructions later agents run under, as
+        a standing file is (`standing_asks`). ToolError where the arguments are wrong, the name or
+        the expert's folder is taken, or an expert's sources need web tools the creating agent's
+        role does not make. The new role is in no team."""
         description, instructions = args.get("description", ""), args.get("instructions", "")
         if not isinstance(description, str) or not isinstance(instructions, str):
             raise ToolError("description and instructions must be strings")
         name, tools, known = self._create_role_args(args)
         # An address it is to read is one more GET of this agent's, a topic to research one more
-        # search too: only one that makes them, and the user is shown it below Full auto (the
-        # card lists the sources).
-        reads_web = bool(known) and knowledge.reads_web(known)
+        # search too: only one that makes them (the card lists the sources).
         if known and (missing := knowledge.web_tools(known) - set(ctx.tools)):
             raise ToolError(
                 f"an address or a topic to learn from is a web request "
@@ -278,7 +276,7 @@ class RoomsMixin:
         if taken:
             raise ToolError(taken)
 
-        if mode == "ask" or (reads_web and mode != "full_auto"):
+        if mode != "full_auto":
             proposal = {
                 "tool_call_id": call_id,
                 "run_id": ctx.run_id,

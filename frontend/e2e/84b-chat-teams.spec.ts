@@ -40,9 +40,9 @@ for (const theme of ['light', 'dark'] as const) {
     )
     await page.keyboard.press('Escape')
 
-    // The Lead asks for a Coder: Docs runs Feature (84b-2), whose first step is the Spec writer's, so it is refused
-    // and the chat says why: at the turn's end its steps fold, and the first refusal's reason stays in sight under the
-    // fold's line (waited for once the turn is over, not while it runs).
+    // The Lead asks for a Coder: Docs runs Feature (84b-2), which its lead runs (T1, one team in the chat too), so it is
+    // refused and told to open the lead, which it then does; the chat says why: at the turn's end its steps fold, and
+    // the first refusal's reason stays in sight under the fold's line (waited for once the turn is over).
     await page.getByLabel('Message', { exact: true }).fill('make farewell')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     const chat = page.getByRole('region', { name: 'Chat' })
@@ -51,7 +51,7 @@ for (const theme of ['light', 'dark'] as const) {
     })
     const why = chat.locator('.turn-steps-why')
     await expect(why).toBeVisible()
-    await expect(why).toContainText(/Feature recipe of Docs is at its Write the spec step/)
+    await expect(why).toContainText(/Coder is not yours to open: the Docs team's Feature recipe is run by its lead/)
     await expect(page.locator('.react-flow__node-agent').filter({ hasText: 'Coder' })).toHaveCount(0)
     await shot(page, `84b-teams-refused-${theme}`)
 

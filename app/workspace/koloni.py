@@ -30,8 +30,8 @@ SETTINGS_FILE = f"{FOLDER}/settings.json"
 # copied or taken in (`copies._scan`), ignored by git (`scratch`), and in no list of what a
 # turn changed (`workspace.in_scratch`): `workspace.SCRATCH`.
 # What KOLONİ itself last wrote in a folder's `.koloni/` (None: removed) and when (monotonic),
-# by (the folder as it resolves, the path in it): no agent's doing, so not put back by a look
-# whose snapshot is older (`_put_back`).
+# by (the folder as it resolves, the path in it): no agent's doing, so no CLI's change on its
+# record (`_record_found`).
 WROTE: dict[tuple[str, str], tuple[bytes | None, float]] = {}
 # What settings.json holds. Secrets, the user's own addresses and this machine's folders stay
 # in KOLONİ's record alone.
@@ -119,6 +119,22 @@ def _replace(temp: Path, target: Path) -> None:
             time.sleep(0.1)
 
 
+def _written(target: Path, temp: Path, name: str, text: str | None) -> None:
+    """`write`'s own write: `text` into `target` by way of `temp`, or `target` removed (None)."""
+    if text is None:
+        target.unlink(missing_ok=True)
+        # (An empty .koloni/, or an empty .koloni/recipes/ in it, is not left behind.)
+        for folder in target.parents[: name.count("/") + 1]:
+            with contextlib.suppress(OSError):
+                folder.rmdir()
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # Whole or not at all: a half-written file would be broken for git and the page.
+    temp.unlink(missing_ok=True)  # (never written through one a command left there)
+    temp.write_bytes(f"{text}\n".encode())  # (\n, not this machine's line end: git's)
+    _replace(temp, target)
+
+
 def write(root: str, name: str, text: str | None) -> None:
     """Write a file of the folder's `.koloni/`, or remove it when `text` is None.
     It is never written through a link, and never over another name of a file elsewhere. Refused
@@ -135,19 +151,7 @@ def write(root: str, name: str, text: str | None) -> None:
                 None if text is None else f"{text}\n".encode(),
                 time.monotonic(),
             )
-            if text is None:
-                target.unlink(missing_ok=True)
-                # (An empty .koloni/, or an empty .koloni/recipes/ in it, is not left behind.)
-                for folder in target.parents[: name.count("/") + 1]:
-                    with contextlib.suppress(OSError):
-                        folder.rmdir()
-            else:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                # Whole or not at all: a half-written file would be broken for git and the page.
-                temp = target.with_name(f"{target.name}.koloni-tmp")
-                temp.unlink(missing_ok=True)  # (never written through one a command left there)
-                temp.write_bytes(f"{text}\n".encode())  # (\n, not this machine's line end: git's)
-                _replace(temp, target)
+            _written(target, target.with_name(f"{target.name}.koloni-tmp"), name, text)
     except Refused as exc:
         raise Refused(422, f"{rel} could not be written: {exc}") from None
     except OSError as exc:  # (its reason only: its message names the user's folders - shown)

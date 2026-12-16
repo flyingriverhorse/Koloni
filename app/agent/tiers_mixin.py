@@ -1,7 +1,7 @@
-"""Providers, tiers and tokens: how hard a message is (`_by_how_hard`), the tokens and model a step
-reports (`_count_tokens`, `_ran_on`), whether a provider may still run an agent, why a model failed
-as its opener is told, the advice of one tier up, and the desktop notices of the monthly budget and
-of a card that waits - `TiersMixin`."""
+"""Providers, tiers and tokens: the tokens and model a step reports (`_count_tokens`, `_ran_on`),
+whether a provider may still run an agent, why a model failed as its opener is told, the advice
+of one tier up, and the desktop notices of the monthly budget and of a card that waits -
+`TiersMixin`."""
 
 import asyncio
 import contextlib
@@ -11,31 +11,27 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, select
-
 from app import memory as kept
-from app.agent.cards import _answer, _then, outside_a_copy
 from app.agent.ctx import Ctx
 from app.agent.model_gate import reported_off
 from app.agent.words import MAX_WHY
-from app.api.usage import month_spend
-from app.db.models import Agent, Conversation, Message, Provider, Run
+from app.api.usage import month_spend, over_month, past_its_limit
+from app.db.models import Agent, Conversation, Project, Provider, Run
 from app.db.settings_models import app_settings
 from app.llm.copilot_offers import LISTED_REFUSED, offered
+from app.llm.limits import has_room
 from app.llm.model_client import ModelClient, ModelUnavailable, OwnStop
 from app.llm.providers import (
     TIERS,
     NotListed,
     allowed,
-    ask_once,
     list_providers,
     mode_of,
     own_request,
 )
-from app.memory import earlier
 from app.shapes.serialize import agent_out, run_out
-from app.teams.roles import LEAD, find_role, shown_name, title_of
-from app.teams.team import DIFFICULTY, Entry, asked_how_hard, quoted, tier_of, tier_range, would_run
+from app.teams.roles import find_role, shown_name, title_of
+from app.teams.team import Entry, quoted, tier_of, tier_range, would_run
 from app.toolbox import web
 
 if TYPE_CHECKING:
@@ -45,12 +41,6 @@ log = logging.getLogger("app.agent")
 
 # Cards that start to wait within this of the first are one desktop notice.
 WAITS_SECONDS = 2.0
-
-# A job of a night's run while the user is away (`app.nights.away`): its one copy.
-OUTSIDE_A_JOB = (
-    "{provider} works with tools of its own that could change the project from outside a "
-    "working copy: it cannot work on a job while you're away"
-)
 
 # Why a model was switched off, on its row on the Models page.
 REFUSED_OFF = "{provider} refused it: not available on your account"
@@ -66,25 +56,6 @@ REFUSED_LAST = " - it was this provider's only model, so no tier uses it now"
 # tier above the one it ran on may be picked for its role. Advice: nothing is switched.
 ONE_TIER_UP = "One tier up: {provider} · {model} ({tier}) - {how}."
 
-# After the last round a check may go back to the Orchestrator at Full auto, the
-# same advice names the way: a new agent of the role, one tier up (a tier is the user's own
-# ladder: no card for it), in a copy of its own. Nothing is opened by KOLONİ itself.
-REOPEN_UP = (
-    'or open a new {role} for it with spawn_agent, tier="{tier}" and why: it starts in a copy '
-    "of its own, so give it the whole task and what the check said"
-)
-TOP_TIER = "It ran on the {tier} tier: there is no tier above it."
-# The one question a lead whose model follows the message is opened with: asked of the
-# first fast model that can answer with no tools (`team.asked_how_hard`), as the system's
-# word and again over the message. Its answer is that model's guess, and is shown as one.
-HOW_HARD = (
-    "You are asked one thing: how hard is the message below for a coding agent to carry "
-    "out in a software project? Answer with one word - easy, normal or hard - then a "
-    "colon and one sentence that says why. Do not carry the message out, and use no tools."
-)
-# How long the "how hard" question waits for the project's map, in seconds.
-MAP_FOR_FACTS = 5.0
-
 
 def _unpicked(note: str | None) -> str | None:
     """An agent's note without the reason Copilot gave for its model (`AUTO_PICKED_SAID`), for a
@@ -93,115 +64,8 @@ def _unpicked(note: str | None) -> str | None:
 
 
 class TiersMixin:
-    """The part of the agent runner for providers, tiers and tokens: the "how hard" question, a
-    step's usage and model, whether a provider may still run an agent, and the advice when a model
-    failed."""
-
-    async def _by_how_hard(self: "AgentRunner", ctx: Ctx) -> Ctx:
-        """Where the conversation has its Orchestrator's model follow the message: the first fast
-        model of the team guide is asked once, with no tools, how hard the message is, and the
-        Orchestrator of this turn runs on the first model of the tier that stands for (easy: fast,
-        normal: balanced, hard: strongest) - with what that model said on its record, as that
-        model's guess. Returns the Orchestrator as it runs from here.
-        Nothing is moved, and nothing claimed, where the chat's Orchestrator does not follow the
-        message, the turn is a plan turn, no fast model can be asked, the
-        request fails, its answer cannot be read, or no model has the tier: the Orchestrator runs
-        where it would have. The request holds a place like any model step, on the provider it goes
-        to; what it spent is on a record of its own, under the model that was asked (`_asked`); Stop
-        ends it. It is sent the project's facts too (`earlier.how_hard_facts`); they name the
-        project's parts only where its map is ready within `MAP_FOR_FACTS` seconds."""
-        with self._factory() as session:
-            conversation = session.get_one(Conversation, ctx.cid)
-            # (A plan turn's model is the strongest one, chosen as it opened.)
-            if not conversation.lead_auto or session.get_one(Run, ctx.run_id).plan_turn:
-                return ctx
-            would = would_run(session, find_role(session, LEAD), conversation, tools=ctx.tools)
-            fast = asked_how_hard(session, would, self.providers)
-            message = session.scalar(
-                select(Message.content)
-                .where(Message.run_id == ctx.run_id, Message.role == "user")
-                .order_by(Message.created_at, literal_column("messages.rowid"))
-                .limit(1)
-            )
-            if fast is None or not message:
-                return ctx
-            asking, mode = self._on(session, ctx, *fast)
-            project_id = conversation.project_id
-        # The map started with the turn (`_map_start`), a little while; shielded, so a Stop
-        # here leaves it to the Orchestrator's brief. shortcut: not ready by then, the facts
-        # name no part; wait longer if a big project's parts are seen missing.
-        parts_map = None
-        if (making := self._map_tasks.get(ctx.run_id)) is not None:
-            with contextlib.suppress(TimeoutError):
-                parts_map = await asyncio.wait_for(asyncio.shield(making), MAP_FOR_FACTS)
-        try:
-            with self._factory() as session:
-                facts = earlier.how_hard_facts(
-                    session, ctx.root, project_id, ctx.run_id, message, parts_map
-                )
-        except Exception as exc:  # (the facts only help: no turn fails for them)
-            log.warning("run %s: no facts for how hard: %r", ctx.run_id, exc)
-            facts = earlier.NO_FACTS
-        self._ctxs[ctx.agent_id] = asking  # its place is counted where the question goes
-        try:
-            async with self._working(asking):
-                try:
-                    said, answer = await ask_once(
-                        asking.model,
-                        fast[1],
-                        [
-                            {"role": "system", "content": HOW_HARD},
-                            # Said again where the message is, which stands under it as
-                            # data: a CLI's own rules tell it to do what the user's turn asks.
-                            {
-                                "role": "user",
-                                "content": (
-                                    f"{HOW_HARD}\n\nThe message:\n{quoted(message)}\n\n{facts}"
-                                ),
-                            },
-                        ],
-                    )
-                except BaseException:
-                    self._asked(ctx, asking, mode, None)  # sent, and not heard out
-                    raise
-                self._asked(ctx, asking, mode, answer)
-        except ModelUnavailable:
-            return ctx
-        finally:
-            self._ctxs[ctx.agent_id] = ctx
-        said = _answer(said)
-        read = re.match(r"\W*(easy|normal|hard)\b\W*(.*)", said, re.IGNORECASE | re.DOTALL)
-        if read is None:
-            return ctx
-        with self._factory() as session:
-            # Looked up afresh: the permission level, a provider or the guide may have
-            # changed while the question was out.
-            target, moved = would_run(
-                session,
-                find_role(session, LEAD),
-                session.get_one(Conversation, ctx.cid),
-                tools=ctx.tools,
-            ).pick(TIERS[DIFFICULTY.index(read[1].lower())])
-            if target is None:
-                return ctx
-            ctx, mode = self._on(session, ctx, *target)
-            note = session.get_one(Agent, ctx.agent_id).effort_note
-        self._ctxs[ctx.agent_id] = ctx
-        said = kept.one_line(f"{read[1].lower()}: {read[2]}").rstrip(": ")
-        self._set_agent(
-            ctx.cid,
-            ctx.agent_id,
-            provider_name=ctx.provider,
-            provider_mode=mode,
-            # (The tier it runs at: one lower where its plan stepped it down.)
-            model_id=ctx.model_name,
-            model_from=None,
-            tier=dict(target[0].tiers)[target[1]],
-            # The model's words, cut to what a reason may be: nobody can be asked again.
-            chosen_why=_then(said, moved)[:MAX_WHY],
-            effort_note=_unpicked(note),  # (Copilot's reason for a model it no longer runs on)
-        )
-        return ctx
+    """The part of the agent runner for providers, tiers and tokens: a step's usage and model,
+    whether a provider may still run an agent, and the advice when a model failed."""
 
     def _on(
         self: "AgentRunner", session, ctx: Ctx, entry: Entry, model: str
@@ -217,14 +81,15 @@ class TiersMixin:
             model_name=model,
         ), mode_of(provider)
 
-    def _asked(self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, answer) -> None:
-        """The "how hard" question an Orchestrator was opened with goes on record (`_own_request`),
-        and on the Orchestrator, which model was asked."""
-        self._own_request(ctx, asking, mode, answer)
-        self._set_agent(
-            ctx.cid,
-            ctx.agent_id,
-            asked_how_hard={"provider_name": asking.provider, "model_id": asking.model_name},
+    def _has_room(self: "AgentRunner", session, provider: Provider, project: Project) -> bool:
+        """Whether KOLONİ may spend a request on `provider` for the project now: under the month's
+        budget (KOLONİ's) and the provider's own limit, and its plan not known to be used up."""
+        return (
+            not (over_month(session) or past_its_limit(session, provider))
+            and has_room(
+                session, provider, self.providers.limits.last(provider), never_ran_is_room=True
+            )
+            is not None
         )
 
     def _own_request(self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, answer) -> None:
@@ -420,16 +285,8 @@ class TiersMixin:
 
     def _still_allowed(self: "AgentRunner", ctx: Ctx) -> None:
         """Before an agent takes a turn - its first, or one on a message - refuse what it may not
-        do: its provider may have been told since to run only the models listed for it (NotListed).
-        In a job done while the user is away, one that could change the project from outside its
-        copy does not run (OwnStop)."""
-        # shortcut: a night lets a CLI lead that works in its copy (Claude Code, Codex), each tool
-        # it asks about judged; but Claude Code's Bash is not sandboxed - a command that writes
-        # outside the copy without naming a path (`cd $HOME\...`, `%USERPROFILE%`) runs at Full
-        # auto. Only Codex's sandbox keeps a CLI in its copy; hold Claude Code's Bash to the
-        # copy (or ask its every command at night) if that is ever needed.
-        if ctx.run_id in self._away_jobs and outside_a_copy(ctx.model):
-            raise OwnStop(OUTSIDE_A_JOB.format(provider=shown_name(ctx.provider or "")))
+        do: its provider may have been told since to run only the models listed for it
+        (NotListed)."""
         if ctx.provider_id is None:
             return
         with self._factory() as session:
@@ -537,12 +394,10 @@ class TiersMixin:
                 )
             )
 
-    def _one_tier_up(self: "AgentRunner", child: Ctx, after_check: bool = False) -> str:
+    def _one_tier_up(self: "AgentRunner", child: Ctx) -> str:
         """What the opener of a sub-agent that could not finish is told after that: the first model
         of the tier above the one it ran on, where its role's rule lets the opener give that tier
-        and one may be picked for it now. Advice: nothing is switched. `after_check`: after a check
-        failed for the last time that goes to the Orchestrator, how to open one there - and, at the
-        top tier, that there is none."""
+        and one may be picked for it now. Advice: nothing is switched."""
         if child.provider_id is None:
             return ""
         with self._factory() as session:
@@ -552,9 +407,7 @@ class TiersMixin:
                 return ""
             own = tier_of(provider, child.model_name)
             up = TIERS[TIERS.index(own) + 1] if own in TIERS[:-1] else None
-            if up is None:
-                return "\n\n" + TOP_TIER.format(tier=own) if after_check and own else ""
-            if up not in tier_range(role):
+            if up is None or up not in tier_range(role):
                 return ""
             found = would_run(
                 session,
@@ -569,9 +422,7 @@ class TiersMixin:
             provider=quoted(shown_name(found.provider.name)),
             model=quoted(found.model_id),
             tier=up,
-            how=REOPEN_UP.format(role=child.role, tier=up)
-            if after_check
-            else f"give the job again with tier {up}",
+            how=f"give the job again with tier {up}",
         )
 
     def _told(self: "AgentRunner", agent_id: str, error: str | None) -> str:

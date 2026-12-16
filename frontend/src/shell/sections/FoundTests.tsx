@@ -1,4 +1,17 @@
+import { useState } from 'react'
+import type { Project } from '../../api/types'
 import { Row } from './part'
+
+/** The Project page's Named by the Orchestrator (0.1.11; When the work is done › More before): forget the test command
+ *  the Orchestrator named - sent only while there is one to forget; once forgotten, nothing is left to send, and the page is saved. */
+export function useForget(project: Project) {
+  const found = project.tests_found ?? {}
+  const [forget, setForget] = useState(false)
+  return {
+    patch: forget && Object.keys(found).length > 0 ? { forget_tests_found: true as const } : {},
+    row: <FoundTests found={found} forget={forget} setForget={setForget} />,
+  }
+}
 
 /** Whose a kept command is: the Orchestrator's, or one KOLONİ kept itself before 0.1.11 (from the project's files, an
  *  agent's run, its look). */
@@ -7,7 +20,7 @@ export const whose = (from: unknown) =>
 
 /**
  * Slice 3b: the test command(s) the Orchestrator named, by folder, or its word that a part (or the project) has no tests
- * (an empty command), and those KOLONİ kept itself before 0.1.11 - the end check runs them as the project's; a command
+ * (an empty command), and those KOLONİ kept itself before 0.1.11 - run_checks runs them as the project's; a command
  * of yours (a part's on the project map, the whole project's too) always wins. Forget: the Orchestrator is asked again.
  */
 export function FoundTests({

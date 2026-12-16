@@ -3,17 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { type Node, type NodeProps, ReactFlowProvider } from '@xyflow/react'
 import type { ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
-import {
-  type AgentData,
-  type DiscussionData,
-  type PoData,
-  type RequestData,
-  type RoundData,
-  statusWords,
-} from './deriveGraph'
-import { AgentNode, AttachmentNode, DiscussionNode, PlanNode, PoNode, RequestNode, RoundNode } from './nodes'
+import { type AgentData, type DiscussionData, type RequestData, type RoundData, statusWords } from './deriveGraph'
+import { AgentNode, AttachmentNode, DiscussionNode, PlanNode, RequestNode, RoundNode } from './nodes'
 import { useApp } from '../state/store'
-import { NodeActions, ToggleGroup } from './toggleGroup'
+import { ToggleGroup } from './toggleGroup'
 
 /** A node as the canvas draws it, outside any canvas: only what the node itself shows. */
 function draw(node: ReactNode) {
@@ -292,19 +285,9 @@ test('a card shows only the dots a line uses (21 Nov): every dot kept, the unuse
     speaking: null,
     running: false,
   }
-  const po: PoData = {
-    provider_name: 'Fast',
-    model_id: 'gpt-6-luna',
-    heard: true,
-    input_tokens: 2900,
-    output_tokens: 200,
-    proposed: 2,
-    dropped: [],
-    dropped_more: 0,
-  }
   const cards: [ReactNode, string[]][] = [
-    // (Nothing comes into a message or a file; every line to a discussion goes into it; a plan and the Scout have
-    // their straight line.)
+    // (Nothing comes into a message or a file; every line to a discussion goes into it; a plan has its straight
+    // line.)
     [<RequestNode key="request" {...props('request:a', asked)} />, ['right']],
     [
       <AttachmentNode
@@ -315,7 +298,6 @@ test('a card shows only the dots a line uses (21 Nov): every dot kept, the unuse
     ],
     [<DiscussionNode key="discussion" {...props('discussion:t', talk)} />, ['left']],
     [<PlanNode key="plan" {...props('plan:p', { status: 'proposed', by: null })} />, []],
-    [<PoNode key="po" {...props('po:r', po)} />, []],
     // (An agent keeps both.)
     [<AgentNode key="agent" {...props('agent:kid', coder)} />, ['left', 'right']],
   ]
@@ -324,40 +306,4 @@ test('a card shows only the dots a line uses (21 Nov): every dot kept, the unuse
     expect(shown()).toEqual(sides)
     cleanup()
   }
-})
-
-test('the user’s (7 Nov): the Scout’s node says the model, what came of it and what it spent, and opens the To-do page', async () => {
-  const po: PoData = {
-    provider_name: 'Fast',
-    model_id: 'gpt-6-luna',
-    heard: true,
-    input_tokens: 2900,
-    output_tokens: 200,
-    proposed: 2,
-    dropped: [],
-    dropped_more: 0,
-  }
-  const openTodo = vi.fn()
-  render(
-    <ReactFlowProvider>
-      <NodeActions.Provider value={{ openTodo }}>
-        <PoNode {...props('po:r', po)} />
-      </NodeActions.Provider>
-    </ReactFlowProvider>,
-  )
-  expect(lines()).toEqual(['Scoutgpt-6-luna', '2 proposed', '3k tokens To-do →'])
-  await userEvent.click(screen.getByRole('button', { name: 'To-do →' }))
-  expect(openTodo).toHaveBeenCalledOnce()
-  cleanup()
-  // with ones dropped; sent and not heard out, nothing said of what it spent - not 0
-  draw(<PoNode {...props('po:r', { ...po, dropped: [{ title: 'Docs', why: 'like the open task' }] })} />)
-  expect(lines()[1]).toBe('2 proposed · 1 dropped')
-  cleanup()
-  draw(
-    <PoNode
-      {...props('po:r', { ...po, heard: false, model_id: null, input_tokens: null, output_tokens: null, proposed: 0 })}
-    />,
-  )
-  expect(lines()).toEqual(['Scoutmodel not known', 'Sent, not heard out', '– tokens To-do →'])
-  expect(screen.getByText('Sent, not heard out').style.color).toBe('var(--warn)')
 })

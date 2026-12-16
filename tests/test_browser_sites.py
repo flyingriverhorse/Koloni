@@ -295,7 +295,7 @@ def test_a_site_not_on_the_list_is_asked_and_allow_this_site_keeps_it_for_the_pr
             step(call("browser_open", {"url": f"http://site.test:{port}/two"}, "b3")),
             text("done"),
         ],
-        "ask",
+        "auto_edit",
     )
     run_id = _go(client, cid)
     card = _asked(client, cid)
@@ -320,7 +320,7 @@ def test_a_site_not_on_the_list_is_asked_and_allow_this_site_keeps_it_for_the_pr
     assert [r["host"] for r in client.get(f"/api/conversations/{cid2}").json()["allowed_web"]] == [
         "site.test"
     ]
-    client.patch(f"/api/conversations/{cid2}", json={"permission_mode": "ask"})
+    client.patch(f"/api/conversations/{cid2}", json={"permission_mode": "auto_edit"})
     snap = wait_run(client, cid2, _go(client, cid2))
     assert snap["web_requests"] == []
     assert _calls(client, cid2)["browser_open"]["status"] == "succeeded"
@@ -361,7 +361,7 @@ def test_an_allowed_site_opens_unasked_below_full_auto_and_a_no_is_on_record_as_
             step(call("browser_open", {"url": f"http://other.test:{port}/"}, "b2")),
             text("done"),
         ],
-        "ask",
+        "auto_edit",
     )
     _allow(client, cid, "site.test")
     run_id = _go(client, cid)
@@ -578,7 +578,7 @@ def test_a_site_unlisted_or_marked_while_the_browser_runs_is_out_from_the_next_c
         step(call("browser_open", {"url": f"http://{host}.test:{port}/"}, f"b{n}"))
         for n, host in enumerate(("site", "other", "third", "fourth"))
     ]
-    client, _pid, cid = _setup(make_client, project_dir, [*opens, text("done")], "ask")
+    client, _pid, cid = _setup(make_client, project_dir, [*opens, text("done")], "auto_edit")
     run_id = _go(client, cid)
     approve = "/api/web-requests/{}/approve"
     # site.test: Allow this site (a rule); other.test: This time (held by the browser).
@@ -603,7 +603,7 @@ def test_a_site_unlisted_or_marked_while_the_browser_runs_is_out_from_the_next_c
 
 
 def test_a_site_is_listed_by_its_name_and_only_a_site_is_marked(make_client, project_dir):
-    client, _pid, cid = _setup(make_client, project_dir, [], "ask")
+    client, _pid, cid = _setup(make_client, project_dir, [], "auto_edit")
     # Judged as an agent's open is (`site_of`), and said why in words of the user's.
     for bad, why in (
         ("localhost", "not a site"),
@@ -641,7 +641,7 @@ def test_a_site_is_listed_by_its_name_and_only_a_site_is_marked(make_client, pro
 def test_a_site_is_the_projects_added_on_its_settings_and_outlives_the_chat(
     make_client, project_dir
 ):
-    client, pid, cid = _setup(make_client, project_dir, [], "ask")
+    client, pid, cid = _setup(make_client, project_dir, [], "auto_edit")
     sites = f"/api/projects/{pid}/sites"
     made = client.post(sites, json={"host": "Docs.test", "ask_first": True})
     assert made.status_code == 200, made.text
@@ -686,7 +686,7 @@ def test_a_site_is_the_projects_added_on_its_settings_and_outlives_the_chat(
 
 
 def test_a_chat_moved_into_a_project_brings_its_sites_and_keeps_ask_first(make_client, project_dir):
-    client, pid, _cid = _setup(make_client, project_dir, [], "ask")
+    client, pid, _cid = _setup(make_client, project_dir, [], "auto_edit")
     plain = client.post("/api/conversations", json={}).json()["id"]
     marked = _allow(client, plain, "docs.test", ask_first=True)
     assert (marked["conversation_id"], marked["project_id"]) == (plain, None)
@@ -706,7 +706,7 @@ def test_a_chat_moved_into_a_project_brings_its_sites_and_keeps_ask_first(make_c
 
 
 def test_a_site_held_twice_is_asked_about_if_either_rule_says_so(make_client, project_dir):
-    client, pid, cid = _setup(make_client, project_dir, [], "ask")
+    client, pid, cid = _setup(make_client, project_dir, [], "auto_edit")
     client.post(f"/api/projects/{pid}/sites", json={"host": "docs.test"})
     runner = client.app.state.runner
     # (As a chat moved in before its sites went with it: its own marked rule beside the project's.)

@@ -122,7 +122,8 @@ def test_a_searxng_that_does_not_answer_is_said_and_the_built_in_search_is_used(
     ((status, said),) = results(snap, "web_search")
     assert status == "succeeded" and "https://docs.python.org/3/" in said
     assert "SearXNG did not answer" in said
-    assert ("CLI", "python docs", None) not in net.asked
+    # (then a CLI - none answers here - then KOLONİ's own search: 0.2.0's order)
+    assert [one[0] for one in net.asked] == ["GET", "CLI", "POST"]
 
 
 def test_a_search_that_cannot_be_made_says_so_and_makes_nothing_up(
@@ -150,7 +151,7 @@ def test_where_the_user_is_asked_a_search_waits_for_a_yes_and_always_is_remember
         make_client,
         project_dir,
         [step(search("first")), step(search("second", "s2")), text("done")],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     run_id = go(client, cid)["id"]
     snap = until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"])
@@ -234,7 +235,7 @@ def test_a_secret_in_a_header_is_in_no_record(make_client, wait_run, project_dir
             step(get("https://example.com/api", headers={"Authorization": "Bearer TOP-SECRET-1"})),
             text("done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     run_id = go(client, cid)["id"]
     snap = until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"])

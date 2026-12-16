@@ -2,31 +2,25 @@
 agent is never a turn of its own; a word Claude Code read steered in is not sent again to a session
 it goes on in; Copilot's answer to a send is no reading of it (C2: its user.message naming the
 send is, before its idle); the Orchestrator answers a word
-while its agents hold every place; a step that answers writes nothing; K5 quotes a push the user
+while its agents hold every place (with every tool since G53); K5 quotes a push the user
 asked for by Send now, and a later word takes it back."""
 
 import contextlib
 
 import pytest
 
-from app.agent.words import LISTEN, TOLD_UNREAD, WORD_MAYBE_UNREAD
+from app.agent.words import TOLD_UNREAD, WORD_MAYBE_UNREAD
 from tests.conftest import Gate
-from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_commands import cmd
 from tests.test_background_spawn import bg, said_in
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import setup
 from tests.test_claude_resume import chat, fake  # noqa: F401  (fixtures)
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
-from tests.test_judge_scenarios import begin as judged_begin
-from tests.test_judge_scenarios import carded
 from tests.test_parallel import statuses, until
-from tests.test_said_so import QUOTED, repo  # noqa: F401  (a fixture)
 from tests.test_send_now import now
 from tests.test_send_now_cli import started
 from tests.test_spawn import call, step
 from tests.test_steer_at_work import at_work
-from tests.test_take_in_scenarios import needs_git
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -162,57 +156,6 @@ def test_with_one_place_too(make_client, wait_run, project_dir):
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
 
 
-def test_a_step_that_answers_writes_nothing_through_any_tool(make_client, wait_run, project_dir):
-    gate = Gate()
-    client, model, cid, run_id = setup(make_client, project_dir, {"Lead": [gate.step(text("x"))]})
-    gate.wait_partial()
-    runner = client.app.state.runner
-    lead = runner._lead_of(run_id)
-    runner._listening.add(lead.agent_id)
-    refused = [
-        "write_file",
-        "edit_file",
-        "diagram_image",
-        "run_command",
-        "run_skill_script",
-        "http_request",
-        "github__create_or_update_file",
-    ]
-    assert all(runner._listen_refuses(lead, name) == LISTEN for name in refused)
-    for name in ("remember", "add_task", "spawn_agent", "message_agent", "stop_agent", "read_file"):
-        assert runner._listen_refuses(lead, name) is None
-    runner._listening.discard(lead.agent_id)
-    gate.release()
-    wait_run(client, cid, run_id)
-
-
-@needs_git
-def test_a_push_asked_for_by_send_now_is_quoted_and_a_later_word_takes_it_back(
-    make_client, wait_run, repo
-):  # noqa: F811
-    for words, quote in (
-        (["Push it."], "Push it."),
-        (["Push it.", "Wait, no - don't push yet."], None),
-    ):
-        gate = Gate()
-        executor = ScriptedExecutor([Script(["pushed\n"])])
-        client, _ = make_client(
-            [gate.step(step(call("list_dir", {}, "l1"))), cmd("git push"), text("ok")],
-            executor=executor,
-        )
-        _pid, cid, run_id = judged_begin(client, repo, "Fix the typo.", check="ask")
-        gate.wait_partial()
-        for one in words:  # (into its turn while it works: read at its next step)
-            assert now(client, cid, one).json()["run"]["id"] == run_id
-        gate.release()
-        asked = carded(client, cid, run_id, wait_run)
-        assert asked["command"] == "git push"
-        if quote:
-            assert asked["judged"] == {**QUOTED, "quote": quote, "action": "push"}
-        else:
-            assert asked["judged"] is None  # (the newest word that names it decides)
-
-
 def test_a_word_put_in_its_own_turn_keeps_what_it_asked_of_a_spoken_answer(
     make_client, wait_run, project_dir
 ):
@@ -257,8 +200,10 @@ def counted(held, result, inside, most):
 def test_a_word_waits_for_the_orchestrators_answer_to_an_agent_never_beside_it(
     make_client, wait_run, project_dir
 ):
-    # (Review, round 2: the answer to the user started beside the Lead's answer to its Coder.)
-    asks, answer, free, coder_end = Gate(), Gate(), Gate(), Gate()
+    # (Review, round 2: the answer to the user started beside the Lead's answer to its Coder.
+    # Since F640 the waiting Lead takes no answer turn: the Coder's message is a note for its next
+    # step - and the user's word, sent then, wakes ONE step that reads both, never two at once.)
+    asks, woken, free, coder_end = Gate(), Gate(), Gate(), Gate()
     free.release()
     inside, most = [0], [0]
     client, model, cid, run_id = setup(
@@ -268,8 +213,8 @@ def test_a_word_waits_for_the_orchestrators_answer_to_an_agent_never_beside_it(
             "Lead": [
                 step(bg("Coder", "do A", "s1")),
                 text("asked"),
-                counted(answer, text("ANSWER TO CODER"), inside, most),
-                *(counted(free, text(said), inside, most) for said in ("TO USER", "x", "y", "z")),
+                counted(woken, text("TO USER"), inside, most),
+                *(counted(free, text(said), inside, most) for said in ("x", "y", "z")),
             ],
             "Coder": [
                 asks.step(step(call("message_agent", {"to": "Lead", "message": "ok?"}, "q"))),
@@ -280,21 +225,24 @@ def test_a_word_waits_for_the_orchestrators_answer_to_an_agent_never_beside_it(
     )
     until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
     asks.release()
-    answer.wait_partial()  # (its answer to the Coder is under way: held)
-    runner = client.app.state.runner
-    lead = runner._lead_of(run_id)
+    coder_end.wait_partial()  # (the Coder went on: its message was left as a note)
+    snap = until(client, cid, lambda s: any(t["name"] == "message_agent" for t in s["tool_calls"]))
+    (left,) = [t for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert left["status"] == "succeeded" and left["result"].startswith("noted:"), left
+    assert len(model.calls_of["Lead"]) == 2  # (no step of the Lead's for the note alone)
     assert now(client, cid, "how is it going?").json()["run"]["id"] == run_id
-    until(client, cid, lambda s: lead.agent_id in runner._listening)
+    woken.wait_partial()  # (the word wakes its step: held)
     # (a step beside it would start at once - within a quarter second; none comes while held)
     with contextlib.suppress(AssertionError):
         until(client, cid, lambda s: len(model.calls_of["Lead"]) >= 4, timeout=0.25)
     assert len(model.calls_of["Lead"]) == 3
-    answer.release()
+    step_read = model.calls_of["Lead"][2]
+    assert said_in(step_read, "how is it going?") and said_in(step_read, "ok?")  # (both, at once)
+    woken.release()
     coder_end.release()
     snap = wait_run(client, cid, run_id, timeout=30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert most[0] == 1  # one step of the Lead's at a time
-    assert any(said_in(one, "how is it going?") for one in model.calls_of["Lead"][3:])
 
 
 def test_the_orchestrator_answering_is_counted_at_work_in_its_project(

@@ -8,7 +8,7 @@ import { OWN, contrasts, openFreshConversation, say, settled } from './helpers'
 const CLI = 'Claude 89k'
 const SHOTS = path.join(os.tmpdir(), 'koloni-docs', 'mk-shots')
 const SWITCH =
-  'Another model has no cache of this chat yet: its next turn writes everything it is sent to the cache again, so it costs more.'
+  'Another model has no cache of this chat yet: its next answer writes everything it is sent to the cache again, so it costs more.'
 
 async function clean(request: APIRequestContext) {
   for (const provider of await (await request.get('/api/providers')).json())

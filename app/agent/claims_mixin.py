@@ -12,9 +12,17 @@ from app.agent.ctx import Ctx
 from app.db.models import Agent, Conversation, Run
 from app.teams.team import quoted
 from app.workspace import Workspace
+from app.workspace.claims import place
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
+
+# A wait that would never end is not begun. {chain}: "you", or the agents in between.
+NEVER_ENDS = (
+    "{name} holds {path} and is waiting for {chain}, so waiting for the file would "
+    "never end. Nothing was changed. Go on with what does not need this file; if this "
+    "change is still to be made when you are done, say so in your report."
+)
 
 
 class ClaimsMixin:
@@ -130,6 +138,23 @@ class ClaimsMixin:
         if known is not None:
             self._claims_changed(known.root, known.cid)
 
+    def _no_wait(self: "AgentRunner", ctx: Ctx, holder: str, path: str) -> str | None:
+        """Why an agent does not begin to wait for a file `holder` holds: the wait would never
+        end - the holder waits, by whatever way round, for this agent. None: it waits."""
+        chain = self.claims.cycle(ctx.agent_id, holder)
+        return self._never_ends(chain, path) if chain is not None else None
+
+    def _never_ends(self: "AgentRunner", chain: tuple[str, ...], path: str) -> str:
+        """Why a file is not waited for: `chain` leads from its holder back to the agent
+        that asked, each waiting for the next."""
+        between = [self._name_of(agent_id) for agent_id in chain[1:-1]]
+        found = place(self._ctxs[chain[-1]].folder, path) if chain[-1] in self._ctxs else None
+        return NEVER_ENDS.format(
+            name=self._name_of(chain[0]),
+            path=found[1] if found else path,
+            chain=", which is waiting for ".join([*between, "you"]),
+        )
+
     def _work_over(self: "AgentRunner", agent_id: str) -> None:
         """An agent's work is over: the files it held are let go - unless it changed
         them in a working copy that is still to be taken into the project. Then they
@@ -156,7 +181,9 @@ class ClaimsMixin:
     def _release_run(self: "AgentRunner", run_id: str) -> None:
         """A run is over: each of its agents drops its working copy and closes its browser, then
         the files they held are released."""
-        mine = [a for a, known in self._ctxs.items() if known.run_id == run_id]
+        mine = [  # (not one that outlives its answer: its copy is its work's - `_outlives`)
+            a for a, known in self._ctxs.items() if known.run_id == run_id and not self._lives_on(a)
+        ]
         for agent_id in mine:
             self._drop_copy(agent_id)
             self._close_browser(agent_id)

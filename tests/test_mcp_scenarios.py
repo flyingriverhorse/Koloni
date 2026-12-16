@@ -303,7 +303,7 @@ def test_a_call_is_asked_about_and_the_server_starts_only_after_the_yes(
     client, model = make_client([step(call("fake__echo", {"text": "hi there"})), text("done")])
     _made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert question["options"] == ["Allow", "Deny"]
     for shown in ("fake", "echo", "hi there"):  # the server, the tool, what it is given
@@ -345,7 +345,7 @@ def test_a_no_leaves_the_call_denied_and_nothing_started(
     assert events(record, "start") == [] and events(record, "call") == []
 
 
-@pytest.mark.parametrize("mode", ["ask", "full_auto"])
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 def test_a_tool_the_user_marked_runs_unasked_at_every_level(
     make_client, wait_run, project_dir, tmp_path, mode
 ):
@@ -455,8 +455,9 @@ def test_the_server_runs_in_a_folder_of_kolonis_own_without_kolonis_settings(
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # a call to a server is no reason for a working copy: the server does not run in one
-    assert next(a for a in snap["agents"] if a["name"] == "Coder")["copy"] is None
+    # a call to a server is no reason for a working copy: the server does not run in one (here
+    # the Coder works in the project itself - no git branch in this folder, 0.2.0)
+    assert next(a for a in snap["agents"] if a["name"] == "Coder")["copy"] == {"state": "no_branch"}
     of_lead, of_coder = events(record, "start")  # a process of each agent's own
     assert of_lead["pid"] != of_coder["pid"] and not same(of_lead["cwd"], of_coder["cwd"])
     for start in (of_lead, of_coder):

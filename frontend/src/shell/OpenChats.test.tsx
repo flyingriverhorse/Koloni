@@ -13,6 +13,7 @@ const listed = (id: string, title: string, project_id: string | null = null): Li
   title,
   project_id,
   kept: false,
+  reports: 0,
   backlog_task: null,
   wrote: false,
 })

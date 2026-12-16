@@ -67,7 +67,7 @@ def test_where_hiding_fails_the_call_still_ends_with_its_result_and_keeps_no_sec
         make_client,
         project_dir,
         [step(call("http_request", POSTS_HALF, "p")), text("done")],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     run_id = go(client, cid)["id"]
     _snap, asked = asked_of(client, cid)

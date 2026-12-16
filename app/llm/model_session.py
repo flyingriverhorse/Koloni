@@ -55,6 +55,13 @@ SECOND_BRIDGE = (
     "had it, or the CLI started KOLONİ's bridge again), so the run is stopped"
 )
 INIT_WAIT_SECONDS = 10.0
+# MCP's two listings of resources, each answered empty: KOLONİ gives a session no MCP resources.
+# Codex's own listing tools ask them (`codex_listing.LISTINGS`); the keys are those Codex
+# hands its model (measured 11 Dec 2026 with a probe, since removed: `{"resources":[]}`,
+# `{"resourceTemplates":[]}` - with this server refusing both, -32601). `initialize` still names
+# tools alone: Codex asked without a resources capability (measured), and naming one is a change
+# its model may see. With this answer the probe's 20 asks were all answered (11 Dec 2026).
+LISTED_EMPTY = {"resources/list": "resources", "resources/templates/list": "resourceTemplates"}
 # How long a CLI is asked to wait for one tool: an approval can take a while.
 TOOL_WAIT_MS = str(24 * 60 * 60 * 1000)
 
@@ -222,9 +229,11 @@ TOGETHER = frozenset({"spawn_agent"})
 # What a turn does not wait for: a question, whose answer its CLI would never read once its turn
 # is over - it stays the user's, its agent started again with the answer (`app.agent.asks_open`).
 QUESTIONS = frozenset({"ask_user", "ask_folder", "ask_secret"})
-# ...nor a read, which may wait on the user's card for a place outside. Their calls run apart from
-# the CLI's (`_apart`): let go of, KOLONİ decides what of them goes on.
-LET_GO = QUESTIONS | {"read_file", "list_dir", "search"}
+# ...nor a read, which may wait on the user's card for a place outside - nor a web read, whose card
+# may wait too (live: Codex gave up on a read_page 300 s into its card, which then read "rejected").
+# Their calls run apart from the CLI's (`_apart`): let go of, KOLONİ decides what of them goes on.
+# (Not http_request: it may send, and a turn waits for one at work to put its answer on record.)
+LET_GO = QUESTIONS | {"read_file", "list_dir", "search", "read_page", "web_search"}
 # The call being answered, as `_apart` runs it: (set once its CLI reads it no more; set once KOLONİ
 # has decided what of it goes on - `asks_open.held`; set as KOLONİ's agent takes it in hand).
 LET_GONE: ContextVar[tuple[asyncio.Event, ...] | None] = ContextVar("let_gone", default=None)
@@ -424,8 +433,8 @@ class ToolServer:
             writer.close()
 
     async def _handle(self, method: object, params: dict) -> dict:
-        """Answer one MCP request (initialize, ping, tools/list, tools/call); any other raises
-        _UnknownMethod."""
+        """Answer one MCP request (initialize, ping, tools/list, tools/call, the two listings of
+        resources: `LISTED_EMPTY`); any other raises _UnknownMethod."""
         if method == "initialize":
             wanted = params.get("protocolVersion")
             return {
@@ -439,6 +448,8 @@ class ToolServer:
             return {"tools": self.describe()}
         if method == "tools/call":
             return await self._call(params)
+        if isinstance(method, str) and method in LISTED_EMPTY:  # (a method may be any JSON)
+            return {LISTED_EMPTY[method]: []}
         raise _UnknownMethod(f"method not supported: {method}")
 
     async def _call(self, params: dict) -> dict:

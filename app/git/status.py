@@ -1,12 +1,10 @@
 """What git says of the project and of the user's own branch: the map and the top bar, the Changes
-list and its diffs, a branch read without checking it out, switching, the commit of what was taken
-in, and what a turn did in git. Part of `app.git`: the package's `__init__` runs git, this module
-asks it."""
+list and its diffs, a branch read without checking it out, switching, and what a turn did in git.
+Part of `app.git`: the package's `__init__` runs git, this module asks it."""
 
 import contextlib
 import os
 import re
-import shutil
 import tempfile
 import time
 from collections.abc import Iterable
@@ -19,7 +17,10 @@ from app.workspace import in_scratch, is_secret, stray_in_koloni
 def summary(project: Path, sha: str) -> str | None:
     """What `git show --stat` says of a commit: the files it changed and by how many lines.
     That is what the commit holds, not the working tree, where the user's own edits stay. None
-    where git does not say. Refused where the project is no repository (`repository`)."""
+    where git does not say, and of no commit (""). Refused where the project is no repository
+    (`repository`)."""
+    if not sha:
+        return None
     git, _folder = core.repository(project)
     # (Taken by itself after a commit: it runs nothing of the repository's either - no
     # filter, no hook of an index it would write again, no fetch.)
@@ -48,364 +49,17 @@ def summary(project: Path, sha: str) -> str | None:
     return core._text(out)[-core.TAIL :] or None if code == 0 else None
 
 
-# What a commit card says of a file that did not go in as the agent's change alone (`commit`).
-IGNORED = "git ignores it"
-STAGED = (
-    "you have changes staged in it that the file in the project does not hold: commit "
-    "or unstage them first"
-)
-NOT_THERE = "the agent's change is no longer in it as the project has it"
-# A commit's own index older than this is left over from one that never ended (`commit`).
+# An index of KOLONİ's own older than this is left over from a snapshot that never ended
+# (`copies.make_branch`).
 STALE_SECONDS = 3600.0
 
 
-def _to_commit_in(project: Path) -> tuple[str, Path]:
-    """For `commit`: git and its folder. Refused where HEAD is on no branch, or a merge or the
-    like is under way."""
-    git, folder = core.repository(project)
-    if core._in(project, git, "symbolic-ref", "-q", "HEAD")[0] != 0:
-        raise core.Refused("HEAD is not on a branch")
-    under_way = next(
-        (what for name, what in core._UNDER_WAY.items() if (folder / name).exists()), None
-    )
-    if under_way:
-        raise core.Refused(f"{under_way} is under way in the repository: finish or abort it first")
-    return git, folder
-
-
 def _drop_stale_indexes(folder: Path) -> None:
-    """For `commit`: the indexes left over from commits that never ended (`STALE_SECONDS`)."""
+    """The indexes left over from snapshots that never ended (`STALE_SECONDS`)."""
     for stale in folder.glob("koloni-index-*"):
         with contextlib.suppress(OSError):
             if time.time() - stale.stat().st_mtime > core.STALE_SECONDS:
                 stale.unlink()
-
-
-def _into_index(fed, alone: dict[str, str], put: list, whole: list) -> None:
-    """For `commit`: the agent's parts (`_agents_parts`) and the files that go in whole, put
-    into the commit's own index."""
-    # (Every list of paths on stdin: Windows' command line holds a few hundred at most.)
-    gone = [path for path, _mode, blob in put if blob is None]
-    if known := [(path, mode, blob) for path, mode, blob in put if blob]:
-        fed(
-            "update-index",
-            b"".join(
-                f"{mode} {blob}\t".encode("ascii") + core._nul([path]) for path, mode, blob in known
-            ),
-            "update-index",
-            "--add",
-            "-z",
-            "--index-info",
-            **alone,
-        )
-    if gone:
-        fed(
-            "update-index",
-            core._nul(gone),
-            "update-index",
-            "--force-remove",
-            "-z",
-            "--stdin",
-            **alone,
-        )
-    if whole:
-        fed("add", core._nul(whole), "update-index", "--add", "--remove", "-z", "--stdin", **alone)
-
-
-def _hook_changed(project: Path, git: str, tree: str, sha: str, notes: list[str]) -> list[str]:
-    """For `commit`: the paths a commit hook changed, with a sentence of it added to `notes`."""
-    # What a commit hook put in, or took out, besides.
-    code, out, _said = core._in(
-        project, git, "diff-tree", "-r", "-z", "--name-only", "--no-renames", tree, sha
-    )
-    changed = [one.decode("utf-8", "surrogateescape") for one in out.split(b"\0") if one]
-    if code != 0 or changed:
-        notes.append(
-            f"a commit hook changed what went in: {', '.join(changed)}"
-            if code == 0
-            else "what a commit hook changed could not be read"
-        )
-    return changed
-
-
-def commit(
-    project: Path,
-    paths: list[str],
-    message: str,
-    no_hooks: Path | None = None,
-    sides: dict[str, tuple[Path | None, Path | None]] | None = None,
-) -> tuple[str, list[str]]:
-    """Commit the agent's part of these files of the project, and nothing else, as the
-    user. The commit is made from an index of its own (HEAD, and each file as HEAD has it
-    with the agent's change put in): what the user staged of other files stays staged and
-    out of it, and their own edits in these files stay in the working tree, not committed.
-    The agent's change: from what the file held just before it was taken to just after
-    (`sides`: files of KOLONİ's that hold those bytes; None for a side without the file).
-
-    Not as the agent's change alone - and said, in the sentences that come back with the
-    commit's id, for its card: a file with no `sides`, or whose change does not go onto
-    HEAD's file by itself (the user's own edits touch the same lines, or it is not text),
-    goes in whole, as the working tree has it. Left out: a new file git ignores; one whose
-    working-tree file no longer holds the agent's change (taken back, written over); one
-    the user staged something in that the working tree does not hold - setting the index
-    again would lose it. A commit hook that changed what went in is named. Afterwards the
-    real index has the committed paths as the commit does (a staged edit of the user's in
-    one of them is unstaged, in the working tree still); where git would not, that is said.
-
-    The repository's own identity and its own hooks: it is the user's commit - but for
-    `no_hooks`, the user's choice where an agent changed them: git's hooks folder is then
-    an empty one, made in that folder of KOLONİ's for this commit alone (not in the temp
-    folder, which a sandboxed CLI may write). Refused, with why, where it cannot be made;
-    the files then stay as they are."""
-    git, folder = core._to_commit_in(project)
-    if no_hooks is not None:
-        no_hooks.mkdir(parents=True, exist_ok=True)
-    core._drop_stale_indexes(folder)
-    # (In the git folder, which agents are kept from: not the temp folder.)
-    index = folder / f"koloni-index-{os.urandom(8).hex()}"
-    alone = {"GIT_INDEX_FILE": str(index)}
-    try:
-        with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
-            # (Each index write too: a post-index-change hook runs there.)
-            hooks = ("-c", f"core.hooksPath={empty}") if no_hooks is not None else ()
-
-            def fed(what: str, stdin: bytes | None, /, *args: str, **more: str) -> bytes:
-                code, out, said = core._fed(
-                    project, git, stdin, *hooks, *args, seconds=core.COMMIT_SECONDS, **more
-                )
-                if code != 0:
-                    raise core.Refused(f"git {what} failed: {core._text(out, said)[-core.TAIL :]}")
-                return out
-
-            def must(what: str, *args: str, **more: str) -> bytes:
-                return fed(what, None, *args, **more)
-
-            born = core._in(project, git, "rev-parse", "-q", "--verify", "HEAD")[0] == 0
-            put, whole, left = core._agents_parts(project, git, paths, sides or {}, fed, born)
-            notes = (
-                [
-                    f"{', '.join(whole)} went in whole, as the project has "
-                    f"{'it' if len(whole) == 1 else 'them'}: any edits of your own there went "
-                    "into this commit too"
-                ]
-                if whole
-                else []
-            )
-            notes += [f"{path} was left out of the commit: {why}" for path, why in left.items()]
-            if born and (folder / "index").exists():
-                # The user's index for what it knows of each file (none is read again for
-                # nothing), with HEAD's content alone in it. Its own time too: git reads a
-                # file changed in the second the index was written again, not by its stat
-                # alone (racy git); a copy timed later took a same-size rewrite as unchanged.
-                shutil.copy2(folder / "index", index)
-            must("read-tree", "read-tree", *(["--reset", "HEAD"] if born else ["--empty"]), **alone)
-            core._into_index(fed, alone, put, whole)
-            if (
-                core._in(
-                    project,
-                    git,
-                    "diff",
-                    "--cached",
-                    "--quiet",
-                    "--no-ext-diff",
-                    seconds=core.SHORT_SECONDS,
-                    **alone,
-                )[0]
-                == 0
-            ):
-                raise core.Refused(
-                    "; ".join(
-                        [
-                            "there is nothing to commit: these files are as the last commit "
-                            "has them",
-                            *notes,
-                        ]
-                    )
-                )
-            tree = must("write-tree", "write-tree", **alone).decode("ascii").strip()
-            must("commit", "commit", "-m", message, **alone)
-            code, out, _said = core._in(project, git, "rev-parse", "HEAD")
-            if code != 0 or not out.strip():
-                raise core.Refused("the commit was made, but its id could not be read")
-            sha = out.decode("ascii", "replace").strip()
-            changed = core._hook_changed(project, git, tree, sha, notes)
-            back = [path for path in paths if path not in left]
-            back += [path for path in changed if path not in back]
-            # The real index has these paths as the commit does; the commit stands whatever
-            # this says (the user's own git may hold the index right now).
-            if (
-                core._fed(
-                    project,
-                    git,
-                    core._nul(back),
-                    *hooks,
-                    "reset",
-                    "-q",
-                    "--pathspec-from-file=-",
-                    "--pathspec-file-nul",
-                    seconds=core.COMMIT_SECONDS,
-                )[0]
-                != 0
-            ):
-                named = " ".join(f'"{path}"' if " " in path else path for path in back)
-                notes.append(f"KOLONİ couldn't update git's index: run `git reset -- {named}`")
-    finally:
-        for stale in (index, index.with_name(index.name + ".lock")):
-            with contextlib.suppress(OSError):
-                stale.unlink()
-    return sha, notes
-
-
-def _entries(out: bytes) -> dict[str, list[str]]:
-    """For `_agents_parts`: what `ls-tree -z` or `ls-files -s -z` lists, by path: its fields."""
-    found = {}
-    for entry in out.split(b"\0"):
-        if entry:
-            fields, _tab, name = entry.partition(b"\t")
-            found[name.decode("utf-8", "surrogateescape")] = fields.decode("ascii").split()
-    return found
-
-
-def _ignored_new(project: Path, git: str, paths: list[str], heads: dict) -> dict:
-    """For `_agents_parts`: the paths HEAD does not have that git ignores, each with `IGNORED`."""
-    left = {}
-    for path in paths:
-        if path in heads:
-            continue
-        # As `git add` has it: a file the index does not track that .gitignore leaves out is
-        # not added. (One at a time: the answer is the exit code. Not `_in`: check-ignore
-        # refuses --literal-pathspecs; "./" keeps a leading ":" from being pathspec magic.)
-        code, out, said = core.run(
-            [
-                git,
-                "-c",
-                "core.fsmonitor=false",
-                "-c",
-                "safe.bareRepository=explicit",
-                "check-ignore",
-                "-q",
-                "--",
-                f"./{path}",
-            ],
-            project,
-            core.COMMIT_SECONDS,
-        )
-        if code not in (0, 1):
-            raise core.Refused(f"git check-ignore failed: {core._text(out, said)[-core.TAIL :]}")
-        if code == 0:
-            left[path] = core.IGNORED
-    return left
-
-
-def _agents_parts(
-    project: Path, git: str, paths: list[str], sides: dict, fed, born: bool
-) -> tuple[list, list, dict]:
-    """For `commit`: each file as HEAD has it with the agent's change put in, as (path,
-    mode, blob id; None: no file); the paths that go in whole instead; and those left out,
-    with why. Each file is written into git's objects as `git add` would (the repository's
-    filters and line ends, by path), and the agent's change put onto another with `git
-    merge-file` (git 2.43 or later)."""
-
-    def merged(ours: str | None, base: str | None, theirs: str | None) -> str | None:
-        if ours is None or base is None or theirs is None:
-            return None
-        code, out, _said = core._in(
-            project,
-            git,
-            "merge-file",
-            "--object-id",
-            ours,
-            base,
-            theirs,
-            seconds=core.COMMIT_SECONDS,
-        )
-        # (Lines both changed, not text, or a git before 2.43: None.)
-        return out.decode("ascii", "replace").strip() if code == 0 else None
-
-    # (All of them, and these paths picked out: no command line on Windows holds a few hundred.
-    # `-t`: a folder of that name too, as `ls-tree HEAD -- folder` has it.)
-    tree = core._entries(fed("ls-tree", None, "ls-tree", "-r", "-t", "-z", "HEAD")) if born else {}
-    heads = {path: (tree[path][0], tree[path][2]) for path in paths if path in tree}
-    # (The user's own index: what they staged.)
-    index = core._entries(fed("ls-files", None, "ls-files", "-s", "-z"))
-    staged = {path: index[path][1] for path in paths if path in index}
-    left = core._ignored_new(project, git, paths, heads)
-    there = [path for path in paths if path not in left and (project / path).is_file()]
-    # (A line each, quoted as C has it: a newline in a name, or a quote first, is the name's.)
-    quoted = "".join(
-        '"{}"\n'.format(
-            path.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r")
-        )
-        for path in there
-    )
-    found = iter(
-        fed(
-            "hash-object",
-            quoted.encode("utf-8", "surrogateescape"),
-            "hash-object",
-            "-w",
-            "--stdin-paths",
-        )
-        .decode("ascii")
-        .split()
-        if there
-        else []
-    )
-    now = {path: next(found, None) for path in there}
-    put, whole = [], []
-    for path in paths:
-        if path in left:
-            continue
-        mode, head = heads.get(path, (None, None))
-        here = now.get(path)
-        if path in staged and staged[path] not in (head, here):
-            left[path] = core.STAGED
-            continue
-        files = [str(side) for side in sides.get(path, ()) if side is not None]
-        code, out, _said = (
-            core._in(
-                project,
-                git,
-                "hash-object",
-                "-w",
-                f"--path={path}",
-                "--",
-                *files,
-                seconds=core.COMMIT_SECONDS,
-            )
-            if files
-            else (0, b"", b"")
-        )
-        ids = iter(out.decode("ascii", "replace").split())
-        if path not in sides or code != 0:
-            whole.append(path)
-            continue
-        before, after = (next(ids, None) if side is not None else None for side in sides[path])
-        # The agent's change is in the file as the project has it now, or nothing is committed.
-        # (A file it made, written to since: whether it still is cannot be told - whole.)
-        if here != after and before is None and None not in (here, after):
-            whole.append(path)
-            continue
-        if here != after and (None in (here, before, after) or merged(here, before, after) != here):
-            left[path] = core.NOT_THERE
-            continue
-        if mode is None:  # a new file: as the working tree has it (no such bit on Windows)
-            mode = (
-                "100755"
-                if here and os.name != "nt" and os.stat(project / path).st_mode & 0o100
-                else "100644"
-            )
-        if before == head:  # nothing of the user's in it: the agent's file is the commit's
-            put.append((path, mode, after))
-        elif (
-            None in (before, after, head)
-            or mode not in ("100644", "100755")
-            or not (together := merged(head, before, after))
-        ):
-            whole.append(path)
-        else:
-            put.append((path, mode, together))
-    return put, whole, left
 
 
 # shortcut: only the branches committed to last are compared with the project's (one
@@ -659,6 +313,34 @@ def changes(project: Path) -> list[dict] | None:
     return sorted(found, key=lambda one: one["path"])
 
 
+def uncommitted(project: Path) -> bool | None:
+    """Whether anything in the working tree is not in HEAD's commit, as git's own status says it:
+    a tracked change, staged or not, an untracked file (an ignored one is not) and a submodule
+    changed or at another commit - a secret-named file too, unlike `changes`: only whether the
+    answer is empty leaves here, no name. KOLONİ's own scratch and strays in `.koloni/` are no
+    change, as `changes` has it. None where git does not answer in time (`changes`' look)."""
+    try:
+        git, until = core._looking(project)
+        off = core._no_filters(project, git, core._left(until))
+        listed = core._said(
+            project,
+            git,
+            until,
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=all",
+            "--ignore-submodules=none",
+            **off,
+        )
+    except core.Refused:
+        return None
+    if listed is None:
+        return None
+    paths = [one[3:] for one in listed.split("\0") if len(one) >= 4]
+    return any(not in_scratch(one) and not stray_in_koloni(one) for one in paths)
+
+
 # What one file's diff compares (`diff`'s `side`): the folder against HEAD, what is staged against
 # HEAD (what the next commit would change in it), or the folder against what is staged.
 SIDES = {"head": ["HEAD"], "staged": ["--cached"], "worktree": []}
@@ -847,6 +529,7 @@ def diff_at(project: Path, ref: str, rel: str) -> str | None:
     )
 
 
+@core._chained
 def unsaved(project: Path) -> str | None:
     """Why git keeps the project's branch where it is, in words, for the git map's Switch.
     The reasons: a merge or the like under way, or files changed and not committed - untracked
@@ -854,6 +537,11 @@ def unsaved(project: Path) -> str | None:
     for none of these. A look as `look` takes one."""
     # (Not taken for clean: `git switch` carries uncommitted edits onto the other branch.)
     silent = "git did not say in time whether files are changed — try again"
+    if core._project_of(project) is not None:  # (a branch's worktree: only as KOLONİ made it)
+        try:
+            core._admin(project)
+        except core.Refused as exc:
+            return str(exc)
     try:
         git, folder = core.repository(project, core.LOOK_SECONDS)
         until = time.monotonic() + core.LOOK_SECONDS
@@ -903,9 +591,8 @@ def switch(project: Path, name: str, new: bool, no_hooks: Path) -> None:
     in another worktree.
     shortcut (security): a filter driver `.git/config` names still runs as files are written
     (smudge); agents are kept from `.git/config`: a write or a command that names it waits for
-    the user's word, and one that writes it unnamed has it put back after the command (the write
-    audit, `project_view.standing`). Turn filters off here, as `_no_filters` does for a look, if
-    that changes."""
+    the user's word; one that writes it unnamed is not seen (since 0.2.0 no look after a command
+    puts it back). Turn filters off here, as `_no_filters` does for a look, if that changes."""
     git, _folder = core.repository(project)
     # (Before git sees it: a leading "-" would be an option, and `check-ref-format` takes no "--".)
     if (
@@ -967,6 +654,7 @@ def turn_note(
     cli: str | None,
     said: list[tuple[str, dict]],
     own: Iterable[str] = (),
+    koloni: tuple[Iterable[str], dict[str, str | None]] = ((), {}),
 ) -> str | None:
     """What a turn did to the project's git, for the chat: its branch switched, a worktree
     opened - each "not reported" where no agent said so with report_git - and what an agent
@@ -974,9 +662,12 @@ def turn_note(
     `where` at the turn's start and end; `cli`: the one CLI agent of the turn, named as the
     doer; None where there were none or several ("during this turn"). `said`: (agent, what
     it reported). `own`: the branch KOLONİ's own `git` tool last switched the project to on an
-    agent's call - the call is the report. None where there is nothing to say. Lines of text,
-    never run anywhere."""
+    agent's call - the call is the report. `koloni` (G21, G22): what KOLONİ did itself this turn -
+    its agents' worktrees (no line: KOLONİ opened them) and the branches it merged, each with its
+    commit (a reported branch merged and removed is "seen: merged", never "not seen"). None
+    where there is nothing to say. Lines of text, never run anywhere."""
     lines = []
+    trees = {core.folder_key(one, project) for one in koloni[0]}
     told_branches = {one.get("branch") for _who, one in said} | set(own)
     told_folders = {
         core.folder_key(one["worktree"], project) for _who, one in said if one.get("worktree")
@@ -988,47 +679,63 @@ def turn_note(
             if cli
             else f"The project was switched to branch {to}"
         )
-        line += f" during this turn (it was on {was})."
+        line += f" during this answer (it was on {was})."
         lines.append(line if after["branch"] in told_branches else f"{line} Not reported.")
     had = {core.folder_key(one["path"], project) for one in before["worktrees"]}
     for one in after["worktrees"]:
-        if (key := core.folder_key(one["path"], project)) in had:
+        if (key := core.folder_key(one["path"], project)) in had | trees:
             continue
         on = f" on branch {one['branch']}" if one["branch"] else ""
         line = (
             f"{cli} opened a worktree at {one['path']}{on}"
             if cli
             else f"A worktree was opened at {one['path']}{on}"
-        ) + " during this turn."
+        ) + " during this answer."
         lines.append(line if key in told_folders else f"{line} Not reported.")
-    folders = {core.folder_key(one["path"], project) for one in after["worktrees"]}
+    folders = trees | {core.folder_key(one["path"], project) for one in after["worktrees"]}
     for who, one in said:
-        # (Commits are looked for on the project's own branch only: made in another worktree
-        # or on another branch, its HEAD does not show them.)
-        here = not one.get("worktree") and one.get("branch") in (None, after["branch"])
-        missing = [
-            *(
-                [f"branch {one['branch']}"]
-                if one.get("branch") and one["branch"] not in after["names"]
-                else []
-            ),
-            *(
-                [f"a worktree at {one['worktree']}"]
-                if one.get("worktree") and core.folder_key(one["worktree"], project) not in folders
-                else []
-            ),
-            *(
-                [f"{one['commits']} commits"]
-                if one.get("commits")
-                and here
-                and after["head"] == before["head"]
-                and after["branch"] == before["branch"]
-                else []
-            ),
-        ]
-        if missing:
-            lines.append(f"{who} said {', '.join(missing)}: said, not seen in git.")
+        lines += core._said_lines(who, one, before, after, project, folders, koloni[1])
     return "\n".join(lines) or None
+
+
+def _said_lines(
+    who: str,
+    one: dict,
+    before: dict,
+    after: dict,
+    project: Path,
+    folders: set[str],
+    merged: dict[str, str | None],
+) -> list[str]:
+    """`turn_note`'s lines of what one agent reported: what git does not show ("said, not seen in
+    git"), and its branch KOLONİ merged this turn ("seen: merged") - its worktree, KOLONİ's own,
+    went with it (`folders` holds KOLONİ's)."""
+    # (Commits are looked for on the project's own branch only: made in another worktree
+    # or on another branch, its HEAD does not show them.)
+    here = not one.get("worktree") and one.get("branch") in (None, after["branch"])
+    branch = one.get("branch")
+    gone = bool(branch) and branch not in after["names"]
+    missing = [
+        *([f"branch {branch}"] if gone and branch not in merged else []),
+        *(
+            [f"a worktree at {one['worktree']}"]
+            if one.get("worktree") and core.folder_key(one["worktree"], project) not in folders
+            else []
+        ),
+        *(
+            [f"{one['commits']} commits"]
+            if one.get("commits")
+            and here
+            and after["head"] == before["head"]
+            and after["branch"] == before["branch"]
+            else []
+        ),
+    ]
+    lines = [f"{who} said {', '.join(missing)}: said, not seen in git."] if missing else []
+    if gone and branch in merged:
+        sha = merged[branch]
+        lines.append(f"{who} said branch {branch}: seen: merged{f' ({sha[:12]})' if sha else ''}.")
+    return lines
 
 
 # How much of each field of report_git is kept and shown: the agent's own words.

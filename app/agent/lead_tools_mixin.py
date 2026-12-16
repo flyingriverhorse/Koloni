@@ -18,6 +18,7 @@ from app.agent.cards import _answer
 from app.agent.ctx import Ctx
 from app.agent.git_tool_mixin import GitToolMixin
 from app.agent.proof_mixin import Proof
+from app.agent.take_in_mixin import TakeInMixin
 from app.agent.together_mixin import TogetherMixin
 from app.checked import ci_checks
 from app.db.models import Conversation, Memory, Message, Project, Run, ToolCall, project_of
@@ -27,7 +28,6 @@ from app.llm import model_native
 from app.llm.model_client import OwnStop
 from app.llm.providers import ask_once
 from app.memory import preference_words
-from app.nights import away
 from app.shapes.serialize import message_out
 from app.teams.roles import LEAD, find_role
 from app.teams.team import quoted, would_run
@@ -44,6 +44,7 @@ from app.toolbox.tools_at_work import (
     NOTED,
     NOTED_FULL,
     NOTED_MOST,
+    OWN_SENTENCE,
     PLAN_SHOWN,
     QUOTE_LEAST,
     READS_AS_ORDERS,
@@ -70,7 +71,7 @@ CI_NOT_HERE = (
 )
 
 
-class LeadToolsMixin(GitToolMixin, TogetherMixin):
+class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
     """The Orchestrator's own tools of `AgentRunner` and the turn state they keep."""
 
     def _lead_tools_init(self: "AgentRunner") -> None:
@@ -83,11 +84,13 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         self._on_github: dict[str, bool] = {}
         # try_changes_together's pass while it runs, by the turn: "Stop this check" stops it too.
         self._together_held: dict[str, Proof] = {}
+        self._take_in_init()
 
     def _lead_tools_forget(self: "AgentRunner", run_id: str) -> None:
         """`_shut_door`: the turn is over - what its Orchestrator's tools kept of it goes."""
         self._advised.pop(run_id, None)
         self._on_github.pop(run_id, None)
+        self._take_in_forget(run_id)
         if (planned := self._planned.pop(run_id, None)) is not None:
             self._end_live(planned)
 
@@ -115,6 +118,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             schemas.append(TRY_TOGETHER_SCHEMA)
         if self._wait_ci_offered(ctx):
             schemas.append(WAIT_FOR_CI_SCHEMA)
+        self._take_in_offered(ctx, schemas)  # (in a plain chat turn the user started)
 
     async def _lead_tool(self: "AgentRunner", ctx: Ctx, call_id: str, name: str, args: dict) -> str:
         """`_at_work_call`'s part for the Orchestrator's own tools, held to where they are offered
@@ -131,6 +135,8 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             return await self._try_together(ctx, args)
         if name == "wait_for_ci":
             return await self._wait_for_ci(ctx, call_id, args)
+        if name == "take_in":
+            return await self._take_in_call(ctx, args)
         raise ToolError(f"unknown tool: {name}")
 
     def _update_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
@@ -179,7 +185,14 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
             return
         self._git_at[ctx.run_id] = None  # (None: no git, or not read - nothing to compare)
         if os.path.lexists(Path(ctx.root) / ".git"):
-            self._git_at[ctx.run_id] = await asyncio.to_thread(git.where, Path(ctx.root))
+            # Once more where the look gave up: past LOOK_SECONDS on a busy machine (5.03 s,
+            # measured 15 Dec) a repository read as none costs the turn its git - its agents
+            # waited for, no git tool, no end compared. The top bar's look stays one.
+            # shortcut: two looks, each in its time; give the turn's a longer one if still seen.
+            for _again in range(2):
+                self._git_at[ctx.run_id] = await asyncio.to_thread(git.where, Path(ctx.root))
+                if self._git_at[ctx.run_id] is not None:
+                    break
         if self._git_at[ctx.run_id] is not None and not ctx.depth:  # (`_pr_offered`)
             self._on_github[ctx.run_id] = await asyncio.to_thread(_on_github, Path(ctx.root))
         # shortcut: at Full auto alone (a few git calls a turn); a turn moved to Full auto later
@@ -438,7 +451,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin):
         with the Orchestrator named as its origin."""
         quote = args.get("quote")
         if not isinstance(quote, str) or len(preference_words.plain(quote)) < QUOTE_LEAST:
-            raise ToolError("quote: the user's own sentence that states it, word for word")
+            raise ToolError(f"quote: {OWN_SENTENCE}")
         standing, scope = args.get("standing"), args.get("scope")
         if not isinstance(standing, bool) or scope not in preference_words.SCOPES:
             raise ToolError(STANDING_SCOPE)
@@ -509,7 +522,7 @@ def _heard(
     what KOLONİ does (`preference_words.decided`) and why not alone, and whether the line is the
     model's wording (an "all" card at Ask me first). Added alone only where the message is the
     wish (one paragraph - no line break - of at most `LINE_MOST` characters: measured facts) and
-    the user watches the chat (not under Go away).
+    the user watches the chat.
     Where the quote is in no one sentence of theirs (several, another language's wording, words
     not theirs): never added by itself - the model's `line` (else its quote) waits on the card, as
     at Ask me first, or is not kept (not standing); no sentence. ToolError where their sentence is
@@ -522,8 +535,6 @@ def _heard(
     held = (
         preference_words.LONGER
         if "\n" in message.strip() or len(message.strip()) > preference_words.LINE_MOST
-        else preference_words.AWAY
-        if away.gone_from(session, ctx.cid) is not None
         else None
     )
     did, why = preference_words.decided(setting, standing, scope, message, sentence, held)

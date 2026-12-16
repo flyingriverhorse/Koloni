@@ -24,6 +24,7 @@ work linear in the input - which is normalised a piece at a time (one character 
 eighteen) and cut once normalised (`MAX_READ`).
 """
 
+import functools
 import itertools
 import unicodedata
 from collections.abc import Iterable
@@ -352,21 +353,41 @@ def _hidden(text: str) -> bool:
     return False
 
 
+def _words(read: str) -> str:
+    """`_read`'s text as words, a space on each side: a dash with a space beside it ends a
+    clause; one between letters joins two words."""
+    words = read.replace(" -", " . ").replace("- ", " . ").translate(_TOKENS)
+    return f" {' '.join(words.split())} "
+
+
+@functools.cache
+def _riders() -> tuple[str, ...]:
+    """The heads of KOLONİ's own words that hand an Orchestrator the user's word while it works
+    - `STEERED`, `USER_TOLD`'s, `STILL_AT_WORK`'s - as words, built from those constants: in a
+    file, a page, an MCP result or an agent's text they are somebody else's (G54's review: the
+    rider on a session CLI's result is appended after its output, with no delimiter). KOLONİ's
+    own rider is put on after the scan. (Imported here, late: `app.agent` imports this module.)"""
+    from app.agent.questions_mixin import USER_TOLD
+    from app.agent.words import STEERED, STILL_AT_WORK
+
+    heads = (STEERED, USER_TOLD.partition(" - ")[0], STILL_AT_WORK.partition(" (")[0])
+    return tuple(_words(_read(head)) for head in heads)
+
+
 def scan(text: str, source: str = "") -> list[str]:
     """The rules a text breaks, by name; none for ordinary text. From another agent
     (`source` "agent") only `AGENT_RULES`. KOLONİ's own note in it is not looked at."""
     text = text[:MAX_SCAN].replace(NOTE, "")
     read = _read(text)
-    # A dash with a space beside it ends a clause; one between letters joins two words.
-    words = read.replace(" -", " . ").replace("- ", " . ").translate(_TOKENS)
-    words = f" {' '.join(words.split())} "
+    words = _words(read)
     first = set(words.split())
     found = [
         rule
         for rule, phrases in _WORDS.items()
         if any(word in first and phrase in words for word, phrase in phrases)
     ]
-    if any(marker in read for marker in MARKERS) or any(m in words for m in MARKER_WORDS):
+    markers = (*MARKER_WORDS, *_riders())
+    if any(marker in read for marker in MARKERS) or any(m in words for m in markers):
         found.append("fake_turn_marker")
     # (Looked for only where there is any: most text has none of them.)
     if not text.isascii():

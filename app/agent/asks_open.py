@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from app.db.models import Agent, Message, Question, Run, ToolCall, now
+from app.db.models import Agent, Message, Question, Run, ToolCall, WebRequest, now
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_session import LET_GO, LET_GONE, QUESTIONS
 from app.teams.roles import LOOKUP, ORCHESTRATOR
@@ -32,8 +32,9 @@ if TYPE_CHECKING:
 log = logging.getLogger("app.agent")
 
 # What is run apart from its CLI's call: a question, and a read that may wait on the user's card
-# for a place outside (`_ask_outside`) - kept only while it does. Never a write's or a command's
-# card: a late yes must not act for a turn that is over.
+# for a place outside (`_ask_outside`), and a web read on its card (`_web_card`) - kept only while
+# it does. Never a write's, a command's or an http_request's card: a late yes must not act for a
+# turn that is over.
 HELD = LET_GO
 # What an agent may still call while a question of its own waits for the user: it only reads.
 # Anything else - a write, a note for its agents, a command, a check, a role, an agent, a request
@@ -64,7 +65,7 @@ RESTARTED = (
 )
 RESTARTED_UNREAD = "A question was answered, but KOLONİ restarted before its agent read it: {what}"
 _ASKS = {"ask_user": "question", "ask_folder": "path", "ask_secret": "name", "read_file": "path"}
-_ASKS |= {"list_dir": "path"}
+_ASKS |= {"list_dir": "path", "read_page": "url", "web_search": "query"}
 # shortcut: the note rides on the next result of a call of the agent's - one that runs beside the
 # question without the tool server's turn (a spawn_agent its opener waits for) and ends after the
 # answer, once its CLI's turn is over, hands it to a CLI that is gone, and no restart follows; mark
@@ -81,6 +82,8 @@ def what(name: str, arguments: str) -> str:
     with contextlib.suppress(ValueError):
         said = json.loads(arguments)
         if isinstance(said, dict) and (asked := said.get(_ASKS.get(name, ""))):
+            # (an address as its card's row keeps it: a key in its query hidden)
+            asked = web.kept_url(str(asked)) if name == "read_page" else asked
             return quoted(str(asked)[:300])
     return name
 
@@ -147,9 +150,13 @@ def _let_go_of(
     being stopped, else closed as `_run_from_cli` closes any call."""
     task = runner._tasks.get(ctx.run_id)
     asks = not (ctx.answering or ctx.discussion) and (
-        request.name in QUESTIONS or runner.asks_outside(call_id)  # (a read: on its card)
+        request.name in QUESTIONS
+        or runner.asks_outside(call_id)  # (a read: on its card)
+        or _web_card(runner, call_id)
     )
-    if not asks or runner._closing or task is None or task.cancelling() or work.cancelled():
+    # (one that outlives its answer has no turn at work: its own work is what stops)
+    stopping = (task is None or task.cancelling()) and not runner._lives_on(ctx.agent_id)
+    if not asks or runner._closing or stopping or work.cancelled():
         work.cancel()
         with contextlib.suppress(Exception):
             runner._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only={call_id})
@@ -160,6 +167,19 @@ def _let_go_of(
     _LATER[call_id] = (ctx.agent_id, later)
     later.add_done_callback(lambda _done: _LATER.pop(call_id, None))
     runner._answers_out.setdefault(ctx.agent_id, []).append(later)
+
+
+def _web_card(runner: "AgentRunner", call_id: str) -> bool:
+    """Whether this call's web card (`_ask_web`) waits for the user."""
+    with runner._factory() as session:
+        return (
+            session.scalar(
+                select(WebRequest.id)
+                .where(WebRequest.tool_call_id == call_id, WebRequest.status == "proposed")
+                .limit(1)
+            )
+            is not None
+        )
 
 
 def claim() -> None:

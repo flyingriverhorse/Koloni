@@ -4,7 +4,6 @@ command. KOLONİ reads the project's text files before such an agent starts and 
 whenever the agent has done something; what differs is a change."""
 
 import contextlib
-import hashlib
 import os
 import re
 from pathlib import Path
@@ -30,26 +29,14 @@ UNREAD_FOLDERS = frozenset(
         "htmlcov",
     }
 )
-# Standing names the write audit (`standing`) does not look into: a JetBrains IDE rewrites
-# `.idea/workspace.xml` itself as the user works - it would be put back in every watched turn -
-# and keeps megabytes of caches there (`dataSources/`, SonarLint's). A write or a command naming
-# it is still asked (`NOT_WRITTEN_UNATTENDED`).
-# shortcut: so a command that writes into `.idea` without naming it is not seen; look at its run
-# configurations alone if one is seen written so.
+# Standing names `standing` does not walk: a JetBrains IDE rewrites `.idea/workspace.xml` itself
+# as the user works, and keeps megabytes of caches there (`dataSources/`, SonarLint's). A write or
+# a command naming it is still asked (`NOT_WRITTEN_UNATTENDED`).
 UNLOOKED = frozenset({".idea"})
 MAX_FILE_BYTES = 256 * 1024
 MAX_TOTAL_BYTES = 64 * 1024 * 1024
 # How a link or a junction at a standing path is held in `standing`, before where it leads.
 LINK = b"\0a link to:"
-# The mode a standing file had with the bytes it held (`standing`), by its path and their
-# digest: one put back as it was is as runnable as it was then (a hook, on Linux and macOS).
-# shortcut: kept for the app's life, one small entry for each version seen; prune if it grows.
-MODES: dict[tuple[str, str], int] = {}
-
-
-def mode_of(path: Path, data: bytes) -> int | None:
-    """The file mode `standing` saw for these bytes at this path; None if it saw none."""
-    return MODES.get((os.path.abspath(path), hashlib.sha256(data).hexdigest()))
 
 
 def _is_link(path: Path) -> bool:
@@ -135,13 +122,7 @@ def _take(root: Path, found: dict[str, bytes], path: Path) -> None:
             found[rel] = LINK
     else:
         with contextlib.suppress(OSError):
-            found[rel] = data = path.read_bytes()
-            # (the first mode seen wins: an agent's chmod +x of the same bytes is not "as
-            # it was")
-            MODES.setdefault(
-                (os.path.abspath(path), hashlib.sha256(data).hexdigest()),
-                path.stat().st_mode & 0o777,
-            )
+            found[rel] = path.read_bytes()
 
 
 def _take_hooks(root: Path, found: dict[str, bytes]) -> None:
@@ -166,15 +147,15 @@ def standing(root: str | Path) -> dict[str, bytes]:
     shortcut: a file KOLONİ cannot read is not in it, nor what is written through a link that was
     there before (a linked worktree's git folder, a `.venv` linked in); read those too if an
     agent is seen to write there. The scratch `.koloni/tmp/` is not walked (`_scratch`).
-    shortcut: so a standing name inside it (`.koloni/tmp/.claude/settings.json`) is not put back
-    here - a command or file tool that writes one by name is still asked (`standing_names` judges
-    the path's other parts); walk it if a CLI is seen to read one."""
+    A command or file tool that writes a standing name inside it by name is still asked
+    (`standing_names` judges the path's other parts).
+    What reads it: git's hooks and config at a turn's start (`_git_parts`): a pull request's push
+    asks where they changed."""
     root = Path(root)
     found: dict[str, bytes] = {}
     # KOLONİ's own runtime inside the project (KOLONİ on its own repository): the copies it
     # holds carry the project's standing files - its, not the project's; not walked, as
-    # `copies._scan` avoids it. (Else every copy's .koloni/.gitignore
-    # was "taken back".)
+    # `copies._scan` avoids it.
     own = _runtime_in(root)
     for folder, folders, files in os.walk(root):
         here = Path(folder)

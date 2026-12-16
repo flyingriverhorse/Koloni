@@ -357,16 +357,16 @@ def test_only_a_lead_working_alone_is_started_again(cli_chat):
     runner = turn.client.app.state.runner
     ctx = SimpleNamespace(run_id=lead["run_id"], agent_id=lead["id"])
     assert runner._alone(ctx) is True
-    runner._recipe_copy[ctx.run_id] = "x"  # (a recipe's row)
+    runner._recipe_turns.add(ctx.run_id)  # (a recipe's row)
     assert runner._alone(ctx) is False
-    del runner._recipe_copy[ctx.run_id]
+    runner._recipe_turns.discard(ctx.run_id)
     # (Any other agent of the turn: a sub-agent, at work or back.)
     assert runner._alone(SimpleNamespace(run_id=ctx.run_id, agent_id="another")) is False
 
 
 def a_turn(**kind):
     t = _LeadTurn()
-    for flag in ("planning", "job", "todo_turn"):
+    for flag in ("planning", "todo_turn"):
         setattr(t, flag, kind.get(flag, False))
     return t
 
@@ -375,21 +375,20 @@ def test_which_turns_are_summarised_after_a_refusal_for_their_size():
     assert _summary_after(a_turn(), "failed", True) is True
     assert _summary_after(a_turn(), "failed", False) is None
     assert _summary_after(a_turn(), "cancelled", True) is None
-    # Nobody is there to send the message again: a To-do task's turn, a night's job; nor a
-    # plan's.
-    for kind in ("job", "todo_turn", "planning"):
+    # Nobody is there to send the message again: a To-do task's turn; nor a plan's.
+    for kind in ("todo_turn", "planning"):
         assert _summary_after(a_turn(**{kind: True}), "failed", True) is None, kind
 
 
 def test_only_a_turn_the_user_watches_is_started_again():
     assert _sends_again(a_turn()) is True
-    for kind in ("job", "todo_turn", "planning"):
+    for kind in ("todo_turn", "planning"):
         assert _sends_again(a_turn(**{kind: True})) is False, kind
 
 
 def test_a_completed_turn_is_looked_at_past_the_threshold_as_before():
     assert _summary_after(a_turn(), "completed", False) is False
-    for kind in ("job", "todo_turn"):
+    for kind in ("todo_turn",):
         assert _summary_after(a_turn(**{kind: True}), "completed", False) is False, kind
     assert _summary_after(a_turn(planning=True), "completed", False) is None
 

@@ -5,16 +5,13 @@ import {
   ChatsCircle,
   Clock,
   FileText,
-  Lightbulb,
   ListChecks,
-  MagnifyingGlass,
-  Moon,
   Robot,
   Scales,
   User,
 } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
-import { type CSSProperties, type ReactNode, useContext, useEffect, useState } from 'react'
+import { type CSSProperties, type ReactNode, useContext, useState } from 'react'
 import { api, errorText } from '../api/client'
 import { AGENT_STATUS, WAITS } from '../agents/agentStatus'
 import { Facts } from '../agents/LiveFacts'
@@ -23,23 +20,14 @@ import { useNow } from '../agents/useNow'
 import { SignChip } from '../agents/signs'
 import { ranOn } from '../shell/modelName'
 import { StatusLabel } from '../shell/StatusLabel'
-import { AwayReport } from '../backlog/Away'
-import { doneSaid } from '../backlog/awayText'
 import { useApp } from '../state/store'
 import { StopAndMessage } from './agentStop'
 import {
   type AgentData,
   type AttachmentData,
-  type AwayData,
-  type AwayJobData,
   type DiscussionData,
   type GroupData,
   type PlanData,
-  type PoData,
-  poSaid,
-  poTokens,
-  SCOUT_DOES,
-  type ReadyData,
   type RequestData,
   type RoundData,
   type TeamData,
@@ -49,7 +37,7 @@ import { runClock } from '../chat/checked'
 import { DOT_WORDS, type Loop, type LoopCard, saysRounds } from './checksLoop'
 import { type ChecksData, toolOf } from './checksNode'
 import type { JudgeData } from './judgeNode'
-import type { LookData } from './lookNode'
+import { showsFoot } from './layout'
 import { NodeActions, ToggleGroup } from './toggleGroup'
 
 type Tone = 'idle' | 'running' | 'approval'
@@ -237,39 +225,6 @@ export function PlanNode({ data, selected }: NodeProps<Node<PlanData & Record<st
   )
 }
 
-/** The Scout asked once the turn ended (the user's, 7 Nov): what came of it, what it spent, the way to the To-do list. A click opens why each one dropped was dropped. */
-export function PoNode({ data, selected }: NodeProps<Node<PoData & Record<string, unknown>>>) {
-  const { openTodo } = useContext(NodeActions)
-  return (
-    // (Its line comes straight down into its top.)
-    <Card
-      icon={<Lightbulb size={13} />}
-      title="Scout"
-      tip={SCOUT_DOES}
-      label={data.model_id ?? 'model not known'}
-      selected={selected}
-      unused="both"
-    >
-      <div className="node-line" style={data.heard ? undefined : { color: 'var(--warn)' }}>
-        {poSaid(data)}
-      </div>
-      <div className="node-meta mono">
-        {poTokens(data)}{' '}
-        <button
-          type="button"
-          className="link-btn nodrag"
-          onClick={event => {
-            event.stopPropagation() // (the To-do page, not the panel)
-            openTodo?.()
-          }}
-        >
-          To-do →
-        </button>
-      </div>
-    </Card>
-  )
-}
-
 /**
  * The Judge asked at a pick of a step's candidates (0.1.12): its model, each one it read with its scores, how many readings
  * and KOLONİ's line where they did not count. What a model or an agent wrote is plain text here, cut (`judgeData`).
@@ -323,7 +278,7 @@ export function ChecksNode({ data, selected }: NodeProps<Node<ChecksData>>) {
           <ListChecks size={13} />
         </span>
         <span className="node-title">Checks</span>
-        <span className="node-label mono">{data.recipe ? 'KOLONİ · end of the recipe' : 'KOLONİ'}</span>
+        <span className="node-label mono">KOLONİ</span>
         <ChecksMenu runId={data.runId} leadId={data.leadId} stoppable={data.stoppable} />
       </div>
       <div className="node-body">
@@ -446,36 +401,6 @@ const own = (act: () => void) => ({
 })
 
 /**
- * The Reviewer's look before a pick at one candidate (0.1.12): what came of it in KOLONİ's words, and who looked - each a
- * button to its window, as a reviewer in the Checks box (`ChecksCard`). Names are plain text, cut (`lookData`); never its
- * findings.
- */
-export function LookNode({ data, selected }: NodeProps<Node<LookData>>) {
-  return (
-    // (Its line comes in from its candidate over it; none leaves it.)
-    <Card icon={<MagnifyingGlass size={13} />} title="Review before the pick" selected={selected} unused="both">
-      {/* (Its candidate's name here, not in the head: there the card's width cut it - "which candidate" is the point.) */}
-      <div className="node-line" title={`${data.name} - ${data.seen ?? data.said}`}>
-        {data.name} - {data.said}
-      </div>
-      <div className="node-meta">
-        {data.by.map(one => (
-          <button
-            key={one.id}
-            type="button"
-            className="link-btn nodrag"
-            aria-label={`Open ${one.name}'s window`}
-            {...own(() => useApp.getState().openAgentWindow(one.id))}
-          >
-            {one.name}
-          </button>
-        ))}
-      </div>
-    </Card>
-  )
-}
-
-/**
  * A role in the box: its latest agent's name and what it said, as an agent's card; ×N and two shadows behind it where there were
  * more. A button: its agent's window, as the agent's node had it ("Open … window") - the Tests card, the box's panel.
  */
@@ -510,8 +435,6 @@ function ChecksCard({ card, stacked }: { card: LoopCard; stacked: boolean }) {
 function ChecksMenu({ runId, leadId, stoppable }: { runId: string; leadId: string; stoppable: boolean }) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // (Already off for this chat: nothing to turn off here - the level menu turns it back on.)
-  const chatOn = useApp(s => Boolean(s.conv) && s.conv?.conversation.after_change !== 'off')
   const item = (label: string, act: () => void) => (
     <button
       type="button"
@@ -554,19 +477,6 @@ function ChecksMenu({ runId, leadId, stoppable }: { runId: string; leadId: strin
                   () => setError(null),
                   err => setError(errorText(err)),
                 ),
-            )}
-          {/* S10: the same switch as the level menu's Check after a change, for the open chat. */}
-          {chatOn &&
-            item(
-              'Off for this chat',
-              () =>
-                void useApp
-                  .getState()
-                  .setAfterChange('off')
-                  .then(
-                    () => setError(null),
-                    err => setError(errorText(err)),
-                  ),
             )}
           {item('Open its log', () => useApp.getState().openAgentWindow(leadId.replace(/^agent:/, '')))}
         </div>
@@ -699,8 +609,8 @@ const toneOf = (status: AgentData['status']): Tone =>
       : 'idle'
 
 /** An agent's state line, in its state's colour; what was counted of its calls first, so that its state is what gets cut off. */
-function StateLine({ id, data, said }: { id: string; data: AgentData; said: string }) {
-  const sign = data.sign && <SignChip agentId={id.replace(/^agent:/, '')} sign={data.sign} stopped={data.signStopped} />
+function StateLine({ data, said }: { data: AgentData; said: string }) {
+  const sign = data.sign && <SignChip sign={data.sign} stopped={data.signStopped} />
   if (data.status === 'running') return <WorkingLine data={data} said={said} sign={sign} />
   return (
     <div className="node-line mono" title={data.asks || said}>
@@ -756,7 +666,7 @@ function AgentCard({ id, data, selected }: AgentProps) {
       <div className="node-body">
         {/* Its state's colour, as everywhere; its dot blinks while it is at work. Waiting for your answer, what it asks is
             under the pointer. */}
-        <StateLine id={id} data={data} said={said} />
+        <StateLine data={data} said={said} />
         {/* Cut short on a narrow card ("picked by KOLONİ, on the Judg…"): whole under the pointer. */}
         {counted && (
           <div className="node-meta mono" title={counted}>
@@ -785,9 +695,6 @@ const stepEnd = (step: TeamData['steps'][number]) => (
     {step.left_out.length > 0 && ` · left out by your choice: ${step.left_out.join(', ')}`}
   </>
 )
-
-/** A frame's dot for its line to Ready for you: hidden where none leaves by it (a frame of roles, one whose Checks carry it). */
-const outDot = (data: TeamData) => (data.byRoles || data.noOut ? 'team-out found-handle' : 'team-out')
 
 /**
  * A chat team's recipe in the turn (slice 84b-2): a frame in its colour, drawn behind its agents' boxes. Its header
@@ -821,7 +728,7 @@ export function TeamNode({ id, data }: NodeProps<Node<TeamData & Record<string, 
           Stop
         </button>
       )}
-      {/* (A recipe's team: its steps are drawn. Finish now takes its work to Ready for you as it stands.) */}
+      {/* (A recipe's team: its steps are drawn. Finish now takes its work to its end as it stands.) */}
       {atWork && !data.byRoles && data.steps.length > 0 && (
         <button
           type="button"
@@ -887,167 +794,20 @@ export function TeamNode({ id, data }: NodeProps<Node<TeamData & Record<string, 
             all at once
           </div>
         ))}
-      {(!data.open || data.finished || !atWork || data.why) && <div className="team-foot">{data.summary}</div>}
+      {showsFoot(data) && <div className="team-foot">{data.summary}</div>}
       {error && (
         <p role="alert" className="alert team-foot">
           {error}
         </p>
       )}
-      {/* (Its line to Ready for you: low, under its card - canvas.css. A frame of roles has none, nor one whose Checks carry
-          it: its dot hidden, kept for a member's line and a line moved onto it, folded.) */}
-      <Handle type="source" position={Position.Right} isConnectable={false} className={outDot(data)} />
+      {/* (Its dot hidden: no line leaves by it of its own - kept for a member's line and a line moved onto it, folded.) */}
+      <Handle type="source" position={Position.Right} isConnectable={false} className="team-out found-handle" />
       {/* Findings handed out of it, from under it (only the line shows). After team-out: a line that names no dot leaves
           by the first. */}
       <Handle type="source" id="found-out" position={Position.Bottom} isConnectable={false} className="found-handle" />
       {/* Its door, by its header: the Lead's line comes in there, and the work line inside starts there. */}
       <Handle type="target" id="door-in" position={Position.Left} isConnectable={false} className="team-door" />
       <Handle type="source" id="door-out" position={Position.Left} isConnectable={false} className="team-door" />
-    </div>
-  )
-}
-
-/** Where Ready for you stands: the question it asks, the recipe's copy kept, whether it needs you, and its word for it. */
-function readyStands(data: ReadyData) {
-  const asked = data.questionId
-  // B-67: its turn ended before Take in - the recipe's copy is kept, Take in or Discard is still yours.
-  const kept = asked === null ? data.kept : null
-  // (B-142: a Take in's clash waits in the list too - not "Nothing waits to be taken in.")
-  const needs = asked !== null || kept !== null || data.rows.some(row => row.kept) || data.waiting.mine > 0
-  return { asked, kept, needs, label: needs ? 'NEEDS YOU' : data.taken ? 'IN' : data.waits ? 'WAITS' : 'DONE' }
-}
-
-/** What Ready for you says of the work: kept, waited for, at its end, in the project or not all of it. */
-function readySaid(data: ReadyData, kept: string | null, needs: boolean): string {
-  // B-84: what is in the project is said team by team - one taken in before is not "nothing".
-  const inSoFar = data.inProject.length
-    ? `In the project: ${data.inProject.join(', ')}.`
-    : 'Nothing is in the project yet.'
-  return kept
-    ? `The work ended before Take in${data.left ? ` (${data.left})` : ''}: the work is kept in the recipe’s copy, not in the project.`
-    : data.waits
-      ? `Waits for ${data.waits}.`
-      : needs
-        ? `${data.notStarted.length ? `${data.notStarted.join(', ')} did not start.` : 'Every team is at its end.'} ${inSoFar}`
-        : data.taken
-          ? 'In the project ✓'
-          : data.left
-            ? `Not all of it is in the project: ${data.left}`
-            : data.notStarted.length
-              ? `${data.notStarted.join(', ')} did not start.`
-              : 'Nothing waits to be taken in.'
-}
-
-/**
- * Where the turn's teams meet (slice 84b-2): dashed while it waits, saying for whom; "NEEDS YOU" once every team is at
- * its end, with each team's line and the checks its agents reported (never one nobody reported); "In the project ✓"
- * after Take in. What waits for you is answered in one place, the chat's Ready for you (K-bekleyenler): here, its count,
- * what it holds in one line, and the way there.
- */
-export function ReadyNode({ data, selected }: NodeProps<Node<ReadyData & Record<string, unknown>>>) {
-  const { openList } = useContext(NodeActions)
-  const { asked, kept, needs, label } = readyStands(data)
-  const said = readySaid(data, kept, needs)
-  return (
-    <div
-      className={`node ready-node ${needs ? 'ready-needs' : data.taken ? 'ready-in' : 'ready-waits'}${selected ? ' node-selected' : ''}`}
-    >
-      <Handle type="target" position={Position.Left} isConnectable={false} className="ready-door" />
-      <div className="node-head">
-        <span className="node-icon">
-          <ListChecks size={13} />
-        </span>
-        <span className="node-title">Ready for you</span>
-        {data.waiting.count > 0 && <span className="tag tag-warn">{data.waiting.count}</span>}
-        {data.waiting.decided > 0 && <span className="mono muted">{data.waiting.decided} decided</span>}
-        <span className="node-label mono">{label}</span>
-      </div>
-      <div className="node-body">
-        <div className="node-said">{said}</div>
-        {data.rows.map(row => (
-          <div key={row.team} className="ready-row" style={{ '--team': row.colour } as CSSProperties}>
-            <b>{row.team}</b> · {row.recipe} {row.done && <span className="ready-ok">✓</span>}
-            <div className="muted">{row.line}</div>
-          </div>
-        ))}
-        {(asked || kept) && data.alsoTakes && <div className="muted">{data.alsoTakes}</div>}
-        {asked && (
-          <div className="ready-checks">
-            {data.checks.length > 0 ? (
-              data.checks.map(check => (
-                <span key={check.text} className={`ready-check${check.passed ? '' : ' ready-check-left'}`}>
-                  {check.text}
-                </span>
-              ))
-            ) : (
-              <span className="ready-check ready-check-none">no check reported by its agents</span>
-            )}
-          </div>
-        )}
-        {data.waiting.count + data.waiting.decided > 0 && (
-          <div className="ready-list">
-            <div>{data.waiting.summary}</div>
-            <button type="button" className="link-btn nodrag" onClick={() => openList?.()}>
-              Open the list →
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-const JOB_WORD = {
-  planned: '',
-  next: 'NEXT',
-  working: 'WORKING',
-  waits: 'WAITS',
-  done: 'DONE',
-  failed: 'NOT DONE',
-  stopped: 'STOPPED',
-} as const
-const openChat = (cid: string) => void useApp.getState().openConversation(cid)
-
-/** A job of a night while you were away (slice 106), closed: its chat holds its agents, opened from here. */
-export function AwayJobNode({ data, selected }: NodeProps<Node<AwayJobData & Record<string, unknown>>>) {
-  const { job } = data
-  const tone = job.state === 'working' ? 'running' : job.state === 'waits' ? 'approval' : 'idle'
-  const chat = job.conversation_id
-  return (
-    <Card icon={<Moon size={13} />} title={job.title} label={JOB_WORD[job.state]} tone={tone} selected={selected}>
-      <div className="node-said">
-        {[job.team, job.state === 'done' ? doneSaid(job) : job.why].filter(Boolean).join(' · ')}
-      </div>
-      {chat && (
-        <button type="button" className="link-btn nodrag" onClick={() => openChat(chat)}>
-          ▸ open its chat
-        </button>
-      )}
-    </Card>
-  )
-}
-
-/** The morning's report of a night while you were away (slice 106): its own node, never written into the chat. */
-export function AwayNode({ data, selected }: NodeProps<Node<AwayData & Record<string, unknown>>>) {
-  const { away } = data
-  // On screen: KOLONİ opened from now on does not go to it again (the morning's jump, App).
-  const unseen = away.status === 'ended' && !away.seen_at ? away.id : null
-  useEffect(() => {
-    if (unseen) void api.post('/away/' + unseen + '/seen').catch(() => {})
-  }, [unseen])
-  const needs = (away.counts.waits ?? 0) > 0 || away.jobs.some(job => job.state === 'done' && job.kept.length > 0)
-  return (
-    <div className={`node away-node${selected ? ' node-selected' : ''}`}>
-      <Handle type="target" position={Position.Left} isConnectable={false} />
-      <div className="node-head">
-        <span className="node-icon">
-          <Moon size={13} />
-        </span>
-        <span className="node-title">{away.status === 'running' ? "While you're away" : 'While you were away'}</span>
-        <span className="node-label mono">{away.status === 'running' ? 'WORKING' : needs ? 'NEEDS YOU' : 'DONE'}</span>
-      </div>
-      <div className="node-body nodrag nowheel">
-        <AwayReport away={away} onOpen={openChat} />
-      </div>
     </div>
   )
 }

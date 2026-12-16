@@ -293,38 +293,8 @@
   overflow: auto;
 }
 
-/* A file both sides changed: what stands against what, and the choice between the two. */
-.merge-clash {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.merge-choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-}
-
 .insp-diff {
   margin: 0 -16px;
   border-top: 1px solid var(--border);
   overflow-x: auto;
-}
-
-/* Undoing a turn, or restoring to before one (slice 50): the look ahead, then what was done. */
-.undo-card section {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.undo-list {
-  margin: 0;
-  padding-left: 18px;
-  font-size: var(--text-mono);
-  overflow-wrap: anywhere;
 }

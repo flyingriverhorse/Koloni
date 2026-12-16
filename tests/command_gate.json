@@ -84323,7 +84323,9 @@ false
 ]
 ],
 "allow": {
+"ls /tmp | grep koloni-cli": "review of 3bfe0828: a lone grep's pattern after a pipe names no place, as Select-String's already did (`ls /tmp | sls koloni-cli`)",
 "cat docs/ps/kill.md": "OA1: a path is no stop",
+"git branch; ls .koloni/tmp": "k-inceleyici-komut: a listing git branch only reads, so the scratch beside it is free",
 "git commit -m \"fix: kill stale ps entries\"": "OA1: a message is no stop",
 "git commit -m fix: kill stale ps entries": "OA1: a message is no stop",
 "git commit -m \"feat(ps): kill the stale (zombie) processes\"": "OA1: a message is no stop",

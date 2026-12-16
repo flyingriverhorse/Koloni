@@ -152,6 +152,7 @@ const ICONS: Record<string, Icon> = {
   browser: Browser,
   web_search: Globe,
   http_request: Globe,
+  read_page: Globe,
 }
 
 /** The icon a step leads with in the chat: its kind's, else a tool's. */

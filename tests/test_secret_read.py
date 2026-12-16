@@ -46,7 +46,7 @@ def test_the_card_says_why_and_a_folder_scope_opens_no_folder(make_client, wait_
 def test_rejected_the_agent_is_told_it_is_the_users_word(make_client, wait_run, project_dir):
     env(project_dir)
     client, model = make_client([tool("read_file", {"path": ".env"}), text("ok")])
-    cid, run_id = converse(client, project(client, project_dir), mode="ask")
+    cid, run_id = converse(client, project(client, project_dir), mode="auto_edit")
     pending = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
     client.post(f"/api/tool-calls/{pending['id']}/reject", headers={"Origin": ORIGIN})
     said = wait_run(client, cid, run_id)["tool_calls"][0]["result"]
@@ -56,7 +56,7 @@ def test_rejected_the_agent_is_told_it_is_the_users_word(make_client, wait_run, 
 def test_search_leaves_out_a_secret_it_is_pointed_at(make_client, wait_run, project_dir):
     env(project_dir)
     client, model = make_client([tool("search", {"pattern": "OPENAI", "path": ".env"}), text("ok")])
-    cid, run_id = converse(client, project(client, project_dir), mode="ask")
+    cid, run_id = converse(client, project(client, project_dir), mode="auto_edit")
     wait_run(client, cid, run_id)
     result = model.calls[1][-1]["content"]
     assert result.startswith("no matches") and "1 secret file" in result
@@ -186,7 +186,7 @@ def test_two_reads_of_a_secret_in_one_step_are_two_cards(make_client, wait_run, 
 
 def test_a_secret_that_is_not_there_is_missing_with_no_card(make_client, wait_run, project_dir):
     client, model = make_client([tool("read_file", {"path": ".env"}), text("ok")])
-    cid, run_id = converse(client, project(client, project_dir), mode="ask")
+    cid, run_id = converse(client, project(client, project_dir), mode="auto_edit")
     (missing,) = wait_run(client, cid, run_id)["tool_calls"]
     assert missing["status"] == "failed" and "does not exist" in missing["result"]
     assert missing["why_asked"] is None
@@ -210,15 +210,22 @@ def read(path):
 
 
 def next_pending(client, cid, seen):
-    """The first call that waits on a card and is not in `seen` (which it is added to)."""
+    """The first call that waits on a card and is not in `seen` (which it is added to): pending
+    once started, as the page draws one (`asksOutside`) - a call just written down is pending too,
+    with no start and nothing asked yet (a slow Windows runner once took that for the card)."""
     for _ in range(500):
         calls = client.get(f"/api/conversations/{cid}").json()["tool_calls"]
-        fresh = [t for t in calls if t["status"] == "pending" and t["id"] not in seen]
+        fresh = [
+            t for t in calls if t["status"] == "pending" and t["started_at"] and t["id"] not in seen
+        ]
         if fresh:
             seen.add(fresh[0]["id"])
             return fresh[0]
         time.sleep(0.02)
-    raise AssertionError("no call waits on a card")
+    raise AssertionError(
+        "no call waits on a card",
+        [(t["name"], t["status"], t["started_at"], t["why_asked"]) for t in calls],
+    )
 
 
 def test_claude_code_is_given_no_ask_rule_for_its_reads(tmp_path):
@@ -254,7 +261,7 @@ def test_claude_codes_read_of_a_secret_allowed_is_allowed_once(
 ):
     env(project_dir)
     client, provider, _ = claude_app([read("PROJECT/.env"), read(".env"), {"say": "done"}])
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     seen: set[str] = set()
     for _ in range(2):  # each read asks again
         asked = next_pending(client, cid, seen)

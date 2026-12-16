@@ -357,14 +357,14 @@ def map_ready(monkeypatch):
     """The Lead's first step comes once the map is made: a turn by itself does not wait."""
     from app.agent import AgentRunner
 
-    real = AgentRunner._by_how_hard
+    real = AgentRunner._take
 
-    async def held(self, lead):
-        if (making := self._map_tasks.get(lead.run_id)) is not None:
+    async def held(self, ctx, *args, **kwargs):
+        if not ctx.depth and (making := self._map_tasks.get(ctx.run_id)) is not None:
             await asyncio.wait({making})
-        return await real(self, lead)
+        return await real(self, ctx, *args, **kwargs)
 
-    monkeypatch.setattr(AgentRunner, "_by_how_hard", held)
+    monkeypatch.setattr(AgentRunner, "_take", held)
 
 
 def test_the_lead_is_told_the_map_only_when_the_project_has_more_than_one_part(

@@ -79,38 +79,6 @@ def test_only_a_plain_test_name_is_run_again(one, plain):
     assert proof_before.plain_id(one) is plain
 
 
-@pytest.mark.parametrize(
-    ("answer", "drop", "skip"),
-    [
-        ("Removed a stray debug print.", None, None),  # (the probe: excuses nothing)
-        (
-            "I removed the obsolete test of the old parser",
-            "I removed the obsolete test of the old parser",
-            None,
-        ),
-        (
-            "Done. Removed test_old.py: it tested the old parser.\nAll green.",
-            "Removed test_old.py: it tested the old parser.",
-            None,
-        ),
-        (
-            "I marked two tests skip on Windows.",
-            "I marked two tests skip on Windows.",
-            "I marked two tests skip on Windows.",
-        ),
-        ("I removed the old parser. The tests pass.", None, None),  # (not in one sentence)
-        ("Removed a specific print.", None, None),
-    ],
-)
-def test_an_excuse_names_tests_in_the_sentence_that_says_why(answer, drop, skip):
-    assert proof_before.excuse(answer, "Tests went from 4 to 3 (1 removed)") == drop
-    assert proof_before.excuse(answer, "Skipped rose from 0 to 2") == skip
-    long = "Removed the tests of " + "x" * 300
-    assert len(proof_before.excuse(long, "Tests went from 4 to 3 (1 removed)")) == (
-        proof_before.MOST_SAID
-    )
-
-
 def test_a_reproduction_is_a_failing_test_of_a_file_it_wrote():
     wrote = {"tests/test_bug.py": "def test_calc():\n    assert calc() == 2\n"}
     failed = "FAILED tests/test_bug.py::test_calc - assert 1 == 2\n=== 1 failed in 0.1s ===\n"
@@ -140,14 +108,6 @@ def test_a_reproduction_is_a_failing_test_of_a_file_it_wrote():
     )
 
 
-@pytest.mark.parametrize(
-    ("words", "fix"),
-    [("fix the crash in calc", True), ("bu hatayı düzelt", True), ("add a page", False)],
-)
-def test_a_bug_fix_by_its_words(words, fix):
-    assert bool(proof_before.BUGFIX.search(words)) is fix
-
-
 def test_new_tests_and_the_green_words():
     assert proof_before.new_tests(["tests/test_a.py", "a.py", "web/x.test.ts", "b_test.go"]) == [
         "tests/test_a.py",
@@ -156,8 +116,8 @@ def test_new_tests_and_the_green_words():
     ]
     assert proof_before.green_said(None, 3, 0) == []
     assert proof_before.green_said({"ran": 214, "skipped": 3}, 210, 9) == [
-        "Tests went from 214 to 210 (4 removed)",
-        "Skipped rose from 3 to 9",
+        "214 → 210: 4 fewer tests ran than at the last passing run",
+        "6 more skipped than at the last passing run",
     ]
     assert proof_before.green_said({"ran": 4, "skipped": 0}, 5, 0) == []
 
@@ -356,40 +316,3 @@ def test_a_file_the_turn_changed_anywhere_in_the_output_makes_it_the_turns(tmp_p
     assert proof_before.lint_findings("a.py:1:1: E1\n", tmp_path, "src", ["src/a.py"]) is None
     # (not a name that only ends like it)
     assert proof_before.lint_findings("old.py:3:1: F821 `y`\n", tmp_path, ".", ["d.py"]) is not None
-
-
-def test_a_count_left_failing_is_said_as_fewer_tests_never_as_failing_ones():
-    # (R, CL-345: the work held for fewer tests, or more skipped, said so - not "its tests
-    # still fail", and Fix it's words by the row's code)
-    from app.agent import stronger_mixin
-    from app.checked import proof
-
-    passed = proof.row("tests", "passed", "Tests passed: pytest -q - 45 passed", "pytest -q")
-    fewer = proof.row("tests", "failed", "Tests went from 48 to 45 (3 removed)", "pytest -q")
-    skipped = proof.row("tests", "failed", "Skipped rose from 0 to 2", "pytest -q")
-    failing = proof.row("tests", "failed", "Tests failed: pytest -q - 1 failed", "pytest -q")
-    assert proof.counts_only([passed, fewer, skipped])
-    assert not proof.counts_only([passed, fewer, failing]) and not proof.counts_only([passed])
-    reason = stronger_mixin.HELD_WHY["removed"]
-    assert stronger_mixin.FIX_HELD.format(why=reason, question="Q?", reply="a").startswith(
-        "The last turn's work was not taken in: fewer of its tests run, or more are skipped."
-    )
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "Makefile",
-        "tests/__init__.py",
-        "tests/plugins/collect.py",
-        "web/vitest.workspace.ts",
-        "vitest.projects.ts",
-        "jest.setup.js",
-        "cypress.config.ts",
-    ],
-)
-def test_what_decides_which_tests_run_steers_them(path):
-    from app.agent.stronger_mixin import steers_tests
-
-    assert steers_tests(path) and not steers_tests("tests/test_calc.py")
-    assert not steers_tests("src/tests.py")

@@ -13,18 +13,11 @@ from sqlalchemy import func, literal_column, select
 from sqlalchemy.orm import Session
 
 from app import memory as kept
-from app.agent.cards import _at_a_step_limit
 from app.agent.ctx import TERMINAL, Ctx, announce_memory
 from app.agent.words import (
     ANSWER_TOOLS,
-    GIVEN_ONCE,
-    HOW_CONTINUE,
-    HOW_RAISE,
-    NO_GO_ON,
-    NO_MORE_GO_ON,
-    NO_STEPS_LEFT,
 )
-from app.db.models import Agent, Conversation, Merge, Message, Project, Run, ToolCall, now
+from app.db.models import Agent, Conversation, Message, Project, Run, ToolCall, now
 from app.judge import injection
 from app.memory import earlier, knows
 from app.shapes.serialize import message_out
@@ -373,15 +366,14 @@ class MemoryMixin:
 
     async def _look_up(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str:
         """One look-up for the agent: recall looks in what the agent holds - the project's memory
-        and its earlier turns (`_recall`) where its role has recall and it is not KOLONİ's
-        read-only Reviewer, then the pages of the knowledge its role uses (`_lookup`, its
+        and its earlier turns (`_recall`) where its role has recall, then the pages of the
+        knowledge its role uses (`_lookup`, its
         `topic`) where it has lookup. Called as lookup (the tool's earlier name) it looks in
         those pages alone, as it did. ToolError where neither is available to the role.
         shortcut: a later turn is shown such a recall as counts (`memory.looked_up_earlier`), its
         pages' "- " lines counted as excerpts; count the pages apart if that misleads."""
         query = args.get("query", args.get("question"))
         memory = name == "recall" and "recall" in ctx.tools
-        memory = memory and ctx.agent_id not in self._read_only_agents
         pages = LOOKUP in ctx.tools or name == LOOKUP  # (lookup: its own refusal where none)
         if not (memory or pages):
             raise ToolError(f"recall is not available to the {ctx.role} role here")
@@ -402,14 +394,14 @@ class MemoryMixin:
 
     def note_from_user(self: "AgentRunner", run_id: str, content: str) -> dict | str:
         """The user writes on a turn's notebook; the reason, when the turn is not one
-        that can be written on. ToolError when the notebook is full."""
+        that can be written on. ToolError when the note does not fit the notebook's room."""
         with self._factory() as session:
             run = session.get_one(Run, run_id)
             cid, status = run.conversation_id, run.status
         if status in TERMINAL:
-            return "this turn is over: its notebook is closed"
+            return "this work is over: its notebook is closed"
         if status == "queued":
-            return "this turn has not started yet"
+            return "this work has not started yet"
         note = self._write_note(run_id, cid, None, content)
         self._into_notebook(run_id, YOU, content, agent=False)  # (a job's turn: its notebook too)
         return note
@@ -428,11 +420,10 @@ class MemoryMixin:
         `koloni`: the words are KOLONİ's own (a Go on), not the opener's - told as a nudge, no
         message between agents, not counted against the turn's. `left`: the id of the note it was
         left (`app.agent.message_modes`), its message - read in this turn, once. A turn on a
-        message writes nothing into the project's memory. Where the go on does not reach it
-        (`_go_on_gate`) the reason comes back as a failure."""
+        message writes nothing into the project's memory."""
         with self._factory() as session:
             record = session.get_one(Agent, target.agent_id)
-            previous, limited = record.status, _at_a_step_limit(record.error)
+            previous = record.status
             # (an expert's web search is for answering - its only work.)
             searches = bool(
                 (
@@ -459,15 +450,6 @@ class MemoryMixin:
                 else None
             )
         now_on = self._role_now(target)
-        # Not sent where it could take no step on it: its kept card stays the user's. KOLONİ's
-        # own Go on (a reset, Reconnect) is let through: its row then says why it stopped, and
-        # not the card about its provider again.
-        gives = ""
-        key = (ctx.run_id, target.name.casefold())
-        if kind == "continue" and not koloni:
-            refused, gives = self._go_on_gate(ctx, target, now_on, previous == "failed" and limited)
-            if refused is not None:
-                return "failed", refused
         inbound_id = self._reply_turn_send(ctx, target, body, koloni, inbound_id, left)
 
         # A turn taken on somebody's message writes nothing into the project's memory,
@@ -492,11 +474,6 @@ class MemoryMixin:
         # The sender goes nowhere until the turn is over (`app.workspace.claims`).
         self.claims.awaiting(ctx.agent_id, target.agent_id)
         try:
-            if gives == "once":  # (it runs on a fresh app's limit, `_loop`)
-                steps = self._app_steps()
-                if now_on.role_steps is not None:  # (what its role still lets it take)
-                    steps = min(steps, now_on.role_steps - self._role_before(now_on))
-                self._budgeted[key] = steps
             async with self._working(turn):
                 self._reply_turn_start(ctx, target, kind)
                 self._in_reply.add(target.agent_id)
@@ -524,7 +501,6 @@ class MemoryMixin:
         finally:
             self._in_reply.discard(target.agent_id)
             self.claims.returned(ctx.agent_id, target.agent_id)
-            self._given_steps.pop(target.agent_id, None)  # (a budget is this turn's alone)
             if kind == "answer":
                 # It only answered: it is what it was, also when Stop cut the answer short.
                 self._answering.pop(target.agent_id, None)
@@ -533,45 +509,6 @@ class MemoryMixin:
             reply = f"{reply}\n\n{left_out}" if reply else left_out
 
         return self._reply_turn_result(ctx, target, kind, status, error, reply)
-
-    def _go_on_gate(
-        self: "AgentRunner", ctx: Ctx, target: Ctx, now_on: Ctx, limited: bool
-    ) -> tuple[str | None, str]:
-        """`_reply_turn`: whether the opener's go on reaches `target`: (why not, "") or (None,
-        what it is given). Refused where the user stopped `target` in this turn, and where it has
-        no steps left under its role's own step limit - that is the user's alone at every level,
-        Full auto and a night too: their Continue on its kept card, or a raised limit. Also
-        refused where its last stop was at a step limit (`limited`) and it has had its one go on
-        already: once a turn for an agent (`_budgeted`), with its card's Continue - past that
-        more is the user's to give. Else it is given "once" where `limited` - it goes on, on the
-        app's step limit as Settings has it now, its role's still holding - or ""."""
-        key = (ctx.run_id, target.name.casefold())
-        if key in self._stopped_here:
-            return NO_GO_ON.format(name=target.name), ""  # (the user's Stop here)
-        once = self._budgeted.get(key)
-        if now_on.role_steps is not None and self._role_before(now_on) >= now_on.role_steps:
-            with self._factory() as session:
-                kept = (
-                    session.scalar(
-                        select(Merge.id)
-                        .where(
-                            Merge.agent_id == target.agent_id,
-                            Merge.status == "interrupted",
-                            Merge.kept_in.is_not(None),
-                        )
-                        .limit(1)
-                    )
-                    is not None
-                )
-            return NO_STEPS_LEFT.format(
-                name=target.name,
-                limit=now_on.role_steps,
-                given=GIVEN_ONCE.format(steps=once) if once is not None else "",
-                how=HOW_CONTINUE if kept else HOW_RAISE,
-            ), ""
-        if limited and once is not None:
-            return NO_MORE_GO_ON.format(name=target.name, steps=once), ""
-        return None, "once" if limited else ""
 
     def _reply_turn_send(
         self: "AgentRunner", ctx: Ctx, target: Ctx, body: str, koloni: bool, inbound_id, left=None
@@ -608,7 +545,7 @@ class MemoryMixin:
                     self._copies[owner] = back  # (before it reads anything)
                     self._given_back.add(owner)
                 else:
-                    self._branch_again(target, owner)  # (its branch, if on one)
+                    self._goes_on_branch(target, owner)  # (its branch, or a new one)
         else:
             self._set_agent(ctx.cid, target.agent_id, status="running")
 
@@ -620,19 +557,10 @@ class MemoryMixin:
             said = reply or "(it gave no answer)"
             self._channel(ctx, target.agent_id, ctx.agent_id, "reply", said)
             return "succeeded", f"{target.name} replied:\n\n{said}"
-        if error == "step_limit":
-            # (Its recipe's steps too, where it runs one: `_recipe_steps`.)
-            result = (
-                f"{target.name} stopped after "
-                f"{self._app_steps() + self._recipe_steps(target)} steps."
-            )
-        else:
-            result = f"{target.name} could not reply: {self._told(target.agent_id, error)}"
+        result = f"{target.name} could not reply: {self._told(target.agent_id, error)}"
         if reply:
             result += f"\n\nWhat it said last:\n{reply}"
         if kind == "continue":
-            result += (self._left_undone(target) if _at_a_step_limit(error) else "") + self._room(
-                target
-            )
+            result += self._room(target)
         self._channel(ctx, target.agent_id, ctx.agent_id, "reply", result)
         return "failed", result

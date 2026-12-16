@@ -51,7 +51,7 @@ JUDGED = {"plain": READS, "app_data": frozenset({"read_file", "list_dir"})}
 # Outlook's mail stores, pip's settings (an index's login).
 OUTSIDE_SECRETS = re.compile(
     r"ssh_host_.*_key|token|.*\.ovpn|.*\.psafe3|keys\.txt|hosts\.ya?ml|.*\.[po]st|pip\.ini",
-    re.IGNORECASE,
+    re.IGNORECASE | re.DOTALL,  # (`.` takes a line break too: a POSIX name may hold one)
 )
 # In a home folder, the roots where programs keep their data (with any folder right in the home
 # whose name starts with a dot, counted from the home), the deepest that holds a place counted
@@ -131,9 +131,9 @@ def decide(level: str, action: str, kind: str, word: str | None = None) -> str:
     """The one rule for a path outside the project: "allowed" (a read where the user allowed
     reading), "judge" (ask Full auto's judge, `word` not yet had), "through" (its "fine": read
     with no card), "not_read" (no card: not read, its agent told why) or "card" (the outside card,
-    as at every level). `level`: the turn's - "ask", "auto_edit", "full_auto" (a turn the user
-    watches at Full auto), "unwatched" (Full auto with nobody watching: a To-do task's turn, a chat
-    they went away from), "off" (Full auto's judge switched off) or "away" (a ☾ Away job's).
+    as at every level). `level`: the turn's - "auto_edit", "full_auto" (a turn the user
+    watches at Full auto), "unwatched" (Full auto with nobody watching: a To-do task's turn) or
+    "off" (Full auto's judge switched off).
     A read of a plain place, or a file read or a folder listed in the user's own program data
     (`JUDGED`), at Full auto alone goes to the judge, and only its `word` "fine" lets it through;
     there any other word, and a read of an `UNREAD` kind the judge is not asked of, is not read

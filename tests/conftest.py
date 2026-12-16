@@ -14,12 +14,20 @@ import pytest
 import app.main
 from app.config import Settings, load_settings
 from app.db.session import upgrade_db
-from app.llm.model_client import ModelUnavailable
+from app.llm.model_client import ModelUnavailable, OwnStop
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import OWN, TestClient
+from tests.live_lock import pytest_collection_modifyitems as pytest_collection_modifyitems
 
 TERMINAL = {"completed", "failed", "cancelled", "interrupted"}
+
+
+def over(snap) -> bool:
+    """Every turn of the chat's snapshot is over - T2: no Ready for you card waits at a recipe's
+    end, the turn ends."""
+    return all(run["status"] in TERMINAL for run in snap["runs"])
+
 
 # How much longer the shared waits below last on a CI runner (GitHub sets CI): a ceiling for
 # something that does happen, never what a test asserts. Run 42408875343 on windows-latest took
@@ -224,8 +232,6 @@ LEAD_WRITES = {
     "test_memory",
     # Codex's own writes as its Lead, from before a Lead that hands code on was refused them
     "test_codex_app_server_scenarios",
-    "test_away_scenarios",  # a job's Lead writing in its own copy (slice 106)
-    "test_away_rules_scenarios",  # the same, held to what a night allows (slice 106)
 }
 
 
@@ -236,19 +242,6 @@ def lead_writes_before_slice_48(request):
         return
     # (the app's, every chat's since slice 2: set in each new database the test's app makes)
     with _settled_with("UPDATE app_settings SET lead_work = 'itself'"):
-        yield
-
-
-# The Scout asks the fast tier after a turn that did something, on by default (6 Nov). A
-# test marked `no_po` counts the model calls or the clients made for something else, where the
-# Scout's own request - made where it may be - is one more: there the app starts with it off.
-@pytest.fixture(autouse=True)
-def no_po_where_calls_are_counted(request):
-    if request.node.get_closest_marker("no_po") is None:
-        yield
-        return
-    # (the app's since slice 2: off in each new database the test's app makes)
-    with _settled_with("UPDATE app_settings SET suggest_tasks = 0"):
         yield
 
 
@@ -267,45 +260,22 @@ def judge_only_where_marked(request, monkeypatch):
     monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", not_judged)
 
 
-# Kanıtlı bitiş (S1): after a turn that changed code the app runs the project's tests and writes a
-# "checked" message under the answer - on by default, in every module's tests too. Off only where a
-# module counts the messages, commands or model steps of such turns in an order the end check
-# changes (END_CHECK_OFF); in NOTHING_AFTER a project starts on Nothing (its fake executor has no
-# run for a test command a part's test files may have).
-END_CHECK_OFF: set[str] = set()
+# In NOTHING_AFTER a project starts on Nothing (its fake executor has no run for a test command a
+# part's test files may have). (0.2.0: no answer runs an end check - run_checks is the one pass.)
 NOTHING_AFTER = {"test_copy_part"}
-# Slice 3a: with no test command known, the end check asks the Orchestrator once which command
-# runs the project's tests (`FoundMixin._ask_named`) - in a test, a step of the scripted Lead more
-# in every turn that changes code and has none, which no script has left. Off everywhere; on in a
-# test by its own fixture (`test_found_scenarios`' `asks`). The naming itself - run_checks'
-# `tests`, the answer read - is never switched off.
-NAME_ON: set[str] = set()
-# S3: a big or security-touching change is looked over at a turn's end by a Reviewer agent - in a
-# test, a scripted agent more (and its row) in every turn that writes much. On only where tested.
-REVIEW_ON = {
-    "test_proof_review_scenarios",
-    "test_recipe_end_checks_scenarios",
-    "test_recipe_cost_scenarios",
-    "test_small_work_scenarios",
-    "test_proof_until_scenarios",
-    "test_recipe_review_once_scenarios",
-    "test_look_where_scenarios",
-    "test_before_gates_scenarios",
-    "test_checks_passes_scenarios",
-    "test_candidates_review",
-}
 # S7: a failing run is run again alone and on the old code, and a pass is held to the last green
 # state - in a test, runs of the scripted executor more. On only where tested.
 BEFORE_ON = {
+    "test_checks_on_asking_before",
+    "test_checks_red_inputs",
     "test_proof_before_scenarios",
     "test_before_gates_scenarios",
     "test_proof_drop_scenarios",
 }
-# S2: a turn that changed code and no test is asked once for one at its end - in a test, a step of
-# the scripted Lead more in every such turn; its rows too. On only where tested.
+# S2: a turn's rows about its tests (new ones, one removed) - in a test, rows more in every turn
+# that changes code. On only where tested.
 ASK_ON = {
     "test_proof_test_ask_scenarios",
-    "test_proof_try_ask_scenarios",
     "test_recipe_cost_scenarios",
     "test_small_work_scenarios",
     "test_checks_passes_scenarios",
@@ -315,7 +285,7 @@ ASK_ON = {
 # where tested.
 KINDS_ON = {
     "test_proof_kinds_scenarios",
-    "test_recipe_end_checks_scenarios",
+    "test_checks_red_inputs",
     "test_proof_pages",
     "test_proof_config",
     "test_proof_scripts",
@@ -324,10 +294,6 @@ KINDS_ON = {
 # S5b: a turn that wrote a page or a component is looked at in KOLONİ's own browser - in a test, a
 # browser started (a real one where no stand-in is named) and rows. On only where tested.
 PAGES_ON = {"test_proof_pages"}
-# S5b: the live try - a changed tool run with --help, a big change of screens tried by the Tester
-# on a preview - in a test, runs of the scripted executor and a scripted agent more. On only where
-# tested.
-TRY_ON = {"test_proof_try_scenarios", "test_proof_try_ask_scenarios"}
 
 
 async def _none(*_args, **_more):
@@ -339,16 +305,7 @@ async def _empty(*_args, **_more):
 
 
 async def _as_it_was(self, ctx, held, failed):
-    self._failing_seen(ctx, held, failed)  # (S7 off: the failures and the user's words still read)
-    return failed
-
-
-def _no_name(monkeypatch):
-    """The end's question for a test command, not asked: a scripted model has no step left for
-    it (`NAME_ON`)."""
-    from app.agent.found_mixin import FoundMixin
-
-    monkeypatch.setattr(FoundMixin, "_ask_named", lambda *_args, **_more: None)
+    return failed  # (S7 off: the failures as the run left them)
 
 
 def _no_before(monkeypatch):
@@ -358,16 +315,9 @@ def _no_before(monkeypatch):
     monkeypatch.setattr(BeforeMixin, "_after_pass", _none)
 
 
-def _no_review(monkeypatch):
-    from app.agent.review_mixin import ReviewMixin
-
-    monkeypatch.setattr(ReviewMixin, "_proof_review", _none)
-
-
 def _no_ask(monkeypatch):
     from app.agent.test_ask_mixin import TestAskMixin
 
-    monkeypatch.setattr(TestAskMixin, "_proof_test_ask", _none)
     monkeypatch.setattr(TestAskMixin, "_test_rows", lambda *_args, **_more: [])
 
 
@@ -387,28 +337,25 @@ def _no_pages(monkeypatch):
     monkeypatch.setattr(KindsMixin, "_pages", no_pages)
 
 
-def _no_try(monkeypatch):
-    from app.agent.try_mixin import TryMixin
+# 0.2.0: a project added that is in no git repository is made one, with its first commit. Off but
+# in its own tests: every other test's project folder stays as it made it (and no test's git
+# reads the machine's own settings for it).
+FIRST_COMMIT_ON = ("test_first_commit",)
 
-    monkeypatch.setattr(TryMixin, "_proof_try", _none)
 
+def _no_first_commit(monkeypatch):
+    from app.api import projects
 
-def _no_gate(monkeypatch):
-    from app.agent.proof_mixin import ProofMixin
-
-    monkeypatch.setattr(ProofMixin, "_proof_left", _none)
-    monkeypatch.setattr(ProofMixin, "_say_checked", lambda *_args, **_more: None)
+    monkeypatch.setattr(projects, "FIRST_ON_ADD", False)
 
 
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
-    (NAME_ON, _no_name),
+    (FIRST_COMMIT_ON, _no_first_commit),
     (BEFORE_ON, _no_before),
-    (REVIEW_ON, _no_review),
     (ASK_ON, _no_ask),
     (KINDS_ON, _no_kinds),
     (PAGES_ON, _no_pages),
-    (TRY_ON, _no_try),
 )
 
 
@@ -430,15 +377,12 @@ def end_check_where_it_fits(request, monkeypatch):
     for on, off in SWITCHES:
         if module not in on:
             off(monkeypatch)
-    if module in END_CHECK_OFF:
-        _no_gate(monkeypatch)
-    # 0.1.10: Pages and A test for the change are off unless ticked - where they are tested, on as
-    # before (their own tests tick nothing: `test_checked_defaults` says what a project has).
-    if kept := [kind for kind, on in (("ui", PAGES_ON), ("test", ASK_ON)) if module in on]:
+    # 0.1.10: Pages are off unless ticked - where they are tested, on as before (their own tests
+    # tick nothing: `test_checked_defaults` says what a project has).
+    if module in PAGES_ON:
         from app.checked import proof
 
-        unticked = tuple(kind for kind in proof.OFF_UNLESS_TICKED if kind not in kept)
-        monkeypatch.setattr(proof, "OFF_UNLESS_TICKED", unticked)
+        monkeypatch.setattr(proof, "OFF_UNLESS_TICKED", ())
     if module not in NOTHING_AFTER:
         yield
         return
@@ -516,6 +460,22 @@ def claude_is_never_run_to_read_its_limits(monkeypatch):
     monkeypatch.setattr(app.llm.limits, "copilot_signed_in", unread)
 
 
+@pytest.fixture(autouse=True)
+def no_real_cli_searches_or_reads_a_page(monkeypatch):
+    """A web search goes to a CLI first (0.2.0) and a page is read through one: a test's Claude
+    Code, Codex or Copilot provider would start the real CLI. One that wants it gives it a launcher
+    (`fake_cli.py`); without one it is a CLI that could not be started."""
+    from app.llm import model_cli
+
+    def command(self):
+        if not self._launcher:
+            raise OwnStop("a test reached a real CLI's web search or page read")
+        return super(model_cli._Searches, self)._command()
+
+    # (`_Reads` is one of them.)
+    monkeypatch.setattr(model_cli._Searches, "_command", command, raising=False)
+
+
 @pytest.fixture
 def settings_env(tmp_path: Path) -> dict[str, str]:
     return {
@@ -523,7 +483,6 @@ def settings_env(tmp_path: Path) -> dict[str, str]:
         "KOLONI_MCP_HOME": str(tmp_path / "mcp-home"),  # never the user's own (97)
         "KOLONI_MODEL_BASE_URL": "http://127.0.0.1:9/v1",
         "KOLONI_DETECT_CLI": "0",  # what is installed on this machine is not the test's business
-        "KOLONI_CLOCK": "0",  # a test hands the scheduler its time: tick(now)
         "KOLONI_CATALOGUE_REFRESH": "0",  # no download at the start
         # Never this machine's llama-server or graphics card (slice 64): a test gives its own.
         "KOLONI_LOCAL_SERVER": str(tmp_path / "no-llama-server.exe"),

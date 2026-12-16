@@ -1,12 +1,12 @@
 import { X } from '@phosphor-icons/react'
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
-import type { Away, BacklogTask, Story } from '../api/types'
+import type { BacklogTask, Story } from '../api/types'
 import { useAsk } from '../memory/useAsk'
 import { CELL, STANDS_WORD, type Stands, taskStands } from '../ready/cells'
 import { Cell } from '../shell/Cell'
 import { NotebookNotes } from './Notebook'
-import { AwayButton, Deleting, Rename, RowMenu, STATE_WORD, type TreeActions, closable, useDoing } from './TodoParts'
-import { type Card, cardId, tickable } from './tree'
+import { Deleting, Rename, RowMenu, STATE_WORD, type TreeActions, closable, useDoing } from './TodoParts'
+import { type Card, cardId } from './tree'
 
 /** The panel's element: what an open card controls. */
 const PANEL = 'todo-panel'
@@ -128,37 +128,12 @@ const chatOf = (tasks: BacklogTask[]) =>
   (tasks.find(task => task.status === 'doing' && task.conversation_id) ?? tasks.findLast(task => task.conversation_id))
     ?.conversation_id ?? null
 
-/** A story's facts, from the record: its branch where a night's job of it had one, its chat, how it stands. */
-function Facts({
-  story,
-  tasks,
-  chats,
-  away,
-}: {
-  story: Story
-  tasks: BacklogTask[]
-  chats: Record<string, string>
-  away?: Away | null
-}) {
-  const ids = new Set(tasks.map(task => task.id))
-  // (N12: not one git deleted at its Take in or Discard)
-  const branches = [
-    ...new Set(
-      (away?.jobs ?? []).flatMap(job =>
-        ids.has(job.task_id ?? '') && job.branch?.name && !job.branch.gone ? [job.branch.name] : [],
-      ),
-    ),
-  ]
+/** A story's facts, from the record: its chat, how it stands. */
+function Facts({ story, tasks, chats }: { story: Story; tasks: BacklogTask[]; chats: Record<string, string> }) {
   const chat = chatOf(tasks)
   const done = tasks.filter(task => task.status === 'done').length
   return (
     <dl className="todo-facts">
-      {branches.length > 0 && (
-        <>
-          <dt>Night branch</dt>
-          <dd className="mono">{branches.join(', ')}</dd>
-        </>
-      )}
       {chat && chats[chat] && (
         <>
           <dt>Chat</dt>
@@ -173,20 +148,18 @@ function Facts({
   )
 }
 
-/** A story's own buttons: Continue in chat, ☾ Do tonight, Close story (or Open it again), and ⋯ for Rename and Delete.
+/** A story's own buttons: Open its chat, Close story (or Open it again), and ⋯ for Rename and Delete.
  *  `tasks`: all of its tasks, whatever a filter shows. */
 function StoryActs({
   story,
   tasks,
   listed,
-  projectId,
   actions,
   onOpenChat,
 }: {
   story: Story
   tasks: BacklogTask[]
   listed: BacklogTask[]
-  projectId?: string
   actions: TreeActions
   onOpenChat: (conversationId: string) => void
 }) {
@@ -194,7 +167,6 @@ function StoryActs({
   const menu = `story-${story.id}-more`
   const { doing, setDoing, done: back } = useDoing(menu)
   const chat = chatOf(tasks)
-  const tonight = tasks.filter(task => task.status === 'todo' && !task.place).map(task => task.id)
   const close = (closed: boolean) => void ask(() => actions.onStory(story.id, { closed }))
   return (
     <div className="todo-panel-acts">
@@ -208,10 +180,9 @@ function StoryActs({
       )}
       {chat && (
         <button type="button" className="btn btn-small btn-primary" onClick={() => onOpenChat(chat)}>
-          Continue in chat
+          Open its chat
         </button>
       )}
-      {tonight.length > 0 && <AwayButton projectId={projectId} pick={tonight} label="Do tonight" />}
       {closable(story, listed) && (
         <button type="button" className="btn btn-small" disabled={busy} onClick={() => close(true)}>
           Close story
@@ -245,31 +216,6 @@ function StoryActs({
         </div>
       )}
     </div>
-  )
-}
-
-/** Its open tasks ticked at once, for Do in chat - all of them, or none. */
-function TickAll({
-  card,
-  selected,
-  onSelect,
-}: {
-  card: Card
-  selected: Set<string>
-  onSelect: (taskIds: string[], on: boolean) => void
-}) {
-  const open = card.tasks.filter(tickable).map(task => task.id)
-  if (!open.length) return null
-  return (
-    <label className="todo-tick-all">
-      <input
-        type="checkbox"
-        aria-label={card.story ? `Tick the story ${card.story.title}` : 'Tick the tasks of no story'}
-        checked={open.every(one => selected.has(one))}
-        onChange={e => onSelect(open, e.target.checked)}
-      />{' '}
-      Tick its open tasks
-    </label>
   )
 }
 
@@ -352,22 +298,18 @@ interface PanelProps {
   /** Every task on To-do (proposals left out): whether the story may be closed. */
   listed: BacklogTask[]
   chats: Record<string, string>
-  away?: Away | null
-  projectId?: string
   actions: TreeActions
-  selected: Set<string>
-  onSelect: (taskIds: string[], on: boolean) => void
   onOpenChat: (conversationId: string) => void
   onClose: () => void
   /** Something open over it must be reached - the settings -, or its tab is not shown: the page around it is not shut. */
   covered?: boolean
-  /** Its tasks' rows, as To-do draws them, and the dock under them. */
+  /** Its tasks' rows, as To-do draws them. */
   children: ReactNode
 }
 
 /**
  * A story opened (0.1.10), over To-do: its branch, chat and state; its notebook, each note with when and who wrote it;
- * Continue in chat, ☾ Do tonight, Close story; its tasks, each with all it can do. It takes the focus; its Close and
+ * Open its chat, Close story; its tasks, each with all it can do. It takes the focus; its Close and
  * Esc - not one inside a form, which is the form's - close it. What it lies over is inert while it is open; on a narrow
  * window it is a modal dialog over the page, its Tab going round within it.
  */
@@ -377,11 +319,7 @@ export function StoryPanel({
   at,
   listed,
   chats,
-  away,
-  projectId,
   actions,
-  selected,
-  onSelect,
   onOpenChat,
   onClose,
   covered = false,
@@ -421,7 +359,7 @@ export function StoryPanel({
           <X size={16} />
         </button>
       </div>
-      {card.story && <Facts story={card.story} tasks={all} chats={chats} away={away} />}
+      {card.story && <Facts story={card.story} tasks={all} chats={chats} />}
       {card.story && card.story.notes.length > 0 && (
         <section className="todo-book" aria-label="The job's notebook">
           <h4>The job’s notebook</h4>
@@ -429,16 +367,8 @@ export function StoryPanel({
         </section>
       )}
       {card.story && (
-        <StoryActs
-          story={card.story}
-          tasks={all}
-          listed={listed}
-          projectId={projectId}
-          actions={actions}
-          onOpenChat={onOpenChat}
-        />
+        <StoryActs story={card.story} tasks={all} listed={listed} actions={actions} onOpenChat={onOpenChat} />
       )}
-      <TickAll card={card} selected={selected} onSelect={onSelect} />
       {children}
     </aside>
   )

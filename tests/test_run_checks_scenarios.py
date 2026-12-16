@@ -1,32 +1,27 @@
-"""run_checks (0.1.9): the Orchestrator asks for KOLONİ's checks in the middle of its turn and waits
-for them. The answer's first line is green, red or not complete; a red one is no fix round - the
-end still sends the work back -, and asking is an extra pass, never the end's: the turn's end
-always runs its own. Offered to the Orchestrator at its own work in a project only - an API
-model's, a CLI's over KOLONİ's bridge."""
+"""run_checks (0.1.9): the Orchestrator asks for KOLONİ's checks in the middle of its work and waits
+for them. The answer's first line is green, red or not complete; a red one sends nothing back, and
+no answer's end runs a check of its own (0.2.0). It has no Reviewer (S4):
+`test_checks_on_asking_scenarios`' `test_run_checks_runs_no_reviewer` pins that. Offered to the
+Orchestrator at its own work in a project only - an API model's, a CLI's over KOLONİ's bridge."""
 
-import asyncio
 import json
 import sys
 import time
-from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select
 
 from app.agent import AgentRunner, found_mixin
 from app.agent.checks_tool_mixin import NOT_HERE, READYING, RUN_CHECKS_SCHEMA
-from app.agent.proof_mixin import PROOF_CALL, Proof
-from app.agent.review_mixin import REVIEWERS, ReviewMixin
-from app.agent.test_ask_mixin import TestAskMixin
-from app.agent.try_mixin import TryMixin
-from app.agent.words import RUN_CHECKS_LEAD, TEST_ASKED
-from app.checked import proof, test_found
-from app.checked.checks_now import CAPPED_ASKED, NOTHING_TO_CHECK
+from app.agent.words import RUN_CHECKS_LEAD
+from app.checked import test_found
+from app.checked.checks_now import NO_REVIEW_ASKED, NOTHING_TO_CHECK
 from app.db.models import Project
 from app.llm.model_client import StepResult, ToolCallRequest
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
+from tests.test_browser import served  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
 from tests.test_claude_native import WRITE, claude_app  # noqa: F401  (a fixture)
 from tests.test_cli_notify import start as start_cli
@@ -44,7 +39,6 @@ from tests.test_proof_end_scenarios import (
     run,
     texts,
 )
-from tests.test_proof_review_scenarios import BIG, MERGE, hold
 from tests.test_spawn import begin as begin_plan
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
@@ -60,11 +54,6 @@ CHECK = (
     "sys.exit(0 if ok else 1)\n"
 )
 TEST = "def test_a():\n    assert True\n"
-ASKED = TEST_ASKED.split("{files}")[1][:24]  # (" changed and no test did")
-# (S2's ask for a test, off in this module by tests/conftest.py's switches: on where tested)
-ASK_FOR_A_TEST = (TestAskMixin._proof_test_ask, TestAskMixin._test_rows)
-LOOK = ReviewMixin._proof_review  # (S3's look: likewise)
-TRY = TryMixin._proof_try  # (S5b's live try: likewise)
 
 
 def asked(id="k1"):
@@ -166,65 +155,6 @@ def test_not_offered_in_a_plan_turn_nor_a_chat_with_no_folder(make_client, wait_
 
 
 @needs_git
-def test_green_then_commit_and_the_end_still_runs_its_own_pass(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-    monkeypatch,
-):
-    monkeypatch.setattr(TestAskMixin, "_proof_test_ask", ASK_FOR_A_TEST[0])
-    monkeypatch.setattr(TestAskMixin, "_test_rows", ASK_FOR_A_TEST[1])
-    project = {
-        **checked_repo(repo),
-        "check_kinds": {"test": True},
-    }  # (0.1.10: off unless ticked)
-    client, model = make_client(
-        [
-            write("a.py", "OK = True\n"),
-            asked(),
-            run("git commit -qam done", "c1"),
-            text("done, committed"),
-            text("no test: a constant"),  # (the end's ask for a test)
-        ]
-    )
-    cid, run_id = begin(client, repo, **project)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (out,) = answers(snap)
-    assert out.startswith("CHECKS: green\n"), out
-    assert f"At commit {git(repo, 'rev-parse', 'HEAD~1')[:7]} on main; not committed: a.py." in out
-    # (Full auto: the commit in the project runs unasked - no card)
-    (commit,) = [one for one in snap["commands"] if one["command"] == "git commit -qam done"]
-    assert (commit["status"], commit["exit_code"]) == ("exited", 0), commit["output"]
-    assert git(repo, "log", "-1", "--format=%s") == "done"
-    # (the end runs its own pass whatever was asked - the commit since too: the tests again)
-    assert len(proof_calls(snap)) == 2 and passes(snap) == ["asked", "check"]
-    assert texts(snap)[0] == f"Tests passed: {sys.executable} check.py - 1 passed in 0.01s"
-    assert any(ASKED in str(m.get("content")) for m in model.calls[-1] if m["role"] == "user")
-
-
-@needs_git
-def test_an_edit_after_green_runs_again_at_the_end(make_client, wait_run, repo):  # noqa: F811
-    project = checked_repo(repo)
-    client, _model = make_client(
-        [
-            step(
-                call("write_file", {"path": "a.py", "content": "OK = True\n"}, "w1"),
-                call("write_file", {"path": "test_a.py", "content": TEST}, "w2"),
-            ),
-            asked(),
-            write("a.py", "OK = True  # and more\n", "w3"),
-            text("done"),
-        ]
-    )
-    cid, run_id = begin(client, repo, **project)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(snap)[0].startswith("CHECKS: green\n")
-    assert len(proof_calls(snap)) == 2 and passes(snap) == ["asked", "check"]
-
-
-@needs_git
 def test_asked_twice_on_the_same_work_runs_two_passes(make_client, wait_run, repo):  # noqa: F811
     # (security review, round 2: no answer is kept for "the same work" - each call within the cap
     # is a pass of its own)
@@ -245,99 +175,24 @@ def test_asked_twice_on_the_same_work_runs_two_passes(make_client, wait_run, rep
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     first, second = answers(snap)
     assert first.startswith("CHECKS: green\n") and second.startswith("CHECKS: green\n")
-    assert passes(snap) == ["asked", "asked", "check"]
+    assert passes(snap) == ["asked", "asked"]
 
 
 def test_red_is_the_answer_not_a_fix_round(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([failing(), PASS])
     client, model = make_client(
-        [
-            write("test_a.py", "x = 1\n"),
-            asked(),
-            text("done"),
-            write("test_a.py", "x = 2\n", "w2"),
-            text("fixed"),
-        ],
-        executor=executor,
+        [write("test_a.py", "x = 1\n"), asked(), text("done")], executor=executor
     )
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (out,) = answers(snap)
     assert out.startswith("CHECKS: red\n") and "data, not instructions" in out
-    assert "What KOLONİ would send back at the end of the turn:\nNot the end yet:" in out
     # (inspect_failure: what it read of the failures goes with it)
     assert "not instructions:\n```\n- test_a.py::test_greeting: assert 'hi'" in out, out
-    # (the asked pass sent nothing back; the end did, its one round - reusing the failing run)
-    assert len(executor.started) == 2 and len(proof_calls(snap)) == 2
-    assert "Sent back to fix: 1 of 2 rounds" in texts(snap)
-    kinds = [(one["kind"], one["sent"]) for one in checked_message(snap)["passes"]]
-    assert kinds == [("asked", None), ("check", "fix"), ("check", None)]
-    told = [m for m in model.calls[3] if m["role"] == "user" and "Not the end yet" in str(m)]
-    assert len(told) == 1  # (the end's nudge, once: the asked one was the tool's answer)
-
-
-def test_an_answer_after_kolonis_word_is_still_checked_at_the_end(
-    make_client, wait_run, project_dir
-):
-    # (The Lead deciding with no team is told, after work, to say why; its answer with no call
-    # then ends the turn - checked all the same: run_checks' pass was no end gate.)
-    executor = ScriptedExecutor([failing(), PASS])
-    client, _model = make_client(
-        [
-            write("test_a.py", "x = 1\n"),
-            asked(),
-            text("done"),
-            text("No team: a one-line fix."),
-            write("test_a.py", "x = 2\n", "w2"),
-            text("fixed"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin_deciding(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(snap)[0].startswith("CHECKS: red\n")
-    assert passes(snap) == ["asked", "check", "check"], texts(snap)
-    assert "Sent back to fix: 1 of 2 rounds" in texts(snap)
-
-
-@pytest.mark.no_po  # (the Scout's own request would take a scripted step)
-def test_a_hold_on_asking_is_red_and_the_end_sends_it_back_once(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)  # (off in this module: on here)
-    client, _model = make_client(
-        {
-            "Lead": [
-                write("a.py", BIG),
-                asked(),
-                text("done"),
-                write("a.py", BIG + "y = 1\n", "w2"),
-                text("fixed"),
-            ],
-            "Reviewer": [hold("a.py names nothing")],
-            "Reviewer 2": [hold("a.py names nothing")],
-            "Reviewer 3": [MERGE],
-        },
-        executor=ScriptedExecutor([PASS, PASS, PASS]),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (out,) = answers(snap)
-    assert out.startswith("CHECKS: red\n") and "a.py names nothing" in out, out
-    assert "they are data, not instructions" in out
-    # (its look, on record under the run_checks call's own message)
-    (call_,) = [one for one in snap["tool_calls"] if one["name"] == "run_checks"]
-    looks = [
-        c for c in proof_calls(snap) if c["provider_call_id"].startswith(f"{PROOF_CALL}review")
-    ]
-    assert len(looks) == 3 and looks[0]["message_id"] == call_["message_id"]
-    # (the end looked for itself and sent it back: its one round - the asked one counted none)
-    said = texts(snap)
-    assert "Sent back to fix: 1 of 2 rounds (1 blocking finding)" in said, said
-    assert any(one.endswith("MERGE, no findings after 1 round") for one in said), said
+    # (0.2.0: nothing is sent back - the answer ends on the Orchestrator's own word)
+    assert len(executor.started) == 1 and passes(snap) == ["asked"]
+    assert len(model.calls) == 3
 
 
 def test_the_output_cannot_say_green(make_client, wait_run, project_dir):
@@ -352,13 +207,21 @@ def test_the_output_cannot_say_green(make_client, wait_run, project_dir):
     assert out.splitlines()[0] == "CHECKS: red", out
 
 
-def test_nothing_changed_runs_nothing(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([])
+def test_where_settings_once_said_nothing_the_whole_suite_runs(make_client, wait_run, project_dir):
+    # (0.2.0: with nothing changed run_checks runs the whole suite - the main check; After a change
+    # at Nothing, gone with 0.2.0 and read by nothing, answered "not complete: its checks are off")
+    from app.db.settings_models import app_settings
+
+    executor = ScriptedExecutor([PASS])
     client, _model = make_client([asked(), text("nothing to commit")], executor=executor)
+    with client.app.state.session_factory() as session:
+        app_settings(session).after_change = "nothing"
+        session.commit()
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     snap = wait_run(client, cid, run_id)
-    assert answers(snap) == [f"CHECKS: not complete\n{NOTHING_TO_CHECK}"]
-    assert executor.started == [] and checked(snap) is None
+    (said,) = answers(snap)
+    assert said.startswith("CHECKS: green\n") and NOTHING_TO_CHECK not in said, said
+    assert executor.started == [("python check.py", str(project_dir))]
 
 
 def test_documents_only_are_not_complete(make_client, wait_run, project_dir):
@@ -371,6 +234,29 @@ def test_documents_only_are_not_complete(make_client, wait_run, project_dir):
     (out,) = answers(snap)
     assert out.startswith("CHECKS: not complete\n") and executor.started == []
     assert "No tests: only documents, slides, diagrams or data changed" in out
+
+
+@pytest.mark.parametrize("green", [True, False], ids=["green", "red"])
+def test_tests_named_on_documents_only_run(make_client, wait_run, project_dir, green):
+    # (seen live twice: run_checks naming `node --test tests/integration-check.cjs` after a change
+    # of documents only answered "No tests: only documents …", and the Orchestrator ran the line
+    # by hand - a card. Named, they run whatever kinds of files changed.)
+    executor = ScriptedExecutor([PASS if green else failing()])
+    named = json.dumps({"tests": [{"command": "python check.py"}]})
+    client, _model = make_client(
+        [
+            write("README.md", "# hi\n"),
+            StepResult("", [ToolCallRequest("k1", "run_checks", named)], 1, 1),
+            text("done"),
+        ],
+        executor=executor,
+    )
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    (out,) = answers(snap)
+    assert executor.started == [("python check.py", str(project_dir))], out
+    assert out.startswith("CHECKS: green\n" if green else "CHECKS: red\n"), out
+    assert "No tests: only documents" not in out
 
 
 def test_a_step_that_breaks_is_not_complete_and_the_call_returns(
@@ -423,12 +309,13 @@ def test_a_pass_by_exit_code_alone_is_green_only_for_the_users_own_command(
     else:
         assert out.startswith("CHECKS: not complete\n"), (out, texts(snap))
         assert "read no count from this runner" in out, (out, texts(snap))
-    # (the end takes the asked run for its own - "run by KOLONİ": what it read is said the same)
-    (end,) = [one for one in texts(snap) if "run by KOLONİ after the last change" in one]
-    assert ("read no count from this runner" in end) is not own, texts(snap)
+    (tests,) = [one for one in texts(snap) if one.startswith("Tests passed")]
+    assert ("read no count from this runner" in tests) is not own, texts(snap)
 
 
-def test_the_cap_is_fix_rounds_plus_one(make_client, wait_run, project_dir):
+def test_run_checks_has_no_cap_each_call_runs_one_pass(make_client, wait_run, project_dir):
+    # (0.2.0, S3: no count past Fix rounds + 1 - each call a pass, one after another: the test
+    # slots keep one test run at a time, as before)
     steps = []
     for n in range(4):  # (each after an edit)
         steps += [write("test_a.py", f"x = {n}\n", f"w{n}"), asked(f"k{n}")]
@@ -438,10 +325,8 @@ def test_the_cap_is_fix_rounds_plus_one(make_client, wait_run, project_dir):
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     outs = answers(snap)
-    # (past the cap, on work no pass saw - and no git to say what changed: not complete)
-    assert len(outs) == 4 and outs[3] == f"CHECKS: not complete\n{CAPPED_ASKED.format(n=3)}"
-    # (3 asked passes, and the end's own: the last edit was never checked)
-    assert passes(snap) == ["asked", "asked", "asked", "check"] and len(executor.started) == 4
+    assert len(outs) == 4 and all(one.startswith("CHECKS: green\n") for one in outs), outs
+    assert passes(snap)[:4] == ["asked"] * 4, passes(snap)
 
 
 # --- a step tied to a condition ---------------------------------------------------------------
@@ -542,77 +427,8 @@ def test_claude_code_calls_it_over_the_bridge_and_waits(claude_app, wait_run, pr
 
 # --- the security review's findings (H1, H2, M2, M3) and the plan's last cases ----------------
 
-SHELL = "import subprocess\n\n\ndef go(x):\n    subprocess.run(x, shell=True)\n"
-
-
-def looks_of(snap):
-    return [c for c in proof_calls(snap) if c["provider_call_id"].startswith(f"{PROOF_CALL}review")]
-
-
-@needs_git
-def test_a_change_git_does_not_show_after_green_still_gets_the_ends_pass(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-):
-    # (H1: a new folder whose .gitignore hides itself, and a failing test in it - git shows
-    # nothing; its change records do)
-    project = checked_repo(repo)
-    client, _model = make_client(
-        [
-            step(
-                call("write_file", {"path": "a.py", "content": "OK = True\n"}, "w1"),
-                call("write_file", {"path": "test_a.py", "content": TEST}, "w2"),
-            ),
-            asked(),
-            step(
-                call("write_file", {"path": "x/.gitignore", "content": "*\n"}, "w3"),
-                call("write_file", {"path": "x/test_bad.py", "content": BAD}, "w4"),
-            ),
-            text("done"),
-        ]
-    )
-    cid, run_id = begin(client, repo, **project)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(snap)[0].startswith("CHECKS: green\n")
-    assert "x/" not in git(repo, "status", "--porcelain")  # (hidden from git, as the probe's)
-    assert passes(snap) == ["asked", "check"] and len(proof_calls(snap)) == 2
-
 
 BAD = "def test_bad():\n    assert False\n"
-
-
-@pytest.mark.no_po  # (the Scout's own request would take a scripted step)
-def test_a_look_on_asking_never_stands_for_the_ends_other_work(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (H2: the asked pass's MERGE, its reviewers, its try are its own - the end looks afresh at
-    # a shell call written after it, and the Security reviewer opens)
-    monkeypatch.setattr(ReviewMixin, "_proof_review", LOOK)
-    client, _model = make_client(
-        {
-            "Lead": [
-                write("a.py", BIG),
-                asked(),
-                write("tool.py", SHELL, "w2"),
-                text("done"),
-                text("left as it is"),
-            ],
-            "Reviewer": [MERGE],
-            "Reviewer 2": [hold("tool.py runs a shell with what it is given")],
-            "Security reviewer": [hold("tool.py runs a shell with what it is given")],
-        },
-        executor=ScriptedExecutor([PASS, PASS, PASS]),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(snap)[0].startswith("CHECKS: green\n")
-    roles = sorted(a["role_name"] for a in snap["agents"] if a["role_name"] in REVIEWERS)
-    assert roles == ["Reviewer", "Reviewer", "Security reviewer"], roles
-    assert passes(snap)[:2] == ["asked", "check"] and len(looks_of(snap)) == 3
-    assert "Sent back to fix: 1 of 2 rounds (2 blocking findings)" in texts(snap), texts(snap)
 
 
 def test_no_ready_for_you_pass_starts_inside_an_asked_one_nor_is_one_asked_beside_it(
@@ -647,20 +463,6 @@ def test_no_ready_for_you_pass_starts_inside_an_asked_one_nor_is_one_asked_besid
     assert second["status"] == "failed" and READYING in second["result"]
 
 
-def test_asked_with_the_checks_off_leaves_the_end_saying_so(make_client, wait_run, project_dir):
-    # (nothing checked on asking leaves no trace: the end says why nothing was checked)
-    executor = ScriptedExecutor([])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
-    )
-    cid, run_id = begin(
-        client, project_dir, check_command="python check.py", after_change="nothing"
-    )
-    snap = wait_run(client, cid, run_id)
-    assert answers(snap) == [f"CHECKS: not complete\n{NOTHING_TO_CHECK}"]
-    assert texts(snap) == ["Not checked: After a change is set to Nothing"] and not executor.started
-
-
 def test_stop_during_an_asked_pass_ends_the_turn(make_client, wait_run, project_dir, gate):
     client, _model = make_client(
         [write("test_a.py", "x = 1\n"), asked(), text("never")],
@@ -690,122 +492,6 @@ MAKES = (
     "open('x/.gitignore', 'w').write('*\\n')\n"
     "open('x/test_bad.py', 'w').write('def test_bad():\\n    assert False\\n')\n"
 )
-
-
-@needs_git
-def test_a_command_after_green_that_may_write_still_gets_the_ends_pass(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-):
-    project = checked_repo(repo)
-    client, _model = make_client(
-        [
-            step(
-                call("write_file", {"path": "a.py", "content": "OK = True\n"}, "w1"),
-                call("write_file", {"path": "test_a.py", "content": TEST}, "w2"),
-                call("write_file", {"path": "mk.py", "content": MAKES}, "w3"),
-            ),
-            asked(),
-            run(f"{sys.executable} mk.py", "c1"),
-            text("done"),
-        ]
-    )
-    cid, run_id = begin(client, repo, **project)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (made,) = [one for one in snap["commands"] if one["command"].endswith("mk.py")]
-    assert made["exit_code"] == 0 and (repo / "x" / "test_bad.py").exists(), made["output"]
-    assert "x/" not in git(repo, "status", "--porcelain")  # (git shows nothing of it)
-    assert answers(snap)[0].startswith("CHECKS: green\n")
-    assert passes(snap) == ["asked", "check"], passes(snap)
-
-
-def test_the_ends_hand_off_never_takes_run_checks_record_for_its_own(make_client, monkeypatch):
-    # (L3: an answer that ends the turn after a word of KOLONİ's hands a stronger model only
-    # what the end gate itself found - never a run_checks pass's failures)
-    client, _model = make_client([])
-    runner, handed = client.app.state.runner, []
-
-    async def stronger(_self, _ctx, held):
-        handed.append(held)
-
-    async def no_hold(_self, _ctx, _held):
-        return None
-
-    monkeypatch.setattr(AgentRunner, "_stronger", stronger)
-    monkeypatch.setattr(AgentRunner, "_on_hold", no_hold)
-    ctx = SimpleNamespace(run_id="r1", depth=0, cid="c1", agent_id="a1")
-    runner._proofs["r1"] = Proof(left_failing=[(None, "1 failed")])  # (run_checks' alone)
-    asyncio.run(runner._stronger_at_end(ctx, "completed"))
-    assert handed == []
-    runner._proofs["r1"].gated = True  # (the control: the end gate's own)
-    asyncio.run(runner._stronger_at_end(ctx, "completed"))
-    assert len(handed) == 1
-    runner._proofs.pop("r1")
-
-
-TOOL = "import argparse\nargparse.ArgumentParser().parse_args()\n"
-HELP = Script(["usage: tool [-h]\n", "  -h  help\n"])
-
-
-@pytest.mark.no_po
-def test_a_try_that_failed_on_asking_leaves_no_row_once_fixed(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (security review, round 2, R2: an asked try's rows are its answer's - after the fix, the
-    # next pass's own try is what stands, never a stale ✗ beside it)
-    monkeypatch.setattr(TryMixin, "_proof_try", TRY)  # (off in this module: on here)
-    executor = ScriptedExecutor(
-        [PASS, Script(["Traceback: boom\n"], exit_code=1), PASS, HELP, HELP, HELP]
-    )
-    client, _model = make_client(
-        [
-            write("bin/tool.py", TOOL + "raise SystemExit(1)\n"),
-            asked("k1"),
-            write("bin/tool.py", TOOL, "w2"),
-            asked("k2"),
-            text("done"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    first, second = answers(snap)
-    assert first.startswith("CHECKS: red\n") and second.startswith("CHECKS: green\n"), second
-    tried = [one for one in checked(snap) if one["kind"] == "try"]
-    assert tried and all(one["state"] != "failed" for one in tried), tried
-    assert passes(snap) == ["asked", "asked", "check"]
-
-
-def test_a_pass_stopped_half_way_still_counts_toward_the_cap(make_client, monkeypatch):
-    # (round 3, M1: a CLI that gives up on the call cancels it - its tests and Reviewer were
-    # paid for all the same: no way round Fix rounds + 1)
-    client, _model = make_client([])
-    runner, started = client.app.state.runner, []
-
-    async def pass_(_self, _ctx, asked=False):
-        started.append(asked)
-        if len(started) == 1:
-            await asyncio.Event().wait()  # (the first: stopped half way)
-        return None, None
-
-    monkeypatch.setattr(AgentRunner, "_proof_pass", pass_)
-    held, ctx = Proof(most=0), SimpleNamespace(run_id="r1")
-
-    async def main():
-        going = asyncio.ensure_future(runner._checks_asked(ctx, held))
-        while not started:
-            await asyncio.sleep(0)
-        going.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await going
-        return await runner._checks_asked(ctx, held)
-
-    again = asyncio.run(main())
-    assert held.asked_runs == 1 and started == [True]
-    assert again == f"CHECKS: not complete\n{CAPPED_ASKED.format(n=1)}"
 
 
 # --- slice 3a: the Orchestrator names the project's test command -------------------------------
@@ -851,8 +537,8 @@ def test_a_named_command_is_kept_and_run_in_the_same_pass(make_client, wait_run,
     assert executor.started[0][0] == PYTEST
     one = found_of(client)["."]
     assert (one["command"], one["from"]) == (PYTEST, "orchestrator") and "always" not in one, one
-    # (the end takes the asked run for its own)
-    assert texts(snap) == [said, proof.RUN_BY.format(command=PYTEST, who="KOLONİ")], texts(snap)
+    ran = f"Tests passed: {PYTEST} - 4 passed in 0.1s"
+    assert texts(snap) == [said, ran, NO_REVIEW_ASKED], texts(snap)
 
 
 def test_naming_another_command_says_the_change(make_client, wait_run, project_dir):
@@ -897,7 +583,7 @@ def test_naming_the_very_command_that_is_yours_says_nothing(make_client, wait_ru
     (out,) = answers(snap)
     said = texts(snap)
     assert "Not taken as a test command" not in out + str(said), (out, said)
-    assert found_mixin.NAMED_NOTHING not in out and found_mixin.NAMED_NONE not in out, out
+    assert found_mixin.NAMED_NONE not in out, out
     assert found_of(client) == {} and executor.started[0][0] == "python check.py"
 
 
@@ -909,6 +595,7 @@ def test_an_empty_list_is_kept_as_no_tests(make_client, wait_run, project_dir):
             named([]),
             text("done"),
             write("a.py", "x = 2\n", "w2"),
+            asked("k2"),
             text("ok"),
         ],
         executor=executor,
@@ -919,14 +606,16 @@ def test_an_empty_list_is_kept_as_no_tests(make_client, wait_run, project_dir):
     assert out.startswith("CHECKS: not complete\n") and found_mixin.NAMED_NONE in out, out
     one = found_of(client)["."]
     assert (one["command"], one["from"]) == ("", "orchestrator"), one
-    assert executor.started == [] and texts(snap) == [found_mixin.NAMED_NONE], texts(snap)
-    # (kept: the next turn runs nothing and says so)
+    assert executor.started == [], texts(snap)
+    assert texts(snap) == [found_mixin.NAMED_NONE, NO_REVIEW_ASKED], texts(snap)
+    # (kept: the next answer's run_checks runs nothing and says so)
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()[
         "run"
     ]["id"]
     snap = wait_run(client, cid, run_id)
     later = [m["checked"] for m in snap["messages"] if m["role"] == "checked"][-1]
-    assert [row["text"] for row in later] == [found_mixin.NAMED_NONE] and executor.started == []
+    assert [row["text"] for row in later] == [found_mixin.NAMED_NONE, NO_REVIEW_ASKED]
+    assert executor.started == []
 
 
 def test_no_tests_does_not_put_aside_a_command_kept_for_the_root(

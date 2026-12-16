@@ -47,7 +47,7 @@ def test_apply_shows_again_a_file_that_is_not_as_its_card_showed_it_and_takes_no
     files = {
         "note.txt": {"path": "note.txt", "state": "ready", "shown": ["not", "these"], "note": None}
     }
-    assert client.app.state.runner._apply(ctx, copy, files, True) == set()
+    assert client.app.state.runner._apply(ctx, copy, files) == set()
     assert (project_dir / "note.txt").read_text(encoding="utf-8") == "one\n"
     (one,) = files.values()
     assert one["state"] == "ready" and tuple(one["shown"]) == copy.sides("note.txt")

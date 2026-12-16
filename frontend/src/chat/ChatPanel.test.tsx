@@ -49,9 +49,11 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === 'POST' && url.endsWith('/messages')) {
-        // (each carries the level the box showed - the chat's, Ask; what it carries is firstChat.test.tsx's)
-        const { shown_level, ...body } = JSON.parse(String(init.body)) as Record<string, unknown>
-        expect(shown_level).toBe('ask')
+        // (each carries the level the box showed - the chat's, Ask; what it carries is firstChat.test.tsx's - and what
+        // of it was pasted: here, all typed)
+        const { shown_level, pasted, ...body } = JSON.parse(String(init.body)) as Record<string, unknown>
+        expect(shown_level).toBe('auto_edit')
+        expect(pasted).toEqual([])
         sent.push(body)
       }
       return new Response(init?.method === 'POST' ? '{}' : '[]', { status: 200 })
@@ -460,7 +462,7 @@ test('under the message box: the model, the level and Send; More holds Candidate
   useApp.setState({ conv: state, projectId: 'p', providers: [local], roles: [lead] })
   render(<ChatPanel />)
   expect(screen.getByRole('button', { name: 'Model: Local · m' })).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Permission level: Ask before changes' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Permission level: Auto-edit files' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
   const more = screen.getByRole('button', { name: 'More' })
   // a plain disclosure: what it opens is no menu
@@ -660,11 +662,11 @@ const firstProvider = {
 test('before its first chat the box says what a new chat starts with (Settings), as the server will make it', () => {
   useApp.setState({ conv: null, projectId: 'p', providers: [firstProvider] })
   useSettings.setState({
-    settings: { ...appSettings, new_chat_mode: 'auto_edit', new_chat_plan_first: true, new_chat_lead_auto: true },
+    settings: { ...appSettings, new_chat_mode: 'auto_edit', new_chat_plan_first: true },
   })
   render(<ChatPanel />)
   expect(screen.getByRole('button', { name: /^Permission level: Auto-edit files, Plan first on/ })).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: /^Model: Orchestrator: automatic · Local · m/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^Model: Local · m/ })).toBeInTheDocument()
 })
 
 test('before its first chat, picking Ask where Settings say Full auto - or Plan first off where they say on - is sent', async () => {
@@ -676,6 +678,6 @@ test('before its first chat, picking Ask where Settings say Full auto - or Plan 
   await userEvent.click(screen.getByRole('button', { name: /^Permission level: Full auto, Plan first on/ }))
   await userEvent.click(screen.getByRole('switch', { name: 'Plan first' }))
   expect(setPlanFirst).toHaveBeenCalledWith(false)
-  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Ask before changes' }))
-  expect(setPermissionMode).toHaveBeenCalledWith('ask')
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Auto-edit files' }))
+  expect(setPermissionMode).toHaveBeenCalledWith('auto_edit')
 })

@@ -28,7 +28,7 @@ const apart = (a: Box, b: Box) =>
  * the turn waited for the user on, holding hello.py, and every later chat here stood in line for the file.) */
 async function reject(chat: Locator) {
   await chat.getByRole('button', { name: 'Reject' }).click()
-  await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 15_000 })
+  await expect(chat.getByText('The check is done.')).toBeVisible({ timeout: 15_000 })
   await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 15_000 })
 }
 
@@ -298,12 +298,12 @@ for (const theme of ['light', 'dark'] as const)
       await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
       await openFreshConversation(page)
       const chat = chatOf(page)
-      await page.getByLabel('Message', { exact: true }).fill('change the greeting again')
+      await page.getByLabel('Message', { exact: true }).fill('Run the check (k-leave)')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
       // (Stop is on the line over the message box; After this turn beside Send now, in Send's place.)
       await expect(chat.locator('.composer-status').getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
-      await expect(chat.locator('.composer-bar').getByRole('button', { name: 'After this turn' })).toBeVisible()
+      await expect(chat.locator('.composer-bar').getByRole('button', { name: 'After this answer' })).toBeVisible()
       await oneLine(chat)
       await reject(chat)
     })
@@ -316,13 +316,11 @@ async function chatWide(page: Page, width: number) {
 }
 
 for (const width of [574])
-  test('each row of the message box is one line in the narrowest chat, "Ask before changes" chosen', async ({
-    page,
-  }) => {
+  test('each row of the message box is one line in the narrowest chat, "Auto-edit files" chosen', async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await openFreshConversation(page)
     const chat = chatOf(page)
-    await expect(chat.getByRole('button', { name: 'Permission level: Ask before changes' })).toBeVisible()
+    await expect(chat.getByRole('button', { name: 'Permission level: Auto-edit files' })).toBeVisible()
     expect(Math.round((await box(chat)).width)).toBe(340)
     await oneLine(chat)
   })
@@ -338,13 +336,9 @@ for (const width of [480, 340])
     await chat.getByRole('button', { name: /^Model: / }).click()
     await page.getByLabel('Provider').selectOption({ label: 'Local' })
     await page.getByLabel('Model name').fill('fake-strong-with-a-long-name')
-    await page.getByLabel(/Orchestrator model: automatic/).check()
     await chat.getByRole('button', { name: 'Use this model' }).click()
-    const model = chat.getByRole('button', {
-      name: 'Model: Orchestrator: automatic · Local · fake-strong-with-a-long-name',
-      exact: true,
-    })
-    await expect(model).toHaveAttribute('title', /^Orchestrator: automatic · Local · fake-strong-with-a-long-name: /)
+    const model = chat.getByRole('button', { name: 'Model: Local · fake-strong-with-a-long-name', exact: true })
+    await expect(model).toHaveAttribute('title', /^Local · fake-strong-with-a-long-name: /)
     expect(await model.evaluate(el => el.closest('.composer-status') !== null)).toBe(true)
     const label = model.locator('.model-picker-label')
     if (width > 450) {
@@ -394,7 +388,7 @@ for (const width of [520, 480, 420, 340])
       await page.getByLabel('Message', { exact: true }).fill('run slow.py')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
-      await expect(chat.getByRole('button', { name: 'After this turn' })).toBeVisible()
+      await expect(chat.getByRole('button', { name: 'After this answer' })).toBeVisible()
       await expect(chat.getByRole('button', { name: /^Open Ready for you: \d+ more waits? elsewhere$/ })).toBeVisible()
       await oneLine(chat)
       if (process.env.KOLONI_SHOTS) await shot(chat.locator('.composer'), `38e-composer-full-auto-running-${width}`)
@@ -447,7 +441,7 @@ for (const width of [574])
       await page.setViewportSize({ width, height: 900 })
       await openFreshConversation(page)
       const chat = chatOf(page)
-      await page.getByLabel('Message', { exact: true }).fill('change the greeting again')
+      await page.getByLabel('Message', { exact: true }).fill('Run the check (k-leave)')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect(chat.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
       await oneLine(chat)
@@ -478,7 +472,7 @@ test.describe('A new chat starts at Full auto (Settings, 0.1.11)', () => {
     await expect(form.getByText('Commands run on this machine without asking. In every chat you start.')).toBeVisible()
     await saveSettings(page, 'How agents work')
     const chat = chatOf(page)
-    await expect(chat.getByRole('button', { name: /^Permission level: Ask before changes/ })).toBeVisible()
+    await expect(chat.getByRole('button', { name: /^Permission level: Auto-edit files/ })).toBeVisible()
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Chats', exact: true }).click()
     await page.getByRole('button', { name: 'New chat', exact: true }).click()
     await expect(chat.getByRole('button', { name: /^Permission level: Full auto/ })).toBeVisible()

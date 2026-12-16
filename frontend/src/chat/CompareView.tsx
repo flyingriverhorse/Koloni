@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { errorText } from '../api/client'
-import type { Compare, CompareSide, Provider } from '../api/types'
+import type { Compare, CompareSide, Merge, Provider } from '../api/types'
 import type { SpawnDecision } from '../agents/SpawnApproval'
 import { isKept } from '../changes/copies'
 import { DiffView } from '../changes/DiffView'
-import { type Choices, MergeCard, type Shown } from '../changes/MergeCard'
-import { UndoCard } from '../changes/UndoCard'
+import { MergeCard, type Shown } from '../changes/MergeCard'
 import { modelName } from '../shell/modelName'
 import type { ConvState } from '../state/applyEvent'
 import { money } from '../usage/cost'
@@ -19,8 +18,7 @@ interface Props {
   /** Take one side's work into the project (its turn), or throw both away (null). */
   onDecide: (compareId: string, runId: string | null) => Promise<Compare>
   /** The chosen side's card, where files of it clash with the project as it is now. */
-  onDecideMerge: (mergeId: string, decision: SpawnDecision, choices?: Choices, shown?: Shown) => Promise<void>
-  onCommitMerge: (mergeId: string, message: string, hooks?: 'with' | 'without') => Promise<void>
+  onDecideMerge: (mergeId: string, decision: SpawnDecision, shown?: Shown) => Promise<void>
 }
 
 const WAITING: Record<string, string> = {
@@ -33,6 +31,14 @@ const WAITING: Record<string, string> = {
   completed: 'Done, with no answer written.',
 }
 const n = (value: number | null) => (value === null ? '–' : value.toLocaleString('en-US'))
+
+/** Over the chosen side's kept card: what the project changing meanwhile leaves to you - with Take in where any file can go in. */
+const leftWords = (left: Merge) =>
+  !left.files.some(f => f.state === 'conflict')
+    ? 'Not all of it could be taken yet: decide on its card.'
+    : left.files.some(f => f.state === 'ready')
+      ? 'The project changed meanwhile: Take in takes what it did not change; copy the rest by hand.'
+      : 'The project changed meanwhile: copy what you want of it by hand from its folder.'
 
 /** A side's time, tokens and cost: each a dash while it is not known. */
 const sideMeta = (side: CompareSide) => (
@@ -60,10 +66,9 @@ const sideMeta = (side: CompareSide) => (
  * it changed in its own copy (with their diffs), its time, tokens and cost. Nothing of either is in
  * the project until you pick one; the other's work is thrown away.
  */
-export function CompareView({ compareId, state, providers, onLoad, onDecide, onDecideMerge, onCommitMerge }: Props) {
+export function CompareView({ compareId, state, providers, onLoad, onDecide, onDecideMerge }: Props) {
   const [compare, setCompare] = useState<Compare | null>(null)
   const [busy, setBusy] = useState(false)
-  const [undoing, setUndoing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const runs = state.runs.filter(r => r.compare_id === compareId)
   const merges = state.merges.filter(m => runs.some(r => r.id === m.run_id))
@@ -120,35 +125,18 @@ export function CompareView({ compareId, state, providers, onLoad, onDecide, onD
       </div>
     )
 
-  // The pick undone: what the chosen side's work changed in the project is taken back, as a message's is.
-  // shortcut: once undone and closed, the button comes back (its card then says "Nothing to take back"); hide it if that confuses.
-  const undoButton = () =>
-    chosen &&
-    !left &&
-    chosen.changed_files.length > 0 &&
-    !undoing && (
-      <div className="change-actions">
-        <button type="button" className="btn btn-small" onClick={() => setUndoing(true)}>
-          Undo these changes
-        </button>
-      </div>
-    )
-
   /** Not all of the pick could be taken: its card, for the user to decide. */
   const leftCard = () =>
     chosen &&
     left && (
       <>
         <div role="status" className="muted cmd-approval-note">
-          {left.files.some(f => f.state === 'conflict')
-            ? 'The project changed meanwhile: say whose side is taken where they clash.'
-            : 'Not all of it could be taken yet: decide on its card.'}
+          {leftWords(left)}
         </div>
         <MergeCard
           merge={left}
           name={short(chosen)}
-          onDecide={(decision, choices, shown) => onDecideMerge(left.id, decision, choices, shown)}
-          onCommit={(message, hooks) => onCommitMerge(left.id, message, hooks)}
+          onDecide={(decision, shown) => onDecideMerge(left.id, decision, shown)}
         />
       </>
     )
@@ -232,15 +220,6 @@ export function CompareView({ compareId, state, providers, onLoad, onDecide, onD
         <div className="muted cmd-approval-note">Files they write stay in their own copies until you pick one.</div>
       )}
       {takenNote()}
-      {undoButton()}
-      {chosen && undoing && (
-        <UndoCard
-          path={`/runs/${chosen.run_id}/undo`}
-          title="Undo these changes"
-          confirm="Undo"
-          onClose={() => setUndoing(false)}
-        />
-      )}
       {compare.status === 'discarded' && (
         <div role="status" className="muted cmd-approval-note">
           Both were thrown away: nothing reached the project.

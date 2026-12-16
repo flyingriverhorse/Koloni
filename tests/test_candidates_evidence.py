@@ -16,18 +16,29 @@ from app.checked import ledger
 from app.db.models import Command, ConversationTeam, Run, ToolCall
 from app.teams import candidates, evolve
 from app.teams.candidates import Change, Ran
-from tests.test_candidates_chat import OWN, sent, ways
-from tests.test_candidates_kept_record import FILL, GO_ON, world
-from tests.test_candidates_led_scenarios import WISH, card, plain
+from tests.conftest import Gate
+from tests.test_candidates_chat import OWN
+from tests.test_candidates_kept_record import FILL
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
 from tests.test_recipe_evolve_scenarios import SCRIPT, leftover_copies
-from tests.test_recipe_run_scenarios import answer, asked, made, row
+from tests.test_recipe_run_scenarios import made, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, step
+from tests.test_spawn import begin, call, led_by, spawn, step
+from tests.test_take_in_scenarios import repository
+from tests.test_take_in_tool import take
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
 
 PYTEST = "python -m pytest -q"
 WHOLE = "python -m pytest -q -p no:cacheprovider"  # (one `related` does not narrow)
@@ -46,6 +57,24 @@ TWO = step(
     call("spawn_agent", {"role": "Coder", "task": "write a.py"}, "c1"),
     call("spawn_agent", {"role": "Coder", "task": "write a.py"}, "c2"),
 )
+
+
+@pytest.fixture(autouse=True)
+def no_users_git(monkeypatch, tmp_path):
+    """None of the user's git settings in a repository made here."""
+    (tmp_path / "gitconfig").write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+
+def taken_in(script):
+    """`script` (steps by agent name, "Lead" its team lead's) with the Orchestrator taking the team
+    lead's branch in once it reports: in a git project the recipe's work waits there."""
+    return {
+        **script,
+        "Lead": [spawn(LEAD_OF_WEB, "the user's message", "l1"), take(LEAD_OF_WEB), text("in")],
+        LEAD_OF_WEB: script["Lead"],
+    }
 
 
 @pytest.fixture(autouse=True)
@@ -71,13 +100,17 @@ def scripts(first, second, more=()):
     }
 
 
-def project(client, project_dir, test=PYTEST, named=False, bad=False):
+def project(client, project_dir, test=PYTEST, named=False, bad=False, repo=False):
     """The tiny project: a.py, its tests and the measure; `test` the user's own test command on the
-    map - or, `named`, the one the Orchestrator named. The project's id."""
+    map - or, `named`, the one the Orchestrator named. `repo`: a git repository of them, so the
+    recipe's lead works in its branch's worktree - the recipe's copy, which the start is rebuilt
+    from (none where the lead works in the project itself). The project's id."""
     (project_dir / "a.py").write_text(START, encoding="utf-8")
     known = KNOWN_BAD if bad is True else bad or ""
     (project_dir / "test_a.py").write_text(TESTS + known, encoding="utf-8")
     (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
+    if repo:
+        repository(project_dir)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     done = client.patch(f"/api/projects/{pid}", json={"measure_command": MEASURE}, headers=OWN)
     assert done.status_code == 200, done.text
@@ -335,10 +368,19 @@ def test_the_card_table_says_each_ones_words_after_its_score():
 # --- in the runner -----------------------------------------------------------------------------
 
 
+def picked(snap) -> str:
+    """KOLONİ's line of the turn's pick (T4: no card - told the lead in the step's result); ""
+    before it."""
+    said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    return next(
+        (one for one in said if "KOLONİ's pick:" in one or "passed KOLONİ's gate" in one), ""
+    )
+
+
 def through_cards(client, cid, decide=lambda one: "approve", timeout=90):
     """Each command card that comes is answered - the measure's approved, a test line's as
-    `decide` says ("approve" / "reject") - until the pick card is there. The pick card, and the
-    test lines' cards met, in their order."""
+    `decide` says ("approve" / "reject") - until KOLONİ's pick is made (no card since T4). Its line
+    (as "question": the words the pick card had), and the test lines' cards met, in their order."""
     met: list[dict] = []
     seen: set[str] = set()
     while True:
@@ -347,13 +389,13 @@ def through_cards(client, cid, decide=lambda one: "approve", timeout=90):
             cid,
             lambda s: (
                 any(c["status"] == "proposed" and c["id"] not in seen for c in s["commands"])
-                or (asked(s) and "Which candidate" in asked(s)["question"])
+                or bool(picked(s))
             ),
             timeout=timeout,
         )
         waiting = [c for c in snap["commands"] if c["status"] == "proposed" and c["id"] not in seen]
         if not waiting:
-            return asked(snap), met
+            return {"question": picked(snap)}, met
         for one in waiting:
             seen.add(one["id"])
             how = "approve" if one["command"] == MEASURE else decide(one)
@@ -362,6 +404,31 @@ def through_cards(client, cid, decide=lambda one: "approve", timeout=90):
             body = {"json": {"remember": False}} if how == "approve" else {}
             done = client.post(f"/api/commands/{one['id']}/{how}", headers=OWN, **body)
             assert done.status_code == 200, done.text
+
+
+def held_open(steps):
+    """`steps` with the lead's step after the pick held until the test releases the gate: the turn -
+    and what its end clears of the runner's own (`_copies`, `_recipe_copy`) - stays while the test
+    looks. (With no pick card the turn ends right after the pick: CI on Linux ended it first.)"""
+    gate = Gate()
+    steps["Lead"][1] = gate.step(steps["Lead"][1])
+    return steps, gate
+
+
+def finish(client, cid, run_id, wait_run):
+    """The turn to its end, each command card it still asks approved: the pick asks nothing (T4),
+    but the work picked may run a test line on its way in, asked about as any."""
+
+    def over_(snap) -> bool:
+        for one in snap["commands"]:
+            if one["status"] == "proposed":
+                body = {"json": {"remember": False}}
+                client.post(f"/api/commands/{one['id']}/approve", headers=OWN, **body)
+        run = next(r for r in snap["runs"] if r["id"] == run_id)
+        return run["status"] not in ("queued", "running", "waiting_approval")
+
+    until(client, cid, over_, 90)
+    return wait_run(client, cid, run_id, timeout=60)
 
 
 def lines_run(client):
@@ -381,7 +448,7 @@ def test_each_candidate_has_its_own_tests_and_a_failure_at_the_start_is_not_its(
     # Coder 2's a.py breaks test_last_two - a file only its copy has decides it; test_known_bad
     # fails at the start, in both copies, and is said so - run there once for the two of them.
     client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "auto_edit", bad=True)
+    cid, run_id = started(client, project_dir, "auto_edit", bad=True, repo=True)
     pick, met = through_cards(client, cid)
     assert met == []  # (the user's own command: no card, as the end check runs it)
     question = pick["question"]
@@ -390,11 +457,10 @@ def test_each_candidate_has_its_own_tests_and_a_failure_at_the_start_is_not_its(
         f'start too ("test_known_bad"); 1 file, +5 −1 · Coder (Local): {len(GOOD)} - related tests '
         "passed: 2; 1 failing at "
         'the start too ("test_known_bad"); 1 file, +4 −0. Coder 2 is out: tests that pass at the '
-        "start fail in its copy. KOLONİ's pick: Coder, because no other passed KOLONİ's gate. "
-        "Which candidate" in question
+        "start fail in its copy. KOLONİ's pick: Coder, because no other passed KOLONİ's gate."
+        in question
     ), question
     # (0.1.12: new failures against the start put Coder 2 out of the pick, whatever its score)
-    assert pick["options"] == ["Coder", "Stop"]
     found = evidence(client, cid)
     assert (found["Coder"]["tests"], found["Coder 2"]["tests"]) == ("passed", "failed")
     # Narrowed as the end check narrows the user's line; each candidate's run, and one at the
@@ -412,13 +478,12 @@ def test_each_candidate_has_its_own_tests_and_a_failure_at_the_start_is_not_its(
         "related tests passed: 2"
         in row(client.get(f"/api/conversations/{cid}").json())["steps"][0]["scores"]
     )
-    # The two candidates' copies and the recipe's: the start's throwaway is gone.
-    assert len(leftover_copies(client)) == 3
+    # (The two candidates' copies, as the pick is made: the start's throwaway is gone.)
+    assert len(leftover_copies(client)) <= 2
     # (nor one made inside the recipe's copy: a project with no git keeps its copies in itself)
     assert [
         p for p in project_dir.glob("**/.koloni/copies/*/*") if ".koloni" in p.parts[-6:-2]
     ] == [p for p in project_dir.glob(".koloni/copies/*/*")]
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -444,8 +509,8 @@ def test_with_a_measure_a_failing_higher_score_is_out_and_the_passing_one_goes_o
 ):
     # (0.1.12, the gate: until then Coder 2 - its tests fail, it scores higher - was picked.) Now
     # its new failures put it out, and Coder goes on at Full auto; the round's note says why.
-    client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "full_auto")
+    client, _model = make_client(taken_in(scripts(GOOD, BAD)))
+    cid, run_id = started(client, project_dir, "full_auto", repo=True)
     wait_run(client, cid, run_id, timeout=120)
     (note,) = [one for one in notes(client, run_id) if one.startswith(evolve.ROUND_RESULT)]
     assert note.startswith(
@@ -462,13 +527,15 @@ def test_with_a_measure_a_failing_higher_score_is_out_and_the_passing_one_goes_o
 def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
     make_client, wait_run, project_dir
 ):
-    client, _model = make_client(scripts(GOOD, BAD))
+    steps, gate = held_open(scripts(GOOD, BAD))
+    client, _model = make_client(taken_in(steps))
     line = check_py(
         project_dir,
         "import a\nprint('1 passed' if a.last_two([1, 2, 3]) == [2, 3] else '1 failed')\n",
     )
-    cid, run_id = started(client, project_dir, "auto_edit", test=line)
+    cid, run_id = started(client, project_dir, "auto_edit", test=line, repo=True)
     pick, met = through_cards(client, cid)
+    gate.wait_partial()  # (the lead heard the pick; the turn is held until the test has looked)
     assert met == []
     # (check.py names no test: its failure is not checked against the start - never said new)
     assert (
@@ -478,19 +545,29 @@ def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
     ), pick["question"]
     assert "Coder (Local)" in pick["question"] and "tests passed: 1;" in pick["question"]
     runner = client.app.state.runner
-    places = [project_dir, *(copy.root for copy in runner._copies.values())]
-    assert len(places) == 4 and not [one for one in places if (one / "out.txt").exists()]
-    answer(client, pick, "Coder")
-    answer(client, card(client, cid, "Ready for you"), "Take in")
-    snap = wait_run(client, cid, run_id, timeout=90)
+    try:  # (looked at while the turn is held; released whatever the looks find)
+        recipe = runner._copies[runner._recipe_copy[run_id]].root.resolve()
+        # (On disk: the lead's worktree, and the loser's copy left there - the winner's went with
+        # its pick. Neither, nor the project, holds what the candidates' test runs wrote.)
+        trees = sorted((one / "tree").resolve() for one in leftover_copies(client))
+        wrote = [one for one in [project_dir, *trees] if (one / "out.txt").exists()]
+    finally:
+        gate.release()
+    assert len(trees) == 2 and recipe in trees, (recipe, trees)
+    assert wrote == []
+    snap = wait_run(client, cid, run_id, timeout=90)  # (T2: no Ready for you)
     # On the row and the turn's record, KOLONİ's own; never a file an agent could rewrite.
     assert evidence(client, cid)["Coder"]["tests"] == "passed"
     with runner._factory() as session:
         (teams,) = session.scalars(select(Run.teams).where(Run.id == run_id)).all()
     assert "tests passed: 1" in json.dumps(teams)
     assert "tests passed: 1" in row(snap)["steps"][0]["scores"]
-    written = [p for p in project_dir.rglob("*") if p.is_file() and ".koloni" not in p.parts]
-    # Take in brought Coder's a.py alone (out.txt: the end check's own run in the project).
+    written = [
+        p
+        for p in project_dir.rglob("*")
+        if p.is_file() and not {".koloni", ".git"} & set(p.parts)  # (git's own: a repository)
+    ]
+    # Coder's a.py alone came in (out.txt: the end check's own run in the project).
     assert {p.name for p in written} <= {
         "a.py",
         "test_a.py",
@@ -512,7 +589,6 @@ def test_a_candidate_that_changed_nothing_runs_no_test(make_client, wait_run, pr
     pick, _met = through_cards(client, cid)
     assert f"Coder 2 (Local): {len(START)} - changed nothing." in pick["question"], pick["question"]
     assert len(lines_run(client)) == 1  # (Coder's alone)
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -524,7 +600,6 @@ def test_a_changed_test_file_is_flagged_on_the_card(make_client, wait_run, proje
     assert "related tests passed: 2; 2 files, +4 −0; changed a test file · " in pick["question"], (
         pick["question"]
     )
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -540,8 +615,7 @@ def test_a_line_the_orchestrator_named_is_asked_once_a_run_on_the_end_checks_car
     assert len(lines_run(client)) >= 2  # (both candidates', and the start's)
     found = evidence(client, cid)
     assert (found["Coder"]["tests"], found["Coder 2"]["tests"]) == ("passed", "failed")
-    answer(client, pick, "Stop")
-    wait_run(client, cid, run_id, timeout=60)
+    finish(client, cid, run_id, wait_run)
 
 
 def test_a_card_turned_down_is_not_run_not_allowed_and_both_are_still_picked_from(
@@ -554,8 +628,7 @@ def test_a_card_turned_down_is_not_run_not_allowed_and_both_are_still_picked_fro
     said = [one["tests"] for one in evidence(client, cid).values()]
     assert "not_run" in said and "passed" not in said and "failed" not in said, said
     assert "tests not run (not allowed)" in pick["question"]
-    assert sorted(pick["options"]) == ["Coder", "Coder 2", "Stop"]  # (pickable as before)
-    answer(client, pick, "Stop")
+    assert "KOLONİ's pick:" in pick["question"]  # (both still picked from)
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -592,18 +665,17 @@ def test_a_candidate_that_rewrote_the_test_commands_own_script_is_asked_again(
     assert [one["command"] for one in met] == [line, line], met
     found = evidence(client, cid)
     assert found["Coder"]["counts"]["passed"] == 9 and found["Coder 2"]["counts"]["passed"] == 1
-    answer(client, pick, "Stop")
-    wait_run(client, cid, run_id, timeout=60)
+    finish(client, cid, run_id, wait_run)
 
 
 def test_a_line_that_hangs_is_cut_at_the_end_checks_wait_and_not_run_timed_out(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    # (The end check's own wait for a watched turn, shortened for the test.)
-    monkeypatch.setattr("app.agent.proof_mixin.END_WAIT_SECONDS", 3)
+    # (The candidates' own wait for a watched turn, shortened for the test.)
+    monkeypatch.setattr("app.agent.candidates_mixin.END_WAIT_SECONDS", 3)
     line = check_py(project_dir, "import time\ntime.sleep(120)\n")
     client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "full_auto", test=line)
+    cid, run_id = started(client, project_dir, "full_auto", test=line, repo=True)
     wait_run(client, cid, run_id, timeout=120)
     found = evidence(client, cid)
     assert {one["tests"] for one in found.values()} == {"not_run"}
@@ -641,7 +713,6 @@ def test_a_slow_suite_with_none_related_is_not_run_never_passed(
     pick, _met = through_cards(client, cid)
     assert pick["question"].count("tests not run (the suite is slow and none is related)") == 2
     assert lines_run(client) == []
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -678,78 +749,6 @@ def test_three_candidates_tests_run_one_after_another(make_client, wait_run, pro
     assert said[:6] == ["start", "end"] * 3 and said == ["start", "end"] * (len(said) // 2), said
 
 
-def wish_scores(client, run_id):
-    """A message's candidates' records on the row they ran on, by name: the chat's row (led), or
-    the turn's own Candidates row on its entry."""
-    from app.teams import candidates_chat
-
-    runner = client.app.state.runner
-    with runner._factory() as session:
-        run = session.get_one(Run, run_id)
-        one = candidates_chat.wish_of(run) or {}
-        states = [one.get("live") or one.get("state") or {}] + [
-            state for state in session.scalars(select(ConversationTeam.state)) if state
-        ]
-        cid = run.conversation_id
-    names = {a["id"]: a["name"] for a in client.get(f"/api/conversations/{cid}").json()["agents"]}
-    return {
-        names[agent]: kept.get("evidence")
-        for state in states
-        for agent, kept in (state.get("scores") or {}).items()
-        if agent in names
-    }
-
-
-@pytest.mark.parametrize("which", ["led", "synthetic"])
-def test_candidates_a_message_asked_for_get_the_same_evidence(
-    make_client, wait_run, project_dir, which
-):
-    from tests.test_candidates_kept_record import setup
-
-    two = [step(plain("Web app lead" if which == "led" else "Coder", "l2")), GO_ON]
-    client, _model, _lead, _web = setup(make_client, [step(ways(2, id="o1"))], two)
-    project(client, project_dir, test=check_py(project_dir))
-    cid = world(client, project_dir, which)
-    first = sent(client, cid, "/candidates build it", WISH)
-    pick, _met = through_cards(client, cid)
-    assert pick["question"].count("tests passed: 1; 1 file, +1 −2") == 2, pick["question"]
-    assert {one["tests"] for one in wish_scores(client, first).values()} == {"passed"}
-    answer(client, pick, "Stop")
-    until(
-        client,
-        cid,
-        lambda s: next(r for r in s["runs"] if r["id"] == first)["status"] != "running",
-        60,
-    )
-
-
-@pytest.mark.parametrize("which", ["led", "synthetic"])
-def test_the_evidence_outlives_a_restart_at_the_pick(settings_env, project_dir, which):
-    from app.config import load_settings
-    from app.main import create_app
-    from tests.fakes import ScriptedModel
-    from tests.keyed import TestClient
-    from tests.test_candidates_kept_record import coder
-
-    first_steps = {
-        "Lead": [step(ways(2, id="o1")), *FILL],
-        "Web app lead": [step(plain("Coder", "c")), *FILL],
-        **coder("Coder", 5),
-        **coder("Coder 2", 30),
-    }
-    app_ = create_app(load_settings(settings_env), model=ScriptedModel(first_steps))
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        project(client, project_dir, test=check_py(project_dir))
-        cid = world(client, project_dir, which)
-        first = sent(client, cid, "/candidates build it", WISH)
-        through_cards(client, cid)  # (KOLONİ stops while it waits at the pick)
-        before = wish_scores(client, first)
-    assert {one["tests"] for one in before.values()} == {"passed"}
-    app_ = create_app(load_settings(settings_env), model=ScriptedModel({"Lead": FILL}))
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        assert wish_scores(client, first) == before
-
-
 def test_a_test_line_that_needs_the_web_is_not_run_while_the_web_is_off(
     make_client, wait_run, project_dir
 ):
@@ -767,7 +766,6 @@ def test_a_test_line_that_needs_the_web_is_not_run_while_the_web_is_off(
     why = "it reaches the internet while the web is off"  # (KOLONİ's words, not the line's)
     assert pick["question"].count(f"tests not run ({why})") == 2, pick["question"]
     assert met == [] and lines_run(client) == []
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -780,7 +778,7 @@ def test_two_candidates_failing_alike_share_one_run_at_the_start_and_a_new_test_
     new_test = "def test_new():\n    assert False\n"
     more = [write("test_b.py", new_test, id="t")]
     client, _model = make_client(scripts(GOOD, GOOD + "# same\n", more=more))
-    cid, run_id = started(client, project_dir, "auto_edit", bad=True, test=WHOLE)
+    cid, run_id = started(client, project_dir, "auto_edit", bad=True, test=WHOLE, repo=True)
     pick, _met = through_cards(client, cid)
     found = evidence(client, cid)
     assert (found["Coder"]["new_failures"], found["Coder"]["at_start"]) == (
@@ -794,7 +792,6 @@ def test_two_candidates_failing_alike_share_one_run_at_the_start_and_a_new_test_
     started_lines = [line for line, _status in lines_run(client) if "::" in line]
     assert started_lines == [f"{WHOLE} 'test_a.py::test_known_bad'"], lines_run(client)
     assert "new tests: 1" in pick["question"]
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -807,7 +804,7 @@ def test_at_full_auto_the_judges_word_on_a_named_line_is_its_card(
     from app.agent import AgentRunner
 
     async def ask(self, ctx, run, line, root):
-        return "the judge asks about it", None, None
+        return "the judge asks about it", None
 
     monkeypatch.setattr(AgentRunner, "_tests_judged", ask)
     client, _model = make_client(scripts(GOOD, BAD))
@@ -903,7 +900,7 @@ def test_a_new_passing_test_of_the_candidates_own_never_stands_for_the_suite_it_
     passing = "def test_new():\n    assert True\n"
     more = [write("test_new.py", passing, id="t")]
     client, _model = make_client(scripts(BAD, BAD, more=more))
-    cid, run_id = started(client, project_dir, "full_auto")
+    cid, run_id = started(client, project_dir, "full_auto", repo=True)
     wait_run(client, cid, run_id, timeout=120)
     found = evidence(client, cid)
     assert {name: one["tests"] for name, one in found.items()} == {
@@ -926,18 +923,23 @@ def test_the_starts_copy_is_made_outside_the_recipes_and_leaves_nothing_in_it(
         f"    open({str(log)!r}, 'a', encoding='utf-8').write(os.getcwd() + '\\n')\n"
         "    assert last_two([]) == [0]\n"
     )
-    client, _model = make_client(scripts(GOOD, GOOD + "# same\n"))
-    cid, run_id = started(client, project_dir, "auto_edit", bad=known)
+    steps, gate = held_open(scripts(GOOD, GOOD + "# same\n"))
+    client, _model = make_client(steps)
+    cid, run_id = started(client, project_dir, "auto_edit", bad=known, repo=True)
     pick, _met = through_cards(client, cid)
+    gate.wait_partial()  # (the lead heard the pick; the turn is held until the test has looked)
     runner = client.app.state.runner
-    recipe = runner._copies[runner._recipe_copy[run_id]].root
+    try:  # (looked at while the turn is held; released whatever the looks find)
+        recipe = runner._copies[runner._recipe_copy[run_id]].root.resolve()
+        koloni_in_it = (recipe / ".koloni").exists()
+    finally:
+        gate.release()
     folders = log.read_text(encoding="utf-8").split("\n")[:-1]
     assert len(folders) == 3, folders  # (each candidate's, and the start's once)
-    assert not [one for one in folders if Path(one).resolve().is_relative_to(recipe.resolve())]
-    assert not (recipe / ".koloni").exists()
+    assert not [one for one in folders if Path(one).resolve().is_relative_to(recipe)]
+    assert not koloni_in_it
     found = evidence(client, cid)
     assert {one["counts"]["at_start"] for one in found.values()} == {1}
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -955,14 +957,13 @@ def test_where_the_start_cannot_be_rebuilt_a_failure_is_not_said_new(
 
     monkeypatch.setattr(copies, "make", no_start)
     client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "auto_edit", bad=True)
+    cid, run_id = started(client, project_dir, "auto_edit", bad=True, repo=True)
     pick, _met = through_cards(client, cid)
     assert (
         "related tests failed: 1 (not checked against the start: the start could not be rebuilt)"
         in pick["question"]
     ), pick["question"]
     assert evidence(client, cid)["Coder"]["counts"]["new"] == 0
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -974,7 +975,6 @@ def test_a_new_conftest_is_flagged_as_changing_how_the_tests_run(
     cid, run_id = started(client, project_dir, "auto_edit")
     pick, _met = through_cards(client, cid)
     assert "changed how the tests run (conftest.py)" in pick["question"], pick["question"]
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 
@@ -1004,7 +1004,6 @@ def test_a_candidate_whose_role_runs_no_command_has_its_tests_asked_or_not_run(
     assert len(met) == 2 and {whys[one["tool_call_id"]] for one in met} == {
         "a candidate whose role runs no command: its tests run on this card"
     }, met
-    answer(client, pick, "Stop")
     wait_run(client, cid, run_id, timeout=60)
 
 

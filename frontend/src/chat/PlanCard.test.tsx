@@ -74,7 +74,7 @@ test('the card says it is approved here, and that a new message plans again', ()
 })
 
 test('Reject asks why first, then sends the reason if one is written; a refusal is said', async () => {
-  const onDecide = vi.fn().mockRejectedValue(new ApiError(409, 'this turn has no plan waiting for a decision'))
+  const onDecide = vi.fn().mockRejectedValue(new ApiError(409, 'this answer has no plan waiting for a decision'))
   render(<PlanCard run={proposed()} onDecide={onDecide} />)
   expect(screen.queryByRole('textbox', { name: 'Why not (optional)' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
@@ -120,14 +120,4 @@ test('decided, the card stays on the record with what was decided', () => {
     />,
   )
   expect(screen.getByRole('note')).toHaveTextContent('Plan approved')
-})
-
-test('a candidate’s plan the user picked (Plan first with /candidates) says whose it was, picked by them', () => {
-  const picked = run('p', 'completed', {
-    plan: { text: '1. read', status: 'approved', model_id: 'm', strongest: false, picked: 'Coder 2' },
-  })
-  render(<PlanCard run={picked} onDecide={vi.fn()} />)
-  expect(screen.getByRole('note')).toHaveTextContent('Plan approved: its work starts as a new turn.')
-  expect(screen.getByRole('note')).toHaveTextContent('Approved plan · Coder 2’s, picked by you')
-  expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })

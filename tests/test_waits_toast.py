@@ -8,8 +8,6 @@ import pytest
 import app.toolbox.web
 from app.agent.ctx import Ctx
 from app.agent.tiers_mixin import WAITS_SECONDS
-from tests.fakes import Script, ScriptedExecutor
-from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
@@ -25,7 +23,7 @@ def shown(monkeypatch):
     return said
 
 
-def chat(client, project_dir, desktop=True, mode="ask"):
+def chat(client, project_dir, desktop=True, mode="auto_edit"):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     assert (
         client.patch(
@@ -189,27 +187,3 @@ def test_a_question_the_lead_gave_up_before_its_notice_is_told_once(
         headers=OWN,
     )
     wait_run(client, cid, run_id)
-
-
-def test_a_keep_card_a_turn_waits_on_is_one_notice(make_client, wait_run, project_dir, shown):
-    executor = ScriptedExecutor(
-        [Script(["ok\n"], writes={".claude/agents/a.md": "x"}), Script(["ok\n"])]
-    )
-    client, _model = make_client(
-        [cmd("python make.py"), cmd("python next.py"), text("done")], executor=executor
-    )
-    clock = held(client)
-    _pid, cid = chat(client, project_dir, mode="full_auto")
-    run_id = say(client, cid)
-    runner = client.app.state.runner
-    until(lambda: sum(runner._asks.values()) == 2)  # its card, and the next command waiting on it
-    assert [said for _title, said in tell(client, clock, shown)] == [
-        "Orchestrator asks you a question"
-    ]
-    client.post(
-        f"/api/questions/{question_of(client, cid)['id']}/answer",
-        json={"answer": "Take back"},
-        headers=OWN,
-    )
-    wait_run(client, cid, run_id)
-    assert len(shown) == 1

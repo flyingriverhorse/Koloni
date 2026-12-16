@@ -4,10 +4,10 @@ import type { BacklogTask, Story } from '../api/types'
 /** The To-do page's filters (0.1.8): every task, those to do, those at work, those done. */
 export type Filter = 'all' | 'todo' | 'running' | 'done'
 
-/** Whether a task is under a filter: to do (or stuck), at work (queued in a chat, running, "done?"), or done. */
+/** Whether a task is under a filter: to do (or stuck), at work (doing, "done?"), or done. */
 export function inFilter(task: BacklogTask, filter: Filter): boolean {
-  if (filter === 'todo') return (task.status === 'todo' && !task.place) || task.status === 'blocked'
-  if (filter === 'running') return !!task.place || task.status === 'doing' || task.status === 'review'
+  if (filter === 'todo') return task.status === 'todo' || task.status === 'blocked'
+  if (filter === 'running') return task.status === 'doing' || task.status === 'review'
   if (filter === 'done') return task.status === 'done'
   return true
 }
@@ -91,12 +91,8 @@ export function wholeOf(card: Card, listed: BacklogTask[], stories: Story[]): Ba
 /** A card's button, by its key: where the focus goes back when its panel closes. */
 export const cardId = (key: string) => `todo-card-${key}`
 
-/** A task that can be ticked to go into a chat: to do or stuck, not waiting in a chat's queue already. */
-export const tickable = (task: BacklogTask) => (task.status === 'todo' || task.status === 'blocked') && !task.place
-
 /**
- * The tree as the page shows it: its filter, its rows, the ticked tasks (ticked or not some at once), each task's
- * neighbours a move goes past (of its story and its priority), and a new story made for a task's form.
+ * The tree as the page shows it: its filter, its rows, each task's neighbours a move goes past (of its story and its priority), and a new story made for a task's form.
  */
 export function useTreeView(
   listed: BacklogTask[],
@@ -104,11 +100,8 @@ export function useTreeView(
   onNewStory: (title: string) => Promise<Story>,
 ) {
   const [filter, setFilter] = useState<Filter>('all')
-  const [selected, setSelected] = useState<Set<string>>(new Set())
   const own = { stories: stories ?? [] }
   const rows = treeOf(listed, own.stories, filter)
-  const select = (ids: string[], on: boolean) =>
-    setSelected(now => new Set(on ? [...now, ...ids] : [...now].filter(one => !ids.includes(one))))
   const shown = rows.flatMap(row => (row.kind === 'task' ? [row.task] : []))
   const beside = (task: BacklogTask, by: -1 | 1) => {
     const mine = shown.filter(one => one.story_id === task.story_id)
@@ -120,8 +113,6 @@ export function useTreeView(
     filter,
     setFilter,
     rows,
-    selected,
-    select,
     beside,
     // (Nothing at all yet - no task or story: the page says how to start.)
     empty: filter === 'all' && rows.length === 0,

@@ -5,10 +5,8 @@ import type { Board, Project } from './api/types'
 import { AgentsPage } from './agents/AgentsPage'
 import { type AgentAsks, AgentWindow } from './agents/AgentWindow'
 import { ChatTeams } from './agents/ChatTeams'
-import { AwayStatus } from './backlog/Away'
 import { BacklogPage, type TodoAsked } from './backlog/BacklogPage'
 import { OPEN_TODO } from './chat/TodoCards'
-import { doInChat } from './chat/todoActions'
 import { ConflictStrip } from './board/ConflictStrip'
 import { QuestionCard } from './agents/QuestionCard'
 import { RoleApproval } from './agents/RoleApproval'
@@ -16,7 +14,6 @@ import { SpawnApproval } from './agents/SpawnApproval'
 import { staysOn } from './agents/staysOn'
 import { keptNote, turnTeams } from './agents/teamRun'
 import { CanvasView } from './canvas/CanvasView'
-import { canContinue } from './changes/copies'
 import { DiscussionWindow } from './discussion/DiscussionWindow'
 import { ChangeActions } from './changes/ChangeActions'
 import { MergeCard } from './changes/MergeCard'
@@ -26,6 +23,7 @@ import { AskAboutThis } from './chat/AskAboutThis'
 import { ChatPanel } from './chat/ChatPanel'
 import { Inspector } from './inspector/Inspector'
 import { ConversationList } from './shell/ConversationList'
+import { GitStartSaid } from './shell/GitStartSaid'
 import { ModelBanner } from './shell/ModelBanner'
 import { KnowledgePage } from './knowledge/KnowledgePage'
 import { mayBeOld } from './knowledge/fresh'
@@ -44,14 +42,14 @@ import { ProjectWindow, usePageAsk } from './shell/ProjectWindow'
 import { Settings, settingsPlaces } from './shell/Settings'
 import { Rail, type View } from './shell/Rail'
 import { RunStatus } from './shell/RunStatus'
-import { Toasts } from './shell/Toasts'
+import { NotificationBell } from './shell/NotificationBell'
 import { TopBar } from './shell/TopBar'
 import { SourceControl } from './git/SourceControl'
 import { OPEN_CANVAS } from './git/scm'
 import { GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
-import { loadSettings, useSettings } from './state/settings'
+import { loadSettings } from './state/settings'
 import { useApp } from './state/store'
 import { getStoredTheme, toggleTheme, type Theme } from './theme/theme'
 import { ToolsPage } from './tools/ToolsPage'
@@ -181,15 +179,13 @@ export function App() {
   const board = useApp(s => s.board)
   const everywhere = useApp(s => s.everywhere)
   const budget = useApp(s => s.budget)
-  const appSettings = useSettings(s => s.settings)
-  // The plans' windows near their limit, from the top bar's readings: the toasts say each once.
+  // The plans' windows near their limit, from the top bar's readings: the bell says each once.
   const [near, setNear] = useState<Near[]>([])
   const backlog = useApp(s => s.backlog)
   const backlogError = useApp(s => s.backlogError)
   const drafter = useApp(s => s.drafter)
   const stories = useApp(s => s.stories)
   const chatList = useApp(s => s.conversations)
-  const away = useApp(s => s.away)
   // What waits for your word anywhere (tek-ev §1): the rail's badge, the panel and the page.
   const waiting = useReady()
   // The chats it has read: the open one and the others that wait (what Chats says waits in them is its rows alone).
@@ -197,16 +193,6 @@ export function App() {
   const readyPanel = useApp(s => s.readyPanel)
   const readyTab = useApp(s => s.readyTab)
   const [view, setView] = useState<View>('canvas')
-  // Whether you opened another page since KOLONİ opened: the morning never takes you off it (M1).
-  const opened = useRef(false)
-  useEffect(() => {
-    if (view !== 'canvas') opened.current = true
-  }, [view])
-  // The morning (slice 106): KOLONİ opened after a night while you were away opens Ready for you, where the night's
-  // strip is - until the night has been on screen (the strip, or the report on the canvas, says so). Asked once, of the
-  // first answer about the night after the page opens: never over a page you opened meanwhile, nor later (a first read
-  // that failed, a night that ends while you are here) - M1.
-  const morning = useRef(false)
   const [theme, setTheme] = useState<Theme>(getStoredTheme)
   const [settingsWanted, setSettingsOpen] = useState(false)
   // Where Ctrl+K went on a page - a role, a provider, a server, words to search: the page opens
@@ -235,7 +221,7 @@ export function App() {
   const gear = useRef<HTMLButtonElement>(null)
   // Where the canvas puts its turn list, in the top bar.
   const [turnsIn, setTurnsIn] = useState<HTMLSpanElement | null>(null)
-  // Where the toasts' bell stands: in the top bar, over nothing.
+  // Where the notifications' bell stands: in the top bar, over nothing.
   const [bellIn, setBellIn] = useState<HTMLSpanElement | null>(null)
   // Another page chosen closes the project's settings.
   const show = (next: View) => {
@@ -260,7 +246,7 @@ export function App() {
     useApp.setState({ readyTab: 'ready' })
   }
   // "Open chat" on Ready for you: the chat on the canvas, open - and, for a card of it (`key`), the panel at that card,
-  // now under This chat; a To-do, Memory or night row has no card in the chat: the panel closes.
+  // now under This chat; a To-do or Memory row has no card in the chat: the panel closes.
   const openChat = async (id: string, key?: string) => {
     await useApp.getState().openConversation(id)
     useApp.getState().showReady(key !== undefined, key === undefined ? undefined : waitingId(key))
@@ -269,10 +255,10 @@ export function App() {
   }
 
   // The first steps are of the open conversation's provider, the top bar of all it would run on: asked again when it is
-  // another conversation, or the same on another provider.
+  // another conversation, or the same on another provider (one read already is not asked again: the poll reads it).
   const providerOpen = conv?.conversation.provider_id
   const convOpen = conv?.conversation.id
-  useEffect(() => void useApp.getState().loadHealth(), [convOpen, providerOpen])
+  useEffect(() => void useApp.getState().loadHealth(false), [convOpen, providerOpen])
   useEffect(() => {
     const { loadProjects, loadHealth } = useApp.getState()
     void loadProjects()
@@ -336,40 +322,24 @@ export function App() {
     if (projectId && givenFacts && givenShown) void useApp.getState().loadMemory()
   }, [projectId, givenFacts, givenShown, agentWindowId, selectedNodeId])
 
-  // What waits for you in every conversation of every folder (the rail's badge, the toasts): read again.
+  // What waits for you in every conversation of every folder (the rail's badge, the bell): read again.
   useEffect(() => {
     // (Not while the tab is out of sight: the first read after it comes back says what changed.)
     const timer = setInterval(() => document.hidden || void useApp.getState().loadBoard(), BOARD_POLL_MS)
     return () => clearInterval(timer)
   }, [])
 
-  // This month's spend against the budget, all of KOLONİ's (the strip, the toast, Usage): read as often as what waits.
+  // This month's spend against the budget, all of KOLONİ's (the strip, the bell, Usage): read as often as what waits.
   useEffect(() => {
-    const read = () => {
+    const read = () =>
       void useApp
         .getState()
         .loadBudget()
         .catch(() => {})
-      // ...and the project's night while you're away (slice 106): the top bar says it on every page.
-      if (!projectId) return
-      const first = !morning.current
-      morning.current = true
-      void useApp
-        .getState()
-        .loadAway()
-        .then(() => {
-          const night = useApp.getState().away
-          if (first && night?.status === 'ended' && !night.seen_at && !opened.current) {
-            setView('ready')
-            useApp.setState({ readyTab: 'ready' })
-          }
-        })
-        .catch(() => {})
-    }
     read()
     const timer = setInterval(() => document.hidden || read(), BOARD_POLL_MS)
     return () => clearInterval(timer)
-  }, [projectId])
+  }, [])
 
   // K-bilgi: the project's knowledge is read when Memory opens (either part: the sources' tab says how many may be old),
   // and on Agents (a role's Knowledge tab).
@@ -531,12 +501,6 @@ export function App() {
             unfinished={agent.status === 'failed'}
             also={agent.depth === 0 ? keptNote(turnTeams(conv, merge.run_id), conv.fileChanges, merge.run_id) : ''}
             onDecide={(...said) => useApp.getState().decideMerge(merge.id, ...said)}
-            onCommit={(message, hooks) => useApp.getState().commitMerge(merge.id, message, hooks)}
-            onContinue={
-              project && canContinue(conv, merge)
-                ? { steps: project.continue_steps, run: () => useApp.getState().continueMerge(merge.id) }
-                : undefined
-            }
           />
         ),
         renderQuestion: question => (
@@ -617,8 +581,6 @@ export function App() {
       />
       {/* (Usage at All projects: the budget is KOLONİ's, not shown under This project) */}
       <BudgetPill budget={budget} onOpen={() => go('usage', 'all')} />
-      {/* (The night at work: its report, on Work's Ready for you.) */}
-      <AwayStatus away={away} onOpen={openReady} />
       <HoldStatus
         every={BOARD_POLL_MS}
         onOpen={async id => {
@@ -820,25 +782,11 @@ export function App() {
     <ReadyPage
       items={waiting}
       openChat={openChat}
-      // (The night's whole report: its node on the canvas, as its chat's "On the canvas" opens it.)
-      onReport={
-        away?.started_at
-          ? () =>
-              void useApp
-                .getState()
-                .openTurn(away.conversation_id, away.run_id)
-                .then(() => {
-                  useApp.getState().select('away:' + away.id)
-                  show('canvas')
-                })
-          : undefined
-      }
       // (The open folder's decision log: none for a plain chat's.)
       decisions={
         projectId
           ? {
               onLoad: decisionsOf,
-              leftAt: away?.started_at ?? null,
               asked: decisionsAsked,
               onOpened: decisionsOpened,
               onOpenChat: id => void openChat(id),
@@ -851,10 +799,6 @@ export function App() {
         project && backlog ? backlog.filter(task => task.status !== 'proposed' && task.status !== 'done').length : null
       }
     />
-  )
-  // The tasks whose push the night parked for you and you have not decided: their cells on To-do say so.
-  const pushes = new Set(
-    waiting.flatMap(item => (item.what === 'parked' && item.row.kind === 'push' ? [item.row.task_id] : [])),
   )
   /** To-do, Work's second tab (0.1.10). */
   const todoHalf = () =>
@@ -869,32 +813,26 @@ export function App() {
       <BacklogPage
         key={project.id}
         asked={todoAsked}
-        pushes={pushes}
         // (The settings over it, or Ready for you's tab shown: a narrow window's story leaves the rail, the top bar and
         // the tabs within reach.)
         covered={settingsOpen || readyTab !== 'todo'}
         backlog={backlog}
         error={backlogError}
         drafter={drafter}
-        away={away}
         providers={providers}
         onAdd={useApp.getState().addTask}
         onDraft={useApp.getState().draftTasks}
         onAddTree={useApp.getState().addTree}
-        onPlan={async (message, typed) => {
-          // (KOLONİ's words, sent unshown: its chat at Ask before changes, as one KOLONİ opens itself - and into it)
-          const id = await useApp.getState().newConversation(project.id, { permission_mode: 'ask' })
+        onPlan={async (message, typed, pasted) => {
+          // (KOLONİ's words, sent unshown: its chat at Auto-edit files, the lowest level, as one KOLONİ opens itself - and into it)
+          const id = await useApp.getState().newConversation(project.id, { permission_mode: 'auto_edit' })
           // (what the user typed of it is theirs: KOLONİ's words around it are not - `Message.typed`)
-          await useApp.getState().send(message, { typed }, id)
+          await useApp.getState().send(message, { typed, pasted }, id)
           setView('canvas')
         }}
         onChange={useApp.getState().changeTask}
         onDelete={useApp.getState().deleteTask}
         onDecide={useApp.getState().decideTask}
-        onDoInChat={async (ids, cid) => {
-          await doInChat(ids, cid)
-          setView('canvas')
-        }}
         onOpen={id => {
           void useApp.getState().openConversation(id)
           setView('canvas')
@@ -931,7 +869,6 @@ export function App() {
           <TodayView
             key={project.id}
             currentId={conv?.conversation.id ?? null}
-            noteAt={appSettings?.day_note_at ?? null}
             onLoad={useApp.getState().day}
             onWords={useApp.getState().dayWords}
             onOpenTurn={async (id, runId) => {
@@ -1112,10 +1049,7 @@ export function App() {
             if (kind === 'agent') useApp.getState().openAgentWindow(refId)
             if (kind === 'discussion') useApp.getState().openDiscussion(refId)
             if (kind === 'memory') setView('memory')
-            // (The Scout's node, opened, or its To-do →.)
-            if (kind === 'po' || kind === 'backlog') openTodo()
           }}
-          onOpenList={() => useApp.getState().showReady(true)}
           onStopTeam={useApp.getState().stopTeam}
           onFinishTeam={useApp.getState().finishTeam}
           teams={teams}
@@ -1181,9 +1115,9 @@ export function App() {
   /** The page shown: the one of its view, else the canvas. */
   const page = () => (pageOf[view] ?? canvasPage)()
 
-  /** The toasts, with their bell in the top bar. */
-  const toasts = () => (
-    <Toasts
+  /** The notifications, on their bell in the top bar. */
+  const bell = () => (
+    <NotificationBell
       board={everywhere}
       bellIn={bellIn}
       budget={budget}
@@ -1274,6 +1208,7 @@ export function App() {
         {/* The page was built from other code than its server runs: what it reads may not be there. A server
             from before slice 65 does not say, and is other code too. */}
         {banner()}
+        <GitStartSaid />
         {openChats()}
         {conflicts()}
         {settingsPage()}
@@ -1285,7 +1220,7 @@ export function App() {
           {project && <SourceControl projectId={project.id} />}
         </div>
       </div>
-      {toasts()}
+      {bell()}
       {readyPanelOver()}
       {projectWindow()}
       <AskAboutThis />

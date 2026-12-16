@@ -9,7 +9,6 @@ def test_defaults(tmp_path):
     assert s.db_path == tmp_path / "data" / "koloni.db"
     assert s.model_base_url == "http://127.0.0.1:8080/v1"
     assert s.model_id is None and s.model_api_key is None
-    assert s.max_steps == 25
     assert s.host == "127.0.0.1"  # this machine only; 0.0.0.0 is the Docker image's alone
     assert "http://127.0.0.1:8790" in s.allowed_origins
     # Vite's dev page (5173) only in development: an agent's own Vite page can be on it too
@@ -38,17 +37,6 @@ def test_port_override_is_an_allowed_origin(tmp_path):
     assert "http://127.0.0.1:8791" in s.allowed_origins
     assert "http://localhost:8791" in s.allowed_origins
     assert load_settings({"KOLONI_RUNTIME_ROOT": str(tmp_path)}).port == 8790
-
-
-def test_the_clock_by_its_name_and_by_its_old_one(tmp_path):
-    def clock(**env):
-        return load_settings({"KOLONI_RUNTIME_ROOT": str(tmp_path), **env}).clock
-
-    assert clock() is True
-    assert clock(KOLONI_CLOCK="0") is False
-    # (Its name while it ran triggers, read for one release: a user's .env keeps working.)
-    assert clock(KOLONI_TRIGGER_CLOCK="0") is False
-    assert clock(KOLONI_CLOCK="1", KOLONI_TRIGGER_CLOCK="0") is True
 
 
 def test_only_this_machine_unless_in_the_image():

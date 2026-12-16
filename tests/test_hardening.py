@@ -13,10 +13,11 @@ from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claude_native import WRITE, claude_app  # noqa: F401 (a fixture)
 from tests.test_claude_native import start as claude_start
+from tests.test_git_view import own_git  # noqa: F401  (a fixture)
 from tests.test_hardening_scenarios import link
 from tests.test_parallel import until
 from tests.test_spawn import begin, call, step
-from tests.test_take_in_scenarios import LINES, LONG, edit, lines, start
+from tests.test_take_in_scenarios import LINES, LONG, edit, lines, needs_git, start
 
 # --- a file with another name: not written through, also when work is taken in ---------------
 
@@ -51,17 +52,28 @@ def test_a_copys_file_is_not_put_into_the_project_through_a_link(tmp_path):
     (copy.root / "blob.bin").unlink()
     link(outside, copy.root / "blob.bin")
     with pytest.raises(OSError, match="hard link"):
-        copy.join("blob.bin", b"joined", b"\x00base")
+        copy.give_up("blob.bin")  # (`join` went with the line merge, K3b-2)
     assert outside.read_bytes() == b"\x00base"
 
 
+@needs_git
 def test_a_sub_agents_work_is_not_taken_in_through_a_link_made_meanwhile(
-    make_client, project_dir, tmp_path
+    make_client, wait_run, own_git, tmp_path
 ):
+    from tests.test_take_in_tool import model_of, result_of, take
+
+    project_dir = own_git  # (a git project: the Coder's work waits on its branch, 0.2.0)
     held = Gate()
-    client, _pid, cid, _run_id = start(
-        make_client, project_dir, [step(edit("two", "TWO-agent")), held.step(text("A done"))]
+    waited = step(call("spawn_agent", {"role": "Coder", "task": "do it", "background": False}, "s"))
+    client, _pid, cid, run_id = start(
+        make_client,
+        project_dir,
+        [step(edit("two", "TWO-agent")), held.step(text("A done"))],
+        lead=[waited, take(), text("done")],
+        repo=True,
     )
+    # (its branch's worktree is made before its first step: its edit, waited for, then the gate)
+    until(client, cid, lambda s: "edit_file" in [t["name"] for t in s["tool_calls"]], LONG)
     held.wait_partial()
     # the project's file becomes another name of a file outside that holds the same text
     outside = tmp_path / "outside-lines.txt"
@@ -69,23 +81,15 @@ def test_a_sub_agents_work_is_not_taken_in_through_a_link_made_meanwhile(
     (project_dir / "lines.txt").unlink()
     link(outside, project_dir / "lines.txt")
     held.release()
-    # Full auto takes the work in by itself: this file is not written, and the card says why
-    # and stays for the user, as for any file that could not be written.
-    snap = until(
-        client,
-        cid,
-        lambda s: any(
-            "hard link" in (one.get("note") or "")
-            for merge in s["merges"]
-            for one in merge["files"]
-        ),
-        timeout=LONG,
-    )
-    assert [one["state"] for one in snap["merges"][0]["files"]] != ["applied"]
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    # The Orchestrator takes the branch in: git's merge writes the project's file anew - the
+    # outside file it was another name of is never written through it, the link is gone (as the
+    # owner accepts it, 15 Dec 2026).
+    assert result_of(model_of(client), "t").startswith("MERGED ")
+    assert [m["status"] for m in snap["merges"]] == ["applied"]
     assert outside.read_bytes() == LINES.encode()
-    assert lines(project_dir) == LINES.split("\n")[:-1]
-    assert "applied" not in [f["status"] for f in snap["file_changes"]]
-    assert os.stat(project_dir / "lines.txt").st_nlink == 2
+    assert lines(project_dir) == LINES.replace("two", "TWO-agent").split("\n")[:-1]
+    assert os.stat(project_dir / "lines.txt").st_nlink == 1
 
 
 # --- reading line by line ---------------------------------------------------------------------
@@ -247,7 +251,7 @@ def test_the_answer_to_an_error_nobody_caught_may_not_be_framed_either(settings)
 # --- a CLI's own write tool is given no leave for such a file either --------------------------
 
 
-@pytest.mark.parametrize("mode", ["ask", "full_auto"])
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 def test_claude_code_gets_no_leave_to_write_a_file_with_another_name(
     claude_app,
     wait_run,

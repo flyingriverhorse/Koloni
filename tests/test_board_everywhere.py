@@ -1,5 +1,5 @@
 """Slice 86a's fix round: one board of every chat - of every folder and of none - so that what
-waits for the user (the rail's badge, the toasts, the list) is said wherever it waits."""
+waits for the user (the rail's badge, the bell, the list) is said wherever it waits."""
 
 from app.db.models import Agent, BacklogTask, Run
 

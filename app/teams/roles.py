@@ -19,7 +19,8 @@ WRITE = ("write_file", "edit_file")
 CHANGES = (*WRITE, "run_command")
 # What reaches outside this machine: a search and a request, which can be asked about, and
 # a notification, which goes only where the user said (`app.toolbox.web`).
-WEB = ("web_search", "http_request")
+# A page read is a GET too, through a CLI where one can read (`web.read_page`).
+WEB = ("web_search", "http_request", "read_page")
 # A headless browser of the agent's own: this machine's previews, and sites the user allows; it
 # runs unasked on a preview (a site is asked for), so a role is given it or not (the Tools tab).
 BROWSER = (
@@ -40,8 +41,8 @@ DIAGRAM = ("diagram_image",)
 # a role's `show` only says what the role is for; make it a real grant when a role must be
 # kept from showing files.
 # add_skill only proposes: a skill is added on the user's card; so does ask_folder
-# a folder outside the project. So do add_task and change_task: a task, or a
-# change to one, waits on the user's card.
+# a folder outside the project. add_task and change_task do not since 0.2.0: a task is added or
+# changed at once, on the record, for the user to remove or reopen.
 # shortcut: the Lead holds every tool, so the backlog's four schemas (some 500 tokens) ride on
 # each of its steps - it must have them to hand them on (`effective_tools`). Tell "may hand
 # on" apart from "offered to itself" if small local models suffer for it.
@@ -73,7 +74,8 @@ ALL_TOOLS = (
 # KOLONİ's own tools the user may switch off on the Tools page - then no agent is
 # offered one, whatever its role lists (`app.agent`, `_offered`).
 # A CLI working natively loses its own of the same kind (`withheld` "search" / "fetch"): Claude
-# Code's WebSearch / WebFetch, Codex's search; Copilot is given neither in any case.
+# Code's WebSearch / WebFetch, Codex's search. Copilot is given neither of its own: it has KOLONİ's
+# over its bridge (`native_mixin`), and one switched off is not offered there.
 # shortcut: agy's own web tools are not known by name - they are asked about as any tool of its
 # KOLONİ does not know; and a CLI session is offered KOLONİ's once as it starts (one switched
 # off later is refused when called). Name agy's when measured.
@@ -86,15 +88,17 @@ def tools_off(session: Session) -> frozenset[str]:
     """The tools switched off on the Tools page.
     Only tools that can still be switched count: one that left `SWITCHABLE` is never kept off by a
     row left behind."""
-    return frozenset(
+    off = frozenset(
         name.removeprefix(OFF)
         for name in session.scalars(
             select(Flag.name).where(Flag.name.startswith(OFF, autoescape=True))
         )
     ) & frozenset(SWITCHABLE)
+    # A page read is a web request: off with http_request, no switch of its own.
+    return off | {"read_page"} if "http_request" in off else off
 
 
-# The project's backlog: read it, and propose to it - nothing changes before the user's word.
+# The project's backlog: read it, add to it and change it - at once, on the record (0.2.0).
 BACKLOG = ("read_backlog", "add_task", "change_task", "assess_task")
 # The shared notebook: a note changes nothing, so every role may write and read them.
 NOTEBOOK = ("post_note", "read_notes")
@@ -143,7 +147,7 @@ class RoleSpec:
 # The roles that are always there: no team holds them back, and they are never off.
 ALWAYS = frozenset({LEAD, "Planner"})
 # Some roles must always be there: the built-in roles that do
-# KOLONİ's checks and recipes' work are never off, and keep the tools their job needs - a team's
+# KOLONİ's ready recipes' work are never off, and keep the tools their job needs - a team's
 # door still holds them back, as any role's (not `ALWAYS`). Migration 0161 for installs.
 CORE: dict[str, tuple[str, ...]] = {
     "Coder": (*READ, *WRITE, "run_command"),
@@ -199,10 +203,10 @@ def landing_kind(session: Session, kind: str = LANDING_KIND) -> str:
 
 
 # A team's lead: a role its team names (`is_team_lead`), in no list of roles and
-# opening no agent until teams run beside each other. Its kind is drawn as "lead".
+# opened only to run its team's recipe, or its team beside another. Its kind is drawn as "lead".
 LEAD_KIND = "lead"
 LEADS = select(Team.lead_role_id).where(Team.lead_role_id.is_not(None))
-LEAD_DESCRIPTION = "Runs its team's stages when the team works beside another team."
+LEAD_DESCRIPTION = "Runs its team's recipe, and its stages when the team works beside another team."
 # A lead may open several agents of one role for a big job - and is not pushed to
 # do so. Role instructions are the user's, in the record: migration 0105 adds it where they
 # are still KOLONİ's words; a recipe's step says it too (`AgentRunner._where`).
@@ -453,10 +457,10 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "them in order.",
         "Read enough of the project to know what is there. Break the goal into tasks small "
         "enough for one conversation each; say for every task, in plain words, what makes "
-        "it done (it can be checked), and a priority. What you add or change waits for the "
-        "user's approval; an assessment you write with assess_task is your opinion. Whether "
-        "a task is done is the user's decision, never yours. You may have a Researcher find "
-        "things out with spawn_agent.",
+        "it done (it can be checked), and a priority. What you add or change is on the list at "
+        "once, and the user can remove the task or reopen it on To-do; an assessment you write "
+        "with assess_task is your opinion. Mark a task done only with its evidence. You may have "
+        "a Researcher find things out with spawn_agent.",
         (*READ, "spawn_agent", "ask_user", "message_agent", *BACKLOG, *NOTEBOOK, *MEMORY),
         "plan",
     ),
@@ -467,11 +471,11 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "duplicates, stale and blocked tasks, and checks finished tasks against what makes them "
         "done.",
         "Split a vague task into smaller ones and ask the user what a task leaves open. Flag "
-        "tasks written twice, tasks waiting a long time and tasks blocked by unfinished "
-        "work. When a task's conversation has ended, compare what was done with what makes it "
-        "done and write your view in two or three sentences with "
-        "assess_task. What you add or change waits for the user's approval; your "
-        "assessment is an opinion, and whether a task is done is the user's decision.",
+        "tasks written twice, tasks waiting a long time and tasks blocked by unfinished work. "
+        "When a task's conversation has ended, compare what was done with what makes it done and "
+        "write your view in two or three sentences with assess_task. What you add or change is on "
+        "the list at once, and the user can remove the task or reopen it on To-do; your "
+        "assessment is an opinion - mark a task done only with its evidence.",
         (*READ, "ask_user", "message_agent", *BACKLOG, *NOTEBOOK, *MEMORY),
         "plan",
     ),
@@ -644,13 +648,13 @@ def shown_name(name: str) -> str:
 
 # What people and agents read for the chat's top agent, and for a team's lead.
 ORCHESTRATOR = "Orchestrator"
-COORDINATOR = "coordinator"
+COORDINATOR = "lead"
 
 
 def title_of(role_name: str, team: str | None = None) -> str:
     """A role's name in sentences and on screen.
     The Lead role is the Orchestrator, a team's lead (`team`: its team's name) is the "<Team>
-    coordinator", any other role is its name as `shown_name` gives it. The role's name on record,
+    lead" (F640: "coordinator" until 0.2.0), any other its name as `shown_name` gives it. Its name,
     in the API and in `spawn_agent` stays "Lead" / "<Team> lead".
     shortcut: a role of the user's own named "Orchestrator" clashes with the Lead's title in
     text only; refuse that name in `check_name` if a user is seen to make one."""
@@ -948,10 +952,14 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
     if (
         door.teams
         and not (door.lead and role.builtin)
-        and not any(team in role.teams for team in door.teams)
+        # (a team's lead is no member of it, but its - G27, live: "the Backend / API lead role is
+        # in none of this chat's teams (Web app, Backend / API)")
+        and not any(
+            team in role.teams or (team.lead_role_id or "") == role.id for team in door.teams
+        )
     ):
         return (
-            f"the {role.name} role is in none of this chat's teams "
+            f"the {role.name} role is neither in nor the lead of any of this chat's teams "
             f"({', '.join(team.name for team in door.teams)}): open one of their roles. The "
             "user changes the teams in Teams for this chat"
         )

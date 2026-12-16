@@ -5,7 +5,6 @@ project - `NativeMixin`."""
 import asyncio
 import contextlib
 import json
-import time
 import uuid
 from dataclasses import replace
 from functools import partial
@@ -16,7 +15,6 @@ from sqlalchemy import func, select
 
 from app.agent import asks_open
 from app.agent.cards import (
-    _asked_about,
     _changes_nothing,
     _hands_back,
     _links_in_copy,
@@ -25,8 +23,9 @@ from app.agent.cards import (
     needs_full_auto,
     sandbox_denied,
 )
-from app.agent.ctx import TERMINAL, Ctx, _Hold, _NobodyToAsk, _Transcript, _Watch, inside_key
-from app.agent.merge import _git_parts, _put_back
+from app.agent.chain import busy_runs
+from app.agent.ctx import Ctx, _Hold, _NobodyToAsk, _Transcript, _Watch, inside_key
+from app.agent.merge import _git_parts
 from app.agent.not_done_mixin import UNDER_A_CLIS_OWN
 from app.agent.summary import compact_at
 from app.agent.words import (
@@ -58,7 +57,7 @@ from app.llm.model_native import (
     inside_name,
 )
 from app.llm.model_session import SessionResult
-from app.teams.roles import LEARN, LOOKUP, can_change_things, closed, list_roles, shown_name
+from app.teams.roles import LEARN, LOOKUP, WEB, can_change_things, closed, list_roles, shown_name
 from app.teams.team import NATIVE_NEEDS_TOOLS, closed_to_agents, not_listed, reads_only
 from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
 from app.workspace import Outside, Workspace, WorkspaceError, copies, koloni, opened
@@ -140,7 +139,7 @@ REPORT_SCHEMA = {
 }
 
 # How a native Orchestrator ends where its loop guard stopped it after its work landed.
-LANDED_NATIVE = "stopped going round in circles after this turn's work was in the project"
+LANDED_NATIVE = "stopped going round in circles after this answer's work was in the project"
 
 
 class NativeMixin:
@@ -255,16 +254,12 @@ class NativeMixin:
         Copilot's is also given `asks`: whether it is asked about before it opens, judged as its
         task comes (`_inside_asks`, `OwnAgents.gate`).
         An empty dict where spawn_agent is not among the tools offered, where a spawn_agent of this
-        agent's would be asked about every time, or could not go a level deeper, nor in a job done
-        while the user is away (whose cost nothing here would hold).
+        agent's would be asked about every time, or could not go a level deeper.
         shortcut: of two roles offered by one name (`inside_name`) only the first is; the other is
         opened as an agent of KOLONİ's only.
         shortcut: its sub-agents count toward no limit of the turn's (`spawn_max_agents`, a role's
         steps and tokens): they are this agent's turn; count them if that is seen to matter."""
-        if (
-            "spawn_agent" not in {tool["function"]["name"] for tool in offered}
-            or ctx.run_id in self._away_jobs
-        ):
+        if "spawn_agent" not in {tool["function"]["name"] for tool in offered}:
             return {}
         given: dict[str, dict] = {}
         with self._factory() as session:
@@ -312,20 +307,17 @@ class NativeMixin:
                     "prompt": role.instructions or role.description or role.name,
                     "tools": tools,
                     **({"model": model} if model else {}),
-                    **({"asks": partial(self._inside_asks, ctx, capped)} if copilot else {}),
+                    **({"asks": self._inside_asks} if copilot else {}),
                 }
                 watch.roles[name] = (shown_name(role.name), held)
         return given
 
-    def _inside_asks(self: "AgentRunner", ctx: Ctx, tools: list[str]) -> bool:
-        """Whether a role with these tools, run inside Copilot (`_inside_roles`), is asked about
-        before it opens - as spawn_agent's is (`_asked_about`), at the app's `spawn_approval`
-        setting and the chat's permission level as its task comes, not as the turn began: a card at
-        Ask for one that changes things."""
+    def _inside_asks(self: "AgentRunner") -> bool:
+        """Whether a role run inside Copilot (`_inside_roles`) is asked about before it opens - as
+        spawn_agent's is, where the app's `spawn_approval` is "always", read as its task comes,
+        not as the turn began."""
         with self._factory() as session:
-            conversation = session.get_one(Conversation, ctx.cid)
-            approval = app_settings(session).spawn_approval
-            return _asked_about(approval, conversation.permission_mode, tools)
+            return app_settings(session).spawn_approval == "always"
 
     async def _native_work(
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, hold: "_Hold"
@@ -339,11 +331,10 @@ class NativeMixin:
         runs only at Full auto (`needs_full_auto`); one that only reads runs at every permission
         level and for every role. KOLONİ writes down what the CLI does (a look at its folder after
         each command and at the end), and runs the collaboration tools the CLI asks KOLONİ for
-        (`_native_work_call`). What it wrote of the project's standing files unnamed is put back at
-        the end. Every CLI's client is given the app's Longest command plus `OVER_LONGEST` seconds
-        as the most a command of its own may be at work (`command_most`; none where no Longest
-        command is set), but only Codex holds its commands to it: one past it ends its turn,
-        failed."""
+        (`_native_work_call`). Every CLI's client is given the app's Longest command plus
+        `OVER_LONGEST` seconds as the most a command of its own may be at work (`command_most`;
+        none where no Longest command is set), but only Codex holds its commands to it: one past
+        it ends its turn, failed."""
         self._schema_reports.pop(ctx.agent_id, None)  # (one handed back before is not this run's)
         who = ctx.provider or "this CLI"
         # A CLI that asks KOLONİ for leave before a tool of its own acts can be held to
@@ -372,9 +363,12 @@ class NativeMixin:
             )
         )
         # Read-only it reads and writes with KOLONİ's file tools too, over the bridge:
-        # held to KOLONİ's rules where they run (`_ws`: its line's copy, a recipe's).
-        bridged = COLLABORATION_TOOLS + tuple(
-            READ_TOOLS | WRITE_TOOLS if ro and collaborates else ()
+        # held to KOLONİ's rules where they run (`_ws`: its line's copy, a recipe's). One with no
+        # web tool of its own (Copilot) is given KOLONİ's, run as in a session (`_run_from_cli`).
+        bridged = (
+            COLLABORATION_TOOLS
+            + tuple(READ_TOOLS | WRITE_TOOLS if ro and collaborates else ())
+            + (WEB if collaborates and not getattr(ctx.model, "own_web", True) else ())
         )
         offered = self._offered(ctx, [tool for tool in told.tools if tool in bridged], always=True)
         # (One that asks does so over its own protocol: `call_tool("approve", ...)` below.)
@@ -528,10 +522,6 @@ class NativeMixin:
             left = usage.session
             self._window_said(ctx, model, usage.context_window)
             mark = self._kept_mark(ctx, transcript, model, usage) if keeps else {}
-            # (Its last command may have been after its last request: looked at once more, and
-            # its turn is over once the user has said whether to keep what was taken back.)
-            await self._standing_look(ctx, transcript, watch)
-            await self._keeps_answered(ctx, own=True)
             ended = True
             if mark:  # (only a turn that ended so: one stopped before leaves none)
                 stored = {**cast(dict, usage.session), **mark}
@@ -541,7 +531,6 @@ class NativeMixin:
             raise
         finally:
             self._slow_off(ctx)
-            await self._native_work_puts_back(ctx, transcript, watch)
             with contextlib.suppress(Exception):
                 self._reached(ctx, ended or transcript.opened > before)
             if not ended:
@@ -645,7 +634,7 @@ class NativeMixin:
         busy = select(Run.topic_id).where(
             Run.conversation_id == run.conversation_id,
             Run.id != run.id,
-            Run.status.not_in(TERMINAL),
+            busy_runs(),
             Run.topic_id.is_not(None),
         )
         with self._factory() as session:
@@ -767,9 +756,9 @@ class NativeMixin:
         view = await asyncio.to_thread(ProjectView, root)
         watch = _Watch(view, copy)
         watch.ctx, watch.transcript, watch.hold = ctx, transcript, hold
-        watch.since = time.monotonic()
-        watch.standing = await asyncio.to_thread(standing_files, ctx.folder)
-        self._git_at_start.setdefault(ctx.run_id, _git_parts(watch.standing, Path(ctx.folder)))
+        if ctx.run_id not in self._git_at_start:
+            standing = await asyncio.to_thread(standing_files, ctx.folder)
+            self._git_at_start.setdefault(ctx.run_id, _git_parts(standing, Path(ctx.folder)))
         if copy is not None:
             # What changes in the project while it works is on record, as by a maker not known
             # (else a hand change beside a CLI that keeps to its copy would be on none). Looked
@@ -888,52 +877,6 @@ class NativeMixin:
             # (on its last message: at its turn's end a new one would be an empty bubble)
             self._note(ctx, transcript, "steer", {}, "failed", said, transcript.said())
 
-    async def _native_work_puts_back(
-        self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", watch: "_Watch"
-    ) -> None:
-        """The end of `_native_work`, first: what the CLI wrote unnamed is taken back, whether it
-        ended, was stopped or failed. A standing file of the project (one that tells later turns
-        what they may do or runs by itself) found written though no yes of the user's named it is
-        put back, with no card now, and a keep-or-take-back card of this agent still open is
-        cancelled. It is done off the event loop and to its end whatever comes: a second Stop does
-        not cut it short."""
-        # Stopped, or failed: what it wrote unnamed is taken back all the same - with no card
-        # now, as is one still open. (Off the event loop, and to its end whatever comes: a
-        # second Stop must not cut the rest of this short.)
-        with contextlib.suppress(Exception, asyncio.CancelledError):
-            for card, _theirs, whose, _run in list(self._keeps.get(ctx.folder, {}).values()):
-                if whose == ctx.agent_id:
-                    card.cancel()
-            putting = asyncio.ensure_future(
-                asyncio.to_thread(
-                    _put_back,
-                    Path(ctx.folder),
-                    watch.standing,
-                    watch.named,
-                    frozenset(),
-                    watch.since,
-                    self._taken_folder(ctx),
-                )
-            )
-
-            def said(done: asyncio.Future) -> None:
-                # (Once it is done - also where a second Stop cut the wait for it short.)
-                with contextlib.suppress(Exception):
-                    if taken := done.result()[0]:
-                        self._taken_back(ctx, taken, transcript.take(), ask=False)
-                        if self._closing:  # (after `shutdown`: no task it would not end)
-                            return
-                        # (Kept, as `shutdown` ends it: the loop holds a task weakly.)
-                        self._telling.add(
-                            standing := asyncio.ensure_future(
-                                self._stand_in_watches(ctx.folder, watch.standing, taken)
-                            )
-                        )
-                        standing.add_done_callback(self._telling.discard)
-
-            putting.add_done_callback(said)
-            await asyncio.shield(putting)
-
     async def _native_work_last_look(
         self: "AgentRunner",
         ctx: Ctx,
@@ -948,7 +891,8 @@ class NativeMixin:
         its ending."""
         try:
             # Whatever it changed and did not report - or changed just before it
-            # was stopped - is on record too.
+            # was stopped - is on record too. (Git ignores a scratch it made: `_look`.)
+            koloni.scratch(ctx.folder, made=True)
             self._record_found(
                 ctx,
                 transcript,

@@ -5,9 +5,6 @@ import type {
   Agent,
   Attachment,
   Availability,
-  Away,
-  AwayAsk,
-  AwayGo,
   BacklogDrafter,
   BacklogTask,
   BacklogTaskChange,
@@ -72,7 +69,6 @@ import type {
   Run,
   Snapshot,
   Topic,
-  NotesOffer,
   Category,
   Usage,
   Budget,
@@ -108,6 +104,7 @@ import { keyOf } from '../views/views'
 import { waitCount } from '../board/waiting'
 import { activeRun, applyEvent, fromSnapshot, type ConvState } from './applyEvent'
 import { chatOfRun, forgetFirstChat, pick, postShown, sendInto } from './firstChat'
+import { lf, movedDraft, type Range, shifted } from '../chat/pastedMarks'
 import { loadSettings, settingsTold } from './settings'
 import { TURNS_PAGE, earlierPage, reachTurn, turnsOf, withEarlier } from './earlier'
 
@@ -121,6 +118,9 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   /** Why the first load failed, if it did. */
   loadError: string | null
   projects: Project[]
+  /** 0.2.0: what KOLONİ said of a folder just opened as a project - made a git repository with its first commit, or
+   *  why not (`git_start`); shown until closed. */
+  gitSaid: { project: string; said: string } | null
   /** The open chat's folder (slice 86a): null for a plain chat, or before any chat is open. */
   projectId: string | null
   /** Every chat, of every folder and of none, the latest first. */
@@ -139,7 +139,11 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
    * here, not in the message box, which goes when another page or a hidden chat takes its place.
    */
   drafts: Record<string, string>
-  setDraft(conversationId: string, text: string): void
+  /** What of each draft was pasted (`pastedMarks`). `setDraft`'s `typed`: typed or dictated - else what it puts in is pasted. */
+  pastes: Record<string, Range[]>
+  setDraft(conversationId: string, text: string, typed?: boolean): void
+  /** A draft, and what of it was pasted, into another box (the chat made for it). */
+  moveDraft(from: string, to: string): void
   health: Health | null
   /** What /health says of each provider the chat open then (`of`; null: none, a new one) would run on (`inUseBy`), and of its roles that cannot run, what the bar says. */
   inUse: { of: string | null; readings: Health[]; cannot: Cannot[] } | null
@@ -215,23 +219,9 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   seenTask(taskId: string): Promise<void>
   /** What the user typed, written as tasks by a model asked once ("Write it with the Hive keeper"); nothing is saved. Throws ApiError. */
   draftTasks(text: string): Promise<BacklogDraft>
-  /** The open project's ☾ Away (slice 106): the one that runs, else its last; null: none, or not read yet. */
-  away: Away | null
-  loadAway(): Promise<void>
-  /** Go away from a chat: its turn finishes, then the To-do tasks ticked are worked through. Throws ApiError. */
-  goAway(cid: string, body: AwayGo): Promise<void>
-  /** I'm back: Away ends, its summary in the chat; the job at work finishes. Throws ApiError. */
-  comeBack(awayId: string): Promise<void>
-  /** Stop all, or Try again for a job once Away is over. Away is read again. Throws ApiError. */
-  awayDo(awayId: string, action: 'stop' | `${'jobs' | 'waiting'}/${string}`, body?: unknown): Promise<void>
   /** You type an answer to a question: the Orchestrator does not decide it for you meanwhile (at most once in 30 s). */
   typing(questionId: string): void
-  /** Yes or no to what a waiting job asks, at its own endpoint (Allow and go on, Refuse). Throws ApiError. */
-  answerAsk(ask: AwayAsk, yes: boolean): Promise<void>
-  /** Take in a job's kept copies, one after another (Take in, Take in all). Throws ApiError. */
-  takeIn(mergeIds: string[]): Promise<void>
   /** Your word on a Project notes offer (K-bilgi 6): the lines its card showed and those ticked (none: Not now). Throws ApiError; the offers are read again either way. */
-  answerNotesOffer(offerId: string, lines: string[], add: string[]): Promise<void>
   /** Write a note on a turn's shared notebook. Throws ApiError. */
   writeNote(runId: string, content: string): Promise<void>
 
@@ -243,7 +233,8 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   openFolder(path: string): Promise<Project>
   /** The folders in one folder (null: the home folder), for the folder browser. Throws ApiError. */
   browseFolders(path: string | null): Promise<FolderBrowse>
-  loadHealth(): Promise<void>
+  /** `fresh` false (another chat opened): a provider read already is not asked again - the poll reads it. */
+  loadHealth(fresh?: boolean): Promise<void>
   loadRoles(): Promise<void>
   loadProviders(): Promise<void>
   /** Provider edits; each throws ApiError with the server's reason. */
@@ -400,7 +391,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   /** Close a project's tab - no chat goes; closing the open one opens its neighbour. */
   closeTab(tab: string): Promise<void>
   /** A new chat, opened: in `projectId` (null: no folder), or else in the open chat's folder; `picked`: what it starts
-   *  with in place of Settings' (`firstChat`; KOLONİ's own words: Ask before changes). Answers its id. */
+   *  with in place of Settings' (`firstChat`; KOLONİ's own words: Auto-edit files). Answers its id. */
   newConversation(projectId?: string | null, picked?: NewChat): Promise<string>
   /** Put a conversation away (true) or bring it back; the list is read again. Throws ApiError. */
   archiveConversation(id: string, archived: boolean): Promise<void>
@@ -421,6 +412,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
       now?: boolean
       candidates?: { kind: 'candidates' | 'evolve'; most: number | null }
       typed?: string
+      pasted?: Range[] // (what of `typed`, else `content`, was pasted: code points, `pastedMarks.sentRanges`)
     },
     /** The chat it goes to by its id (one just made for it), wherever the page is by then. */
     to?: string,
@@ -441,8 +433,6 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   setPermissionMode(mode: PermissionMode): Promise<void>
   /** Each new message starts with a plan to approve first, or not. */
   setPlanFirst(on: boolean): Promise<void>
-  /** S10: the open chat's Check after a change - "off", "on", or null for the project's. Throws ApiError. */
-  setAfterChange(value: Conversation['after_change']): Promise<void>
   /** K-39-betik: the open chat's pages run their scripts without asking (true), or ask each time. Throws ApiError. */
   setPageScripts(on: boolean): Promise<void>
   /** Approve a plan turn's plan (`text`: as the user edited it) or turn it down (`text`: why); `overBudget`: the user's word to start it over the month's budget. Throws ApiError. */
@@ -465,22 +455,16 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   /** Open or decline a sub-agent that waits for a decision. Throws ApiError. */
   decideSpawn(agentId: string, decision: 'approve' | 'reject'): Promise<void>
   /**
-   * Take an agent's changes into the project - with whose side is taken of each file that clashes, and what its card
-   * showed of each file (nothing is taken where one moved since: a 409) - or discard them. Throws ApiError.
+   * Take an agent's changes into the project - a branch's Merge or pull request (`said`), or a kept copy's Take in,
+   * with what its card showed of each file (nothing is taken where one moved since: a 409) - or discard them. Throws
+   * ApiError.
    */
   decideMerge(
     mergeId: string,
     decision: 'approve' | 'reject',
-    choices?: Record<string, 'agent' | 'project'>,
     shown?: Record<string, (string | null)[]>,
     said?: BranchSaid,
   ): Promise<void>
-  /** K-dal-takim D2: an agent puts a branch's conflicts together in its worktree; the card asks again. Throws ApiError. */
-  resolveMerge(mergeId: string): Promise<void>
-  /** K-devam-butce: Continue on a stopped agent's kept card - more steps, and it goes on in its copy. Throws ApiError. */
-  continueMerge(mergeId: string): Promise<void>
-  /** Commit the files that were taken from an agent, they alone, with this message. Throws ApiError. */
-  commitMerge(mergeId: string, message: string, hooks?: 'with' | 'without'): Promise<void>
   /** Create or decline a role an agent asked for; or let a path outside the project be opened once, for its folder, or not. Throws ApiError. */
   decideRole(
     toolCallId: string,
@@ -567,12 +551,15 @@ export function resetStoreForTests(): void {
   generation += 1
   opening = null
   readyRows.clear()
+  healthOf = undefined
   forgetFirstChat()
   useApp.setState(useApp.getInitialState(), true)
 }
 
 // The latest loadHealth: an older one, answered late, does not put its readings over a newer one's.
 let healthRuns = 0
+// The provider the reading on show was asked for (null: the default; undefined: none yet).
+let healthOf: string | null | undefined
 
 /** k-tarif-model: the chat the page is open on - a draft asks its Orchestrator's model too (its model picker); null: none. */
 const openChatId = (state: AppStore) => state.conv?.conversation.id ?? null
@@ -588,20 +575,24 @@ export const useApp = create<AppStore>()((set, get) => {
     return conversations
   }
 
-  /** The open chat's "While you're away" cards, read again: their night moved, or you said something on one. */
-  async function readCards() {
-    const id = get().conv?.conversation.id
-    if (!id) return
-    const away = await api.get<Away[]>('/conversations/' + id + '/away')
-    set(s => (s.conv && s.conv.conversation.id === id ? { conv: { ...s.conv, away } } : s))
+  /** /health of the provider `asked`, on show while the open chat is still on it (`kept`); null where it failed. */
+  async function healthRead(asked: string | null, kept: () => boolean): Promise<Health | null> {
+    try {
+      const health = await readHealth(asked)
+      if (kept()) {
+        set({ health })
+        healthOf = asked
+      }
+      return health
+    } catch {
+      if (kept()) set({ health: null })
+      return null
+    }
   }
 
-  /** K-bilgi 6: the open chat's Project notes offers, read again: a turn added to one, or one was answered. */
-  async function readNotesOffers() {
-    const id = get().conv?.conversation.id
-    if (!id) return
-    const notesOffers = await api.get<NotesOffer[]>('/conversations/' + id + '/notes-offers')
-    set(s => (s.conv && s.conv.conversation.id === id ? { conv: { ...s.conv, notesOffers } } : s))
+  /** A chat made since the list was read (a new one, the backlog's, another window's): the list read again, unwaited. */
+  function listOnce(id: string) {
+    if (!get().conversations.some(c => c.id === id)) void refreshConversations().catch(() => {})
   }
 
   /** The open chat's folder is now this one: another folder's board, memory and backlog are not shown for it. */
@@ -619,7 +610,6 @@ export const useApp = create<AppStore>()((set, get) => {
       backlogError: null,
       drafter: null,
       stories: null,
-      away: null,
       knowledge: null,
       knowledgeError: null,
     })
@@ -668,16 +658,9 @@ export const useApp = create<AppStore>()((set, get) => {
     if (type === 'backlog.changed') {
       if (get().backlog) void get().loadBacklog()
       void get().loadBoard()
-      // ...and so does a night while you're away (slice 106): its card here, the top bar.
-      void readCards().catch(() => {})
-      void get()
-        .loadAway()
-        .catch(() => {})
       // The next task may have started by itself, in a conversation of its own.
       void refreshConversations().catch(() => {})
     }
-    // K-bilgi 6: a turn of the folder added to its Project notes offer, or one was answered.
-    if (type === 'notes.offered') void readNotesOffers().catch(() => {})
     // Renamed (its first message names it): its tab keeps the new name once it is left.
     if (type === 'conversation.updated') void refreshConversations().catch(() => {})
   }
@@ -721,6 +704,7 @@ export const useApp = create<AppStore>()((set, get) => {
     ready: false,
     loadError: null,
     projects: [],
+    gitSaid: null,
     projectId: null,
     conversations: [],
     roles: [],
@@ -735,9 +719,18 @@ export const useApp = create<AppStore>()((set, get) => {
     agentWindowId: null,
     agentWindowRaw: false,
     drafts: {},
+    pastes: {},
 
-    setDraft(conversationId, text) {
-      set(s => ({ drafts: { ...s.drafts, [conversationId]: text } }))
+    setDraft(key, text, typed = false) {
+      set(s => {
+        const value = lf(text) // (the line breaks the server measures: `pastedMarks.lf`)
+        const marks = shifted(s.drafts[key] ?? '', value, s.pastes[key] ?? [], !typed)
+        return { drafts: { ...s.drafts, [key]: value }, pastes: { ...s.pastes, [key]: marks } }
+      })
+    },
+
+    moveDraft(from, to) {
+      set(s => movedDraft(s, from, to))
     },
 
     discussionWindowId: null,
@@ -801,6 +794,15 @@ export const useApp = create<AppStore>()((set, get) => {
             ]),
           ]),
       )
+      // Its newest turn alone: the server adds every older one that still waits (`_waits_in`), which is all its cards
+      // are drawn from - 40 turns were megabytes a chat. One whose agent waits to be opened keeps its 40: that card
+      // names the earlier turn its agent goes on from (`continuesFrom`).
+      const pages = new Map(
+        (get().everywhere?.conversations ?? []).map(c => [
+          c.conversation_id,
+          c.agents.some(a => a.status === 'proposed') ? TURNS_PAGE : 1,
+        ]),
+      )
       for (const id of readyRows.keys()) if (!rows.has(id)) readyRows.delete(id)
       // (Read every few seconds: a new object only when one went, so nothing is drawn again for nothing.)
       if (Object.keys(get().readyChats).some(id => !rows.has(id)))
@@ -812,7 +814,7 @@ export const useApp = create<AppStore>()((set, get) => {
             const mark = fresh.has(id) ? `read ${++readyReads}` : row
             readyRows.set(id, mark)
             try {
-              const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=${TURNS_PAGE}`))
+              const read = fromSnapshot(await api.get<Snapshot>(`/conversations/${id}?turns=${pages.get(id) ?? 1}`))
               // (Not over a later read's answer.)
               set(s => (readyRows.get(id) === mark ? { readyChats: { ...s.readyChats, [id]: read } } : s))
             } catch {
@@ -835,15 +837,6 @@ export const useApp = create<AppStore>()((set, get) => {
 
     closeAgentWindow() {
       set({ agentWindowId: null, agentWindowRaw: false })
-    },
-
-    async answerNotesOffer(offerId, lines, add) {
-      try {
-        await api.post(`/notes-offers/${offerId}/answer`, { lines, add })
-      } finally {
-        // (Changed meanwhile - 409 - the card shows what it holds now.)
-        await readNotesOffers().catch(() => {})
-      }
     },
 
     memory: null,
@@ -937,53 +930,11 @@ export const useApp = create<AppStore>()((set, get) => {
         conversation_id: openChatId(get()),
       }),
 
-    away: null,
-
-    async loadAway() {
-      const { projectId } = get()
-      if (!projectId) return
-      const away = await api.get<Away | null>('/projects/' + projectId + '/away')
-      if (get().projectId === projectId) set({ away })
-    },
-
-    async goAway(cid, body) {
-      await api.post('/conversations/' + cid + '/away', body)
-      await Promise.all([get().loadAway(), readCards(), get().loadBacklog(), refreshConversations()])
-    },
-
-    async comeBack(awayId) {
-      await api.post('/away/' + awayId + '/back')
-      await Promise.all([get().loadAway(), readCards(), get().loadBacklog(), refreshConversations()])
-    },
-
-    async awayDo(awayId, action, body) {
-      await api.post('/away/' + awayId + '/' + action, body)
-      await Promise.all([get().loadAway(), readCards(), get().loadBacklog(), refreshConversations()])
-    },
-
     typing(questionId) {
       const now = Date.now()
       if (now - (typed.get(questionId) ?? -Infinity) < 30_000) return
       typed.set(questionId, now)
       void api.post('/questions/' + questionId + '/typing').catch(() => {})
-    },
-
-    async answerAsk(ask, yes) {
-      await api.post(
-        `/${ask.kind}/${ask.id}/${yes ? 'approve' : 'reject'}`,
-        ask.kind === 'commands' || ask.kind === 'web-requests' ? { remember: false } : undefined,
-      )
-      // (Its chat is another as a rule: Ready for you reads the chats again.)
-      await Promise.all([get().loadAway(), readCards(), get().loadReadyChats(true)])
-    },
-
-    async takeIn(mergeIds) {
-      try {
-        for (const id of mergeIds) await api.post('/merges/' + id + '/approve')
-      } finally {
-        // (One refused - a file that changed since, say - and what was taken before it is still shown.)
-        await Promise.all([get().loadAway(), readCards(), get().loadReadyChats(true)])
-      }
     },
 
     async approveMemory(memoryId, text) {
@@ -1091,7 +1042,8 @@ export const useApp = create<AppStore>()((set, get) => {
 
     async openFolder(path) {
       const project = await api.post<Project>('/projects', { root_path: path })
-      set(s => (s.projects.some(p => p.id === project.id) ? s : { projects: [...s.projects, project] }))
+      const said = project.git_start ? { project: project.id, said: project.git_start } : null
+      set(s => (s.projects.some(p => p.id === project.id) ? s : { projects: [...s.projects, project], gitSaid: said }))
       return project
     },
 
@@ -1265,7 +1217,7 @@ export const useApp = create<AppStore>()((set, get) => {
     everywhere: null,
 
     async loadBoard() {
-      // What waits anywhere is read with it, in a plain chat too (the rail's badge, the toasts, the list).
+      // What waits anywhere is read with it, in a plain chat too (the rail's badge, the bell, the list).
       const all = ++everywhereAsked
       void api.get<Board>('/board').then(
         board => {
@@ -1563,21 +1515,17 @@ export const useApp = create<AppStore>()((set, get) => {
       set({ builtinTools: await api.put<BuiltinTool[]>(`/builtin-tools/${name}`, { on }) })
     },
 
-    async loadHealth() {
+    async loadHealth(fresh = true) {
       // The open conversation's provider is the one asked (null: the default); a reading of one left meanwhile is not kept.
       const asked = get().conv?.conversation.provider_id ?? null
       const mine = ++healthRuns
       const kept = () => (get().conv?.conversation.provider_id ?? null) === asked
-      let health: Health | null = null
-      try {
-        health = await readHealth(asked)
-        if (kept()) set({ health })
-      } catch {
-        if (kept()) set({ health: null })
-      }
+      // Another chat on the provider last read: that reading is its (the poll reads it again) - a model server that is
+      // not there takes a second to say so, on every chat opened.
+      const health = (!fresh && healthOf === asked ? get().health : null) ?? (await healthRead(asked, kept))
       // The top bar's: each provider the open chat would run on, read on the same beat.
       const of = get().conv?.conversation.id ?? null
-      const now = await inUseNow(get, health)
+      const now = await inUseNow(get, health, fresh)
       if (mine === healthRuns && kept() && (get().conv?.conversation.id ?? null) === of) set({ inUse: { of, ...now } })
     },
 
@@ -1606,7 +1554,8 @@ export const useApp = create<AppStore>()((set, get) => {
       } finally {
         if (mine === generation) opening = null
       }
-      if (mine !== generation) return
+      // (Another chat opened meanwhile: this one - a new chat - is in the list all the same.)
+      if (mine !== generation) return listOnce(id)
       clearTimeout(retryTimer)
       closeEvents?.()
       closeEvents = null
@@ -1630,14 +1579,14 @@ export const useApp = create<AppStore>()((set, get) => {
               filesAt: { key: null, n: get().filesAt.n },
             },
       )
-      // Its project's tab, wherever it was opened from: the list, the Board, a toast, Ctrl+K, a new chat.
+      // Its project's tab, wherever it was opened from: the list, the Board, the bell, Ctrl+K, a new chat.
       const tab = tabOf(snapshot.conversation.project_id)
       const tabs = opened(kept(get().tabs, get().conversations, get().projects), tab)
       set({ tabs })
       remember(tabs)
       rememberChat(tab, id)
       // (One made since the list was read - by the backlog, another window - has its tab once the list has it.)
-      if (!get().conversations.some(c => c.id === id)) void refreshConversations().catch(() => {})
+      listOnce(id)
       closeEvents = openEvents(
         id,
         snapshot.last_event_id,
@@ -1761,8 +1710,8 @@ export const useApp = create<AppStore>()((set, get) => {
 
     async newConversation(projectId = get().projectId, picked = {}) {
       const conversation = await api.post<Conversation>('/conversations', { project_id: projectId, ...picked })
+      // (The list is read by the open: a chat it does not have yet - once, not twice at once.)
       await get().openConversation(conversation.id)
-      await refreshConversations()
       return conversation.id
     },
 
@@ -1838,13 +1787,6 @@ export const useApp = create<AppStore>()((set, get) => {
 
     async setPlanFirst(on) {
       await pick({ plan_first: on })
-    },
-
-    async setAfterChange(value) {
-      const conv = get().conv
-      if (!conv) return
-      const saved = await api.patch<Conversation>(`/conversations/${conv.conversation.id}`, { after_change: value })
-      set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
     },
 
     async setPageScripts(on) {
@@ -1924,25 +1866,9 @@ export const useApp = create<AppStore>()((set, get) => {
       await api.post(`/agents/${agentId}/${decision}`)
     },
 
-    async decideMerge(mergeId, decision, choices, shown, said) {
-      await api.post(
-        `/merges/${mergeId}/${decision}`,
-        decision === 'approve' ? { choices: choices ?? {}, shown, ...said } : undefined,
-      )
-      // (What comes of it - the files taken, the commit offered - arrives as events.)
-    },
-
-    async resolveMerge(mergeId) {
-      await api.post(`/merges/${mergeId}/resolve`)
-    },
-
-    async continueMerge(mergeId) {
-      await api.post(`/merges/${mergeId}/continue`)
-      // (The card is withdrawn, and the agent's steps come, as events.)
-    },
-
-    async commitMerge(mergeId, message, hooks) {
-      await api.post(`/merges/${mergeId}/commit`, { message, hooks })
+    async decideMerge(mergeId, decision, shown, said) {
+      await api.post(`/merges/${mergeId}/${decision}`, decision === 'approve' ? { shown, ...said } : undefined)
+      // (What comes of it - the files taken, the merge's commit - arrives as events.)
     },
 
     async decideRole(toolCallId, decision, scope) {

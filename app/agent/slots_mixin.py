@@ -39,7 +39,7 @@ class SlotsMixin:
         agents may be at work at once) and on its provider (the user's number, else its kind's:
         `most_at_once`): until there is, it is `queued`, the lead too, and its model is asked
         nothing. `shown`: False for a place taken
-        after the agent's work is over (`_note_what_it_found`): the agent's record says
+        after the agent's work is over (`_assess`): the agent's record says
         how its work ended, and standing in line here does not change that."""
         if ctx.agent_id in self._placed:
             return  # it has its place: a second one would never be given back
@@ -249,9 +249,8 @@ class SlotsMixin:
         return sum(self._ctxs[agent].root == root for agent in self._placed if agent in self._ctxs)
 
     def asking(self: "AgentRunner", agent_id: str) -> bool:
-        """Whether this agent waits for the user's word on something now, also on a card asked
-        beside its work, which keeps its place."""
-        return bool(self._asks.get(agent_id) or self._asks_aside.get(agent_id))
+        """Whether this agent waits for the user's word on something now."""
+        return bool(self._asks.get(agent_id))
 
     def copy_folder(self: "AgentRunner", agent_id: str) -> Path | None:
         """The folder of the working copy this agent made, while its work goes on; None
@@ -416,8 +415,8 @@ class SlotsMixin:
         return word
 
     async def _back_to_listen(self: "AgentRunner", ctx: Ctx) -> None:
-        """Put the Orchestrator back to work while it answers a word of the user's and writes
-        nothing. It waits for no place among the turn's (its agents keep theirs), but for its
+        """Put the Orchestrator back to work while it answers a word of the user's. It waits for
+        no place among the turn's (its agents keep theirs), but for its
         turn, as `_settle` does: one turn of an agent at a time, so an answer it gives an agent
         meanwhile ends first. It is counted at work in KOLONİ and on its provider (`_placed`,
         lent as `_lend_slot` lends: none of the turn's places is taken), so who comes next waits

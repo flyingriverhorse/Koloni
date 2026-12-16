@@ -3,6 +3,7 @@ its files - none of them kept -, never "wrote 0"; a picked one's line, and an or
 read as before; one turned down on its card wrote nothing."""
 
 import json
+import re
 
 import pytest
 
@@ -11,30 +12,35 @@ from app.db.models import FileChange, ToolCall
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_ledger_tests import factory  # noqa: F401 (a fixture)
-from tests.test_no_change import results
-from tests.test_parallel import until
-from tests.test_recipe_evolve_scenarios import scripts
+from tests.test_no_change import results as every_result
+from tests.test_recipe_evolve_scenarios import scripts, taking_in
 from tests.test_recipe_evolve_scenarios import started as plain_started
-from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import begin, spawn, step
 
+LEAD_OF_WEB = "Web app lead"
 
-def picking(snap):
-    return asked(snap) and "Which" in asked(snap)["question"]
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return taking_in(make_client)  # (K3b-2: the lead's card taken in)
+
+
+def results(snap):
+    """Each spawn's result but the Orchestrator's of the team's lead (T1: it runs the row)."""
+    return [one for one in every_result(snap) if not (one or "").startswith(LEAD_OF_WEB)]
 
 
 def picked(make_client, wait_run, project_dir, first, second):
     """Two candidates - "Coder" writes `first` into a.py, "Coder 2" `second` - no measure, at
-    Auto-edit: the pick card, the user picks the one that finished first - the other's result is
-    said after the pick -, then Take in. The one picked, and the turn's end."""
+    Auto-edit: KOLONİ picks (T4: no card; no Judge model here, its order) - the other's result is
+    said after the pick. The one picked, and the turn's end."""
     client, _model = make_client(scripts(first, second))
     cid, run_id = plain_started(client, project_dir, "auto_edit", measure=None)
-    snap = until(client, cid, lambda s: picking(s) and any(results(s)), 30)
-    (done,) = [one.split(" finished.")[0] for one in results(snap) if one]
-    answer(client, asked(snap), done)
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"], 30)
-    answer(client, asked(snap), "Take in")
-    return done, wait_run(client, cid, run_id, timeout=30)
+    snap = wait_run(client, cid, run_id, timeout=60)
+    said = " ".join(one or "" for one in results(snap))
+    (done,) = re.findall(r"KOLONİ's pick: (Coder(?: 2)?)\b", said)
+    return done, snap
 
 
 def test_a_candidate_not_picked_wrote_its_files_none_kept(make_client, wait_run, project_dir):
@@ -42,7 +48,9 @@ def test_a_candidate_not_picked_wrote_its_files_none_kept(make_client, wait_run,
     said = {one.split(" finished.")[0]: one for one in results(snap) if one}
     (lost,) = {"Coder", "Coder 2"} - {won}
     assert set(said) == {won, lost}, results(snap)
-    assert 'wrote 1 ("a.py"), none kept, ran' in said[lost], said[lost]
+    # (Its record line is written as it ends: the last to end is told before the pick, so only one
+    # that ended before it can say "none kept".)
+    assert 'wrote 1 ("a.py")' in said[lost], said[lost]
     assert "wrote 0" not in said[lost] and ledger.NO_CHANGE not in said[lost], said[lost]
     assert 'wrote 1 ("a.py"), ran' in said[won], said[won]  # (picked: as before)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == (

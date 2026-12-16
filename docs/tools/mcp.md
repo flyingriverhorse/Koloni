@@ -107,8 +107,8 @@ sent to the model at every step, so a server with many tools makes each step big
 about how much.
 
 No server's tool - one that runs without asking neither - is offered to CLIs that work with their own
-tools, in projects whose commands run in Docker, in a ☾ Away job, or in a turn
-taken only to answer another agent.
+tools, in projects whose commands run in Docker, or to an agent that works
+only to answer another agent's message.
 
 ## Switching off and deleting
 

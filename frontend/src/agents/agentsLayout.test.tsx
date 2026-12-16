@@ -6,7 +6,6 @@ import { ranOn } from '../shell/modelName'
 import { AgentsPage } from './AgentsPage'
 import type { RecipeActions } from './RecipesTab'
 import { groupsOf, lastLine, mayDo, ruleText } from './chart'
-import { SCOUT_AFTER } from './RolePanel'
 import { ROLE_TOOLS } from './roleTools'
 
 // Slice 81b: a role's lines say its tier rule and where it last ran; a role opens beside. Slice 63a: a team's lead and
@@ -32,7 +31,6 @@ const role = (over: Partial<Role>): Role => ({
   enabled: true,
   teams: [],
   pick_from: null,
-  max_steps: null,
   max_tokens: null,
   effort: 'low',
   max_effort: 'high',
@@ -55,7 +53,6 @@ const row = (over: Partial<RoleModel>): RoleModel => ({
   cannot_run: null,
   cannot_pick: {},
   run_on: [],
-  asks_how_hard: null,
   level_named: false,
   follows_chat: false,
   ...over,
@@ -292,7 +289,7 @@ test('an open team: its lead as a line, saying when it steps in, its stages with
   const name = within(web).getByRole('button', { name: 'Web app lead' })
   expect(name.closest('.team-lead-row')).toHaveTextContent('Orchestrator · balanced–strongest')
   expect(name.closest('.team-lead-row')).toHaveTextContent(
-    'Steps in only when this team works beside another team; else the Orchestrator runs it.',
+    'Runs its team’s recipe, one team in the chat too; with no recipe, steps in only when this team works beside another team - else the Orchestrator runs it.',
   )
   const recipe = within(web).getByRole('combobox', { name: "Web app's default recipe" })
   expect(recipe.closest('label')).toHaveTextContent(/^Default recipe/)
@@ -336,11 +333,13 @@ test('a role whose kind no category has is in a group of that name, and a role a
   expect(within(panel).getByRole('button', { name: 'Delete role' })).toBeInTheDocument()
 })
 
-test('an off lead says the Lead runs the team itself', async () => {
+test('an off lead says the Orchestrator runs the team itself with no recipe, and a recipe still under the lead', async () => {
   render(<AgentsPage roles={[lead, coder]} teams={[{ ...teams[1], lead_on: false }]} {...handlers()} />)
   const api = await openTeam('Backend / API')
   const line = within(api).getByRole('button', { name: 'Backend / API lead' }).closest('.team-lead-row')
-  expect(line).toHaveTextContent('Off: the Orchestrator always runs Backend / API itself')
+  expect(line).toHaveTextContent(
+    'Off: with no recipe the Orchestrator runs Backend / API itself; a recipe still runs under its lead',
+  )
   expect(line).toHaveClass('team-lead-off')
   expect(within(api).getByText('lead off')).toBeInTheDocument()
 })
@@ -715,7 +714,7 @@ test('a role panel’s head: on or off, made by an agent, how a team’s lead is
   render(<AgentsPage roles={[lead, coder]} teams={teams} {...handlers()} />)
   await userEvent.click(within(await openTeam('Web app')).getByRole('button', { name: 'Web app lead: Instructions' }))
   panel = screen.getByRole('complementary', { name: 'Role Web app lead' })
-  expect(panel.querySelector('.role-panel-head')).toHaveTextContent('— shown as Web app coordinator')
+  expect(panel.querySelector('.role-panel-head')).not.toHaveTextContent('— shown as') // (G44: its name is its title)
   expect(panel.querySelector('h2 .tag')).toBeNull()
   expect(panel.querySelector('.tag-accent')).toBeNull()
 })
@@ -845,10 +844,10 @@ test('a lead that is on says when it steps in, and its row is marked once it is 
   const line = name.closest('.team-lead-row') as HTMLElement
   expect(line.className).toBe('team-lead-row')
   expect(name).not.toHaveAttribute('aria-current')
-  expect(line).toHaveTextContent('— shown as Backend / API coordinator')
-  expect(line).not.toHaveTextContent('Off: the Orchestrator always runs')
+  expect(line).not.toHaveTextContent('— shown as') // (G44: its name is its title)
+  expect(line).not.toHaveTextContent('Off: with no recipe')
   expect(line.querySelector('.team-lead-when')).toHaveTextContent(
-    'Steps in only when this team works beside another team; else the Orchestrator runs it.',
+    'Runs its team’s recipe, one team in the chat too; with no recipe, steps in only when this team works beside another team - else the Orchestrator runs it.',
   )
   expect(Array.from(line.querySelectorAll('.team-lead-links > button'), button => button.textContent)).toEqual([
     'Instructions',
@@ -862,7 +861,7 @@ test('a lead that is on says when it steps in, and its row is marked once it is 
   expect(name).toHaveAttribute('aria-current', 'true')
 })
 
-test('the built-in Scout’s card says what an opened Scout does, and that KOLONİ also asks in its name after each turn', async () => {
+test('the built-in Scout’s card says what an opened Scout does, and nothing of a request after each turn (gone in 0.2.0)', async () => {
   const scout = role({
     id: 'sc',
     name: 'Scout (built-in)',
@@ -873,7 +872,7 @@ test('the built-in Scout’s card says what an opened Scout does, and that KOLON
   const mine = role({ id: 'fo', name: 'Forager', kind: 'plan', builtin: false })
   render(<AgentsPage roles={[lead, scout, mine]} {...handlers()} />)
   await userEvent.click(within(library()).getByRole('button', { name: /^Scout \(built-in\)/ }))
-  expect(screen.getByRole('complementary', { name: 'Role Scout (built-in)' })).toHaveTextContent(SCOUT_AFTER)
-  await userEvent.click(within(library()).getByRole('button', { name: /^Forager/ }))
-  expect(screen.getByRole('complementary', { name: 'Role Forager' })).not.toHaveTextContent(SCOUT_AFTER)
+  const card = screen.getByRole('complementary', { name: 'Role Scout (built-in)' })
+  expect(card).toHaveTextContent('Keeps watch on the To-do list.')
+  expect(card).not.toHaveTextContent(/After each turn KOLONİ also asks/)
 })

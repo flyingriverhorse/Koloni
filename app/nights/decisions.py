@@ -1,12 +1,14 @@
 """The decision log: what was decided for the user in one project, by whom and why - by the
-Orchestrator (the cards it answered, the sub-agents it opened or not, the Scout's To-do proposals
-it took or turned down), by KOLONİ's judge (a command it refused, the agent going on) and by the
-user's own words (Check what I said first) - and the decisions the Orchestrator noted itself with
-note_decision (`NotedDecision`, the one table of the log's own, which that tool only adds to), and
-the reads outside the project Full auto's judge let through (`JudgedRead`, one by one) - and, on
-that table, the candidates KOLONİ picked with no card on the Judge's two orders.
+Orchestrator (the cards it answered, the sub-agents it opened or not, the Scout's To-do proposals it
+took or turned down, the To-do tasks it added, changed or marked done), by KOLONİ's judge (a command
+it refused, the agent going on) and by the user's own words (Check what I said first) - and the
+decisions the Orchestrator noted itself with note_decision (`NotedDecision`, the one table of the
+log's own, which that tool only adds to), and the reads outside the project Full auto's judge let
+through (`JudgedRead`, one by one) - and, on that table, the candidates KOLONİ picked with no card
+on the Judge's reading.
 Read from the records that keep each of them: no model asked, and nothing writes here - no row is
-changed or hidden by an agent. The judge's "fine" on a command is counted, not listed. Agents' and
+changed or hidden by an agent. The judge's "fine" on a command is counted, not listed - but for a
+push that went on it and on the user's own sentence (`_pushed_row`). Agents' and
 models' words are masked, cut and marked where they read like orders (`said`); they are shown,
 never given to an agent as orders.
 shortcut: read from the records, a row leaves the log where its record changes - the user's own
@@ -19,14 +21,13 @@ import unicodedata
 from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import partial
-from typing import Literal
+from typing import Literal, cast
 
-from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
+from sqlalchemy import ColumnElement, case, exists, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.agent.spawn_mixin import SPAWN_WORDS
 from app.agent.words import AGENT_TERMINAL
-from app.db.away_models import Parked
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import (
     Agent,
@@ -39,10 +40,11 @@ from app.db.models import (
     ToolCall,
 )
 from app.db.turn_models import NotedDecision
-from app.judge import injection, no_room, whole
+from app.judge import injection, no_room, push_ask, push_judge, whole
 from app.nights import not_done
 from app.shapes.schemas_decisions import Decision, DecisionLine, DecisionLink, DecisionLog
 from app.shell.commands import OutputMask
+from app.todo.backlog import ORCHESTRATOR
 from app.todo.stories import BLANK_LOOKING
 
 SAID_MOST = 300  # characters of an agent's or a model's words a row shows
@@ -53,12 +55,6 @@ SAID_MOST = 300  # characters of an agent's or a model's words a row shows
 MOST = 500
 # (`spawn_mixin._spawn_word`'s card: the one of KOLONİ's cards with these two options)
 SPAWN = list(SPAWN_WORDS)
-FROM: dict[Literal["preferences", "rules", "message"], str] = {
-    "preferences": "your preferences",
-    "rules": "this project's rules",
-    "message": "your message",
-}
-
 When = ColumnElement[datetime] | InstrumentedAttribute[datetime]
 Window = Callable[[When], list[ColumnElement[bool]]]
 # A row as it is found: when, whether you said OK to it (None: it has no OK), and how to build it
@@ -129,32 +125,42 @@ def offered(question: Question) -> list[str]:
 TAKEN_IN = "its work was taken in"
 DISCARDED = "its work was discarded"
 WAITS_TAKE_IN = "its work waits for your Take in in its chat"
+# ...and in a ☾ Away job's chat (0.2.0: nothing of an old night runs - its kept work never lands
+# through a click here).
+OLD_JOB = (
+    "this was a ☾ Away job of an earlier version: its work is on its card or branch - take it in "
+    "there or ask in a new message"
+)
 
 
 def work(session: Session, question: Question) -> tuple[str | None, str | None]:
     """The work of the turn a card was answered in, as it stands: the newest Merge of the copy the
     agent that asked worked in, in that turn - its own, or, where it worked in the copy of the
     agent it works for, that one's, up the line (`merge._line_on_record`'s way, upward; never a
-    sibling's copy, nor an agent's above it with a copy of its own) - or of a turn that went on
-    with that work since, as its record says (`Parked.went_on`: the morning's going-on turn, Change
-    and redo's in a job's chat), in its topic; never another topic's, a message of the user's, a
-    To-do story's next task, a plan's work, a rerun, a comparison's side or a room's (a Take in or
-    a Discard keeps its Merge: `parked.where`'s by-turn record) - its id, and why Change and redo
+    sibling's copy, nor an agent's above it with a copy of its own) - never another turn's, a
+    message of the user's, a To-do story's next task, a plan's work, a rerun, a comparison's side
+    or a room's (a Take in or a Discard keeps its Merge) - its id, and why Change and redo
     cannot go on with it, None where it can (a kept copy none of which was taken in). None, None
     where none is on record: the turn changed nothing, or worked in the project itself - a fresh
     turn goes on there. Its state alone is read, never its files' diffs: whether one of them was
     taken in is asked of the database.
-    shortcut: a turn that went on with a kept copy is known by its record alone - Fix it's, Change
-    and redo's outside a job's chat, a job's second try (`away.TRIES`) and its Try again leave none
-    (a `Parked.went_on` row would make them going-on turns, `away.going_on`): the card's own copy,
-    given to it, reads as discarded (refused, never another's work); so does a morning's going-on
-    turn put in another topic (`parked.begin`: the chat's last turn's). Keep the copy a turn went on
-    in on its record if that is seen.
+    shortcut: a turn that went on with a kept copy - Fix it's, Change and redo's - leaves no
+    record of it: the card's own copy, given to it, reads as discarded (refused, never another's
+    work). Keep the copy a turn went on in on its record if that is seen.
     shortcut: an agent's own card is its own copy's alone - an Orchestrator that works in the
     project, its sub-agents each in a copy of their own, has none: a fresh turn, none of theirs
     taken for its work; read the line down too if an Orchestrator's own card is seen to want one
-    of them."""
+    of them. In a ☾ Away job's chat, none: `OLD_JOB`."""
     turn = session.get_one(Run, question.run_id)
+    if session.scalar(
+        select(BacklogTask.id)
+        .where(
+            BacklogTask.conversation_id == turn.conversation_id,
+            BacklogTask.away_run_id.is_not(None),
+        )
+        .limit(1)
+    ):
+        return None, OLD_JOB
     agents = {
         one: (parent, (copy or {}).get("state"))
         for one, parent, copy in session.execute(
@@ -185,10 +191,8 @@ def work(session: Session, question: Question) -> tuple[str | None, str | None]:
             Run.conversation_id == turn.conversation_id,
             Run.topic_id == turn.topic_id,  # (none: IS NULL - a turn on record with no topic)
             Run.created_at >= utc(turn.created_at).replace(tzinfo=None),
-            or_(
-                and_(Run.id == turn.id, Merge.agent_id == owner),
-                and_(Run.id != turn.id, exists().where(Parked.went_on == Run.id)),
-            ),
+            Run.id == turn.id,
+            Merge.agent_id == owner,
         )
         .order_by(Merge.created_at.desc())
         .limit(1)
@@ -272,14 +276,13 @@ def _cards(session: Session, project_id: str, window: Window, undo: bool) -> lis
 def _answer(
     session: Session | None, question: Question, at: datetime, cid: str, title: str, status: str
 ) -> Decision:
-    """An answer's row - what still undoes it asked of `session`; None: not asked (the night's
-    report, `away_night`: none, no reason)."""
+    """An answer's row - what still undoes it asked of `session`; None: not asked (a count,
+    `unseen_count`: none, no reason)."""
     undo, why_not = (
         card_undo(question, status not in AGENT_TERMINAL, lambda: work(session, question)[1])
         if session is not None
         else ("none", None)
     )
-    note = _pushed(session, cid) if session is not None and undo == "change_and_redo" else None
     return Decision(
         id=f"answer:{question.id}",
         at=at,
@@ -297,25 +300,8 @@ def _answer(
         link=DecisionLink(kind="question", id=question.id),
         undo=undo,
         undo_reason=why_not,
-        undo_note=note,
         seen=question.seen_at is not None,
     )
-
-
-def _pushed(session: Session, cid: str) -> str | None:
-    """What Change and redo adds to in a job's chat whose branch went to origin (its push row you
-    said Run - or KOLONİ pushed as the job ended, `data["by"]`): that branch - KOLONİ's name for it,
-    not an agent's word."""
-    data = session.scalar(
-        select(Parked.data)
-        .join(BacklogTask, BacklogTask.id == Parked.task_id)
-        .where(BacklogTask.conversation_id == cid, Parked.kind == "push", Parked.decision == "run")
-        .order_by(Parked.decided_at.desc())
-        .limit(1)
-    )
-    branch, by = (data or {}).get("branch"), (data or {}).get("by")
-    who = "KOLONİ pushed as the job ended" if by == "koloni" else "you pushed"
-    return f"adds to the branch {branch} that {who}" if branch else None
 
 
 def _spawn(question: Question, at: datetime, cid: str, title: str, child: str | None) -> Decision:
@@ -340,28 +326,11 @@ def _spawn(question: Question, at: datetime, cid: str, title: str, child: str | 
     )
 
 
-# What a command's record of the judges says, as a row: (who, what, why it cannot be undone). The
-# check of the user's words is kind "words" ("" on a record from before 0.1.9); its "ask" was the
-# user's card, not a decision. The judge's "fine" is counted (`of`); its "refuse" is a row only
-# where its model looked ("looked", `risk_judge_mixin._risk_asked`). Its "risky" is none: the user
-# was asked - its card, or its row parked at night, waits for them or they decided it - nothing
-# was decided for them.
-COMMANDS: dict[tuple[str, str], tuple[Literal["judge", "your_words"], str, str]] = {
-    ("words", "run"): (
-        "your_words",
-        "Ran a command without asking, on a line of {source}",
-        "it ran",
-    ),
-    ("words", "refuse"): (
-        "your_words",
-        "Did not run a command, on a line of {source}",
-        "it did not run",
-    ),
-}
-
-
 def _commands(session: Session, project_id: str, window: Window) -> tuple[list[Later], int]:
-    """The commands the judges decided - and how many the judge found fine."""
+    """The commands the judges decided - and how many the judge found fine. The judge's "risky"
+    is no row: the user was asked - its card waits for them or they decided it -, nor its "refuse"
+    (its turn's "Not done this turn", `_not_done`). A record of the check of the user's words, gone
+    in 0.2.0, kept from before is none either."""
     found = session.execute(
         # (Its columns, not the record: a command's output may be long.)
         select(
@@ -373,6 +342,7 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
             Conversation.title,
             Command.status,
             Command.run_id,
+            Command.exit_code,
         )
         .join(Run, Run.id == Command.run_id)
         .join(Conversation, Conversation.id == Run.conversation_id)
@@ -386,58 +356,122 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
     rows: list[Later] = []
     fine = 0
     unasked: dict[str, list] = {}
-    for command_id, line, judged, at, cid, title, status, run_id in found:
+    for command_id, line, judged, at, cid, title, status, run_id, code in found:
         judged = judged or {}
-        kind = "risk" if judged.get("kind") == "risk" else "words"
-        if kind == "risk" and judged.get("verdict") == "fine":
+        risk = judged.get("kind") == "risk"
+        # (a push that went on the judge's "fine" and a sentence of yours, and ran: its row)
+        if _pushed_on_your_word(judged, status):
+            build = partial(_pushed_row, command_id, judged, utc(at), (cid, title), (status, code))
+            rows.append((utc(at), None, build))
+            continue
+        if risk and judged.get("verdict") == "fine":
             fine += 1
         # (run as with the judge off, every judge refused for room: one row a turn, below - not
         # one refused for another reason, an agent's program with nobody to ask)
-        if kind == "risk" and judged.get("verdict") == "unasked" and status != "refused":
+        if risk and judged.get("verdict") == "unasked" and status != "refused":
             unasked.setdefault(run_id, []).append((command_id, line, judged, utc(at), cid, title))
-            continue
-        said_of = COMMANDS.get((kind, judged.get("verdict", "")))
-        # (A card of KOLONİ's the judge gave no verdict of its own for - not asked, no answer it
-        # could read, the program changed while it looked - is no decision of the judge's.)
-        if said_of is None or kind == "risk" and judged.get("looked") is not True:
-            continue
-        build = partial(_command, command_id, line, judged, utc(at), (cid, title), said_of)
-        rows.append((utc(at), _command_seen(judged), build))
     for ran in unasked.values():
         seen = all(_command_seen(one[2]) for one in ran)
         rows.append((max(one[3] for one in ran), seen, partial(_unasked, ran)))
     return rows, fine
 
 
-def _command(
+# A push Full auto's judge called fine that went on the second key, the user's own sentence
+# (`RiskJudgeMixin._push_goes`): the branch, the remote, and that sentence - none of it to OK or
+# undo; one whose command then failed, timed out or was stopped - it may have left all the same -
+# and one let go whose command never said how it ended (its start never reported: a CLI's).
+PUSHED_ON = "Pushed {branch} to {remote}{marks} - on your word: '{quote}'"
+# A push on your word: KOLONİ's record of the tests its judge model was shown (`tests_fact`).
+PUSH_ON_TESTS = " - the tests as KOLONİ had them then: {tests}"
+PUSH_ENDED_ON = (
+    "A push of {branch} to {remote}{marks} on your word: '{quote}' - its command {ended}"
+)
+PUSH_REACHED = "; this repository's record of {remote}'s branch shows it there"
+PUSH_NOT_KNOWN = "; whether it reached {remote} is not known: look there"
+# How a row says a let-go push's command ended badly, by its status (`Command.status`); any status
+# not here but "exited": it did not say how it ended. And the statuses of one never let go.
+_NOT_LET = ("refused", "rejected", "proposed", "parked")
+_RAN = {
+    "exited": "",
+    "timed_out": "timed out",
+    "killed": "was stopped",
+    "interrupted": "was cut off",
+}
+
+
+def _pushed_on_your_word(judged: dict, status: str | None) -> bool:
+    """Whether a command's record is a push let go on the judge's "fine" and a sentence of the
+    user's (`quote`, beside what it looked at, `push`) - from the moment it was let go, whatever
+    came of it (a record kept on a card that asked holds none of these: `_kept`)."""
+    return (
+        judged.get("kind") == "risk"
+        and judged.get("verdict") == "fine"
+        and isinstance(judged.get("push"), dict)
+        and bool(judged.get("quote"))
+        and status not in _NOT_LET
+    )
+
+
+def _pushed_row(
     command_id: str,
-    line: str,
     judged: dict,
     at: datetime,
     chat: tuple[str, str],
-    said_of: tuple[Literal["judge", "your_words"], str, str],
+    end: tuple[str, int | None],
 ) -> Decision:
-    """A row of a command a judge decided (`said_of`: who, what it did, why it cannot be undone)."""
-    who, what, why_not = said_of
-    cid, title = chat
+    """The row of a push on your word (`_pushed_on_your_word`), the sentence it went on quoted,
+    what of it was forced or a standing word's, and the tests' fact its judge model was shown
+    (`push_ask.tests_fact`). One whose command did not exit 0
+    says so, and whether the repository's own ref of the remote's branch holds the commit it sent
+    (`push_judge.reached`: git updates it as the remote takes it) - else that it is not known."""
+    pushed, (status, code) = judged["push"], end
+    branch = said(str(pushed.get("branch") or "")) or "the branch"
+    if pushed.get("tag") or pushed.get("delete"):  # (what it sent is no branch of HEAD's)
+        what = "the tag" if pushed.get("tag") else "a delete of"
+        branch = f"{what} {said(str(pushed.get('to') or ''))}"
+    remote = said(str(pushed.get("remote") or "origin")) or "origin"
+    marks = "".join(
+        f" ({one})"
+        for one, on in (
+            ("force", pushed.get("force")),
+            ("standing", judged.get("standing")),
+            ("in an answer nobody typed for", judged.get("woken")),
+        )
+        if on
+    )
+    words = {
+        "branch": branch,
+        "remote": remote,
+        "marks": marks,
+        "quote": said(str(judged["quote"])) or "",
+    }
+    if status == "exited" and code == 0:
+        what = PUSHED_ON.format(**words)
+    else:
+        ended = (
+            _RAN.get(status, "has not said how it ended")
+            if status != "exited"
+            else f"failed (exit {code})"
+        )
+        reached = PUSH_REACHED if push_judge.reached(pushed) else PUSH_NOT_KNOWN
+        what = PUSH_ENDED_ON.format(**words, ended=ended) + reached.format(remote=remote)
+    if judged.get("tests"):  # (the tests' fact the judge model was shown, whatever it read)
+        what += PUSH_ON_TESTS.format(tests=said(push_ask.tests_said(str(judged["tests"]))))
     return Decision(
         id=f"command:{command_id}",
         at=at,
         kind="command",
-        who=who,
-        what=what.format(source=FROM.get(judged.get("source", ""), "your words")),
-        quote=said(line),
-        why=said(judged.get("why") if who == "judge" else judged.get("quote")),
-        conversation_id=cid,
-        chat=said(title),
+        who="your_words",
+        what=what,
+        quote=None,
+        why=None,
+        conversation_id=chat[0],
+        chat=said(chat[1]),
         link=DecisionLink(kind="command", id=command_id),
         undo="none",
-        undo_reason=why_not,
-        seen=_command_seen(judged),
-        # (one of `FROM`'s, or none: the record's word is not taken as it is)
-        source=next((one for one in FROM if one == judged.get("source")), None)
-        if who == "your_words"
-        else None,
+        undo_reason="it was pushed",
+        seen=None,
+        source="message",
     )
 
 
@@ -506,7 +540,7 @@ def _not_done_row(
         at=at,
         kind="not_done",
         who="judge",
-        what=f"Not done this turn: {len(lines)}",  # (all of them; `more_lines` past the shown)
+        what=f"Not done: {len(lines)}",  # (all of them; `more_lines` past the shown)
         quote=None,
         why=None,
         conversation_id=cid,
@@ -596,6 +630,55 @@ def _task(task: BacklogTask) -> Decision:
     )
 
 
+def _todo(
+    session: Session, project_id: str, since: datetime | None, until: datetime | None
+) -> list[Later]:
+    """The To-do tasks the Orchestrator - or a sub-agent with the tools - added, changed or marked
+    done with add_task and change_task (0.2.0; kept on the task, `backlog._logged`): no OK and no
+    undo of their own - the row opens the task, whose own Delete, Edit and status are the way back.
+    shortcut: gone with the task (and past its last `backlog.LOGGED`)."""
+    found = session.scalars(
+        select(BacklogTask).where(BacklogTask.project_id == project_id, BacklogTask.po.is_not(None))
+    ).all()
+    return [
+        (at, None, partial(_todo_row, task, i, entry, at))
+        for task in found
+        for i, entry in enumerate((task.po or {}).get("log") or [])
+        if (at := utc(datetime.fromisoformat(entry["at"])))
+        and (since is None or at >= utc(since))
+        and (until is None or at < utc(until))
+    ]
+
+
+def _todo_row(task: BacklogTask, i: int, entry: dict, at: datetime) -> Decision:
+    """A row of an agent's add or change of a To-do task: "Added to To-do", "Marked done" (its
+    evidence as the row's why) or "Changed title, detail" (a title's earlier one as its why) - its
+    title quoted, by whom where not the Orchestrator itself."""
+    did, by = entry.get("did"), entry.get("by") or ""
+    what = (
+        "Added to To-do"
+        if did == "added"
+        else "Marked done"
+        if did == "done"
+        else "Changed " + ", ".join(entry.get("fields") or [])
+    )
+    return Decision(
+        id=f"todo:{task.id}:{i}",
+        at=at,
+        kind="task",
+        who="orchestrator",
+        what=what if by == ORCHESTRATOR else f"{what} (by {by})",
+        quote=said(entry.get("title") or task.title),
+        # (its evidence; of a changed title, the one before - to read the change back)
+        why=said(entry.get("evidence") or (f"was: {entry['was']}" if entry.get("was") else None)),
+        conversation_id=entry.get("in"),
+        link=DecisionLink(kind="task", id=task.id),
+        undo="none",
+        undo_reason=None,
+        seen=None,
+    )
+
+
 def as_shown(task: BacklogTask, expect: str) -> bool:
     """Whether the Orchestrator's word on a task stands as a row of the log showed it - the
     state its Change acts on (`api.backlog.decide`'s `expect`): "proposed", one it turned down
@@ -627,8 +710,8 @@ def of(
     """What was decided for the user in project `project_id` at or after `since` and before
     `until` (each where given; a time with no zone is UTC's), newest first - the newest `MOST`
     (`every`: all), `more` where there were more. `unseen`: only those that wait for your OK. `undo`
-    False: what still undoes an answer is not asked - "none", no reason (the night's report, which
-    shows no undo: `work` reads each chat's work). The judge's "fine" count is 0 for `unseen`."""
+    False: what still undoes an answer is not asked - "none", no reason (a count, which shows no
+    undo: `work` reads each chat's work). The judge's "fine" count is 0 for `unseen`."""
 
     def window(at: When) -> list[ColumnElement[bool]]:
         return [
@@ -640,8 +723,10 @@ def of(
     cards = _cards(session, project_id, window, undo)
     noted = _noted(session, project_id, window)
     rows = [*cards, *commands, *_tasks(session, project_id, window), *noted]
+    rows += _todo(session, project_id, since, until)
     rows += _reads(session, project_id, window)
     rows += _not_done(session, project_id, window)
+    rows += _taken_in(session, project_id, window)
     if unseen:  # (only what waits for your OK - before the cut: one of any age is found)
         rows = [row for row in rows if row[1] is False]
     rows.sort(key=lambda row: row[0], reverse=True)
@@ -700,7 +785,7 @@ PICKED = "the pick was made"  # (a pick on the Judge's word: nothing to undo her
 def _reads(session: Session, project_id: str, window: Window) -> list[Later]:
     """The reads outside the project Full auto's judge let through, and done: who read, where,
     and the judge's sentence - each with no OK (seen None), nothing to undo. And a candidate
-    KOLONİ picked with no card on the Judge's two orders (`PICK`): KOLONİ's sentence of it, the
+    KOLONİ picked with no card on the Judge's reading (`PICK`): KOLONİ's sentence of it, the
     Judge's on its work."""
     found = session.execute(
         select(
@@ -747,5 +832,70 @@ def _read_row(one: JudgedRead, who: str, cid: str, title: str) -> Decision:
         link=DecisionLink(kind="agent", id=one.agent_id),
         undo="none",
         undo_reason=PICKED if picked else "it was read",
+        seen=None,
+    )
+
+
+def _taken_in(session: Session, project_id: str, window: Window) -> list[Later]:
+    """The agents' work the Orchestrator took into the project with take_in (`Merge.taken`, 0.2.0):
+    who, on which words of the user's - its own, masked and cut as every row's -, or on its own
+    judgement. No OK (nothing to say OK to: it is in, and git's revert takes it out)."""
+    found = session.execute(
+        select(Merge, Agent.name, Run.conversation_id, Conversation.title)
+        .join(Run, Run.id == Merge.run_id)
+        .join(Agent, Agent.id == Merge.agent_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(
+            Conversation.project_id == project_id,
+            func.json_type(Merge.taken) == "object",
+            Merge.decided_at.is_not(None),
+            *window(cast(When, Merge.decided_at)),  # (not None: the line above)
+        )
+    ).all()
+    return [
+        (utc(merge.decided_at), None, partial(_taken_row, merge, name, cid, title))
+        for merge, name, cid, title in found
+        if (merge.taken or {}).get("by") == "orchestrator" and merge.decided_at is not None
+    ]
+
+
+def _taken_undo(merge: Merge) -> str:
+    """What takes a take-in back out: the user's Revert of each change where it is not committed,
+    the git tool's revert of a merged branch's commit - none where its squash brought nothing (no
+    commit on its card)."""
+    if not merge.branch:
+        return "not committed: each change's own Revert under Changes takes it back"
+    if sha := (merge.commit or {}).get("sha"):
+        return f"it is commit {sha[:12]}: ask the Orchestrator to revert it"
+    return "the project held all of it already: no commit was made for it"
+
+
+def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
+    """A row of a take-in: "Took Coder 2's work into the project (3 files) - quoting words it gave
+    as yours" (the quote the row's: the model's, never checked as the user's) or "- on its own
+    judgement". No word on tests: none runs before a take-in (0.2.0)."""
+    taken = merge.taken or {}
+    # (what that take_in brought in; a record from before it said so: the card's files in)
+    brought = taken.get("files")
+    applied = [one for one in merge.files if one.get("state") == "applied"]
+    files = len(brought) if isinstance(brought, list) else len(applied)
+    words = taken.get("said")
+    # (`taken["plan"]`: an approved plan's work, as KOLONİ read the run - never the model's words)
+    alone = "on the plan you approved" if taken.get("plan") else "on its own judgement"
+    how = "quoting words it gave as yours" if words else alone
+    n = f"{files} file{'' if files == 1 else 's'}"
+    return Decision(
+        id=f"take_in:{merge.id}",
+        at=utc(merge.decided_at or merge.created_at),
+        kind="take_in",
+        who="orchestrator",
+        what=f"Took {name}'s work into the project ({n}) - {how}",
+        quote=said(words),
+        why=None,
+        conversation_id=cid,
+        chat=said(title),
+        link=DecisionLink(kind="agent", id=merge.agent_id),
+        undo="none",
+        undo_reason=_taken_undo(merge),
         seen=None,
     )

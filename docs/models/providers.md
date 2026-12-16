@@ -70,7 +70,7 @@ The buttons at the bottom:
 ## Switching a provider off
 
 Each provider has an **on / off** switch, on its card and at the top of its window. "Off: nothing new
-starts on it - no chat, no agent, no learning; its key and settings stay. A turn already running goes
+starts on it - no chat, no agent, no learning; its key and settings stay. An answer already running goes
 on until it ends; Stop ends it now." Its card then says "switched off".
 
 ## The models of a provider
@@ -94,7 +94,7 @@ on **Check**; no model is run.
 
 ### Codex and Claude Code's own lists
 
-Codex and Claude Code list their own models with no model turn: Codex's app server answers `model/list`,
+Codex and Claude Code list their own models with no model request: Codex's app server answers `model/list`,
 and Claude Code's first answer as it starts (to KOLONİ's `initialize`) names its models; KOLONİ sends it
 nothing else. Measured on 10 Dec 2026 (Codex 0.172.0, Claude Code 2.1.341).
 
@@ -105,7 +105,7 @@ nothing else. Measured on 10 Dec 2026 (Codex 0.172.0, Claude Code 2.1.341).
 - A row with no note of yours takes the CLI's own description as **Its note for agents**, with where it
   came from beside it ("Codex's own list, read 10 Dec"). The team guide the Orchestrator reads says it as
   that CLI's list's words, after your own note and before the catalogue's; and that a listed model is not
-  proven to run on your account: only a turn shows that.
+  proven to run on your account: only a request to it shows that.
 - **Thinking** shows the levels the CLI's list gives for the model, before the catalogue's; a run sends
   the nearest level the model takes.
 - Models the CLI keeps out of its own picker (Codex's hidden ones, Claude Code's older ones) are under
@@ -117,6 +117,16 @@ nothing else. Measured on 10 Dec 2026 (Codex 0.172.0, Claude Code 2.1.341).
   installed or not signed in marks each row **!** "Cannot be used: not installed" (or "not signed in"). One
   too old to answer, or that answers something else, shows what it showed before: "Not known if usable: the
   provider does not list its models; it is checked when first used"; it is asked again five minutes on. Claude Code gets 30 seconds to answer, Codex 40.
+- **Context window** of a Codex model is first the figure Codex's own catalogue gives: with its list KOLONİ reads
+  that catalogue (`codex debug models`, no model request; 15 more seconds at most), and the row says "Context window
+  272,000 tokens, from Codex itself; Codex uses 95 % of it". Where Codex does not name the model, the window is
+  models.dev's, said to be the provider's API figure: the CLI may use less (for `gpt-6-luna` models.dev gives
+  1,050,000 tokens, Codex's catalogue 272,000). Copilot's, Claude Code's and agy's models show models.dev's figure
+  the same way, or "–" (an alias like `fable` shows which model's figures they are). On a Codex row "–" reads "Not
+  known: models.dev does not list it, and Codex's own catalogue did not say" - the catalogue may also not have been
+  read (an older Codex, a read that timed out, not signed in, none yet since KOLONİ started: press **Check**). Hold
+  the pointer over a cell to read where its window came from. Codex's figure is shown on this page only: a role's **How much it reads** card
+  and what KOLONİ summarises against keep the catalogue's window.
 
 **Add a model** adds one by name (a name is one line and cannot start with `-`: it goes to a CLI as the value of `--model`, so one that looks like an option is refused where a provider's, a chat's, a role's (its **Try first** list too) or a knowledge's model is saved, and **Fill from the catalogue** and a server's list skip it; a name already saved that starts so is not changed, but nothing is started with it - agents are not offered it. A role run inside Claude Code is given its model only where that model may run: on the provider's list where **Never run a model that is not on this list** is ticked, and switched on). **Fill from the catalogue** proposes a list: your rows first, then
 what the provider lists with your key, then the bundled models.dev catalogue's models, with their
@@ -127,7 +137,7 @@ KOLONİ do that by itself.
 ## Which model a chat uses
 
 The model button under the message box opens **Model for this conversation**: a **Provider** (the
-first option is the default) and a **Model name**. **Use this model** applies it from the next turn.
+first option is the default) and a **Model name**. **Use this model** applies it from the next answer.
 It runs the Orchestrator. The agents it opens run on their roles' models - a role with no model of its
 own takes its tier's first, not the chat's - and the window lists them for this chat: "This model runs the
 Orchestrator. Agents run on their roles' models: gpt-6.1-sol: Coder, Debugger · haiku: Reviewer", grouped

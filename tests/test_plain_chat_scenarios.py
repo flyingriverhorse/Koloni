@@ -54,6 +54,7 @@ OWN = {"Origin": ORIGIN}
 PLAIN = {
     "web_search",
     "http_request",
+    "read_page",
     "spawn_agent",
     "create_role",
     "ask_user",
@@ -496,17 +497,6 @@ def test_a_plain_chats_spend_is_in_usage_with_no_folder(make_client, wait_run):
     assert row["project_id"] is None and (row["input_tokens"], row["output_tokens"]) == (10, 5)
 
 
-def test_a_plain_chats_turn_is_undone_like_any_other(make_client, wait_run):
-    client, _ = make_client([text("hi")])
-    cid = plain(client)
-    run_id = say(client, cid)
-    done(wait_run(client, cid, run_id))
-    ahead = client.get(f"/api/runs/{run_id}/undo")
-    assert ahead.status_code == 200 and ahead.json()["revert"] == [], ahead.text
-    undone = client.post(f"/api/runs/{run_id}/undo", headers=OWN)
-    assert undone.status_code == 200 and undone.json()["revert"] == [], undone.text
-
-
 # --- moving it ---------------------------------------------------------------------------------
 
 
@@ -569,7 +559,7 @@ def test_a_chat_whose_every_change_was_turned_down_moves(
     make_client, wait_run, project_dir, tmp_path
 ):
     client, _ = make_client(
-        [step(call("write_file", {"path": "made.txt", "content": "x"}, "w")), text("done")]
+        [step(call("write_file", {"path": "AGENTS.md", "content": "x"}, "w")), text("done")]
     )
     here = folder(client, project_dir)
     other = tmp_path / "other"
@@ -581,7 +571,7 @@ def test_a_chat_whose_every_change_was_turned_down_moves(
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     assert client.post(f"/api/file-changes/{change['id']}/reject").status_code == 200
     done(wait_run(client, cid, run_id))
-    assert not (project_dir / "made.txt").exists()
+    assert not (project_dir / "AGENTS.md").exists()
     moved = move(client, cid, there)
     assert moved.status_code == 200 and moved.json()["project_id"] == there, moved.text
 

@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.api import usage
+from app.api.deps import FROM_NO_PAGE
 from app.db.models import Agent
 from tests.keyed import NO_ORIGIN
 from tests.test_agents_teams_scenarios import patch_role, spawn
@@ -127,16 +128,14 @@ def test_the_days_words_hold_the_model_asked_to_its_limit(make_client, wait_run,
 
 def test_going_on_past_a_providers_limit_is_the_users_word(make_client, wait_run, project_dir):
     client, _model, _pid, cid, _run = past(make_client, wait_run, project_dir, [text("b", 1, 1)])
-    # (At Ask: above it a message from no page is refused before the limit is looked at, 0.1.11.)
-    lowered = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "ask"})
-    assert lowered.status_code == 200, lowered.text
+    # (A message from no page is refused before the limit is looked at, at every level - 0.2.0.)
     del client.headers["Origin"]
     going = client.post(
         f"/api/conversations/{cid}/messages",
         json={"content": "more", "over_budget": True},
         headers=NO_ORIGIN,
     )
-    assert (going.status_code, going.json()["detail"]) == (403, "origin not allowed")
+    assert (going.status_code, going.json()["detail"]) == (403, FROM_NO_PAGE)
 
 
 def test_a_requests_limits_read_the_record_once(team, monkeypatch):  # noqa: F811

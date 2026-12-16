@@ -2,7 +2,15 @@ import { mkdirSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { contrasts, openFreshConversation, rail, saveSettings, appSettings, putAppBack } from './helpers'
+import {
+  askBeforeOpening,
+  contrasts,
+  openFreshConversation,
+  rail,
+  saveSettings,
+  appSettings,
+  putAppBack,
+} from './helpers'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
@@ -32,8 +40,10 @@ for (const theme of ['light', 'dark'] as const) {
     await settings.screenshot({ path: path.join(SHOTS, `setting-${theme}.png`) })
     await saveSettings(page, 'When you’re asked')
     await expect.poll(async () => (await (await request.get('/api/settings')).json()).when_away).toBe('lead')
+    // (0.2.0: Ask when it matters opens a Coder on its role's model unasked - every opening is asked here.)
+    await askBeforeOpening(page)
 
-    // A Coder to open (asked at this level), then its question: both the Lead's to answer.
+    // A Coder to open (asked: Always ask), then its question: both the Lead's to answer.
     await page.getByLabel('Message', { exact: true }).fill('vk: greet while I am away')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     const chat = page.getByRole('region', { name: 'Chat' })

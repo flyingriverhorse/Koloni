@@ -1,7 +1,6 @@
 """A project's day, counted from the record - no model is asked: its turns, the
 agents that worked, the files that changed, what waits, what failed and what was spent.
-Read by the Today view, and sent as a text at the time the user set (`Clock.day_notes`).
-Only "Say it in words" asks a model: on the user's click, once."""
+Read by the Today view. Only "Say it in words" asks a model: on the user's click, once."""
 
 import json
 from datetime import UTC, datetime
@@ -121,62 +120,9 @@ def count_day(
     }
 
 
-def _count(n: int, one: str) -> str:
-    """`n` and the noun, plural unless `n` is 1."""
-    return f"{n} {one}{'' if n == 1 else 's'}"
-
-
 def _first(files: list[str]) -> list[str]:
     """The first 20 of the day's files, and how many more there are: what is said of them."""
     return files[:20] + ([f"and {len(files) - 20} more"] if len(files) > 20 else [])
-
-
-def _money(amount: float) -> str:
-    """As the page's `money()` shows it: two to four decimals."""
-    shown = f"{amount:,.4f}"
-    return shown[:-2] + shown[-2:].rstrip("0")
-
-
-def note_text(project: Project, day: dict, when: str = "today") -> str:
-    """The day as the evening's text: the numbers and nothing else. `when`: which day it
-    is, said in its first line."""
-
-    def known(n: int | None) -> str:  # never a made-up zero
-        return "–" if n is None else f"{n:,}"
-
-    tokens = (
-        "at least " if day["tokens_at_least"] else ""
-    ) + f"{known(day['input_tokens'])} in / {known(day['output_tokens'])} out"
-    cost = day["cost"]
-    return "\n".join(
-        [
-            f"KOLONİ — {project.name}, {when}: {_count(day['turns'], 'turn')}, "
-            f"{day['failed']} failed, {day['waiting']} waiting for you.",
-            f"Files changed: {', '.join(_first(day['changed_files'])) or 'none'}.",
-            f"Agents: {', '.join(day['agents']) or 'none'}.",
-            f"Tokens: {tokens}; cost "
-            + (
-                f"{'at least ' if cost['at_least'] else ''}≈ "
-                f"{_money(cost['amount'])} {cost['currency']}"
-                if cost
-                else "–"
-            )
-            + ".",
-        ]
-    )
-
-
-def day_note(
-    session: Session, project: Project, since: datetime, runner, until: datetime | None = None
-) -> str | None:
-    """The evening's text of a project's day (`Clock.day_notes` sends it); with `until`,
-    of a day that is over, sent late. None: the project had no turn that day - one summary
-    time is every project's, a quiet one is not told."""
-    day = count_day(session, project, since, runner, until)
-    if not day["turns"]:
-        return None
-    when = "yesterday (sent late: KOLONİ was closed at its time)" if until else "today"
-    return note_text(project, day, when)
 
 
 def _project(session: Session, project_id: str) -> Project:

@@ -16,7 +16,7 @@ from tests.test_experts_work_scenarios import expert, offered_to, payments
 from tests.test_knowledge_fresh import learn
 from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import by_call, manual, recipe_named, row, strip
-from tests.test_spawn import begin, spawn
+from tests.test_spawn import begin, opens, spawn
 
 GUIDE = {"topic": "KOLONİ guide", "sources": ["koloni-guide:"]}
 
@@ -154,11 +154,17 @@ def test_a_recipe_learn_step_does_not_open_it_however_old_its_guide(make_client,
     """Its guide is old after each update of KOLONİ, and its expert cannot learn: a Learn step
     ("experts": "stale") opening it would pay for a turn that learns nothing."""
     project_docs(project_dir)
-    client, _model = make_client({"Lead": [spawn("Guide expert", "learn", "p0"), text("so")]})
+    client, _model = make_client(
+        {
+            "Lead": opens("Payments lead"),
+            "Payments lead": [spawn("Guide expert", "learn", "p0"), text("so")],
+        }
+    )
     team, pay = payments(client, project_dir)
     learned_by(project_dir, pay["knowledge"])
     guide_expert(client, project_dir, teams=[team["id"]])
     cid, _run_id = manual(client, project_dir, (team, recipe_named(client, "Integration")))
-    snap = until(client, cid, lambda s: by_call(s) and by_call(s)[0][0] != "running")
+    # (the lead's call: the Orchestrator's opened it first)
+    snap = until(client, cid, lambda s: len(by_call(s)) > 1 and by_call(s)[1][0] != "running")
     assert strip(row(snap))[:2] == [("learn", "skipped", 0), ("plan", "now", 0)]
     assert row(snap)["steps"][0]["unmet"] == "no expert's guide is to be learned"

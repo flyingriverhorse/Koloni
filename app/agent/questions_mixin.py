@@ -40,7 +40,6 @@ from app.llm import raw
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.providers import ask_once, mode_of
 from app.memory import earlier, preference_words
-from app.nights import away, parked
 from app.shapes.serialize import file_change_out, question_out
 from app.teams.team import quoted
 from app.todo import topics
@@ -62,16 +61,10 @@ log = logging.getLogger("app.agent")
 DELEGABLE = frozenset({"ask_user", "ask_me", "spawn"})
 # KOLONİ's own cards the Orchestrator answers at Full auto: "Who checks?" of a recipe
 # ("checker"), a "card" - kept work before a recipe starts again, an expert's "Add this to the
-# guide?" - and a sub-agent's Continue / Stop here at its step limit ("steps").
-FULL_AUTO_CARDS = frozenset({"card", "checker", "steps"})
-# The Orchestrator's own ask_user, in a job whose night runs (else the user's).
-OWN = "own"
-# ☾ Away: the kinds its one rule decides (`_decide_after`) - at Full auto or not: those, the
-# step limit's card and the Orchestrator's own question in a job (`OWN`). "card" and "checker" are
-# never decided while away nor after the minutes.
-DECIDES = DELEGABLE | {"steps", OWN}
+# guide?".
+FULL_AUTO_CARDS = frozenset({"card", "checker"})
 # A question whose answer the user types is not decided for them until this long after their
-# last keystroke (`AwayMixin.typing`).
+# last keystroke (`typing`).
 TYPING_HOLD_SECONDS = 120.0
 
 LEAD_AT_ONCE = 2  # the Orchestrator's answers for the user in flight at a time, in one turn
@@ -81,9 +74,10 @@ LEAD_ASKED = (
     "do is answer. {how} Reply with one line of JSON and nothing else: "
     '{{"answer": "...", "why": "one sentence"}}'
 )
-# Why the Orchestrator answers: the user is away (`when_away`), or at Full auto in a turn
-# they watch - said to the Orchestrator and to the agent that asked, never the one for the other.
-LETS_AWAY = "The user is away and lets you, their Orchestrator,"
+# Why the Orchestrator answers: the card waited the user's minutes (`when_away`), or at Full auto
+# in a turn they watch - said to the Orchestrator and to the agent that asked, never one for
+# the other.
+LETS_AWAY = "The user has not answered it in time and lets you, their Orchestrator,"
 LETS_FULL_AUTO = "The user is at Full auto and, by their rule, lets you, their Orchestrator,"
 
 # Seen live: its reasons were English to a user who writes Turkish. The question and
@@ -104,18 +98,6 @@ LEAD_WRITES = "Give a short answer, one line."
 LEAD_COULD_NOT = "The Orchestrator could not answer for you: {why}"
 # A CLI's one-shot answers in a turn, each a request of the user's plan.
 LEAD_CLI_MOST = 10
-# In a job whose night runs: what the Orchestrator is told of its own question - and, of a
-# sub-agent's, the second sentence alone. `park` is an answer it may give; the word decides
-# nothing by itself - the question's record does (`_lead_said_it`).
-PARK = "park"
-PARK_TOO = (
-    "Only if the answer is something only the user can know (a password, an account, a personal "
-    "fact), answer `park`."
-)
-ORCHESTRATOR_AWAY = (
-    f"The user is away. Decide yourself and say what you assumed in one sentence. {PARK_TOO}"
-)
-
 # The Orchestrator's answer for the user, in words (`how`: `HOW_AWAY`...).
 LEAD_ANSWERED = (
     "The Orchestrator answered for the user ({how}): {answer} (its reason: {why}). "
@@ -170,9 +152,8 @@ class QuestionsMixin:
         call_id: str,
         args: dict,
     ) -> tuple[str, str]:
-        """An agent's own ask_user. The Orchestrator's waits for the user, but in a job whose
-        night runs, where it decides its own (`OWN`); the Orchestrator may answer its
-        sub-agents'. The same words and options, answered twice in
+        """An agent's own ask_user. The Orchestrator's waits for the user; the Orchestrator may
+        answer its sub-agents'. The same words and options, answered twice in
         the turn, are not asked a third time: the agent is told the answer stands
         (`ASKED_AGAIN`). Asked `signs.STOP_AT` times, the agent stops (`ASKED_STOPPED`), watched
         or not."""
@@ -200,10 +181,8 @@ class QuestionsMixin:
                 self._stopped_by_koloni(ctx)
             return "failed", ASKED_AGAIN.format(count=count, answer=quoted(answer[:300]))
         ids: list[str] = []
-        # (the Orchestrator's own, in a job whose night runs, is its own to decide - `OWN`)
-        own = OWN if self._parker(ctx, None) else None
         status, output = await self._ask_user(
-            ctx, call_id, args, ids=ids, kind="ask_user" if ctx.depth else own
+            ctx, call_id, args, ids=ids, kind="ask_user" if ctx.depth else None
         )
         with self._factory() as session:
             given = session.get_one(Question, ids[0]).answer
@@ -220,17 +199,14 @@ class QuestionsMixin:
         ids: list[str] | None = None,
         kind: str | None = None,
         tell: bool = True,
-        aside: bool = True,
     ) -> tuple[str, str]:
         """Put a question to the user and wait, however long, for the answer. `leave`:
         the question is KOLONİ's own - may a tool run - and not the agent's; the record
         says so, and the user is shown it as such. `ids`: given, the question's id is put in it.
         `kind`: what KOLONİ marks the question as; the Orchestrator may answer a kind of
-        `DECIDES` or `FULL_AUTO_CARDS`, when `_decide_after` says; None, or any other, waits for
+        `DELEGABLE` or `FULL_AUTO_CARDS`, when `_decide_after` says; None, or any other, waits for
         the user. `tell`: False where the caller tells the desktop
-        itself (`_users_word`). `call_id` None: a card of the turn's own, under no call.
-        `aside` False: asked beside the agent's work, which goes on and keeps its place (its
-        model is slow), as `_spawn_word` waits for an opener that went on."""
+        itself (`_users_word`). `call_id` None: a card of the turn's own, under no call."""
         text, options = plan_question(args)
         with self._factory() as session:
             question = Question(
@@ -254,11 +230,9 @@ class QuestionsMixin:
 
         def heard(answer: str, _waits: bool) -> None:
             # On record the moment it is given, however long the agent then stands in
-            # line for a place: an answer is not asked for twice. (Parked: the user's, later.)
+            # line for a place: an answer is not asked for twice.
             with self._factory() as session:
                 question = session.get_one(Question, question_id)
-                if question.status == "parked":
-                    return
                 question.status, question.answer, question.answered_at = ("answered", answer, now())
                 session.commit()
                 payload = question_out(question)
@@ -266,14 +240,9 @@ class QuestionsMixin:
 
         again: list[str | None] = []  # (given before: its reason then, not the record's wrap)
 
-        def lead_says(
-            answer: str, why: str | None, given_before: bool = False, parks: bool = False
-        ) -> None:
+        def lead_says(answer: str, why: str | None, given_before: bool = False) -> None:
             if given_before:
                 again.append(why)
-            if parks:  # (parked for the user, the job goes on - or, not now, left to them)
-                now_parked = self._park_question(ctx, question_id, offered, why)
-                return future.set_result("") if now_parked else None
             with self._factory() as session:
                 question = session.get_one(Question, question_id)
                 question.answer, question.lead_why = (
@@ -295,11 +264,7 @@ class QuestionsMixin:
             question_id,
         )
         try:
-            answer = await (
-                self._users_word(ctx, future, heard, tell=tell)
-                if aside
-                else self._heard_aside(ctx, future, heard, tell)
-            )
+            answer = await self._users_word(ctx, future, heard, tell=tell)
         finally:
             stand_down()
             self._answers.pop(question_id, None)
@@ -308,9 +273,7 @@ class QuestionsMixin:
         if not leave:
             with self._factory() as session:
                 question = session.get_one(Question, question_id)
-                why, was_parked = question.lead_why, question.status == "parked"
-            if was_parked:
-                return "denied", parked.PARKED_ASKED.format(what=quoted(text))
+                why = question.lead_why
             if again:
                 return "succeeded", USER_AGAIN.format(answer=quoted(answer)) if again[
                     0
@@ -320,52 +283,6 @@ class QuestionsMixin:
                     how=self._how_lead(ctx), answer=quoted(answer), why=quoted(why)
                 )
         return "succeeded", ANSWER_PREFIX + answer
-
-    def _park_question(
-        self: "AgentRunner", ctx: Ctx, question_id: str, options: list[str], why: str | None
-    ) -> bool:
-        """Park an agent's question in a job for the user (`parked.park`), with why: the
-        Orchestrator's, or that it gave no answer that counts. False for no job's question, and
-        where its night runs no more (the user back meanwhile): it waits for them."""
-        if self._parker(ctx, None) is None:
-            return False
-        with self._factory() as session:
-            task = away.job_of(session, ctx.cid)
-            if task is None:
-                return False
-            question = session.get_one(Question, question_id)
-            question.status = "parked"
-            data = {"options": options, "why": why}
-            parked.park(session, task, "question", question_id, question.question, data)
-            session.commit()
-            payload = question_out(question)
-        self.bus.emit(ctx.cid, ctx.run_id, "question.updated", payload)
-        return True
-
-    async def _heard_aside(
-        self: "AgentRunner",
-        ctx: Ctx,
-        asked: asyncio.Future[str],
-        heard: Callable[[str, bool], None],
-        tell: bool,
-    ) -> str:
-        """Wait for the word on a question `_ask_user` asked beside the agent's work, on record as
-        soon as it is there: no place given up or taken back, no "waiting" on its row, as
-        `_users_word` has. It still waits for the user wherever that is counted (`asking`: the
-        board, its toast, Ready)."""
-        if tell:
-            self._tell_waits(ctx, asked)
-        agent_id = ctx.agent_id
-        self._asks_aside[agent_id] = self._asks_aside.get(agent_id, 0) + 1
-        try:
-            word = await asked
-        finally:
-            if (left := self._asks_aside[agent_id] - 1) > 0:
-                self._asks_aside[agent_id] = left
-            else:
-                del self._asks_aside[agent_id]
-        heard(word, False)
-        return word
 
     def _lead_may_answer(
         self: "AgentRunner",
@@ -377,18 +294,17 @@ class QuestionsMixin:
         says: Callable[[str, str], None],
         question_id: str | None = None,
     ) -> Callable[[], None]:
-        """☾ Away's one rule (`_decide_after`): a card of a kind KOLONİ marks as the
-        Orchestrator's goes to it at once, after the app's minutes, or never; a kind it decides
-        (`DECIDES`) is kept for Go away to decide now (`away_now`) whatever its time. `says` puts
+        """The one rule (`_decide_after`): a card of a kind KOLONİ marks as the Orchestrator's
+        goes to it at once, after the app's minutes, or never. `says` puts
         the Orchestrator's answer and why on record and gives the answer to whoever waits on
         `asked`. What it returns stands it down: the question was answered, or is no longer asked.
         shortcut: the time is set as the question is asked, with the app's away setting then
-        (`when_away`, `away_minutes`) - turned on or other minutes count for the next question
-        (Go away decides them all); arm it again on a change if a question is seen to wait."""
-        if kind not in DECIDES | FULL_AUTO_CARDS:
+        (`when_away`, `away_minutes`) - turned on or other minutes count for the next question;
+        arm it again on a change if a question is seen to wait."""
+        if kind not in DELEGABLE | FULL_AUTO_CARDS:
             return lambda: None
-        delay, night = self._when(ctx, kind)
-        if delay is None and kind not in DECIDES:
+        delay = self._when(ctx, kind)
+        if delay is None and kind not in DELEGABLE:
             return lambda: None
         # Asked again word for word, its answer of before (`_lead_answers`) needs no wait.
         if (
@@ -397,49 +313,41 @@ class QuestionsMixin:
             and (ctx.agent_id, text, tuple(options)) in self._lead_said.get(ctx.run_id, {})
         ):
             delay = 0.0
-        held = night and ctx.run_id in self._away_jobs
-        if held:
-            self._lead_asked[ctx.run_id] = self._lead_asked.get(ctx.run_id, 0) + 1
-        decision = _Decision(self, ctx, kind, text, options, asked, says, question_id, held)
+        decision = _Decision(self, ctx, kind, text, options, asked, says, question_id)
         if delay is not None and delay <= 0:
             self._lead_taking.add(asked)
         if delay is not None:
             decision.arm(delay)
-        if kind in DECIDES:
-            self._decidable[asked] = (ctx.cid, decision.now)
         return decision.stand_down
 
-    def _when(self: "AgentRunner", ctx: Ctx, kind: str | None) -> tuple[float | None, bool]:
-        """`_decide_after` as the chat stands now, and whether it is gone from (☾ Away): the
-        chat the user went away from, or a job's of that Away (`away.gone_from`) - not another
-        chat of the project, whose own minutes hold (its money and Stop all are not Away's)."""
+    def _when(self: "AgentRunner", ctx: Ctx, kind: str | None) -> float | None:
+        """`_decide_after` as the chat stands now."""
         with self._factory() as session:
-            conversation = session.get_one(Conversation, ctx.cid)
-            night = away.gone_from(session, ctx.cid) is not None
-            return self._decide_after(ctx, kind, conversation, night), night
+            return self._decide_after(ctx, kind, session.get_one(Conversation, ctx.cid))
 
     def _decide_after(
-        self: "AgentRunner", ctx: Ctx, kind: str | None, conversation: Conversation, night: bool
+        self: "AgentRunner", ctx: Ctx, kind: str | None, conversation: Conversation
     ) -> float | None:
-        """☾ Away's one "when": the seconds before the Orchestrator decides a card for the user;
-        0 at once, None never. At once in a turn they watch at Full auto: the kinds of `DECIDES`
-        and KOLONİ's own cards (`FULL_AUTO_CARDS`), but not a sub-agent to open, which costs money.
-        Otherwise only a kind of `DECIDES`: at once while this chat is gone from (`night`: the
-        chat the user went away from, or a job of that Away), after the app's minutes where the
-        user lets the Orchestrator (`when_away`). The kind is set by
-        KOLONİ where it asks, never read from what is asked: a command, a change, the web, a
-        secret, a folder, another model never come here. The Orchestrator's own question
-        (`OWN`): at once in a job whose night runs, else never."""
-        if kind == OWN:
-            return 0.0 if night and self._parker(ctx, None) else None
-        if kind != "spawn" and kind in DECIDES | FULL_AUTO_CARDS and self._full_auto(ctx):
+        """The one "when": the seconds before the Orchestrator decides a card for the user; 0 at
+        once, None never. At once in a turn they watch at Full auto: the kinds of `DELEGABLE` and
+        KOLONİ's own cards (`FULL_AUTO_CARDS`), but not a sub-agent to open, which costs money.
+        Otherwise only a kind of `DELEGABLE`: after the app's minutes where the user lets the
+        Orchestrator (`when_away`). The kind is set by KOLONİ where it asks, never read from what
+        is asked: a command, a change, the web, a secret, a folder, another model never come here;
+        nor the Orchestrator's own question, which waits for the user."""
+        if kind != "spawn" and kind in DELEGABLE | FULL_AUTO_CARDS and self._full_auto(ctx):
             return 0.0
-        if kind not in DECIDES:
+        if kind not in DELEGABLE:
             return None
-        if night:
-            return 0.0
         own = app_settings(object_session(conversation))
         return own.away_minutes * 60.0 if own.when_away == "lead" else None
+
+    def typing(self: "AgentRunner", question_id: str) -> None:
+        """The user types an answer to question `question_id`, which waits: the Orchestrator
+        holds off answering it for `TYPING_HOLD_SECONDS`. Nothing is kept for a question
+        nobody waits on."""
+        if question_id in self._answers:
+            self._typing_at[question_id] = asyncio.get_running_loop().time()
 
     def _typing_left(self: "AgentRunner", question_id: str | None) -> float:
         """The seconds the user's typing still holds question `question_id` back from the Lead."""
@@ -474,13 +382,13 @@ class QuestionsMixin:
         data, quoted; what
         comes back is taken only as one of the options (any one short line where there are none)
         with a reason. Anything else (the user's choice taken back (the chat's Full auto, or the
-        app's away setting), no Orchestrator at work, the turn's or the night's limit reached,
+        app's away setting), no Orchestrator at work, the turn's limit reached,
         a failure) and the question waits for the user; a
         failure, or an answer that does not count, is said in the chat (`LEAD_COULD_NOT`).
         An Orchestrator on a CLI is asked by a one-shot run of its own CLI with its tools off
         (`ask_once`: its `talker`, or a session with none of KOLONİ's tools), never in its session
-        at work, and only where the app's away setting lets it, or this chat is under Go away:
-        it is a request of the user's plan, and Full auto alone does not say it may be spent.
+        at work, and only where the app's away setting lets it: it is a request of the user's
+        plan, and Full auto alone does not say it may be spent.
         shortcut: a CLI's one-shot run has the summariser's `earlier.SUMMARISER_SECONDS` (90 s),
         not measured against a CLI's start; give it its own once one is seen to time out.
         A CLI that keeps tools of its own when asked to talk (agy: its reading, search and browser
@@ -489,22 +397,20 @@ class QuestionsMixin:
         Codex exec's own web search (`CodexCliClient`, its `talker` too) was measured off on
         4 Nov 2026.
         What it spent is on a record of its own, the Orchestrator's (`_own_request`): in the
-        turn's usage, and a night's money.
+        turn's usage.
         shortcut: it takes no place among the agents at work - the Lead may be at work itself;
         give it one of its own on the provider if a busy local server is seen to queue it. At
         most `LEAD_AT_ONCE` are asked at a time in a turn; the rest wait their turn.
         `kept` (an agent's ask_user): its answer is kept for the turn, and the same agent asking
-        the same words and options again is given it (`LEAD_AGAIN`), with no new call."""
-        lead = self._lead_of(ctx.run_id)
+        the same words and options again is given it (`LEAD_AGAIN`), with no new call. An agent
+        that outlived its answer is answered by that answer's Orchestrator (`_lead_for`)."""
+        lead = self._lead_for(ctx)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = project_of(session, conversation)
             limit = app_settings(session).turn_token_limit
             provider = session.get(Provider, lead.provider_id or "") if lead else None
-            # (The app's away setting - or this chat gone from: Go away is the user's.)
-            lets = app_settings(session).when_away == "lead" or (
-                away.gone_from(session, ctx.cid) is not None
-            )
+            lets = app_settings(session).when_away == "lead"  # (the app's away setting)
             # (Over the month's budget or the provider's limits: KOLONİ asks nothing itself.)
             if (
                 not lets
@@ -551,18 +457,9 @@ class QuestionsMixin:
         ):
             return says(*before, True)
         mode = mode_of(provider)
-        if ctx.run_id in self._away_jobs:
-            try:
-                self._hold_to_away(lead)  # (past the night's time or money: it stops here)
-            except asyncio.CancelledError:
-                return
         who = ctx.name or ctx.role
-        # In a job whose night runs, `park` is one more answer (the record decides, not it)
-        parks = kind in ("ask_user", OWN) and self._parker(ctx, None) is not None
         how = LEAD_PICKS if options else LEAD_WRITES
-        how = f"{ORCHESTRATOR_AWAY if kind == OWN else PARK_TOO} {how}" if parks else how
-        offered = [*options, PARK] if parks and options else options
-        shown = "".join(f"\n- {quoted(raw.hidden(option))}" for option in offered)
+        shown = "".join(f"\n- {quoted(raw.hidden(option))}" for option in options)
         asked_now = [
             {
                 "role": "user",
@@ -615,7 +512,7 @@ class QuestionsMixin:
                     ),
                 )
             return
-        self._lead_said_it(ctx, said, offered, asked, says, None if parks else key, parks)
+        self._lead_said_it(ctx, said, options, asked, says, key)
 
     def _lead_goes_on(
         self: "AgentRunner",
@@ -626,11 +523,10 @@ class QuestionsMixin:
         decision: "_Decision | None" = None,
     ) -> bool:
         """Whether `_lead_answers`, its turn come, still asks: not where the question was answered
-        while it waited, nor where it is the user's again (☾ Away: they came back meanwhile, and
-        `_when` says never, or the rest of the app's minutes from when it was asked, for which
-        `decision` is armed again); and on a CLI only with one more of the turn's left
-        (`_lead_cli_takes`)."""
-        now = None if asked.done() or kind is None else self._when(ctx, kind)[0]
+        while it waited, nor where it is the user's again (`_when` says never now, or the rest of
+        the app's minutes from when it was asked, for which `decision` is armed again); and on a
+        CLI only with one more of the turn's left (`_lead_cli_takes`)."""
+        now = None if asked.done() or kind is None else self._when(ctx, kind)
         if asked.done() or kind is not None and now is None:
             return False
         if (
@@ -652,7 +548,7 @@ class QuestionsMixin:
                 ctx.cid,
                 ctx.run_id,
                 LEAD_COULD_NOT.format(
-                    why=f"it answered {LEAD_CLI_MOST} in this turn, the most on a CLI"
+                    why=f"it answered {LEAD_CLI_MOST} while this answer ran, the most on a CLI"
                 ),
             )
             return False
@@ -667,11 +563,9 @@ class QuestionsMixin:
         asked: asyncio.Future,
         says: Callable[..., None],
         key: tuple | None,
-        parks: bool = False,
     ) -> None:
         """The end of `_lead_answers`: what the Orchestrator said is taken as its answer, or said
-        in the chat not to count. Where it may (`parks`), `park` (an option so spelled too) parks
-        the question. Nothing where the question was answered meanwhile."""
+        in the chat not to count. Nothing where the question was answered meanwhile."""
         picked = lead_pick(_answer(said), options)
         if asked.done():
             return
@@ -679,8 +573,6 @@ class QuestionsMixin:
             self._koloni_line(
                 ctx.cid, ctx.run_id, LEAD_COULD_NOT.format(why="no answer it could read")
             )
-        elif parks and picked[0].casefold() == PARK:
-            says("", picked[1], parks=True)
         else:
             if key is not None:
                 self._lead_said.setdefault(ctx.run_id, {})[key] = picked
@@ -838,13 +730,12 @@ class _Decision:
         asked: asyncio.Future,
         says: Callable[..., None],
         question_id: str | None,
-        held: bool,
     ) -> None:
         self.runner, self.ctx, self.kind, self.text, self.options = runner, ctx, kind, text, options
-        self.asked, self.says, self.question_id, self.held = asked, says, question_id, held
+        self.asked, self.says, self.question_id = asked, says, question_id
         self.timer: asyncio.TimerHandle | None = None
         self.going: list[asyncio.Task] = []
-        self.delay = 0.0  # (its time as armed: at once while away, else the app's minutes)
+        self.delay = 0.0  # (its time as armed: at once at Full auto, else the app's minutes)
         self.since = asyncio.get_running_loop().time()  # (when it was asked)
 
     def left(self, delay: float) -> float:
@@ -857,22 +748,22 @@ class _Decision:
         later = self.runner.call_later or asyncio.get_running_loop().call_later
         if not typed:
             self.delay = delay
-        self.timer = later(delay, self.go, False, typed)
+        self.timer = later(delay, self.go, typed)
 
-    def go(self, forced: bool = False, typed: bool = False) -> None:
-        """The Lead is asked - not while the user types an answer, unless Go away says now; and,
-        the user back since it was armed, only as the rule says now: none - it waits for them;
-        held while they typed, and the rule's time now longer - armed again for that."""
+    def go(self, typed: bool = False) -> None:
+        """The Lead is asked - not while the user types an answer; and only as the rule says
+        now: none - it waits for them; held while they typed, and the rule's time now longer -
+        armed again for that."""
         if self.asked.done():
             return self.let_go(False)
         if any(not task.done() for task in self.going):
             return None
-        now = None if forced else self.runner._when(self.ctx, self.kind)[0]
-        if not forced and now is None:
+        now = self.runner._when(self.ctx, self.kind)
+        if now is None:
             return None
-        if typed and now is not None and now > self.delay:
+        if typed and now > self.delay:
             return self.arm(now)
-        if not forced and (left := self.runner._typing_left(self.question_id)) > 0:
+        if (left := self.runner._typing_left(self.question_id)) > 0:
             return self.arm(left, typed=True)
         task = asyncio.ensure_future(
             self.runner._lead_answers(
@@ -887,38 +778,14 @@ class _Decision:
             )
         )
         self.going.append(task)
-        task.add_done_callback(lambda done: self.let_go(True, parks=not done.cancelled()))
+        task.add_done_callback(lambda _done: self.let_go(True))
         return None
 
-    def now(self) -> None:
-        """Go away: decided now, whatever its time."""
-        if self.timer is not None:
-            self.timer.cancel()
-        self.go(forced=True)
-
-    def let_go(self, tried: bool, parks: bool = False) -> None:
-        """The Orchestrator is done with it: where more waits than the Orchestrator still answers
-        (this question too, once it was `tried` and did not answer), the job waits for the user.
-        Stood down (answered, or no longer asked), this one is on its way out. Tried and not
-        answered, an agent's question in a job whose night runs is parked first (`parks`: the
-        Orchestrator's answer was not cut off by Stop), so nothing waits and nothing is told,
-        unless the job's turn is being cut (its ceiling)."""
-        runner, run_id = self.runner, self.ctx.run_id
-        if (
-            parks
-            and tried
-            and not self.asked.done()
-            and self.kind in ("ask_user", OWN)
-            and run_id not in runner._away_cut
-            and runner._parker(self.ctx, None) is not None
-        ):
-            self.says("", parked.COULD_NOT_ANSWER, parks=True)
-        runner._lead_takes_no_more(self.ctx, self.asked, tried)
-        if self.held:
-            self.held, runner._lead_asked[run_id] = False, runner._lead_asked[run_id] - 1
-            leaving = 0 if tried and not self.asked.done() else 1
-            if runner._asking.get(run_id, 0) - leaving > runner._lead_asked[run_id]:
-                runner._job_waits(run_id, True)
+    def let_go(self, tried: bool) -> None:
+        """The Orchestrator is done with it (this question once it was `tried` and did not
+        answer: now told as waiting for the user). Stood down (answered, or no longer asked), this
+        one is on its way out."""
+        self.runner._lead_takes_no_more(self.ctx, self.asked, tried)
 
     def stand_down(self) -> None:
         """Stand the card down: its timer and the Orchestrator's answer on its way are
@@ -927,6 +794,5 @@ class _Decision:
             self.timer.cancel()
         for task in self.going:
             task.cancel()
-        self.runner._decidable.pop(self.asked, None)
         self.runner._typing_at.pop(self.question_id or "", None)
         self.let_go(False)

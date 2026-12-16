@@ -93,7 +93,6 @@ const startOf = (
         tier_max: from.tier_max,
         kind: from.kind,
         pick_from: from.pick_from,
-        max_steps: from.max_steps,
         max_tokens: from.max_tokens,
         effort: from.effort,
         max_effort: from.max_effort,
@@ -142,13 +141,11 @@ export function RoleEditor({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = (patch: Partial<RoleValues>) => setValues(v => ({ ...v, ...patch }))
-  const [steps, setSteps] = useState(textOf(from?.max_steps))
   const [tokens, setTokens] = useState(textOf(from?.max_tokens))
   const [windowText, setWindowText] = useState(textOf(from?.context_window))
-  const maxSteps = limitOf(steps)
   const maxTokens = limitOf(tokens)
   const contextWindow = limitOf(windowText)
-  const limitsOk = maxSteps !== undefined && maxTokens !== undefined && contextWindow !== undefined
+  const limitsOk = maxTokens !== undefined && contextWindow !== undefined
 
   async function run(action: () => Promise<void>) {
     setBusy(true)
@@ -164,8 +161,8 @@ export function RoleEditor({
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (maxSteps === undefined || maxTokens === undefined || contextWindow === undefined) return
-    const sent = { ...values, max_steps: maxSteps, max_tokens: maxTokens, context_window: contextWindow }
+    if (maxTokens === undefined || contextWindow === undefined) return
+    const sent = { ...values, max_tokens: maxTokens, context_window: contextWindow }
     void run(async () => {
       if (role) await onSave(role.id, sent)
       else await onCreate(sent)
@@ -255,16 +252,7 @@ export function RoleEditor({
       <Section title="It may" id="role-part-tools">
         <RoleTools values={values} pack={pack} toggle={toggle} at={at} off={off} />
       </Section>
-      <RoleLimits
-        at={at}
-        lead={isLead}
-        steps={steps}
-        setSteps={setSteps}
-        maxSteps={maxSteps}
-        tokens={tokens}
-        setTokens={setTokens}
-        maxTokens={maxTokens}
-      />
+      <RoleLimits at={at} tokens={tokens} setTokens={setTokens} maxTokens={maxTokens} />
       <Section title="This role will">
         <RoleSummary
           values={values}
@@ -272,7 +260,6 @@ export function RoleEditor({
           categories={categories}
           uses={uses}
           providers={providers}
-          maxSteps={maxSteps}
           maxTokens={maxTokens}
         />
       </Section>
@@ -424,19 +411,11 @@ function RoleTools({
 
 function RoleLimits({
   at,
-  lead,
-  steps,
-  setSteps,
-  maxSteps,
   tokens,
   setTokens,
   maxTokens,
 }: {
   at: Part | undefined
-  lead: boolean
-  steps: string
-  setSteps: (text: string) => void
-  maxSteps: number | null | undefined
   tokens: string
   setTokens: (text: string) => void
   maxTokens: number | null | undefined
@@ -445,40 +424,9 @@ function RoleLimits({
     <details id="role-part-limits" className="more role-limits" open={at === 'limits'}>
       <summary>
         Safety stops for one agent
-        {(maxSteps || maxTokens) && <span className="muted"> · set</span>}
+        {maxTokens && <span className="muted"> · set</span>}
       </summary>
-      <p className="choice-note">
-        Stops one runaway agent of this role. Empty:{' '}
-        {lead ? 'no step limit for the Orchestrator' : 'KOLONİ’s own step limit'}.
-      </p>
-      <div className="field">
-        <label htmlFor="role-max-steps">At most this many steps</label>
-        <input
-          id="role-max-steps"
-          className="input mono"
-          inputMode="numeric"
-          value={steps}
-          placeholder="No limit"
-          aria-invalid={maxSteps === undefined || undefined}
-          aria-describedby="role-max-steps-note role-max-steps-more"
-          onChange={e => setSteps(e.target.value)}
-        />
-        <span className="choice-note">
-          <span id="role-max-steps-note">
-            {maxSteps === undefined ? 'A whole number above zero, or empty for no limit. ' : ''}
-            Model steps one agent of this role takes, added up over its task and each time it is told to go on, in this
-            turn or a later one. A CLI working with its own tools (native) takes no steps KOLONİ can count: this limit
-            does not hold it.
-          </span>{' '}
-          {/* What the limit does not hold is in sight, above; how it stops is behind ⓘ. */}
-          <Hint doc={GUIDE.editingRole} id="role-max-steps-more">
-            A change to the limit reaches an agent already open the next time it is told to go on. At the limit that
-            agent stops as failed and says so; the agent that opened it hears it and goes on, and for the Orchestrator
-            the work on the message ends. KOLONİ’s own step limit still holds. For a CLI session each message it writes
-            is a step.
-          </Hint>
-        </span>
-      </div>
+      <p className="choice-note">Stops one runaway agent of this role. Empty: no limit.</p>
       <div className="field">
         <label htmlFor="role-max-tokens">At most this many tokens</label>
         <input
@@ -524,7 +472,6 @@ function RoleSummary({
   categories,
   uses,
   providers,
-  maxSteps,
   maxTokens,
 }: {
   values: RoleValues
@@ -532,7 +479,6 @@ function RoleSummary({
   categories: NonNullable<EditorProps['categories']>
   uses: Uses
   providers: Provider[]
-  maxSteps: number | null | undefined
   maxTokens: number | null | undefined
 }) {
   const asks = ROLE_TOOLS.filter(tool => tool.asks && values.tools.includes(tool.name)).map(tool =>
@@ -560,14 +506,7 @@ function RoleSummary({
           ? `ask you first before it may ${asks.join(', ')}, as the chat’s permission level says`
           : 'never wait for your yes'}
       </p>
-      {(maxSteps || maxTokens) && (
-        <p>
-          stop one agent at{' '}
-          {[maxSteps && `${maxSteps} steps`, maxTokens && `${maxTokens.toLocaleString('en-US')} tokens`]
-            .filter(Boolean)
-            .join(' or ')}
-        </p>
-      )}
+      {maxTokens && <p>stop one agent at {maxTokens.toLocaleString('en-US')} tokens</p>}
     </div>
   )
 }

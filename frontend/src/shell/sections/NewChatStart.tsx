@@ -1,10 +1,9 @@
 import { type ReactNode, useId } from 'react'
 import type { AppSettings, AppSettingsPatch, PermissionMode, Provider } from '../../api/types'
-import { LEVELS, NO_CHECKS_AT_FULL_AUTO, PLAN_FIRST, RUNS_UNASKED } from '../../chat/levels'
-import { AUTO_COSTS, AUTO_OVERRIDES, AUTO_REST, nowOf, runsOn } from '../../models/ModelPicker'
+import { LEVELS, PLAN_FIRST, RUNS_UNASKED } from '../../chat/levels'
+import { nowOf, runsOn } from '../../models/ModelPicker'
 import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
-import { Hint } from '../Hint'
 import { modelName } from '../modelName'
 import { fromOf, Marked, Row, useField } from './part'
 import { USUAL } from './usual'
@@ -69,17 +68,14 @@ interface Start {
   planFirst: boolean
   /** A Model list value. */
   model: string
-  auto: boolean
 }
 
-/** The section sentence's part: "A new chat starts at Auto-edit files, planning first, on Second · big, its
- *  Orchestrator’s model chosen for each message." */
-export function newChatSaid(start: { mode: PermissionMode; planFirst: boolean; model: string | null; auto: boolean }) {
+/** The section sentence's part: "A new chat starts at Auto-edit files, planning first, on Second · big." */
+export function newChatSaid(start: { mode: PermissionMode; planFirst: boolean; model: string | null }) {
   const parts = [
     `A new chat starts at ${LEVELS[start.mode].name}`,
     start.planFirst && 'planning first',
     start.model && `on ${start.model}`,
-    start.auto && 'its Orchestrator’s model chosen for each message',
   ]
   return `${parts.filter(Boolean).join(', ')}.`
 }
@@ -91,24 +87,20 @@ function patchOf(settings: AppSettings, now: Start): AppSettingsPatch {
     ...(now.mode !== settings.new_chat_mode && { new_chat_mode: now.mode }),
     ...(now.planFirst !== settings.new_chat_plan_first && { new_chat_plan_first: now.planFirst }),
     ...(now.model !== chosenOf(settings) && { new_chat_provider_id: provider, new_chat_model_id: model }),
-    ...(now.auto !== settings.new_chat_lead_auto && { new_chat_lead_auto: now.auto }),
   }
 }
 
 const MODE_WHY =
-  'The level every chat you start begins at; a chat’s own is under its message box, and changing it there changes only that chat. A chat KOLONİ opens itself - To-do’s Do in chat and Plan it in a chat - starts at Ask before changes; a job while you’re away takes the level of the chat you went away from. Chats made before keep theirs.'
+  'The level every chat you start begins at; a chat’s own is under its message box, and changing it there changes only that chat. A chat KOLONİ opens itself - Plan it in a chat - starts at Auto-edit files. Chats made before keep theirs; one that was at Ask before changes, gone in 0.2.0, is at Auto-edit files now.'
 
-/** The level; at Full auto, that commands run unasked - and, where After a change is Nothing, what the level menu says
- *  then (`LevelMenu`'s checks row). */
+/** The level; at Full auto, that commands run unasked. */
 function ModeRow({
   mode,
   saved,
-  unchecked,
   onChange,
 }: {
   mode: PermissionMode
   saved: PermissionMode
-  unchecked: boolean
   onChange: (mode: PermissionMode) => void
 }) {
   return (
@@ -118,12 +110,7 @@ function ModeRow({
       doc={GUIDE.newChat}
       why={MODE_WHY}
       warn={
-        mode === 'full_auto' && (
-          <>
-            <span className="choice-note level-warn">{RUNS_UNASKED} In every chat you start.</span>
-            {unchecked && <span className="choice-note level-warn">{NO_CHECKS_AT_FULL_AUTO}</span>}
-          </>
-        )
+        mode === 'full_auto' && <span className="choice-note level-warn">{RUNS_UNASKED} In every chat you start.</span>
       }
       from={fromOf(mode, saved, USUAL.new_chat_mode)}
     >
@@ -168,7 +155,7 @@ function ModelRow({ value, saved, onChange }: { value: string; saved: string; on
       from={fromOf(value, saved, '')}
     >
       <select id="new-chat-model" className="input" value={value} onChange={e => onChange(e.target.value)}>
-        <option value="">Models page’s first (now: {nowOf(providers, null, null, false).rest})</option>
+        <option value="">Models page’s first (now: {nowOf(providers, null, null).rest})</option>
         {listed.map(([key, label]) => (
           <option key={key} value={key}>
             {label}
@@ -183,8 +170,8 @@ function ModelRow({ value, saved, onChange }: { value: string; saved: string; on
 }
 
 /**
- * Settings › How agents work's group (Settings in one place, slice 4): the level, Plan first, model and "Orchestrator
- * model: automatic" every chat you start begins with (`app.db.models.new_chat`) - its fields (`part.useField`, so the
+ * Settings › How agents work's group (Settings in one place, slice 4): the level, Plan first and model every chat
+ * you start begins with (`app.db.models.new_chat`) - its fields (`part.useField`, so the
  * event every chat is told moves an untouched one), what its Save sends, its rows, its sentence.
  */
 export function useNewChatStart(settings: AppSettings): { patch: AppSettingsPatch; view: ReactNode; said: string } {
@@ -192,7 +179,6 @@ export function useNewChatStart(settings: AppSettings): { patch: AppSettingsPatc
   const [mode, setMode] = useField(settings.new_chat_mode)
   const [planFirst, setPlanFirst] = useField(settings.new_chat_plan_first)
   const [model, setModel] = useField(chosenOf(settings))
-  const [auto, setAuto] = useField(settings.new_chat_lead_auto)
   const id = useId()
   const view = (
     <>
@@ -202,12 +188,7 @@ export function useNewChatStart(settings: AppSettings): { patch: AppSettingsPatc
         under its message box.
       </p>
       <div role="group" aria-labelledby={id} className="set-sub">
-        <ModeRow
-          mode={mode}
-          saved={settings.new_chat_mode}
-          unchecked={settings.after_change === 'nothing'}
-          onChange={setMode}
-        />
+        <ModeRow mode={mode} saved={settings.new_chat_mode} onChange={setMode} />
         <Marked from={fromOf(planFirst, settings.new_chat_plan_first, USUAL.new_chat_plan_first)}>
           <label className="choice">
             <input type="checkbox" checked={planFirst} onChange={e => setPlanFirst(e.target.checked)} />
@@ -217,25 +198,9 @@ export function useNewChatStart(settings: AppSettings): { patch: AppSettingsPatc
           </label>
         </Marked>
         <ModelRow value={model} saved={chosenOf(settings)} onChange={setModel} />
-        <Marked from={fromOf(auto, settings.new_chat_lead_auto, USUAL.new_chat_lead_auto)}>
-          <label className="choice">
-            <input
-              type="checkbox"
-              aria-label={`Orchestrator model: automatic ${AUTO_COSTS} ${AUTO_OVERRIDES} ${AUTO_REST}`}
-              checked={auto}
-              onChange={e => setAuto(e.target.checked)}
-            />
-            <span>
-              Orchestrator model: automatic
-              <span className="choice-note">
-                {AUTO_COSTS} {AUTO_OVERRIDES} <Hint doc={GUIDE.autoModel}>{AUTO_REST}</Hint>
-              </span>
-            </span>
-          </label>
-        </Marked>
       </div>
     </>
   )
-  const said = newChatSaid({ mode, planFirst, model: modelSaid(providers, model), auto })
-  return { patch: patchOf(settings, { mode, planFirst, model, auto }), view, said }
+  const said = newChatSaid({ mode, planFirst, model: modelSaid(providers, model) })
+  return { patch: patchOf(settings, { mode, planFirst, model }), view, said }
 }

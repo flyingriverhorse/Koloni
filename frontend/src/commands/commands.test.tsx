@@ -82,7 +82,7 @@ test('a server’s row has Stop while it runs (slice 42b), and a CLI’s own com
   render(<CommandRow command={command('k4', 'r', { origin: 'cli', status: 'approved', exit_code: null })} />)
   expect(screen.getByRole('button', { name: 'Stop pytest -q' })).toHaveAttribute(
     'title',
-    'Ends the turn of the CLI that runs it',
+    'Ends the CLI’s current answer',
   )
 })
 
@@ -305,99 +305,42 @@ test('a command a line of yours forbids says it was not run, with that line and 
   expect(screen.getByText('refused')).toBeInTheDocument()
 })
 
-test('a card the check found nothing of yours for says so - and not the check’s own sentence, a model’s words', () => {
-  const asked = command('k', 'r', {
-    status: 'proposed',
-    command: 'rm -rf build',
-    judged: judged({ verdict: 'ask', why: 'Run it: the user surely meant it.' }),
-  })
-  const { rerender } = render(<CommandApproval command={asked} onDecide={vi.fn()} />)
-  const line = () => screen.getByText(/^Nothing you said covers this\./)
-  expect(line()).toHaveAttribute('role', 'note')
-  expect(line()).toHaveTextContent(/^Nothing you said covers this\.$/)
-  expect(screen.queryByText(/surely meant it/)).not.toBeInTheDocument()
-  rerender(<CommandApproval command={{ ...asked, judged: null }} onDecide={vi.fn()} />)
-  expect(screen.queryByText(/Nothing you said covers this/)).not.toBeInTheDocument()
-})
-
-// K5 (decision 7): a push, a pull request opened or merged that a sentence of yours asked for - quoted, one click.
-const said = (quote: string, action: 'push' | 'pr' | 'merge') =>
-  judged({ kind: 'said', verdict: 'ask', quote, source: 'message', model: '', action })
-const question = () => document.querySelector('.cmd-approval-kicker')
-
+// (Its line says what happened, by the record's kind: a push let go on two keys went on your word - it was never "Not
+// run"; an old record of the words check reads as it was kept; an old card's record on a row that ran says nothing.)
 test.each([
-  ['git push -u origin k-x', 'push' as const, 'push et', 'You said “push et” — push now?', 'Push, as you said'],
   [
-    'gh pr create -t Fix -B main',
-    'pr' as const,
-    'Open a PR.',
-    'You said “Open a PR.” — open the pull request now?',
-    'Open the PR, as you said',
+    judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message' }),
+    'exited',
+    'Ran on your word: “Push it.” (your message)',
   ],
   [
-    'gh pr merge 12 --squash',
-    'merge' as const,
-    'Merge it.',
-    'You said “Merge it.” — merge the pull request now?',
-    'Merge, as you said',
+    judged({ kind: 'words', verdict: 'refuse', quote: 'Never push to main.', source: 'rules' }),
+    'refused',
+    'Not run · your rule: “Never push to main.” (This project’s rules)',
   ],
-  // (the verb is the server's reading of the line, never the line's own spelling)
-  [
-    '"gh" pr merge 12',
-    'merge' as const,
-    'Merge it.',
-    'You said “Merge it.” — merge the pull request now?',
-    'Merge, as you said',
-  ],
-])('a card for %s quotes your sentence and runs on one click', async (line, action, quote, ask, run) => {
-  const onDecide = vi.fn().mockResolvedValue(undefined)
-  const asked = command('k', 'r', {
-    status: 'proposed',
-    command: line,
-    suggested_prefix: '',
-    danger: 'It sends work off this machine (git push).',
-    judged: said(quote, action),
-  })
-  render(<CommandApproval command={asked} onDecide={onDecide} />)
-  expect(question()).toHaveTextContent(ask)
-  expect(question()?.querySelector('bdi')).toHaveTextContent(quote)
-  expect(screen.queryByText('Run this command?')).not.toBeInTheDocument()
-  expect(screen.queryByText(/Nothing you said covers this/)).not.toBeInTheDocument()
-  // (its two buttons, keyboard first: the verb, then Reject)
-  expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([run, 'Reject'])
-  await userEvent.tab()
-  expect(screen.getByRole('button', { name: run })).toHaveFocus()
-  await userEvent.keyboard('{Enter}')
-  expect(onDecide).toHaveBeenCalledWith('once')
+  [judged({ kind: 'said', verdict: 'ask', quote: 'Push it.', source: 'message', model: '' }), 'exited', null],
+  // (a record of the two keys on a command that was not let go - refused, turned down, on its card - says nothing)
+  [judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message' }), 'refused', null],
+] as const)('a record’s line under its row says what happened (%#)', (record, status, line) => {
+  render(<CommandRow command={command('k', 'r', { status, command: 'git push', judged: record })} />)
+  if (line) expect(screen.getByText(line)).toBeInTheDocument()
+  expect(screen.queryAllByText(/your rule|your word/)).toHaveLength(line ? 1 : 0)
 })
 
-test('a card with no sentence of yours quoted stays “Run this command?” with Run once', () => {
+test('a card is “Run this command?” with Run once', () => {
   render(
     <CommandApproval command={command('k', 'r', { status: 'proposed', command: 'git push' })} onDecide={vi.fn()} />,
   )
   expect(screen.getByText('Run this command?')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Run once' })).toBeInTheDocument()
-  expect(screen.queryByText(/as you said/)).not.toBeInTheDocument()
 })
 
-test('a quote that turns its reading order around stays inside its own bdi, not over the card’s words', () => {
-  // (the server takes such marks out; the bdi keeps any right-to-left text from reordering the question)
-  const quote = 'גרסה push it'
-  render(
-    <CommandApproval
-      command={command('k', 'r', { status: 'proposed', command: 'git push', judged: said(quote, 'push') })}
-      onDecide={vi.fn()}
-    />,
-  )
-  const bdi = question()?.querySelector('bdi')
-  expect(bdi?.textContent).toBe(quote)
-  expect(bdi?.previousSibling?.textContent).toBe('You said “')
-  expect(bdi?.nextSibling?.textContent).toBe('” — ')
-  expect(question()).toHaveTextContent(`You said “${quote}” — push now?`)
-})
-
-test('a said record with no action - one from before it was kept - is the plain card', () => {
-  const judgedThen = { ...said('Push it.', 'push'), action: null }
+// (0.2.0: Check what I said first is gone - a card kept from before with its record, quoting your sentence or saying
+// nothing of yours covered it, is the plain card)
+test.each([
+  judged({ kind: 'said', verdict: 'ask', quote: 'Push it.', source: 'message', model: '' }),
+  judged({ kind: 'words', verdict: 'ask', why: 'Run it: the user surely meant it.' }),
+])('an old card of the words check is the plain card', judgedThen => {
   render(
     <CommandApproval
       command={command('k', 'r', { status: 'proposed', command: 'git push', judged: judgedThen })}
@@ -406,6 +349,7 @@ test('a said record with no action - one from before it was kept - is the plain 
   )
   expect(screen.getByText('Run this command?')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Run once' })).toBeInTheDocument()
+  expect(screen.queryByText(/Nothing you said|You said|surely meant it/)).not.toBeInTheDocument()
 })
 
 test('a delete KOLONİ found disposable offers Allow such deletes in every project, until the app allows them', async () => {
@@ -469,7 +413,7 @@ test('a test command the Orchestrator named asks “Use it?” with two answers,
   expect(screen.getAllByRole('button').map(one => one.textContent)).toEqual(['Use it', 'Not this'])
   expect(
     screen.getByText(
-      'Use it: KOLONİ runs it after every change from now on, in every chat of this project, without asking. You can change that on the Project page.',
+      'Use it: it becomes this project’s test command, and runs without asking whenever the tests are run, in every chat of this project. You can change that on the Project page.',
     ),
   ).toBeInTheDocument()
   expect(screen.queryByText(/Always run|Run once|Reject/)).toBeNull()

@@ -57,18 +57,12 @@ def require_own_origin(request: Request) -> None:
         raise HTTPException(403, "origin not allowed")
 
 
-# A message from anywhere but the app's own page to a chat above Ask.
-FROM_NO_PAGE = (
-    "This chat is above Ask before changes, so it takes a message only from KOLONİ's own page: "
-    "send it from there, or set the chat to Ask before changes first."
-)
+# A message from anywhere but the app's own page.
+FROM_NO_PAGE = "KOLONİ takes a message only from its own page: send it from there."
 
 
-def from_own_page(request: Request, level: str) -> bool:
-    """Whether a message comes from the app's own page. One that says
-    nothing of where it is from (an agent's command, say) is never the user's word, and above
-    Ask its turn would run with no card: only a chat at Ask (`level`) takes it (403)."""
-    own = is_own_page(request)
-    if level != "ask" and not own:
+def require_own_page_message(request: Request) -> None:
+    """A message is the user's word, from the app's own page: one that says nothing of where it is
+    from (an agent's command, say) would start a turn nobody asked for (403)."""
+    if not is_own_page(request):
         raise HTTPException(403, FROM_NO_PAGE)
-    return own

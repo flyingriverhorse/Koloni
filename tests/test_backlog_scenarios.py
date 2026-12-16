@@ -119,7 +119,7 @@ def owner_works(make_client, project_dir, wait_run, *calls, before=None):
     return client, pid
 
 
-def test_a_role_of_the_users_given_add_task_is_offered_it_and_its_task_waits(
+def test_a_role_of_the_users_given_add_task_is_offered_it_and_its_task_is_added(
     make_client, project_dir, wait_run
 ):
     # The role panel's Backlog tiles (25 Oct): a role made by the user, then given add_task.
@@ -150,10 +150,13 @@ def test_a_role_of_the_users_given_add_task_is_offered_it_and_its_task_waits(
     wait_run(client, cid, run_id)
     assert "add_task" in [tool["function"]["name"] for tool in model.tool_args[1]]
     (task,) = backlog(client, pid)
-    assert (task["title"], task["status"], task["created_by"]) == ("dark mode", "proposed", "agent")
+    assert (task["title"], task["status"], task["created_by"]) == ("dark mode", "todo", "agent")
+    assert task["po"]["added_by"] == "Forager"  # (a sub-agent: by its name)
 
 
-def test_a_task_an_agent_adds_waits_for_the_users_word(make_client, project_dir, wait_run):
+def test_a_task_an_agent_adds_is_on_the_list_and_the_user_removes_it(
+    make_client, project_dir, wait_run
+):
     client, pid = owner_works(
         make_client,
         project_dir,
@@ -162,26 +165,15 @@ def test_a_task_an_agent_adds_waits_for_the_users_word(make_client, project_dir,
         call("add_task", {"title": "remember me"}, "a2"),
     )
     form, remember = backlog(client, pid)
-    assert (form["status"], form["created_by"]) == ("proposed", "agent")
-    decide = f"/api/backlog/{form['id']}/decide"
-    assert (
-        client.post(
-            decide, json={"decision": "approve"}, headers={"Origin": "http://elsewhere.example"}
-        ).status_code
-        == 403
-    )
-    assert client.post(decide, json={"decision": "approve"}).status_code == 200
-    assert (
-        client.post(
-            f"/api/backlog/{remember['id']}/decide", json={"decision": "reject"}
-        ).status_code
-        == 200
-    )
+    assert (form["status"], form["created_by"]) == ("todo", "agent")
+    gone = f"/api/backlog/{remember['id']}"
+    assert client.delete(gone, headers={"Origin": "http://elsewhere.example"}).status_code == 403
+    assert client.delete(gone).status_code == 204
     (kept,) = backlog(client, pid)
     assert (kept["title"], kept["status"]) == ("login form", "todo")
 
 
-def test_a_change_an_agent_proposes_waits_and_an_assessment_does_not(
+def test_a_change_an_agent_makes_and_an_assessment_are_there_at_once(
     make_client, project_dir, wait_run
 ):
     def change_and_assess(client, pid):
@@ -197,43 +189,8 @@ def test_a_change_an_agent_proposes_waits_and_an_assessment_does_not(
 
     client, pid = owner_works(make_client, project_dir, wait_run, before=change_and_assess)
     (seen,) = backlog(client, pid)
-    assert seen["priority"] == "normal" and seen["pending"] == {"priority": "high"}
+    assert seen["priority"] == "high" and seen["pending"] is None  # (0.2.0: no card)
     assert seen["assessment"] == "Criteria 1 and 2 met; no test for 3." and seen["status"] == "todo"
-    assert (
-        client.post(f"/api/backlog/{seen['id']}/decide", json={"decision": "approve"}).status_code
-        == 200
-    )
-    (after,) = backlog(client, pid)
-    assert (after["priority"], after["pending"]) == ("high", None)
-
-
-def test_work_the_backlog_starts_the_next_task_and_its_end_waits_for_review(
-    make_client, project_dir, wait_run
-):
-    client, _model = make_client([text("made the form")])
-    client.headers.update(ORIGIN)
-    pid = project(client, project_dir)
-    add(client, pid, "later", priority="low")
-    task = add(client, pid, "login form", criteria="shows errors")
-    started = client.post(
-        f"/api/projects/{pid}/backlog/do-in-chat", json={"task_ids": [task["id"]]}
-    )
-    assert started.status_code == 200, started.text
-    cid = started.json()["conversation_id"]
-    assert started.json()["queued"] == [task["id"]]
-    snap = client.get(f"/api/conversations/{cid}").json()
-    first = snap["messages"][0]["content"]
-    assert "login form" in first and "shows errors" in first
-    wait_run(client, cid, snap["runs"][0]["id"])
-    (doing,) = [t for t in backlog(client, pid) if t["id"] == task["id"]]
-    # (With the turns: on a macOS runner it once came back "blocked", which only a failed or
-    # unfinished first turn and its fix round give.)
-    assert (doing["status"], doing["conversation_id"]) == ("review", cid), [
-        (r["status"], r["error"]) for r in client.get(f"/api/conversations/{cid}").json()["runs"]
-    ]
-    assert client.patch(f"/api/backlog/{task['id']}", json={"status": "done"}).status_code == 200
-    done = client.post(f"/api/projects/{pid}/backlog/do-in-chat", json={"task_ids": [task["id"]]})
-    assert done.status_code == 422  # (done: not to do now)
 
 
 def test_a_task_whose_work_waits_outside_the_project_is_said_to(make_client, project_dir, wait_run):
@@ -246,6 +203,7 @@ def test_a_task_whose_work_waits_outside_the_project_is_said_to(make_client, pro
     task = add(client, pid, "login form")
     cid = run_todo(client, pid)["conversation_id"]
     snap = wait_run(client, cid, client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"])
+    client.patch(f"/api/backlog/{task['id']}", json={"status": "review"})  # (as a night's job ends)
     assert [(t["status"], t["not_in"]) for t in backlog(client, pid)] == [("review", False)]
     with client.app.state.session_factory() as session:  # its copy kept for the user's word
         kept = Merge(

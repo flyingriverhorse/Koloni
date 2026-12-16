@@ -42,19 +42,7 @@
   pointer-events: none;
 }
 
-/* Bottom right, over everything; at most three, newest last. */
-.toasts {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: min(420px, calc(100vw - 32px));
-}
-
-/* The top bar's bell: every note of the page (Toasts.tsx Recent). */
+/* The top bar's bell: every note of the page (NotificationBell.tsx Recent). */
 .bell-slot:empty {
   display: none;
 }
@@ -74,24 +62,6 @@
 }
 
 .recent-text {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.toast {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow-lg);
-  color: var(--text);
-}
-
-.toast > span {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -487,15 +457,6 @@
   font-weight: normal;
 }
 
-/* A night's job on Ready for you: what it asks, whole, then the way to its chat. */
-.ready-night {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  overflow-wrap: anywhere;
-}
-
 /* Work (0.1.10): Ready for you and To-do, two tabs under the page's heading - the tab shown fills the page and scrolls
    by itself, its tabs staying in sight; on a narrow window the page scrolls as one. */
 .ready-page {
@@ -596,58 +557,6 @@
   font-size: var(--text-heading);
 }
 
-/* Nothing new since you last looked: one line, never an empty box. */
-.ready-nothing {
-  margin: 0;
-  padding: 10px 14px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius);
-}
-
-/* The night's report: written as a report - one sentence, a row per job -, the honey line on its left. */
-.ready-left > .night-strip {
-  margin: 0;
-  border-left: 4px solid var(--accent-fill);
-  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
-}
-
-.ready-lede {
-  margin: 0;
-  max-width: 60ch;
-  font-size: var(--text-section);
-  font-weight: var(--weight-strong);
-  line-height: 1.35;
-}
-
-/* Your word for tonight, as you wrote it: its lines kept, a long one wrapped. */
-.ready-word {
-  margin: 0;
-  max-width: 72ch;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.ready-jobs .away-job {
-  padding: 4px 0;
-  border: 0;
-  background: none;
-}
-
-.ready-jobs .away-job > .cell {
-  margin-top: 3px;
-}
-
-.ready-report-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  margin: 0;
-  padding-top: 10px;
-  border-top: 1px dashed var(--border);
-  color: var(--muted);
-  font-size: var(--text-note);
-}
-
 /* Waiting for your word on the page: one list in one frame, a row each. */
 .ready-page .ready-items {
   gap: 0;
@@ -681,187 +590,6 @@
   .ready-left,
   .todo-half {
     overflow: visible;
-  }
-}
-
-/* The night strip (Part B): a lane per job on one time axis - its bar from its start to its end, the decisions made for
-   you at their times as hexagons in their decider's colour, filled while they wait for your OK. */
-.night-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0 0 20px;
-  padding: 16px 18px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.night-head,
-.night-tools,
-.night-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-}
-
-.night-head {
-  justify-content: space-between;
-}
-
-.night-head h2 {
-  margin: 0;
-  font-size: var(--text-heading);
-}
-
-.night-lanes {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.night-row {
-  display: grid;
-  grid-template-columns: minmax(80px, 170px) minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-}
-
-.night-job {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.night-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.night-push {
-  color: var(--accent);
-  font-size: var(--text-meta);
-}
-
-.night-axis {
-  position: relative;
-  height: 16px;
-  color: var(--faint);
-  font-size: var(--text-meta);
-}
-
-.night-axis span {
-  position: absolute;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-
-.night-axis span:first-child {
-  transform: none;
-}
-
-.night-axis span:last-child {
-  transform: translateX(-100%);
-}
-
-.night-lane {
-  position: relative;
-  height: 22px;
-  border-left: 1px solid var(--border);
-  border-right: 1px solid var(--border);
-}
-
-.night-bar {
-  display: inline-block;
-  box-sizing: border-box;
-  min-width: 8px;
-  height: 8px;
-  border: 1px solid;
-  border-radius: 4px;
-}
-
-.night-lane .night-bar {
-  position: absolute;
-  top: 7px;
-}
-
-.night-key .night-bar {
-  width: 18px;
-}
-
-.night-done {
-  border-color: var(--ok);
-  background: color-mix(in srgb, var(--ok) 22%, transparent);
-}
-
-.night-waits {
-  border-color: var(--accent-fill);
-  background: repeating-linear-gradient(135deg, var(--accent-soft) 0 6px, transparent 6px 10px);
-}
-
-.night-off {
-  border-color: var(--warn);
-  border-style: dashed;
-}
-
-.night-hex {
-  position: absolute;
-  top: 2px;
-}
-
-.night-hex polygon,
-.night-hex-key polygon {
-  fill: var(--surface);
-  stroke: currentColor;
-  stroke-width: 2;
-}
-
-.night-hex polygon.night-unseen,
-.night-hex-key polygon.night-unseen {
-  fill: currentColor;
-}
-
-.night-hex-key {
-  color: var(--muted);
-}
-
-.night-foot {
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-
-.night-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.night-unchecked {
-  margin-left: auto;
-}
-
-.night-unchecked-list {
-  flex-basis: 100%;
-  margin: 0;
-  padding-left: 18px;
-}
-
-/* On a narrow screen a lane takes the width, its job's title above it. */
-@media (max-width: 640px) {
-  .night-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
-  }
-
-  .night-axis-row > span:first-child {
-    display: none;
   }
 }
 

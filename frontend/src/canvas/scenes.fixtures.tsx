@@ -82,8 +82,7 @@ const team = (
   why: null,
   state: { run_id: 'r', team: name, recipe: 'Recipe', status, why: null, steps, agents, ended_ready: false, passes },
 })
-const po = { provider_name: null, model_id: 'haiku', heard: true, proposed: 0, dropped: [], dropped_more: 0 }
-const over = (more: Partial<ConvState['runs'][number]> = {}) => [run('r', 'completed', { po, ...more } as never)]
+const over = (more: Partial<ConvState['runs'][number]> = {}) => [run('r', 'completed', more)]
 
 /**
  * A plain turn: the Orchestrator alone (picture 2), or with a Docs writer it opened that changed a file and noted something
@@ -128,8 +127,6 @@ export function fixRound() {
     why: fixers.length ? '1 blocking finding' : null,
     sent: fixers.length ? ('fix' as const) : null,
     fixers,
-    diagnosis: null,
-    tier: null,
   })
   return convState({
     runs: over(),
@@ -151,7 +148,7 @@ export function fixRound() {
   })
 }
 
-/** Evolve, two rounds of two Coders, KOLONİ's Checks at its end (picture 6). */
+/** Evolve, two rounds of two Coders, at its end (picture 6; since 0.2.0 KOLONİ runs no check at a recipe's end). */
 export function evolved() {
   const web = team(
     'web',
@@ -162,7 +159,7 @@ export function evolved() {
       { part: 'build', agents: ['c3', 'c4'] },
     ],
     [step('build', 'Try it', 'done', false, 2), step('end', 'You', 'next')],
-    'ready',
+    'done',
   )
   return convState({
     conversation: { ...conversation, teams_mode: 'manual', teams: [web] },
@@ -174,10 +171,16 @@ export function evolved() {
       sub('c3', 'Coder 3'),
       sub('c4', 'Coder 4'),
     ],
-    toolCalls: [proof('p', 1)],
-    messages: [userMessage('r', 'evolve it'), checked([TESTS])],
+    messages: [userMessage('r', 'evolve it')],
   })
 }
+
+/** A turn whose Orchestrator ran the main check (`run_checks`) after its work: KOLONİ's Checks node after it. */
+export const withChecks = (state: ConvState): ConvState => ({
+  ...state,
+  toolCalls: [...state.toolCalls, proof('p', 1)],
+  messages: [...state.messages, checked([TESTS])],
+})
 
 /** A recipe's turn at work (picture 1): a second round of tests, the Debugger, then two reviews at once. */
 export function quality() {
@@ -219,19 +222,17 @@ export function quality() {
   })
 }
 
-/** Picture 1's recipe finished and checked: its two reviews at once the last step, into Checks. */
+/** Picture 1's recipe finished: its two reviews at once the last step. */
 export function qualityDone() {
   const state = quality()
   const qa = structuredClone(state.conversation.teams[0])
-  qa.state.status = 'ready'
+  qa.state.status = 'done'
   qa.state.steps = qa.state.steps.map(one => ({ ...one, state: one.state === 'next' ? 'next' : 'done' }))
   return {
     ...state,
     conversation: { ...state.conversation, teams: [qa] },
     runs: over({ teams: [qa] }),
     agents: state.agents.map(one => ({ ...one, status: 'completed' as const })),
-    toolCalls: [proof('p', 1)],
-    messages: [...state.messages, checked([TESTS])],
   }
 }
 
@@ -250,24 +251,6 @@ export function candidates(n = 3) {
   }
 }
 export const threeCandidates = () => candidates(3)
-
-/** Two teams' frames in one turn (the review's): Web app's Evolve, then API's two Coders at once, both into one Checks. */
-export function twoFrames() {
-  const state = evolved()
-  const web = state.conversation.teams[0]
-  const api = structuredClone(web)
-  api.team_id = 'api'
-  api.state.team = 'API'
-  api.state.agents = ['a1', 'a2']
-  api.state.passes = [{ part: 'build', agents: ['a1', 'a2'] }]
-  api.state.steps = [{ ...web.state.steps[0], round: 0, group: true }, web.state.steps[1]]
-  return {
-    ...state,
-    conversation: { ...state.conversation, teams: [web, api] },
-    runs: over({ teams: [web, api] }),
-    agents: [...state.agents, sub('a1', 'Coder A'), sub('a2', 'Coder B')],
-  }
-}
 
 /** A plain turn of `n` writers the Orchestrator opened one under the other, each with a change (`failed`: the second failed). */
 export function column(n = 4, failed = false) {
@@ -300,7 +283,7 @@ export type Drawn = { nodes: Box[]; edges: { id: string; source: string; target:
 
 /**
  * A turn as the real canvas draws it, in jsdom: every node as big as the layout makes it - its dots in the middle of its
- * sides, a frame's door and line out and Ready's door where canvas.css puts them - and every line's path as React Flow (or
+ * sides, a frame's door and line out where canvas.css puts them - and every line's path as React Flow (or
  * edges.tsx) draws it between them. (Call `cleanup`, `vi.unstubAllGlobals` and `vi.restoreAllMocks` after.)
  */
 export async function drawScene(state: ConvState, folds: Record<string, boolean> = {}): Promise<Drawn> {
@@ -378,7 +361,6 @@ export async function drawScene(state: ConvState, folds: Record<string, boolean>
 function dotOf(dot: Element, { width, height }: { width: number; height: number }): [number, number] {
   if (dot.classList.contains('team-door')) return [0, 38]
   if (dot.classList.contains('team-out')) return [width, height - 18]
-  if (dot.classList.contains('ready-door')) return [0, 24]
   const side = dot.getAttribute('data-handlepos')
   if (side === 'left') return [0, height / 2]
   if (side === 'right') return [width, height / 2]

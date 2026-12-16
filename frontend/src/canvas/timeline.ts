@@ -1,10 +1,10 @@
 import { AGENT_STATUS, AT_WORK, titleOf } from '../agents/agentStatus'
 import { homeOf, isOwnSubAgent, ownSubAgentTask, subAgentIds } from '../agents/ownWork'
 import type { Agent, Run, Team, ToolCall } from '../api/types'
+import { isKept } from '../changes/copies'
 import { TOOL_STATUS } from '../chat/ToolRow'
 import { turnTokens } from '../shell/tokens'
 import type { ConvState } from '../state/applyEvent'
-import { lookAgents } from './lookNode'
 
 /** A stretch of the turn, in ms since the epoch. */
 export interface Span {
@@ -88,7 +88,7 @@ export function took(ms: number | null): string {
  * One turn as time: its agents as lanes (each sub-agent under the one that opened it), their
  * bars, the calls in them, what they waited for and what happened to them; and the turn's
  * totals. All of it from the records the conversation already has; `now` ends what is at work. `teams`: to call a
- * team's lead its coordinator, as the canvas does.
+ * team's lead "<Team> lead", as the canvas does.
  */
 export function timeline(state: ConvState, runId: string, now: number, teams: Team[] = []): Timeline | null {
   const run = state.runs.find(r => r.id === runId)
@@ -106,8 +106,7 @@ export function timeline(state: ConvState, runId: string, now: number, teams: Te
   // What is left at work on a turn that is over is not drawn growing.
   const runAtWork = RUN_AT_WORK.has(run.status)
 
-  const looks = lookAgents(state, runId)
-  const turn: Turn = { state, run, now, agents, calls, subs, callOf, runAtWork, here, laneOf, until, teams, looks }
+  const turn: Turn = { state, run, now, agents, calls, subs, callOf, runAtWork, here, laneOf, until, teams }
   const lanes = lanesOf(turn)
 
   const lane = new Map(lanes.map(l => [l.id, l]))
@@ -157,8 +156,6 @@ interface Turn {
   laneOf: (agentId: string, callId: string | null) => string
   until: (end: string | null, open: boolean) => number | null
   teams: Team[]
-  /** 0.1.12: a look before a pick's agents (`lookAgents`): under their candidate, named the look's. */
-  looks: Set<string>
 }
 
 /** The turn's lanes: each agent with no opener in the turn, and under it all it opened. */
@@ -213,7 +210,7 @@ function addAgent(turn: Turn, lanes: Lane[], a: Agent, parent: Pick<Lane, 'id' |
   addLane(turn, lanes, {
     id: a.id,
     agentId: a.id,
-    name: `${titleOf(a.name || a.role_name, turn.teams)}${turn.looks.has(a.id) ? ` · ${LOOK}` : ''}`,
+    name: titleOf(a.name || a.role_name, turn.teams),
     depth: parent ? parent.depth + 1 : 0,
     cli: false,
     parent: parent?.id ?? null,
@@ -226,8 +223,6 @@ function addAgent(turn: Turn, lanes: Lane[], a: Agent, parent: Pick<Lane, 'id' |
 }
 
 const you = 'you'
-/** A look before a pick's reviewer, under its candidate: the look's, not the candidate's own helper. */
-const LOOK = 'review before the pick'
 type AddWait = (
   laneId: string,
   begun: string | null | undefined,
@@ -313,10 +308,23 @@ function askedWaits({ state, here, laneOf, callOf }: Turn, wait: AddWait) {
   }
 }
 
-/** What waited for your leave: changes to take in, the web, a call outside the folder or to a secret file. */
+/** What waited for your leave: changes to take in, the web, a call outside the folder or to a secret file.
+ * 0.2.0: a finished agent's work is kept on its card at once - undecided, it waits for you as a pending card did. */
 function leaveWaits({ state, calls, here, laneOf }: Turn, wait: AddWait) {
-  for (const m of here(state.merges))
-    wait(m.agent_id, m.created_at, m.decided_at, m.status === 'pending', you, 'changes to take in', true, m.id)
+  for (const m of here(state.merges)) {
+    // (A kept card's decided_at is when it was kept; it is taken in or discarded later.)
+    const kept = isKept(m)
+    wait(
+      m.agent_id,
+      m.created_at,
+      kept ? null : m.decided_at,
+      kept || m.status === 'pending',
+      you,
+      'changes to take in',
+      true,
+      m.id,
+    )
+  }
   for (const w of here(state.webRequests))
     wait(
       laneOf(w.agent_id, w.tool_call_id),

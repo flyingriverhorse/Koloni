@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError, api } from '../api/client'
-import type { GitStatus as Git, Merge } from '../api/types'
+import type { GitStatus as Git, Merge, Run } from '../api/types'
 import { MessageList } from '../chat/MessageList'
 import { useApp } from '../state/store'
 import { agent, conversation, convState, fileChange, run } from '../test-fixtures'
@@ -29,7 +29,6 @@ const git = (over: Partial<Git> = {}): Git => ({
   current: null,
   switch_blocked: null,
   reports: [],
-  commit: false,
   ...over,
 })
 
@@ -67,7 +66,7 @@ test('each copy says how it stands in words, and how it gets back to the project
         role_name: 'Coder',
         depth: 1,
         provider_name: 'Codex',
-        copy: { state: 'own' },
+        copy: { state: 'own', on_branch: 'koloni/coder-1' },
       }),
       agent('r', 'completed', {
         id: 'docs',
@@ -93,28 +92,40 @@ test('each copy says how it stands in words, and how it gets back to the project
     ],
     merges: [merge('pending'), merge('interrupted', { id: 'k', agent_id: 'tester', kept_in: 'C:/kept' })],
   })
-  const rows = gitRows(git({ commit: true }), state)
+  const rows = gitRows(git(), state)
   expect(rows.map(r => [r.section, r.what, r.state, r.small, r.act?.label])).toEqual([
     [
       'copies',
       'Coder',
       'working',
-      '2 files so far · works in its own copy (Codex) · goes into main when you take it in · then offered for a commit on main',
+      '2 files so far · works on branch koloni/coder-1 (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
       'See changes',
     ],
     [
       'copies',
       'Docs writer',
       'finished, waits for you',
-      'works in its own copy · goes into main when you take it in · then offered for a commit on main',
+      'works in its own copy · goes into main when you take it in',
       'Take in…',
     ],
-    ['copies', 'Tester', 'kept', 'in its copy · nothing was taken · goes in only if you take it in', 'Look'],
+    ['copies', 'Tester', 'kept', 'in its copy · nothing was taken · goes in only once it is taken in', 'Look'],
   ])
-  // A chat that does not ask: in by itself when it finishes.
+  // Whatever the chat's level or the turn - a To-do task's, one where a team's recipe ran - it waits on its card when
+  // it finishes: KOLONİ takes nothing in by itself.
   const unasked = { ...state, conversation: { ...conversation, permission_mode: 'full_auto' as const } }
-  expect(gitRows(git(), unasked)[0].small).toBe(
-    '2 files so far · works in its own copy (Codex) · goes into main when it finishes',
+  const task = { ...unasked, runs: [run('r', 'running', { task_id: 't' })] }
+  const recipe = { ...unasked, runs: [run('r', 'running', { teams: [{} as NonNullable<Run['teams']>[number]] })] }
+  for (const one of [unasked, task, recipe])
+    expect(gitRows(git(), one)[0].small).toBe(
+      '2 files so far · works on branch koloni/coder-1 (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
+    )
+  // A plain copy is a recipe step's candidate's: no card waits for it - the pick decides.
+  const candidate = {
+    ...state,
+    agents: state.agents.map(one => (one.id === 'coder' ? { ...one, copy: { state: 'own' as const } } : one)),
+  }
+  expect(gitRows(git(), candidate)[0].small).toBe(
+    "2 files so far · works in its own copy (Codex) · no card: the pick brings the winner into its lead's branch, the others stay on disk",
   )
 })
 
@@ -208,7 +219,7 @@ test('KOLONİ’s line on a turn’s git is said in the chat, with Show git', as
         run_id: 'r',
         agent_id: null,
         role: 'git',
-        content: 'Codex switched the project to branch fix-login during this turn (it was on main). Not reported.',
+        content: 'Codex switched the project to branch fix-login during this answer (it was on main). Not reported.',
         from_agent_id: null,
         delivered_at: null,
         discussion_id: null,
@@ -228,7 +239,7 @@ test('KOLONİ’s line on a turn’s git is said in the chat, with Show git', as
     />,
   )
   expect(screen.getByRole('note')).toHaveTextContent(
-    'Codex switched the project to branch fix-login during this turn (it was on main). Not reported.Show git',
+    'Codex switched the project to branch fix-login during this answer (it was on main). Not reported.Show git',
   )
   await userEvent.click(screen.getByRole('button', { name: 'Show git' }))
   expect(onShowGit).toHaveBeenCalled()
@@ -494,7 +505,7 @@ test('the branch picker: New branch and the local branches, the one the project 
   await userEvent.click(screen.getByRole('option', { name: /^feature/ }))
   expect(screen.queryByRole('dialog', PICKER)).toBeNull()
   expect(post).toHaveBeenCalledTimes(1)
-  const why = 'Coder is at work — wait for the turn to end'
+  const why = 'Coder is at work — wait for the answer to end'
   read.mockResolvedValue(git({ branch: 'feature', branches: [branch('main')], switch_blocked: why }))
   // (read again as it opens)
   await userEvent.click(screen.getByRole('button', { name: /⑂ feature/ }))
@@ -760,7 +771,7 @@ test('where the work is, in the Source Control bar: the agents’ copies of this
   await waitFor(() => expect(ownReads()).toBeGreaterThan(before))
   expect(within(others).queryByRole('alert')).toBeNull()
   // Not while something holds the project: said in the section, and on its button.
-  const why = 'Coder is at work — wait for the turn to end'
+  const why = 'Coder is at work — wait for the answer to end'
   top.now = git({ branch: 'feature', branches: [branch('main')], switch_blocked: why })
   act(() => useScm.getState().readAgain())
   expect(await within(others).findByText(`Can't switch branches now: ${why}.`)).toBeInTheDocument()

@@ -193,7 +193,7 @@ def test_picking_what_the_role_would_get_anyway_is_no_choice_at_all(team, wait_r
         json={"provider_id": team.providers["Fast"]["id"], "model_id": "deep"},
     )
     # Ask level, "ask when it matters": a Reviewer changes nothing, so nothing is asked.
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = wait_run(client, cid, run_id)
     reviewer = snap["agents"][1]
     assert (reviewer["status"], reviewer["provider_name"], reviewer["chosen"]) == (
@@ -249,7 +249,6 @@ def test_a_sub_agent_without_a_pick_gets_its_roles_model_as_before(team, wait_ru
         ("full_auto", "Coder"),
         ("full_auto", "Reviewer"),
         ("auto_edit", "Reviewer"),
-        ("ask", "Reviewer"),
     ],
 )
 def test_a_pick_is_asked_about_at_every_level_and_for_every_role(
@@ -277,7 +276,7 @@ def test_never_ask_does_not_ask_about_a_pick_either(team, wait_run, project_dir)
     client, _default, fast = team(
         [step(pick("Coder", "Fast", why=WHY)), text("done")], [text("ok")]
     )
-    cid, run_id = begin(client, project_dir, mode="ask", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["status"] == "completed" and len(fast.calls) == 1
 
@@ -420,7 +419,6 @@ def test_an_agent_carrying_on_is_held_to_the_same_rules(team, wait_run, project_
 @pytest.mark.parametrize(
     "mode, role, why",
     [
-        ("ask", "Coder", "Full auto"),
         ("auto_edit", "Coder", "Full auto"),
         ("full_auto", "Reviewer", "write files and run commands"),
     ],
@@ -454,7 +452,7 @@ def test_a_native_pick_that_can_open_is_asked_about_like_any_other(team, wait_ru
 def test_a_cli_that_asks_first_can_be_picked_at_any_level(team, wait_run, project_dir):
     client, default, _fast = team([step(pick("Reviewer", "Codex", why=WHY)), text("fine")])
     team.stubs["Codex"].asks = True
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     kid = wait_status(client, cid, "waiting_approval")["agents"][1]
     assert (kid["status"], kid["provider_name"], kid["chosen"]) == ("proposed", "Codex", True)
     client.post(f"/api/agents/{kid['id']}/reject")
@@ -591,11 +589,15 @@ def test_each_agent_sees_the_others_with_their_model_state_and_task(team, wait_r
     assert "message_agent" not in [t["function"]["name"] for t in first]
     assert described(first, "discuss") == was["discuss"]["function"]["description"]
 
+    # (the Lead's: under take_in the Coder is "proposed" a moment while its place is decided, so
+    # it may take its first step after the Reviewer has finished - served by the same model, it
+    # then sees the Reviewer too, but never itself)
     lead_then = next(
         tools
         for tools in default.tool_args
         if "message_agent" in [t["function"]["name"] for t in tools]
         and "- Reviewer" in described(tools, "message_agent")
+        and "- Coder" in described(tools, "message_agent")
     )
     listed = described(lead_then, "message_agent")
     assert (
@@ -616,10 +618,9 @@ def test_each_agent_sees_the_others_with_their_model_state_and_task(team, wait_r
 
     # A sub-agent sees the Lead it works for, which has no task of its own.
     reviewer_saw = described(fast.tool_args[0], "message_agent")
-    assert (
-        "- Lead (Lead role): it answers from what it knows and can read files; it changes "
-        "nothing. Local · big-model; waiting"
-    ) in reviewer_saw
+    # (waiting for its sub-agents it is at work: a note at its next step, F640)
+    assert "- Lead (Lead role): it is at work; your message is left for it" in reviewer_saw
+    assert "Local · big-model; waiting" in reviewer_saw
     assert "task:" not in reviewer_saw.split("- Lead (Lead role)")[1].splitlines()[0]
     for hidden in (SECRET, ADDRESS):
         assert hidden not in str(default.tool_args) + str(fast.tool_args)

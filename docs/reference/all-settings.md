@@ -9,19 +9,17 @@ This project and The app are gone). See [Settings](../settings.md).
 
 | Section | Settings |
 |---|---|
-| **How agents work** | Who changes the files · Answer in · Permission level · Plan first · Model · Orchestrator model: automatic · Suggest follow-up tasks after each turn · Follow-up tasks from · Summarise a long context at (%) · Advisor model · New preferences from your words · Show experimental features · Name · What it does · Text it puts in the box · Hand it to a role · In every project |
-| **When you're asked** | Full auto's judge · It also lets a delete or a push run when a line you saved names it · Judge model · When you're away · Opening a sub-agent · When the judge finds a command risky · Agents may delete what is disposable without asking · Longest command (minutes) · Hide secret files from commands · Planted test key (canary) |
-| **When the work is done** | After a change · Fix rounds · Then a stronger model · Save each sub-agent's work as a git commit · Check by kind of work · KOLONİ's test runs at once · Test processes per run |
-| **Limits and money** | Monthly budget · Stop the work on a message over this many tokens · At most this many agents at work · Agents at the same time · Sub-agent levels · Sub-agents per request · A discussion's tokens, at most · Candidates at most · Evolve rounds · Stuck after this many minutes with no progress · An unattended turn runs at most (hours) · Steps an agent may take |
-| **Memory and web** | Note what the work found, by itself · Search address (SearXNG) · Otherwise search with · Let agy search too · Knowledge reads at most (files) · Knowledge reads at most (MB) |
-| **Notifications** | Show a desktop notification · Send the day's summary at |
+| **How agents work** | Who changes the files · Answer in · Permission level · Plan first · Model · Summarise a long context at (%) · Check by kind of work · Advisor model · New preferences from your words · Show experimental features · Name · What it does · Text it puts in the box · Hand it to a role · In every project |
+| **When you're asked** | Full auto's judge · Judge model · When you're away · Opening a sub-agent · When the judge finds a command risky · Agents may delete what is disposable without asking · Longest command (minutes) · Hide secret files from commands · Planted test key (canary) |
+| **Limits and money** | Monthly budget · Stop the work on a message over this many tokens · At most this many agents at work · Agents at the same time · KOLONİ's test runs at once · Test processes per run · Sub-agent levels · Sub-agents per request · A discussion's tokens, at most · Candidates at most · Evolve rounds · Stuck after this many minutes with no progress · A background agent runs at most (hours) |
+| **Memory and web** | Search address (SearXNG) · Otherwise search with · Let agy search too · Knowledge reads at most (files) · Knowledge reads at most (MB) |
+| **Notifications** | Show a desktop notification |
 
-Under **More**, closed until you open it: in How agents work, **Summarise a long context at (%)**, the **Advisor
-model**, **New preferences from your words**, **Show experimental features** and your slash commands (**Name** and the
+Under **More**, closed until you open it: in How agents work, **Summarise a long context at (%)**, **Check by kind of
+work**, the **Advisor model**, **New preferences from your words**, **Show experimental features** and your slash commands (**Name** and the
 rest; where the open chat has a folder); in When you're asked, **When the judge finds a command risky**, **Agents may
 delete what is disposable without asking**,
-**Longest command (minutes)**, **Hide secret files from commands** and **Planted test key (canary)**; in When the work is
-done, **Check by kind of work**, **KOLONİ's test runs at once** and **Test processes per run**; in Limits and money
+**Longest command (minutes)**, **Hide secret files from commands** and **Planted test key (canary)**; in Limits and money
 (**More limits**), all but **Monthly budget** and **Stop the work on a message over this many tokens**; in Memory and
 web, what **Knowledge reads at most**. **Let agy search too** shows with experimental features on. A setting few change
 is under its section's **More**; nothing was deleted. The monthly budget and the agents at work count all of KOLONİ:
@@ -38,9 +36,12 @@ Where the sections were before (Ctrl+K finds them by either name):
 | New chats start with | the Project page (0.1.11; How agents work in 0.1.10) |
 | Asking and away · Commands and secrets | When you're asked (where commands run and the secret variables they see: the Project page) |
 | Runs without asking | the Project page (0.1.11; When you're asked in 0.1.10) |
-| Checks and git | When the work is done |
+| Checks and git | When the work is done - gone in 0.2.0 |
 | This folder | the Project page (0.1.11) |
-| The app › Agents (before 0.1.11) | How agents work, When you're asked (Judge model), When the work is done › More (test runs), Limits and money › More limits (steps, unattended limits), Memory and web › More (knowledge) |
+| The app › Agents (before 0.1.11) | How agents work, When you're asked (Judge model), Limits and money › More limits (test runs since 0.2.0, unattended limits; steps gone in 0.2.0), Memory and web › More (knowledge) |
+| When the work is done (gone in 0.2.0) › More | Check by kind of work: How agents work › More; the test runs: Limits and money › More limits |
+| When the work is done › Save each sub-agent's work as a git commit | gone in 0.2.0: taking a branch's work in is a commit ([upgrade notes](upgrade-notes.md#020)) |
+| When the work is done › After a change · Test and review changes (the level menu's) | gone in 0.2.0: the Orchestrator judges when to run the checks ([Checked](../use/checked.md#what-run_checks-runs)) |
 | This chat (before 0.1.11) | where each is used: under the message box, Teams for this chat, the folder button, a page's preview, the Project page ([a chat's own settings](../settings.md#this-chat)) |
 
 ## The Project page
@@ -50,10 +51,9 @@ The open chat's project's own page (0.1.11), in a window over the chat: ⚙ besi
 | Section | Settings |
 |---|---|
 | **Commands** | This machine / Docker container · Image · Allow network access · Secret variables commands may see |
-| **Tests and git** | Project map · Named by the Orchestrator · Measure command · How a team's finished branch reaches yours |
+| **Tests and git** | Project map · Named by the Orchestrator · Measure command |
 | **New chats here start with** | New chats' teams · Other folders |
 | **Memory** | Also look in the memory of |
-| **Limits** | Continue gives this many more steps |
 | **Runs without asking** | Sites agents open · Commands and requests, by chat |
 
 The project map has a test command for each part; **Named by the Orchestrator** has **Forget it**. Below them, **This folder's
@@ -63,9 +63,8 @@ asks for something else, **Use them** / **Not now**.
 ## Next to the message box
 
 On the line over the box: the model button (**Provider**, **Model name**, **Thinking**, on GitHub
-Copilot's `fusion` **Routing**, **Orchestrator model: automatic**) and **☾ Away** (a chat with
-a folder). Under the message: **Attach**, the permission level (its menu holds **Full auto's judge**,
-**Plan first** and **Test and review changes**), **Auto-read**, **Dictate** and **Send**. Under the box: **Workspace**, **New
+Copilot's `fusion` **Routing**). Under the message: **Attach**, the permission level (its menu holds **Full auto's judge**
+and **Plan first**), **Auto-read**, **Dictate** and **Send**. Under the box: **Workspace**, **New
 topic** and **More** (**Candidates**, **Evolve**) - no settings (in a chat with no folder, ⚙ beside the folder button opens
 **Runs without asking in this chat**). Over a web
 page's preview in the Workspace: **Run once**, **Always run in this chat**, **Don’t run** / **Ask each time** (**Turn off Always** over a page its agents never showed). See [Chat and canvas](../use/chat-and-canvas.md) and

@@ -8,14 +8,11 @@ or a rise in skipped ones is said. The runner's part: `BeforeMixin`."""
 import re
 from collections import Counter
 from collections.abc import Collection, Iterable
+from datetime import UTC, datetime
 from pathlib import Path
 
-from app.checked import ledger
+from app.checked import ledger, proof
 
-# A bug-fix turn, by the user's words (or a Bugfix recipe of the turn).
-BUGFIX = re.compile(
-    r"\b(fix|bug|broken|regress\w*|crash\w*|error|hata\w*|düzelt\w*|bozuk|çök\w*)\b", re.IGNORECASE
-)
 _PYTEST = re.compile(r"^(?:FAILED|ERROR) (\S+?)(?: - .*)?$", re.MULTILINE)
 # vitest's " FAIL  src/a.test.ts > adds" and jest's "FAIL src/a.test.js": the file.
 _FILE_FAIL = re.compile(r"^\s*FAIL\s+(\S+)", re.MULTILINE)
@@ -33,13 +30,6 @@ _FILE_PASS = re.compile(r"^\s*(?:PASS|✓)\s+(\S+)", re.MULTILINE)
 # shortcut: at most this many passed ids are kept of a green run - a regression past them is said
 # by file; keep more if a project that big is seen naming one wrong.
 MOST_IDS = 5000
-# What an agent's answer says when it took tests away or skipped them on purpose - in a sentence
-# that names tests (`excuse`): "Removed a stray debug print." excuses nothing.
-SAID_WHY = re.compile(r"\b(?:remov|delet|skip|xfail|drop|retir)\w*", re.IGNORECASE)
-_NAMES_TESTS = re.compile(r"\b(?:test|skip|xfail)|\bspecs?\b", re.IGNORECASE)
-_SKIPS = re.compile(r"\b(?:skip|xfail)", re.IGNORECASE)
-_SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
-MOST_SAID = 120  # characters of the sentence quoted
 # A test id KOLONİ runs again alone, unasked, from what a run PRINTED: plain
 # characters only - letters of any alphabet (`test_düzelt`), digits, `_ - . / \ : [ ]`; none a
 # shell reads (`$ ( ) ; % ^ & | < >`, a backtick, a quote - PowerShell's curly ones too - a space).
@@ -226,52 +216,75 @@ def reproduces(output: str, wrote: dict[str, str]) -> bool:
 def new_tests(created: Iterable[str]) -> list[str]:
     """The test files among a turn's new files (`proof.new_tests` takes its place once in: shortcut,
     a test written into an existing file is not counted here)."""
-    return [path for path in created if TEST_FILE.search(path.replace("\\", "/"))]
+    return [path for path in created if proof.is_test(path)]
 
 
-def excuse(answer: str, said: str) -> str | None:
-    """The sentence of the agent's answer that says why the tests changed as `said` says: for a
-    drop, one that says it removed / skipped / dropped them and names tests; for a rise in
-    skipped ones, one that names skip or xfail. None: the answer says no why."""
-    skips = said.startswith("Skipped rose")
-    for sentence in (one.strip() for one in _SENTENCE.split(answer)):
-        if (
-            skips
-            and _SKIPS.search(sentence)
-            or not skips
-            and SAID_WHY.search(sentence)
-            and _NAMES_TESTS.search(sentence)
-        ):
-            return sentence if len(sentence) <= MOST_SAID else sentence[: MOST_SAID - 1] + "…"
-    return None
+# What a whole suite that passed says against the project's last passing run of it: facts for the
+# Orchestrator and the user to judge, never a failure (the owner, 16 Dec 2026).
+FEWER = "{was} → {ran}: {n} fewer tests ran than at the last passing run"
+MORE_SKIPPED = "{n} more skipped than at the last passing run"
 
 
-def _added(was: str, now: str) -> list[str] | None:
-    """The lines of `now` that are not `was`'s, where all of `was` is in it, in order (one walk:
-    linear); None where a line of `was` was taken out or changed."""
-    old, added, at = was.splitlines(), [], 0
-    for line in now.splitlines():
-        if at < len(old) and line == old[at]:
-            at += 1
-        else:
-            added.append(line)
-    return added if at == len(old) else None
+def green_drops(was: dict | None, ran: int, skipped: int) -> list[dict]:
+    """A whole suite that passed against the project's last passing run (`was`): its drops, each
+    {"what": "ran" | "skipped", "was", "now"} - fewer tests that ran, more skipped. [] where it
+    holds or none is known yet."""
+    if not was:
+        return []
+    drops = []
+    if ran < was["ran"]:
+        drops.append({"what": "ran", "was": was["ran"], "now": ran})
+    if skipped > was["skipped"]:
+        drops.append({"what": "skipped", "was": was["skipped"], "now": skipped})
+    return drops
 
 
-def kept_lines(was: str, now: str) -> bool:
-    """Whether `now` keeps every line of `was`, in order, with lines added only (a record of another
-    turn's that took lines out of a test file: `BeforeMixin._tests_cut_since`)."""
-    return _added(was, now) is not None
+def drop_said(drop: dict) -> str:
+    """A drop (`green_drops`) in words: `FEWER` or `MORE_SKIPPED`."""
+    if drop["what"] == "ran":
+        return FEWER.format(was=drop["was"], ran=drop["now"], n=drop["was"] - drop["now"])
+    return MORE_SKIPPED.format(n=drop["now"] - drop["was"])
+
+
+def drops_now(rows: list, green: dict, since: datetime) -> list[str]:
+    """The drops in a count the "count" rows on record (`BeforeMixin._green`'s numbers) of
+    passes since `since` (their own time, "at": a note is written at its answer's end, after the
+    answer's own commit) still say against the last passing runs now (`green`, by key): each
+    suite's highest count that ran above its count now, its lowest skipped below it - in
+    `drop_said`'s words. A suite whose count came back, or that is no longer kept, says none."""
+    worst: dict[tuple, int] = {}
+    for row in rows:
+        got = row.get("count") if isinstance(row, dict) and row.get("kind") == "count" else None
+        if not isinstance(got, dict) or not isinstance(got.get("was"), int):
+            continue
+        if not _after(got.get("at"), since):
+            continue
+        at, pick = (got.get("key"), got.get("what")), max if got.get("what") == "ran" else min
+        worst[at] = pick(worst.get(at, got["was"]), got["was"])
+    said = []
+    for (key, what), was in worst.items():
+        now_of = green.get(key)
+        at = now_of.get(what) if isinstance(now_of, dict) else None
+        if isinstance(at, int) and (was > at if what == "ran" else at > was):
+            said.append(drop_said({"what": what, "was": was, "now": at}))
+    return said
+
+
+def _after(at: object, since: datetime) -> bool:
+    """Whether a pass's time (`at`, ISO) is at or after `since` (UTC, with or without its zone);
+    one that cannot be read: after."""
+    try:
+        when = datetime.fromisoformat(str(at))
+    except ValueError:
+        return True
+    return _utc(when) >= _utc(since)
 
 
 def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
-    """What a whole suite that passed says against the project's last green run: fewer tests that
-    ran, more skipped. [] where it holds or none is known yet."""
-    if not was:
-        return []
-    said = []
-    if ran < was["ran"]:
-        said.append(f"Tests went from {was['ran']} to {ran} ({was['ran'] - ran} removed)")
-    if skipped > was["skipped"]:
-        said.append(f"Skipped rose from {was['skipped']} to {skipped}")
-    return said
+    """`green_drops` in words."""
+    return [drop_said(one) for one in green_drops(was, ran, skipped)]
+
+
+def _utc(at: datetime) -> datetime:
+    """`at` with UTC's zone where it has none (the database keeps UTC with no zone)."""
+    return at if at.tzinfo else at.replace(tzinfo=UTC)

@@ -4,7 +4,8 @@ import { OWN, appSettings, contrasts, openFreshConversation, projectPage, rail, 
 test.use({ viewport: { width: 1440, height: 900 } })
 
 // (0.1.11: the sections that were This project's - in Settings' one list after How agents work and When you’re asked)
-const SECTIONS = ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications']
+// (When the work is done, the first of them, is gone since 0.2.0.)
+const SECTIONS = ['Limits and money', 'Memory and web', 'Notifications']
 
 // What this spec changes starts and ends as a fresh project has it: the backend is shared with the other specs.
 async function putBack({ request }: { request: APIRequestContext }) {
@@ -13,7 +14,7 @@ async function putBack({ request }: { request: APIRequestContext }) {
   // (the app's: every project's since 0.1.11)
   await request.patch('/api/settings', {
     headers: OWN,
-    data: { hide_secrets: true, auto_notes: false, turn_token_limit: null },
+    data: { hide_secrets: true, search_order: 'builtin', turn_token_limit: null },
   })
 }
 test.beforeEach(putBack)
@@ -161,10 +162,10 @@ for (const theme of ['light', 'dark'] as const) {
     await settings.getByRole('button', { name: /^Limits and money/ }).click()
     await settings.getByLabel('Stop the work on a message over this many tokens').fill('5000')
     await settings.getByRole('button', { name: /^Memory and web/ }).click()
-    await settings.getByLabel(/^Note what the work found, by itself/).check()
+    await settings.getByLabel('Otherwise search with').selectOption('cli')
     const sent = page.waitForRequest(r => r.method() === 'PATCH' && /\/api\/settings$/.test(r.url()))
     await settings.getByRole('button', { name: 'Save' }).click()
-    expect((await sent).postDataJSON()).toEqual({ auto_notes: true })
+    expect((await sent).postDataJSON()).toEqual({ search_order: 'cli' })
     await expect(settings.getByRole('button', { name: /^Memory and web/ })).toHaveText('Memory and web')
     await expect(settings.getByRole('status')).toHaveText('Saved')
     // (Nothing changed in it now: no save bar.)
@@ -192,9 +193,9 @@ for (const theme of ['light', 'dark'] as const) {
     }
 
     // The keyboard goes down the list, and where it is shows.
-    await settings.getByRole('button', { name: /^When the work is done/ }).click()
+    await settings.getByRole('button', { name: /^Limits and money/ }).click()
     await page.keyboard.press('Tab')
-    const next = settings.getByRole('button', { name: /^Limits and money/ })
+    const next = settings.getByRole('button', { name: /^Memory and web/ })
     await expect(next).toBeFocused()
     expect(await next.evaluate(row => getComputedStyle(row).outlineStyle)).toBe('solid')
 
@@ -241,14 +242,7 @@ for (const theme of ['light', 'dark'] as const)
     // (The chat stays as it is behind it; Settings is not opened.)
     await expect(page.getByLabel('Message', { exact: true })).toBeVisible()
     await expect(page.getByRole('form', { name: 'How agents work' })).toHaveCount(0)
-    for (const group of [
-      'Commands',
-      'Tests and git',
-      'New chats here start with',
-      'Memory',
-      'Limits',
-      'Runs without asking',
-    ])
+    for (const group of ['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Runs without asking'])
       await expect(form.getByRole('heading', { name: group, exact: true })).toBeVisible()
     await expect(form.getByRole('table', { name: 'Parts of this folder' })).toBeVisible()
     await expect(region.getByRole('region', { name: 'Delete project' })).toBeVisible()

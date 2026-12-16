@@ -29,7 +29,9 @@ from tests.test_agent_commands import cmd  # noqa: E402
 from tests.test_agent_writes import wait_status, write  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_claude_native import claude_app  # noqa: E402, F401  (a fixture)
+from tests.test_dal_takim import repo  # noqa: E402, F401  (a fixture)
 from tests.test_spawn import call, step  # noqa: E402
+from tests.test_take_in_scenarios import needs_git  # noqa: E402
 
 ORIGIN = "http://127.0.0.1:8790"
 HOME = Path.home()
@@ -57,7 +59,7 @@ def project(client, project_dir, **patch):
     return pid
 
 
-def converse(client, pid, mode="ask", content="go on"):
+def converse(client, pid, mode="auto_edit", content="go on"):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}", json={"permission_mode": mode}, headers={"Origin": ORIGIN}
@@ -102,16 +104,6 @@ def test_in_a_folder_of_the_projects_list_the_tools_work_as_in_the_project(
     # on record by where it truly is
     (change,) = snap["file_changes"]
     assert Path(change["path"]) == other / "out.md" and change["status"] == "applied"
-
-
-def test_a_write_there_still_waits_at_ask(make_client, project_dir, other):
-    client, _model = make_client([write(str(other / "out.md"), "x\n"), text("ok")])
-    pid = project(client, project_dir, also_in=[str(other)])
-    cid, _run_id = converse(client, pid, mode="ask")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert snap["file_changes"][0]["status"] == "proposed"
-    assert not (other / "out.md").exists()
-    assert [t["status"] for t in snap["tool_calls"] if t["status"] == "pending"] == []
 
 
 def test_a_command_runs_in_a_folder_of_the_list(make_client, wait_run, project_dir, other):
@@ -188,7 +180,7 @@ def test_a_folder_the_user_names_is_opened_for_that_conversation_with_no_card(
     client, _model = make_client([read(other / "notes.md"), text("read it")])
     pid = project(client, project_dir)
     cid, run_id = converse(
-        client, pid, mode="ask", content=f"Read {other / 'notes.md'} and tell me what it says"
+        client, pid, mode="auto_edit", content=f"Read {other / 'notes.md'} and tell me what it says"
     )
     snap = wait_run(client, cid, run_id)
     assert snap["tool_calls"][0]["status"] == "succeeded"  # nobody was asked
@@ -229,14 +221,17 @@ def test_a_folder_the_user_names_that_the_chat_writes_in_already_stays_so(
     assert conversation(client, cid)["read_in"] == []
 
 
+@needs_git
 @pytest.mark.parametrize("kept", [False, True], ids=["named now", "kept from before"])
 def test_the_project_named_by_the_user_is_not_one_of_its_own_folders(
-    make_client, wait_run, project_dir, kept
+    make_client, wait_run, repo, kept
 ):
     """B-66: listed as one to read in, a copy's command naming the project was offered
     "Allow changes in this folder: <the project>". It is asked as one that names the
     project from a copy (`copy_reason`): a command's card, no folder's - also where a
-    chat's list holds the project from before."""
+    chat's list holds the project from before. (A git project: the copy is the Coder's
+    branch's worktree, 0.2.0.)"""
+    project_dir = repo
     (project_dir / "src").mkdir()
     named = f"type {project_dir / 'hello.py'}"
     client, _model = make_client(
@@ -270,6 +265,9 @@ def test_the_project_named_by_the_user_is_not_one_of_its_own_folders(
     snap = wait_status(client, cid, "waiting_approval")
     assert [(c["command"], c["status"]) for c in snap["commands"]] == [(named, "proposed")]
     assert snap["questions"] == []
+    assert (
+        next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    )  # (on its branch)
     # Its card says why it is asked (B-99's Test-Path card said nothing).
     (asked,) = [t for t in snap["tool_calls"] if t["name"] == "run_command"]
     assert asked["status"] == "running" and asked["why_asked"].startswith(
@@ -316,7 +314,7 @@ def test_a_secret_folder_named_by_the_user_is_not_opened(make_client, wait_run, 
 # --- any other path: asked -----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 def test_another_path_outside_is_asked_for_below_full_auto(
     make_client, wait_run, project_dir, other, mode
 ):
@@ -432,7 +430,7 @@ def test_claude_code_is_given_the_folders_with_add_dir(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "ask", "provider_id": provider["id"]},
+        json={"permission_mode": "auto_edit", "provider_id": provider["id"]},
         headers={"Origin": ORIGIN},
     )
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "look"}).json()

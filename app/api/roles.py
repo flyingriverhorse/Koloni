@@ -44,7 +44,6 @@ from app.llm.providers import (
 )
 from app.memory import knows
 from app.shapes.schemas import (
-    AskedModel,
     ExpertIn,
     HistoryCount,
     HistoryJob,
@@ -68,7 +67,6 @@ from app.teams.roles import BUILTIN_ROLES, shown_name
 from app.teams.team import (
     ONLY_IN_THE_PROJECT,
     ClosedToAgents,
-    asked_how_hard,
     only_in_project,
     would_run,
 )
@@ -77,7 +75,7 @@ router = APIRouter(prefix="/api/roles", tags=["roles"])
 
 # (A reasoning level is one too: a higher one costs more, and is the user's to give. So is
 # a window: a larger one than the model's is refused by its server.)
-LIMITS = ("max_steps", "max_tokens", "effort", "max_effort", "context_window")
+LIMITS = ("max_tokens", "effort", "max_effort", "context_window")
 
 
 def clean_name(name: str, keep: str = "") -> str:
@@ -474,8 +472,7 @@ async def role_models(
     now in this conversation (without one: in a new one), where that comes from, and the
     providers an agent may pick for it instead - with what stands in the way of either
     now, in the words an agent that asks for it is told. Read off `would_run`, which is
-    what `spawn_agent` acts on. And, where the conversation has its lead's model follow
-    the message, whom the Lead's question would go to (`asked_how_hard`). `levels`: also
+    what `spawn_agent` acts on. `levels`: also
     the levels each model takes and its window (`_levels`), asked once per client and all
     at once."""
     # Off the event loop, as a plain endpoint is; done before the levels are waited for,
@@ -540,9 +537,6 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
             conversation = session.get(Conversation, conversation_id)
             if conversation is None:
                 raise HTTPException(404, "conversation not found")
-        # The role a turn's question is asked for (`AgentRunner._by_how_hard`).
-        auto = conversation is not None and conversation.lead_auto
-        lead = roles.find_role(session, roles.LEAD) if auto else None
         run_on = _run_on(session, request.app.state.providers)
         for role in roles.list_roles(session):
             try:
@@ -554,9 +548,6 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
                     would, role, would.provider, would.model_id, None, would.refused
                 )
                 would = replace(would, model_id=model, refused=off, moved=took or would.moved)
-            asks = None
-            if lead is not None and role.id == lead.id:
-                asks = asked_how_hard(session, would, request.app.state.providers)
             client = request.app.state.providers.client(would.provider, would.model_id)
             clients.append(client)
             on = shown_name(would.provider.name)
@@ -595,9 +586,6 @@ def _who_uses_what(request: Request, conversation_id: str | None) -> tuple[list,
                         for name, one, its in run_on
                         if name not in would.cannot_pick
                     ],
-                    asks_how_hard=AskedModel(provider_name=asks[0].name, model_id=asks[1])
-                    if asks
-                    else None,
                 )
             )
     return told, clients
@@ -692,11 +680,11 @@ def check_core(role: Role, tools: list[str] | None, enabled: bool | None) -> Non
     """A core role (`roles.CORE`) keeps its locked tools and is never switched off (422)."""
     if left := [one for one in roles.locked_tools(role) if tools is not None and one not in tools]:
         raise HTTPException(
-            422, f"the {role.name} keeps {', '.join(left)}: KOLONİ's checks and recipes need them"
+            422, f"the {role.name} keeps {', '.join(left)}: KOLONİ's ready recipes need them"
         )
     if enabled is False and roles.locked_tools(role):
         raise HTTPException(
-            422, f"the {role.name} role is always on: KOLONİ's checks and recipes use it"
+            422, f"the {role.name} role is always on: KOLONİ's ready recipes use it"
         )
 
 
@@ -770,7 +758,7 @@ def reset_role(role_id: str, request: Request, session: Session = Depends(get_se
     role.provider_id, role.model_id, role.models = None, None, None
     role.kind = roles.landing_kind(session, spec.kind)
     role.tier, role.tier_min, role.tier_max = None, None, None  # the Lead picks, fast to strongest
-    role.pick_from, role.max_steps, role.max_tokens = None, None, None
+    role.pick_from, role.max_tokens = None, None
     role.effort, role.max_effort, role.context_window = None, None, None
     role.mcp = []  # as it came: with no server of the user's
     role.skills = []  # nor any skill (built-in roles come with none)

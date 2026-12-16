@@ -16,10 +16,12 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, or_, select
+from sqlalchemy import literal_column, or_, select, update
 
-from app.agent import candidates_plans
+from app.agent import candidates_plans, chat_candidates
+from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx
+from app.agent.living_mixin import USERS_STOP, _opened_by
 from app.agent.message_modes import HOW_PROPERTY
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.spawn_mixin import INTERNAL, SPAWN_ENDED, SPAWN_ENDED_SEE, SPAWN_REJECTED
@@ -30,13 +32,10 @@ from app.agent.words import (
     COMMAND_QUIET,
     COMMAND_STOPPED,
     COMMANDS_FULL,
-    HANDED,
-    LISTEN,
     NOT_HEARD,
     STEERED,
     STILL_AT_WORK,
     STOP_ASKED,
-    STOP_DONE,
     STOP_FINISHED,
     STOP_KOLONIS,
     STOP_NONE,
@@ -50,7 +49,6 @@ from app.agent.words import (
     WHY_NOT,
     WHY_TOPIC,
     WORD_MAYBE_UNREAD,
-    YOU_STOPPED,
 )
 from app.checked.proof import PROOF_CALL
 from app.db.models import (
@@ -70,14 +68,12 @@ from app.judge import injection
 from app.llm import raw
 from app.llm.delivery import NOT_SENT, UNKNOWN, Delivery
 from app.llm.model_client import OwnStop, ToolCallRequest
-from app.nights import away
 from app.shapes.serialize import message_out, run_out
 from app.shell import command_wait
 from app.shell.command_runner import DRAIN_GRACE_SECONDS, KILL_SECONDS, OUTPUT_AT_MOST
 from app.shell.commands import OutputMask
 from app.teams import recipe_run
 from app.teams.team import quoted
-from app.toolbox import web
 from app.toolbox.tools import ToolError, parse_arguments
 from app.toolbox.tools_at_work import (
     AGENTS_AT_WORK_SCHEMA,
@@ -92,7 +88,10 @@ from app.toolbox.tools_at_work import (
     QUIET_PROPERTY,
     SAID_MOST,
     SPAWN_BACKGROUND_PROPERTY,
+    SPAWN_GOES_ON,
+    SPAWN_WAIT_PROPERTY,
     STOP_AGENT_SCHEMA,
+    WAITS_FOR_IT,
 )
 from app.toolbox.waits import waits_for
 
@@ -101,11 +100,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 LEADS_STOP = STOPPED_BY.format(who="the Orchestrator")
-USERS_STOP = STOPPED_BY.format(who="the user")
-# KOLONİ's own notice when an agent nobody waited for ends - its name and how it ended.
-DONE_FOUND = "{name} finished: {n} finding{s}"
-DONE_SAID = "{name} {how}"
-DONE_HOW = {"completed": "finished", "cancelled": "stopped", "interrupted": "stopped"}
 STOP_WAIT = KILL_SECONDS + DRAIN_GRACE_SECONDS  # (stop_command's, as for a command that serves)
 # A background command's silence (`quiet_minutes`): its bounds, in minutes; a minute's
 # seconds; how often it is looked at, in seconds.
@@ -148,7 +142,8 @@ class AtWorkMixin:
         self._quiet: dict[str, asyncio.Task] = {}
         # The user's words sent into a turn that no step of its Orchestrator read yet (by
         # the turn), what wakes its waits for them, the turns whose door is shut, the
-        # Orchestrators that answer one now (no writes), and what each was sent at its step.
+        # Orchestrators woken to answer one now (no place waited for: `_back_to_listen`), and what
+        # each was sent at its step.
         self._unheard: dict[str, list[str]] = {}
         self._word: dict[str, asyncio.Event] = {}
         self._door_shut: set[str] = set()
@@ -170,10 +165,8 @@ class AtWorkMixin:
         self._stopped_roles: dict[str, Counter[str]] = {}
         self._agent_stamps: dict[str, datetime] = {}
         # The chat -> its turn whose message asked for candidates, while it runs
-        # (`ChatRowsMixin._wish_begins`); a `ways` call -> its turn, and what its opener is told of
-        # the user's number (`_ways_taken`).
+        # (`ChatRowsMixin._wish_begins`).
         self._wish_turns: dict[str, str] = {}
-        self._ways_said: dict[str, tuple[str, str]] = {}
         self._lead_tools_init()  # (the Orchestrator's own tools: `LeadToolsMixin`)
 
     def _at_work_offered(self: "AgentRunner", ctx: Ctx, schemas: list[dict]) -> None:
@@ -183,10 +176,14 @@ class AtWorkMixin:
         Orchestrator at its own work that may open agents (`_at_work_open`) - a CLI's too, over
         MCP; and, for the same agent as `background`, run_command's `background` and
         `quiet_minutes` where command_output and stop_command are its (`_serving_not`); and in a
-        turn whose message asked for candidates, spawn_agent's `ways` (`_wish_open`)."""
+        turn whose message asked for candidates, what spawn_agent says of it (`_wish_open`)."""
         if self._background_offered(ctx):
+            goes_on = self._goes_on(ctx)
             for one in (s["function"] for s in schemas):
-                if one["name"] == "spawn_agent":
+                if one["name"] == "spawn_agent" and goes_on:  # (its default: it goes on, S5)
+                    one["description"] = one["description"].replace(WAITS_FOR_IT, SPAWN_GOES_ON)
+                    one["parameters"]["properties"]["background"] = SPAWN_WAIT_PROPERTY
+                elif one["name"] == "spawn_agent":
                     one["parameters"]["properties"]["background"] = SPAWN_BACKGROUND_PROPERTY
                 elif one["name"] == "message_agent":
                     one["parameters"]["properties"]["how"] = HOW_PROPERTY
@@ -198,20 +195,15 @@ class AtWorkMixin:
             for run in (s["function"] for s in schemas if s["function"]["name"] == "run_command"):
                 run["parameters"]["properties"]["background"] = COMMAND_BACKGROUND_PROPERTY
                 run["parameters"]["properties"][QUIET] = QUIET_PROPERTY
-        if self._wish_open(ctx):  # (a CLI's too: only `ways` opens the user's candidates)
-            told = self._wish_told(ctx)
-            for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
-                spawn["parameters"]["properties"]["ways"] = candidates_plans.ways_property(
-                    self, ctx.run_id
-                )
-                spawn["description"] += f"\nNow: {told}." if told else ""
+        if self._wish_open(ctx):
+            chat_candidates.offered(self, ctx, [s["function"] for s in schemas])
 
     def _command_offered_later(self: "AgentRunner", ctx: Ctx, request, args: dict) -> bool:
         """Whether this run_command runs in the background (`_command_later`): asked with
         `background` and without `keep_running`, by the Orchestrator of an API model at its own
         work (`_background_offered`), where command_output and stop_command are its
-        (`_serving_not`: its role has run_command and is not read-only, not in a night's job, not
-        in an answer). Else it runs as any command does, whatever it asked."""
+        (`_serving_not`: its role has run_command and is not read-only, not in an answer). Else it
+        runs as any command does, whatever it asked."""
         return (
             request.name == "run_command"
             and args.get("background") is True
@@ -426,7 +418,7 @@ class AtWorkMixin:
             raise ToolError(f"{name} is not available: {NOT_OPEN}")
         if name == "agents_at_work":
             return self._agents_at_work(ctx)
-        if name in LEAD_TOOLS:
+        if name in LEAD_TOOLS or name == "take_in":  # (take_in: `TakeInMixin`)
             return await self._lead_tool(ctx, call_id, name, args)
         named = args.get("name")
         if not isinstance(named, str) or not named.strip():
@@ -434,15 +426,22 @@ class AtWorkMixin:
         named = " ".join(named.split())
         with self._factory() as session:
             found = session.scalar(
-                select(Agent.id).where(
-                    Agent.run_id == ctx.run_id, Agent.depth > 0, Agent.name == named
+                select(Agent.id)
+                .where(
+                    or_(
+                        Agent.run_id.in_(chain_of(session, ctx.run_id)),
+                        Agent.id.in_(self._living_in(ctx.cid)),
+                    ),
+                    Agent.depth > 0,
+                    Agent.name == named,
                 )
+                .order_by(Agent.created_at.desc())  # (the newest of that name)
             )
         if found is None:
             raise ToolError(STOP_NONE.format(name=named))
         if why := await self.stop_agent(found, by=ctx):
             raise ToolError(why)
-        return STOP_DONE.format(name=named)
+        return await self._stop_told.pop(found)  # (once its stop is through: `_stop_after`)
 
     async def stop_agent(
         self: "AgentRunner", agent_id: str, by: Ctx | None = None, failed: str | None = None
@@ -454,9 +453,10 @@ class AtWorkMixin:
         stops unfinished by itself, or left unmerged on its branch (`_take_in`) - while what it
         wrote with no copy of its own stays where it wrote it; its opener hears it ended, the rest
         of the turn goes on. Not KOLONİ's own look, nor a step of a team's recipe: their Stop is
-        theirs. Returns None once stopped, else why not: STOP_NONE (no such agent), STOP_NOT_YOURS
-        (not one `by` opened with spawn_agent in this turn), STOP_FINISHED (it ended, or a stop of
-        it is under way: the first stop stands - the user's Stop and KOLONİ's at one moment),
+        theirs (a team's lead is one to stop: its recipe stops with it, `_end_runs`). Returns None
+        once stopped, else why not: STOP_NONE (no such agent), STOP_NOT_YOURS (not one `by`
+        opened with spawn_agent in this turn), STOP_FINISHED (it ended, or a stop of it is under
+        way: the first stop stands - the user's Stop and KOLONİ's at one moment),
         STOP_NOT_SPAWNED (with no `by`: one KOLONİ's look or a recipe step opened, or one not
         opened with spawn_agent - gone on with by message), or STOP_ASKED (no work of its own under
         way, `_own_work`: its card waits for the user, or it works on a message).
@@ -468,17 +468,20 @@ class AtWorkMixin:
             agent = session.get(Agent, agent_id)
             call = session.get(ToolCall, agent.tool_call_id or "") if agent else None
             cid = session.get_one(Run, agent.run_id).conversation_id if agent else ""
+            opened = agent is not None and by is not None and _opened_by(session, agent, by)
+            # (or one of its chat that works on past its answer: any answer's Orchestrator stops it)
+            opened = opened or (
+                by is not None and by.depth == 0 and agent_id in self._living_in(by.cid)
+            )
         if agent is None:
             return STOP_NONE.format(name="that")
         mine = (
             call is not None
             and call.name == "spawn_agent"
             and not call.provider_call_id.startswith(PROOF_CALL)
-            and agent_id not in self._in_recipe
+            and (agent_id in self._leads or agent_id not in self._in_recipe)
         )
-        if by is not None and not (
-            mine and agent.parent_agent_id == by.agent_id and agent.run_id == by.run_id
-        ):
+        if by is not None and not (mine and opened):
             # (Its own in this turn but KOLONİ's: a recipe step's, its look.)
             kolonis = agent_id in self._in_recipe or (
                 call is not None and call.provider_call_id.startswith(PROOF_CALL)
@@ -494,7 +497,12 @@ class AtWorkMixin:
             work is not None and (work.done() or work.cancelling())
         ):
             return STOP_FINISHED.format(name=agent.name)  # (or a stop of it under way: it stands)
-        if not mine:
+        if work is None and by is None and self.settle_left(Agent.id == agent_id):
+            return None  # (nothing of KOLONİ worked it any more: ended, as a restart ends it)
+        # (Your own Stop reaches any agent that works on past its answer - a recipe step's too,
+        # whose lead may be over: no team's Stop or answer may be left to stop it through.)
+        yours = by is None and failed is None and call is not None and call.name == "spawn_agent"
+        if not (mine or yours and self._lives_on(agent_id)):
             return STOP_NOT_SPAWNED.format(name=agent.name)
         if work is None:
             return STOP_ASKED.format(name=agent.name)
@@ -504,10 +512,14 @@ class AtWorkMixin:
         else:  # (its end on record is no stop of KOLONİ's, if one came before: not marked)
             self._koloni_stopped.pop(agent_id, None)
             self._halt(agent.run_id, [agent_id], why)  # (its helpers too; no try-again advice)
+            self._stop_after(agent_id, agent.name, (cid, agent.run_id), by)  # (its line)
         work.cancel()
         if by is None and failed is None:
-            self._koloni_line(cid, agent.run_id, YOU_STOPPED.format(name=agent.name))
-            if (opener := self._ctxs.get(agent.parent_agent_id or "")) is not None:
+            # (its answer ended: a note its next answer reads - `_adopt_notes`)
+            opener = self._ctxs.get(agent.parent_agent_id or "") or self._leads_after.get(
+                agent.run_id
+            )
+            if opener is not None:
                 self._send(opener, opener, USER_STOPPED.format(name=agent.name), False, koloni=True)
         return None
 
@@ -538,39 +550,7 @@ class AtWorkMixin:
             return ("cancelled" if why in (LEADS_STOP, USERS_STOP) else "failed"), why
         finally:
             self._own_work.pop(child.agent_id, None)
-
-    def _tell_done(self: "AgentRunner", ctx: Ctx, child_id: str) -> None:
-        """An agent its opener did not wait for (a background one, a CLI's) is over: KOLONİ's own
-        desktop notice - its name, how it ended, how many findings it reported; never a word of
-        its own - where notices are on and nobody looks at its chat (`bus.looking`:
-        on screen, its tab seen, its window not elsewhere), within `_toasts`. One waited for is
-        said by its opener's next answer. Never fails the turn."""
-        with contextlib.suppress(Exception):
-            if self.bus.looking(ctx.cid):
-                return
-            with self._factory() as session:
-                project = self._project(session, ctx.cid)
-                child = session.get(Agent, child_id)
-                if child is None or not app_settings(session).notify_desktop:
-                    return
-                found = len(child.findings or [])
-                said = (
-                    DONE_FOUND.format(name=child.name, n=found, s="" if found == 1 else "s")
-                    if child.status == "completed" and found
-                    else DONE_SAID.format(name=child.name, how=DONE_HOW.get(child.status, "failed"))
-                )
-                title = f"KOLONİ — {project.name}" if project else "KOLONİ"
-            if not self._toasts.take(ctx.cid):
-                return
-
-            async def tell() -> None:
-                # (agents that end together are said in the order they ended, not as threads race)
-                async with self._toast_turn:
-                    await web.show(title, said)
-
-            told = asyncio.ensure_future(tell())
-            self._telling.add(told)
-            told.add_done_callback(self._telling.discard)
+            self._stop_through(child.agent_id)
 
     async def _see_through_place(
         self: "AgentRunner", ctx: Ctx, child: Ctx
@@ -594,11 +574,10 @@ class AtWorkMixin:
             if ended == "completed" and child.agent_id in self._candidates:
                 # Measured, and its tests run, as its last act, its place still held - a card
                 # for the command waits as for any command of its own.
-                if (planned := await candidates_plans.written(self, child)) is not None:
-                    self._scored[child.agent_id] = planned  # (a plan: no measure, no test)
-                    return ended, error
                 measured = await self._measure(child)
                 self._scored[child.agent_id] = {**measured, "evidence": await self._evidence(child)}
+            elif ended == "completed" and chat_candidates.of_agent(self, child.agent_id):
+                self._scored[child.agent_id] = await chat_candidates.measured(self, child)
             return ended, error
 
     def _background_offered(self: "AgentRunner", ctx: Ctx) -> bool:
@@ -613,43 +592,57 @@ class AtWorkMixin:
             or getattr(ctx.model, "session", False)
         )
 
-    def _background(self: "AgentRunner", ctx: Ctx, request: ToolCallRequest) -> bool:
-        """Whether this call is a spawn_agent asked for in the background by one it is offered
-        to (`_background_offered`) - else it waits as ever, whoever asks."""
+    def _goes_on(self: "AgentRunner", ctx: Ctx) -> bool:
+        """Whether the Orchestrator's spawn_agent goes on by default (0.2.0): where an agent it
+        opens may outlive its answer (`_outlives`, as far as it is known before the agent is):
+        a plain chat answer of the user's or a woken one, a recipe's too. Elsewhere it waits
+        unless asked not to (`background: true`)."""
+        return self._background_offered(ctx) and self._users_chain(ctx.run_id)
+
+    def _background(self: "AgentRunner", ctx: Ctx, request: ToolCallRequest) -> bool | None:
+        """Whether this call is a spawn_agent that goes on, by one it is offered to
+        (`_background_offered`): asked for (`background: true`: True), or by default where it
+        goes on (`_goes_on`; None: unless the agent may not outlive the answer, `_cli_call`) -
+        else (False) it waits as ever, whoever asks; `background: false` waits too - and in a plan
+        turn, whose answer is its plan (`candidates_plans`)."""
         if request.name != "spawn_agent" or not self._background_offered(ctx):
+            return False
+        if candidates_plans.of(self, ctx.run_id):
             return False
         try:
             asked = parse_arguments(request.arguments)
-            # (`ways` opens the user's candidates: their opening is waited for, as any recipe's)
-            return asked.get("background") is True and asked.get("ways") is None
         except ToolError:
             return False  # (its call refuses it with the reason)
+        if asked.get("background") is False:
+            return False
+        if asked.get("background") is True:
+            return True
+        return None if self._goes_on(ctx) else False
 
     async def _call_or_later(
         self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest
     ) -> tuple[str, str]:
         """`_run_tools`' call: a background spawn_agent of the API Orchestrator is answered as
         a CLI's is - "started" at once, its report a note later (`_cli_call`)."""
-        if self._background(ctx, request):
-            return await self._cli_call(ctx, call_id, request)
+        if (goes := self._background(ctx, request)) is not False:
+            return await self._cli_call(ctx, call_id, request, unless=goes is None)
         return await self._run_call(ctx, call_id, request)
 
-    async def _held_for_work(self: "AgentRunner", ctx: Ctx, listens: bool = True) -> str | None:
+    async def _held_for_work(self: "AgentRunner", ctx: Ctx) -> str | None:
         """The Orchestrator answered with agents of its turn still at work (a team's group just
         opened, one opened by a CLI that did not wait): it waits for them as for its own
-        sub-agents, its place free, and what it is told then is returned. None: none was.
-        `listens`: a word of the user's into the turn wakes it too - to answer it, told who is
-        still at work (not at its step limit: there it is held to the end, no step more).
+        sub-agents, its place free, and what it is told then is returned. None: none was. A
+        word of the user's into the turn wakes it too - to answer it, told who is still at work.
         shortcut: looked at every HOLD_LOOK seconds, not woken by their ends; an agent left
         at work on record by a bug holds the turn till Stop."""
         said = self._still_at_work(ctx)
         if said is None:
             return None
         async with self._handing_over(ctx):
-            while self._still_at_work(ctx) is not None and not (listens and self._word_in(ctx)):
+            while self._still_at_work(ctx) is not None and not self._word_in(ctx):
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(self._word_comes(ctx), HOLD_LOOK)
-            if listens and self._word_in(ctx):  # (before its wait ends: it takes no place)
+            if self._word_in(ctx):  # (before its wait ends: it takes no place)
                 self._listening.add(ctx.agent_id)  # (its next step answers the word)
         if ctx.agent_id in self._listening and (now := self._still_at_work(ctx)) is not None:
             return STILL_AT_WORK.format(what=now)
@@ -660,9 +653,11 @@ class AtWorkMixin:
     def takes_word(self: "AgentRunner", cid: str, topic_id: str | None) -> tuple[str | None, str]:
         """The turn of this chat a word of the user's sent now enters - (its id, "") - or
         (None, why it waits in the queue instead); (None, "") where no turn is open: it starts
-        its own. Read from the turn's record only (the runner's own sets of it are filled after
-        waits of its start), with nothing awaited: `post_message` puts the word on record and
-        `word_came` in the same block, so a turn that closes its door meanwhile has it or not."""
+        its own. A woken answer (`Run.woken`) takes it, and the word makes that answer the user's
+        (`_users_own_message`). Read from the turn's record only (the runner's own sets of it are
+        filled after waits of its start), with nothing awaited: `post_message` puts the word on
+        record and `word_came` in the same block, so a turn that closes its door meanwhile has it
+        or not."""
         with self._factory() as session:
             run = session.scalar(
                 select(Run)
@@ -676,16 +671,16 @@ class AtWorkMixin:
             why = (
                 WHY_ENDING
                 if task is None or task.done() or run.id in self._door_shut
-                else WHY_NOT.format(what="a job while you were away")
-                if away.job_turn(session, run)
                 else WHY_NOT.format(what="a To-do task's turn")
                 if run.task_id
-                else WHY_NOT.format(what="a plan turn")
+                else WHY_NOT.format(what="it writes a plan")
                 if run.plan_turn
                 else WHY_NOT.format(what="a comparison")
                 if run.compare_id
+                else WHY_NOT.format(what="your click started it, not a message of yours")
+                if run.users_click
                 else WHY_NOT.format(what="not one you started")
-                if not run.by_user
+                if not run.by_user and not run.woken
                 else WHY_TOPIC
                 if run.topic_id != topic_id
                 else ""
@@ -807,7 +802,16 @@ class AtWorkMixin:
             self._drop_heard(ctx.run_id, self._seen_by.pop(ctx.agent_id, []))
 
     def _drop_heard(self: "AgentRunner", run_id: str, ids: list[str]) -> None:
-        """Take `ids` off the turn's words that no step of its Orchestrator read yet."""
+        """Take `ids` off the turn's words that no step of its Orchestrator read yet - handed now,
+        on record so (`delivered_at`)."""
+        if ids:
+            with self._factory() as session:
+                session.execute(
+                    update(Message)
+                    .where(Message.id.in_(ids), Message.delivered_at.is_(None))
+                    .values(delivered_at=now())
+                )
+                session.commit()
         left = [one for one in self._unheard.get(run_id, ()) if one not in ids]
         if left:
             self._unheard[run_id] = left
@@ -831,25 +835,11 @@ class AtWorkMixin:
         """`_loop`: its steps for a word that came as its loop ended. Where it only answered
         (no call), what was checked at its end stands; any call goes on as its loop does."""
         calls = self._calls_of(ctx)
-        status, error = await self._steps_held(ctx, info)
+        status, error = await self._steps(ctx, info)
         self._listening.discard(ctx.agent_id)
         if status != "completed" or self._calls_of(ctx) == calls:
             return status, error
         return await self._loop_steps(ctx, info, (status, error))
-
-    def _listen_refuses(self: "AgentRunner", ctx: Ctx, name: str) -> str | None:
-        """Why a call is refused in a step that answers the user's word during the turn (LISTEN):
-        it writes nothing - no file, command, skill script, web request, git or MCP tool - and
-        new work goes to an agent; None for any other call or step.
-        shortcut: a CLI's own tools are only told so (its word); hold them in its hook too if a
-        CLI Orchestrator is seen writing as it answers."""
-        if ctx.agent_id in self._listening and (
-            name in HANDED  # (write_file, edit_file, diagram_image)
-            or name in ("run_command", "run_skill_script", "http_request", "git")
-            or "__" in name  # (an MCP server's tool: what it does is the server's)
-        ):
-            return LISTEN
-        return None  # (remember and the To-do's tools go on: they ask or wait for the user's OK)
 
     def _shut_door(self: "AgentRunner", run_id: str, cid: str | None) -> None:
         """`execute`'s end, however the turn ended (the turn is on record as over by now): the
@@ -869,7 +859,11 @@ class AtWorkMixin:
             unread = self._told_lead_unread(run_id)
             self._told_lead.pop(run_id, None)
             self._word.pop(run_id, None)
-            mine = {one for one, known in self._ctxs.items() if known.run_id == run_id}
+            mine = {
+                one
+                for one, known in self._ctxs.items()
+                if known.run_id == run_id and not self._lives_on(one)
+            }
             self._listening -= mine
             for agent_id in mine:
                 for kept in (self._stopped_one, self._seen_by, self._did, self._koloni_stopped):
@@ -929,6 +923,7 @@ class AtWorkMixin:
                     )
                     .order_by(Agent.created_at)
                 )
+                if not self._lives_on(one.id)  # (the answer ends before it: `_outlives`)
             }
 
             def lets_go(holder: str) -> bool:
@@ -954,7 +949,10 @@ class AtWorkMixin:
             closing = [
                 self._ctxs[one[1]].name
                 for one in self._later_work.get(ctx.run_id, ())
-                if not one[3].done() and one[1] not in busy and one[1] in self._ctxs
+                if not one[3].done()
+                and one[1] not in busy
+                and one[1] in self._ctxs
+                and not self._lives_on(one[1])
             ]
             if not busy and not closing:
                 return None
@@ -1040,10 +1038,14 @@ class AtWorkMixin:
 
     def _cancel_later(self: "AgentRunner", run_id: str, agent_id: str | None = None) -> list[tuple]:
         """Stop the sub-agents CLI openers did not wait for - of one opener, or of the whole
-        turn: nothing of them outlives what opened them. Returns them, for `_stopped_later`."""
+        turn: nothing of them outlives what opened them, but one that outlives its answer
+        (`_outlives`: its own Stop, Stop everything, its limit end it) - one below it ends with
+        its opener (a recipe's lead's CLI helper). Returns them, for `_stopped_later`."""
         kept, ending = [], []
         for one in self._later_work.pop(run_id, []):
-            (ending if agent_id in (None, one[0]) else kept).append(one)
+            lives = one[1] in self._living.get(run_id, ()) if agent_id else self._lives_on(one[1])
+            ends = agent_id in (None, one[0]) and not lives
+            (ending if ends else kept).append(one)
         if kept:
             self._later_work[run_id] = kept
         for one in ending:
@@ -1072,12 +1074,13 @@ class AtWorkMixin:
             if status != "completed":
                 with contextlib.suppress(Exception):
                     self._interrupt_open_calls(run_id, cid, child_id)
-            if status not in AGENT_TERMINAL:
+            if status not in AGENT_TERMINAL:  # (the app closing under it: as recovery says it)
+                how = "interrupted" if self._closing else "cancelled"
                 with contextlib.suppress(Exception):
-                    self._set_agent(cid, child_id, status="cancelled", ended_at=now())
+                    self._set_agent(cid, child_id, status=how, ended_at=now())
 
     async def _cli_call(
-        self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest
+        self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest, unless: bool = False
     ) -> tuple[str, str]:
         """`_run_from_cli`'s call. Measured 27 Oct: Claude Code runs the
         MCP calls of one message one after another, so its two spawn_agent calls ran one after
@@ -1087,7 +1090,8 @@ class AtWorkMixin:
         (`team_requests`): with the CLI's next tool result (`_deliver`), or - its turn over -
         in one step more, which `team_requests.woken` holds the turn open for until every one
         is back. The call's own record still ends with the report. One refused before it is
-        proposed, or one its opener waits for (`_see_through`), is answered as it ends."""
+        proposed, or one its opener waits for (`_see_through`), is answered as it ends - so is,
+        `unless`, a default spawn's (`_background`) agent that may not outlive the answer."""
         if request.name != "spawn_agent" or ctx.answering or ctx.discussion:
             return await self._run_call(ctx, call_id, request)
         told = self._opening[call_id] = asyncio.get_running_loop().create_future()
@@ -1109,6 +1113,17 @@ class AtWorkMixin:
             child_id, name = session.execute(
                 select(Agent.id, Agent.name).where(Agent.tool_call_id == call_id)
             ).one()
+        # `unless`: waited for where it may not outlive the answer, as a plain spawn ever was - its
+        # place free meanwhile, for its card and its work (`_see_through` took the way of one that
+        # goes on: it steps aside nowhere). A word of the user's ends the wait, as
+        # `_held_for_work`'s: the call is answered as a background one's and the answer waits for
+        # the agent at its end (no git, 16 Dec).
+        if (
+            unless
+            and not self._outlives(ctx, self._ctxs.get(child_id))
+            and not await self._word_first(ctx, child_id, work)
+        ):
+            return await work
         later = asyncio.ensure_future(self._comes_later(ctx, child_id, name, work))
 
         def settled(done: asyncio.Future) -> None:
@@ -1123,13 +1138,41 @@ class AtWorkMixin:
                 )
 
         later.add_done_callback(settled)
-        self._answers_out.setdefault(ctx.agent_id, []).append(later)
+        if self._outlives(ctx, self._ctxs.get(child_id)):  # (its answer may end before it)
+            self._lives(ctx, child_id, later, work)
+        else:
+            self._answers_out.setdefault(ctx.agent_id, []).append(later)
         self._later_work.setdefault(ctx.run_id, []).append((ctx.agent_id, child_id, ctx.cid, work))
         self._lend_slot(ctx)
         if self._background_offered(ctx):  # (its next step reads its history from the record)
             self._went_on_calls.add(call_id)
             self._set_call(ctx.cid, call_id, status="succeeded", result=told.result())
         return "succeeded", told.result()
+
+    async def _word_first(
+        self: "AgentRunner", ctx: Ctx, child_id: str, work: asyncio.Future
+    ) -> bool:
+        """Wait, its place free, for `work` - the agent `child_id`'s - till it ends or a word of
+        the user's comes into the turn (looked at and armed with nothing awaited between): whether
+        the word came first and `work` still goes on; the Orchestrator then answers it at its next
+        step. Stopped meanwhile, `work` unfinished is left where its loop's end stops it and waits
+        for it (`_cancel_later`), as a background spawn's is."""
+        try:
+            async with self._handing_over(ctx):
+                while not work.done() and not self._word_in(ctx):
+                    word = self._word_comes(ctx)
+                    try:
+                        await asyncio.wait((work, word), return_when=asyncio.FIRST_COMPLETED)
+                    finally:
+                        word.cancel()
+                if not work.done():  # (before its wait ends: it takes no place)
+                    self._listening.add(ctx.agent_id)
+        except asyncio.CancelledError:
+            if not work.done():
+                later = (ctx.agent_id, child_id, ctx.cid, work)
+                self._later_work.setdefault(ctx.run_id, []).append(later)
+            raise
+        return not work.done()  # (one over while it came back: its report is the call's answer)
 
     async def _said_at_once(
         self: "AgentRunner",
@@ -1282,28 +1325,6 @@ class AtWorkMixin:
                 return True
         return False
 
-    async def _ready_at_end(self: "AgentRunner", ctx: Ctx) -> str:
-        """Ready for you, asked before the Orchestrator's answer ends the turn: it is asked as
-        the Orchestrator hears back from an agent, and where another was still in the copy then (a
-        team lead's agent outliving it, one answering a message) it would be asked never. In the
-        call of the last team lead it opened, else of the last agent it opened - a card is always
-        in a call; "" with none: no recipe ran."""
-        mine = [one for one in self._ctxs.values() if one.run_id == ctx.run_id and one.depth == 1]
-        with self._factory() as session:
-            called = set(
-                session.scalars(
-                    select(Agent.id).where(
-                        Agent.id.in_([one.agent_id for one in mine]),
-                        Agent.tool_call_id.is_not(None),
-                    )
-                )
-            )
-        opened = [one for one in reversed(mine) if one.agent_id in called]
-        under = next(
-            (one for one in opened if one.agent_id in self._leads), opened[0] if opened else None
-        )
-        return "" if under is None else await self._ready_for_you(ctx, under)
-
     def _halt(
         self: "AgentRunner", run_id: str, agents: list[str], why: str, word: str = "Stop"
     ) -> None:
@@ -1346,32 +1367,27 @@ class AtWorkMixin:
 
     def stop_team(self: "AgentRunner", cid: str, team_id: str, finish: bool = False) -> str | None:
         """The user's Stop on a team of the chat: its row stops, and so does each of its
-        agents at its next step (`_hold_to_role`); the other teams go on. Not once its work
-        waits at Ready for you. A card its step waits on is answered "Stop" for the user: the
-        spawn call it is put in goes on; and a wait for a limit's reset ends (`_go_on_again`).
-        Returns why it is not stopped; None: it is. `finish`: the user's Finish now on a
-        recipe's row - its loop goes round no more: the row is at Ready for you with what was
-        found so far, its agents stopped as for Stop.
+        agents at its next step (`_hold_to_role`); the other teams go on. A card its step waits
+        on is answered "Stop" for the user: the spawn call it is put in goes on; and a wait for
+        a limit's reset ends (`_go_on_again`). Returns why it is not stopped; None: it is.
+        `finish`: the user's Finish now on a recipe's row - its loop goes round no more: the row
+        is at its end with what was found so far (its lead's branch card), its agents stopped as
+        for Stop.
         shortcut: an agent stops at its next model step - a long command, a card it waits on,
-        or a CLI between its messages runs on till then; and what the team changed stays in
-        the turn's one copy, taken in with the other teams' at Take in. Cancel its calls and
-        give each team a copy if felt. Finish now with no agent at work asks Ready for you
-        only as the Orchestrator hears back - else the turn ends with its work kept for Take in."""
-        run_id = next((c.run_id for c in self._ctxs.values() if c.cid == cid), None)
-        why: list[str | None] = ["this team is at work in no turn now"]
+        or a CLI between its messages runs on till then. Cancel its calls if felt."""
+        # (Each turn of the chat with agents of KOLONİ's: an earlier answer's lead outlives it, T3.)
+        runs = dict.fromkeys(c.run_id for c in self._ctxs.values() if c.cid == cid)
+        why: list[str | None] = ["this team is not at work now"]
 
         def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
             if row.team_id != team_id:
-                return False
-            if state["status"] == recipe_run.READY:
-                why[0] = "its work waits for your Take in or Ask for changes"
                 return False
             if state["status"] != recipe_run.RUNNING:
                 return False
             at = recipe_run.name_of(recipe_run.graph_of(state), state["at"]) if finish else ""
             state["status"], state["why"] = (
                 (
-                    recipe_run.READY,
+                    recipe_run.DONE,
                     recipe_run.FINISHED_BY_YOU.format(at=at),
                 )
                 if finish
@@ -1384,12 +1400,18 @@ class AtWorkMixin:
         def apart(row: ConversationTeam, team: Team, lead: Role, state: dict | None) -> dict | None:
             return state if state and how(row, team, lead, state) else None
 
-        stopping: list[str] = []
-        if run_id is not None:
+        for run_id in runs:
+            stopping: list[str] = []
             self._change_rows(cid, run_id, how)
             if not finish:  # (a team with no recipe beside one)
                 self._apart(cid, run_id, apart)
             self._halt(run_id, stopping, TEAM_STOPPED)
+            for one in [] if finish else stopping:  # (a lead past its answer: as its own Stop)
+                if one in self._living.get(run_id, ()) and (known := self._ctxs.get(one)):
+                    self._stopped_one.setdefault(one, USERS_STOP)  # (its report wakes nothing)
+                    if (opener := self._lead_for(known)) is not None:
+                        told = USER_STOPPED.format(name=known.name)
+                        self._send(opener, opener, told, False, koloni=True)
         return why[0]
 
     # --- agents_at_work ------------------------------------------------------------------
@@ -1402,10 +1424,11 @@ class AtWorkMixin:
         read like orders, and its marks, only where true (`_at_work_marks`). Read from this turn's
         record and from KOLONİ's own counts and clocks of its agents."""
         with self._factory() as session:
+            chain = chain_of(session, ctx.run_id)  # (and those of this message's earlier answers)
             rows = session.scalars(
                 select(Agent)
                 .where(
-                    Agent.run_id == ctx.run_id,
+                    or_(Agent.run_id.in_(chain), Agent.id.in_(self._living_in(ctx.cid))),
                     Agent.depth > 0,
                     Agent.status.in_((*AT_WORK, "blocked")),
                 )
@@ -1429,7 +1452,7 @@ class AtWorkMixin:
             marks = {one.id: self._at_work_marks(session, one) for one in rows}
         if not rows:
             return AT_WORK_NONE
-        later = {one[1] for one in self._later_work.get(ctx.run_id, ())}
+        later = {one[1] for run_id in chain for one in self._later_work.get(run_id, ())}
         at = now()
         lines = [AT_WORK_HEAD.format(n=len(rows))]
         for one in rows:

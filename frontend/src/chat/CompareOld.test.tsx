@@ -86,7 +86,7 @@ function shown(compare: Compare, merges: Merge[] = []) {
   return { get, ...view }
 }
 
-test('an old comparison’s turn shows the message once and both sides, its pick and Undo', async () => {
+test('an old comparison’s turn shows the message once and both sides and its pick, read only', async () => {
   const { get } = shown(old('chosen', 'b', false))
   const beta = await screen.findByRole('region', { name: 'Beta · beta-1' })
   expect(get).toHaveBeenCalledWith('/compares/k')
@@ -97,8 +97,7 @@ test('an old comparison’s turn shows the message once and both sides, its pick
   expect(screen.getByRole('status')).toHaveTextContent('Beta’s work was taken; the other’s was thrown away.')
   expect(screen.queryByRole('button', { name: /^Use / })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Discard both' })).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'Undo these changes' }))
-  expect(screen.getByRole('region', { name: 'Undo these changes' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Undo these changes' })).toBeNull()
 })
 
 test('an old open comparison still offers Use X’s work and Discard both', async () => {

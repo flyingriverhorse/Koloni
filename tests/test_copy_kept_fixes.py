@@ -1,6 +1,10 @@
 """Working copies that were kept, after the review of slice 19c: what Apply and Discard on a
 kept card may do, what a kept copy's own folder is trusted with, and that one copy that
 cannot be read never keeps the app from starting.
+
+K3a (15 Dec 2026), as the app runs: no plain copy is kept for an agent any more - its work waits
+on its branch's card. A kept plain copy is an older KOLONİ's card, written here as 0.1.13 left it
+(`test_old_kept_cards.old_card`, its conversation "c") and taken or discarded after the upgrade.
 """
 
 import asyncio
@@ -13,109 +17,95 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import AgentRunner
-from app.config import load_settings
 from app.db.models import Agent, FileChange, Merge
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.main import create_app
 from app.workspace import copies
 from tests.keyed import TestClient
-from tests.test_chat_flow import text
-from tests.test_claim_scenarios import write
-from tests.test_copy_later_scenarios import MAKES, again, interrupted
 from tests.test_copy_runner import (
     ORIGIN,
     a_change,
     an_agent,
-    at_work,
-    card_of,
-    kept_folders,
     on_record,
     short_name,
     unreadable_once,
 )
-from tests.test_copy_scenarios import files, one, run, seen
+from tests.test_copy_scenarios import files
 from tests.test_kept_nobody_watched import nobody_watched
-from tests.test_spawn import step
+from tests.test_old_kept_cards import card_of, old_card, upgraded
+
+HI = "print('hi')\n"
+
+
+def kept(settings, project_dir, tree, base=None, recorded=None):
+    """An older KOLONİ's kept copy, in the runtime's copies folder: `tree` what its folder holds
+    beside the project's hello.py, `base` what it was made from (hello.py alone), `recorded` what
+    its agent is on record as having changed with its own tools (all of `tree`; a command's file
+    is on no record). Its folder."""
+    return old_card(
+        settings,
+        project_dir,
+        "runtime",
+        {"hello.py": HI, **tree},
+        base={"hello.py": HI, **(base or {})},
+        recorded=tuple(tree) if recorded is None else recorded,
+    )
+
+
+def agents_md(settings, project_dir):
+    """The card a turn whose Coder wrote AGENTS.md - a file that steers agents - left kept."""
+    return kept(settings, project_dir, {"AGENTS.md": "A"})
+
 
 # --- what a decision on a kept card may do ---------------------------------------------------
 
 
 def test_apply_on_a_card_that_is_only_to_discard_is_refused_and_deletes_nothing(
-    settings_env, project_dir, monkeypatch
+    settings, project_dir, monkeypatch
 ):
     """The copy could not be compared at the start, though what it was made from is there."""
-    cid = interrupted(settings_env, project_dir)
-    (folder,) = kept_folders(settings_env)
+    folder = agents_md(settings, project_dir)
     unreadable_once(monkeypatch)
-    with again(settings_env) as client:
-        card = card_of(client, cid)
-        assert card["status"] == "kept" and files(card) == {"a.txt": "refused"}
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        assert card["status"] == "kept" and files(card) == {"AGENTS.md": "refused"}
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
-        assert (folder / "tree" / "a.txt").read_text(encoding="utf-8") == "A"
-        assert not (project_dir / "a.txt").exists()
-        assert card_of(client, cid)["status"] == "kept"
+        assert (folder / "tree" / "AGENTS.md").read_text(encoding="utf-8") == "A"
+        assert not (project_dir / "AGENTS.md").exists()
+        assert card_of(client)["status"] == "kept"
         assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
-        assert kept_folders(settings_env) == []
+        assert not folder.exists()
 
 
 def test_a_file_the_kept_copy_no_longer_changes_leaves_the_card_and_the_copy_is_done_with(
-    settings_env, project_dir
+    settings, project_dir, monkeypatch
 ):
-    cid = interrupted(settings_env, project_dir)
-    (folder,) = kept_folders(settings_env)
-    with again(settings_env) as client:
-        card = card_of(client, cid)
-        assert files(card) == {"a.txt": "ready"}
-        (folder / "tree" / "a.txt").unlink()  # since the card was shown
+    folder = agents_md(settings, project_dir)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        assert files(card) == {"AGENTS.md": "ready"}
+        (folder / "tree" / "AGENTS.md").unlink()  # since the card was shown
         said = client.post(f"/api/merges/{card['id']}/approve")
         assert said.status_code == 200 and said.json()["files"] == []
         assert said.json()["status"] == "discarded"
-        assert not (project_dir / "a.txt").exists() and kept_folders(settings_env) == []
-
-
-def test_after_a_restart_a_card_apply_took_nothing_of_is_as_it_was_shown_again(
-    settings_env, project_dir
-):
-    """Apply took nothing and showed a file again (B-56): the copy stays, and so does the
-    card as it was shown again; its Apply, with the user's word on that file, takes it."""
-    cid = at_work(
-        settings_env, project_dir, [step(write("a.txt", "A")), step(write("b.txt", "B", "w2"))]
-    )
-    with again(settings_env) as client:
-        card = card_of(client, cid)
-        assert files(card) == {"a.txt": "ready", "b.txt": "ready"}
-        (project_dir / "b.txt").write_text("THE USER'S OWN", encoding="utf-8")  # since
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
-    with again(settings_env) as client:
-        card = card_of(client, cid)
-        assert files(card) == {"a.txt": "ready", "b.txt": "conflict"}
-        assert not (project_dir / "a.txt").exists()
-        said = client.post(
-            f"/api/merges/{card['id']}/approve",
-            json={"choices": {"b.txt": "project"}, "shown": seen(card)},
-        )
-        assert said.status_code == 200 and said.json()["status"] == "applied"
-        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-        assert (project_dir / "b.txt").read_text(encoding="utf-8") == "THE USER'S OWN"
-        assert kept_folders(settings_env) == []
+        assert not (project_dir / "AGENTS.md").exists() and not folder.exists()
 
 
 def test_apply_for_a_turn_nobody_watched_looks_again_at_where_each_path_leads(
-    settings_env, project_dir
+    settings, settings_env, project_dir, monkeypatch
 ):
     """A folder of the project became a link into a protected one after the card was shown:
     the file is refused, and its copy is not thrown away with an Apply that took nothing."""
-    cid = at_work(settings_env, project_dir, [step(write("sub/new.txt", "x"))])
-    nobody_watched(settings_env, cid)
-    (folder,) = kept_folders(settings_env)
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    folder = kept(settings, project_dir, {"sub/new.txt": "x"})
+    nobody_watched(settings_env, "c")
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
         assert files(card) == {"sub/new.txt": "ready"}
         (project_dir / ".claude").mkdir()
         copies._link(project_dir / "sub", project_dir / ".claude")
         said = client.post(f"/api/merges/{card['id']}/approve")
         assert said.status_code == 409 and said.json()["detail"].startswith("sub/new.txt changed")
-        said = card_of(client, cid)
+        said = card_of(client)
         assert said["status"] == "kept" and files(said) == {"sub/new.txt": "refused"}
         assert "no trigger allows" in said["files"][0]["note"]
         assert list((project_dir / ".claude").iterdir()) == []
@@ -160,9 +150,9 @@ def test_a_decision_on_one_kept_folder_leaves_the_records_of_the_agents_other_on
 
 
 def test_a_kept_card_is_decided_once_though_two_decisions_overlap(
-    settings_env, project_dir, monkeypatch
+    settings, project_dir, monkeypatch
 ):
-    cid = interrupted(settings_env, project_dir)
+    agents_md(settings, project_dir)
     entered, go = threading.Event(), threading.Event()
 
     async def seen(self, ctx, paths):
@@ -171,8 +161,8 @@ def test_a_kept_card_is_decided_once_though_two_decisions_overlap(
             await asyncio.sleep(0.01)
 
     monkeypatch.setattr(AgentRunner, "_seen_by_watchers", seen)
-    with again(settings_env) as client:
-        card, runner = card_of(client, cid), client.app.state.runner
+    with upgraded(settings, monkeypatch) as client:
+        card, runner = card_of(client), client.app.state.runner
         first = client.portal.start_task_soon(runner.decide_kept, card["id"], "approve")
         try:
             assert entered.wait(5)
@@ -182,39 +172,8 @@ def test_a_kept_card_is_decided_once_though_two_decisions_overlap(
         finally:
             go.set()
         assert first.result(5) is True
-        assert card_of(client, cid)["status"] == "applied"
-        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-
-
-# --- kept while the app runs -----------------------------------------------------------------
-
-
-def test_a_copy_kept_by_an_error_is_shown_at_once_as_it_is_after_a_restart(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    """The copy and what it was made from are in hand: its card is not only to discard."""
-
-    def record(self, *given):
-        raise RuntimeError("the database is locked")
-
-    monkeypatch.setattr(AgentRunner, "_record_merge", record)
-    client, model, cid, run_id = one(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
-    )
-    snap = wait_run(client, cid, run_id)
-    (card,) = snap["merges"]
-    assert card["status"] == "kept" and files(card) == {"a.txt": "ready"}
-    assert "+A" in card["files"][0]["diff"]
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
-    snap = client.get(f"/api/conversations/{cid}").json()
-    assert snap["merges"][0]["status"] == "applied"
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-    assert [f["status"] for f in snap["file_changes"]] == ["applied"]
-    assert (
-        not copies.folder(client.app.state.settings.runtime_root)
-        .joinpath(card["agent_id"])
-        .exists()
-    )
+        assert card_of(client)["status"] == "applied"
+        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
 
 
 # --- what a kept copy's folder is trusted with -----------------------------------------------
@@ -305,24 +264,23 @@ def test_what_a_copy_was_made_from_is_not_parsed_beyond_a_size(tmp_path, project
 
 
 def test_after_a_restart_a_kept_copy_whose_tree_became_a_link_is_only_to_discard(
-    settings_env, project_dir, tmp_path
+    settings, project_dir, tmp_path, monkeypatch
 ):
-    cid = interrupted(settings_env, project_dir)
-    (folder,) = kept_folders(settings_env)
+    folder = agents_md(settings, project_dir)
     victim = tmp_path / "victim"
     victim.mkdir()
-    (victim / "a.txt").write_text("THE SECRET", encoding="utf-8")
+    (victim / "AGENTS.md").write_text("THE SECRET", encoding="utf-8")
     shutil.rmtree(folder / "tree")
     copies._link(folder / "tree", victim)
-    with again(settings_env) as client:
-        card = card_of(client, cid)
-        assert card["status"] == "kept" and files(card) == {"a.txt": "refused"}
-        assert "SECRET" not in json.dumps(client.get(f"/api/conversations/{cid}").json())
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        assert card["status"] == "kept" and files(card) == {"AGENTS.md": "refused"}
+        assert "SECRET" not in json.dumps(client.get("/api/conversations/c").json())
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
         assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
-        assert kept_folders(settings_env) == []
-    assert (victim / "a.txt").read_text(encoding="utf-8") == "THE SECRET"
-    assert not (project_dir / "a.txt").exists()
+        assert not folder.exists()
+    assert (victim / "AGENTS.md").read_text(encoding="utf-8") == "THE SECRET"
+    assert not (project_dir / "AGENTS.md").exists()
 
 
 @pytest.mark.parametrize(
@@ -331,19 +289,19 @@ def test_after_a_restart_a_kept_copy_whose_tree_became_a_link_is_only_to_discard
     ids=["too deep", "not digests", "not text"],
 )
 def test_a_base_that_cannot_be_read_never_keeps_the_app_from_starting(
-    settings_env, project_dir, hostile
+    settings, project_dir, monkeypatch, hostile
 ):
-    cid = at_work(settings_env, project_dir, [step(run(MAKES))])
-    (folder,) = kept_folders(settings_env)
+    # (a command's: on no record)
+    folder = kept(settings, project_dir, {"made.txt": "by a command"}, recorded=())
     (folder / copies.BASE_FILE).write_text(hostile, encoding="utf-8", errors="surrogatepass")
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
         # (slice 19c, completed: such a copy is shown against the project alone)
         assert card["status"] == "kept" and files(card) == {"made.txt": "conflict"}
         assert card["kept_in"] == str(folder / "tree")
         assert (folder / "tree" / "made.txt").read_text(encoding="utf-8") == "by a command"
         assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
-        assert kept_folders(settings_env) == [] and not (project_dir / "made.txt").exists()
+        assert not folder.exists() and not (project_dir / "made.txt").exists()
 
 
 def test_a_copy_nothing_is_on_record_of_is_kept_though_its_base_cannot_be_read(tmp_path, settings):
@@ -370,50 +328,35 @@ def test_a_copy_nothing_is_on_record_of_is_kept_though_its_base_cannot_be_read(t
 
 
 def test_after_a_restart_a_card_that_was_ready_is_not_once_nothing_vouches_for_its_files(
-    settings_env, project_dir
+    settings, project_dir, monkeypatch
 ):
-    cid = interrupted(settings_env, project_dir)
-    with again(settings_env) as client:
-        assert files(card_of(client, cid)) == {"a.txt": "ready"}
-    (folder,) = kept_folders(settings_env)
+    folder = agents_md(settings, project_dir)
+    with upgraded(settings, monkeypatch) as client:
+        assert files(card_of(client)) == {"AGENTS.md": "ready"}
     (folder / copies.BASE_FILE).write_text("[" * 200000, encoding="utf-8")
-    with again(settings_env) as client:
-        assert files(card_of(client, cid)) == {"a.txt": "conflict"}
-        assert (folder / "tree" / "a.txt").is_file()
+    with upgraded(settings, monkeypatch) as client:
+        assert files(card_of(client)) == {"AGENTS.md": "conflict"}
+        assert (folder / "tree" / "AGENTS.md").is_file()
 
 
 def test_a_kept_file_with_no_diff_to_show_is_a_conflict_wherever_the_project_has_another(
-    settings_env, project_dir
+    settings, project_dir, monkeypatch
 ):
     """Its label is all the card says of it: that is not left to what the copy's folder
     says the file was."""
     (project_dir / "data.bin").write_bytes(b"\xfe1")
-    over = "python -c \"open('data.bin','wb').write(bytes([254, 50]))\""
-    cid = at_work(settings_env, project_dir, [step(run(over)), step(run(MAKES, "c2"))])
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    folder = kept(settings, project_dir, {"made.txt": "by a command"}, recorded=())
+    (folder / "tree" / "data.bin").write_bytes(b"\xfe2")  # (a command's, as 0.1.13 kept it)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
         assert files(card) == {"data.bin": "conflict", "made.txt": "ready"}
-        assert card["files"][0]["diff"] is None
-        (project_dir / "made.txt").write_text("THE USER'S OWN", encoding="utf-8")  # since
-        # (slice 30: whose file is taken of such a one is the user's to say)
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
-        # made.txt moved since: nothing is taken, and it is asked about
-        assert (
-            client.post(
-                f"/api/merges/{card['id']}/approve",
-                json={"choices": {"data.bin": "agent"}, "shown": seen(card)},
-            ).status_code
-            == 409
-        )
-        card = card_of(client, cid)
-        assert files(card) == {"data.bin": "conflict", "made.txt": "conflict"}
+        (binary,) = [one for one in card["files"] if one["path"] == "data.bin"]
+        assert binary["diff"] is None
+        # (K3b-2: such a one is never taken - the user copies it by hand; the rest goes in)
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
         assert (project_dir / "data.bin").read_bytes() == b"\xfe1"
-        said = client.post(
-            f"/api/merges/{card['id']}/approve",
-            json={"choices": {"data.bin": "agent", "made.txt": "project"}, "shown": seen(card)},
-        ).json()
-        assert files(said) == {"data.bin": "applied", "made.txt": "refused"}
-        assert (project_dir / "data.bin").read_bytes() == b"\xfe2"
+        assert (project_dir / "made.txt").read_text(encoding="utf-8") == "by a command"
+        assert card_of(client)["status"] == "kept"
 
 
 # --- a kept copy with nothing to say what it was made from (slice 19c, completed) --------------
@@ -428,54 +371,56 @@ def lose_the_base(folder, how):
 
 @pytest.mark.parametrize("how", [None, '{"files": {'], ids=["deleted", "corrupt"])
 def test_a_kept_copy_without_its_base_is_shown_against_the_project_and_apply_deletes_nothing(
-    settings_env, project_dir, how
+    settings, project_dir, monkeypatch, how
 ):
-    (project_dir / "same.txt").write_text("same", encoding="utf-8")
     (project_dir / "gone.txt").write_text("the project's", encoding="utf-8")
-    cid = interrupted(settings_env, project_dir)
-    (folder,) = kept_folders(settings_env)
+    folder = kept(
+        settings,
+        project_dir,
+        {"AGENTS.md": "A", "same.txt": "same"},
+        {"same.txt": "same", "gone.txt": "the project's"},
+        recorded=("AGENTS.md",),
+    )
     lose_the_base(folder, how)
-    (folder / "tree" / "gone.txt").unlink()  # deleted in the copy - or never copied
     (folder / "tree" / "dist").mkdir()  # what a copy leaves out is not its to give
     (folder / "tree" / "dist" / "out.js").write_text("built", encoding="utf-8")
     (folder / "tree" / "node_modules" / "pkg").mkdir(parents=True)
     (folder / "tree" / "node_modules" / "pkg" / "evil.js").write_text("x", encoding="utf-8")
     (project_dir / "hello.py").write_text("print('the user')\n", encoding="utf-8")
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
         assert card["status"] == "kept" and card["kept_in"] == str(folder / "tree")
-        # what the agent is on record with is offered, never as ready; what else differs
-        # may be the user's own work since, and is not (tests/test_copy_second_review.py)
-        assert files(card) == {"a.txt": "conflict", "hello.py": "left_out"}
+        # what the agent is on record with is offered, never as ready; what else differs may be
+        # the user's own work since, and is not (tests/test_copy_second_review.py)
+        assert files(card) == {"AGENTS.md": "conflict", "hello.py": "left_out"}
         assert all(one["two_way"] for one in card["files"])
         new, changed = card["files"]
         assert "+A" in new["diff"] and changed["diff"] is None
-        said = client.post(f"/api/merges/{card['id']}/approve")
-        assert said.status_code == 200
-        assert files(said.json()) == {"a.txt": "applied", "hello.py": "left_out"}
-        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+        # (K3b-2: a file compared with the project alone is never taken - copied by hand from
+        # the card's folder: nothing on this card is to take, and nothing is written)
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        assert not (project_dir / "AGENTS.md").exists()
         assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('the user')\n"
         assert (project_dir / "gone.txt").read_text(encoding="utf-8") == "the project's"
         assert not (project_dir / "dist").exists()
         assert not (project_dir / "node_modules").exists()
-        # it still holds a file that was not offered: it goes when the user discards it
-        assert said.json()["status"] == "kept" and len(kept_folders(settings_env)) == 1
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        assert card_of(client)["status"] == "kept" and folder.exists()
         assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
-        assert kept_folders(settings_env) == []
+        assert not folder.exists()
         assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('the user')\n"
 
 
-def test_a_copy_laid_out_as_before_there_were_trees_can_be_applied(settings_env, project_dir):
+def test_a_copy_laid_out_as_before_there_were_trees_is_read_and_discarded(
+    settings, project_dir, monkeypatch
+):
     """Slice 19b put a copy's files directly in its folder, and wrote no base down."""
-    cid = interrupted(settings_env, project_dir)
-    (folder,) = kept_folders(settings_env)
+    folder = agents_md(settings, project_dir)
     for entry in list((folder / "tree").iterdir()):
         shutil.move(str(entry), str(folder / entry.name))
     (folder / "tree").rmdir()
     (folder / copies.BASE_FILE).unlink()
     shutil.rmtree(folder / copies.BASE)  # (nor did it keep what each file was copied from)
-    with make_session_factory(make_engine(load_settings(settings_env).db_path))() as s:
+    with make_session_factory(make_engine(settings.db_path))() as s:
         # As slice 19b's own records had it: kept in the folder itself, and no tree on the
         # agent's row. (How a kept copy is laid out is what the records say.)
         (merge,) = s.scalars(select(Merge)).all()
@@ -483,62 +428,72 @@ def test_a_copy_laid_out_as_before_there_were_trees_can_be_applied(settings_env,
         for agent in s.scalars(select(Agent).where(Agent.copy.is_not(None))):
             agent.copy = {"state": agent.copy["state"]}
         s.commit()
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
         assert card["status"] == "kept" and card["kept_in"] == str(folder)
-        assert files(card) == {"a.txt": "conflict"} and card["files"][0]["two_way"]
-        assert client.post(f"/api/merges/{card['id']}/approve").json()["status"] == "applied"
-        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-        assert kept_folders(settings_env) == []  # nor a base written beside the copy's folder
-
-
-def test_apply_on_a_two_way_card_writes_what_it_showed_and_discard_touches_nothing(
-    settings_env, project_dir
-):
-    cid = interrupted(settings_env, project_dir)
-    (folder,) = kept_folders(settings_env)
-    lose_the_base(folder, None)
-    with again(settings_env) as client:
-        card = card_of(client, cid)
-        assert files(card) == {"a.txt": "conflict"}
-        (folder / "tree" / "a.txt").write_text("NOT WHAT WAS SHOWN", encoding="utf-8")
+        assert files(card) == {"AGENTS.md": "conflict"} and card["files"][0]["two_way"]
+        # (K3b-2: a file compared with the project alone is copied by hand, never taken)
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
-        said = card_of(client, cid)
-        assert said["status"] == "kept" and files(said) == {"a.txt": "conflict"}
-        assert "+NOT WHAT WAS SHOWN" in said["files"][0]["diff"] and said["files"][0]["two_way"]
-        assert not (project_dir / "a.txt").exists() and len(kept_folders(settings_env)) == 1
+        assert not (project_dir / "AGENTS.md").exists() and folder.exists()
+        assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
+        assert kept_folders_of(settings) == []  # nor a base written beside the copy's folder
+
+
+def kept_folders_of(settings):
+    held = copies.folders(settings.runtime_root)
+    return [entry for one in held if one.is_dir() for entry in one.iterdir()]
+
+
+def test_take_in_on_a_two_way_card_writes_nothing_and_discard_touches_nothing(
+    settings, project_dir, monkeypatch
+):
+    folder = agents_md(settings, project_dir)
+    lose_the_base(folder, None)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        assert files(card) == {"AGENTS.md": "conflict"}
+        (folder / "tree" / "AGENTS.md").write_text("NOT WHAT WAS SHOWN", encoding="utf-8")
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409  # (K3b-2)
+        said = card_of(client)
+        assert said["status"] == "kept" and files(said) == {"AGENTS.md": "conflict"}
+        assert said["files"][0]["two_way"]
+        assert not (project_dir / "AGENTS.md").exists() and folder.exists()
         assert client.post(f"/api/merges/{card['id']}/reject").json()["status"] == "rejected"
-        assert not (project_dir / "a.txt").exists() and kept_folders(settings_env) == []
-        assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
+        assert not (project_dir / "AGENTS.md").exists() and not folder.exists()
+        assert (project_dir / "hello.py").read_text(encoding="utf-8") == HI
+
+
+def protected(settings, project_dir):
+    """A kept copy that holds notes.txt and, as a command of its agent's would have made it,
+    .claude/settings.json: its folder."""
+    folder = kept(settings, project_dir, {"notes.txt": "seen"})
+    (folder / "tree" / ".claude").mkdir()
+    (folder / "tree" / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+    return folder
 
 
 def test_a_two_way_card_of_a_turn_nobody_watched_still_does_not_give_its_protected_paths(
-    settings_env, project_dir
+    settings, settings_env, project_dir, monkeypatch
 ):
-    cid = at_work(settings_env, project_dir, [step(write("notes.txt", "seen"))])
-    nobody_watched(settings_env, cid)
-    (folder,) = kept_folders(settings_env)
-    (folder / "tree" / ".claude").mkdir()
-    (folder / "tree" / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+    folder = protected(settings, project_dir)
+    nobody_watched(settings_env, "c")
     lose_the_base(folder, None)
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
         assert files(card) == {".claude/settings.json": "refused", "notes.txt": "conflict"}
         assert "no trigger allows" in card["files"][0]["note"]
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
-        assert (project_dir / "notes.txt").read_text(encoding="utf-8") == "seen"
+        # (K3b-2: notes.txt, compared with the project alone, is copied by hand: nothing to take)
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        assert not (project_dir / "notes.txt").exists()
         assert not (project_dir / ".claude").exists()
 
 
 def test_a_watched_turns_kept_card_says_why_its_protected_path_is_asked_about(
-    settings_env, project_dir
+    settings, project_dir, monkeypatch
 ):
-    cid = at_work(settings_env, project_dir, [step(write("notes.txt", "seen"))])
-    (folder,) = kept_folders(settings_env)
-    (folder / "tree" / ".claude").mkdir()
-    (folder / "tree" / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
-    with again(settings_env) as client:
-        card = card_of(client, cid)
+    protected(settings, project_dir)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
         (asked,) = [f for f in card["files"] if f["path"] == ".claude/settings.json"]
         assert asked["state"] == "ready" and "at every permission level" in asked["note"]
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
@@ -546,18 +501,17 @@ def test_a_watched_turns_kept_card_says_why_its_protected_path_is_asked_about(
 
 
 def test_the_list_of_conversations_says_which_has_changes_kept_until_they_are_decided(
-    settings_env, project_dir
+    settings, project_dir, monkeypatch
 ):
-    cid = interrupted(settings_env, project_dir)
-    with again(settings_env) as client:
-        pid = client.get(f"/api/conversations/{cid}").json()["conversation"]["project_id"]
-        other = client.post(f"/api/projects/{pid}/conversations").json()
+    agents_md(settings, project_dir)
+    with upgraded(settings, monkeypatch) as client:
+        other = client.post("/api/projects/p/conversations").json()
         assert "kept" not in other  # said by the list, which looks; nowhere else
 
         def listed():
-            found = client.get(f"/api/projects/{pid}/conversations").json()
+            found = client.get("/api/projects/p/conversations").json()
             return {one["id"]: one["kept"] for one in found}
 
-        assert listed() == {cid: True, other["id"]: False}
-        assert client.post(f"/api/merges/{card_of(client, cid)['id']}/reject").status_code == 200
-        assert listed() == {cid: False, other["id"]: False}
+        assert listed() == {"c": True, other["id"]: False}
+        assert client.post(f"/api/merges/{card_of(client)['id']}/reject").status_code == 200
+        assert listed() == {"c": False, other["id"]: False}

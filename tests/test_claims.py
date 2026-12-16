@@ -19,8 +19,13 @@ from app.workspace.claims import Claims, place
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import agent, calls, two, waits, write
+from tests.test_claude_native import (  # noqa: F401  (a fixture)
+    STANDING_WRITE,
+    claude_app,
+    hello,
+    standing,
+)
 from tests.test_claude_native import WRITE as CLAUDE_WRITE
-from tests.test_claude_native import claude_app, hello  # noqa: F401  (a fixture)
 from tests.test_claude_native import start as start_on
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
@@ -448,7 +453,6 @@ ENDINGS = {
     # how the holder's work ends -> (what it does after the gate, how it ends)
     "completed": ([text("A done")], "completed"),
     "failed": ([ModelUnavailable("the model is gone")], "failed"),
-    "step limit": ([read(f"part{n}.py", f"r{n}") for n in range(30)], "failed"),  # (each another)
     "an exception in a tool": ([step(call("post_note", {"note": "x"}, "n"))], "failed"),
     "stopped": ([], "cancelled"),
 }
@@ -483,27 +487,17 @@ def test_however_an_agent_ends_its_files_are_free_and_the_waiter_goes_on(
     snap = wait_run(client, first, one, timeout=15)
     gate.release()
     assert agent(snap, "Coder")["status"] == ended, agent(snap, "Coder")
-    if how == "step limit":
-        assert agent(snap, "Coder")["error"] == "step_limit"
-    if ended == "failed":
-        # B-322: what an agent that failed had changed is not taken unasked; it waits as a
-        # kept copy, which holds no file (tests/test_copy_scenarios.py).
-        assert [m["status"] for m in snap["merges"]] == ["kept"]
-    assert own_claims(snap) == []
+    # (K3a: it worked in the project itself - git holds no branch here: nothing is kept for it)
+    assert snap["merges"] == [] and own_claims(snap) == []
     snap = wait_run(client, second, other, timeout=15)
     assert snap["runs"][-1]["status"] == "completed"
     ((status, said),) = calls(snap, "Writer", "write_file")
-    if ended == "completed":
-        assert status == "failed" and "read it again" in said  # it went on, and looked first
-    else:
-        # Nothing of the Coder is in the project: there is no file to look at again, and
-        # the waiter's own is written.
-        assert status == "succeeded"
+    # However the Coder ended, what it wrote is in the project: the waiter went on, and looked
+    # first - it wrote nothing over it.
+    assert status == "failed" and "read it again" in said, said
     assert snap["claims"] == [] and waits(snap, "Writer") is None
     assert all(a["status"] != "blocked" for a in snap["agents"])
-    assert (project_dir / "shared.txt").read_text(encoding="utf-8") == (
-        "one" if ended == "completed" else "two"
-    )
+    assert (project_dir / "shared.txt").read_text(encoding="utf-8") == "one"
 
 
 def test_a_file_is_free_as_soon_as_the_sub_agent_that_held_it_is_done(
@@ -764,78 +758,6 @@ def test_the_edit_that_waited_is_made_after_a_second_look_and_neither_edit_is_lo
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "PRINT('hello')\n"
 
 
-def test_after_a_wait_a_change_is_made_when_the_file_is_as_the_waiter_read_it(
-    make_client, wait_run, project_dir
-):
-    """The holder gave the file back as it was (its changes were declined): the waiter
-    read exactly that, so its change is made and put before the user - it is not sent to
-    read again for nothing. (Since slice 19b the user is asked once per agent, for what
-    it changed in its working copy, and the agent holds its files until they have said.)"""
-    second = Gate()
-    client, model = make_client(
-        {
-            "Lead": [two(), text("done")],
-            "Coder": [edit("'hi'", "'hello'"), text("A done")],
-            "Coder 2": [read("hello.py"), second.step(edit("print", "PRINT")), text("B done")],
-        }
-    )
-    client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    run_id = start(client, cid, permission_mode="ask")
-
-    def asked(s):
-        return [m for m in s["merges"] if m["status"] == "pending"]
-
-    snap = until(client, cid, asked)
-    (held_card,) = asked(snap)
-    second.release()
-    until(client, cid, lambda s: waits(s, "Coder 2") is not None)
-    assert client.post(f"/api/merges/{held_card['id']}/reject").status_code == 200
-    # the Coder's are turned down; the file is as Coder 2 read it: its own change is
-    # made, and is what the user is asked about now
-    snap = until(client, cid, asked)
-    (card,) = asked(snap)
-    assert card["agent_id"] == agent(snap, "Coder 2")["id"]
-    assert snap["claims"] == [{"path": "hello.py", "agent_id": agent(snap, "Coder 2")["id"]}]
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert [said_first(one) for one in calls(snap, "Coder 2", "edit_file")] == [
-        ("succeeded", "applied: hello.py (+1 -1)")
-    ]
-    assert (project_dir / "hello.py").read_text(encoding="utf-8") == "PRINT('hi')\n"
-    assert [f["status"] for f in snap["file_changes"]] == ["rejected", "applied"]
-
-
-def test_a_change_is_not_reverted_around_the_agent_that_is_changing_the_file_now(
-    make_client, wait_run, project_dir
-):
-    client, model, first, second = two_conversations(
-        make_client,
-        project_dir,
-        {
-            "Lead": [step(write("shared.txt", "one")), text("done"), spawn("Writer"), text("done")],
-            "Writer": [step(write("shared.txt", "two")), text("B done")],
-        },
-    )
-    snap = wait_run(client, first, start(client, first))
-    change = snap["file_changes"][0]
-    assert change["status"] == "applied" and snap["claims"] == []
-    # another agent now holds the file: its own change waits for the user (since slice
-    # 19b in its working copy, asked about once its work is over), nothing is written
-    # to the project yet - so nothing but the claim stands in the way of the revert
-    other = start(client, second, permission_mode="ask")
-    snap = until(client, second, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
-    refused = client.post(f"/api/file-changes/{change['id']}/revert")
-    assert refused.status_code == 409 and "Writer is changing shared.txt" in refused.text
-    assert (project_dir / "shared.txt").read_text(encoding="utf-8") == "one"
-    assert client.post(f"/api/merges/{snap['merges'][0]['id']}/reject").status_code == 200
-    wait_run(client, second, other)
-    # when it is done the change is reverted as ever
-    assert client.post(f"/api/file-changes/{change['id']}/revert").status_code == 200
-    assert not (project_dir / "shared.txt").exists()
-
-
 def test_a_change_is_still_reverted_while_the_agent_that_made_it_is_at_work(
     make_client, wait_run, project_dir
 ):
@@ -891,8 +813,53 @@ def test_a_turn_taken_to_carry_on_takes_a_file_and_lets_it_go_when_the_turn_is_o
 def test_a_turn_taken_to_answer_takes_nothing_and_leaves_what_the_agent_holds(
     make_client, wait_run, project_dir
 ):
-    """An agent answering a message cannot write, so it takes no file there - and the end
-    of that turn is not the end of its work: what it holds is still its own."""
+    """An agent answering a message cannot write, so it takes no file there - nor does the turn
+    take from what another agent holds. Since F640 only a FINISHED agent takes that turn (here the
+    Coder, asked by the Tester); a waiting one is handed a note (the test below)."""
+    asks, gate = Gate(), Gate()
+    client, model = make_client(
+        {
+            "Lead": [
+                step(write("shared.txt", "lead")),
+                spawn("Coder", "s1"),
+                spawn("Tester", "s2"),
+                text("done"),
+            ],
+            "Coder": [
+                text("A done"),
+                step(write("other.txt", "x", "w2")),
+                text("It is mine."),
+            ],
+            "Tester": [
+                asks.step(step(call("message_agent", {"to": "Coder", "message": "whose?"}, "m"))),
+                gate.step(text("B done")),
+            ],
+        }
+    )
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    run_id = start(client, cid)
+    asks.wait_partial()  # (the Tester asks once the Coder has finished)
+    until(client, cid, lambda s: agent(s, "Coder")["status"] == "completed")
+    asks.release()
+    gate.wait_partial()  # the answer has been given
+    snap = snapshot(client, cid)
+    ((status, said),) = calls(snap, "Coder", "write_file")
+    assert status == "failed" and "not available while answering" in said
+    assert not (project_dir / "other.txt").exists()
+    assert snap["claims"] == [{"path": "shared.txt", "agent_id": agent(snap, "Lead")["id"]}]
+    gate.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed" and snap["claims"] == []
+
+
+def test_a_note_to_a_waiting_agent_takes_nothing_and_its_next_step_writes_as_its_own(
+    make_client, wait_run, project_dir
+):
+    """F640: a message to an agent that waits for its sub-agent is a note at its next step - no
+    turn beside its work: what it holds stays its own while the sender goes on, and the write the
+    message leads to is its own work's, at its next step, with its own tools."""
     gate = Gate()
     client, model = make_client(
         {
@@ -900,7 +867,6 @@ def test_a_turn_taken_to_answer_takes_nothing_and_leaves_what_the_agent_holds(
                 step(write("shared.txt", "lead")),
                 spawn("Coder"),
                 step(write("other.txt", "x", "w2")),
-                text("It is mine."),
                 text("done"),
             ],
             "Coder": [
@@ -913,15 +879,19 @@ def test_a_turn_taken_to_answer_takes_nothing_and_leaves_what_the_agent_holds(
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     run_id = start(client, cid)
-    gate.wait_partial()  # the answer has been given
+    gate.wait_partial()  # the note is left; the Coder goes on
     snap = snapshot(client, cid)
-    _first, (status, said) = calls(snap, "Lead", "write_file")
-    assert status == "failed" and "not available while answering" in said
+    ((status, said),) = calls(snap, "Coder", "message_agent")
+    assert status == "succeeded" and said.startswith("noted: Lead is at work"), said
+    # (no turn of the Lead's beside its wait: only its first write so far)
+    assert len(calls(snap, "Lead", "write_file")) == 1
     assert not (project_dir / "other.txt").exists()
     assert snap["claims"] == [{"path": "shared.txt", "agent_id": agent(snap, "Lead")["id"]}]
     gate.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed" and snap["claims"] == []
+    assert [status for status, _said in calls(snap, "Lead", "write_file")] == ["succeeded"] * 2
+    assert (project_dir / "other.txt").read_text() == "x"
 
 
 def test_who_holds_what_is_told_as_it_changes(make_client, wait_run, project_dir):
@@ -1034,46 +1004,6 @@ def test_claude_codes_write_is_refused_after_the_wait_when_the_file_changed_mean
     assert snap["file_changes"] == []
     # it holds the file now, until its own work is over - which it is
     assert snap["claims"] == []
-
-
-def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_it(
-    claude_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider, default = claude_app(
-        [
-            CLAUDE_WRITE,
-            {"tool": "Bash", "input": {"command": "pytest -q"}, "result": "2 passed"},
-            {"say": "Fixed."},
-        ],
-        default_steps=[edit("'hello'", "'two'"), text("done")],
-    )
-    client.headers["Origin"] = ORIGIN
-    second, other = start_on(client, project_dir, provider, "ask")
-    proposed = until(
-        client, second, lambda s: any(f["status"] == "proposed" for f in s["file_changes"])
-    )
-    claude = agent(proposed, "Lead")["id"]
-    assert proposed["claims"] == [{"path": "hello.py", "agent_id": claude}]
-    assert (
-        client.post(f"/api/file-changes/{proposed['file_changes'][0]['id']}/approve").status_code
-        == 200
-    )
-    # Claude Code has written and now asks for its command: it still holds the file
-    until(client, second, lambda s: any(c["status"] == "proposed" for c in s["commands"]))
-    pid = client.get("/api/projects").json()[0]["id"]
-    first = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    one = start(client, first)
-    snap = until(client, first, lambda s: waits(s, "Lead") is not None)
-    assert waits(snap, "Lead") == ("Lead", "hello.py")
-    command = snapshot(client, second)["commands"][0]
-    assert client.post(f"/api/commands/{command['id']}/reject").status_code == 200
-    wait_run(client, second, other, timeout=15)
-    snap = wait_run(client, first, one, timeout=15)
-    ((status, said),) = calls(snap, "Lead", "edit_file")
-    assert status == "failed" and "read it again" in said
-    assert hello(project_dir) == "print('hello')\n"
 
 
 # --- a CLI that does not ask before it writes ----------------------------------------------------
@@ -1200,7 +1130,7 @@ def test_a_file_changed_since_the_agent_read_it_is_not_written_over_though_nobod
     assert [f["status"] for f in snap["file_changes"]] == ["applied", "applied"]
 
 
-@pytest.mark.parametrize("mode", ["full_auto", "ask"])
+@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
 def test_an_agents_own_writes_one_after_another_are_made_and_a_file_it_never_read_as_before(
     make_client, wait_run, project_dir, mode
 ):
@@ -1221,12 +1151,6 @@ def test_an_agents_own_writes_one_after_another_are_made_and_a_file_it_never_rea
     )
     (project_dir / "README.md").write_text("theirs\n", encoding="utf-8")
     run_id = start(client, cid, permission_mode=mode)
-    for _ in range(6 if mode == "ask" else 0):
-        snap = until(
-            client, cid, lambda s: any(f["status"] == "proposed" for f in s["file_changes"])
-        )
-        proposal = next(f for f in snap["file_changes"] if f["status"] == "proposed")
-        assert client.post(f"/api/file-changes/{proposal['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
     assert [f["status"] for f in snap["file_changes"]] == ["applied"] * 6
     assert [t["status"] for t in snap["tool_calls"]] == ["succeeded"] * 7

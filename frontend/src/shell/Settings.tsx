@@ -65,7 +65,10 @@ export function Settings({ project, onClose, picked, desktopAvailable, spend }: 
   const go = (place: SettingsPlace) => {
     if (isSection(place)) setSection(place)
     else if (!isPagePlace(place)) {
-      const [at] = APP_MOVED[place]
+      const moved: readonly [Saved, string] | undefined = APP_MOVED[place]
+      // (A place no longer there - "checks", When the work is done, gone in 0.2.0 - opens Settings at its top.)
+      if (!moved) return setSection('agents')
+      const [at] = moved
       setSection(at)
       setMore(was => ({ section: at, n: (was?.n ?? 0) + 1 }))
     }

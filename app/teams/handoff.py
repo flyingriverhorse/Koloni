@@ -86,8 +86,6 @@ _TOLD = {
     "reverted": "taken in, then undone by the user",
 }
 NOT_TAKEN = "not taken in"
-# KOLONİ's own codes on an agent's or a turn's error, in words (`app.nights.away` says them too).
-ENDED = {"step_limit": "stopped at its step limit"}
 # KOLONİ's own reads and writes, and Claude Code's as KOLONİ records them (`AgentRunner._note`:
 # its server is "claude").
 CLI_READS = frozenset(f"claude__{tool}" for tool in ("Read", "Grep", "Glob", "LS", "NotebookRead"))
@@ -319,8 +317,8 @@ def _ended(agent: Agent) -> str:
     if agent.status == "completed":
         return "completed"
     why = kept.one_line(agent.error or "")
-    # (An error KOLONİ did not name is the provider's or the CLI's own words: in quotes.)
-    said = ENDED.get(why) or (quoted(why) if why else "no reason on record")
+    # (An error is KOLONİ's, the provider's or the CLI's own words: in quotes.)
+    said = quoted(why) if why else "no reason on record"
     return f"stopped by KOLONİ: {said}" if agent.stopped_by_koloni else f"failed: {said}"
 
 
@@ -366,8 +364,8 @@ def did_not_work(session: Session, agents: list[Agent]) -> dict[str, list[str]]:
     The lines are KOLONİ's words with the record's in quotes. A reason is: its run failed (not
     for its model or CLI failing to answer, `app.llm.limits.classify`, nor at a stop of KOLONİ's
     own), the user turned its changes down or they were discarded (`record.TURNED_DOWN`: a Stop or
-    an unwatched turn too), or its check failed. The result is by agent id; an agent whose work
-    went in is not there.
+    an unwatched turn too), or its check failed (a 0.1.13 card's stored one). The result is by
+    agent id; an agent whose work went in is not there.
     shortcut: a check is read as it last stood on the agent's last copy - "failed twice" is
     not counted apart; and the user's words at a card are not linked to an agent (they reach
     the next one as a fact, `app.memory.briefing`): link them if a next agent is seen to miss

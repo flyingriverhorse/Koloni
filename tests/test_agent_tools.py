@@ -2,7 +2,6 @@ import json
 
 from app.llm.model_client import StepResult, ToolCallRequest
 from tests.test_chat_flow import start, text
-from tests.test_spawn import role_id
 
 
 def call(name, args, id="c1"):
@@ -35,15 +34,17 @@ def test_tool_result_reaches_the_next_model_step(make_client, wait_run, project_
     assert (run["input_tokens"], run["output_tokens"]) == (30, 9)  # input: last step; output: sum
     # (two more since the web tools: a search and a request; no notify without an address;
     # and show, every agent's at its own work; and add_skill, ask_folder and the backlog's four,
-    # the lead's; and ask_secret, with run_command; and offer_away, slice 106;
+    # the lead's; and ask_secret, with run_command (offer_away, slice 106, gone in 0.2.0);
     # and recall_output, every agent's at its own work: K-gecmis-zengin; and the eight browser
     # tools, slice 51; and view_image, 28e; and diagram_image, K-drawio; and command_output and
     # stop_command, every agent's at its own work: k-araclar-018; and run_checks and read_status,
     # the Orchestrator's at its own work in a project: 0.1.9; and stop_agent, agents_at_work,
     # update_plan, note_decision and ask_advisor, the Orchestrator's while its agents work: 0.1.11;
     # and suggest_preference, the Orchestrator's: k-tercih - not try_changes_together, offered only
-    # while two of its agents' work waits for Take in)
-    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 46
+    # while two of its agents' work waits for Take in; and read_page, a page read by a CLI: 0.2.0;
+    # and take_in, the Orchestrator's: 0.2.0)
+    assert model.tool_args[0] is not None and len(model.tool_args[0]) == 47
+    assert "take_in" in {tool["function"]["name"] for tool in model.tool_args[0]}
 
 
 def test_tool_calls_are_kept_in_history_for_later_turns(make_client, wait_run, project_dir):
@@ -100,30 +101,6 @@ def test_unknown_tool_and_escaping_path_are_reported_to_the_model(
     assert [results["delete_everything"]["seq"], results["read_file"]["seq"]] == [1, 2]
 
 
-def test_step_limit_fails_the_run(make_client, wait_run, project_dir):
-    # (B-413: the Orchestrator's step limit is only one the user set - its role's)
-    loop = [
-        StepResult("", [call("list_dir", json.dumps({"path": f"d{i}"}), f"c{i}")], 1, 1)
-        for i in range(25)
-    ]
-    client, _ = make_client(loop)
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Lead')}",
-            json={"max_steps": 20},
-            headers={"Origin": "http://127.0.0.1:8790"},
-        ).status_code
-        == 200
-    )
-    cid, run_id = start(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == (
-        "failed",
-        "stopped at its role's limit of 20 steps",
-    )
-    assert len(snap["tool_calls"]) == 20
-
-
 def test_tools_are_withheld_when_the_model_does_not_support_them(
     make_client, wait_run, project_dir
 ):
@@ -137,7 +114,6 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     make_client, wait_run, project_dir, settings_env, monkeypatch
 ):
     from app.agent import (
-        AWAY_PROMPT,
         BRIEF_PROMPT,
         HAND_ON_PROMPT,
         LANGUAGE_PROMPT,
@@ -147,7 +123,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         TEAM_PROMPT,
     )
     from app.agent.context_mixin import ASKED_IN_WORDS
-    from app.agent.words import PROOF_LEAD, RUN_CHECKS_LEAD
+    from app.agent.words import CHECKS_YOURS, REVIEW_YOURS, RUN_CHECKS_LEAD
     from app.executors.host import SHELL_WRITES
     from app.teams.roles import WHO_SPLITS
     from app.toolbox.tools_at_work import KEEP_PROMPT
@@ -156,7 +132,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
     # and the blanked read is said in a line, with its id: K-gecmis-zengin. The system
     # prompt's line on a refusal grew 77 characters, B-321, and the shell line, B-324 - counted
     # with Windows PowerShell's, whichever shell this machine has - and its rule on asking, B-204;
-    # and S2's line on what KOLONİ checks at the turn's end, `PROOF_LEAD`, with run_checks' (0.1.9).)
+    # and the line on the checks: run_checks is the main one, a review a Reviewer it opens (0.2.0).)
     monkeypatch.setattr("app.executors.host._pwsh", lambda: None)
     settings_env["KOLONI_CONTEXT_CHARS"] = str(
         1620
@@ -173,11 +149,10 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
                 PROVIDERS_PROMPT,
                 HAND_ON_PROMPT,
                 TEAM_PROMPT,
-                AWAY_PROMPT,
                 KEEP_PROMPT,
                 BRIEF_PROMPT,
                 REPORT_ONCE,
-                PROOF_LEAD + " " + RUN_CHECKS_LEAD,
+                CHECKS_YOURS + " " + REVIEW_YOURS + " " + RUN_CHECKS_LEAD,
             )
         )
         + len(" read big.txt (1 lines) (full: recall_output id=)")

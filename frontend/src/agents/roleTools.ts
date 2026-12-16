@@ -34,7 +34,7 @@ export interface RoleTool {
   label: string
   line: string
   hint: string
-  /** It waits for the user's yes on a card (app.agent): writes, edits and a new role at Ask; a command (not on the
+  /** It waits for the user's yes on a card (app.agent): a write of a file that steers agents and a new role below Full auto; a command (not on the
    * allowed list), the web and a page off the browser's list below Full auto; a new skill and a folder outside the
    * project always. */
   asks?: true
@@ -110,6 +110,15 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Web requests',
     line: 'call an address',
     hint: 'make HTTP requests to the internet',
+    asks: true,
+  },
+  // k-web-cli (0.2.0): a GET under the same rules, read through a CLI where one can.
+  {
+    name: 'read_page',
+    group: 'Web',
+    label: 'Read pages',
+    line: 'a page, for a question',
+    hint: 'read a web page for a question, through a CLI you set up where one can (GitHub Copilot CLI last: a premium request a read): the address and the question go to its vendor',
     asks: true,
   },
   // Slice 51: a headless browser of its own, on this machine's previews unasked; K-tarayici-disari: and the sites you allow.
@@ -224,17 +233,15 @@ export const ROLE_TOOLS: RoleTool[] = [
     name: 'add_task',
     group: 'To-do',
     label: 'Add tasks',
-    line: 'propose one, on a card',
-    hint: 'propose a task for the To-do list, on a card',
-    asks: true,
+    line: 'on the list at once',
+    hint: 'add a task to the To-do list',
   },
   {
     name: 'change_task',
     group: 'To-do',
     label: 'Change tasks',
-    line: 'propose a change, on a card',
-    hint: 'propose a change to a task of the To-do list, on a card',
-    asks: true,
+    line: 'at once; done with its evidence',
+    hint: 'change a task of the To-do list',
   },
   {
     name: 'post_note',
@@ -271,5 +278,5 @@ export const PACKS: [string, string, string[]][] = [
   ['Read and search', 'files, folders, images', ['list_dir', 'read_file', 'search', 'view_image']],
   ['Write code', 'write and edit files', ['write_file', 'edit_file']],
   ['Run commands', 'tests, builds, git', ['run_command']],
-  ['Use the web', 'search, requests', ['web_search', 'http_request']],
+  ['Use the web', 'search, requests, pages', ['web_search', 'http_request', 'read_page']],
 ]

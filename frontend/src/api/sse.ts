@@ -65,8 +65,6 @@ export const EVENT_TYPES = [
   'injection.warned',
   // A report or file put before the user (`show`, or one a command made): Outputs counts it.
   'view.shown',
-  // A turn's "Add to Project notes?" offer was made or answered: the offers are read again.
-  'notes.offered',
   // What KOLONİ saved of a project changed (its test command, CL-316): the project is read again, for Settings.
   'project.changed',
   // The app's settings changed (0.1.11): every chat's page takes them, as they are now.
@@ -86,7 +84,6 @@ const TRANSIENT: ReadonlySet<string> = new Set([
   'agent.live',
   'backlog.changed',
   'claims.changed',
-  'notes.offered',
   // (As claims: with an id for the chat's own, without for a site changed in another chat of the project or on its settings.)
   'allowed_web.updated',
   'settings.changed',

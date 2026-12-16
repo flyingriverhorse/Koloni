@@ -29,7 +29,8 @@ async def _decide(request_id: str, decision: str, request: Request, session: Ses
     asked = session.get(WebRequest, request_id)
     if asked is None:
         raise HTTPException(404, "web request not found")
-    if not request.app.state.runner.decide(request_id, decision):
+    # (decided once, by the record: one closed on record takes no later word, whoever waits)
+    if asked.status != "proposed" or not request.app.state.runner.decide(request_id, decision):
         raise HTTPException(409, "this request is no longer waiting for a decision")
     # The agent task acts on the decision; answer once it has.
     deadline = asyncio.get_running_loop().time() + DECISION_TIMEOUT

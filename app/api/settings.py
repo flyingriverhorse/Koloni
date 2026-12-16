@@ -1,9 +1,6 @@
 """The app's settings: How agents work - what a new chat starts with too -, When you're asked,
-When the work is done, Limits and money, Memory and web and Notifications - the same in every
-project and chat. Changed only from the app's own page; never written into a folder
-(`.koloni/`)."""
-
-from datetime import timedelta
+Limits and money, Memory and web and Notifications - the same in every project and chat. Changed
+only from the app's own page; never written into a folder (`.koloni/`)."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
@@ -11,9 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_origin, require_own_origin
 from app.api.providers import _model
-from app.db.models import Conversation, Project, Provider, now
+from app.db.models import Conversation, Provider
 from app.db.settings_models import AppSettings, app_settings
-from app.nights.clock import local_day
 from app.shapes.schemas_settings import AppSettingsOut, AppSettingsPatch
 from app.toolbox import web
 
@@ -40,25 +36,21 @@ async def patch_settings(
 ):
     """Who changes the files, the follow-up tasks, Full auto's judge, who answers while you are
     away, when a sub-agent asks, the deletes that go without a card, the longest command, what of
-    your secrets commands see, what is checked after a change, the budget and the limits, the
+    your secrets commands see, which kinds of work run_checks checks, the budget and the limits, the
     search and the notifications, what a new chat starts with - in every project and chat: the
     user's to say from the app's own page, never a command's that an agent runs against the app's
     address. Every open chat is told."""
     own = app_settings(session)
     was = _out(session)
     sent = body.model_dump(exclude_unset=True)
-    if sent.get("fix_rounds") == "until":  # (until it passes)
-        sent["fix_rounds"] = None
     if "check_kinds" in sent:  # (merged - a kind left out keeps its switch)
         sent["check_kinds"] = {**was["check_kinds"], **sent["check_kinds"]}
-    if "after_change" in sent:  # (0162's note of the old switch is said no more: theirs now)
-        sent["finish_tests"] = None
     if "search_url" in sent:
         sent["search_url"] = _address(sent["search_url"])
     _new_chat_model(session, own, sent)
     for name, value in sent.items():
         setattr(own, name, value)
-    _day_note(request, session, own, sent, was)
+    _desktop(sent)
     out = _out(session)  # (before the commit: an answer that cannot be made saves nothing)
     session.commit()
     if "max_agents" in sent:
@@ -99,24 +91,10 @@ def _address(sent: str | None) -> str | None:
     return address or None
 
 
-def _day_note(request: Request, session: Session, own: AppSettings, sent: dict, was: dict) -> None:
-    """422 for desktop notifications asked for where the machine has none, and for a day's summary
-    time with desktop notifications off. Switching the summary on marks each project's yesterday
-    as sent: a day it was off is not sent late."""
+def _desktop(sent: dict) -> None:
+    """422 for desktop notifications asked for where the machine has none."""
     if sent.get("notify_desktop") and not web.has_desktop():
         raise HTTPException(422, web.NO_DESKTOP)  # as the tool would say each time
-    # As the settings are after this change: a time with nowhere to send it is never kept.
-    if own.day_note_at and not own.notify_desktop:
-        raise HTTPException(
-            422,
-            "the day's summary is sent as a desktop notification: keep it on, or empty the "
-            "summary's time",
-        )
-    if own.day_note_at and not was["day_note_at"]:
-        # Switched on: a day it was off is no day to send late (`Clock.day_notes`) - in no project.
-        yesterday = local_day(now(), request.app.state.clock.zone) - timedelta(days=1)
-        for project in session.scalars(select(Project)):
-            project.day_note_sent = max(project.day_note_sent or yesterday, yesterday)
 
 
 def _tell_chats(session: Session, bus, out: dict) -> None:

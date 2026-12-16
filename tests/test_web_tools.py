@@ -22,7 +22,17 @@ from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_parallel import until
 from tests.test_spawn import call, step
-from tests.test_web_tool_scenarios import DDG_PAGE, ORIGIN, Net, get, go, results, search, setup
+from tests.test_web_tool_scenarios import (
+    DDG_PAGE,
+    ORIGIN,
+    SEARX,
+    Net,
+    get,
+    go,
+    results,
+    search,
+    setup,
+)
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_cli.py"))]
 FOUND = [{"title": "T", "url": "https://example.org/", "snippet": "s"}]
@@ -135,10 +145,10 @@ async def test_the_cli_way_asks_the_users_providers_in_their_order(monkeypatch):
 
     class Client:
         def __init__(self, name, found):
-            self.name, self.found = name, found
+            self.label, self.found = name, found
 
         async def search(self, query):
-            asked.append((self.name, query))
+            asked.append((self.label, query))
             if isinstance(self.found, Exception):
                 raise self.found
             return self.found
@@ -153,10 +163,25 @@ async def test_the_cli_way_asks_the_users_providers_in_their_order(monkeypatch):
             Client("never", FOUND),
         ],
     )
-    assert await app.toolbox.web.cli_search("q") == FOUND
+    # (which one answered, named: the search row says it - "answered by third")
+    assert await app.toolbox.web.cli_search("q") == ("third", FOUND)
     assert asked == [("broken", "q"), ("silent", "q"), ("third", "q")]
     monkeypatch.setattr(app.toolbox.web, "searchers", list)
     assert await app.toolbox.web.cli_search("q") is None
+
+
+@pytest.mark.anyio
+async def test_a_search_a_cli_answered_names_that_cli(monkeypatch):
+    # (seen live: the row said "answered by a CLI" - which one, and so whose plan, was not said)
+    class Codex:
+        label = "Codex"
+
+        async def search(self, query):
+            return FOUND
+
+    monkeypatch.setattr(app.toolbox.web, "searchers", lambda: [Codex()])
+    said = await app.toolbox.web.search("q", None, "cli", paid=False)
+    assert said.startswith('Web search for "q": answered by Codex.\n'), said
 
 
 def test_the_clis_that_can_search_are_the_users_codex_claude_code_and_agy(client):
@@ -184,7 +209,8 @@ def test_the_clis_that_can_search_are_the_users_codex_claude_code_and_agy(client
 
 def test_a_cli_searches_only_on_a_model_its_provider_may_run(client, monkeypatch):
     """A web search is held to "Never run a model that is not on this list" too: a CLI whose
-    default model is not on its list is not asked to search - the next way is, as when it is off."""
+    default model is not on its list searches on the first of its list that may run instead, and
+    one with none that may is not asked to search - the next way is, as when it is off."""
     from app.llm.providers import search_clients
 
     factory = client.app.state.session_factory
@@ -198,15 +224,19 @@ def test_a_cli_searches_only_on_a_model_its_provider_may_run(client, monkeypatch
         return [one._model for one in search_clients(factory) if isinstance(one, ClaudeSearch)]
 
     assert offered() == ["m"]  # (not held to its list: as before)
-    for listed, searches in ((["m"], ["m"]), (["other"], [])):
+    for listed, searches in ((["m"], ["m"]), (["other"], ["other"])):
         held = {"models": [{"name": name} for name in listed], "only_listed": True}
         assert client.patch(url, json=held).status_code == 200
         assert offered() == searches, listed
-    # With no default model a CLI runs its own, which no list holds: not asked either.
+    # With no default model: the first of its list that may run - never none, which runs the
+    # CLI's own, a model no list holds; with none left on, not asked at all.
     assert (
         client.patch(url, json={"default_model": None, "models": [{"name": "m"}]}).status_code
         == 200
     )
+    assert offered() == ["m"]
+    off = {"models": [{"name": "m", "enabled": False}]}
+    assert client.patch(url, json=off).status_code == 200
     assert offered() == []
     asked = []
 
@@ -216,6 +246,58 @@ def test_a_cli_searches_only_on_a_model_its_provider_may_run(client, monkeypatch
     monkeypatch.setattr(ClaudeSearch, "search", search)
     monkeypatch.setattr(app.toolbox.web, "searchers", lambda: search_clients(factory))
     assert asyncio.run(app.toolbox.web.cli_search("q")) is None and asked == []
+
+
+def test_a_cli_searches_and_reads_on_its_fast_model_where_the_user_set_one(client):
+    """A search or a page read is KOLONİ's small job: the provider's first Fast model that may run
+    (Models page), not its default - which may be its dearest. None such: its default."""
+    from app.llm.model_cli_read import ClaudeRead
+    from app.llm.providers import READERS, search_clients
+
+    factory = client.app.state.session_factory
+    client.headers["Origin"] = ORIGIN
+    models = [{"name": "opus", "tier": "strongest"}, {"name": "haiku", "tier": "fast"}]
+    body = {"name": "My Claude", "kind": "claude_cli", "default_model": "opus", "models": models}
+    made = client.post("/api/providers", json=body)
+    assert made.status_code == 201, made.text
+
+    def used():
+        return [(type(one), one._model) for one in search_clients(factory)] + [
+            (type(one), one._model) for one in search_clients(factory, READERS)
+        ]
+
+    assert used() == [(ClaudeSearch, "haiku"), (ClaudeRead, "haiku")]
+    for fast in ({"enabled": False}, {"tier": None}):
+        changed = [models[0], {**models[1], **fast}]
+        done = client.patch(f"/api/providers/{made.json()['id']}", json={"models": changed})
+        assert done.status_code == 200, done.text
+        assert used() == [(ClaudeSearch, "opus"), (ClaudeRead, "opus")], fast
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "order, cli, way, first",
+    [
+        ("cli", FOUND, "a CLI", "CLI"),  # the default (0.2.0): a CLI first
+        ("cli", None, "DuckDuckGo", "CLI"),  # ...and DuckDuckGo where none answers
+        ("builtin", FOUND, "DuckDuckGo", "POST"),  # KOLONİ's own search first, chosen
+    ],
+)
+async def test_a_search_asks_a_cli_first_by_default_and_duckduckgo_after(
+    monkeypatch, order, cli, way, first
+):
+    net = Net(monkeypatch, {"duckduckgo.com": (200, "text/html", DDG_PAGE)}, cli=cli)
+    name, _found, _fell = await app.toolbox.web.results("q", None, order, paid=False)
+    assert name == way and net.asked[0][0] == first, net.asked
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("order", ["cli", "builtin"])
+async def test_the_users_searxng_is_asked_before_a_cli_and_duckduckgo(monkeypatch, order):
+    found = json.dumps({"results": [{"title": "T", "url": "https://example.org/", "content": "s"}]})
+    net = Net(monkeypatch, {"searx.test": (200, "application/json", found)}, cli=FOUND)
+    name, _found, _fell = await app.toolbox.web.results("q", SEARX, order, paid=False)
+    assert name == "SearXNG" and [one[0] for one in net.asked] == ["GET"]
 
 
 # --- asked first -------------------------------------------------------------------------
@@ -270,7 +352,7 @@ def test_only_the_apps_own_page_decides_what_goes_out(
 ):
     net = Net(monkeypatch)
     client, model, pid, cid = setup(
-        make_client, project_dir, [step(search()), text("done")], permission_mode="ask"
+        make_client, project_dir, [step(search()), text("done")], permission_mode="auto_edit"
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -313,7 +395,7 @@ def test_always_allows_get_from_that_host_and_nothing_more(
             step(get("https://other.example.org/d", "h4")),
             text("done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -367,7 +449,7 @@ def test_a_rule_is_for_a_get_that_carries_nothing_of_the_agents_own(
             step(get("https://example.com/e", "h5")),
             text("done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -396,7 +478,7 @@ def test_a_rule_that_is_taken_back_is_asked_about_again(
         make_client,
         project_dir,
         [step(search("one")), text("done"), step(search("two", "s2")), text("done")],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -430,7 +512,7 @@ def test_a_yes_for_one_host_is_not_a_yes_for_where_it_redirects(
         make_client,
         project_dir,
         [step(get("https://example.com/go")), text("done")],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -451,7 +533,9 @@ def test_a_name_is_not_even_looked_up_before_the_request_may_go_out(
         app.toolbox.web, "resolve", lambda host: looked_up.append(host) or ["93.184.216.34"]
     )
     steps = [step(get("https://data.example.com/a")), text("done")]
-    client, model, pid, cid = setup(make_client, project_dir, steps * 2, permission_mode="ask")
+    client, model, pid, cid = setup(
+        make_client, project_dir, steps * 2, permission_mode="auto_edit"
+    )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
     assert looked_up == []  # the card is up, and nothing has left
@@ -474,7 +558,9 @@ def test_no_more_than_so_many_searches_go_out_in_a_minute(
     snap = wait_run(client, cid, go(client, cid)["id"], timeout=15)
     found = results(snap, "web_search")
     assert [status for status, _ in found] == ["succeeded"] * 10 + ["failed"]
-    assert "at most 10 searches a minute" in found[-1][1] and len(net.asked) == 10
+    # (a CLI asked first, then DuckDuckGo: ten searches, each one POST to it)
+    searched = [one for one in net.asked if one[0] == "POST"]
+    assert "at most 10 searches a minute" in found[-1][1] and len(searched) == 10
 
 
 def test_a_call_with_arguments_that_make_no_request_fails_before_anybody_is_asked(
@@ -493,7 +579,7 @@ def test_a_call_with_arguments_that_make_no_request_fails_before_anybody_is_aske
         call("notify", {"message": "hi"}, "e"),
     ]
     client, model, pid, cid = setup(
-        make_client, project_dir, [step(*bad), text("done")], permission_mode="ask"
+        make_client, project_dir, [step(*bad), text("done")], permission_mode="auto_edit"
     )
     snap = wait_run(client, cid, go(client, cid)["id"])
     assert [t["status"] for t in snap["tool_calls"]] == ["failed"] * 5
@@ -536,16 +622,16 @@ def test_a_request_left_waiting_by_a_process_that_ended_is_settled_at_the_next_s
 def test_where_a_search_goes_is_set_from_the_apps_own_page(client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     shown = client.get("/api/settings").json()
-    assert (shown["search_url"], shown["search_order"]) == (None, "builtin")
-    for body in ({"search_url": "http://localhost:8888"}, {"search_order": "cli"}):
+    assert (shown["search_url"], shown["search_order"]) == (None, "cli")  # (0.2.0: a CLI first)
+    for body in ({"search_url": "http://localhost:8888"}, {"search_order": "builtin"}):
         assert client.patch("/api/settings", json=body).status_code == 403
     client.headers["Origin"] = ORIGIN
     made = client.patch(
-        "/api/settings", json={"search_url": " http://localhost:8888 ", "search_order": "cli"}
+        "/api/settings", json={"search_url": " http://localhost:8888 ", "search_order": "builtin"}
     )
     assert made.status_code == 200
     shown = made.json()
-    assert (shown["search_url"], shown["search_order"]) == ("http://localhost:8888", "cli")
+    assert (shown["search_url"], shown["search_order"]) == ("http://localhost:8888", "builtin")
     # left out: kept; empty: none
     shown = client.patch("/api/settings", json={"canary": False}).json()
     assert shown["search_url"] == "http://localhost:8888"
@@ -591,7 +677,7 @@ def test_always_is_for_the_scheme_and_port_it_was_given_for(
             step(get("http://example.com:9999/c", "h3")),
             text("done"),
         ],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -623,7 +709,7 @@ def test_what_no_leave_covers_is_refused_before_anybody_is_asked(
         get("https://example.com/", "e", headers={"Host ": "evil.example.org"}),
     ]
     client, model, pid, cid = setup(
-        make_client, project_dir, [step(*bad), text("done")], permission_mode="ask"
+        make_client, project_dir, [step(*bad), text("done")], permission_mode="auto_edit"
     )
     snap = wait_run(client, cid, go(client, cid)["id"])
     assert [t["status"] for t in snap["tool_calls"]] == ["failed"] * 5
@@ -678,7 +764,7 @@ def test_half_a_character_in_the_arguments_does_not_end_the_turn(
         ),
     ]
     client, model, pid, cid = setup(
-        make_client, project_dir, [step(*odd), text("done")], permission_mode="ask"
+        make_client, project_dir, [step(*odd), text("done")], permission_mode="auto_edit"
     )
     run_id = go(client, cid)["id"]
     for count in (1, 2, 3):
@@ -693,7 +779,7 @@ def test_half_a_character_in_the_arguments_does_not_end_the_turn(
         "https://example.com/a",
         "https://example.com/?",
     ]
-    assert net.asked[1:] == [
+    assert net.asked[2:] == [  # (the search: a CLI, then DuckDuckGo)
         ("POST", "https://example.com/a", "93.184.216.34"),
         ("GET", "https://example.com/?", "93.184.216.34"),
     ]
@@ -711,17 +797,17 @@ def test_a_role_can_be_given_the_web_tools(client):
         "run_command",
         "web_search",
         "http_request",
+        "read_page",
         *BROWSER,
         "notify",
-        "spawn_agent",
     ]
     assert roles["Researcher"][2:15] == [
         "search",
         "view_image",
         "web_search",
         "http_request",
+        "read_page",
         *BROWSER,
-        "ask_user",
     ]
     for name in ("Planner", "Coder", "Tester", "Reviewer"):
         assert not {"web_search", "http_request", "notify"} & set(roles[name]), name
@@ -909,7 +995,7 @@ def test_once_decided_a_secret_is_in_no_record_and_in_no_event(
         make_client,
         project_dir,
         [step(call("http_request", WITH_SECRETS, "p")), text("done")],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -960,7 +1046,7 @@ def test_a_request_stopped_while_it_waits_keeps_no_secret(
         make_client,
         project_dir,
         [step(call("http_request", WITH_SECRETS, "p")), text("done")],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     run_id = go(client, cid)["id"]
     asked_of(client, cid)

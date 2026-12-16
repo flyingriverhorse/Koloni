@@ -4,6 +4,8 @@ import type { ConvState } from '../state/applyEvent'
 
 /** The text KOLONİ's card starts with where a chat's recipes meet (app/agent.py READY_FOR_YOU). */
 export const READY_FOR_YOU = 'Ready for you'
+/** How a question of a ☾ Away job (before 0.2.0) parked for the morning ended: that list is gone. */
+export const PARKED_ENDED = 'not answered: it waited for a ☾ Away morning - ask again in a new message'
 /** That card's title as shown (sample A): "Ready for you" is left to the panel; the card is still known by its prefix. */
 export const TEAMS_READY = "Teams' work is ready"
 /** KOLONİ's own Ready for you card: KOLONİ's (`leave`), and by its prefix - an agent's question that starts so is the agent's. */
@@ -114,8 +116,8 @@ function toTakeIn(recipe: string, count: number): string {
  * kept apart (this Take in does not take it), a row that is not at its end and why, and what a team that ended early
  * left that Take in takes in with the rest (M1). Counted as the card was `asked` (N5); a row's state only while it
  * is still asked - once answered, the answer says what came of it. The card in full is on the Ready for you list.
- * K-r152: with a team that ended badly the line is no "Teams' work is ready" - each team says its own state, "Docs is
- * ready (1 file) · Web app failed (0 files)".
+ * K-r152: with a team that ended badly the line is no "Teams' work is ready" - each team says its own state, "Docs is at
+ * its end (1 file) · Web app failed (0 files)".
  */
 export function readyLine(
   state: Pick<ConvState, 'conversation' | 'runs' | 'fileChanges' | 'agents'>,
@@ -140,7 +142,7 @@ export function readyLine(
     const what = toTakeIn(recipe, filesOf({ fileChanges: changes }, row))
     const short = shortWhy(why)
     if (anyEnded) {
-      const word = ended(row) ?? (['ready', 'done', 'in'].includes(status) ? 'is ready' : status)
+      const word = ended(row) ?? (['ready', 'done', 'in'].includes(status) ? 'is at its end' : status)
       return `${team} ${word}${asked?.open !== false && short ? `: ${short}` : ''} (${what})`
     }
     const stands =
@@ -178,7 +180,8 @@ export function tokensLine({ tokens, unreported }: { tokens: number | null; unre
 
 /**
  * The teams of a turn's recipes that ended before their end (B-84, G1.3): why each ended ("Web app: rule broken: Test
- * it was not done."), and the note that Take in takes the one copy in whole - what such a team left in it too. Not a
+ * it was not done."), and the note that its card takes the one copy in whole - what such a team left in it too (the
+ * Orchestrator's kept copy of an older turn: `App`'s `also`, at depth 0 only - so no button is named). Not a
  * team with no recipe (its copy is its own), nor one stopped as its turn ended at Ready for you, nor one whose end is
  * not known (`ended_ready` null: a row of before batch-16).
  */
@@ -195,7 +198,7 @@ export function endedEarly(teams: ChatTeam[], changes: FileChange[], runId: stri
     why: early.filter(state => state.why).map(state => `${state.team}: ${state.why}.`),
     left: early
       .filter(state => changes.some(f => f.status === 'in_copy' && state.agents.includes(f.agent_id ?? '')))
-      .map(state => `Take in also takes in what ${state.team} left before it stopped.`)
+      .map(state => `The card also takes in what ${state.team} left before it stopped.`)
       .join(' '),
   }
 }

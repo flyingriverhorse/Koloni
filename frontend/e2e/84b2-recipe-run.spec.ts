@@ -7,9 +7,10 @@ import { PROJECT_DIR } from './paths.mjs'
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
 
-// Slice 84b-2: a chat team runs its recipe. In Manual, Web app with a one-step recipe: the Lead opens the step's Coder,
-// whose work waits in the recipe's copy; on the canvas the team's frame (its step strip) and "Ready for you" meet,
-// NEEDS YOU; Take in takes the work in, and the node says so. Nothing leaves the machine: the fake model plays it.
+// Slice 84b-2: a chat team runs its recipe. In Manual, Web app with a one-step recipe: its lead opens the step's Coder;
+// on the canvas the team's frame and its step strip. (0.2.0: no Ready for you at its end - the e2e project is a folder
+// inside the checkout's repository, where git holds no branch: the lead works in the project itself, so its work is there
+// at the end.) Nothing leaves the machine: the fake model plays it.
 // (Auto-edit: at Full auto a recipe's Ask me is the Lead's and its work is taken in by itself, K-fullauto-sorma 2;
 // these specs are about the cards, which stay below Full auto.)
 const RECIPE = 'Build only 84b2'
@@ -17,7 +18,10 @@ const lowContrast = async (page: Page, selector: string) =>
   (await page.locator(selector).evaluate(contrasts)).filter(piece => piece.ratio < 4.5)
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`a small recipe runs to Ready for you, and Take in takes it in (${theme})`, async ({ page, request }) => {
+  test(`a small recipe runs to its end: its frame on the canvas, its work in the project, no Ready for you (${theme})`, async ({
+    page,
+    request,
+  }) => {
     test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -55,35 +59,17 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.getByLabel('Message', { exact: true }).fill(`build it by the recipe, 84b2 ${theme}`)
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    const ready = page.locator('.ready-node')
-    await expect(ready).toContainText('NEEDS YOU', { timeout: 20_000 })
-    // The team's frame, its recipe's step strip, and the work kept out of the project until Take in.
+    // The team's frame and its recipe's step strip; the work in the project at its end, nothing waiting on the canvas.
     const frame = page.locator('.team-frame')
+    await expect(frame.getByRole('list', { name: `${RECIPE}: its steps` })).toContainText('Build it ✓', {
+      timeout: 20_000,
+    })
     await expect(frame).toContainText('Web app')
-    await expect(frame.getByRole('list', { name: `${RECIPE}: its steps` })).toContainText('Build it ✓')
-    await expect(ready).toContainText('Nothing is in the project yet.')
-    expect(existsSync(file)).toBe(false)
-    // The whole turn is in view at 1440×900: the Ready node too, not cut at the canvas's edge.
+    await expect.poll(() => existsSync(file), { timeout: 20_000 }).toBe(true)
+    await expect(page.locator('.ready-node')).toHaveCount(0)
     await settled(page)
-    const [shown, canvas] = [await ready.boundingBox(), await page.locator('.canvas-flow').boundingBox()]
-    expect(shown!.x).toBeGreaterThanOrEqual(canvas!.x)
-    expect(shown!.y).toBeGreaterThanOrEqual(canvas!.y)
-    expect(shown!.x + shown!.width).toBeLessThanOrEqual(canvas!.x + canvas!.width)
-    expect(shown!.y + shown!.height).toBeLessThanOrEqual(canvas!.y + canvas!.height)
-    await shot(page, `84b2-ready-for-you-${theme}`)
-    expect(await lowContrast(page, '.ready-node')).toEqual([])
+    await shot(page, `84b2-recipe-end-${theme}`)
     expect(await lowContrast(page, '.team-head')).toEqual([])
-
-    // Answered in the chat's one list (K-bekleyenler): the node opens it.
-    await ready.getByRole('button', { name: 'Open the list →' }).click()
-    await page.getByRole('region', { name: 'Ready to take in' }).getByRole('button', { name: 'Take in' }).click()
-    await page.getByRole('tab', { name: 'Chat' }).click()
-    await expect(
-      page.getByRole('region', { name: 'Chat' }).getByText('The recipe is done and in the project.').last(),
-    ).toBeVisible({ timeout: 20_000 })
-    await expect(ready).toContainText('In the project ✓')
-    expect(existsSync(file)).toBe(true)
-    await shot(page, `84b2-in-the-project-${theme}`)
     rmSync(file, { force: true })
 
     // B-107: the chat's teams changed after the turn do not redraw it - here, and loaded afresh.
@@ -96,14 +82,15 @@ for (const theme of ['light', 'dark'] as const) {
       if (afresh) await page.reload()
       await expect(page.getByRole('button', { name: /No teams/ })).toBeVisible()
       await expect(frame).toContainText('Web app')
-      await expect(ready).toContainText('In the project ✓')
+      await expect(frame.getByRole('list', { name: `${RECIPE}: its steps` })).toContainText('Build it ✓')
     }
   })
 }
 
 // B-99: the recipe's own questions are in the chat, under the call that opened the step's agent, and answered there:
-// its Ask me step's "Go on?", then "Take the work into the project?".
-test('a recipe’s Ask me and its Take in are answered in the chat', async ({ page, request }) => {
+// its Ask me step's "Go on?". (T2: no Ready for you after it - the e2e project is a folder inside the checkout's
+// repository, where git holds no branch: the lead works in the project itself, so its work is there at the end.)
+test('a recipe’s Ask me is answered in the chat, and its work goes on to its end', async ({ page, request }) => {
   test.setTimeout(60_000)
   await page.setViewportSize({ width: 1440, height: 900 })
   const file = path.join(PROJECT_DIR, 'recipe84-askme.txt')
@@ -142,11 +129,7 @@ test('a recipe’s Ask me and its Take in are answered in the chat', async ({ pa
   })
   await expect(chat.getByText('Go on with the recipe?', { exact: true })).toBeVisible()
   await chat.getByRole('button', { name: 'Go on' }).click()
-  // (KOLONİ's Ready for you card, one line in the chat: K-hazir-satir.)
-  await expect(chat.getByText(/^Teams' work is ready/)).toBeVisible({ timeout: 20_000 })
-  expect(existsSync(file)).toBe(false)
-  await chat.getByRole('button', { name: 'Take in' }).click()
-  await expect(chat.getByText('The recipe is done and in the project.').last()).toBeVisible({ timeout: 20_000 })
-  expect(existsSync(file)).toBe(true)
+  await expect.poll(() => existsSync(file), { timeout: 20_000 }).toBe(true)
+  await expect(chat.getByText(/^Teams' work is ready/)).toHaveCount(0)
   rmSync(file, { force: true })
 })

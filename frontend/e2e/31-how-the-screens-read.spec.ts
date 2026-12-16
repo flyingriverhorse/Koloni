@@ -97,12 +97,9 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await chat.getByRole('button', { name: /^Model: / }).click()
   await page.getByLabel('Provider').selectOption({ label: 'Local' })
   await page.getByLabel('Model name').fill('fake-strong')
-  await page.getByLabel(/Orchestrator model: automatic/).check()
   await snap('2-picker')
   await chat.getByRole('button', { name: 'Use this model' }).click()
-  await expect(
-    chat.getByRole('button', { name: /^Model: Orchestrator: automatic · Local · fake-strong/ }),
-  ).toBeVisible()
+  await expect(chat.getByRole('button', { name: /^Model: Local · fake-strong/ })).toBeVisible()
   await snap('1-composer')
   await more(page)
   await snap('2-more')
@@ -125,12 +122,12 @@ async function walk(page: Page, theme: 'light' | 'dark') {
   await say(page, 'review the greeting', 'The reviewer found no problems.')
   await settled(page)
   await snap('7-status-canvas')
-  await page.getByLabel('Message', { exact: true }).fill('edit the greeting')
+  await page.getByLabel('Message', { exact: true }).fill('edit the greeting: flip the agents file')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect((await openTurns(page)).locator('.turn-row').getByText('waits for you')).toBeVisible({ timeout: 20_000 })
   await page.keyboard.press('Escape')
   await chat.getByRole('button', { name: 'Reject' }).click()
-  await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
+  await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
 
   // 3 again: the note under a provider's list of models.
   await rail(page, 'Models').click()
@@ -183,17 +180,16 @@ for (const theme of ['light', 'dark'] as const) {
 
 // --- what the screenshots show, held to ---------------------------------------------------------
 
-/** The conversation's model given a long name: a provider, a model, and the lead's following the message. */
+/** The conversation's model given a name: a provider and a model. */
 async function longModelName(page: Page) {
   const chat = page.getByRole('region', { name: 'Chat' })
   await chat.getByRole('button', { name: /^Model: / }).click()
   await page.getByLabel('Provider').selectOption({ label: 'Local' })
   await page.getByLabel('Model name').fill('fake-strong')
-  await page.getByLabel(/Orchestrator model: automatic/).check()
   await chat.getByRole('button', { name: 'Use this model' }).click()
   // (Saved, its panel is gone: until then the box in it is one more thing with "message" in its name.)
   await expect(page.getByLabel('Provider')).toHaveCount(0)
-  return chat.getByRole('button', { name: 'Model: Orchestrator: automatic · Local · fake-strong', exact: true })
+  return chat.getByRole('button', { name: 'Model: Local · fake-strong', exact: true })
 }
 
 /** Whether a page (or the document under it) scrolls sideways. */
@@ -238,8 +234,8 @@ test('the row under the message box reads whole, and the model opens its panel i
 
     // The model's button, on the line over the message box (0.1.5), says the model first: where the chat is narrow it is
     // its arrow alone, and its tooltip says all of it.
-    await expect(model.locator('.model-picker-label')).toHaveText('fake-strong · Local · Orchestrator: automatic')
-    await expect(model).toHaveAttribute('title', /^Orchestrator: automatic · Local · fake-strong: /)
+    await expect(model.locator('.model-picker-label')).toHaveText('fake-strong · Local')
+    await expect(model).toHaveAttribute('title', /^Local · fake-strong: /)
     // A chat with a folder has no settings of its own under the box (0.1.11): Settings is on the rail.
     await expect(chat.getByRole('button', { name: 'This chat’s settings' })).toHaveCount(0)
     // The model stands over how far the conversation may go and Send, which share the box's row; More is under the box.
@@ -361,13 +357,13 @@ test('a turn of two nodes opens closer and whole; an agent’s header and a role
         ),
       ).size,
     ).toBe(1)
-    await page.getByLabel('Message', { exact: true }).fill('edit the greeting')
+    await page.getByLabel('Message', { exact: true }).fill('edit the greeting: flip the agents file')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await openTurns(page)
     await expect(list.locator('.turn-row').getByText('waits for you')).toBeVisible({ timeout: 20_000 })
     await page.keyboard.press('Escape')
     await chat.getByRole('button', { name: 'Reject' }).click()
-    await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
+    await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
 
     // 5. A role's row in the library (slice 63b): its name, then how many teams it is in beside it - none of it cut; its
     // tier rule on its panel (slice 81b).
@@ -516,7 +512,7 @@ for (const theme of ['light', 'dark'] as const)
       await check(await openTurns(page), 8)
       await page.keyboard.press('Escape')
       await check(chat.locator('.msg-list'), 5)
-      await page.getByLabel('Message', { exact: true }).fill('edit the greeting')
+      await page.getByLabel('Message', { exact: true }).fill('edit the greeting: flip the agents file')
       await page.getByRole('button', { name: 'Send', exact: true }).click()
       await expect((await openTurns(page)).locator('.turn-row').getByText('waits for you')).toBeVisible({
         timeout: 20_000,
@@ -530,7 +526,7 @@ for (const theme of ['light', 'dark'] as const)
       await check(chat, 4)
       await chat.getByRole('button', { name: /^Chat/ }).click()
       await chat.getByRole('button', { name: 'Reject' }).click()
-      await expect(chat.getByText('Okay, I left hello.py unchanged.')).toBeVisible({ timeout: 20_000 })
+      await expect(chat.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({ timeout: 20_000 })
       // (Workspace opened by itself on the change that waited; closed now)
       const view = page.getByRole('region', { name: 'Workspace' })
       await view.getByRole('button', { name: 'Close workspace' }).click()
@@ -555,9 +551,10 @@ for (const theme of ['light', 'dark'] as const)
       // with slice 4 - the Project page opens in its own window from ⚙ beside the folder button, the Chats page and
       // Ctrl+K.)
       const settings = page.locator('.settings-panel')
-      await check(settings.locator('.agents-list'), 8)
+      // (0.2.0: seven - When the work is done is gone)
+      await check(settings.locator('.agents-list'), 7)
       let pieces = 0
-      for (const section of ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications']) {
+      for (const section of ['Limits and money', 'Memory and web', 'Notifications']) {
         await settings.getByRole('button', { name: new RegExp(`^${section}`) }).click()
         pieces += (await check(settings.getByRole('form', { name: section }), 1)).length
       }
@@ -670,28 +667,13 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
   page,
 }) => {
   await openFreshConversation(page)
-  const chat = page.getByRole('region', { name: 'Chat' })
 
-  // A box whose note has a hint is named as it was before - by all of the note, and not by the hint's button.
-  await chat.getByRole('button', { name: /^Model: / }).click()
-  await expect(chat.getByRole('form', { name: 'Model for this conversation' })).toBeVisible()
-  const [auto] = await readOut(page, /^Orchestrator model: automatic/)
-  expect(auto.name).toMatch(
-    /^Orchestrator model: automatic One more request for each message you send: .* asked how hard it is\. It overrides the Orchestrator role’s own model and tier\. The Orchestrator then runs .* else the model above\.$/,
-  )
-  expect(auto.name).not.toContain('About this')
-  await page.keyboard.press('Escape')
+  // (A box whose note has a hint, named by all of the note: its last example, Save each sub-agent's work as a git
+  // commit, is gone since 0.2.0 with When the work is done.)
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   // (0.1.11: the section list and the shown section's form - one list)
   const settings = page.getByRole('region', { name: 'Settings' })
   await expect(settings).toBeVisible()
-  await settings.getByRole('button', { name: /^When the work is done/ }).click()
-  await expect(settings.getByLabel(/^Save each sub-agent’s work as a git commit/)).toBeVisible()
-  const [commit] = await readOut(page, /^Save each sub-agent’s work as a git commit/)
-  expect(commit.name).toMatch(
-    /^Save each sub-agent’s work as a git commit One commit per piece of work\. Offered on the card .* top folder of a git repository\. Always your click: .* Nothing is pushed\.$/,
-  )
-  expect(commit.name).not.toContain('About this')
 
   // A field is described by all of its note: what is behind ⓘ too, while it is closed. (A browser reads what a
   // description points at, shown or not.)
@@ -709,13 +691,4 @@ test('as the browser itself reads it out: a box named by a note with a hint keep
     /^Counted over all of KOLONİ’s chats together\. When that many are at work, .* The Chats list shows which chats are at work\.$/,
   )
   expect(await described()).not.toContain('About this')
-  // A note that warns of what a setting does not hold, or of what it runs, is not folded at all. (0.1.7: Test before
-  // adding is gone, with its field - what runs before a sub-agent's work is added is a note of its own, in sight.)
-  await settings.getByRole('button', { name: /^When the work is done/ }).click()
-  await expect(
-    settings.getByText(/^Before its work is added, the tests the sub-agent wrote or changed run/),
-  ).toBeVisible()
-  await expect(settings.getByText(/^Before its work is added/)).toContainText(
-    /on its own card below it, and while you are away only where it is ordinary work/,
-  )
 })

@@ -119,6 +119,23 @@ def test_c4_one_changed_setting_fails_and_is_named():
     assert status == "FAIL" and "spawn_max_agents" in detail
 
 
+def test_a_setting_the_old_version_does_not_answer_with_is_not_seeded():
+    class Old:  # (this checkout as the old one: no suggest_tasks, its PATCH ignores the key)
+        def call(self, method, path, body=None, expect=()):
+            return {k: v for k, v in body.items() if k != "suggest_tasks"}
+
+    notes: list[str] = []
+    assert rehearsal.put_settings(Old(), "p", notes) == {"away_minutes": 15, "spawn_max_agents": 3}
+    assert any("suggest_tasks" in line for line in notes)
+
+
+def test_c4_a_gone_setting_must_stay_gone():
+    app = type("A", (), {"call": lambda self, *a, **k: {}})()
+    data = {"pid": "p", "settings": {"suggest_tasks": False}}
+    assert rehearsal.settings_kept(app, data, {})[0] == "PASS"
+    assert rehearsal.settings_kept(app, data, {"suggest_tasks": False})[0] == "FAIL"
+
+
 def test_c1_a_seed_with_fewer_than_four_messages_stops(monkeypatch, tmp_path):
     snapshot = {"id": "p", "messages": [{"id": "m", "role": "user", "content": "hi"}], "runs": []}
     monkeypatch.setattr(rehearsal, "core", lambda app, step, method, path, *a, **k: snapshot)

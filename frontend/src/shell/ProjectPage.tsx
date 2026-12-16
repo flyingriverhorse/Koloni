@@ -9,7 +9,6 @@ import { type ProjectSettingsValues, savedSaid } from './ProjectSettings'
 import { Rules } from './sections/Asked'
 import { useTestsAndGit } from './sections/Checks'
 import { useProjectCommands } from './sections/Commands'
-import { useContinueSteps } from './sections/Limits'
 import { useMemoryLinks } from './sections/MemoryWeb'
 import { useNewChats } from './sections/NewChats'
 import { Legend, SaveBar } from './sections/part'
@@ -19,15 +18,13 @@ import { changes } from './sections/usual'
 /**
  * Where a link or Ctrl+K may open the Project page, and the group each brings into sight (null: the top). Named, where
  * they can be, as the places were in Settings' This project before 0.1.11, so that a link to one lands where it is
- * now; `memory-links` is the Memory page's "Also look in…", `run-on` Commands and secrets' part that moved here,
- * `project-limits` the Limits group (Continue's steps), which the step limit's note in Settings links to.
+ * now; `memory-links` is the Memory page's "Also look in…", `run-on` Commands and secrets' part that moved here.
  */
 const PLACES = {
   project: null,
   'run-on': 'project-commands',
   'new-chats': 'project-new-chats',
   'memory-links': 'project-memory',
-  'project-limits': 'project-limits',
   rules: 'project-rules',
 } as const satisfies Record<string, string | null>
 
@@ -36,12 +33,11 @@ export type PagePlace = keyof typeof PLACES
 export const isPagePlace = (place: string): place is PagePlace => Object.hasOwn(PLACES, place)
 
 /** Ctrl+K's: the page - also by This folder, its name in Settings' This project before - and what moved onto it, by
- *  its name before (Continue's steps by their own). */
+ *  its name before. */
 export const PAGE_PLACES: { place: PagePlace; name: string; also?: string[] }[] = [
   { place: 'project', name: 'Project', also: ['This folder'] },
   { place: 'run-on', name: 'Project › Commands and secrets' },
   { place: 'new-chats', name: 'Project › New chats start with' },
-  { place: 'project-limits', name: 'Project › Limits', also: ['Continue gives this many more steps'] },
   { place: 'rules', name: 'Project › Runs without asking' },
 ]
 
@@ -88,8 +84,7 @@ export function ProjectPage({
   const tests = useTestsAndGit(project)
   const chats = useNewChats(project)
   const memory = useMemoryLinks(project)
-  const limits = useContinueSteps(project)
-  const groups = [commands, tests, chats, memory, limits]
+  const groups = [commands, tests, chats, memory]
   const patch: ProjectSettingsValues = Object.assign({}, ...groups.map(group => group.patch))
   const changed = groups.some(group => group.changed)
   const valid = groups.every(group => group.valid)
@@ -138,8 +133,6 @@ export function ProjectPage({
             {chats.view}
             <h3 id="project-memory">Memory</h3>
             {memory.view}
-            <h3 id="project-limits">Limits</h3>
-            {limits.view}
             <h3 id="project-rules">Runs without asking</h3>
             <Rules projectId={project.id} chat={chat} asked={asked?.place === 'rules' ? asked.n : undefined} />
             <FolderRules rules={koloni?.rules} />

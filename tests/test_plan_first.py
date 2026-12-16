@@ -1,10 +1,8 @@
 """Slice 49: which model writes the plan, and what never plans."""
 
 from tests.fakes import ScriptedModel
-from tests.test_auto_notes import on
 from tests.test_chat_flow import text
 from tests.test_claude_native import BASH, WRITE, claude_app, hello  # noqa: F401  (a fixture)
-from tests.test_recall_scenarios import memory
 from tests.test_spawn import begin
 from tests.test_team import team  # noqa: F401  (a fixture)
 from tests.test_tier_scenarios import ORIGIN
@@ -76,29 +74,13 @@ def test_an_older_plan_is_not_approved_once_a_later_turn_has_started_but_may_be_
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "b"}).json()
     wait_run(client, cid, second["run"]["id"])
     stale = client.post(f"/api/runs/{first}/plan/approve", json={})
-    assert stale.status_code == 409 and "a later turn has started" in stale.json()["detail"]
+    assert stale.status_code == 409 and "a later answer has started" in stale.json()["detail"]
     assert client.post(f"/api/runs/{first}/plan/reject", json={}).status_code == 200
     before = client.get(f"/api/conversations/{cid}").json()["conversation"]["updated_at"]
     work = client.post(f"/api/runs/{second['run']['id']}/plan/approve", json={}).json()["run_id"]
     snap = wait_run(client, cid, work)
     assert snap["conversation"]["updated_at"] > before  # its turn is activity, as a message is
     assert [r["plan"]["status"] for r in snap["runs"][:2]] == ["rejected", "approved"]
-
-
-def test_a_plan_turn_notes_nothing_in_the_projects_memory(
-    team,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, _default, fast = team([text(PLAN)], [text("[]")])
-    pid = on(team, client, project_dir)
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(f"/api/conversations/{cid}", json={"plan_first": True})
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "a"}).json()["run"][
-        "id"
-    ]
-    assert wait_run(client, cid, run_id)["runs"][0]["plan"]["text"] == PLAN
-    assert fast.calls == [] and memory(client, pid)["last_auto"] is None
 
 
 def test_a_cli_with_tools_of_its_own_plans_with_them_off(team, wait_run, project_dir):  # noqa: F811

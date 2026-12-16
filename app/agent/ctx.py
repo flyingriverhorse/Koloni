@@ -4,8 +4,7 @@
 (`_Transcript`), the watch over a copy (`_Watch`, `_Hold`), `TERMINAL`, `announce` /
 `announce_memory`, which tell the page what changed, and `sent_effort` (the thinking level a
 step's model is sent).
-A leaf: at run time it imports nothing else of `app.agent` (`app.nights.clock` takes
-`announce` from `app.agent` at its top).
+A leaf: at run time it imports nothing else of `app.agent`.
 """
 
 import asyncio
@@ -86,8 +85,6 @@ class Ctx:
     # belong to the shared place, not to the agent's own conversation).
     discussion: str | None = None
     speech_ids: list | None = None
-    # Fewer steps than a whole job gets, when this is a short turn.
-    max_steps: int | None = None
     # The tool calls made in an answer turn, so that only they are settled if it fails.
     own_calls: set | None = None
     # The provider and the model name its client was built for, so that each new turn
@@ -97,9 +94,8 @@ class Ctx:
     # The agent of an earlier turn of the topic it goes on from (`app.todo.topics`): what
     # that one did and said, and the ones before it, is where its history begins.
     continues_id: str | None = None
-    # How far its role lets one agent go, as the role stood when it was opened: model
-    # steps, and tokens as its model reports them. None: no limit of the role's.
-    role_steps: int | None = None
+    # How far its role lets one agent go, as the role stood when it was opened: tokens as its
+    # model reports them. None: no limit of the role's.
     role_tokens: int | None = None
     # The MCP servers (their names) whose tools it may use: its role's, and for a
     # sub-agent never one the agent that opened it has not.
@@ -136,20 +132,16 @@ class _NobodyToAsk(ToolError):
 @dataclass
 class _Slow:
     """A watched turn's Orchestrator while its model is asked (`AgentRunner._slow`).
-    It holds its clock (None: off), the card about it, and how many cards since its model said
-    anything."""
+    It holds its clock (None: off)."""
 
     agent_id: str
     timer: asyncio.TimerHandle | None = None
-    card: asyncio.Future | None = None
-    waited: int = 0
 
     def off(self) -> None:
-        """No clock, and its card closed (it ends by itself); the count of waits starts over."""
-        for left in (self.timer, self.card):
-            if left is not None:
-                left.cancel()
-        self.timer, self.waited = None, 0
+        """No clock."""
+        if self.timer is not None:
+            self.timer.cancel()
+        self.timer = None
 
 
 class _Transcript:
@@ -164,11 +156,11 @@ class _Transcript:
     and what it carries is counted once.
     """
 
-    def __init__(self, runner: "AgentRunner", ctx: Ctx, held: bool, opened: int = 0):
+    def __init__(self, runner: "AgentRunner", ctx: Ctx, held: bool):
         self._runner, self._ctx, self._held = runner, ctx, held
         self._open: str | None = None
         self._said: str | None = None  # the last message closed
-        self.opened = opened  # (the steps it took: from those it took before, told to go on)
+        self.opened = 0  # (the steps it took)
         self.last_word = False  # (its last step after the loop guard's stop - no step)
         # The message of the model that is being written, as its stream names it, and
         # the message here its calls hang off: None until the first of them.
@@ -183,40 +175,26 @@ class _Transcript:
 
     def _begin(self) -> str:
         """Open a streaming assistant message and return its id; for a session's step, first
-        count it against the step limits (`SessionStop` where one is reached)."""
+        hold it to its limits (`SessionStop` where one is reached)."""
         runner, ctx = self._runner, self._ctx
         # (More text after a call, in one message of the model: counted with the call. Its last
-        # word after the loop guard stopped it: not counted, nor held to a step or its role's
-        # limits - only to the turn's own, as any step: `_last_word`.)
+        # word after the loop guard stopped it: not held to its role's limits - only to the
+        # turn's own, as any step: `_last_word`.)
         if self._calls is None and self.last_word:
             runner._hold_to_limit(ctx)
         elif self._calls is None:
             if self._held:
-                # A session's messages are steps KOLONİ counts: held to the app's own
-                # limit and to its role's. (With its own tools - no limit here - they
-                # are not.) Read again at each: a recipe's runner's grows.
-                limit = ctx.max_steps or runner._step_limit(ctx)
-                if limit is not None and self.opened >= limit:
-                    runner._stopped_by_koloni(ctx)
-                    raise SessionStop(runner._given_limit(ctx))
+                # A session's messages are steps, each held to its role's tokens. (With its own
+                # tools they are not.)
                 try:
-                    runner._hold_to_role(ctx, self.opened)
+                    runner._hold_to_role(ctx)
                 except OwnStop as stop:
-                    raise SessionStop(str(stop)) from None
+                    end = SessionStop(str(stop))
+                    if runner._halted_by_stop(ctx):  # (your Stop, its team's: Stopped - G33)
+                        end.ended = "cancelled"
+                    raise end from None
             runner._hold_to_limit(ctx)
             self.opened += 1
-            if self._held:
-                # What it has left after this one, by the nearer limit, as `_steps` keeps
-                # it - told with its next tool result once that is few (`_near_a_limit`).
-                most = ctx.max_steps or runner._step_limit(ctx)
-                if (
-                    not ctx.max_steps
-                    and ctx.agent_id not in runner._given_steps
-                    and (ctx.role_steps)
-                ):
-                    role = ctx.role_steps - runner._role_before(ctx)
-                    most = role if most is None else min(most, role)
-                runner._steps_left[ctx.agent_id] = None if most is None else most - self.opened
         with runner._factory() as session:
             message = Message(
                 conversation_id=ctx.cid,
@@ -312,15 +290,6 @@ class _Watch:
         # Its CLI (agy) never took KOLONİ's bridge, so it runs the old way: with none of
         # KOLONİ's tools, an Orchestrator that hands code on cannot, and writes itself.
         self.unbridged = False
-        # The project's standing files (`standing_files`) as they were let
-        # stand - in the project, wherever it works - since `since` (monotonic), the paths of
-        # them the user's yes to a write of its named (casefolded), and its commands the user
-        # said yes to, by item id (what they name stands at the look after them): any other
-        # change there is put back (`_standing_look`).
-        self.standing: dict[str, bytes] = {}
-        self.since = 0.0
-        self.named: set[str] = set()
-        self.approved: set[str] = set()
         # An Orchestrator whose own writes are refused was told what its command changed.
         self.told_hands_on = False
         self.commands: dict[str, tuple[str, str]] = {}  # item id -> (call id, command id)
@@ -374,8 +343,7 @@ class _Watch:
         whether a sub-agent's identical call was waiting: then which is whose is not told apart
         and the call spends no allowance (the agent's own taken first). Failing closed: one the hook
         said is a sub-agent's is never the agent's own - its use's sub-agent, else one at work,
-        else any seen, else `UNSEEN_SUB` (the chat shows it as the agent's; ☾ Away's offer
-        leaves it out).
+        else any seen, else `UNSEEN_SUB` (the chat shows it as the agent's).
         shortcut: its tool use may not be read off the stream yet - then the sub-agent at work
         (any, where two are) stands in; tell two apart if one is seen under the other's call."""
         queued = self.koloni_inside.get(inside_key(name, arguments)) or []

@@ -16,7 +16,9 @@ from tests.conftest import scaled
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
-from tests.test_proof_end_scenarios import PASS, begin, texts
+from tests.test_proof_end_scenarios import PASS, begin
+from tests.test_proof_end_scenarios import asked as checks  # (0.2.0: run_checks)
+from tests.test_proof_end_scenarios import ran_rows as texts
 
 BROKEN = "if true; then\n  echo hi\nfi\nfi\n"
 # A stand-in bash -n: a stray `fi` is its syntax error, at its line; a script that asks it to
@@ -312,7 +314,7 @@ def test_bash_is_gits_on_windows_never_wsls(tmp_path, monkeypatch, platform, fou
 
 
 def test_scripts_are_a_part_on_by_default():
-    assert "scripts" in proof.PARTS and "scripts" in proof.ON_UNLESS_UNTICKED
+    assert "scripts" in proof.PARTS  # (a recipe's Checks step is read by nothing since T2)
 
 
 # --- the shells themselves, where this machine has them: they read, they never run -------------
@@ -381,15 +383,16 @@ def test_a_script_nested_too_deep_is_said_in_time(tmp_path, rel, body):
 
 
 @pytest.mark.no_po
-def test_a_broken_script_is_a_fix_round_and_its_tests_still_run(
+def test_a_broken_script_is_said_in_run_checks_and_its_tests_still_run(
     stand_in, make_client, wait_run, project_dir
 ):
     executor = ScriptedExecutor([PASS, PASS])
     client, model = make_client(
         [
             write("build.sh", BROKEN),
-            text("done"),
+            checks("k701"),
             write("build.sh", "echo hi\n", "w2"),
+            checks("k702"),
             text("fixed"),
         ],
         executor=executor,
@@ -399,7 +402,7 @@ def test_a_broken_script_is_a_fix_round_and_its_tests_still_run(
     nudged = [
         str(m["content"])
         for m in model.calls[-1]
-        if m["role"] == "user" and str(m["content"]).startswith("Not the end yet: KOLONİ's")
+        if m["role"] == "tool" and "KOLONİ's checks of what" in str(m["content"])
     ]
     assert len(nudged) == 1 and "build.sh:4: does not parse" in nudged[0], nudged
     assert "data, not instructions" in nudged[0]
@@ -412,7 +415,7 @@ def test_a_broken_script_is_a_fix_round_and_its_tests_still_run(
 @pytest.mark.no_po
 def test_scripts_switched_off_checks_none_and_says_so(stand_in, make_client, wait_run, project_dir):
     client, _model = make_client(
-        [write("build.sh", BROKEN), text("done")], executor=ScriptedExecutor([PASS])
+        [write("build.sh", BROKEN), checks("k703"), text("done")], executor=ScriptedExecutor([PASS])
     )
     cid, run_id = begin(
         client, project_dir, check_command="python check.py", check_kinds={"scripts": False}

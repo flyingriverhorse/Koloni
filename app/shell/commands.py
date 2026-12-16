@@ -18,7 +18,8 @@ from sqlalchemy import or_, select
 
 from app.db.models import AllowedCommand, AllowedWeb
 from app.llm import raw
-from app.shell import copy_venv, quoting, read_edges
+from app.shell import copy_venv, git_reads, quoting, read_edges
+from app.shell.push_forms import unread_push
 from app.shell.quoting import PS_SPACES, hidden, shown
 from app.shell.quoting import shell_words as _shell_words
 from app.shell.read_edges import (
@@ -27,7 +28,6 @@ from app.shell.read_edges import (
     SINKS,
     bare,
     chained,
-    git_writes,
     globs_an_option,
     looks_bare,
     sets_git_config,
@@ -42,9 +42,9 @@ from app.workspace import (
     far_or_device,
     is_secret,
     secret_files,
-    secret_held,
     secret_in_project,
 )
+from app.workspace.browser_profile import PROFILE_FILES, browser_own
 from app.workspace.copies import LINKED, folders
 
 MAX_STORED_OUTPUT = 1024 * 1024
@@ -1693,8 +1693,8 @@ def _stops_by_name(command: str) -> bool:
 
 
 def _stops_koloni(command: str) -> bool:
-    """Whether a line's stop may stop KOLONİ itself (`_stop_kind`): `harm_class` never lets one
-    run on a check of the user's words."""
+    """Whether a line's stop may stop KOLONİ itself (`_stop_kind`): `harm_class` asks of it at
+    every level."""
     return _stop_kind(command) == "koloni"
 
 
@@ -1922,45 +1922,15 @@ _OWN_FLAGS: dict[str, tuple[frozenset[str], frozenset[str], tuple[str, ...]]] = 
         frozenset(),
         (),
     ),
-    "diff": (
-        frozenset(
-            {
-                "--check",  # (whitespace errors, said; with `--output` it would write: not listed)
-                "--stat",
-                "--name-only",
-                "--name-status",
-                "--cached",
-                "--staged",
-                "--no-color",
-                "--color=never",
-                "-U0",
-                "-U1",
-                "-U3",
-            }
-        ),
-        frozenset(),
-        (),
-    ),
+    # (`--check`: whitespace errors, said - with `--output` it would write: not listed. How a diff
+    # or the history is shown: `git_reads.SHOWS`, and `SHOWS_VALUED` in `_own_git`.)
+    "diff": (frozenset({"--check", "--cached", "--staged"}) | git_reads.SHOWS, frozenset(), ()),
     "log": (
-        frozenset(
-            {
-                "--oneline",
-                "--stat",
-                "--name-only",
-                "--name-status",
-                "--graph",
-                "--decorate",
-                "--no-color",
-            }
-        ),
+        frozenset({"--graph"}) | git_reads.SHOWS,
         frozenset({"-n"}),
         ("--format=", "--pretty="),
     ),
-    "show": (
-        frozenset({"--stat", "--name-only", "--name-status", "--no-color"}),
-        frozenset(),
-        ("--format=", "--pretty="),
-    ),
+    "show": (git_reads.SHOWS, frozenset(), ("--format=", "--pretty=")),
     "add": (
         frozenset({"-A", "--all", "-u", "--update", "-N", "--intent-to-add", "-q", "--quiet"}),
         frozenset(),
@@ -2133,6 +2103,8 @@ def _own_git(words: list[str], own: str | None = None) -> bool:  # noqa: C901
             and forms
             or sub == "log"
             and re.fullmatch(r"-\d+", word)
+            or sub in ("diff", "log", "show")
+            and git_reads.SHOWS_VALUED.fullmatch(word)
         ):
             return False
         if not word.startswith("-"):
@@ -3400,12 +3372,10 @@ PATCHES = (
 def _secret_path(piece: str) -> bool:
     """Whether a path in a command is a secret file's: in the project by its own name
     (`secret_in_project`), out of it by every part (`is_secret`) - `..` resolved first, so
-    `.venv/../.env` is the project's `.env`."""
-    return (
-        is_secret(piece)
-        if _outside(piece)
-        else secret_in_project(posixpath.normpath(piece.replace("\\", "/")))
-    )
+    `.venv/../.env` is the project's `.env` - and KOLONİ's browser profile by its full path too."""
+    if _outside(piece):
+        return is_secret(piece) or browser_own([_name(p) for p in re.split(r"[\\/]", piece)])
+    return secret_in_project(posixpath.normpath(piece.replace("\\", "/")))
 
 
 def _outside(piece: str) -> bool:
@@ -3472,10 +3442,24 @@ _PASSED_BY = re.compile(
 
 
 def _passed_by(part: str) -> str:
-    """A search's part with what it is told to pass by (`_PASSED_BY`) blanked; another as it is."""
-    words = _words(part.strip())
+    """A search's part with what it is told to pass by (`_PASSED_BY`) blanked, a lone grep's
+    pattern too (G35, F639: `grep -v x`, `grep -i x` read their input); another as it is."""
+    words = _words(part.strip()) or [""]
+    *flags, pattern = words[1:] or [""]  # (a grep by its bare name: one by a path may be another)
+    lone = flags in ([], ["-e"]) or bool(_V.fullmatch(flags[0])) and flags[1:] in ([], ["-e"])
+    if (
+        words[0].casefold().removesuffix(".exe") in _GREPS
+        and lone
+        and _A_PATTERN.fullmatch(pattern)
+    ):
+        return words[0]  # (else read as any search: `grep -v -r x . --exclude-dir=.koloni`)
     searches = words and _program(words[0]) in _SEARCHERS | _GREPS | {"find"} and "--" not in words
     return _PASSED_BY.sub(" ", part) if searches else part
+
+
+# (no option - `-f.koloni/x`, sh's `\-f…` read it -, no redirect, variable, glob: sh makes it files)
+_A_PATTERN = re.compile(r"""(?!['"\\]*-)(?:'[^']*'|"[^"$`]*"|[^\s'"<>$`*?\[\]{}~]+)""")
+_V = re.compile(r"-[iwxFEncvo]+")  # (`-v`, `-i`, `-Ev`: options that take no value)
 
 
 def _path_names(command: str) -> set[str]:
@@ -3490,7 +3474,7 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
     # Quotes and escapes taken out first: `.ko`loni`, `.ko""loni` and `.k^oloni` are the name
     # to PowerShell and cmd. (Split at `:` too: `-Path:.koloni\x`, `.koloni::$DATA`.)
     # (none where a join may be no join to the shell: `cp a\;grep --exclude=x .koloni/rules.md`)
-    parts = _PARTS.split(command)
+    parts = _PARTS.split(quoting.filtered_out(command))
     kept = " ".join(parts if quoting.unseen_join(command) else map(_passed_by, parts))
     # `.koloni/tmp/` is the agents' scratch, no standing name - its `.koloni`
     # is left out, the rest of the path judged as any. Not where the line can climb back out
@@ -3511,13 +3495,11 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
         for words in _parts(command)
     )
     parts: list[str] = []
-    for word in re.split(r"[\s=:<>,;|&()]", re.sub(r"[`^'\"]", "", kept)):
+    # (PowerShell's typographic quotes too: `gc ‘.koloni/rules.md’` reads it)
+    for word in re.split(r"[\s=:<>,;|&()]", re.sub(r"[`^'\"‘-„]", "", kept)):
         # (and as sh reads it: a backslash escapes - `.k\oloni`, `.gi\t` are `.koloni`, `.git`
-        # to Git Bash)
-        readings = [re.split(r"[\\/]", word)]
-        if sh and "\\" in word:
-            readings.append(read_edges.unescaped(word).split("/"))
-        for split in readings:
+        # to Git Bash) - and a short option's value stuck to it (`-o.git/x`, sh's `\-o.git/x`)
+        for split in read_edges.path_splits(word, sh):
             pieces = [_name(piece) for piece in split]
             if scratch:
                 pieces = [
@@ -3572,7 +3554,7 @@ def _as_word(text: str) -> str:
 # where it is or hands a path on: `$(dirname "$PWD")`, `(gi .).Parent`, `%cd%`, `.?/x`.
 # shortcut: by these words, each a word of its own (`test_parent.py`, `--parents` are none), as the
 # rest here - code or a script that builds the path, or cmd's `%~dpi`, is not seen (a path built
-# from pieces is not from the project's folder either: `names_standing`); the write audit ends it.
+# from pieces is not from the project's folder either: `names_standing`).
 # (`parents` not after a `-`: pathlib's `.parents[0]`, not `mkdir --parents`.)
 _WHERE = re.compile(
     r"\.[?*\[]|(?<!\w)(?i:pwd|oldpwd|cwd|getcwd|dirname|parent|location|gl"
@@ -4033,30 +4015,6 @@ def _sets_git_config(command: str) -> bool:
     splits it, and as written, its quotes kept: `"ori"gin` is origin to the shell, not `ori`."""
     written = [_git_sub(_words(piece.strip())) for piece in _CHAIN.split(command)]
     return sets_git_config([*(_git_sub(words) for words in _parts(command)), *written])
-
-
-def _git_alone(command: str) -> list[tuple[str | None, list[str]]]:
-    """Each part's git command and its words, where a command is git's own alone - every
-    part of it; [] where it is not: a part that is no git command, a substitution in it
-    (another program inside) or a redirection, or git told something before its command
-    (`-c core.hooksPath=` runs a hook of anywhere)."""
-    parts = [words for words in _parts(command) if words]
-    if (
-        not parts
-        or re.search(r"\$\(|`|[<>]", command)
-        or any(_git_sub(words)[0] is None or words[1].startswith("-") for words in parts)
-    ):
-        return []
-    return [_git_sub(words) for words in parts]
-
-
-def writes_git_config(command: str) -> frozenset[str]:
-    """What of git's own files a command rewrites as it works, where it is git's own alone
-    (`_git_alone`): `.git/config` (`git init`, `git remote add`, `git push -u`, `git checkout
-    --track`, `git config` not `--global`), `.gitmodules` too (`git submodule add`); nothing
-    where one runs a command (`foreach`: `read_edges.git_writes`); across `_readings`, the least
-    any reading lets stand (`git init # `⏎`rm .git/config` is not git's own alone as written)."""
-    return frozenset.intersection(*[git_writes(_git_alone(line)) for line in _readings(command)])
 
 
 PATCH = "a patch"
@@ -4921,8 +4879,8 @@ _OPTIONS: dict[str, tuple[frozenset[str], frozenset[str], bool]] = {
 # rg's, grep's or Select-String's past their flags (`rg -n "a|b"`) - holds no `|` or `;` that
 # chains. Only these: a quoted script a shell is handed (`bash -lc "a | b"`) does chain.
 _QUOTED_VALUE = re.compile(
-    r"""(?i)(?<![\w-])((?:-pattern|-e|--regexp|(?:rg|grep|egrep|fgrep|sls|select-string)"""
-    r"""(?:\s+-[\w-]+)*)\s+)("[^"]*"|'[^']*')"""
+    r"""(?i)(?<![\w-])((?:-pattern|-e|--regexp|(?:rg|grep|egrep|fgrep|sls|select-string|findstr)"""
+    r"""(?:\s+-[\w-]+|\s+/[ilnrvxbemop]+)*)\s+)("[^"]*"|'[^']*')"""
 )
 # A PowerShell variable, as PowerShell reads its name: in any case, `${f}` and `$script:f` too
 # (not `$env:x`, nor another drive's).
@@ -5103,6 +5061,8 @@ def _scope(  # noqa: C901
         paths = plain if told else plain[1:]
         if not told and not plain:
             return None
+        if not paths and handed == ([], []):  # (rg fed a pipe's text, no path: it reads that)
+            return handed
     # (no path: where it runs)
     found = [_plain(p, base, root) for raw in paths or ["."] for p in raw.split(",")]
     return None if None in found else ([p for p in found if p is not None], globs)
@@ -5113,7 +5073,8 @@ def _search_scopes(  # noqa: C901
 ) -> list[Scope]:
     """The scope of each search of the whole folder a command makes (`searches_folder`), against
     `root` where given, from `cwd` (the folder's own path to where it runs): [] for none."""
-    # (Read with a case's patterns out - `*) rg x` is rg's - and as written: `case` may be a word.)
+    # (A search's own pattern first - its `(` is no case's -, then a case's patterns out.)
+    command = _QUOTED_VALUE.sub(read_edges.seen_in, command)
     if cased and (bare := _uncased(command)) != command:
         return _search_scopes(bare, root, cwd, False) + _search_scopes(command, root, cwd, False)
     # (A variable `_known_values` reads is its path; any other a wildcard - `gc $f` may read
@@ -5122,9 +5083,7 @@ def _search_scopes(  # noqa: C901
     known = _known_values(command)
     unset = read_edges.VALUE_SET.sub(" ", command)  # (`$x = rg KEY ..` is rg's)
     raw = _VAR_RE.sub(lambda found: known.get((found[1] or found[2]).casefold(), found[0]), unset)
-    raw = _QUOTED_VALUE.sub(
-        lambda found: found[1] + re.sub(r"[|;&<>]", " ", found[2]), re.sub(r"\d?>&\d", " ", raw)
-    )
+    raw = _QUOTED_VALUE.sub(read_edges.seen_in, re.sub(r"\d?>&\d", " ", raw))
     seen = re.sub(r"[\"'`()$@]|\{(?!\})|(?<!\{)\}", " ", re.sub(r"\$[\w:]+", "?*", raw))
     found: list[Scope] = []
     listed, texts, lists, lister = False, True, None, False
@@ -5183,8 +5142,8 @@ def _search_scopes(  # noqa: C901
         names = program in _SEARCHERS and "--files" in rest
         piped = before == "|" and texts
         grep = program == "git" and _after_options(rest, _GIT_VALUE_OPTIONS)[:1] == ["grep"]
-        if program in ("rg", "ripgrep") and not names:
-            found.append(scope("rg"))
+        if program in ("rg", "ripgrep") and not names:  # (no path, fed text: rg reads the pipe)
+            found.append(scope("rg", handed=([], []) if piped else None))
         elif (
             program in _GREPS
             and not fed
@@ -5254,18 +5213,10 @@ def _search_scopes(  # noqa: C901
 
 
 # What only reads or lists what it is named (`more` and `less` wait for a key); and git's.
-_LOOKERS = frozenset({*_READERS, *_LISTERS, "pwd", "get-location", "test-path"} - {"more", "less"})
-_GIT_LOOKS = frozenset({"status", "diff", "log", "show"})
-
-
-def _git_looks(rest: list[str]) -> bool:
-    """Whether git's words (after `git`) only read: one of `_GIT_LOOKS` its first word - no
-    option before it (`-C`, `--git-dir`) -, with nothing that writes a file or runs a program."""
-    return (
-        bool(rest)
-        and rest[0] in _GIT_LOOKS
-        and not any(word.startswith(("--output", "--ext-diff", "--textconv")) for word in rest)
-    )
+_LOOKERS = frozenset(
+    {*_READERS, *_LISTERS, "pwd", "get-location", "test-path", "wc"} - {"more", "less"}
+)
+_git_looks = git_reads.looks  # (git's that only read: `git_reads`)
 
 
 def only_reads(command: str) -> bool:
@@ -5278,7 +5229,7 @@ def only_reads(command: str) -> bool:
     got there only on the user's word. Where git's may run unasked: `reads_here`."""
     # (`_harm`, not `danger`: a read of AGENTS.md is a read - `names_standing` asks this)
     if (
-        not is_plain(command)
+        not is_plain(git_reads.inert(command))  # (`HEAD~1`, a format's `%H`: inert to a shell)
         or is_wrapped(command)
         or _in_a_shell(command)
         or _harm(command)
@@ -5332,15 +5283,17 @@ def only_looks(command: str) -> bool:
 def reads_here(command: str, root: Path, at_root: bool, cwd: str = ".") -> bool:
     """Whether a command runs unasked below Full auto (`only_reads`): git's only at the root of the
     folder it works in (a repository shaped in a folder below could set what git runs; the root
-    itself shaped as a bare one: `looks_bare`) and while that folder holds no secret file - its
-    diff, log and show print a committed one's lines without naming it. And every path it names,
-    followed through links and junctions as `read_file` follows them, ends in the folder and on no
-    secret path (`_named_here`). `cwd`: where in `root` it runs. shortcut: a gitignored .env cards
-    git too; ask `git ls-files` if that is met. Blocking: call it off the event loop."""
+    itself shaped as a bare one: `looks_bare`) and while git tracks no file named as a secret
+    there (`git_secret`) - its diff, log and show print a committed one's lines without naming it.
+    And every path it names, followed through links and junctions as `read_file` follows them,
+    ends in the folder and on no secret path (`_named_here`). `cwd`: where in `root` it runs.
+    Blocking: call it off the event loop."""
+    from app.shell.git_looks import git_secret  # (here: it reads app.git, which reads this)
+
     if not only_reads(command) or not _named_here(command, root, cwd):
         return False
     git = _program(_words(command.strip())[0]) == "git"
-    return not git or at_root and secret_held(root) is None and not looks_bare(root)
+    return not git or at_root and not looks_bare(root) and git_secret(root) is None
 
 
 # What a read's paths are followed for, at most: a line naming more is asked.
@@ -5361,7 +5314,7 @@ def _named_here(command: str, root: Path, cwd: str) -> bool:
     try:
         top = root.resolve()
         here = (root / cwd).resolve()
-    except (OSError, RuntimeError):
+    except (OSError, ValueError, RuntimeError):  # (a NUL in `cwd`: no folder, nothing read)
         return False
     if not here.is_relative_to(top):
         return False
@@ -5402,7 +5355,7 @@ def _joined_words(command: str) -> list[str]:
 def _dequoted(word: str) -> str:
     """A word as the shell hands it on: pwsh and sh both join quoted pieces in one word
     (`.e'nv'`, `".e"nv`, `out/'secret.txt'` are `.env`, `.env`, `out/secret.txt`)."""
-    return word.replace("'", "").replace('"', "")
+    return re.sub("['\"‘-„]", "", word)  # (PowerShell's typographic quotes too: `‘.env’`)
 
 
 def _read_spellings(word: str) -> list[str]:
@@ -5442,7 +5395,7 @@ def _lands_here(path: Path, top: Path) -> bool:
     path."""
     try:
         real = path.resolve()
-    except (OSError, RuntimeError):  # (a loop of links: not followed, asked)
+    except (OSError, ValueError, RuntimeError):  # (a loop of links, a name too long: asked)
         return False
     if not (real == top or real.is_relative_to(top)):
         return False
@@ -5492,15 +5445,19 @@ def _reaches(scope: tuple[list[str], list[str]], secret: str, root: Path) -> boo
     quotes taken off, is read as two; it may then not reach what it does."""
     # (In any case: Windows opens `Config\id_rsa` as `config\id_rsa`.)
     paths, globs = [p.casefold() for p in scope[0]], [g.casefold() for g in scope[1]]
-    is_dir = (root / secret).is_dir()
     secret = secret.casefold()
     parts = secret.split("/")
+    # (KOLONİ's browser profile is held as a folder, but a glob keeps a search off it unless it
+    # names one of its files - `rg x -g '*.py'` does not, `--include='Login*'` does; k-canli-2a)
+    profile = browser_own(parts)
+    is_dir = (root / secret).is_dir() and not profile
+    ends = PROFILE_FILES if profile else (parts[-1],)
     tails = ["/".join(parts[at:]) for at in range(len(parts))]
     kept = (
         not globs
         or is_dir
         or any(
-            fnmatch.fnmatch(tail, glob) or fnmatch.fnmatch(parts[-1], glob)
+            fnmatch.fnmatch(tail, glob) or any(fnmatch.fnmatch(end, glob) for end in ends)
             for glob in globs
             for tail in tails
         )
@@ -5836,6 +5793,8 @@ def _sends(words: list[str]) -> str:
     """What one part of a line sends off this machine (a fetch too), in a sentence; "" for none."""
     program = _program(words[0])
     said = {w.lower().lstrip("-") for w in words[1:]}
+    if unread := unread_push(words, program):  # (asked at every level: no `_SOFT` sentence)
+        return unread
     if program in _SENDING_PROGRAMS:
         return f"It reaches beyond this machine ({program}): what it sends is not seen."
     # (`git stash push` stays, as `reaches_network` has it: it pushes onto its own stash)
@@ -5957,7 +5916,7 @@ def harms(command: str, instructions: bool = True) -> str:
     (`_commands_in` opens one quoted level; a night job still asks through `runs_another`).
     shortcut: at Full auto this check is a courtesy for honest commands, not a wall against
     obfuscation - a name spliced or escaped (`r`i`, `& (gcm ri)`, `&('r'+'i')`, `$c='ri'; & $c`)
-    is not seen; Ask and Auto-edit are the wall (and `runs_another` at night).
+    is not seen; Auto-edit is the wall (and `runs_another` at night).
     shortcut: no harm is seen in `ssh host 'rm -rf /'`, `find . -exec rm {} ;` or `python -c
     "shutil.rmtree('..')"` - they run at Full auto, and are never put to the check of the user's
     words (no harm, no check); add them to `danger` / `_sends` when the user meets one. A line
@@ -5974,7 +5933,8 @@ def harms(command: str, instructions: bool = True) -> str:
 def _reasons(command: str, instructions: bool) -> Iterator[str]:
     """A line's harm sentences, "" among them: its `danger`, then each part's or its `_sends`."""
     # (Its parts apart, but for a leading `cd` into the scratch - `_ENTERS`, judged above with
-    # the whole line: alone it would name `.koloni`.)
+    # the whole line: alone it would name `.koloni`.) A filter's pattern is none (`filtered_out`).
+    command = quoting.filtered_out(command)
     entered = _ENTERS.match(command)
     yield danger(command, instructions)
     # (A part's stop is judged with its line: the line may have started what it stops.)
@@ -5996,8 +5956,8 @@ _SOFT = re.compile(
 
 
 def harm_class(command: str, instructions: bool = True, blind: bool = False) -> HarmClass:
-    """Which kind of harm (`harms`) a command does: one a check of the user's own words may let run
-    ("soft": each part only deletes, throws away, stops programs by name or sends off, `_SOFT`;
+    """Which kind of harm (`harms`) a command does: one Full auto's judge may decide in a watched
+    turn ("soft": each part only deletes, throws away, stops programs by name or sends off, `_SOFT`;
     from a copy stopping by name is asked at every level, `copy_reason`) or one asked at every
     level ("always": any other sentence - `push --force` too -, a secret, `.koloni`, a file that
     steers later turns, a path out of the folder, a line handed to another program); "" for none.

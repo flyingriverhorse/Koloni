@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import type { AppSettings, AppSettingsPatch, ChatRules } from '../../api/types'
-import { useJudgeMeasured } from '../../chat/judgeMeasured'
-import { wordsMeasured } from '../../chat/levels'
 import { ProjectRules } from '../../commands/ProjectRules'
 import { ProjectSites } from '../../commands/Sites'
 import { GUIDE } from '../guide'
@@ -15,18 +13,15 @@ import { askedMore, askedSaid } from './said'
 import { USUAL } from './usual'
 
 const AWAY_WHY =
-  'Once a card has waited this many minutes - at once while you’re away (☾ Away on a chat’s line) - the Orchestrator picks, says why, and you see it under “Decided for you”: its agents’ questions, going on or stopping at a step limit. It opens a sub-agent on its role’s own model unless that model is at its limit, out of credit, or over this month’s budget; a move onto another model that may cost money, commands it may not run, deleting, reaching outside and Take in still wait.'
+  'Once a card has waited this many minutes the Orchestrator picks, says why, and you see it under “Decided for you”: its agents’ questions. It opens a sub-agent on its role’s own model unless that model is at its limit, out of credit, or over this month’s budget; a move onto another model that may cost money, commands it may not run, deleting, reaching outside and Take in still wait.'
 const OPENING_WHY =
-  'Ask when it matters: only when you approve everything and the sub-agent could write files or run commands. Always: before every sub-agent. Never: sub-agents open on their own.'
-/** §8: the judge's box for your words (Check what I said first, K-yargıç) - behind its ⓘ. */
-const WORDS_WHY =
-  'At Full auto a command that deletes, overwrites or sends something off this machine is put to the judge too: your preferences, this project’s rules as saved on the Memory page (not the folder’s .koloni/rules.md) and your own messages in this chat are read, and it runs without a card only when a line of yours names it; one a line of yours forbids is not run. Secret files, .koloni, files that steer later turns and paths outside the folder are always asked; anything that goes wrong opens the card as before. It works once your Judge model’s measurement has passed - none has yet - or where Check what I said first was kept on from before 0.1.9.'
+  'Ask when it matters: before a sub-agent runs on a provider paid per token you have not said yes to in this answer, or on a model other than its role’s. Always: before every sub-agent. Never: sub-agents open on their own.'
 
 /** Full auto's judge (0.1.9): what it does and costs, in sight under its box; the rest behind ⓘ. */
 const JUDGE_SHOWN =
   'A small model looks at each command the list does not stop. One request of your Judge model (below) for each such command, on your plan or your bill.'
 const JUDGE_REST =
-  'At Full auto - in a chat you watch, a To-do task’s turn in a chat and a job while you’re away - a command the list does not stop is sent to the model first, with your words: one it finds risky is refused (Refuse and go on, under More) or waits for you on a card (Ask me). Reads, ordinary work (tests, compilers and checkers, local git), and your own test command (unless it runs a program an agent wrote) are not asked about. It is asked even when its provider’s window reads full - it spends credits there as your agents do. Only where its provider refuses it for want of room is another Fast-tier model on another provider asked (two at most); where every one refuses, the command runs as with this switch off, and Ready for you lists the turn’s such commands in one row. One it cannot get an answer for otherwise - no model, no answer it can read - waits for you on a card, and the chat says why. Off: Full auto as before.'
+  'At Full auto - whether you are there or not: an answer, an agent that works on after it, an answer its report wakes - a command the list does not stop is sent to the model first, with your words: one it finds risky is refused (Refuse and go on, under More) or waits for you on a card (Ask me). Reads, ordinary work (tests, compilers and checkers, local git), and your own test command (unless it runs a program an agent wrote) are not asked about. It is asked even when its provider’s window reads full - it spends credits there as your agents do. Only where its provider refuses it for want of room is another Fast-tier model on another provider asked (two at most); where every one refuses, the command runs as with this switch off, and Ready for you lists the answer’s such commands in one row. One it cannot get an answer for otherwise - no model, no answer it can read - waits for you on a card, and the chat says why. Off: Full auto as before.'
 /** What the judge does with a command it finds risky (25 Nov): refused, as Claude Code's auto mode does - a new
  *  install's default since 0.1.13 -, or a card; the row under More. */
 const JUDGE_RISKY: [value: AppSettings['judge_risky'], label: string][] = [
@@ -34,7 +29,7 @@ const JUDGE_RISKY: [value: AppSettings['judge_risky'], label: string][] = [
   ['ask', 'Ask me'],
 ]
 const RISKY_WHY =
-  'Only while Full auto’s judge is on (above). Refuse and go on (the default since 0.1.13; an install from before keeps its choice): the command does not run - its agent is told a general reason (never the judge’s sentence, which may quote your messages) and goes on another way, with no card and nothing waiting; the command’s row and Decided for you show you the sentence. After 3 refusals in a row (a command that ran ends a row) or 20 in a turn, the agent is told once to stop trying such commands and to say what is left; for the rest of the turn each command only the judge would look at is refused without asking it. Ask me: it waits for you on a card, “KOLONİ’s judge: …”. In a job while you’re away it is always parked for you, and a card the judge could not answer for (no answer in time, none it could read) waits at either.'
+  'Only while Full auto’s judge is on (above). Refuse and go on (the default since 0.1.13; an install from before keeps its choice): the command does not run - its agent is told a general reason (never the judge’s sentence, which may quote your messages) and goes on another way, with no card and nothing waiting; the command’s row and Decided for you show you the sentence. After 3 refusals in a row (a command that ran ends a row) or 20 in an answer, the agent is told once to stop trying such commands and to say what is left; for the rest of the answer each command only the judge would look at is refused without asking it. Ask me: it waits for you on a card, “KOLONİ’s judge: …”. A card the judge could not answer for (no answer in time, none it could read) waits at either.'
 
 /** What a link or Ctrl+K asked of the section, each time with a new count: More open. */
 export type AskedFor = { what: 'more'; n: number }
@@ -191,48 +186,29 @@ function useOpening(settings: AppSettings) {
 }
 
 /** `useAsking`'s switch for Full auto's judge (0.1.9), on unless turned off; what it costs in sight, the rest behind ⓘ -
- *  under it its box for your words (§8), which may be ticked only once measured, and always unticked; and, for More
- *  (`risky`, 0.1.11), what it does with a command it finds risky (refused unless you say Ask me, 0.1.13; not while it
- *  is off). */
+ *  and, for More (`risky`, 0.1.11), what it does with a command it finds risky (refused unless you say Ask me, 0.1.13;
+ *  not while it is off). */
 function useFullAutoJudge(settings: AppSettings) {
   const [on, setOn] = useField(settings.full_auto_judge)
-  const [words, setWords] = useField(settings.judge_words)
   const [risky, setRisky] = useField(settings.judge_risky)
-  const measured = useJudgeMeasured(!wordsMeasured(settings)) || wordsMeasured(settings)
-  const locked = !measured && !words
   return {
     patch: {
       ...(on !== settings.full_auto_judge && { full_auto_judge: on }),
-      ...(words !== settings.judge_words && { judge_words: words }),
       ...(risky !== settings.judge_risky && { judge_risky: risky }),
     },
-    // (Its box for your words does nothing until its measurement has passed: the sentence says what is so.)
-    now: { full_auto_judge: on, judge_words: words && measured, judge_risky: risky },
+    now: { full_auto_judge: on, judge_risky: risky },
     row: (
-      <>
-        <Marked from={fromOf(on, settings.full_auto_judge, USUAL.full_auto_judge)}>
-          <label className="choice">
-            <input type="checkbox" checked={on} onChange={e => setOn(e.target.checked)} />
-            <span>
-              Full auto’s judge
-              <span className="choice-note">
-                {JUDGE_SHOWN} <Hint doc={GUIDE.fullAutoJudge}>{JUDGE_REST}</Hint>
-              </span>
+      <Marked from={fromOf(on, settings.full_auto_judge, USUAL.full_auto_judge)}>
+        <label className="choice">
+          <input type="checkbox" checked={on} onChange={e => setOn(e.target.checked)} />
+          <span>
+            Full auto’s judge
+            <span className="choice-note">
+              {JUDGE_SHOWN} <Hint doc={GUIDE.fullAutoJudge}>{JUDGE_REST}</Hint>
             </span>
-          </label>
-        </Marked>
-        <div className="set-sub">
-          <Marked from={fromOf(words, settings.judge_words, USUAL.judge_words)}>
-            <label className={`choice${locked ? ' choice-disabled' : ''}`}>
-              <input type="checkbox" checked={words} disabled={locked} onChange={e => setWords(e.target.checked)} />
-              <span>
-                It also lets a delete or a push run when a line you saved names it
-                {measured ? '' : ' (after its measurement)'} <Hint doc={GUIDE.checkWhatISaid}>{WORDS_WHY}</Hint>
-              </span>
-            </label>
-          </Marked>
-        </div>
-      </>
+          </span>
+        </label>
+      </Marked>
     ),
     risky: (
       <Row

@@ -23,7 +23,6 @@ from app.agent.judge_room_mixin import UNASKED
 from app.agent.limits_mixin import LimitsMixin
 from app.agent.risk_judge_mixin import NO_MODEL, OVER_LIMIT
 from app.config import load_settings
-from app.db.away_models import Parked
 from app.db.models import Command, Message, Provider
 from app.judge import no_room, risk_judge
 from app.llm.limits import BY_SESSION, Limits, account, of_session
@@ -36,15 +35,13 @@ from app.toolbox import advisor
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import OWN, TestClient
 from tests.test_agent_commands import cmd
-from tests.test_agent_writes import write
 from tests.test_ask_advisor import ask
-from tests.test_away_park import call_result
-from tests.test_away_scenarios import ended, proposed_in, to_do
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
 from tests.test_claude_fresh_scenarios import SESSION, claude  # noqa: F401  (a fixture)
 from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     _no_python_path,
+    call_result,
     card,
     go,
     hang,
@@ -52,7 +49,6 @@ from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     said,
 )
 from tests.test_full_auto_judge_list import MOVED, go_with
-from tests.test_full_auto_judge_night import GONE_WORDS, ONE
 from tests.test_spawn import step
 from tests.test_team import ADDRESS, SECRET
 
@@ -60,7 +56,7 @@ pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 LOOKED = [
     "python gen.py",
     "node gen.js",
-]  # (not `node --version`: asked only its version, a program is ordinary)
+]  # (lines only the judge looks at)
 # A provider's refusal of the judge's own request for want of room, as its client raises it: an
 # HTTP 429 (`limits.classify` reads the status), and credits out (the provider's own words first).
 FULL = ModelUnavailable("model server returned 429: rate limit reached for requests")
@@ -427,47 +423,12 @@ def test_a_force_push_is_asked_of_its_measured_judge_alone(
     assert [one[0].provider for one in free] == ["Fast", "Spare"]
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
-def test_ask_and_auto_edit_ask_as_before(chained, wait_run, project_dir, mode):
+def test_auto_edit_asks_as_before(chained, wait_run, project_dir):
     client, _lead, models, executor = chained([cmd(LOOKED[0]), text("left")], {"Fast": [FULL]}, [])
-    _, cid, run_id = go(client, project_dir, mode=mode)
+    _, cid, run_id = go(client, project_dir, mode="auto_edit")
     asked = card(client, cid)
     wait_run(client, cid, run_id)
     assert asked["judged"] is None and executor.started == [] and calls(models) == {"Fast": 0}
-
-
-@pytest.mark.parametrize("why", ["switch off", "no room", "asked"])
-def test_a_jobs_line_at_night_goes_as_with_the_switch_off(chained, wait_run, project_dir, why):
-    # (with the switch off an agent's own program runs at night unlooked-at: so it does where every
-    # judge refused for room - "asked", the judge's "risky", parks it)
-    steps = [write("gen.py", "print(1)\n"), cmd("python gen.py", id="k1")]
-    answer = said("risky", "It runs a script an agent wrote.") if why == "asked" else FULL
-    client, _lead, models, executor = chained(
-        [to_do(ONE), text("on your To-do"), *steps, text("one done")],
-        {"Fast": [answer] * 4},
-        [Script([])],
-    )
-    if why == "switch off":
-        assert client.patch(
-            "/api/settings", json={"full_auto_judge": False}, headers=OWN
-        ).is_success
-    pid, cid, run_id = go(client, project_dir, GONE_WORDS)
-    wait_run(client, cid, run_id)
-    gone = client.post(
-        f"/api/conversations/{cid}/away", json={"task_ids": proposed_in(client, cid)}, headers=OWN
-    )
-    assert gone.status_code == 200, gone.text
-    ended(client, pid)
-    with client.app.state.session_factory() as session:
-        parked = list(session.scalars(select(Parked).where(Parked.kind == "command")))
-        (record,) = session.scalars(
-            select(Command.judged).where(Command.command == "python gen.py")
-        ).all()
-    if why == "asked":
-        assert [row.what for row in parked] == ["python gen.py"] and executor.started == []
-        return
-    assert parked == [] and [line for line, _cwd in executor.started] == ["python gen.py"]
-    assert unasked(record) if why == "no room" else record is None
 
 
 # --- rule 4: an answer with no verdict - the same judge once more, then the card -----------------

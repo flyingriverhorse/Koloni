@@ -138,7 +138,15 @@ test('a conversation that cannot be opened while the open one reconnects leaves 
 // Chats a and a2 are in folder p, b has none, c is in q (slice 86e: a tab per project).
 const folders: Record<string, string | null> = { a: 'p', a2: 'p', b: null, c: 'q' }
 const inFolders = (ids: string[]) =>
-  ids.map(id => ({ ...conversation, id, project_id: folders[id], kept: false, backlog_task: null, wrote: false }))
+  ids.map(id => ({
+    ...conversation,
+    id,
+    project_id: folders[id],
+    kept: false,
+    backlog_task: null,
+    wrote: false,
+    reports: 0,
+  }))
 function readsFolders() {
   const read = vi.mocked(fetch).getMockImplementation()!
   vi.mocked(fetch).mockImplementation(async (url, init) => {
@@ -411,13 +419,76 @@ test('a new chat is made in the open chat’s folder, or the one asked for, or n
   useApp.setState({ conv: null })
   useSettings.setState({ settings: appSettings }) // (read: the level a new chat starts at is known)
   await useApp.getState().send('hello')
-  // (a message's own chat starts as the box shows: Settings' level, Plan first and automatic, read)
+  // (a message's own chat starts as the box shows: Settings' level and Plan first, read)
   expect(posted).toEqual([
     '{"project_id":"p"}',
     '{"project_id":"q"}',
     '{"project_id":null}',
-    '{"project_id":null,"permission_mode":"ask","plan_first":false,"lead_auto":false}',
+    '{"project_id":null,"permission_mode":"auto_edit","plan_first":false}',
   ])
+})
+
+test('a new chat reads the list of chats once, and has it there; a chat the list does not have yet, opened, reads it once too', async () => {
+  const lists: string[] = []
+  let listed: string[] = []
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = String(url)
+    if (init?.method === 'POST') {
+      listed = [...listed, 'c9']
+      return new Response(JSON.stringify({ ...conversation, id: 'c9' }), { status: 201 })
+    }
+    if (path === '/api/conversations') {
+      lists.push(path)
+      return new Response(JSON.stringify(listed.map(id => ({ ...conversation, id }))), { status: 200 })
+    }
+    const id = /conversations\/([^/?]+)\?turns=\d+$/.exec(path)?.[1]
+    return new Response(id ? JSON.stringify(snapshot(id)) : '[]', { status: 200 })
+  })
+  await useApp.getState().newConversation()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(lists).toHaveLength(1)
+  expect(useApp.getState().conversations.map(c => c.id)).toEqual(['c9'])
+  // (made elsewhere - by the backlog, another window - since the list was read)
+  listed = [...listed, 'b2']
+  await useApp.getState().openConversation('b2')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(lists).toHaveLength(2)
+  expect(useApp.getState().conversations.map(c => c.id)).toEqual(['c9', 'b2'])
+  // (one it has: none)
+  await useApp.getState().openConversation('c9')
+  await vi.advanceTimersByTimeAsync(0)
+  expect(lists).toHaveLength(2)
+})
+
+test('a new chat left for another before it opened is in the list all the same, read once', async () => {
+  const lists: string[] = []
+  let listed = ['a']
+  let snapshotOfC9 = () => {}
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = String(url)
+    if (init?.method === 'POST') {
+      listed = [...listed, 'c9']
+      return new Response(JSON.stringify({ ...conversation, id: 'c9' }), { status: 201 })
+    }
+    if (path === '/api/conversations') {
+      lists.push(path)
+      return new Response(JSON.stringify(listed.map(id => ({ ...conversation, id }))), { status: 200 })
+    }
+    const id = /conversations\/([^/?]+)\?turns=\d+$/.exec(path)?.[1]
+    if (id === 'c9') await new Promise<void>(go => (snapshotOfC9 = go))
+    return new Response(id ? JSON.stringify(snapshot(id)) : '[]', { status: 200 })
+  })
+  await useApp.getState().loadConversations()
+  lists.length = 0
+  const made = useApp.getState().newConversation()
+  await vi.advanceTimersByTimeAsync(0) // (made; its snapshot asked, held)
+  await useApp.getState().openConversation('a') // (clicked while the new chat's snapshot is on its way)
+  snapshotOfC9()
+  await made
+  await vi.advanceTimersByTimeAsync(0)
+  expect(useApp.getState().conv?.conversation.id).toBe('a')
+  expect(lists).toHaveLength(1)
+  expect(useApp.getState().conversations.map(c => c.id)).toEqual(['a', 'c9'])
 })
 
 test('the store follows the open chat’s folder: another folder’s board, memory and backlog go; the budget, KOLONİ’s, stays', async () => {
@@ -514,22 +585,6 @@ test('a project setting saved without the Commands section keeps the Docker imag
     { measure_command: 'score' },
     { exec_location: 'host', docker_image: '', docker_network: false },
   ])
-})
-
-test('Take in all that is refused part way still reads the night again: what was taken before is shown', async () => {
-  const asked: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      asked.push(url)
-      if (url.endsWith('/m2/approve'))
-        return new Response(JSON.stringify({ detail: 'a.txt changed since you looked' }), { status: 409 })
-      return new Response(url.endsWith('/away') ? 'null' : '{}', { status: 200 })
-    }),
-  )
-  useApp.setState({ projectId: 'p' })
-  await expect(useApp.getState().takeIn(['m1', 'm2', 'm3'])).rejects.toThrow('a.txt changed since you looked')
-  expect(asked).toEqual(['/api/merges/m1/approve', '/api/merges/m2/approve', '/api/projects/p/away'])
 })
 
 test('no agent’s window opens by itself, on any provider - a Lead or a sub-agent; the user opens it', async () => {
@@ -802,9 +857,9 @@ test('a message is sent to the topic it is said to go to, or as a new one; a top
   await useApp.getState().send('something else', { new_topic: true })
   await useApp.getState().send('hello')
   expect(sent).toEqual([
-    ['POST', '/api/conversations/a/messages', { content: 'go on', topic_id: 't1', shown_level: 'ask' }],
-    ['POST', '/api/conversations/a/messages', { content: 'something else', new_topic: true, shown_level: 'ask' }],
-    ['POST', '/api/conversations/a/messages', { content: 'hello', shown_level: 'ask' }],
+    ['POST', '/api/conversations/a/messages', { content: 'go on', topic_id: 't1', shown_level: 'auto_edit' }],
+    ['POST', '/api/conversations/a/messages', { content: 'something else', new_topic: true, shown_level: 'auto_edit' }],
+    ['POST', '/api/conversations/a/messages', { content: 'hello', shown_level: 'auto_edit' }],
   ])
   await useApp.getState().renameTopic('t1', 'The greeting')
   expect(sent.at(-1)).toEqual(['PATCH', '/api/topics/t1', { title: 'The greeting' }])
@@ -834,7 +889,7 @@ test('a message sent again once KOLONİ restarted is the newest turn: last in th
   )
   await useApp.getState().openConversation('a')
   await useApp.getState().sendAgain('q')
-  expect(posted).toEqual([['/api/runs/q/send', { over_budget: false, shown_level: 'ask' }]]) // (its turn in the open chat)
+  expect(posted).toEqual([['/api/runs/q/send', { over_budget: false, shown_level: 'auto_edit' }]]) // (its turn in the open chat)
   const conv = useApp.getState().conv!
   expect(conv.runs.map(r => [r.id, r.status])).toEqual([
     ['b', 'completed'],
@@ -1120,6 +1175,55 @@ test("the top bar's readings are of the providers the chat's roles would run on:
   })
 })
 
+test('another chat opened on providers read already asks /health nothing: the reading on show is its; the poll and another provider ask', async () => {
+  const rows = [{ role: 'Coder', provider_name: 'Claude Code', asks_how_hard: null }]
+  const said: Record<string, unknown> = {
+    '/api/roles': [{ name: 'Coder', builtin: false, enabled: true, teams: [] }],
+    '/api/teams': [],
+    '/api/categories': [],
+    '/api/providers': [
+      { id: 'p-local', name: 'Local' },
+      { id: 'p-claude', name: 'Claude Code' },
+    ],
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const id = new URL(url, 'http://x').searchParams.get('provider_id')
+      const body = url.startsWith('/api/health')
+        ? { provider_id: id ?? 'p-local', model_reachable: false }
+        : url.startsWith('/api/roles/models')
+          ? rows
+          : said[url]
+      return new Response(JSON.stringify(body), { status: 200 })
+    }),
+  )
+  const health = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => String(url))
+      .filter(url => url.startsWith('/api/health'))
+  const open = async (id: string, provider_id: string | null) => {
+    useApp.setState({ conv: { conversation: { ...conversation, id, provider_id } } as never })
+    await useApp.getState().loadHealth(false)
+  }
+  await open('a', null)
+  expect(health()).toEqual(['/api/health', '/api/health?provider_id=p-claude'])
+  // (a model server that is not there takes a second to say so: not again for every chat opened)
+  await open('b', null)
+  expect(health()).toHaveLength(2)
+  expect(useApp.getState().health).toEqual({ provider_id: 'p-local', model_reachable: false })
+  expect(useApp.getState().inUse).toEqual({
+    of: 'b',
+    readings: [{ provider_id: 'p-claude', model_reachable: false }],
+    cannot: [],
+  })
+  await open('c', 'p-claude')
+  expect(health().slice(2)).toEqual(['/api/health?provider_id=p-claude'])
+  await useApp.getState().loadHealth()
+  expect(health().slice(3)).toEqual(['/api/health?provider_id=p-claude'])
+})
+
 test("a provider's reading that fails keeps its last one; an older loadHealth answered late does not put its readings over a newer one's", async () => {
   const rows = [{ role: 'Lead', provider_name: 'Copilot', asks_how_hard: null, cannot_run: null }]
   const said: Record<string, unknown> = {
@@ -1211,7 +1315,7 @@ test('what an event of the open chat has the page read again, in the order it as
     asked.push(`${init?.method ?? 'GET'} ${path}`)
     if (/conversations\/[^/]+$/.test(path))
       return new Response(JSON.stringify({ ...snapshot('a'), messages: [], agents: [worker] }), { status: 200 })
-    return new Response(/\/(board|away|memory|quota)$/.test(path) ? '{}' : '[]', { status: 200 })
+    return new Response(/\/(board|memory|quota)$/.test(path) ? '{}' : '[]', { status: 200 })
   })
   useApp.setState({ projectId: 'p' })
   await useApp.getState().openConversation('a')
@@ -1227,13 +1331,12 @@ test('what an event of the open chat has the page read again, in the order it as
   }
   const board = ['GET /api/board', 'GET /api/projects/p/board']
   const roles = ['GET /api/roles', 'GET /api/teams', 'GET /api/categories']
-  const rest = [...board, 'GET /api/conversations/a/away', 'GET /api/projects/p/away', 'GET /api/conversations']
+  const rest = [...board, 'GET /api/conversations']
   expect(await on('role.created')).toEqual(roles)
   expect(await on('skill.created')).toEqual([...roles, 'GET /api/skills'])
   // (Nobody has looked at the memory or the backlog: neither is read.)
   expect(await on('memory.changed')).toEqual([])
   expect(await on('backlog.changed')).toEqual(rest)
-  expect(await on('notes.offered')).toEqual(['GET /api/conversations/a/notes-offers'])
   expect(await on('conversation.updated', { ...conversation, id: 'a' })).toEqual(['GET /api/conversations'])
   expect(await on('view.shown')).toEqual([])
   // The board: a file changed hands, a turn stopped or went on, an agent started or began to wait - not what it says.
@@ -1305,5 +1408,24 @@ test('k-tarif-model: a draft - Or write it, the Hive keeper’s - names the chat
     'GET /api/recipes?conversation_id=c1',
     `POST /api/projects/p/backlog/draft ${JSON.stringify({ text: 'a note', conversation_id: 'c1' })}`,
     `POST /api/recipes/draft ${JSON.stringify({ text: 'again', conversation_id: null })}`,
+  ])
+})
+
+test("K3b: a card's approve sends what it showed (and a branch's word) - never `choices` or `files`; Discard sends no word", async () => {
+  const read = vi.mocked(fetch).getMockImplementation()!
+  const sent: [string, unknown][] = []
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (init?.method !== 'POST') return read(url, init)
+    sent.push([String(url), init.body == null ? null : JSON.parse(String(init.body))])
+    return new Response('{}', { status: 200 })
+  })
+  const shown = { 'a.txt': [null, 'n1'] }
+  await useApp.getState().decideMerge('g1', 'approve', shown)
+  await useApp.getState().decideMerge('g2', 'approve', {}, { keep_branch: true, way: 'merge' })
+  await useApp.getState().decideMerge('g3', 'reject')
+  expect(sent).toEqual([
+    ['/api/merges/g1/approve', { shown }],
+    ['/api/merges/g2/approve', { shown: {}, keep_branch: true, way: 'merge' }],
+    ['/api/merges/g3/reject', {}],
   ])
 })

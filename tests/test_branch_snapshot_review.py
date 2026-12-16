@@ -23,9 +23,9 @@ from app.agent import (
 from app.workspace import copies, secret_in_branch, secret_in_push
 from tests import test_dal_takim
 from tests.conftest import Gate, scaled
-from tests.test_branch_snapshot import has_object, needs_merge_base, porcelain
+from tests.test_branch_snapshot import has_object, held_at_first_click, needs_merge_base, porcelain
 from tests.test_chat_flow import text
-from tests.test_dal_takim import on_branch, pr_run, pushed_main, run
+from tests.test_dal_takim import PR, on_branch, pr_run, pushed_main, run
 from tests.test_parallel import until
 from tests.test_spawn import step
 from tests.test_take_in_scenarios import LONG, card, edit, needs_git
@@ -231,7 +231,7 @@ def test_at_full_auto_a_merge_over_what_you_had_not_committed_waits_for_your_wor
     held_back.wait_partial()
     run(repo, "commit", "-qam", "mine")  # (committed while the agent works)
     held_back.release()
-    merge = card(client, cid)
+    merge = card(client, cid, "kept")
     assert merge["branch"]["note"] == BRANCH_OVER_YOURS.format(files="a.txt")
     assert merge["branch"]["dirty"] == [] and (repo / "a.txt").read_text() == "ONE-mine\ntwo\n"
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
@@ -327,9 +327,9 @@ def test_a_stop_while_a_branch_is_made_holds_the_way_in_until_its_thread_is_over
         _on_branch={"o": "x"},
         _ctxs={"o": SimpleNamespace(model=None)},
         settings=SimpleNamespace(runtime_root=tmp_path / "rt"),
-        _copy_part=lambda owner: None,
         _make_copy=lambda *args: make,
         _drop_branch=lambda copy, force=False: dropped.append((copy, force)),
+        _line_on_branch=lambda owner: None,  # (on a branch already: `_on_branch`)
     )
     fake._way_in = lambda project: AgentRunner._way_in(fake, project)
     fake._unmade = lambda *args: AgentRunner._unmade(fake, *args)
@@ -339,8 +339,10 @@ def test_a_stop_while_a_branch_is_made_holds_the_way_in_until_its_thread_is_over
         task = asyncio.ensure_future(
             AgentRunner._made_copy(fake, SimpleNamespace(folder=str(tmp_path)), "o", "o", None)
         )
-        while not started.is_set():
+        while not started.is_set() and not task.done():  # (one that broke: its error, no hang)
             await asyncio.sleep(0.01)
+        if task.done():
+            task.result()
         way = fake._way_in(tmp_path)
         for _stop in range(2):  # (Stop, and Stop again)
             task.cancel()
@@ -437,20 +439,6 @@ def test_data_files_named_as_secrets_and_a_secrets_folder_stay_out_code_goes_in(
     assert not set(out) & held_now
     assert not has_object(repo, run(repo, "hash-object", "credentials/prod.json"))
     assert (repo / ".env.sample").read_text() == "SECRET .env.sample\n"  # (never deleted)
-
-
-@needs_merge_base
-def test_the_card_says_what_of_yours_is_not_in_the_branch(make_client, wait_run, repo):
-    client, cid, run_id = on_branch(
-        make_client,
-        repo,
-        [step(edit("two", "TWO-agent")), text("A done")],
-        wip={"notes.txt": "mine\n", ".env": "KEY=1\n", "token.json": "{}\n"},
-    )
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    (merge,) = snap["merges"]
-    assert merge["branch"]["not_taken"] == NOT_IN_BRANCH.format(count=2, files=".env, token.json")
-    assert merge["status"] == "applied" and merge["branch"]["note"] is None
 
 
 @needs_merge_base
@@ -835,34 +823,6 @@ def test_with_your_reflogs_expired_the_agents_own_commit_is_held_and_not_called_
     assert run(origin, "for-each-ref", "refs/heads/koloni/") == ""
 
 
-@needs_merge_base
-def test_with_commits_of_yours_not_on_github_full_auto_asks_before_a_pull_request(
-    make_client, wait_run, repo, github
-):
-    bare, _log = github
-
-    def meanwhile():  # (theirs up, then one more not pushed - nothing of it on the branch)
-        pushed_main(repo)
-        private(repo, "mine.txt")
-
-    client, cid, run_id = pr_run(make_client, repo, meanwhile)
-    merge = until(
-        client,
-        cid,
-        lambda s: (((s["merges"] or [{}])[0].get("branch") or {}).get("note") or "").startswith(
-            "you have"
-        ),
-        timeout=LONG,
-    )["merges"][0]
-    assert merge["branch"]["note"] == PR_UNPUSHED.format(commits="1 commit", where="origin")
-    assert merge["status"] == "pending" and run(bare, "for-each-ref", "refs/heads/koloni/") == ""
-    assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert snap["merges"][0]["commit"]["state"] == "pull_request"
-    pushed = run(bare, "rev-parse", "refs/heads/koloni/fix")
-    assert run(bare, "diff", "--name-only", f"{pushed}^", pushed).split() == ["lines.txt"]
-
-
 # --- through the real pull-request path: what of the user's an agent copies, at Full auto ---------
 
 
@@ -944,93 +904,6 @@ def other_worktree(repo):  # (a second worktree of the user's own, its HEAD on n
     run(repo, "worktree", "add", "-q", "--detach", str(mine))
     private(mine)
     copied_in(repo, f"{run(mine, 'rev-parse', 'HEAD')}:private.txt")
-
-
-@needs_merge_base
-@pytest.mark.parametrize(
-    ("how", "yours"),
-    [
-        (stashed, "a stash"),
-        (detached, "1 commit"),
-        (other_worktree, "1 commit (in your worktree {wt})"),
-    ],  # (k-okuyucu-3: which one)
-    ids=["stash", "detached", "other-worktree"],
-)
-def test_a_stash_or_a_detached_commit_copied_onto_the_branch_is_asked_and_never_sent(
-    make_client, wait_run, repo, github, how, yours
-):
-    bare, _log = github
-    client, cid, _run_id = pr_run(make_client, repo, lambda: how(repo))
-    merge = pr_card(client, cid)  # (Full auto: asked, the user has work not on GitHub)
-    said = PR_UNPUSHED.format(commits=yours, where="origin").split(
-        "{wt}"
-    )  # (the folder as git keeps it)
-    note = merge["branch"]["note"]
-    assert (
-        note.startswith(said[0])
-        and note.endswith(said[-1])
-        and (len(said) == 1 or "users-wt" in note)
-    ), note
-    assert merge["status"] == "pending"
-    assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
-    merge = until(
-        client,
-        cid,
-        lambda s: "not pushed yet" in ((s["merges"][0].get("branch") or {}).get("note") or ""),
-        timeout=LONG,
-    )["merges"][0]
-    assert "private.txt in it is your work not pushed yet" in merge["branch"]["note"]
-    assert run(bare, "for-each-ref", "refs/heads/koloni/") == ""
-
-
-@needs_merge_base
-@pytest.mark.parametrize("changed", [False, True])
-def test_your_uncommitted_work_copied_under_another_name_is_asked_and_an_exact_copy_never_sent(
-    make_client, wait_run, repo, github, changed
-):
-    bare, _log = github
-    draft = "MY UNCOMMITTED DRAFT\n"
-
-    def copied():  # (the snapshot put draft.txt in the worktree; the agent copies it away)
-        pushed_main(repo)
-        root = worktree_of(repo)
-        (root / "docs").mkdir()
-        (root / "docs" / "draft.txt").write_bytes(
-            (root / "draft.txt").read_bytes() + (b"and the agent's own line\n" if changed else b"")
-        )  # (byte for byte, or not)
-        own = copy_like(root)
-        own("add", "docs/draft.txt")
-        own("commit", "-qm", "the agent's")
-
-    client, cid, run_id = pr_run(make_client, repo, copied, wip={"draft.txt": draft})
-    merge = pr_card(client, cid)
-    assert merge["branch"]["note"] == PR_SNAPSHOT and merge["status"] == "pending"
-    assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
-    if changed:  # (not the user's bytes: theirs to judge, and they said yes)
-        snap = wait_run(client, cid, run_id, timeout=LONG)
-        assert snap["merges"][0]["commit"]["state"] == "pull_request"
-        return
-    merge = until(
-        client,
-        cid,
-        lambda s: "not pushed yet" in ((s["merges"][0].get("branch") or {}).get("note") or ""),
-        timeout=LONG,
-    )["merges"][0]
-    assert "docs/draft.txt in it is your work not pushed yet" in merge["branch"]["note"]
-    assert run(bare, "for-each-ref", "refs/heads/koloni/") == ""
-
-
-@needs_merge_base
-def test_at_ask_the_pull_requests_card_says_you_have_commits_not_on_github(
-    make_client, wait_run, repo, github
-):
-    def meanwhile():
-        pushed_main(repo)
-        private(repo, "mine.txt")
-
-    client, cid, _run_id = pr_run(make_client, repo, meanwhile, permission_mode="ask")
-    merge = pr_card(client, cid)
-    assert merge["branch"]["note"] == PR_UNPUSHED.format(commits="1 commit", where="origin")
 
 
 # --- k-okuyucu-3: whose a worktree's commits are (the k-pr-wt review's non-blocking items) --------
@@ -1167,51 +1040,6 @@ SHARED_LINES = {
 
 
 @needs_merge_base
-@pytest.mark.parametrize("how", list(SHARED_LINES))
-def test_at_full_auto_a_write_into_your_shared_git_by_a_built_path_waits_and_the_card_stays(
-    make_client, wait_run, repo, github, how
-):
-    """K-okuyucu-3 (the reviews' probes): the agent's one unasked line would point the user's other
-    worktree into its own folder, rewrite its HEAD, or forge a ref of origin's - KOLONİ would take
-    that worktree for its own, and its unpushed commit would go out with the pull request, no card.
-    Asked at Full auto: with the shared git's path built (BUILT_TARGET), or computed by a writer
-    the reader does not list (`git rev-parse --git-dir`: SHARED_GIT)."""
-    from app.shell.commands import BUILT_TARGET, SHARED_GIT
-    from tests.test_agent_writes import wait_status
-    from tests.test_full_auto_harm import why_asked
-    from tests.test_spawn import call
-
-    bare, _log = github
-    held = Gate()
-    client, cid, _run_id = on_branch(
-        make_client,
-        repo,
-        [
-            step(edit("two", "TWO-agent")),
-            held.step(step(call("run_command", {"command": SHARED_LINES[how]}, "c"))),
-            text("A done"),
-        ],
-        project={"finish_way": "pull_request", "check_command": "python check.py TWO-agent"},
-    )
-    held.wait_partial()
-    pushed_main(repo)
-    users_wt(repo, repo.parent)
-    admin = repo / ".git" / "worktrees" / "users-wt"
-    before = [(admin / name).read_bytes() for name in ("gitdir", "HEAD", "logs/HEAD")]
-    held.release()
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = snap["commands"]
-    assert why_asked(snap, asked) in (BUILT_TARGET, SHARED_GIT)  # (Full auto: asked)
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
-    merge = pr_card(client, cid)
-    note = merge["branch"]["note"]
-    assert note.startswith("you have 1 commit (in your worktree ") and "users-wt)" in note, note
-    assert merge["status"] == "pending"
-    assert [(admin / name).read_bytes() for name in ("gitdir", "HEAD", "logs/HEAD")] == before
-    assert run(bare, "for-each-ref", "refs/heads/koloni/") == ""
-
-
-@needs_merge_base
 def test_your_worktree_later_on_a_branch_of_kolonis_still_holds_your_commit(
     repo, runtime, tmp_path
 ):
@@ -1294,3 +1122,312 @@ def test_more_names_a_branch_leaves_out(path):
 def test_code_and_docs_named_like_secrets_go_into_a_branch(path):
     # (...and source and docs in a credentials or secrets folder were left out with them)
     assert not secret_in_branch(path)
+
+
+# --- a team's pull request (push_one): origin's branches as origin says, never as refs here ---------
+# (Moved from the old `test_away_branch.py` as ☾ Away went (0.2.0): they guard the day's push.)
+
+
+def with_origin(repo):
+    origin = repo.parent / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True, capture_output=True)
+    run(repo, "remote", "add", "origin", str(origin))
+    run(repo, "push", "-q", "origin", "main")
+    return origin
+
+
+def branch_on(repo, runtime):
+    """KOLONİ's branch made from the project's main as it is, with an agent's commit on it."""
+    copy = copies.make_branch(repo, runtime, "agent1", "pr")
+    (copy.root / "agent.txt").write_text("agent\n")
+    assert git.commit_branch(copy.root, copy.branch, ["agent.txt"], "agent", runtime / "no-hooks")
+    return copy
+
+
+def users_unpushed(repo):
+    (repo / "u.txt").write_text("yours, not pushed\n")
+    run(repo, "add", "u.txt")
+    run(repo, "commit", "-qm", "U")
+    return run(repo, "rev-parse", "HEAD")
+
+
+def test_git_reads_no_replace_object_for_koloni(repo):
+    head = run(repo, "rev-parse", "HEAD")
+    run(repo, "replace", head, run(repo, "commit-tree", "HEAD^{tree}", "-m", "other"))
+    code, out, _said = git._in(repo, git.find(), "log", "-1", "--format=%s", "HEAD")
+    assert code == 0 and out.decode().strip() == "as it was"
+
+
+def test_a_symbolic_remote_tracking_ref_never_sends_your_unpushed_commit(repo, runtime):
+    # (H-A: refs/remotes/origin/main -> refs/heads/main once "proved" your commit pushed)
+    origin = with_origin(repo)
+    users = users_unpushed(repo)
+    run(repo, "symbolic-ref", "refs/remotes/origin/main", "refs/heads/main")
+    copy = branch_on(repo, runtime)
+    with pytest.raises(git.Refused, match="push main first"):
+        push_pr(repo, runtime, copy)
+    assert subprocess.run(["git", "cat-file", "-e", users], cwd=origin).returncode != 0
+    assert git.unpushed_count(repo, copies.folders(runtime)) == (1, 0)  # (yours: noted)
+
+
+@pytest.mark.parametrize("target", ["refs/heads/main", "refs/heads/made-by-a-push"])
+def test_a_symbolic_tracking_ref_of_the_branch_stops_its_push(repo, runtime, target):
+    # (the review: git writes through a symbolic ref it updates - main moved to the pushed commit,
+    # a dangling one made a branch; `for-each-ref` does not even list a dangling one)
+    origin = with_origin(repo)
+    run(repo, "remote", "add", "other", str(origin))
+    main = run(repo, "rev-parse", "main")
+    copy = branch_on(repo, runtime)
+    run(repo, "symbolic-ref", f"refs/remotes/other/{copy.branch}", target)
+    with pytest.raises(git.Refused, match="points at another ref"):
+        push_pr(repo, runtime, copy)
+    assert run(origin, "branch", "--list", copy.branch) == ""
+    assert run(repo, "rev-parse", "main") == main
+    assert run(repo, "branch", "--list", "made-by-a-push") == ""
+
+
+def test_a_branch_deleted_on_origin_and_not_pruned_stops_no_pull_request(repo, runtime):
+    # (M-A: a stale remote-tracking ref is no ref of origin's - it is not read, nor refused)
+    origin = with_origin(repo)
+    run(repo, "push", "-q", "origin", "main:refs/heads/old-feature")
+    run(repo, "fetch", "-q", "origin")
+    run(origin, "update-ref", "-d", "refs/heads/old-feature")
+    copy = branch_on(repo, runtime)
+    sha = push_pr(repo, runtime, copy)
+    assert run(origin, "rev-parse", f"refs/heads/{copy.branch}") == sha
+    assert git.unpushed_count(repo, copies.folders(runtime)) == (0, 0)
+
+
+def test_an_address_git_rewrites_pushes_nothing(repo, runtime):
+    # (H-B: ls-remote takes insteadOf, push takes pushInsteadOf - two repositories)
+    origin = with_origin(repo)
+    url = run(repo, "config", "remote.origin.url")
+    run(repo, "config", f"url.{url}.pushInsteadOf", url)
+    copy = branch_on(repo, runtime)
+    with pytest.raises(git.Refused, match="git's config rewrites the address"):
+        push_pr(repo, runtime, copy)
+    assert run(origin, "branch", "--list", copy.branch) == ""
+
+
+def test_an_empty_rewrite_rule_rewrites_every_address_and_pushes_nothing(repo, runtime):
+    # (L-1: `url.<x>.pushInsteadOf=` - an empty prefix - is a rule like any)
+    origin = with_origin(repo)
+    copy = branch_on(repo, runtime)
+    run(repo, "config", "url.elsewhere:.pushInsteadOf", "")
+    with pytest.raises(git.Refused, match="git's config rewrites the address"):
+        push_pr(repo, runtime, copy)
+    assert run(origin, "branch", "--list", copy.branch) == ""
+
+
+def test_a_graft_never_makes_your_commit_look_pushed(repo, runtime):
+    # (L-2: info/grafts once made U an ancestor of origin's main - KOLONİ's git reads none)
+    origin = with_origin(repo)
+    pushed = run(repo, "rev-parse", "HEAD")
+    users = users_unpushed(repo)
+    (repo / ".git" / "info" / "grafts").write_text(f"{pushed} {users}\n")
+    copy = branch_on(repo, runtime)
+    with pytest.raises(git.Refused, match="push main first"):
+        push_pr(repo, runtime, copy)
+    assert subprocess.run(["git", "cat-file", "-e", users], cwd=origin).returncode != 0
+
+
+@needs_merge_base
+def test_with_commits_of_yours_not_on_github_full_auto_asks_before_a_pull_request(
+    make_client, wait_run, repo, github
+):
+    bare, log = github
+
+    def meanwhile():  # (theirs up, then one more not pushed - nothing of it on the branch)
+        pushed_main(repo)
+        private(repo, "mine.txt")
+
+    client, cid, run_id = pr_run(make_client, repo, meanwhile)
+    wait_run(client, cid, run_id, timeout=LONG)
+    # (said at the user's first click - nothing goes up - and the second opens it, 0.2.0)
+    unpushed = PR_UNPUSHED.format(commits="1 commit", where="origin")
+    merge = held_at_first_click(client, cid, log, unpushed)
+    assert run(bare, "for-each-ref", "refs/heads/koloni/") == ""
+    done = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+    assert done.status_code == 200, done.text
+    assert done.json()["commit"]["state"] == "pull_request"
+    pushed = run(bare, "rev-parse", "refs/heads/koloni/fix")
+    assert run(bare, "diff", "--name-only", f"{pushed}^", pushed).split() == ["lines.txt"]
+
+
+@needs_merge_base
+@pytest.mark.parametrize(
+    ("how", "yours"),
+    [
+        (stashed, "a stash"),
+        (detached, "1 commit"),
+        (other_worktree, "1 commit (in your worktree {wt})"),
+    ],  # (k-okuyucu-3: which one)
+    ids=["stash", "detached", "other-worktree"],
+)
+def test_a_stash_or_a_detached_commit_copied_onto_the_branch_is_asked_and_never_sent(
+    make_client, wait_run, repo, github, how, yours
+):
+    bare, log = github
+    client, cid, run_id = pr_run(make_client, repo, lambda: how(repo))
+    wait_run(client, cid, run_id, timeout=LONG)
+    said = PR_UNPUSHED.format(commits=yours, where="origin").split(
+        "{wt}"
+    )  # (the folder as git keeps it)
+
+    def unpushed(note):  # (at the first click, at Full auto too: the user has work not on GitHub)
+        return (
+            note.startswith(said[0])
+            and note.endswith(said[-1])
+            and (len(said) == 1 or "users-wt" in note)
+        )
+
+    merge = held_at_first_click(client, cid, log, unpushed)
+    again = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+    assert again.status_code == 409, again.text
+    assert "private.txt in it is your work not pushed yet" in again.json()["detail"]
+    assert "not pushed yet" in card(client, cid, "kept")["branch"]["note"]
+    assert run(bare, "for-each-ref", "refs/heads/koloni/") == ""
+
+
+@needs_merge_base
+@pytest.mark.parametrize("changed", [False, True])
+def test_your_uncommitted_work_copied_under_another_name_is_asked_and_an_exact_copy_never_sent(
+    make_client, wait_run, repo, github, changed
+):
+    bare, log = github
+    draft = "MY UNCOMMITTED DRAFT\n"
+
+    def copied():  # (the snapshot put draft.txt in the worktree; the agent copies it away)
+        pushed_main(repo)
+        root = worktree_of(repo)
+        (root / "docs").mkdir()
+        (root / "docs" / "draft.txt").write_bytes(
+            (root / "draft.txt").read_bytes() + (b"and the agent's own line\n" if changed else b"")
+        )  # (byte for byte, or not)
+        own = copy_like(root)
+        own("add", "docs/draft.txt")
+        own("commit", "-qm", "the agent's")
+
+    client, cid, run_id = pr_run(make_client, repo, copied, wip={"draft.txt": draft})
+    wait_run(client, cid, run_id, timeout=LONG)
+    merge = held_at_first_click(client, cid, log, PR_SNAPSHOT)
+    again = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+    if changed:  # (not the user's bytes: theirs to judge, and they said yes)
+        assert again.status_code == 200, again.text
+        assert again.json()["commit"]["state"] == "pull_request"
+        return
+    assert again.status_code == 409, again.text
+    assert "docs/draft.txt in it is your work not pushed yet" in again.json()["detail"]
+    assert run(bare, "for-each-ref", "refs/heads/koloni/") == ""
+
+
+@needs_merge_base
+def test_at_ask_the_pull_requests_card_says_you_have_commits_not_on_github(
+    make_client, wait_run, repo, github
+):
+    def meanwhile():
+        pushed_main(repo)
+        private(repo, "mine.txt")
+
+    _bare, log = github
+    client, cid, run_id = pr_run(make_client, repo, meanwhile, permission_mode="auto_edit")
+    wait_run(client, cid, run_id, timeout=LONG)
+    held_at_first_click(client, cid, log, PR_UNPUSHED.format(commits="1 commit", where="origin"))
+
+
+@needs_merge_base
+@pytest.mark.parametrize("how", list(SHARED_LINES))
+def test_at_full_auto_a_write_into_your_shared_git_by_a_built_path_waits_and_the_card_stays(
+    make_client, wait_run, repo, github, how
+):
+    """K-okuyucu-3 (the reviews' probes): the agent's one unasked line would point the user's other
+    worktree into its own folder, rewrite its HEAD, or forge a ref of origin's - KOLONİ would take
+    that worktree for its own, and its unpushed commit would go out with the pull request, no card.
+    Asked at Full auto: with the shared git's path built (BUILT_TARGET), or computed by a writer
+    the reader does not list (`git rev-parse --git-dir`: SHARED_GIT)."""
+    from app.shell.commands import BUILT_TARGET, SHARED_GIT
+    from tests.test_agent_writes import wait_status
+    from tests.test_full_auto_harm import why_asked
+    from tests.test_spawn import call
+
+    bare, log = github
+    held = Gate()
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [
+            step(edit("two", "TWO-agent")),
+            held.step(step(call("run_command", {"command": SHARED_LINES[how]}, "c"))),
+            text("A done"),
+        ],
+        project={"check_command": "python check.py TWO-agent"},
+    )
+    held.wait_partial()
+    pushed_main(repo)
+    users_wt(repo, repo.parent)
+    admin = repo / ".git" / "worktrees" / "users-wt"
+    before = [(admin / name).read_bytes() for name in ("gitdir", "HEAD", "logs/HEAD")]
+    held.release()
+    snap = wait_status(client, cid, "waiting_approval")
+    (asked,) = snap["commands"]
+    assert why_asked(snap, asked) in (BUILT_TARGET, SHARED_GIT)  # (Full auto: asked)
+    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
+    wait_run(client, cid, run_id, timeout=LONG)
+    held_at_first_click(  # (said at the user's first click, at Full auto too, 0.2.0)
+        client,
+        cid,
+        log,
+        lambda note: (
+            note.startswith("you have 1 commit (in your worktree ") and "users-wt)" in note
+        ),
+    )
+    assert [(admin / name).read_bytes() for name in ("gitdir", "HEAD", "logs/HEAD")] == before
+    assert run(bare, "for-each-ref", "refs/heads/koloni/") == ""
+
+
+@needs_merge_base
+def test_the_kept_card_says_what_of_yours_is_not_in_the_branch(make_client, wait_run, repo):
+    # (0.2.0, before any Merge: the card says it. What the merged card keeps of it waits for the
+    # fix of `_as_branch` - the parked old-order tests (deleted, K3b-2).)
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), text("A done")],
+        wip={"notes.txt": "mine\n", ".env": "KEY=1\n", "token.json": "{}\n"},
+    )
+    wait_run(client, cid, run_id, timeout=LONG)
+    merge = card(client, cid, "kept")
+    assert merge["branch"]["not_taken"] == NOT_IN_BRANCH.format(count=2, files=".env, token.json")
+    assert merge["branch"]["note"] is None
+
+
+@needs_merge_base
+@pytest.mark.parametrize("by", ["take_in", "the user's Merge"])
+def test_the_merged_card_still_says_what_of_yours_is_not_in_the_branch(
+    make_client, wait_run, repo, by
+):
+    """K-yeni-duzen F13: the merged card keeps `NOT_IN_BRANCH` - before, `_merge_waiting` read it
+    again from a copy loaded from disk, which knows nothing of what its snapshot left out."""
+    from tests.test_take_in_tool import model_of, result_of, take
+
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), text("A done")],
+        then=[take()] if by == "take_in" else (),
+        wip={"notes.txt": "mine\n", ".env": "KEY=1\n", "token.json": "{}\n"},
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    coder = next(a for a in snap["agents"] if a["name"] == "Coder")
+    assert coder["copy"]["state"] == "own", coder["copy"]
+    if by == "take_in":
+        said = result_of(model_of(client), "t")
+        assert said.startswith("MERGED "), said
+    else:
+        merge = card(client, cid, "kept")
+        assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
+    (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+    assert merge["status"] == "applied" and merge["commit"]["state"] == "committed"
+    assert merge["branch"]["not_taken"] == NOT_IN_BRANCH.format(count=2, files=".env, token.json")
+    assert merge["branch"]["note"] is None

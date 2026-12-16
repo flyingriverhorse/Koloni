@@ -3,17 +3,16 @@
 // waits for you while it does, and afterwards how long; the Coder is drawn under the Lead; a
 // click on its bar opens its window; the agent at work, the chat and its buttons stay clear of
 // the strip; it is kept open from visit to visit; and its text reads in both themes.
-import { rmSync } from 'node:fs'
-import path from 'node:path'
 import { expect, test, type Locator, type Page } from './fixtures'
-import { contrasts, openFreshConversation, shot } from './helpers'
-import { PROJECT_DIR } from './paths.mjs'
+import { askBeforeOpening, contrasts, openFreshConversation, repoProject, shot } from './helpers'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-const tidy = () => rmSync(path.join(PROJECT_DIR, 'farewell.py'), { force: true })
-test.beforeEach(tidy)
-test.afterEach(tidy)
+// 0.2.0: the Coder works on a git branch of its own, which a project that is a repository holds.
+let root = ''
+test.beforeEach(() => {
+  root = repoProject('44')
+})
 
 const stripOf = (page: Page) => page.getByRole('region', { name: 'Timeline' })
 const rowOf = (strip: Locator, name: string) =>
@@ -35,7 +34,8 @@ test('the timeline says who waits for you while it waits and how long afterwards
   page,
 }) => {
   test.setTimeout(90_000)
-  await openFreshConversation(page, { leadWrites: false })
+  await openFreshConversation(page, { leadWrites: false, root })
+  await askBeforeOpening(page, root)
   const chat = page.getByRole('region', { name: 'Chat' })
   await page.getByLabel('Message', { exact: true }).fill('make farewell')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -53,10 +53,10 @@ test('the timeline says who waits for you while it waits and how long afterwards
   await above(chat, strip)
 
   await chat.getByRole('button', { name: 'Open agent' }).click()
-  // Its change, made in a working copy of its own, waits for you to apply it.
+  // Its change, committed on a branch of its own, waits for you to merge it.
   // (A wait over within a second was none: it is left a second, as a person would.)
   await expect(rowOf(strip, 'Coder')).toContainText(/waits for you \d+s · changes to take in/, { timeout: 20_000 })
-  await chat.getByRole('button', { name: 'Take in', exact: true }).click()
+  await chat.getByRole('button', { name: 'Merge', exact: true }).click()
   await expect(chat.getByText('The coder added a farewell.')).toBeVisible({ timeout: 20_000 })
 
   // Over: the Coder under the Lead, done, and what it waited for you said with how long.
@@ -91,7 +91,8 @@ for (const theme of ['light', 'dark'] as const) {
   }) => {
     test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
-    await openFreshConversation(page, { leadWrites: false })
+    await openFreshConversation(page, { leadWrites: false, root })
+    await askBeforeOpening(page, root)
     const chat = page.getByRole('region', { name: 'Chat' })
     await page.getByRole('button', { name: 'Timeline', exact: true }).click()
     const strip = stripOf(page)
@@ -104,7 +105,7 @@ for (const theme of ['light', 'dark'] as const) {
     await chat.getByRole('button', { name: 'Open agent' }).click()
     // (A wait over within a second was none: it is left a second, as a person would.)
     await expect(rowOf(strip, 'Coder')).toContainText(/waits for you \d+s · changes to take in/, { timeout: 20_000 })
-    await chat.getByRole('button', { name: 'Take in', exact: true }).click()
+    await chat.getByRole('button', { name: 'Merge', exact: true }).click()
     await expect(chat.getByText('The coder added a farewell.')).toBeVisible({ timeout: 20_000 })
     await expect(rowOf(strip, 'Coder').locator('.tl-wait .tag')).toHaveCount(1)
     await check(strip, 14)

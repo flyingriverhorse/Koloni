@@ -11,7 +11,7 @@ says neither where KOLONİ keeps its settings nor which repository git is to wor
 the folder it is started in, whatever KOLONİ itself was started with.
 
 This module runs git (finds it, starts it, reads what it says, refuses with why) and holds
-what the package's other modules share; `control`, `copies`, `history`, `merge`, `remote`,
+what the package's other modules share; `control`, `copies`, `first`, `history`, `merge`, `remote`,
 `secrets`, `shelf`, `status` and `sync` hold the rest, and every name of theirs is this
 package's own too (`git.look`, `git.push_one`, ...). In those modules whatever a function runs
 reads a name the package defines as `core.<name>` - on the package, when it is used - never by
@@ -22,6 +22,7 @@ made of another, is read once, when its module is imported.
 
 import contextlib
 import contextvars
+import functools
 import os
 import re
 import shutil
@@ -121,10 +122,89 @@ WITHHELD: contextvars.ContextVar[frozenset[str]] = contextvars.ContextVar(
 )
 
 
+# The branches' worktrees KOLONİ made, each with its project, as its record has it (`vouch`):
+# for one outside its project (`make_branch`'s other place, where `.koloni` is a link) the path
+# does not say it (`_project_of`).
+_VOUCHED: dict[str, Path] = {}
+# The git folders `_own_tree` verified in one call of the package's (`_chained`), by worktree.
+_CHAIN: contextvars.ContextVar[dict[str, str] | None] = contextvars.ContextVar(
+    "_CHAIN", default=None
+)
+# The git folder a git in a worktree that does not verify is told: none - it does nothing there.
+# (Absolute, under a file of KOLONİ's own: no folder is ever there. Not `os.devnull`, which is
+# "nul" on Windows - a path from the folder git is started in, the agent's.)
+NOWHERE = os.path.join(os.path.abspath(__file__), "koloni-not-its-git")
+
+
+def _key(tree: Path) -> str:
+    return os.path.normcase(os.path.abspath(tree))
+
+
+def vouch(tree: Path, project: Path) -> None:
+    """Record the project of a branch's worktree KOLONİ makes (`add_worktree`, `reopen_worktree`)
+    or loads again as one after a restart (`agent.merge._as_branch`), from its own records.
+    Of this process alone: one outside its project that no record has named again since a
+    restart is kept unlooked at by the start's sweep (`copy_git.may_hold_work`)."""
+    _VOUCHED[_key(tree)] = Path(project)
+
+
+def _admin(tree: Path) -> str:
+    """The git folder of KOLONİ's worktree `tree`, as `_own_tree` verified it - once in a call of
+    the package's (`_chained`): a `.git` rewritten after it is never read. Refused as there."""
+    chain = _CHAIN.get()
+    if chain is not None and _key(tree) in chain:
+        return chain[_key(tree)]
+    admin = str(_own_tree(tree))
+    if chain is not None:
+        chain[_key(tree)] = admin
+    return admin
+
+
+def _pinned(cwd: Path) -> dict[str, str]:
+    """For a git in a branch's worktree of KOLONİ's: its git folder and the worktree, set, so git
+    never reads the worktree's `.git` - a file a command of its agent's may rewrite at any time,
+    to a git folder whose settings name a program. Where it does not verify, a git folder that is
+    none: git does nothing there, a look of it says nothing. A folder in such a worktree is held
+    to it: the innermost one on KOLONİ's record (`vouch` - a project that is itself one of its
+    worktrees holds its own), else the outermost by its path, so a folder an agent made in its
+    worktree to look like one is never taken. {} elsewhere."""
+    up = (cwd, *cwd.parents)
+    tree = next((one for one in up if _key(one) in _VOUCHED), None) or next(
+        (one for one in reversed(up) if _project_of(one)), None
+    )
+    if tree is None:
+        return {}
+    try:
+        admin = _admin(tree)
+    except Refused:
+        admin = NOWHERE
+    return {"GIT_DIR": admin, "GIT_WORK_TREE": str(tree)}
+
+
+def _chained[**P, R](function: Callable[P, R]) -> Callable[P, R]:
+    """`function`, its worktrees' git folders verified once for all of its git (`_admin`) - and
+    for all of a call it is made in (`merge_in`'s `undo_merge_in`)."""
+
+    @functools.wraps(function)
+    def chained(*args: P.args, **kwargs: P.kwargs) -> R:
+        if _CHAIN.get() is not None:
+            return function(*args, **kwargs)
+        token = _CHAIN.set({})
+        try:
+            return function(*args, **kwargs)
+        finally:
+            _CHAIN.reset(token)
+
+    return chained
+
+
 def _started(
     argv: list[str], cwd: Path, stdin: int, stderr: int, program: str, more: dict[str, str]
 ) -> tuple[subprocess.Popen, Job | None]:
-    """git started as `run` starts it, its output piped: the process, and its job (Windows)."""
+    """git started as `run` starts it, its output piped: the process, and its job (Windows).
+    In a branch's worktree of KOLONİ's, told its git folder (`_pinned`)."""
+    if program == "git" and "GIT_DIR" not in more:
+        more = {**more, **_pinned(Path(cwd))}
     withheld = WITHHELD.get()
     env = {
         key: value
@@ -146,7 +226,7 @@ def _started(
             "GCM_INTERACTIVE": "never",
             "GIT_OPTIONAL_LOCKS": "0",
             "GIT_NO_REPLACE_OBJECTS": "1",
-            "GIT_GRAFT_FILE": os.path.join(os.devnull, "koloni-no-grafts"),
+            "GIT_GRAFT_FILE": os.path.join(os.path.abspath(__file__), "koloni-no-grafts"),
             **more,
         }
     )
@@ -307,9 +387,9 @@ FILTER_KEYS = ("clean", "smudge", "process")
 # core.excludesFile, core.attributesFile, objects/info/alternates, a worktree's gitdir,
 # core.worktree -, and one on a network path makes it reach that host; no setting turns that
 # off. Writing such a file takes writing .git/, which agents are kept from
-# (NOT_WRITTEN_UNATTENDED, `copies.NOT_COPIED`) - by name; written unnamed, .git/config and
-# .git/hooks are put back after the command, but objects/info/alternates is
-# not looked at; look at those files first if that changes.
+# (NOT_WRITTEN_UNATTENDED, `copies.NOT_COPIED`) - by name; a command that writes one unnamed is
+# not seen (since 0.2.0 no look after a command puts anything back); look at those files first
+# if that changes.
 UNASKED = ("-c", "protocol.allow=never")
 # What the push's ancestry is read without: a commit-graph file anything in the repository may write
 # (its parents are taken from it as they are) - `push_one`, `_said_or_refused`.
@@ -317,11 +397,13 @@ NO_GRAPH = ("-c", "core.commitGraph=false")
 UNASKED_ENV = {"GIT_NO_LAZY_FETCH": "1"}
 
 
-def _drivers(project: Path, git: str, seconds: float, keys: str = "[^.]*") -> set[str]:
-    """The filter drivers git's settings name with one of `keys`, read only, nothing run.
-    `keys` is a regex's alternatives (`clean|process`). Each name as it is (`-z`: a name may hold
-    any character but a NUL, an empty one too). Refused where git cannot list them: only its "none"
-    (exit 1) is none."""
+def _drivers(
+    project: Path, git: str, seconds: float, keys: str = "[^.]*", kind: str = "filter"
+) -> set[str]:
+    """The filter drivers git's settings name with one of `keys`, read only, nothing run - or, of
+    `kind` "merge", the merge drivers (`keys` "driver"). `keys` is a regex's alternatives
+    (`clean|process`). Each name as it is (`-z`: a name may hold any character but a NUL, an empty
+    one too). Refused where git cannot list them: only its "none" (exit 1) is none."""
     code, out, said = _in(
         project,
         git,
@@ -330,21 +412,24 @@ def _drivers(project: Path, git: str, seconds: float, keys: str = "[^.]*") -> se
         "--name-only",
         "-z",
         "--get-regexp",
-        rf"^filter\..*\.({keys})$",
+        rf"^{kind}\..*\.({keys})$",
         seconds=seconds,
         **UNASKED_ENV,
     )
     if code not in (0, 1):
-        raise Refused(f"git's filter settings could not be read: {_text(out, said)[-TAIL:]}")
+        raise Refused(f"git's {kind} settings could not be read: {_text(out, said)[-TAIL:]}")
     names = out.decode("utf-8", "surrogateescape").split("\0")[:-1] if code == 0 else []
-    return {name[len("filter.") :].rpartition(".")[0] for name in names}
+    return {name[len(kind) + 1 :].rpartition(".")[0] for name in names}
 
 
 def _no_filters(
-    project: Path, git: str, seconds: float, keep: Iterable[str] = ()
+    project: Path, git: str, seconds: float, keep: Iterable[str] = (), merges: bool = False
 ) -> dict[str, str]:
     """Settings, as environment variables, that turn off every filter driver the repository names.
-    The drivers in `keep` are left on. A look git takes by itself (status, diff) then runs no
+    The drivers in `keep` are left on. `merges`: every merge driver too (blank: git runs nothing,
+    and a file whose attributes pick one counts as a clash) - for each merge KOLONİ runs on what an
+    agent made (the squash, `merge-tree`'s look, `merge_in`): a branch's `.gitattributes` picks
+    one, the user's config names its program. A look git takes by itself (status, diff) then runs no
     program of the repository's, as a file it finds changed would otherwise go through its clean
     filter. Listing the drivers runs nothing. Not for the user's own commit (`commit`): that keeps
     the repository's filters.
@@ -354,6 +439,11 @@ def _no_filters(
     # (Not `-c`: that is cut at the first "=", and a driver's name may hold one.)
     pairs = [(f"filter.{name}.{key}", "") for name in names for key in FILTER_KEYS]
     pairs += [(f"filter.{name}.required", "false") for name in names]
+    if merges:
+        pairs += [
+            (f"merge.{name}.driver", "")
+            for name in _drivers(project, git, seconds, "driver", "merge")
+        ]
     return {
         "GIT_CONFIG_COUNT": str(len(pairs)),
         **{f"GIT_CONFIG_KEY_{n}": key for n, (key, _value) in enumerate(pairs)},
@@ -457,8 +547,10 @@ def _said_or_refused(project: Path, git: str, stdin: bytes | None, *args: str) -
 
 # The rest of the package, by its own names here too (after the above: each module reads this one).
 from app.git.control import (  # noqa: E402, F401
+    _HEX,
     _NOT_IN_A_NAME,
     A_MERGE,
+    A_MERGE_COMMIT,
     AMEND_PUSHED,
     BECAME_A_FOLDER,
     CHANGED_SINCE,
@@ -474,13 +566,18 @@ from app.git.control import (  # noqa: E402, F401
     NO_IDENTITY,
     NO_MESSAGE,
     NOT_A_PATH,
+    NOT_CLEAN,
+    NOT_IN_HISTORY,
     NOT_KEPT,
     NOT_LISTED,
     NOT_WRITTEN,
     NOTHING_STAGED,
     OTHER,
     PENDING,
+    STAGED_FIRST,
     STASH_COUNTED,
+    THE_ABORT,
+    YOURS_IN_IT,
     Discarded,
     _as_read,
     _branch_line,
@@ -500,6 +597,7 @@ from app.git.control import (  # noqa: E402, F401
     _raw_staged,
     _rel,
     _restored,
+    _reverted,
     _settled,
     _sha,
     _thrown,
@@ -507,9 +605,12 @@ from app.git.control import (  # noqa: E402, F401
     commit_own,
     discard,
     filters_on_index,
+    filters_on_revert,
     identity,
     left_after,
+    may_revert,
     put_back,
+    revert,
     set_identity,
     sorted_to_stage,
     stage,
@@ -526,10 +627,12 @@ from app.git.copies import (  # noqa: E402, F401
     IGNORED_AT_ONCE,
     KOLONI_ID,
     LOCK_REASON,
+    LONG_PATH,
     MOST_LINKS,
     NOT_TAKEN,
     NOT_WHOLE,
     OLD_GIT,
+    PATH_TOO_LONG,
     SNAPSHOT_MESSAGE,
     SNAPSHOT_SECONDS,
     TOO_LONG,
@@ -563,7 +666,39 @@ from app.git.copies import (  # noqa: E402, F401
     listed,
     merge_base_known,
     reopen_worktree,
-    task_branch,
+)
+from app.git.first import (  # noqa: E402, F401
+    _FIRST_GUARD,
+    _FIRST_LOCKS,
+    FIRST_BUSY,
+    FIRST_FEW,
+    FIRST_MESSAGE,
+    FIRST_MOST,
+    FIRST_NAME_MOST,
+    FIRST_NO_COMMIT,
+    LEFT_BIG,
+    LEFT_DEPENDENCIES,
+    LEFT_EXCLUDED,
+    LEFT_HOLDS,
+    LEFT_LINK,
+    LEFT_OWN,
+    LEFT_REPOSITORY,
+    LEFT_SECRET,
+    LEFT_SHAPED,
+    LEFT_UNREAD,
+    NOT_OWNED,
+    _first_committed,
+    _first_forms,
+    _first_init,
+    _first_left,
+    _first_made,
+    _first_owned,
+    _first_owner_is_user,
+    _first_said,
+    _first_scanned,
+    _first_taker,
+    first_commit,
+    first_wanted,
 )
 from app.git.history import (  # noqa: E402, F401
     _FIELDS,
@@ -582,6 +717,7 @@ from app.git.merge import (  # noqa: E402, F401
     MARKS,
     MOST_CARRIED,
     NOT_FILES,
+    NOT_OWN_TREE,
     SHARE_MESSAGE,
     TEXT_MODES,
     _carried,
@@ -593,10 +729,13 @@ from app.git.merge import (  # noqa: E402, F401
     _head,
     _in_the_way,
     _kolonis_links,
+    _line_of,
     _marked,
     _merged,
     _names_between,
     _on,
+    _own_tree,
+    _project_of,
     _rewritten,
     _share,
     _status,
@@ -608,6 +747,7 @@ from app.git.merge import (  # noqa: E402, F401
     blob_at,
     branch_diffs,
     branch_look,
+    branch_tip,
     drop_branch,
     merge_base,
     merge_branch,
@@ -691,30 +831,21 @@ from app.git.shelf import (  # noqa: E402, F401
 from app.git.status import (  # noqa: E402, F401
     BRANCHES,
     FIELD_CHARS,
-    IGNORED,
     MOST_BRANCHES,
     MOST_LISTED,
-    NOT_THERE,
     RECENT,
     REFS,
     SIDES,
-    STAGED,
     STALE_SECONDS,
-    _agents_parts,
     _branch,
     _drop_stale_indexes,
-    _entries,
-    _hook_changed,
-    _ignored_new,
-    _into_index,
     _letter,
-    _to_commit_in,
+    _said_lines,
     _tree,
     _where,
     _worktrees,
     changes,
     changes_at,
-    commit,
     diff,
     diff_at,
     file_at,
@@ -728,6 +859,7 @@ from app.git.status import (  # noqa: E402, F401
     summary,
     switch,
     turn_note,
+    uncommitted,
     unsaved,
     where,
 )

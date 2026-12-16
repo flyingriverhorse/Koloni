@@ -10,8 +10,6 @@ const calm: Hold = {
   held: false,
   since: null,
   running: 3,
-  backlogs: ['shop'],
-  nights: ['shop'],
   stopped: [],
   stopping: 0,
 }
@@ -37,7 +35,7 @@ const held: Hold = {
     },
     { run_id: 'r3', conversation_id: 'c2', title: 'Nightly look', project: 'shop', created_at: '2026-10-27T09:00:00Z' },
   ],
-  stays_stopped: '3 stopped turns stay stopped - send a message to go on.',
+  stays_stopped: '3 stopped answers stay stopped - send a message to go on.',
 }
 
 /** GET answers `reading`; each POST answers the next of `posted`, and from then on GET answers it too. */
@@ -57,7 +55,7 @@ test('Stop everything asks first, saying what runs and what will be held - and C
   await userEvent.click(await screen.findByRole('button', { name: 'Stop everything' }))
   const ask = screen.getByRole('dialog', { name: 'Stop everything' })
   expect(ask).toHaveTextContent(
-    '3 turns running in your chats will stop. 1 project’s To-do queue and 1 project working while you’re away are held until you resume.',
+    '3 answers running in your chats will stop. What starts by itself is held until you resume.',
   )
   expect(ask).toHaveTextContent('Your own messages still run')
   await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }))
@@ -78,16 +76,11 @@ test('once confirmed it lists what stopped and what is held; the bar says Held, 
     within(stopped)
       .getAllByRole('listitem')
       .map(li => li.textContent),
-  ).toEqual(['Fix the tests · 2 turns', 'Nightly look'])
-  expect(within(list).getByRole('region', { name: 'Held' })).toHaveTextContent(
-    'To-do queue of shop: its next task waits',
-  )
-  expect(within(list).getByRole('region', { name: 'Held' })).toHaveTextContent(
-    'While you’re away · shop: its next job waits',
-  )
+  ).toEqual(['Fix the tests · 2 answers', 'Nightly look'])
+  expect(within(list).getByRole('region', { name: 'Held' })).toHaveTextContent('A report that would wake an answer')
   expect(list).toHaveTextContent('Your own messages still run')
   // R147: Resume does not start again what it stopped
-  expect(list).toHaveTextContent('Resume: 3 stopped turns stay stopped - send a message to go on.')
+  expect(list).toHaveTextContent('Resume: 3 stopped answers stay stopped - send a message to go on.')
   expect(screen.getByRole('button', { name: 'Held · Resume' })).toBeInTheDocument()
 
   await userEvent.click(within(list).getByRole('button', { name: 'Resume' }))
@@ -196,13 +189,13 @@ test('a turn slow to stop is said to be stopping, not left out; the button says 
   const stopped = within(await screen.findByRole('dialog', { name: 'Everything is held' })).getByRole('region', {
     name: 'Stopped',
   })
-  expect(stopped).toHaveTextContent('2 turns still stopping…')
+  expect(stopped).toHaveTextContent('2 answers still stopping…')
   expect(stopped).not.toHaveTextContent('Nothing was running.')
 })
 
 test('held with nothing stopped, and not held with nothing running, say so; a refusal is said', async () => {
   const since = new Date('2026-10-27T09:30:00Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  serve({ ...held, backlogs: [], nights: [], stopped: [], stays_stopped: null }, [])
+  serve({ ...held, stopped: [], stays_stopped: null }, [])
   const { unmount } = render(<HoldStatus every={60_000} onOpen={() => {}} />)
   const bar = await screen.findByRole('button', { name: 'Held · Resume' })
   expect(bar).toHaveClass('btn hold-held')
@@ -211,7 +204,9 @@ test('held with nothing stopped, and not held with nothing running, say so; a re
   const list = screen.getByRole('dialog', { name: 'Everything is held' })
   expect(list.querySelector('.kicker')).toHaveTextContent(`Everything is held since ${since}`)
   expect(within(list).getByRole('region', { name: 'Stopped' })).toHaveTextContent(/^StoppedNothing was running\.$/)
-  expect(within(list).getByRole('region', { name: 'Held' })).toHaveTextContent(/^HeldNew work while you’re away$/)
+  expect(within(list).getByRole('region', { name: 'Held' })).toHaveTextContent(
+    /^HeldA report that would wake an answer$/,
+  )
   expect(list).not.toHaveTextContent('Resume:')
   unmount()
 
@@ -219,16 +214,16 @@ test('held with nothing stopped, and not held with nothing running, say so; a re
   const asked = vi.fn(async (_url: string, init?: RequestInit) =>
     init?.method === 'POST'
       ? new Response(JSON.stringify({ detail: 'the server is busy' }), { status: 503 })
-      : new Response(JSON.stringify({ ...calm, running: 0, backlogs: [], nights: [] }), { status: 200 }),
+      : new Response(JSON.stringify({ ...calm, running: 0 }), { status: 200 }),
   )
   vi.stubGlobal('fetch', asked)
   render(<HoldStatus every={60_000} onOpen={() => {}} />)
   const stop = await screen.findByRole('button', { name: 'Stop everything' })
   expect(stop).toHaveAttribute('class', 'btn')
-  expect(stop).toHaveAttribute('title', 'Stop every turn in every chat, and hold To-do queues')
+  expect(stop).toHaveAttribute('title', 'Stop every answer and agent in every chat, and hold what starts by itself')
   await userEvent.click(stop)
   const ask = screen.getByRole('dialog', { name: 'Stop everything' })
-  expect(ask).toHaveTextContent('No turn is running now. To-do queues are held until you resume.')
+  expect(ask).toHaveTextContent('Nothing is running now. What starts by itself is held until you resume.')
   await userEvent.click(within(ask).getByRole('button', { name: 'Stop everything' }))
   expect(await within(ask).findByRole('alert')).toHaveTextContent(/^the server is busy$/)
 })

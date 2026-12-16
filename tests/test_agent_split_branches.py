@@ -1,10 +1,7 @@
 """Branches of the agent runner's tools that no other test reached, kept as they were when their
 functions were split (C901): each ran green on the function before its split."""
 
-import time
-
 from app.db.models import ProjectKnowledge
-from tests.conftest import scaled
 from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import agy_app  # noqa: F401
 from tests.test_agy_agent import start as start_agy
@@ -13,14 +10,12 @@ from tests.test_chat_flow import start_in_mode, text
 from tests.test_experts_scenarios import EXPERT
 from tests.test_experts_work_scenarios import docs
 from tests.test_knowledge_page import expert
-from tests.test_mcp_scenarios import LONG, ORIGIN, calls, events, give, server
+from tests.test_mcp_scenarios import LONG, calls, events, give, server
 from tests.test_native_agent import native_app  # noqa: F401
-from tests.test_native_agent import start as start_native
 from tests.test_skill_scenarios import SKILL_MD
 from tests.test_skills import folder_of
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_web_tool_scenarios import Net, go, results, setup
-from tests.test_yazma_denetimi import open_card
 
 
 def test_a_search_with_no_query_is_refused_before_anybody_is_asked(
@@ -31,7 +26,7 @@ def test_a_search_with_no_query_is_refused_before_anybody_is_asked(
         make_client,
         project_dir,
         [step(call("web_search", {"query": "  "}, "s")), text("done")],
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     snap = wait_run(client, cid, go(client, cid)["id"])
     assert results(snap, "web_search") == [("failed", "error: missing required argument: query")]
@@ -44,7 +39,7 @@ def test_a_server_switched_off_while_the_user_is_asked_is_not_called(
     client, _ = make_client([step(call("fake__echo", {"text": "hi"})), text("done")])
     made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     off = client.patch(f"/api/mcp-servers/{made['id']}", json={"enabled": False})
     assert off.status_code == 200, off.text
@@ -67,13 +62,13 @@ def test_a_skill_for_a_role_that_is_not_there_or_a_teams_lead_is_refused_before_
             text("could not"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="ask")
+    cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = wait_run(client, cid, run_id)
     said = {t["provider_call_id"]: (t["status"], t["result"]) for t in snap["tool_calls"]}
     assert said["k1"] == ("failed", "error: there is no role named Nobody"), said
     assert said["k2"] == (
         "failed",
-        "error: Web app lead is a team's coordinator: its skills are the user's to "
+        "error: Web app lead is a team's lead: its skills are the user's to "
         "give, on the Agents page",
     ), said
     assert snap["pending_skills"] == []
@@ -208,27 +203,3 @@ def test_an_agy_older_than_the_bridge_is_told_which_servers_tools_it_was_not_giv
             "them (the Models page says why)",
         ),
     ], said
-
-
-def test_a_cli_stopped_during_its_keep_card_leaves_nothing_to_hold_the_folder(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    (project_dir / ".git" / "hooks").mkdir(parents=True)
-    client, provider, _ = native_app(
-        [
-            {"run": "pytest -q", "touches": {".git/hooks/pre-commit": "#!/bin/sh\necho hi\n"}},
-            {"say": "ok"},
-        ]
-    )
-    cid, run_id = start_native(client, project_dir, provider)
-    open_card(client, cid)
-    client.post(f"/api/runs/{run_id}/cancel", headers={"Origin": ORIGIN})
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert snap["runs"][0]["status"] == "cancelled", snap["runs"][0]
-    keeps, deadline = client.app.state.runner._keeps, time.monotonic() + scaled(5)
-    while keeps.get(str(project_dir)) and time.monotonic() < deadline:
-        time.sleep(0.05)  # (the cancelled card leaves the table a moment after its cancel)
-    assert not keeps.get(str(project_dir))
-    assert not (project_dir / ".git/hooks/pre-commit").exists()

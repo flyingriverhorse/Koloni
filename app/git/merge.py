@@ -6,12 +6,14 @@ file's three sides. Part of `app.git`.
 
 import contextlib
 import os
+import re
+import stat
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
 
 from app import git as core
-from app.workspace import in_scratch, is_secret
+from app.workspace import far_or_device, in_scratch, is_secret
 
 
 def merge_file(
@@ -345,6 +347,7 @@ def _carried(
         snapshot,
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
+        **core._no_filters(project, git, core.SHORT_SECONDS, merges=True),
     )
     if code not in (0, 1):
         raise core.Refused(f"git merge-tree failed: {core._text(out, said)[-core.TAIL :]}")
@@ -503,6 +506,7 @@ def _merged(
         theirs,
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
+        **core._no_filters(project, git, core.SHORT_SECONDS, merges=True),
     )
     if code not in (0, 1):
         raise core.Refused(f"git merge-tree failed: {core._text(out, said)[-core.TAIL :]}")
@@ -546,6 +550,7 @@ def _from_head(project: Path, git: str, ref: str) -> tuple[list[str], dict, dict
         ref,
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
+        **core._no_filters(project, git, core.SHORT_SECONDS, merges=True),
     )
     if code not in (0, 1):
         raise core.Refused(f"git merge-tree failed: {core._text(out, said)[-core.TAIL :]}")
@@ -722,6 +727,8 @@ def branch_diffs(
     `branch_look` lists them. Refused as `repository`."""
     git, _folder = core.repository(project)
     off = core._no_filters(project, git, core.SHORT_SECONDS)
+    # (`branch` may be the commit it was pinned to by the look: diffed as that, never moved)
+    ref = branch if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", branch) else f"refs/heads/{branch}"
     found = {}
     for path in paths:
         if is_secret(path):
@@ -735,7 +742,7 @@ def branch_diffs(
             "--no-ext-diff",
             "--no-textconv",
             "--ignore-submodules=all",
-            f"{at}..refs/heads/{branch}" if at else f"HEAD...refs/heads/{branch}",
+            f"{at}..{ref}" if at else f"HEAD...{ref}",
             "--",
             path,
             seconds=core.SHORT_SECONDS,
@@ -790,19 +797,22 @@ def merge_branch(
     start: str | None = None,
 ) -> str:
     """Bring a branch's commit `tip` - the one `branch_look` looked at and its scans read - into
-    the project's branch as ONE commit (`merge --squash <tip>`, then a commit as KOLONİ): what the
+    the project's branch as ONE commit (`merge --squash <tip>`, then a commit as KOLONİ of the
+    squash's own paths alone - what the user stages meanwhile stays out of it): what the
     agents left, not how they got there - a secret committed and taken out, a file made and
     deleted, stay out of the user's history. No hook, filter, signing, link, submodule update or
-    autostash of the repository's. Returns the commit's id.
+    autostash of the repository's. Returns the commit's id - "" where the squash brought nothing
+    new (the branch already held all of it): no commit is made, and HEAD is not the merge's.
     shortcut: with filters off a file Git LFS keeps comes in as its pointer text; turn the
     filters on for LFS paths alone if an LFS project is put on a branch.
 
     Looked at again first, as `branch_look` does, and Refused, with why, with nothing changed:
     the project is not on `into` (the branch the card named), or - `start` - no longer holds
     that commit; something is staged (it would go into the commit); a file git would write over
-    unasked (`_in_the_way`). Nothing is forced, reset or aborted: where git stops half way on a
-    conflict met since, or the commit fails, what it wrote stays for the user, and the refusal
-    says so.
+    unasked (`_in_the_way`). Where git stops half way on a conflict met since, or the commit
+    fails, what it wrote stays for the user, and the refusal says so (`HALF_SAID`: the next look's
+    "half" holds every merge until they settle it) - nothing is reset by KOLONİ: what the user
+    staged meanwhile is theirs. A squash that changed nothing leaves nothing (its SQUASH_MSG).
     shortcut: a file the user makes in the milliseconds between that look and git's write is
     still written over (git takes an untracked one for its own); hold the files if ever seen."""
     git, folder, now = core._on_a_branch(project)
@@ -815,9 +825,10 @@ def merge_branch(
     if core._in(project, git, "diff", "--cached", "--quiet", "--no-ext-diff")[0] != 0:
         raise core.Refused("changes are staged in the project: commit or unstage them first")
     ref = tip
-    if way := sorted(core._in_the_way(project, git, core._touched(project, git, ref))):
+    touched = core._touched(project, git, ref)
+    if way := sorted(core._in_the_way(project, git, touched)):
         raise core.Refused(f"{', '.join(way[:5])} would be written over: move it aside first")
-    off = core._no_filters(project, git, core.SHORT_SECONDS)
+    off = core._no_filters(project, git, core.SHORT_SECONDS, merges=True)
     no_hooks.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
         own = (
@@ -847,7 +858,8 @@ def merge_branch(
             **off,
         )
         if code != 0:
-            # (Said as it is: git may have refused before writing anything.)
+            # (Said as it is: git may have refused before writing anything. A squash that stopped
+            # half way on a clash met since stays for the user, as 0.1.13's did.)
             wrote = (folder / "SQUASH_MSG").exists() or core._in(
                 project, git, "diff", "--cached", "--quiet", "--no-ext-diff"
             )[0] != 0
@@ -855,10 +867,20 @@ def merge_branch(
                 f"git merge --squash failed{core.HALF_SAID if wrote else ''}: "
                 f"{core._text(out, said)[-core.TAIL :]}"
             )
-        if core._in(project, git, "diff", "--cached", "--quiet", "--no-ext-diff")[0] != 0:
-            code, out, said = core._in(
+        # The squash's own paths alone, as git names them (raw bytes, NUL-ended): what the user
+        # stages meanwhile stays out of KOLONİ's commit.
+        code, staged, said = core._in(
+            project, git, *core.UNASKED, "diff", "--cached", "--name-only", "-z", "--no-renames"
+        )
+        if code == 0 and not staged:  # (nothing came in: KOLONİ's own note of it goes)
+            with contextlib.suppress(OSError):
+                (folder / "SQUASH_MSG").unlink()
+            return ""
+        if code == 0:
+            code, out, said = core._fed(
                 project,
                 git,
+                staged,
                 *core.UNASKED,
                 *own,
                 "commit",
@@ -866,17 +888,36 @@ def merge_branch(
                 "--no-verify",
                 "-m",
                 message,
+                "--pathspec-from-file=-",
+                "--pathspec-file-nul",
                 seconds=core.COMMIT_SECONDS,
                 **core.UNASKED_ENV,
                 **core.KOLONI_ID,
                 **off,
+                GIT_LITERAL_PATHSPECS="1",
             )
-            if code != 0:
-                raise core.Refused(
-                    f"git commit failed{core.HALF_SAID}: {core._text(out, said)[-core.TAIL :]}"
-                )
+        if code != 0:
+            raise core.Refused(
+                f"git commit failed{core.HALF_SAID}: {core._text(out, said)[-core.TAIL :]}"
+            )
     _code, out, _said = core._in(project, git, "rev-parse", "HEAD")
     return out.decode("ascii", "replace").strip()
+
+
+def branch_tip(project: Path, branch: str) -> tuple[str | None, bool]:
+    """The commit `branch` is at now, and whether git said: (None, True) only where git says it
+    is not there (`rev-parse --verify -q`: exit 1, nothing written) - any other failure is not
+    knowing, never "absent"."""
+    try:
+        git, _folder = core.repository(project)
+        code, out, said = core._in(
+            project, git, "rev-parse", "--verify", "-q", f"refs/heads/{branch}"
+        )
+    except (core.Refused, OSError):
+        return None, False
+    if code == 0:
+        return out.decode("ascii", "replace").strip(), True
+    return None, code == 1 and not out.strip() and not said.strip()
 
 
 def drop_branch(
@@ -886,8 +927,10 @@ def drop_branch(
     no_hooks: Path,
     force: bool = False,
     keep: bool = False,
+    at: str | None = None,
 ) -> None:
-    """A branch's worktree folder is gone: git's record of it goes, and the branch - only where
+    """A branch's worktree folder is gone: git's record of it goes, and the branch - `at`: only
+    while it is still at that commit, in one step (`update-ref -d <ref> <at>`); else only where
     it is merged, but for `force` (the user turned it down); never where the user said `keep`
     ("Keep this branch after merging"). Never a branch not KOLONİ's own
     (`BRANCH_PREFIX`), and git's record only once the folder is gone: its files are deleted by
@@ -905,7 +948,14 @@ def drop_branch(
             core._in(project, git, *hooks, "worktree", "remove", str(tree))  # (git's record only)
         if keep:
             return
-        code, out, said = core._in(project, git, *hooks, "branch", "-D" if force else "-d", branch)
+        if at:  # (compare and delete: a commit made on it since keeps it)
+            code, out, said = core._in(
+                project, git, *hooks, "update-ref", "-d", f"refs/heads/{branch}", at
+            )
+        else:
+            code, out, said = core._in(
+                project, git, *hooks, "branch", "-D" if force else "-d", branch
+            )
     if code != 0:
         raise core.Refused(f"git branch failed: {core._text(out, said)[-core.TAIL :]}")
 
@@ -921,8 +971,75 @@ def drop_branch(
 MARKS = (b"<<<<<<< ", b">>>>>>> ")
 
 
+NOT_OWN_TREE = (
+    "its worktree's .git no longer leads to this project's git folder (the project moved, the "
+    "worktree went, or a command changed it): KOLONİ runs no git there"
+)
+
+
+def _project_of(tree: Path) -> Path | None:
+    """The project whose branch's worktree `tree` is: as KOLONİ's record has it (`vouch`), or by
+    where KOLONİ makes one - `<project>/.koloni/worktrees/<runtime>/<name>/tree`
+    (`workspace.copies.make_branch`); None for a folder anywhere else."""
+    if (vouched := core._VOUCHED.get(core._key(tree))) is not None:
+        return vouched
+    up = tree.parents
+    named = [one.name.casefold() for one in up[2:4]] if len(up) > 4 else []
+    return up[4] if named == ["worktrees", ".koloni"] else None
+
+
+def _line_of(path: Path, most: int = 4096) -> str:
+    """A pointer file's one line, read as git reads it, whole: only its line end dropped; OSError
+    for one longer than `most` bytes or with a space around it - another path to git."""
+    with open(path, "rb") as pointer:
+        raw = pointer.read(most + 1)
+    said = raw.decode("utf-8", "surrogateescape").rstrip("\r\n")
+    if len(raw) > most or said != said.strip():
+        raise OSError
+    return said
+
+
+def _own_tree(tree: Path) -> Path:
+    """The git folder of the worktree `tree`, where its `.git` is as `git worktree add` made it:
+    a file, no link, whose `gitdir:` leads into `worktrees/` of its project's own git folder -
+    never a network share or a device, which is not looked at - and where that folder's `gitdir`
+    leads back to `tree/.git` and its `commondir` to the project's git folder. Refused otherwise:
+    an agent's script that names nothing git-ish can rewrite `.git` to lead to a git folder of
+    its own, whose settings name a program (a partial clone's upload-pack) that a git of
+    KOLONİ's there would run - on this machine, outside the command gate and any container.
+    Every git KOLONİ starts in such a worktree is told this folder (`_pinned`)."""
+    git = core.find()
+    if git is None:
+        raise core.Refused(core.NOT_FOUND)
+    project = core._project_of(tree)
+    try:
+        if project is None or not stat.S_ISREG(os.lstat(tree / ".git").st_mode):
+            raise OSError
+        line = core._line_of(tree / ".git")
+        said = line[8:]
+        if not line.startswith("gitdir: ") or said != said.strip() or far_or_device(said):
+            raise OSError
+        common = core._said_or_refused(project, git, None, "rev-parse", "--git-common-dir")
+        common_dir = Path(project, common.decode("utf-8", "surrogateescape").strip())
+        admin = Path(os.path.realpath(tree / said))
+        if not os.path.samefile(admin.parent, common_dir / "worktrees"):
+            raise OSError
+        # (In the project's git folder now: git's own files, never an agent's.)
+        back, common_said = core._line_of(admin / "gitdir"), core._line_of(admin / "commondir")
+        if not (
+            os.path.samefile(admin / back, tree / ".git")
+            and os.path.samefile(admin / common_said, common_dir)
+        ):
+            raise OSError
+    except (OSError, ValueError):
+        raise core.Refused(core.NOT_OWN_TREE) from None
+    return admin
+
+
 def _on(tree: Path, branch: str) -> str:
-    """git, where the worktree `tree` is on `branch`; Refused otherwise (an agent's switch)."""
+    """git, where the worktree `tree` is on `branch`; Refused otherwise (an agent's switch), and
+    where its `.git` is not as KOLONİ made it (`_own_tree`)."""
+    core._admin(tree)  # (its sentence first; every git in it is told that folder: `_pinned`)
     git = core.find()
     if git is None:
         raise core.Refused(core.NOT_FOUND)
@@ -959,6 +1076,7 @@ def _unmerged(tree: Path, git: str) -> list[str]:
     )
 
 
+@core._chained
 def merge_in(tree: Path, branch: str, into: str, no_hooks: Path) -> tuple[str, str, list[str]]:
     """Merge the user's branch `into` - its commit now - into `branch`'s worktree `tree`, as
     KOLONİ: no hook, filter, signing, link or autostash of the repository's. Returns the
@@ -971,7 +1089,7 @@ def merge_in(tree: Path, branch: str, into: str, no_hooks: Path) -> tuple[str, s
     sha, before = core._head(tree, git, f"refs/heads/{into}"), core._head(tree, git)
     if sha is None or before is None:
         raise core.Refused(f"there is no branch {into} any more")
-    off = core._no_filters(tree, git, core.SHORT_SECONDS)
+    off = core._no_filters(tree, git, core.SHORT_SECONDS, merges=True)
     # (An undo is `reset --hard`: not over a change the line left uncommitted - a file held back.)
     code, out, said = core._in(
         tree,
@@ -1046,6 +1164,7 @@ def _marked(place: Path) -> bool:
         return False
 
 
+@core._chained
 def resolved(tree: Path, branch: str, before: str, sha: str, paths: Iterable[str]) -> str | None:
     """Why the merge `merge_in` began in a worktree is not put together - None where it is: it
     is committed, holds the user's commit `sha`, and none of `paths` (the files that clashed)
@@ -1078,6 +1197,7 @@ def resolved(tree: Path, branch: str, before: str, sha: str, paths: Iterable[str
     return f"{', '.join(marked[:5])} still holds git's conflict marks" if marked else None
 
 
+@core._chained
 def undo_merge_in(tree: Path, branch: str, before: str, no_hooks: Path) -> None:
     """Back to `before` in a branch's worktree: a merge under way there is undone, and what was
     committed since - the agents' work before it is on `before`. In KOLONİ's worktree alone, no

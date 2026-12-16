@@ -14,9 +14,11 @@ from tests.keyed import NO_ORIGIN
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outside_folders_scenarios import conversation, converse, project, read
 from tests.test_spawn import spawn
+from tests.test_take_in_scenarios import needs_git
 
 ORIGIN = "http://127.0.0.1:8790"
 
@@ -93,9 +95,11 @@ def test_the_outside_card_is_decided_only_from_the_apps_own_page(make_client, pr
 # --- I3: a project file named from a copy by its full path ---------------------------------
 
 
+@needs_git
 def test_a_sub_agent_in_a_copy_naming_a_project_file_in_full_is_told_to_use_its_copy(
-    make_client, wait_run, project_dir
+    make_client, wait_run, repo
 ):
+    project_dir = repo  # (a git project: its copy is its branch's worktree, 0.2.0)
     client, _model = make_client(
         {
             "Lead": [spawn("Coder", "change two files"), text("done")],
@@ -111,6 +115,9 @@ def test_a_sub_agent_in_a_copy_naming_a_project_file_in_full_is_told_to_use_its_
     (named,) = [t for t in snap["tool_calls"] if "hello.py" in t["arguments"]]
     assert named["status"] == "failed" and "relative to your working copy" in named["result"]
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
+    assert (
+        next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    )  # (on its branch)
 
 
 # --- I4 and M7: what "Allow this folder" opens is on the card -------------------------------
@@ -224,7 +231,7 @@ def test_claude_codes_own_read_of_a_secret_is_refused_and_elsewhere_asked(
     assert "never opened" in claude_app.record()["asked"][0]["message"]
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
+@pytest.mark.parametrize("mode", ["auto_edit"])
 def test_claude_codes_write_in_a_listed_folder_is_on_record_and_asked_as_the_level_says(
     claude_app,
     wait_run,
@@ -245,10 +252,6 @@ def test_claude_codes_write_in_a_listed_folder_is_on_record_and_asked_as_the_lev
         model="claude-sonnet-5-5",
     )
     cid, run_id = native(client, provider, project_dir, mode, also_in=[str(other)])
-    if mode == "ask":
-        change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-        assert change["status"] == "proposed"
-        assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
     (change,) = snap["file_changes"]
     assert (Path(change["path"]), change["status"]) == (other / "notes.md", "applied")
@@ -342,7 +345,7 @@ def test_a_path_with_a_root_and_no_drive_is_never_opened(home):
         opened(f"\\?\\{drive}\\x")
 
 
-@pytest.mark.parametrize("mode", ["ask", "full_auto"])
+@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
 def test_codex_is_given_the_listed_folders_at_every_level_now_that_it_asks(
     native_app,
     wait_run,

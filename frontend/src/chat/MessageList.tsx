@@ -1,15 +1,6 @@
-import {
-  ArrowCounterClockwise,
-  ArrowDown,
-  CaretRight,
-  ChatsCircle,
-  Clock,
-  Copy,
-  DotsThree,
-  Graph,
-  Moon,
-} from '@phosphor-icons/react'
+import { ArrowDown, CaretRight, ChatsCircle, Clock, Copy, DotsThree, Graph, Moon } from '@phosphor-icons/react'
 import { SUMMARISING, titleOf as agentTitle } from '../agents/agentStatus'
+import { wokeBy } from './woken'
 import { Fragment, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Markdown, UserText } from './Markdown'
 import { KoloniLine } from './KoloniLine'
@@ -33,7 +24,6 @@ import type {
   Message,
   Price,
   Provider,
-  NotesOffer,
   Question,
   Role,
   Run,
@@ -49,10 +39,9 @@ import { Minis } from './Attach'
 import { linksIn } from './attachments'
 import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
 import { WAITS_FOR_A_PLACE } from '../changes/changeLabel'
-import { canContinue, hasCard, pendingMerge } from '../changes/copies'
-import { type Choices, MergeCard, type Shown } from '../changes/MergeCard'
+import { hasCard, pendingMerge } from '../changes/copies'
+import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied } from '../changes/NotApplied'
-import { UndoCard } from '../changes/UndoCard'
 import { callWaits } from '../claims/claims'
 import { CommandApproval, type CommandDecision } from '../commands/CommandApproval'
 import { OutsideApproval, type OutsideDecision } from '../commands/OutsideApproval'
@@ -61,11 +50,8 @@ import { CommandRow } from '../commands/CommandRow'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
 import { MemoryTold } from '../memory/MemoryTold'
-import { NotesOfferCard } from '../knowledge/NotesOfferCard'
 import { continuesFrom } from '../topics/topics'
 import { SaidAloud } from '../voice/VoiceControls'
-import { AwayFrom, AwayOffer, AwaySummary } from '../backlog/Away'
-import { NightRow } from '../ready/NightRow'
 import { type BranchSaid, useApp } from '../state/store'
 import { InjectionWarning } from './InjectionWarning'
 import { NotSent } from './NotSent'
@@ -91,7 +77,7 @@ import { CompareView } from './CompareView'
 import { modelName } from '../shell/modelName'
 import { foldRepeats } from '../shell/repeats'
 import { usePanel } from '../shell/usePanel'
-import { when, workOf } from '../canvas/turns'
+import { when } from '../canvas/turns'
 
 interface Props {
   state: ConvState
@@ -111,16 +97,8 @@ interface Props {
   ) => Promise<void>
   /** Approve a plan turn's plan (as edited) or turn it down (with why). */
   onDecidePlan?: (runId: string, decision: SpawnDecision, text?: string, overBudget?: boolean) => Promise<void>
-  /** Take an agent's changes into the project - with whose side is taken of each file that clashes - or discard them. */
-  onDecideMerge?: (
-    mergeId: string,
-    decision: SpawnDecision,
-    choices?: Choices,
-    shown?: Shown,
-    said?: BranchSaid,
-  ) => Promise<void>
-  /** Commit the files that were taken from an agent, with this message. */
-  onCommitMerge?: (mergeId: string, message: string, hooks?: 'with' | 'without') => Promise<void>
+  /** Take an agent's changes into the project (a branch's Merge, a kept copy's Take in) or discard them. */
+  onDecideMerge?: (mergeId: string, decision: SpawnDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
   onAnswer?: (questionId: string, answer: string) => Promise<void>
   onOpenDiscussion?: (discussionId: string) => void
   /**
@@ -176,16 +154,14 @@ function runNotice(run: Run, lead?: Agent, providers: Provider[] = []): Notice |
       const failed = { failure: null, failure_resets_at: null, ...lead, error: run.error }
       // shortcut: matched by the provider's name, as a card's spend is; a renamed provider's agents are not found.
       const provider = providers.find(p => p.name === lead?.provider_name)
-      return run.error === 'step_limit'
-        ? { title: 'Stopped at its step limit', alert: true }
-        : {
-            title: 'Run failed',
-            text: `${why ? `${why}. ` : ''}${run.error}`,
-            alert: true,
-            // The one thing to do about it, as the inspector says it (slice 38f).
-            step: nextStep(failed, provider),
-            console: planConsole(failed, provider),
-          }
+      return {
+        title: 'Run failed',
+        text: `${why ? `${why}. ` : ''}${run.error}`,
+        alert: true,
+        // The one thing to do about it, as the inspector says it (slice 38f).
+        step: nextStep(failed, provider),
+        console: planConsole(failed, provider),
+      }
     }
     case 'cancelled':
       return run.started_at ? { title: 'Stopped', alert: false } : null
@@ -301,7 +277,6 @@ export function SubtreeRequests({
   on: Handlers
   known: Known
 }) {
-  const continueSteps = useApp(s => s.projects.find(p => p.id === state.conversation.project_id)?.continue_steps)
   const teams = useApp(s => s.teams)
   const inside = new Map<string, Agent>([[root.id, root]])
   // Agents are stored parents first, so one pass collects the whole sub-tree.
@@ -435,12 +410,6 @@ export function SubtreeRequests({
             name={inside.get(m.agent_id)?.name || 'Agent'}
             unfinished={inside.get(m.agent_id)?.status === 'failed'}
             onDecide={(...said) => on.onDecideMerge(m.id, ...said)}
-            onCommit={(message, hooks) => on.onCommitMerge(m.id, message, hooks)}
-            onContinue={
-              continueSteps != null && canContinue(state, m)
-                ? { steps: continueSteps, run: () => useApp.getState().continueMerge(m.id) }
-                : undefined
-            }
           />
         ))}
       {/* Settled, and not all of it reached the project: said here, in a turn nobody watched too. */}
@@ -502,13 +471,6 @@ function mergeSaid(state: ConvState, merge: Merge): { name: string; unfinished: 
     unfinished: agent?.status === 'failed',
     also: agent?.depth === 0 ? keptNote(turnTeams(state, merge.run_id), state.fileChanges, merge.run_id) : '',
   }
-}
-
-/** K-bilgi 6: a Project notes offer's card, answered through the store - whenever you like. */
-function NotesCard({ offer }: { offer: NotesOffer }) {
-  return (
-    <NotesOfferCard offer={offer} onAnswer={(lines, add) => useApp.getState().answerNotesOffer(offer.id, lines, add)} />
-  )
 }
 
 /**
@@ -576,7 +538,6 @@ type WaitingProps = { state: ConvState; on: Handlers; onDecidePlan: Required<Pro
 
 /** One thing that waits for you, as its own card: on the chat's Ready for you list and on Ready for you's rows (tek-ev §1). */
 export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProps & { row: Waiting }): ReactNode {
-  const continueSteps = useApp(s => s.projects.find(p => p.id === state.conversation.project_id)?.continue_steps)
   const teams = useApp(s => s.teams)
   const nameOf = (agentId: string | null) =>
     agentTitle(state.agents.find(a => a.id === agentId)?.name || 'Agent', teams)
@@ -636,19 +597,18 @@ export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProp
         />
       )
     default:
-      return turnCard(state, row, on, onDecidePlan, continueSteps)
+      return turnCard(state, row, on, onDecidePlan)
   }
 }
 
-type TurnWaiting = Extract<Waiting, { what: 'plan' | 'merge' | 'notes' | 'night' }>
+type TurnWaiting = Extract<Waiting, { what: 'plan' | 'merge' }>
 
-/** What waits for you that no agent asked leave for: the turn's plan and its work to take in, a night's card and jobs, what was proposed. */
+/** What waits for you that no agent asked leave for: the turn's plan and its work to take in. */
 function turnCard(
   state: ConvState,
   row: TurnWaiting,
   on: Handlers,
   onDecidePlan: WaitingProps['onDecidePlan'],
-  continueSteps: number | null | undefined,
 ): ReactNode {
   switch (row.what) {
     case 'plan':
@@ -659,36 +619,16 @@ function turnCard(
           merge={row.item}
           {...mergeSaid(state, row.item)}
           onDecide={(...said) => on.onDecideMerge(row.item.id, ...said)}
-          onCommit={(message, hooks) => on.onCommitMerge(row.item.id, message, hooks)}
-          onContinue={
-            continueSteps != null && canContinue(state, row.item)
-              ? { steps: continueSteps, run: () => useApp.getState().continueMerge(row.item.id) }
-              : undefined
-          }
         />
       )
-    case 'notes':
-      return <NotesCard offer={row.item} />
-    case 'night':
-      return <NightRow job={row.item.job} onOpen={cid => void useApp.getState().openConversation(cid)} />
   }
 }
 
 /**
- * A message's ⋯ (slice 107): Copy, Restore to before it, Show its work on the canvas. `at` - its
- * time - tells one message's buttons from another's to a screen reader.
+ * A message's ⋯ (slice 107): Copy, Show its work on the canvas. `at` - its time - tells one message's buttons from
+ * another's to a screen reader. (Restore to before it went in 0.2.0: taking work back is git's revert.)
  */
-function MessageMenu({
-  at,
-  copy,
-  onRestore,
-  onShow,
-}: {
-  at: string
-  copy: string
-  onRestore?: () => void
-  onShow?: () => void
-}) {
+function MessageMenu({ at, copy, onShow }: { at: string; copy: string; onShow?: () => void }) {
   const { open, setOpen, close, button, panel } = usePanel()
   const [copied, setCopied] = useState(false)
   if (!open && copied) setCopied(false)
@@ -702,8 +642,8 @@ function MessageMenu({
         ref={button}
         type="button"
         className="icon-btn msg-tool"
-        aria-label={`Copy, restore, show its work · ${at}`}
-        title="Copy, restore, show its work"
+        aria-label={`Copy, show its work · ${at}`}
+        title="Copy, show its work"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
@@ -716,7 +656,7 @@ function MessageMenu({
           tabIndex={-1}
           className="allow-list-panel msg-menu"
           role="menu"
-          aria-label="Copy, restore, show its work"
+          aria-label="Copy, show its work"
         >
           {/* (It stays open to say so; no clipboard here, or the browser refused: it stays "Copy".) */}
           <button
@@ -732,11 +672,6 @@ function MessageMenu({
           >
             <Copy size={13} /> {copied ? 'Copied' : 'Copy'}
           </button>
-          {onRestore && (
-            <button type="button" role="menuitem" onClick={pick(onRestore)}>
-              <ArrowCounterClockwise size={13} /> Restore to before this message
-            </button>
-          )}
           {onShow && (
             <button type="button" role="menuitem" onClick={pick(onShow)}>
               <Graph size={13} /> Show its work on the canvas
@@ -748,16 +683,6 @@ function MessageMenu({
   )
 }
 
-/** The card that puts the conversation back to before a message: what it would take back first. */
-const restoreCard = (run: Run, title: string, onClose: () => void) => (
-  <UndoCard
-    path={`/conversations/${run.conversation_id}/restore?before=${run.id}`}
-    title={title}
-    confirm="Restore"
-    onClose={onClose}
-  />
-)
-
 /** What is drawn of it by a click: not a click that selected its words, nor one on a link or a button in it. */
 const picked = (event: MouseEvent) =>
   window.getSelection()?.isCollapsed !== false && !(event.target as Element).closest('a, button')
@@ -768,26 +693,13 @@ interface UserMessageProps {
   files?: Attachment[]
   /** Where "Save these to the project too" put its files (slice 23): the changes in the project. */
   saved?: FileChange[]
-  /** Its work changed files in the project. */
-  changed: boolean
   onRemove: () => void
   onShow?: (runId: string) => void
 }
 
-/** How a message's turn stands: taken off the queue before it began; over (it ran and ended); its work undoable. */
-function turnOf(run: Run | undefined, changed: boolean) {
+/** The user's message, with ⋯ - Copy, Show its work (slice 107). (Its ↺ Undo went in 0.2.0.) */
+function UserMessage({ message, run, files = [], saved = [], onRemove, onShow }: UserMessageProps) {
   const removed = run?.status === 'cancelled' && !run.started_at
-  // (A turn that runs is stopped first: undoing it would race what it writes.)
-  // (Not a comparison's, which would undo one side: its pick is undone under the two, `CompareView`.)
-  // Only a message whose work changed files has it (slice 107 §3); a kept copy is decided on its card, or by Restore.
-  const over = run && run.started_at && TERMINAL.has(run.status)
-  return { removed, over, undoable: over && !run.compare_id && changed }
-}
-
-/** The user's message: with ↺ when its work changed files, and ⋯ - Copy, Restore to before it, Show its work (slice 107). */
-function UserMessage({ message, run, files = [], saved = [], changed, onRemove, onShow }: UserMessageProps) {
-  const [undoing, setUndoing] = useState<'undo' | 'restore' | null>(null)
-  const { removed, over, undoable } = turnOf(run, changed)
   const at = when(message.created_at)
   const menu = () =>
     run &&
@@ -795,25 +707,12 @@ function UserMessage({ message, run, files = [], saved = [], changed, onRemove, 
       <MessageMenu
         at={at}
         copy={message.content || files.map(file => file.name).join('\n')}
-        // (Not while it is queued or at work: it would race what it writes.)
-        onRestore={over ? () => setUndoing('restore') : undefined}
         onShow={onShow && (() => onShow(run.id))}
       />
     )
   return (
     <div className={`msg msg-user${removed ? ' msg-removed' : ''}`}>
       <div className="msg-user-row">
-        {undoable && !undoing && (
-          <button
-            type="button"
-            className="icon-btn msg-tool"
-            aria-label={`Undo these changes · ${at}`}
-            title="Undo these changes"
-            onClick={() => setUndoing('undo')}
-          >
-            <ArrowCounterClockwise size={13} />
-          </button>
-        )}
         {menu()}
         <div
           className="msg-bubble"
@@ -829,16 +728,6 @@ function UserMessage({ message, run, files = [], saved = [], changed, onRemove, 
           saved to <span className="mono">{change.path}</span>
         </div>
       ))}
-      {/* (Not by `undoable`: once undone nothing it changed stands, and the card still says what was done.) */}
-      {run && undoing === 'undo' && (
-        <UndoCard
-          path={`/runs/${run.id}/undo`}
-          title="Undo these changes"
-          confirm="Undo"
-          onClose={() => setUndoing(null)}
-        />
-      )}
-      {run && undoing === 'restore' && restoreCard(run, `Restore to before your ${at} message`, () => setUndoing(null))}
       {run?.status === 'queued' && (
         <div className="msg-meta">
           <span className="tag tag-accent">Queued</span>
@@ -859,7 +748,6 @@ function UserMessage({ message, run, files = [], saved = [], changed, onRemove, 
 
 /** What started a turn nobody was watching: the trigger's message, not the user's - with the same ⋯ (slice 107). */
 function TriggerMessage({ message, run, onShow }: { message: Message; run?: Run; onShow?: (runId: string) => void }) {
-  const [restoring, setRestoring] = useState(false)
   const at = when(message.created_at)
   return (
     <div className="msg msg-from">
@@ -873,19 +761,11 @@ function TriggerMessage({ message, run, onShow }: { message: Message; run?: Run;
           <span>started by the trigger {run?.trigger_name ?? ''}</span>
           <span className="tag tag-warn">nobody watching</span>
         </div>
-        {run && (
-          <MessageMenu
-            at={at}
-            copy={message.content}
-            onRestore={run.started_at && TERMINAL.has(run.status) ? () => setRestoring(true) : undefined}
-            onShow={onShow && (() => onShow(run.id))}
-          />
-        )}
+        {run && <MessageMenu at={at} copy={message.content} onShow={onShow && (() => onShow(run.id))} />}
       </div>
       <div className="msg-quote" onClick={event => run && onShow && picked(event.nativeEvent) && onShow(run.id)}>
         {message.content}
       </div>
-      {run && restoring && restoreCard(run, `Restore to before the ${at} message`, () => setRestoring(false))}
     </div>
   )
 }
@@ -923,12 +803,15 @@ function turnsOf(
   ordered: Message[],
   card: (runId: string, inside: Group[]) => ReactNode[],
   groups: (Group | null)[],
+  woke: (runId: string) => ReactNode = () => null,
 ): ReactNode[] {
   const out: ReactNode[] = []
   let inside: Group[] = []
   // (A turn's messages are next to one another: `ordered` is sorted by turn.)
   ordered.forEach((message, i) => {
     const group = groups[i]
+    // (an answer no message opened - its agents' reports woke it: said where the message would stand)
+    if (ordered[i - 1]?.run_id !== message.run_id && !OPENERS.has(message.role)) out.push(woke(message.run_id))
     if (OPENERS.has(message.role)) out.push(group && drawGroup(group))
     else if (group) inside.push(group)
     if (ordered[i + 1]?.run_id === message.run_id) return
@@ -950,7 +833,6 @@ export function MessageList({
   onDecideRole = async () => {},
   onDecidePlan = async () => {},
   onDecideMerge = async () => {},
-  onCommitMerge = async () => {},
   onAnswer = async () => {},
   onOpenDiscussion = () => {},
   roles = NONE,
@@ -972,7 +854,6 @@ export function MessageList({
     onDecideSpawn,
     onDecideRole,
     onDecideMerge,
-    onCommitMerge,
     onAnswer,
   }
   const scroller = useRef<HTMLDivElement>(null)
@@ -1021,7 +902,6 @@ export function MessageList({
     [...shown].sort((a, b) => (turn.get(a.run_id) ?? Infinity) - (turn.get(b.run_id) ?? Infinity)),
   )
   const lastOfRun = new Map(ordered.map(m => [m.run_id, m.id]))
-  const newestAway = ordered.findLast(m => m.role === 'away')?.id
   // What KOLONİ told the lead the same, several times in a row in one turn, is one line (×N): never the
   // user's or an agent's words, nor a turn's last message (what is said under it goes with it).
   const repeated = new Map(
@@ -1094,7 +974,6 @@ export function MessageList({
             merge={clash}
             {...mergeSaid(state, clash)}
             onDecide={(...said) => onDecideMerge(clash.id, ...said)}
-            onCommit={(message, hooks) => onCommitMerge(clash.id, message, hooks)}
           />
         )}
       </Fragment>
@@ -1371,7 +1250,6 @@ export function MessageList({
           saved={state.fileChanges.filter(
             change => change.run_id === message.run_id && change.attachment_id && change.status === 'applied',
           )}
-          changed={workOf(state, [message.run_id]).files > 0}
           onRemove={() => onRemoveQueued(message.run_id)}
           onShow={onShowTurn}
         />
@@ -1384,7 +1262,6 @@ export function MessageList({
           onLoad={loadCompare}
           onDecide={decideCompare}
           onDecideMerge={onDecideMerge}
-          onCommitMerge={onCommitMerge}
         />
       )}
     </>
@@ -1403,19 +1280,15 @@ export function MessageList({
       case 'memory':
         return { folds: true, node: <MemoryTold content={message.content} className="msg msg-from" count={count} /> }
       case 'away':
-        // ☾ Away's one summary: the newest in full (its Away's report), an older one as its line.
-        // shortcut: only the newest is rich - the project's last Away is the one the store reads; read each one's if missed.
+        // An old ☾ Away's one summary (no night starts since 0.2.0, and its report is gone): its line, as it was written.
         return {
           folds: false,
-          node:
-            message.id === newestAway ? (
-              <AwaySummary line={message.content} conv={state} />
-            ) : (
-              <p className="msg msg-from away-said" role="note">
-                <Moon size={13} />
-                {message.content}
-              </p>
-            ),
+          node: (
+            <p className="msg msg-from away-said" role="note">
+              <Moon size={13} />
+              {message.content}
+            </p>
+          ),
         }
       case 'trigger':
         return { folds: false, node: <TriggerMessage message={message} run={run} onShow={onShowTurn} /> }
@@ -1538,19 +1411,12 @@ export function MessageList({
         state.questions.filter(q => q.tool_call_id === null && q.status === 'pending'),
         q => <ChatQuestion state={state} question={q} onAnswer={answer => onAnswer(q.id, answer)} />,
       ),
-      // ☾ Away: the Orchestrator's one line offering you to go away, under the turn that put it - while it stands.
-      ...of(
-        state.away.filter(card => card.status === 'planned'),
-        card => <AwayOffer conv={state} offer={card} />,
-      ),
-      // K-bilgi 6: what the turn (and turns nobody watched) found for the Project notes, under it.
-      ...of(state.notesOffers, offer => <NotesCard offer={offer} />),
       // Text from outside that read like orders to one of the turn's agents (93-A4): the Lead's is not named.
       ...of(state.warnings, w => (
         <InjectionWarning warning={w} agent={subAgents.has(w.agent_id ?? '') ? nameOf(w.agent_id) : undefined} />
       )),
     ]
-    if (run?.plan_turn || run?.plan?.picked) {
+    if (run?.plan_turn) {
       // (A later turn has started: as the server holds, it can only be turned down.)
       cards.push([
         'plan',
@@ -1564,8 +1430,7 @@ export function MessageList({
     }
     if (notice) cards.push(['notice', <RunNotice key="notice" notice={notice} />])
     // 0.1.8: a To-do task's Done?, Stuck or its story's Story done?, under its turn here.
-    if (run?.task_id)
-      cards.push(['todo', <TodoTurnCards key="todo" cid={state.conversation.id} runs={state.runs} runId={run.id} />])
+    if (run?.task_id) cards.push(['todo', <TodoTurnCards key="todo" runs={state.runs} runId={run.id} />])
     return cards.map(([key, node]) => ({ key, node, folds: false }))
   }
 
@@ -1607,8 +1472,19 @@ export function MessageList({
         setAway(!pinned.current)
       }}
     >
-      <AwayFrom chat={state.conversation.id} />
-      {turnsOf(ordered, card, ordered.map(groupOf))}
+      {turnsOf(ordered, card, ordered.map(groupOf), runId => {
+        const line = wokeBy(
+          state,
+          state.runs.find(run => run.id === runId),
+        )
+        return (
+          line && (
+            <div key={`woke-${runId}`} className="msg-meta woke-by" role="note">
+              {line}
+            </div>
+          )
+        )
+      })}
       {away && (
         <button
           type="button"

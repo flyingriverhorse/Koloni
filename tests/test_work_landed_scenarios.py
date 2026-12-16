@@ -10,23 +10,27 @@ Contract:
   project."), after the Lead's answer. The Lead is told what Take in put in the project.
 """
 
+from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import (
-    READY,
     answer,
     asked,
     by_call,
     made,
     manual,
     one_step,
-    row,
 )
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, spawn, step
+from tests.test_take_in_scenarios import LONG
+from tests.test_take_in_tool import take
+
+LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 
 def landed(snap):
@@ -47,10 +51,18 @@ def build_and_review(client):
     )
 
 
-def test_try_again_goes_on_from_what_the_failed_agent_wrote(make_client, wait_run, project_dir):
+def test_try_again_goes_on_from_what_the_failed_agent_wrote(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (a git project: the recipe's lead works on a branch, its steps' agents in its worktree; the
+    # Orchestrator takes the lead's work in once it reports)
+    project_dir = repo
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": [spawn(LEAD, "the user's message", "l1"), take(LEAD), text("in")],
+            LEAD: [
                 spawn("Coder", "build", "c1"),
                 spawn("Coder", "build again", "c2"),
                 text("done"),
@@ -62,59 +74,37 @@ def test_try_again_goes_on_from_what_the_failed_agent_wrote(make_client, wait_ru
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
     )
-    answer(client, asked(until(client, cid, asked)), "Try again")
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    answer(client, asked(until(client, cid, asked, timeout=LONG)), "Try again")
+    snap = until(client, cid, over, timeout=LONG)
     # The new agent read the failed one's file: the copy is the recipe's, not the agent's.
     read = next(t for t in snap["tool_calls"] if t["name"] == "read_file")
     assert "a = 1" in read["result"]
+    lead = next(a for a in snap["agents"] if a["name"] == LEAD)
+    assert lead["copy"]["state"] == "own"  # (the recipe's copy: its lead's branch's worktree)
     # Its opener is told from the record what the failed one wrote (K-kanit's line).
-    assert 'wrote 1 ("a.py")' in by_call(snap)[0][1]
-    answer(client, asked(snap), "Take in")
-    snap = wait_run(client, cid, run_id)
+    assert 'wrote 1 ("a.py")' in by_call(snap)[1][1]  # (the lead's: the Orchestrator's opened it)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    taken = next(t for t in snap["tool_calls"] if t["name"] == "take_in")
+    assert taken["status"] == "succeeded" and taken["result"].startswith("MERGED"), taken
     assert (project_dir / "a.py").read_bytes() == b"a = 1\n"
     assert landed(snap) == ["In the project: a.py (+1 −0)."]
-    # The Lead is told what Take in put in the project, for its answer.
-    assert "In the project: a.py (+1 −0)." in by_call(snap)[1][1]
 
 
-def test_a_turn_that_ends_before_its_recipes_end_keeps_its_work_for_take_in(
-    make_client, wait_run, project_dir
+def test_a_rejected_card_says_nothing_reached_the_project(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
 ):
-    client, _model = make_client(
-        {
-            # (The Lead answers before it opens the Reviewer: the row is still at work.)
-            "Lead": [spawn("Coder", "build", "c1"), text("Implemented and tested.")],
-            "Coder": [step(write("a.py", "a = 1\n")), text("built")],
-        }
-    )
-    cid, run_id = manual(
-        client, project_dir, (teams_of(client)["Web app"], build_and_review(client))
-    )
-    snap = wait_run(client, cid, run_id)
-    assert not (project_dir / "a.py").exists()
-    assert row(snap)["status"] == "stopped"
-    merge = next(m for m in snap["merges"] if m["run_id"] == run_id)
-    # A kept copy with its file: its Take in card waits on Ready for you (`keptToTake`).
-    assert merge["status"] == "kept" and [f["path"] for f in merge["files"]] == ["a.py"]
-    assert landed(snap) == [
-        "Not in the project yet: a.py waits in Ready for you - Take in to apply it."
-    ]
-    # After the Lead's answer: the turn's last word in the chat is KOLONİ's.
-    # (What KOLONİ checked stands in the turn's foot, not in the chat's line of words.)
-    assert [m["role"] for m in snap["messages"] if m["role"] != "checked"][-2:] == [
-        "assistant",
-        "landed",
-    ]
-
-
-def test_a_rejected_card_says_nothing_reached_the_project(make_client, wait_run, project_dir):
     from tests.test_board_scenarios import ORIGIN
     from tests.test_copy_scenarios import one
 
     client, _model, cid, run_id = one(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
+        make_client,
+        repo,
+        [step(write("notes.txt", "A")), text("A done")],
+        permission_mode="auto_edit",
     )
-    snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
+    snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
     client.headers["Origin"] = ORIGIN
     assert client.post(f"/api/merges/{snap['merges'][0]['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -153,6 +143,43 @@ def test_files_waiting_are_named_up_to_three_and_the_rest_counted():
     assert _named(["a", "b", "c", "d", "e"]) == "a, b, c and 2 more"
 
 
+def test_work_waiting_on_a_branchs_card_is_said_by_its_button_merge():
+    """F636: the line said "Take in to apply them" of a branch's card, whose button is Merge."""
+    from types import SimpleNamespace
+
+    from app.agent.merge import landed
+
+    def card(path, branch=None, status="pending", taken=None):
+        one = {"path": path, "state": "ready", "kind": "modify"}
+        return SimpleNamespace(
+            status=status, branch=branch, taken=taken, files=[one], commit=None, kept_in="x"
+        )
+
+    class Found(list):
+        def all(self):
+            return self
+
+    def said(*merges):
+        answers = iter([Found(), Found(merges)])  # (the turn's file changes: none; its merges)
+        found = SimpleNamespace(scalars=lambda _query: next(answers), get=lambda *_: None)
+        return landed(found, "run")
+
+    branch = {"name": "koloni/coder-3f2a91"}
+    assert said(card("a.py", branch)) == (
+        "Not in the project yet: a.py waits on its card in Ready for you - Merge puts it in."
+    )
+    assert said(card("a.py", branch), card("b.py", branch)) == (
+        "Not in the project yet: a.py and b.py wait on their card in Ready for you - Merge puts "
+        "them in."
+    )
+    assert said(card("a.py")) == (
+        "Not in the project yet: a.py waits in Ready for you - Take in to apply it."
+    )
+    # (a kept branch's card shows Take in, as the page does - unless the Orchestrator's take_in waits)
+    kept = card("a.py", branch, status="interrupted")
+    assert said(kept).endswith("Take in to apply it.")
+
+
 def test_a_file_changed_back_is_not_in_the_project_and_a_command_there_is_said(
     make_client, wait_run, project_dir
 ):
@@ -175,7 +202,7 @@ def test_a_file_changed_back_is_not_in_the_project_and_a_command_there_is_said(
     assert [c["status"] for c in snap["commands"]] == ["exited"]
     # (A change on record reached the project and was changed back: said so - "no file change on
     # record reached it" would not be true; what the command wrote is on no record.)
-    assert landed(snap) == ["Nothing of this turn is in the project now: hello.py changed back."]
+    assert landed(snap) == ["Nothing of this answer is in the project now: hello.py changed back."]
 
 
 def test_what_went_in_is_read_from_first_record_to_last_and_named_three_with_one_total():

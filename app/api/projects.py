@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app import git
 from app.agent import announce, branch_held
+from app.agent.chain import busy_runs, outlived
 from app.api.deps import get_session, keyed_if_read_by_the_app, require_origin, require_own_origin
 from app.api.teams import chat_rows
 from app.checked import test_found
@@ -25,7 +26,6 @@ from app.db.models import (
     Agent,
     AllowedCommand,
     AllowedWeb,
-    AwayRun,
     BacklogTask,
     Base,
     Conversation,
@@ -37,8 +37,7 @@ from app.db.models import (
     ToolCall,
     now,
 )
-from app.db.settings_models import app_settings
-from app.memory import knowledge, knows
+from app.memory import knowledge, knows, one_line
 from app.shapes.schemas import (
     AllowedWebOut,
     ChatRulesOut,
@@ -88,16 +87,27 @@ def list_projects(session: Session = Depends(get_session)):
     return session.scalars(select(Project).order_by(Project.created_at)).all()
 
 
+# Whether adding a project makes its folder a git repository by itself (0.2.0). The suite turns it
+# off but in the tests of it (`tests/conftest.py`); the page's button does it all the same.
+FIRST_ON_ADD = True
+
+
 # Any existing folder made a project - one its agents then work in: the user's to open, from the
 # app's own page.
 @router.post(
     "", response_model=ProjectOut, status_code=201, dependencies=[Depends(require_own_origin)]
 )
-def create_project(body: ProjectIn, response: Response, session: Session = Depends(get_session)):
+def create_project(
+    body: ProjectIn,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_session),
+):
     """Open an existing folder as a project, one its agents then work in: the user's to open,
     from the app's own page. 422 for a folder that does not exist or is not a full path, a share
     or device path, or one KOLONİ cannot open; a folder already opened answers 200 with its
-    project."""
+    project. A folder in no git repository is made one, with its first commit (`git_start` says
+    what was done, or why not: it is added all the same)."""
     root = Path(body.root_path).expanduser()
     # (A share or a device is refused before it is looked at on disk: a share is dialled.)
     if far_or_device(str(root)) or not root.is_absolute() or not root.is_dir():
@@ -112,7 +122,89 @@ def create_project(body: ProjectIn, response: Response, session: Session = Depen
         response.status_code = 200
         return existing
     project = Project(name=body.name or root.name, root_path=str(root))
+    if FIRST_ON_ADD:
+        _first_commit(project, request)
     session.add(project)
+    session.commit()
+    return project
+
+
+# What the project's git_start says where its first commit was not made - and, where the button can
+# make it now, that it does (`first_wanted`, asked again after the failure).
+NOT_MADE = "KOLONİ made no first commit in this folder: {why}."
+WHY_MOST = 500
+TRY_AGAIN = (
+    " Until then its agents work in the project itself, with no branch of their own; “Make this a"
+    " git repository” tries again."
+)
+
+
+def _first_commit(project: Project, request: Request) -> None:
+    """Make the project's folder a git repository with its first commit, where it is in none (or
+    has no `.git` at all), and keep on it what was done or why not. 409 where
+    another click is making it already: what that one says is kept."""
+    no_hooks = request.app.state.settings.runtime_root / "no-hooks"
+    root = Path(project.root_path)
+    try:
+        said = git.first_commit(root, no_hooks)
+    except git.Refused as exc:
+        if str(exc) == git.FIRST_BUSY:
+            raise HTTPException(409, f"{project.name}: {exc}") from None
+        said = _not_made(root, exc)
+    except (
+        OSError,
+        ValueError,
+    ) as exc:  # (a folder that cannot be written, a name git cannot take)
+        said = _not_made(root, exc)
+    if said is not None:
+        project.git_start = said
+
+
+def _not_made(root: Path, exc: Exception) -> str:
+    try:
+        again = git.first_wanted(root)
+    except (git.Refused, OSError):
+        again = False
+    # (git's words, and a name in them, on one line and cut: they are kept and shown on the page.)
+    why = one_line(str(exc))
+    why = why if len(why) <= WHY_MOST else why[: WHY_MOST - 1] + "…"
+    return NOT_MADE.format(why=why.rstrip(".")) + (TRY_AGAIN if again else "")
+
+
+@router.get("/{project_id}/git-start", dependencies=[Depends(require_origin)])
+def git_start_offered(project_id: str, session: Session = Depends(get_session)) -> dict:
+    """For the Project page: whether “Make this a git repository” is offered - the folder is in
+    no repository - or why it cannot be (null where it
+    is not wanted: a repository with a commit, a folder inside a bigger one)."""
+    try:
+        return {"offered": git.first_wanted(Path(_root(session, project_id))), "why_not": None}
+    except git.Refused as exc:
+        return {"offered": False, "why_not": str(exc)}
+
+
+@router.post(
+    "/{project_id}/git-start", response_model=ProjectOut, dependencies=[Depends(require_own_origin)]
+)
+def make_git_start(project_id: str, request: Request, session: Session = Depends(get_session)):
+    """“Make this a git repository”: what adding a project does now, for one added before 0.2.0
+    or whose first commit failed - the user's click, from the app's own page. 409 while a turn of
+    the project runs - its agents may be writing in the folder -, or another click makes it. A
+    finished agent's work that waits (a Take in, a kept copy) is no reason: it is in its copy, and
+    the first commit takes only the folder's own files into a new repository."""
+    project = _project(session, project_id)
+    of_it = Run.conversation_id.in_(
+        select(Conversation.id).where(Conversation.project_id == project.id)
+    )
+    if why := outlived(session, of_it):
+        raise HTTPException(409, why)
+    if session.scalar(
+        select(Run.id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(Conversation.project_id == project.id, busy_runs())
+        .limit(1)
+    ):
+        raise HTTPException(409, "an answer in this project is running — wait for it to end")
+    _first_commit(project, request)
     session.commit()
     return project
 
@@ -158,7 +250,7 @@ async def delete_project(
     (`copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
     (`_forget_files`: CLI sessions, attachments, kept sides of a commit). On the loop, as the
     app's clock is.
-    shortcut: KOLONİ's own model call after a turn that ended (the note of what it found) is
+    shortcut: KOLONİ's own model call after a turn that ended (the Scout's proposals) is
     not waited for; a row of the project it writes after the delete is refused by the foreign
     key. Wait for it here if that bites."""
     from app.api.conversations import (  # (it imports this module)
@@ -209,21 +301,13 @@ async def delete_project(
 
 def _at_work(session: Session, project: Project, chats: list[str], runner) -> str | None:
     """Why the project is not deleted now: a turn of it at work or waiting, a command it
-    started still running, work of it waiting to be applied, a night of it, or knowledge of
+    started still running, work of it waiting to be applied, or knowledge of
     it learning."""
     if held := branch_held(session, project.id):
         return held[1]
     if any(runner.commands.live_outputs(cid) for cid in chats):
         # (Kept running past its turn - a dev server - it would go on with no card to stop it.)
         return "a command it started is still running: stop it first"
-    if why := runner.checks_in(project.id):  # (one waiting for the machine starts later)
-        return why
-    if session.scalar(
-        select(AwayRun.id)
-        .where(AwayRun.project_id == project.id, AwayRun.status == "running")
-        .limit(1)
-    ):
-        return "its jobs are being worked on while you're away: stop them first"
     rows = session.scalars(
         select(ProjectKnowledge).where(ProjectKnowledge.project_id == project.id)
     )
@@ -379,13 +463,6 @@ def project_git(project_id: str, session: Session = Depends(get_session)):
     return _git_out(session, project, seen, git.unsaved(root) if seen else None)
 
 
-@router.get("/{project_id}/pull-request", dependencies=[Depends(require_origin)])
-def pull_request_ready(project_id: str, session: Session = Depends(get_session)) -> dict:
-    """For the Project page: whether a finished branch can go as a pull request - null -
-    or why not (gh not installed or not logged in, no GitHub remote). Runs gh, not git's push."""
-    return {"why_not": git.pr_ready(Path(_project(session, project_id).root_path))[1]}
-
-
 @router.post("/{project_id}/github-issues", dependencies=[Depends(require_own_origin)])
 def github_issues(project_id: str, session: Session = Depends(get_session)) -> dict:
     """ "From a GitHub issue…": the open issues of the project's GitHub repository, read
@@ -404,7 +481,6 @@ def _git_out(session: Session, project: Project, seen: dict | None, unsaved: str
     return {
         **seen,
         "reports": _reports(session, project, seen),
-        "commit": app_settings(session).git_commit,
         "switch_blocked": held[1] if held else unsaved,
     }
 
@@ -738,28 +814,16 @@ def _change_teams_and_folders(
             setattr(project, name, checked_folders(getattr(body, name), project.root_path))
 
 
-async def _change_commands(project: Project, body: ProjectPatch) -> None:
-    """Apply the measure command, how a finished branch is handed over (a pull request only
-    where gh can open one: 422 else) and the variables passed on."""
+def _change_commands(project: Project, body: ProjectPatch) -> None:
+    """Apply the measure command and the variables passed on."""
     if body.measure_command is not None:
         project.measure_command = body.measure_command.strip() or None
-    if body.finish_way is not None:
-        # A pull request is the user's consent to push its branches - only where gh can
-        # open one (greyed out with this why on the Project page).
-        if body.finish_way == "pull_request" and (
-            why := (await asyncio.to_thread(git.pr_ready, Path(project.root_path)))[1]
-        ):
-            raise HTTPException(422, f"a pull request cannot be opened: {why}")
-        project.finish_way = body.finish_way
     if body.pass_env is not None:
         project.pass_env = body.pass_env.strip() or None
 
 
 def _change_switches(project: Project, body: ProjectPatch) -> None:
-    """Apply the continue-steps count, and forget the tests found (the Orchestrator is asked
-    again at the next change)."""
-    if body.continue_steps is not None:
-        project.continue_steps = body.continue_steps
+    """Forget the tests found (the Orchestrator is asked again at the next change)."""
     if body.forget_tests_found:  # (the Orchestrator is asked again at the next change)
         green, mine = project.tests_green or {}, project.test_commands or {}
         project.tests_green = test_found.green_forgotten(green, project.tests_found or {}, mine)
@@ -801,7 +865,7 @@ async def patch_project(
     before = {name: getattr(project, name) for name in koloni.SETTINGS}
     _change_docker(project, body)
     _change_teams_and_folders(session, request, project, body)
-    await _change_commands(project, body)
+    _change_commands(project, body)
     _change_switches(project, body)
     _change_memory(session, project, body)
     changed = {

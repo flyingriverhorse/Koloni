@@ -8,7 +8,7 @@ from fastapi import testclient
 CHAT = re.compile(r"^(?:https?://[^/]+)?/api/conversations/([0-9a-f]+)$")
 PROJECT = re.compile(r"^(?:https?://[^/]+)?/api/projects/([0-9a-f]+)$")
 # What no chat sets itself (Settings in one place, slices 2 and 3): the app's (`PATCH
-# /api/settings`) - an explicit list: a chat has a word of its own on `after_change` ("on" / "off").
+# /api/settings`) - an explicit list.
 APP_WIDE = {"spawn_approval", "when_away", "away_minutes", "lead_work", "lead_hands_code"} | {
     "spawn_max_depth",
     "spawn_max_agents",
@@ -19,10 +19,7 @@ APP_WIDE = {"spawn_approval", "when_away", "away_minutes", "lead_work", "lead_ha
 # the test here (`set_settings` sends those).
 APP_SETTINGS = {
     "lead_work",
-    "suggest_tasks",
-    "suggest_tier",
     "full_auto_judge",
-    "judge_words",
     "judge_risky",
     "when_away",
     "away_minutes",
@@ -34,10 +31,7 @@ APP_SETTINGS = {
 }
 # Slice 3's, which the tests of before set through a project's PATCH: sent where Settings sends them.
 FROM_PROJECT = {
-    "after_change",
     "fix_rounds",
-    "stronger_model",
-    "git_commit",
     "check_kinds",
     "monthly_budget",
     "turn_token_limit",
@@ -46,12 +40,10 @@ FROM_PROJECT = {
     "spawn_max_depth",
     "spawn_max_agents",
     "discussion_budget",
-    "auto_notes",
     "search_url",
     "search_order",
     "search_agy",
     "notify_desktop",
-    "day_note_at",
 }
 
 
@@ -69,7 +61,7 @@ OWN_ONLY = {
     "PATCH": re.compile(r"(?:https?://[^/]+)?/api/(?:providers|roles|projects)/[^/]+"),
     "DELETE": re.compile(r"(?:https?://[^/]+)?/api/(?:providers|roles|allowed-commands)/[^/]+"),
 }
-CHAT_OWN = {"provider_id", "model_id", "lead_auto"}
+CHAT_OWN = {"provider_id", "model_id"}
 OWN = {"Origin": "http://127.0.0.1:8790"}
 # What a test of the refusal sends: no origin at all - not even the page's (`request`).
 NO_ORIGIN = {"Origin": None}

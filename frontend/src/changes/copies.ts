@@ -4,7 +4,8 @@ import type { ConvState } from '../state/applyEvent'
 
 /**
  * A sub-agent changes files in a working copy of the project of its own: the project gets
- * the changes when its work is over - asked for once per agent where you are asked. An agent
+ * the changes once its work is over and they are taken in - asked for once per agent where you are asked (0.2.0:
+ * in a chat turn you started, by the Orchestrator's take_in or your Take in). An agent
  * it opens works in the same copy. The lead, and a CLI with tools of its own, work in the
  * project itself.
  */
@@ -38,6 +39,7 @@ export function copyOwner(state: Pick<ConvState, 'agents'>, agent: Agent): Agent
 export function copyLine(state: Seen, agent: Agent): string | null {
   if (agent.copy?.state === 'too_big') return 'too big to copy — works in the project'
   if (agent.copy?.state === 'failed') return 'could not be copied — works in the project'
+  if (agent.copy?.state === 'no_branch') return 'no git branch here — works in the project'
   const owner = copyOwner(state, agent)
   if (!owner) return null
   // A lead works in the project: a copy in its name is the one its turn, or recipe, works in.
@@ -92,31 +94,9 @@ export function copyStands(state: Pick<ConvState, 'merges'>, agent: Agent): 'wai
  */
 export const keptToTake = (merge: Merge) => isKept(merge) && merge.files.length > 0
 
-/** An agent stopped at the end of the steps it was given (K-devam-butce): "stopped after the N steps it was given". */
-export const atGivenSteps = (error: string | null) => error?.startsWith('stopped after the ') ?? false
-
-/** An agent's error is a step limit's: the app's, its role's ("stopped at its role's limit of N steps"), or its budget's. */
-export const atAStepLimit = (error: string | null) =>
-  error === 'step_limit' ||
-  (error?.startsWith("stopped at its role's limit of") && error.includes('step')) ||
-  atGivenSteps(error)
-
-/**
- * K-devam-butce: a kept card whose agent stopped at a step limit while its turn still runs: Continue gives it more
- * steps, and it goes on in its kept copy. (After the turn: a message to the Lead opens it again.)
- */
-export const canContinue = (state: Pick<ConvState, 'agents' | 'runs'>, merge: Merge) => {
-  const agent = state.agents.find(a => a.id === merge.agent_id)
-  return (
-    isKept(merge) &&
-    agent?.status === 'failed' &&
-    atAStepLimit(agent.error) &&
-    state.runs.some(r => r.id === merge.run_id && (r.status === 'running' || r.status === 'waiting_approval'))
-  )
-}
-
-/** A merge that has a card to show: its changes wait for you, its copy was kept, or what was taken of it has a commit on record - offered or made. */
-export const hasCard = (merge: Merge) => merge.status === 'pending' || isKept(merge) || merge.commit != null
+/** A merge that has a card to show: its changes wait for you, its copy was kept, or what was taken of it has a commit on record (made, a pull request, or why none). */
+export const hasCard = (merge: Merge) =>
+  merge.status === 'pending' || isKept(merge) || merge.commit != null || merge.taken?.by === 'orchestrator'
 
 /** What is shown as a card for an agent (`hasCard`). */
 export function cardMerges(state: Pick<ConvState, 'merges'>, agentId: string): Merge[] {

@@ -8,14 +8,16 @@ from types import SimpleNamespace
 import pytest
 
 from app.agent.spawn_mixin import SPAWN_STARTED
+from app.toolbox.tools_at_work import SPAWN_WAIT_PROPERTY
 from tests.conftest import Gate
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
+from tests.test_agent_talk import in_project
 from tests.test_chat_flow import text
 from tests.test_judge_scenarios import begin as judged_begin
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_parallel import now_snap, statuses, until
-from tests.test_spawn import begin, call, role_id, step
+from tests.test_spawn import begin, call, step
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -36,6 +38,7 @@ def test_a_background_spawn_is_answered_started_and_its_report_comes_as_a_note(
     make_client, wait_run, project_dir
 ):
     a = Gate()
+    started = SPAWN_STARTED.format(name="Coder") + in_project(before=" ")
     client, model = make_client(
         {
             "Lead": [step(bg("Coder", "do A", "s1")), text("asked"), text("read")],
@@ -46,7 +49,7 @@ def test_a_background_spawn_is_answered_started_and_its_report_comes_as_a_note(
     snap = until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
     assert snap["runs"][0]["status"] == "running"
     # It went on at once: its next step read "started", while the Coder still worked.
-    assert tool_result(model.calls_of["Lead"][1], "s1") == SPAWN_STARTED.format(name="Coder")
+    assert tool_result(model.calls_of["Lead"][1], "s1") == started
     a.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -54,7 +57,7 @@ def test_a_background_spawn_is_answered_started_and_its_report_comes_as_a_note(
     # Its report once - as the Coder's note, its words as data - and the call still says started.
     assert said_in(last, "A done") == 1
     assert any("Message from Coder (" in str(m["content"]) for m in last)
-    assert tool_result(last, "s1") == SPAWN_STARTED.format(name="Coder")
+    assert tool_result(last, "s1") == started
     assert len(model.calls_of["Lead"]) == 3
     assert [m["content"] for m in snap["messages"] if m["role"] == "assistant"][-1] == "read"
 
@@ -130,42 +133,6 @@ def test_background_children_obey_the_chats_limits(make_client, wait_run, projec
     assert slots is None or slots._value == 1
 
 
-def test_lead_steps_count_to_its_role_limit(make_client, wait_run, project_dir):
-    gates = [Gate(), Gate(), Gate()]
-    client, model = make_client(
-        {
-            "Lead": [
-                step(*(bg(role, "work", f"s{n}") for n, role in enumerate(("Coder", "Tester"))))
-            ]
-            + [step(bg("Researcher", "look", "s9")), text("asked")]
-            + [text(f"read {n}") for n in range(5)],
-            "Coder": [gates[0].step(text("A done"))],
-            "Tester": [gates[1].step(text("B done"))],
-            "Researcher": [gates[2].step(text("C done"))],
-        }
-    )
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Lead')}", json={"max_steps": 4}, headers=ORIGIN
-        ).status_code
-        == 200
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=3)
-    for gate in gates:
-        gate.wait_partial()
-    until(client, cid, lambda s: statuses(s)["Lead"] == "waiting")
-    gates[0].release()
-    until(client, cid, lambda s: len(model.calls_of["Lead"]) == 4)  # its last step
-    gates[1].release()
-    gates[2].release()
-    snap = wait_run(client, cid, run_id)
-    lead = next(x for x in snap["agents"] if x["name"] == "Lead")
-    assert lead["error"] == "stopped at its role's limit of 4 steps", lead["error"]
-    assert len(model.calls_of["Lead"]) == 4  # no step past its limit, each end a step
-    # Its children were waited for: none was cut by the turn's end.
-    assert {statuses(snap)[n] for n in ("Coder", "Tester", "Researcher")} == {"completed"}
-
-
 def test_stop_ends_background_children_and_no_lead_step_follows(make_client, wait_run, project_dir):
     a = Gate()
     client, model = make_client(
@@ -193,7 +160,7 @@ def test_a_background_childs_card_reaches_the_user(make_client, wait_run, projec
             "Coder": [cmd("pytest -q"), text("ran them")],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="ask", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     # The Lead went on and waits; the Coder's command waits on the user's card meanwhile.
     snap = until(client, cid, lambda s: statuses(s)["Lead"] == "waiting")
@@ -218,7 +185,7 @@ def test_a_background_childs_command_reaches_the_judge(judging, wait_run, projec
         [said("fine")],
         [Script([])],
     )
-    _pid, cid, run_id = judged_begin(client, project_dir, "add a CSV export", check="ask")
+    _pid, cid, run_id = judged_begin(client, project_dir, "add a CSV export")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (ran,) = snap["commands"]
@@ -244,9 +211,8 @@ def test_background_is_offered_to_an_api_lead_only(make_client, wait_run, projec
 
     lead_tools = model.tool_args[0]
     assert "background" in spawn_props(lead_tools)
-    assert spawn_props(lead_tools)["background"]["description"].startswith(
-        "Optional, true: the agent starts and you go on at once;"
-    )
+    # (its spawns go on by default, 0.2.0: the input is to wait)
+    assert spawn_props(lead_tools)["background"] == SPAWN_WAIT_PROPERTY
     runner = client.app.state.runner
     lead = SimpleNamespace(
         depth=0, answering=False, discussion=False, model=SimpleNamespace(), run_id=run_id

@@ -1,21 +1,18 @@
-import { rmSync, writeFileSync } from 'node:fs'
-import path from 'node:path'
 import { expect, type Locator, test } from './fixtures'
-import { OWN, openFreshConversation, settled, setProject, shot, putAppBack, underCards } from './helpers'
-import { PROJECT_DIR } from './paths.mjs'
+import { OWN, openFreshConversation, settled, setProject, shot, putAppBack, repoProject, underCards } from './helpers'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
 
 // K-evrim on the canvas (the user's, 5 Nov): an Evolve of two rounds, played by the fake model - its first round one line,
 // the second's Coders right under it in the team's frame. A card clicked with the mouse moving a few pixels was pinned
-// where it stood: once a round folded above it, it stayed down, under and out of its frame.
+// where it stood: once a round folded above it, it stayed down, under and out of its frame. (0.2.0: the team's lead runs
+// the Evolve on its own git branch - the project a git repository of its own, so the lead has a branch and the candidates
+// copies of it.)
 const RECIPE = 'Evolve 2 rounds, tuval'
 const MEASURE = 'measure_ev2.py'
 
-test.afterEach(async ({ page, request }) => {
-  await setProject(page, { measure_command: '', check_command: '', after_change: 'nothing' })
-  for (const file of [MEASURE, 'ev2.py']) rmSync(path.join(PROJECT_DIR, file), { force: true })
+test.afterEach(async ({ request }) => {
   const { recipes } = (await (await request.get('/api/recipes')).json()) as { recipes: { id: string; name: string }[] }
   for (const recipe of recipes)
     if (recipe.name === RECIPE)
@@ -43,15 +40,9 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
 }) => {
   test.setTimeout(90_000)
   await page.setViewportSize({ width: 1440, height: 900 })
-  const id = await openFreshConversation(page, { leadWrites: false })
-  writeFileSync(path.join(PROJECT_DIR, MEASURE), "print(len(open('ev2.py').read()))\n")
-  // (KOLONİ's checks at the recipe's end: its Checks box is the frame's last part - start-backend.mjs writes check.py.)
-  await setProject(page, {
-    spawn_approval: 'never',
-    measure_command: `python ${MEASURE}`,
-    check_command: 'python check.py',
-    after_change: 'check',
-  })
+  const root = repoProject('evrim', { [MEASURE]: "print(len(open('ev2.py').read()))\n" })
+  const id = await openFreshConversation(page, { leadWrites: false, root })
+  await setProject(page, { spawn_approval: 'never', measure_command: `python ${MEASURE}` }, root)
   const graph = {
     version: 1,
     steps: [{ id: 'build', name: 'Try it', who: { candidates: 'Coder', most: 2 } }],
@@ -90,24 +81,15 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
   await expect(line).toContainText('Round 1 · Coder, Coder 2')
   await expect(newest).toContainText('Round 2 · Coder 3, Coder 4')
   await expect(card('Coder')).toHaveCount(0)
-  const checks = page.locator('.react-flow__node-checks')
-  await expect(checks).toContainText('✓ check.py', { timeout: 30_000 })
+  // (No check ran: no Checks node - each pick's line is told the lead, never a check: T4.)
+  await expect(card('Coder 4')).toContainText('picked by KOLONİ', { timeout: 30_000 })
+  await expect(page.locator('.react-flow__node-checks')).toHaveCount(0)
   await settled(page)
   await shot(page, 'k-evrim-tuval-two-rounds')
-  // The Checks box is joined to what it checked - the work that went on, round 2's pick (0.1.12: not every candidate of
-  // the round) - and on to Ready for you, in place of the frame's own line (the owner's, 9 Dec: one arrow in, none out).
-  const idOf = async (one: Locator) => (await one.getAttribute('data-id'))!
-  const [box, ready] = [await idOf(checks), await idOf(page.locator('.react-flow__node-ready'))]
-  const into = (id: string) => page.locator(`.react-flow__edge[data-testid$=">${id}"]`)
-  await expect(page.getByTestId(`rf__edge-${await idOf(card('Coder 4'))}>${box}`)).toHaveCount(1)
-  await expect(into(box)).toHaveCount(1)
+  // Round 2's pick, the work that went on (0.2.0: no Checks box in the frame, no Ready for you at the recipe's end).
   await expect(card('Coder 4')).toContainText('picked by KOLONİ')
-  await expect(page.getByTestId(`rf__edge-${box}>${ready}`)).toHaveCount(1)
-  await expect(into(ready)).toHaveCount(1)
-  // (The frame's own dot for it hidden: no line leaves by it.)
-  await expect(frame.locator('.react-flow__handle.team-out.found-handle')).toHaveCount(1)
-  // No line runs behind a card: the round's into the two under it bends half way between, the one into Checks goes round
-  // the row.
+  await expect(page.locator('.react-flow__node-ready')).toHaveCount(0)
+  // No line runs behind a card: the round's into the two under it bends half way between.
   expect(await underCards(page)).toEqual([])
   const inFrame = async (one: Locator) => {
     const [f, b] = [await rect(frame), await rect(one)]
@@ -120,18 +102,6 @@ test('Evolve’s rounds on the canvas: the first a line, the second under it in 
     expect(await inFrame(card(name)), name).toBe(true)
     expect(await under(card(name), newest)).toBeLessThan(30)
   }
-  // Checks dragged out of its frame, under it (the review, 9 Dec: a straight line ran from Coder 3 through Coder 4): the
-  // pick still joined to it, round the cards.
-  const [outline, grip] = [await rect(frame), await rect(checks.locator('.node-head'))]
-  await page.mouse.move(grip.x + 40, grip.y + 8)
-  await page.mouse.down()
-  await page.mouse.move(grip.x - 120, outline.y + outline.height + 60, { steps: 8 })
-  await page.mouse.up()
-  await settled(page)
-  expect((await rect(checks)).y).toBeGreaterThan(outline.y + outline.height)
-  await expect(into(box)).toHaveCount(1)
-  expect(await underCards(page)).toEqual([])
-
   // Everything open: round 1's cards over round 2's. Coder 3 (its chip: a finished agent of the newest round) clicked with
   // the mouse moving 3 pixels, round 1 folded again: Coder 3 goes back up under its round's line, in its frame.
   await page.getByRole('button', { name: 'Expand all' }).click()

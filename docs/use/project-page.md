@@ -24,7 +24,6 @@ chat; what is behind it stays as it was. A chat with no folder has no Project pa
   leaves the chat open. Each chat of a folder has its own **Project page** too, beside **Archive**: it opens that chat
   first, then the page.
 - The Memory page: **Change** beside "Search deeper and Recall also look in the memory of…" opens it at **Memory**.
-- Settings: the step limit's note, "its Project page, under Limits", opens it at **Limits**, over Settings.
 
 Its head says **Project ·** and the project's name, with its folder's path. Its ✕, Esc or a click beside the window
 closes it, and the focus goes back to what opened it (where that is gone, to ⚙). With a change you have not saved -
@@ -32,9 +31,9 @@ a field of its **Save**, or a part's test command or a site typed and not added 
 without saving what you changed?" - **Close without saving** or **Keep editing**; nothing typed is lost by a stray
 click. Under the head, a sentence says which of the project's settings and rules the folder's `.koloni/` keeps.
 
-![The Project page in a window over the chat: its head, Project · project with the folder's path and its ✕; scrolled to New chats here start with - New chats' teams and Other folders -, Memory with Also look in the memory of, Limits with Continue gives this many more steps at 25 and its link to Settings › Limits and money, and Runs without asking with Show the rules](../images/project-page.png)
+![The Project page in a window over the chat: its head, Project · project with the folder's path and its ✕; scrolled to New chats here start with - New chats' teams and Other folders -, Memory with Also look in the memory of, Runs without asking with Show the rules, and Delete project…](../images/project-page.png)
 
-A link in it to Settings (the Limits group's "Settings › Limits and money"), Ctrl+K's **Settings** or a section of it
+A link in it to Settings, Ctrl+K's **Settings** or a section of it
 shows Settings in its place and keeps the window hidden: what you typed and did not save in it is still there, marked
 **not saved**, when you open it again - Settings and the page are each saved by their own **Save**. After **Delete
 project…** the window closes with its project. Opening a chat of another folder (Ctrl+K, Back) closes the window;
@@ -64,15 +63,20 @@ Settings › [When you're asked › More](../settings.md#commands-and-secrets).
 
 ## Tests and git
 
+Where KOLONİ made the folder a git repository as you opened it, its line stays at the top of this part:
+"KOLONİ made this folder a git repository and committed 12 files as its first commit (1a2b3c4); left
+untracked: .env (a secret by its name; …)" - or why no first commit was made. A project opened before
+0.2.0 that is no git repository is not touched: here it offers **Make this a git repository**, which does
+the same on your click ([Source Control](source-control.md)).
+
 | Setting | What it does |
 |---|---|
-| **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator is asked for it again; **Refresh** looks again. A command you write there runs in its part's folder without a card, at every level; saved empty, the part has no test. A part with none of yours reads "the Orchestrator is asked at the turn's end", or shows the command kept for it (marked **named**, the Orchestrator's - **turned down** where you said Not this on its card -, or **kept**, KOLONİ's own of before 0.1.11): KOLONİ never guesses one from the files (since 0.1.11). Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands ([Which tests](checked.md#which-tests)). Each row is saved on its own, not by the page's Save. |
+| **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator is asked for it again; **Refresh** looks again. A command you write there runs in its part's folder without a card, at every level; saved empty, the part has no test. A part with none of yours reads "the Orchestrator names one when it checks", or shows the command kept for it (marked **named**, the Orchestrator's - **turned down** where you said Not this on its card -, or **kept**, KOLONİ's own of before 0.1.11): KOLONİ never guesses one from the files (since 0.1.11). Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands ([Which tests](checked.md#which-tests)). Each row is saved on its own, not by the page's Save. |
 | **Named by the Orchestrator** | Shown only where a test command is kept: each, by folder, with whose it is ("named by the Orchestrator", or "kept by KOLONİ before 0.1.11") and when - a "No tests" too, and "turned down by you (Not this)" where you said Not this on its card: not run. **Forget it** clears them, a line you turned down too; the Orchestrator is asked again at the next change. Yours (a part's test command on the map) always wins. See [Checked](checked.md#named-by-the-orchestrator). |
-| **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. Recipes use it to pick the best of several candidates ([Recipes](../agents/recipes.md)). Empty: an Evolve is scored by the built-in Judge, a small model's reading ([Candidates](candidates.md#with-no-measure-command-the-judges-score)). |
-| **How a team's finished branch reaches yours** | **Merge here** or **Open a pull request**. If you have not chosen, the first finished branch on a GitHub project asks. A pull request lets KOLONİ push this project's finished `koloni/` branches to GitHub and open one with gh; it never merges it. Where it cannot be one now, it is greyed out and says why. The card of a finished branch keeps its choice here too. |
+| **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. Recipes use it to pick the best of several candidates ([Recipes](../agents/recipes.md)). Empty: an Evolve runs one round, the built-in Judge picking once - a small model's reading ([Candidates](candidates.md#with-no-measure-command-one-round)). |
 
-What KOLONİ checks after a change stays in Settings ›
-[When the work is done](../settings.md#when-the-work-is-done).
+What KOLONİ checks is the Orchestrator's `run_checks`, when it judges it worth running
+([Checked](checked.md#what-run_checks-runs)); Settings' When the work is done is gone since 0.2.0.
 
 ## New chats here start with
 
@@ -105,12 +109,6 @@ Save.
 
 See [Permission levels](permissions.md) for what a rule can and cannot cover.
 
-## Limits
-
-| Setting | What it does |
-|---|---|
-| **Continue gives this many more steps** | How many steps an agent stopped at its step limit gets on top when you press **Continue** on its card (or the Orchestrator does at Full auto): 1 to 200, 25 at first. The step limit itself is the app's: **Steps an agent may take**, in Settings › Limits and money › More limits - the row's note is a link there, and its note there links back here. Before 0.1.11 this row was in Settings › This project › Limits and money. Ctrl+K finds the group as **Project › Limits**. |
-
 ## This folder's rules
 
 | Setting | What it does |
@@ -128,7 +126,7 @@ The cells beside the settings mean what they mean in [Settings](../settings.md#h
 ## Delete project
 
 Below the page, **Delete project…** removes the project from KOLONİ: its chats with their messages, agents' work and
-usage, its memory, knowledge, To-do tasks and work while you're away. The dialog counts what goes, offers **Export
+usage, its memory, knowledge, To-do tasks and what an older night (☾ Away) left. The dialog counts what goes, offers **Export
 first** (the same .zip as **Export everything**, without API keys), and deletes only once you type the project's name.
 It cannot be undone.
 
@@ -136,7 +134,7 @@ The folder on disk is not touched: its files, its git and its `.koloni/` stay. O
 empty project. What KOLONİ kept of its chats under `runtime/` goes, as a chat's delete takes it: their attachments and
 their CLI sessions.
 
-While anything of the project is at work (a turn, a sub-agent, the To-do's turn, jobs while you're away), while a
+While anything of the project is at work (an answer, an agent), while a
 command it started still runs (such as a dev server), while finished work waits for **Take in** or **Discard**, or
 while its knowledge is learning, the delete is refused and says why. After a delete, the next chat opens (a new chat with
 no folder where none is left), and Settings shows its list.

@@ -49,9 +49,9 @@ test('turns are shown in order even when a queued message arrived mid-turn', () 
 })
 
 test('KOLONİ’s line after the Lead’s answer stands above it: the answer stays the turn’s last word, its end line under it', () => {
-  // R178 (live): "Tester was not opened this turn." came last, under the summary, and was missed.
+  // R178 (live): "Tester was not opened." came last, under the summary, and was missed.
   const note: Message = {
-    ...assistantMessage('k', 'r', 'Tester was not opened this turn.'),
+    ...assistantMessage('k', 'r', 'Tester was not opened.'),
     role: 'koloni',
     agent_id: null,
   }
@@ -59,7 +59,7 @@ test('KOLONİ’s line after the Lead’s answer stands above it: the answer sta
     <MessageList
       {...handlers}
       state={convState({
-        runs: [run('r', 'failed', { error: 'step_limit' })],
+        runs: [run('r', 'failed', { error: 'model server unreachable: refused' })],
         messages: [userMessage('r', 'do it'), assistantMessage('m', 'r', 'Summary: Tester checked it'), note],
       })}
     />,
@@ -67,7 +67,7 @@ test('KOLONİ’s line after the Lead’s answer stands above it: the answer sta
   const text = container.textContent ?? ''
   expect(text.indexOf('do it')).toBeLessThan(text.indexOf('Tester was not opened'))
   expect(text.indexOf('Tester was not opened')).toBeLessThan(text.indexOf('Summary: Tester checked it'))
-  expect(text.indexOf('Summary: Tester checked it')).toBeLessThan(text.indexOf('Stopped at its step limit'))
+  expect(text.indexOf('Summary: Tester checked it')).toBeLessThan(text.indexOf('Run failed'))
 })
 
 test('B-205: where the turn’s work is stands under the Lead’s answer, as KOLONİ’s - not the model’s words', () => {
@@ -209,7 +209,6 @@ test.each([
     'Run failed',
     'model server unreachable: refused',
   ],
-  [run('r', 'failed', { error: 'step_limit' }), 'Stopped at its step limit', null],
   [run('r', 'cancelled'), 'Stopped', null],
   [run('r', 'interrupted'), 'Interrupted by a server restart', 'Send a message to continue.'],
   [
@@ -621,8 +620,8 @@ test('the ready line says what changes what Take in does: a row not at its end a
   const { rerender } = render(<MessageList {...handlers} state={state} />)
   // K-r152: a team stopped, so no "Teams' work is ready": each team says its own state.
   const line =
-    'Web app stopped: Stopped by you (1 file) · Backend is ready (1 file) · Docs is ready (1 file, kept apart) · Quality is ready (nothing to take in)'
-  expect(screen.getByText(`${line} · Take in also takes in what Web app left before it stopped.`)).toBeInTheDocument()
+    'Web app stopped: Stopped by you (1 file) · Backend is at its end (1 file) · Docs is at its end (1 file, kept apart) · Quality is at its end (nothing to take in)'
+  expect(screen.getByText(`${line} · The card also takes in what Web app left before it stopped.`)).toBeInTheDocument()
   // Answered: counted as it was asked - a file changed later is not in it - and what came of it is the answer's.
   const later = fileChange('f4', 'r', { agent_id: 'b', path: 'more.py', created_at: '2026-10-05T10:09:00Z' })
   rerender(
@@ -637,7 +636,7 @@ test('the ready line says what changes what Take in does: a row not at its end a
   )
   expect(
     screen.getByText(
-      'Web app stopped (1 file) · Backend is ready (1 file) · Docs is ready (1 file, kept apart) · Quality is ready (nothing to take in)',
+      'Web app stopped (1 file) · Backend is at its end (1 file) · Docs is at its end (1 file, kept apart) · Quality is at its end (nothing to take in)',
     ),
   ).toBeInTheDocument()
 })
@@ -686,7 +685,7 @@ test('K-r152: a team whose lead failed at once is not "ready" in the line', () =
     questions: [asked],
   })
   render(<MessageList {...handlers} state={state} />)
-  expect(screen.getByText('Docs is ready (1 file) · Web app failed (0 files)')).toBeInTheDocument()
+  expect(screen.getByText('Docs is at its end (1 file) · Web app failed (0 files)')).toBeInTheDocument()
 })
 
 test('K-r152: an agent’s report is markdown, folded to one line with KOLONİ’s record under it; KOLONİ’s frame of it is not shown', async () => {
@@ -1364,49 +1363,16 @@ test('a plan turn ends with its plan card; the decision goes with the turn it is
   expect(onDecidePlan).toHaveBeenCalledWith('p', 'approve', undefined)
 })
 
-const UNDO = { turns: [], revert: ['a.txt'], skip: [], reject: [], copies: [], commands: [], stays: [], note: null }
 const AT = '2026-10-26T10:42:00'
 
-test('slice 107: a message whose work changed files has ↺ beside it, named with its time; one that runs, or changed nothing, has none', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => new Response(JSON.stringify(UNDO), { status: 200 })),
-  )
-  const messages = [
-    { ...userMessage('a', 'make a'), created_at: AT },
-    userMessage('b', 'make b'),
-    userMessage('c', 'thanks'),
-  ]
-  const fileChanges = [fileChange('fa', 'a', { path: 'a.txt' }), fileChange('fb', 'b', { path: 'b.txt' })]
-  const runs = [run('a', 'completed'), run('b', 'running'), run('c', 'completed')]
-  const { rerender } = render(<MessageList {...handlers} state={convState({ runs, messages, fileChanges })} />)
-  expect(screen.getAllByRole('button', { name: /^Undo these changes/ })).toHaveLength(1)
-  const undo = screen.getByRole('button', { name: `Undo these changes · ${when(AT)}` })
-  expect(undo).toHaveAttribute('title', 'Undo these changes')
-  await userEvent.click(undo)
-  const card = screen.getByRole('region', { name: 'Undo these changes' })
-  expect(await within(card).findByRole('region', { name: 'Will be reverted' })).toHaveTextContent('a.txt')
-  expect(within(card).getByRole('button', { name: 'Cancel' })).toHaveFocus()
-  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('/api/runs/a/undo')
-  // Undone: its change is reverted, and the card stays to say so; closed, no ↺ is left.
-  await userEvent.click(within(card).getByRole('button', { name: 'Undo' }))
-  rerender(
-    <MessageList
-      {...handlers}
-      state={convState({ runs, messages, fileChanges: [{ ...fileChanges[0], status: 'reverted' }, fileChanges[1]] })}
-    />,
-  )
-  expect(await within(card).findByRole('region', { name: 'Reverted' })).toHaveTextContent('a.txt')
-  await userEvent.click(within(card).getByRole('button', { name: 'Close' }))
-  expect(screen.queryByRole('button', { name: /^Undo these changes/ })).toBeNull()
-  vi.unstubAllGlobals()
+test('0.2.0: a message whose work changed files has no ↺ Undo beside it - taking work back is git’s revert', () => {
+  const messages = [{ ...userMessage('a', 'make a'), created_at: AT }]
+  const fileChanges = [fileChange('fa', 'a', { path: 'a.txt' })]
+  render(<MessageList {...handlers} state={convState({ runs: [run('a', 'completed')], messages, fileChanges })} />)
+  expect(screen.queryByRole('button', { name: /Undo/ })).toBeNull()
 })
 
-test('slice 107: a message’s ⋯ copies it (and says so), restores to before it, and shows its work on the canvas - as does a click on it', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => new Response(JSON.stringify(UNDO), { status: 200 })),
-  )
+test('slice 107: a message’s ⋯ copies it (and says so) and shows its work on the canvas - as does a click on it', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   const onShowTurn = vi.fn()
@@ -1418,17 +1384,17 @@ test('slice 107: a message’s ⋯ copies it (and says so), restores to before i
       state={convState({ runs: [run('a', 'completed'), run('b', 'completed')], messages })}
     />,
   )
-  const more = screen.getAllByRole('button', { name: /^Copy, restore, show its work · / })
+  const more = screen.getAllByRole('button', { name: /^Copy, show its work · / })
   expect(more).toHaveLength(2)
   // (its time tells one message's ⋯ from another's)
-  expect(more[0]).toHaveAccessibleName(`Copy, restore, show its work · ${when(AT)}`)
+  expect(more[0]).toHaveAccessibleName(`Copy, show its work · ${when(AT)}`)
   await userEvent.click(more[0])
-  const menu = screen.getByRole('menu', { name: 'Copy, restore, show its work' })
+  const menu = screen.getByRole('menu', { name: 'Copy, show its work' })
   expect(
     within(menu)
       .getAllByRole('menuitem')
       .map(item => item.textContent?.trim()),
-  ).toEqual(['Copy', 'Restore to before this message', 'Show its work on the canvas'])
+  ).toEqual(['Copy', 'Show its work on the canvas'])
   await userEvent.click(within(menu).getByRole('menuitem', { name: 'Copy' }))
   expect(writeText).toHaveBeenCalledWith('make a')
   expect(await within(menu).findByRole('menuitem', { name: 'Copied' })).toBeInTheDocument()
@@ -1440,14 +1406,9 @@ test('slice 107: a message’s ⋯ copies it (and says so), restores to before i
   await userEvent.click(more[0])
   // (opened again it is "Copy" again)
   expect(screen.getByRole('menuitem', { name: 'Copy' })).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('menuitem', { name: 'Restore to before this message' }))
-  const card = screen.getByRole('region', { name: `Restore to before your ${when(AT)} message` })
-  expect(await within(card).findByRole('region', { name: 'Will be reverted' })).toHaveTextContent('a.txt')
-  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('/api/conversations/c/restore?before=a')
-  vi.unstubAllGlobals()
 })
 
-test('slice 107: a message still queued or at work cannot be restored to before; one of files alone copies their names', async () => {
+test('slice 107: a message of files alone copies their names', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   const files: Attachment = {
@@ -1473,16 +1434,13 @@ test('slice 107: a message still queued or at work cannot be restored to before;
       state={convState({ runs: [run('a', 'completed'), run('b', 'running')], messages, attachments: [files] })}
     />,
   )
-  const [done, working] = screen.getAllByRole('button', { name: /^Copy, restore, show its work · / })
-  await userEvent.click(working)
-  expect(screen.queryByRole('menuitem', { name: 'Restore to before this message' })).toBeNull()
-  await userEvent.click(working)
+  const [done] = screen.getAllByRole('button', { name: /^Copy, show its work · / })
   await userEvent.click(done)
   await userEvent.click(screen.getByRole('menuitem', { name: 'Copy' }))
   expect(writeText).toHaveBeenCalledWith('notes.pdf')
 })
 
-test('slice 107: a message taken off the queue has no ⋯ and a click draws nothing; a comparison’s has no ↺; with no canvas no Show its work', async () => {
+test('slice 107: a message taken off the queue has no ⋯ and a click draws nothing; with no canvas no Show its work', async () => {
   const onShowTurn = vi.fn()
   const { container, unmount } = render(
     <MessageList
@@ -1495,7 +1453,7 @@ test('slice 107: a message taken off the queue has no ⋯ and a click draws noth
     />,
   )
   expect(container.querySelector('.msg-user')).toHaveAttribute('class', 'msg msg-user msg-removed')
-  expect(screen.queryByRole('button', { name: /^Copy, restore, show its work/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Copy, show its work/ })).toBeNull()
   await userEvent.click(screen.getByText('never mind'))
   expect(onShowTurn).not.toHaveBeenCalled()
   unmount()
@@ -1507,12 +1465,8 @@ test('slice 107: a message taken off the queue has no ⋯ and a click draws noth
   })
   const { container: plain } = render(<MessageList {...handlers} state={compared} />)
   expect(plain.querySelector('.msg-user')).toHaveAttribute('class', 'msg msg-user')
-  expect(screen.queryByRole('button', { name: /^Undo these changes/ })).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: /^Copy, restore, show its work/ }))
-  expect(screen.getAllByRole('menuitem').map(item => item.textContent?.trim())).toEqual([
-    'Copy',
-    'Restore to before this message',
-  ])
+  await userEvent.click(screen.getByRole('button', { name: /^Copy, show its work/ }))
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent?.trim())).toEqual(['Copy'])
 })
 
 test('a lead opened for another team’s request is the request’s card; a command approved but not started says it waits for a place', () => {
@@ -1603,11 +1557,7 @@ test('slice 107: a click on a link or a button in a message does not draw its wo
   expect(onShowTurn).toHaveBeenCalledWith('a')
 })
 
-test('slice 107: a trigger’s message has the same ⋯ - its work on the canvas, Restore to before it', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => new Response(JSON.stringify(UNDO), { status: 200 })),
-  )
+test('slice 107: a trigger’s message has the same ⋯ - its work on the canvas', async () => {
   const onShowTurn = vi.fn()
   const byTrigger: Message = {
     ...userMessage('n', 'Look the project over'),
@@ -1625,15 +1575,9 @@ test('slice 107: a trigger’s message has the same ⋯ - its work on the canvas
       })}
     />,
   )
-  await userEvent.click(screen.getByRole('button', { name: `Copy, restore, show its work · ${when(AT)}` }))
+  await userEvent.click(screen.getByRole('button', { name: `Copy, show its work · ${when(AT)}` }))
   await userEvent.click(screen.getByRole('menuitem', { name: 'Show its work on the canvas' }))
   expect(onShowTurn).toHaveBeenCalledWith('n')
-  await userEvent.click(screen.getByRole('button', { name: /^Copy, restore, show its work/ }))
-  await userEvent.click(screen.getByRole('menuitem', { name: 'Restore to before this message' }))
-  const card = screen.getByRole('region', { name: `Restore to before the ${when(AT)} message` })
-  expect(await within(card).findByRole('region', { name: 'Will be reverted' })).toHaveTextContent('a.txt')
-  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('/api/conversations/c/restore?before=n')
-  vi.unstubAllGlobals()
 })
 
 test('scrolled up, a button jumps back to the latest and then goes away', async () => {
@@ -1904,8 +1848,7 @@ test('what KOLONİ told the lead the same, several times in a row, is one line w
   expect(screen.getAllByText('Same words.')).toHaveLength(2)
 })
 
-test('KOLONİ’s card that the Orchestrator’s model is slow hangs off no call: under the turn’s last message, with its two answers', async () => {
-  const onAnswer = vi.fn(async () => {})
+test('a card that the Orchestrator’s model is slow, stored before 0.2.0, is not shown however it ended', () => {
   const said = 'Codex · gpt-6-astra has not answered for 5 min. Keep waiting, or stop this turn and pick another model?'
   const asked = question('q', 'r', {
     tool_call_id: null,
@@ -1914,21 +1857,20 @@ test('KOLONİ’s card that the Orchestrator’s model is slow hangs off no call
     options: ['Keep waiting', 'Stop and pick another model'],
   })
   const state = convState({
-    runs: [run('r', 'waiting_approval')],
-    agents: [agent('r', 'running')],
+    runs: [run('r', 'interrupted')],
+    agents: [agent('r', 'interrupted')],
     messages: [userMessage('r', 'do it')],
-    questions: [asked],
   })
-  const { rerender } = render(<MessageList {...handlers} state={state} onAnswer={onAnswer} />)
-  expect(screen.getByText('The model is slow to answer')).toHaveClass('cmd-approval-kicker')
-  expect(screen.getByText(said)).toHaveClass('card-said')
-  await userEvent.click(screen.getByRole('button', { name: 'Stop and pick another model' }))
-  expect(onAnswer).toHaveBeenCalledWith('q', 'Stop and pick another model')
-  // Answered, or closed with no answer (its model spoke, or the turn ended): gone - not left under the model's answer.
-  for (const over of [{ status: 'answered' as const, answer: 'Keep waiting' }, { status: 'cancelled' as const }]) {
-    rerender(<MessageList {...handlers} state={{ ...state, questions: [{ ...asked, ...over }] }} onAnswer={onAnswer} />)
+  // (Answered, closed as its model spoke or the turn ended, or cut short by the restart that brought 0.2.0.)
+  for (const over of [
+    { status: 'answered' as const, answer: 'Keep waiting' },
+    { status: 'cancelled' as const },
+    { status: 'interrupted' as const },
+  ]) {
+    const { unmount } = render(<MessageList {...handlers} state={{ ...state, questions: [{ ...asked, ...over }] }} />)
     expect(screen.queryByText(said)).not.toBeInTheDocument()
-    expect(screen.queryByText('not answered')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stop and pick another model' })).not.toBeInTheDocument()
+    unmount()
   }
 })
 
@@ -2355,7 +2297,7 @@ the rest`,
   expect(container.querySelector('details.turn-steps')!.nextElementSibling?.textContent ?? '').not.toMatch(/^↳/)
 })
 
-test('a night’s closing line stays a plain line in the new flow: outside the fold', () => {
+test('an old night’s closing line (0.2.0: its report is gone) stays a plain line in the new flow: outside the fold', () => {
   const night = {
     ...assistantMessage('w', 'r', 'While you were away: 2 done - on the canvas'),
     role: 'away' as const,
@@ -2526,8 +2468,8 @@ test('only the newest turn is "latest": a newer comparison leaves an older turn�
 })
 
 test('an older turn that ends with its answer’s words lets its hidden foot stand over them; one that ends with a card keeps the foot under it', () => {
-  const offer = { id: 'o9', run_id: 'a', lines: ['docs/api.md was changed'], status: 'waiting', answer: null }
-  const state = (offers: unknown[]) =>
+  const warning = { id: 7, run_id: 'a', rule: 'ignore_previous', source: 'web', where: 'a web request', agent_id: 'a' }
+  const state = (warnings: unknown[]) =>
     convState({
       runs: [run('a', 'completed'), run('b', 'completed')],
       agents: [agent('a', 'completed'), agent('b', 'completed')],
@@ -2537,14 +2479,14 @@ test('an older turn that ends with its answer’s words lets its hidden foot sta
         userMessage('b', 'and'),
         assistantMessage('b1', 'b', 'Done.'),
       ],
-      notesOffers: offers as ConvState['notesOffers'],
+      warnings: warnings as ConvState['warnings'],
     })
   const { container, rerender } = render(<MessageList {...handlers} state={state([])} />)
   const older = () => container.querySelectorAll('article.turn')[0]
   expect(older()).toHaveClass('turn-words-end')
-  rerender(<MessageList {...handlers} state={state([offer])} />)
+  rerender(<MessageList {...handlers} state={state([warning])} />)
   expect(older()).not.toHaveClass('turn-words-end')
-  expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'False alarm' })).toBeInTheDocument()
 })
 
 test('0.1.10, rooms are gone: an old chat that held one still draws - its calls as plain rows, its line as KOLONİ’s', () => {

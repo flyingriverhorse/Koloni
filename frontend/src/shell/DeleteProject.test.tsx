@@ -54,11 +54,11 @@ test('Delete project… asks with what goes counted, says the folder stays and i
 test('a refusal is said in the dialog, and Keep it closes it with nothing deleted', async () => {
   const gone = vi
     .spyOn(useApp.getState(), 'deleteProject')
-    .mockRejectedValue(new Error('a turn of the project is running — wait for it to end'))
+    .mockRejectedValue(new Error('an answer in this project is running — wait for it to end'))
   const dialog = await opened()
   await userEvent.type(within(dialog).getByRole('textbox'), 'demo')
   await userEvent.click(within(dialog).getByRole('button', { name: 'Delete project' }))
-  expect(await within(dialog).findByRole('alert')).toHaveTextContent('a turn of the project is running')
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('an answer in this project is running')
   expect(within(dialog).getByRole('button', { name: 'Delete project' })).toBeEnabled()
   await userEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }))
   expect(screen.queryByRole('alertdialog')).toBeNull()

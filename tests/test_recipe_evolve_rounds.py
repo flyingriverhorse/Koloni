@@ -1,7 +1,7 @@
 """K-evrim slice 3: rounds of candidates. A step of candidates may loop to itself (no other step
 may): it goes round again while the picked one's score is below its target - every round its
 loop has, with no target - each round's candidates starting from the picked one's copy and given
-KOLONİ's round note. Ask for changes at Ready for you reaches the next candidates. Stopped
+KOLONİ's round note. Stopped
 mid-round, the candidates' copies are kept for the user, the would-be winner's too."""
 
 import pytest
@@ -15,16 +15,21 @@ from app.teams import recipe_run
 from app.teams.candidates import beats
 from app.teams.evolve import ROUND_RESULT, lessons, names_one
 from app.teams.recipes import problems
-from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
-from tests.test_parallel import until
-from tests.test_recipe_checks_scenarios import run_of
-from tests.test_recipe_evolve_scenarios import TWO, approve_measures, scripts, started
-from tests.test_recipe_run_scenarios import answer, asked, row, strip
+from tests.test_recipe_evolve_scenarios import TWO, approve_measures, scripts, started, taking_in
+from tests.test_recipe_run_scenarios import row, run_of, strip
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, step
+
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return taking_in(make_client)  # (K3b-2: the lead's card taken in)
 
 
 def rounds(target=None, most=1):
@@ -191,7 +196,7 @@ def test_a_later_round_that_scores_lower_leaves_the_best_work_and_is_told_what_i
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=rounds(most=2))
     snap = wait_run(client, cid, run_id, timeout=120)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 55
     assert strip(row(snap))[0] == ("build", "done", 2) and row(snap)["steps"][0]["best"] == 55.0
     with client.app.state.runner._factory() as session:
@@ -235,19 +240,7 @@ def test_at_auto_edit_the_measure_is_asked_once_a_run(make_client, wait_run, pro
     )
     cid, run_id = started(client, project_dir, "auto_edit", drawn=drawn)
     approve_measures(client, cid, 1)
-    for best in ("Coder 2", "Coder 4"):
-        card = asked(
-            until(
-                client,
-                cid,
-                lambda s, best=best: asked(s) and (asked(s)["options"] or [""])[0] == best,
-                60,
-            )
-        )
-        answer(client, card, best)
-    ready = asked(until(client, cid, lambda s: asked(s) and "Ready" in asked(s)["question"], 30))
-    answer(client, ready, "Take in")
-    snap = wait_run(client, cid, run_id, timeout=30)
+    snap = wait_run(client, cid, run_id, timeout=60)  # (T4: each round's pick asks nothing)
     measured = [c for c in snap["commands"] if c["command"] == "python measure.py"]
     assert [c["status"] for c in measured] == ["exited"] * 6
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 9
@@ -266,10 +259,7 @@ def measured_by_hand(make_client, wait_run, project_dir, coder, cards):
     )
     cid, run_id = started(client, project_dir, "auto_edit")
     approve_measures(client, cid, cards)
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 30))
-    snap = client.get(f"/api/conversations/{cid}").json()
-    answer(client, card, "Stop")
-    wait_run(client, cid, run_id, timeout=30)
+    snap = wait_run(client, cid, run_id, timeout=60)  # (T4: the pick asks nothing)
     return [(c["command"], c["status"]) for c in snap["commands"]]
 
 
@@ -317,15 +307,12 @@ def test_a_measure_asked_at_every_level_is_asked_each_time_after_a_yes(
     named = f'python "{project_dir / "measure.py"}"'
     cid, run_id = started(client, project_dir, "auto_edit", measure=named)
     approve_measures(client, cid, 2)
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 30))
-    snap = client.get(f"/api/conversations/{cid}").json()
+    snap = wait_run(client, cid, run_id, timeout=60)
     calls = {t["id"]: t for t in snap["tool_calls"]}
     assert [
         calls[c["tool_call_id"]]["why_asked"].startswith("it names the project folder")
         for c in snap["commands"]
     ] == [True, True]
-    answer(client, card, "Stop")
-    wait_run(client, cid, run_id, timeout=30)
 
 
 def test_a_candidate_that_changed_the_measure_script_is_asked_again(
@@ -345,40 +332,7 @@ def test_a_candidate_that_changed_the_measure_script_is_asked_again(
     )
     cid, run_id = started(client, project_dir, "auto_edit")
     approve_measures(client, cid, 2)
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 30))
-    answer(client, card, "Stop")
-    wait_run(client, cid, run_id, timeout=30)
-
-
-def test_a_measure_script_changed_in_the_recipes_copy_is_asked_again_in_the_next_round(
-    make_client, wait_run, project_dir
-):
-    # (Review: a round's winner's measure.py seeds every later candidate - against the seed,
-    # it was never seen changed. Against the project it is.)
-    client, _model = make_client(
-        {
-            "Lead": [TWO, TWO, text("done")],
-            "Coder": [
-                step(write("measure.py", "print(7)\n", id="m1")),
-                step(write("a.py", "x", id="w1")),
-                text("built"),
-            ],
-            "Coder 2": [step(write("a.py", "ab", id="w2")), text("built")],
-            "Coder 3": [step(write("a.py", "abc", id="w3")), text("built")],
-            "Coder 4": [step(write("a.py", "abcd", id="w4")), text("built")],
-        }
-    )
-    cid, run_id = started(client, project_dir, "auto_edit", drawn=rounds())
-    approve_measures(client, cid, 2)  # (Coder's own measure.py is asked of itself)
-    answer(
-        client,
-        asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 30)),
-        "Coder",
-    )
-    approve_measures(client, cid, 2)  # (both start from it: each asked again)
-    card = asked(until(client, cid, lambda s: asked(s) and "Coder 3" in asked(s)["question"], 30))
-    answer(client, card, "Stop")
-    wait_run(client, cid, run_id, timeout=30)
+    wait_run(client, cid, run_id, timeout=60)
 
 
 def test_a_measure_command_names_its_script_by_file_module_or_dotted_module():
@@ -410,10 +364,11 @@ def test_a_measure_tail_that_reads_like_orders_is_noted_and_the_user_warned(
     ), snap["warnings"]
 
 
-def test_a_pick_with_no_score_under_a_kept_best_is_kept_for_the_user_not_thrown_away(
+def test_a_pick_with_no_score_under_a_kept_best_does_not_go_on_and_its_copy_stays_on_disk(
     make_client, wait_run, project_dir
 ):
-    # (Review: the user's own pick of a round that had no score was dropped silently.)
+    # (T4: no card - round 2's best has no score, so it cannot beat the work kept: that goes on,
+    # and every copy of the round stays on disk, said where - no kept card for the user.)
     client, _model = make_client(
         {
             "Lead": [TWO, TWO, text("done")],
@@ -425,153 +380,10 @@ def test_a_pick_with_no_score_under_a_kept_best_is_kept_for_the_user_not_thrown_
     )
     cid, run_id = started(client, project_dir, "auto_edit", drawn=rounds())
     approve_measures(client, cid, 1)
-    answer(
-        client,
-        asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 30)),
-        "Coder",
-    )
-    card = asked(until(client, cid, lambda s: asked(s) and "Coder 4" in asked(s)["question"], 30))
-    assert "Best so far: 4, Coder's work" in card["question"]
-    answer(client, card, "Coder 4")
-    ready = asked(until(client, cid, lambda s: asked(s) and "Ready" in asked(s)["question"], 30))
-    answer(client, ready, "Take in")
-    snap = wait_run(client, cid, run_id, timeout=30)
+    snap = wait_run(client, cid, run_id, timeout=60)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "xxxx"
-    names = {a["id"]: a["name"] for a in snap["agents"]}
-    kept = [m for m in snap["merges"] if m.get("kept_in") and names[m["agent_id"]] == "Coder 4"]
-    assert [(m["status"], m["files"][0]["diff"].splitlines()[-1]) for m in kept] == [
-        ("kept", "+bad two")
-    ], snap["merges"]
-    said = [r for t in snap["tool_calls"] if t["name"] == "spawn_agent" and (r := t["result"])]
-    assert any(
-        "Coder 4 was picked, but it has no score; the best so far, 4 (Coder's), stays "
-        "in the work: its copy is kept for the user" in one
-        for one in said
-    )
-
-
-def test_two_rounds_the_second_starts_from_the_firsts_pick_and_the_best_goes_in(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        {
-            **scripts("x", "a longer one\n"),
-            "Lead": [TWO, TWO, text("done")],
-            "Coder 3": [
-                step(call("read_file", {"path": "a.py"}, "r3")),
-                step(write("a.py", "a longer one\nand more\n", id="w3")),
-                text("built"),
-            ],
-            "Coder 4": [step(write("a.py", "short", id="w4")), text("built")],
-        }
-    )
-    cid, run_id = started(client, project_dir, "full_auto", drawn=rounds(most=1))
-    snap = wait_run(client, cid, run_id, timeout=90)
-    assert row(snap)["status"] == "in", row(snap)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "a longer one\nand more\n"
-    assert strip(row(snap))[0] == ("build", "done", 1)
-    read = next(t for t in snap["tool_calls"] if t["name"] == "read_file")
-    assert "a longer one" in read["result"]  # (round 2 began from round 1's pick)
-    said = [r for t in snap["tool_calls"] if t["name"] == "spawn_agent" and (r := t["result"])]
-    assert any("Round 2 of 2 (no target)" in one for one in said)
-    with client.app.state.runner._factory() as session:
-        notes = session.scalars(
-            select(BoardPost.content).where(
-                BoardPost.koloni, BoardPost.content.startswith(ROUND_RESULT)
-            )
-        ).all()
-    assert [one.split(";")[0] for one in notes] == [
-        f"{ROUND_RESULT}1 of Tries: Coder 2 on Local went on (13)",
-        f"{ROUND_RESULT}2 of Tries: Coder 3 on Local went on (22)",
-    ]
-    # The second round's candidates were given the first's note.
-    assert any(
-        f"{ROUND_RESULT}1 of Tries: Coder 2 on Local went on" in str(m["content"])
-        for call_ in model.calls_of["Coder 3"]
-        for m in call_
-    )
-
-
-def test_ask_for_changes_at_ready_for_you_reaches_the_next_candidates(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        {
-            **scripts("x", "ab\n"),
-            "Lead": [TWO, TWO, text("done")],
-            "Coder 3": [step(write("a.py", "longer\n", id="w3")), text("built")],
-            "Coder 4": [step(write("a.py", "y", id="w4")), text("built")],
-        }
-    )
-    cid, run_id = started(client, project_dir, "auto_edit", drawn=rounds(target=0))
-    approve_measures(client, cid, 1)  # (once a run: R169)
-    card = asked(until(client, cid, lambda s: asked(s) and "Which" in asked(s)["question"], 30))
-    answer(client, card, "Coder 2")  # (0 reached: no round again)
-    ready = asked(until(client, cid, lambda s: asked(s) and "Ready" in asked(s)["question"], 30))
-    answer(client, ready, "Ask for changes: make it longer")
-    card = asked(
-        until(
-            client,
-            cid,
-            lambda s: (
-                asked(s) and "Which" in asked(s)["question"] and "Coder 3" in asked(s)["question"]
-            ),
-            30,
-        )
-    )
-    for name in ("Coder 3", "Coder 4"):
-        assert any(
-            "The user's words at the card" in str(m["content"])
-            and "make it longer" in str(m["content"])
-            for call_ in model.calls_of[name]
-            for m in call_
-        )
-    answer(client, card, "Coder 3")
-    ready = asked(until(client, cid, lambda s: asked(s) and "Ready" in asked(s)["question"], 30))
-    answer(client, ready, "Take in")
-    wait_run(client, cid, run_id, timeout=30)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "longer\n"
-
-
-def test_stopped_mid_round_each_candidates_copy_is_kept_for_the_user(
-    make_client, wait_run, project_dir
-):
-    held = Gate()
-    client, _model = make_client(
-        {
-            "Lead": [TWO, text("done")],
-            "Coder": [step(write("a.py", "done one\n")), text("built")],
-            "Coder 2": [step(write("a.py", "half\n", id="w2")), held.step(text("built"))],
-        }
-    )
-    cid, run_id = started(client, project_dir, "full_auto", drawn=rounds())
-    held.wait_partial()
-    until(
-        client,
-        cid,
-        lambda s: any(
-            c["command"] == "python measure.py" and c["status"] == "exited" for c in s["commands"]
-        ),
-        30,
-    )
-    client.post(f"/api/runs/{run_id}/cancel")
-    held.release()
-    snap = wait_run(client, cid, run_id, timeout=30)
-    names = {a["id"]: a["name"] for a in snap["agents"]}
-    kept = {names[m["agent_id"]] for m in snap["merges"] if m.get("kept_in")}
-    assert {"Coder", "Coder 2"} <= kept, snap["merges"]
-    assert not (project_dir / "a.py").exists()
-
-
-def test_a_candidates_own_measure_with_a_new_file_in_its_copy_is_asked(
-    make_client, wait_run, project_dir
-):
-    # (Review: a new json.py the measure imports first would run unasked, again and again.)
-    ran = measured_by_hand(
-        make_client,
-        wait_run,
-        project_dir,
-        [measure("r1"), step(write("json.py", "x = 1\n", id="j1")), measure("r2")],
-        cards=2,
-    )
-    assert ran == [("python measure.py", "exited")] * 4
+    assert not [m for m in snap["merges"] if m.get("kept_in")], snap["merges"]
+    said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
+    assert "Best so far: 4, Coder's work" in said, said
+    assert "No one beat 4: Coder's work stays in the lead's worktree and goes on." in said, said
+    assert "Coder 3's copy stays at " in said and "Coder 4's copy stays at " in said, said

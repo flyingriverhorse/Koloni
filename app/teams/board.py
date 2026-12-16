@@ -12,7 +12,6 @@ from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 
 MAX_NOTE_CHARS = 1500
-MAX_NOTES_PER_TURN = 40
 # What each turn's Lead is given of the turn before, at most, in characters; the rest is
 # for read_notes.
 PUSHED_CHARS = 600
@@ -28,7 +27,7 @@ FROM_ABOVE = "the agent you work for; written for {whom}, not a task for you"
 
 
 NOT_A_LEAD = (
-    "only a team's coordinator writes a note for every team: leave out everyone, and "
+    "only a team's lead writes a note for every team: leave out everyone, and "
     "your note is your team's"
 )
 
@@ -68,14 +67,6 @@ def no_room() -> str:
         "this turn's notebook has no room left for a note of that length: every agent is "
         "handed all of it. Write something shorter, or tell the one agent it is for with "
         "message_agent."
-    )
-
-
-def full() -> str:
-    """The error text for a turn whose notebook already has `MAX_NOTES_PER_TURN` notes."""
-    return (
-        f"limit of {MAX_NOTES_PER_TURN} notes per turn reached. Nothing more can be written "
-        "on this turn's notebook."
     )
 
 

@@ -12,7 +12,7 @@ import {
 import { waitingIn } from '../board/waiting'
 import { inProject } from '../changes/copies'
 import { currentTurn, turnOf, turnRows } from '../canvas/turns'
-import type { AppSettings, Project, Provider, Role } from '../api/types'
+import type { AppSettings, Provider, Role } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
 import { saveSettings, useSettings } from '../state/settings'
 import { type ChatTab, useApp } from '../state/store'
@@ -29,10 +29,9 @@ import { ofChat } from '../ready/ready'
 import { useReady } from '../ready/useReady'
 import { nextTopic, titleOf } from '../topics/topics'
 import { AskCard } from './AskCard'
-import { ChatTodoQueue } from './TodoQueue'
 import { candidatesArgs } from './candidates'
 import { Composer, type ComposerTopic } from './Composer'
-import { type Checks, judgeWordsOf, type Start, startOf } from './levels'
+import { type Start, startOf } from './levels'
 import { Earlier } from './Earlier'
 import { MessageList, type RequestHandlers } from './MessageList'
 import { ChatStoryStrip } from './StoryStrip'
@@ -40,24 +39,11 @@ import { AtWorkLine } from './AtWorkLine'
 import { PreferenceAsk } from './PreferenceAsk'
 import { DecidedChip } from './DecidedLine'
 import { toFront } from '../shell/move'
-import { testsRun } from '../shell/sections/afterChangeWords'
 import { FilesWindow } from '../views/FilesWindow'
 import { keyOf, useViews } from '../views/views'
 
 const OPEN_KEY = 'koloni-chat-open'
 
-/** S10's switch in the level menu: this chat's word against Settings' After a change, with its folder's test command;
- *  none in a chat with no folder, or before Settings are read. */
-function checksOf(conv: ConvState | null, project: Project | null, settings: AppSettings | null): Checks | undefined {
-  if (!conv || !project || !settings) return undefined
-  return {
-    chat: conv.conversation.after_change,
-    project: settings.after_change,
-    command: testsRun(project, false),
-    rounds: settings.fix_rounds,
-    onChange: value => void useApp.getState().setAfterChange(value),
-  }
-}
 /** What each tab is, said on hover: the user found Talk and Notes easy to forget. */
 const TAB_HINTS = {
   Chat: 'Your conversation with the Orchestrator',
@@ -545,7 +531,6 @@ function handlersOf(): RequestHandlers {
     onDecideSpawn: app.decideSpawn,
     onDecideRole: app.decideRole,
     onDecideMerge: app.decideMerge,
-    onCommitMerge: app.commitMerge,
     onAnswer: app.answerQuestion,
   }
 }
@@ -561,7 +546,6 @@ function modelPicker(conv: ConvState | null, providers: Provider[], roles: Role[
       providers={providers}
       providerId={start.provider_id}
       modelId={start.model_id}
-      leadAuto={start.lead_auto}
       leadEffort={conv?.conversation.lead_effort ?? null}
       onSave={app.setModelChoice}
       onModels={app.providerModels}
@@ -591,7 +575,6 @@ export function ChatPanel() {
   const location = useApp(s => s.projects.find(p => p.id === s.projectId)?.exec_location)
   const { open, toggle, onKeyDown, box } = useChatOpen(conv, tab)
   const workspace = useWorkspace(open, conv)
-  const project = useApp(s => s.projects.find(p => p.id === s.projectId))
   // (0.1.11: Full auto's judge is the app's, every project's)
   const appSettings = useSettings(s => s.settings)
   const { count, unread, handoffs, notes, latest } = useCounts(conv, open)
@@ -626,15 +609,13 @@ export function ChatPanel() {
       <AskCard conv={conv} open={open} tab={tab} onAnswer={app.answerQuestion} />
       {/* suggest_preference: a line for your preferences from your own words, yours to Add. */}
       <PreferenceAsk conv={conv} open={open} />
-      {/* 0.1.8: the chat's To-do queue, over the box: what waits, and that your message goes first. */}
-      <ChatTodoQueue conv={conv} open={open} />
       {/* Open, under the chat; closed, the small box's one line - the same box, the same draft. */}
       <Composer
         compact={!open}
         unseen={unseenOn(chosen)}
         running={conv !== null && activeRun(conv) !== null}
         permissionMode={start.permission_mode}
-        onSend={async (content, fresh, overBudget, files, now) => {
+        onSend={async (content, fresh, overBudget, files, now, pasted = []) => {
           // Auto-read of a short summary: the Lead is asked for the line to say, in the language and manner chosen.
           const why = await useApp.getState().send(content, {
             ...topicOf(fresh),
@@ -644,6 +625,8 @@ export function ChatPanel() {
             ...(now && { now: true }),
             // (Read from what was typed, on this page only: the server never reads it from the text.)
             ...wishOf(content),
+            // (What of it was pasted, always sent: a message with none is all pasted for a push.)
+            pasted,
           })
           // Writing into a trigger's topic was chosen for that one message.
           setInto(null)
@@ -657,10 +640,8 @@ export function ChatPanel() {
         planFirst={start.plan_first}
         onPlanFirst={on => useApp.getState().setPlanFirst(on)}
         judge={appSettings?.full_auto_judge}
-        judgeWords={judgeWordsOf(appSettings)}
         judgeRisky={appSettings?.judge_risky}
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
-        checks={checksOf(conv, project, appSettings)}
         location={location}
         candidates={candidatesHere(conv, roles, appSettings)}
         workspace={workspace.button('chat')}

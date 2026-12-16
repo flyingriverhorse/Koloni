@@ -61,22 +61,6 @@ test('a test run at work shows its tool and when it started, and no number it ha
   expect((nodes[0].data as AgentData).checked).toBe('● checking…')
 })
 
-test('S5b: a live try of KOLONİ’s - a tool’s --help, a dev server - is no test run of the turn', () => {
-  const tried = (id: string, line: string) => ({
-    ...proofCall(id, 'running', '2026-10-05T10:00:03Z', line),
-    provider_call_id: `koloni_proof_try_${id}`,
-  })
-  const { data } = drawn(
-    convState({
-      runs: [run('r')],
-      agents: [agent('r')],
-      toolCalls: [proofCall('p1', 'succeeded'), tried('t1', 'npm run dev'), tried('t2', 'npm run dev')],
-    }),
-  )
-  expect(data?.running).toBeNull()
-  expect(data?.rounds).toBe(0)
-})
-
 test('a test run aside (agents’ work tried together, the old code) is no pass and no node - shown only while it runs', () => {
   const aside = (id: string, status: 'running' | 'succeeded') => ({
     ...proofCall(id, status),
@@ -273,7 +257,6 @@ test('the strip says still failing or not checked; the tool is the runner, not p
     lines: [],
     stoppable: false,
     rounds: 2,
-    recipe: false,
   }
   expect(stripOf({ ...base, lines: [{ state: 'failed', text: 'x' }] })).toBe('✗ still failing · 2 rounds')
   expect(stripOf({ ...base, lines: [{ state: 'not_run', text: 'No test command' }] })).toBe('not checked')
@@ -358,11 +341,10 @@ test('the node shows what runs now and each line; its ⋯ stops the check and op
       lines: [{ state: 'failed', text: 'pytest · 12 ✓ · 2 ✗' }],
       stoppable: true,
       rounds: 0,
-      recipe: true,
     })
     expect(screen.getByText('● pytest')).toBeInTheDocument()
     expect(screen.getByText('✗ pytest · 12 ✓ · 2 ✗')).toHaveAttribute('data-state', 'failed')
-    expect(screen.getByText('KOLONİ · end of the recipe')).toBeInTheDocument()
+    expect(screen.getByText('KOLONİ')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Checks: more' }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Stop this check' }))
     expect(post).toHaveBeenCalledWith('/runs/r/check/stop')
@@ -382,7 +364,6 @@ test('with nothing running the menu has no Stop', async () => {
     lines: [{ state: 'passed', text: 'pytest · 4 ✓' }],
     stoppable: false,
     rounds: 0,
-    recipe: false,
   })
   await userEvent.click(screen.getByRole('button', { name: 'Checks: more' }))
   expect(screen.queryByRole('menuitem', { name: 'Stop this check' })).toBeNull()
@@ -427,7 +408,7 @@ test('S6 rows on the node: the related step, the whole suite running after the a
   }
 })
 
-test('a turn of a chat with checks off: no node - the Orchestrator’s strip says it', () => {
+test('an answer from before 0.2.0 of a chat with checks off: no node - the Orchestrator’s strip says it', () => {
   const nodes: GraphNode[] = [{ id: 'agent:r', kind: 'agent', runId: 'r', refId: 'r', data: {} as AgentData }]
   const edges: GraphEdge[] = []
   const state = convState({
@@ -441,7 +422,7 @@ test('a turn of a chat with checks off: no node - the Orchestrator’s strip say
   expect(deriveGraph(state).nodes.some(node => node.kind === 'checks')).toBe(false)
 })
 
-test('a turn of a project whose After a change is Nothing: no node, and no strip - the Checked section says it', () => {
+test('an answer from before 0.2.0 of a project at After a change Nothing: no node, and no strip - the Checked section says it', () => {
   // (CI, 0.1.6: the e2e project at Nothing drew a Checks node for a turn KOLONİ checked nothing in; then its strip took the
   // agent node's last line, "3 files" - the project's standing choice is not said on every Orchestrator)
   const nodes: GraphNode[] = [{ id: 'agent:r', kind: 'agent', runId: 'r', refId: 'r', data: {} as AgentData }]
@@ -474,13 +455,8 @@ test('N1: a turn that changed nothing, its turn before still failing said again 
   expect((nodes[0].data as AgentData).checked).toBeUndefined()
 })
 
-test('the menu turns checks off for this chat - not where they are off already', async () => {
-  const off = vi.fn().mockResolvedValue(undefined)
-  const conv = convState({})
-  useApp.setState({
-    conv: { ...conv, conversation: { ...conv.conversation, after_change: null } },
-    setAfterChange: off,
-  })
+test('the menu has no Off for this chat (0.2.0: whether to run the checks is the Orchestrator’s) - Open its log stays', async () => {
+  useApp.setState({ conv: convState({}) })
   const data: ChecksData = {
     runId: 'r',
     leadId: 'r',
@@ -488,17 +464,10 @@ test('the menu turns checks off for this chat - not where they are off already',
     lines: [{ state: 'passed', text: 'pytest · 4 ✓' }],
     stoppable: false,
     rounds: 0,
-    recipe: false,
   }
-  const { unmount } = shown(data)
-  await userEvent.click(screen.getByRole('button', { name: 'Checks: more' }))
-  await userEvent.click(screen.getByRole('menuitem', { name: 'Off for this chat' }))
-  expect(off).toHaveBeenCalledWith('off')
-  unmount()
-  useApp.setState({ conv: { ...conv, conversation: { ...conv.conversation, after_change: 'off' } } })
   shown(data)
   await userEvent.click(screen.getByRole('button', { name: 'Checks: more' }))
-  expect(screen.queryByRole('menuitem', { name: 'Off for this chat' })).toBeNull()
+  expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Open its log'])
 })
 
 test('S3: KOLONİ’s Reviewer is drawn in the Checks box, not as a node of its own; no round goes back as a line', () => {
@@ -533,8 +502,6 @@ test('S3: KOLONİ’s Reviewer is drawn in the Checks box, not as a node of its 
             why: null,
             sent: null,
             fixers: [],
-            diagnosis: null,
-            tier: null,
           },
         ],
       },
@@ -554,7 +521,7 @@ test('S3: KOLONİ’s Reviewer is drawn in the Checks box, not as a node of its 
   expect(graph.nodes.find(n => n.kind === 'checks')?.data).toMatchObject({ running: null })
 })
 
-test('S5a: a kind of work is one line, as a test run is - its files that passed and failed; switched off, not checked', () => {
+test('S5a: a kind of work is one line, as a test run is - its files that passed and failed; a kind no longer checked (0.2.0: data, slides, on record from before) shows each row as it is', () => {
   const rows = [
     row('note', 'No tests: only documents, slides, diagrams or data changed'),
     row('passed', 'README.md: 3 links, all found', { kind: 'docs' }),
@@ -566,26 +533,14 @@ test('S5a: a kind of work is one line, as a test run is - its files that passed 
   expect(linesOf(rows)).toEqual([
     { state: 'note', text: rows[0].text },
     { state: 'failed', text: 'documents · 1 ✓ · 1 ✗' },
-    { state: 'passed', text: 'data · 1 ✓' },
-    { state: 'note', text: 'slides · not checked' },
+    { state: 'passed', text: 'a.csv: 3 rows × 2 columns' },
+    { state: 'note', text: 'Not checked: slides switched off for this project' },
   ])
   const { data, nodes } = drawn(
     convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')], messages: [checked(rows)] }),
   )
   expect(data?.lines).toHaveLength(4)
   expect((nodes[0].data as AgentData).checked).toBe('✗ still failing')
-})
-
-test('S5c: a recipe’s turn whose Checks step checks nothing: no node - the strip says so', () => {
-  const nodes: GraphNode[] = [{ id: 'agent:r', kind: 'agent', runId: 'r', refId: 'r', data: {} as AgentData }]
-  const rows = [row('note', "Not checked: this recipe's Checks step checks nothing", { kind: 'recipe_off' })]
-  const state = convState({
-    runs: [run('r', 'completed')],
-    agents: [agent('r', 'completed')],
-    messages: [checked(rows)],
-  })
-  expect(checksNode(state, run('r', 'completed'), nodes, [])).toBeNull()
-  expect((nodes[0].data as AgentData).checked).toBe('not checked · off in the recipe’s Checks step')
 })
 
 test('k-canli-016: tests passed and a Reviewer holds - the strip says on hold, not still failing', () => {

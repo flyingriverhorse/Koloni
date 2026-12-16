@@ -17,11 +17,11 @@ export const STARTERS: Record<Start['started_by'], string> = {
   koloni: 'KOLONİ itself',
 }
 
-/** A starter in a line: "3 messages by you", "2 requests by KOLONİ itself" (these are in no message). */
+/** A starter in a line: "3 answers to your messages", "2 requests by KOLONİ itself" (these are in no message). */
 export const started = (row: Start) =>
   row.started_by === 'koloni'
     ? `${count(row.agents)} ${row.agents === 1 ? 'request' : 'requests'} by KOLONİ itself`
-    : `${count(row.runs)} ${row.runs === 1 ? 'message' : 'messages'} by ${row.started_by === 'trigger' ? 'a trigger' : 'you'}`
+    : `${count(row.runs)} ${row.runs === 1 ? 'answer' : 'answers'} ${row.started_by === 'trigger' ? 'a trigger started' : 'to your messages'}`
 
 /** A row's tokens, sent and written; null where neither was reported. */
 export const tokensOf = (row: { input_tokens: number | null; output_tokens: number | null }) =>

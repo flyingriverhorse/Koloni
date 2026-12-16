@@ -594,7 +594,8 @@ def test_a_role_widened_since_gives_no_more_than_the_lead_has(make_client, wait_
     client, model, pid, cid = setup(make_client, project_dir, scripts)
     snap, first = turn(client, wait_run, cid, FIRST)
     old = next(a for a in agents_of(snap, first["id"]) if a["name"] == "Reviewer")
-    assert "write_file" not in old["tools"] and "run_command" not in old["tools"]
+    # (the built-in Reviewer as it came: run_command held to reads and the approved tests)
+    assert "write_file" not in old["tools"] and "run_command" in old["tools"]
     reviewer, lead = role_of(client, "Reviewer"), role_of(client, "Lead")
     assert (
         client.patch(
@@ -644,7 +645,7 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
 ):
     from app.agent import ASK_NOT_REPORT, TRUST_RECORD
     from app.agent.context_mixin import NO_CHANGE_TOLD
-    from app.agent.words import NEAR_TESTS
+    from app.agent.words import OWN_TESTS
     from app.executors.host import SHELL_WRITES
     from app.teams.handoff import REPORT_PROMPT
 
@@ -659,16 +660,20 @@ def test_a_chain_of_ten_links_stays_within_the_budget_and_keeps_task_and_report(
     monkeypatch.setattr("app.executors.host._pwsh", lambda: None)
     budget = (
         # (368 of it slack the shortened links' share needs: once labelled as twice a thin-task
-        # line, which never reached this request)
+        # line, which never reached this request; less half the 72 characters of the test
+        # sentence of 0.2.0, counted twice below: passes from 26 to 50 off, so 36)
         9668
+        - 36
         + len(ASK_NOT_REPORT)
         + len(NO_CHANGE_TOLD)
         + 440
-        + 2
-        * (77 + len(SHELL_WRITES) + len(REPORT_PROMPT) + len(TRUST_RECORD) + len(NEAR_TESTS) + 2)
+        + 2 * (77 + len(SHELL_WRITES) + len(REPORT_PROMPT) + len(TRUST_RECORD) + len(OWN_TESTS) + 2)
+        # (0.2.0: every writer is told OWN_TESTS, 89 characters longer than 0.1.13's NEAR_TESTS: the
+        # chain then fit whole, so the filler grew a phrase and the budget with it - measured)
+        + 291
     )
     settings_env["KOLONI_CONTEXT_CHARS"] = str(budget)
-    filler = " lorem ipsum dolor sit amet" * 14
+    filler = " lorem ipsum dolor sit amet" * 15
     lead = [
         step(call("spawn_agent", {"role": "Coder", "task": f"TASK-1 start{filler}"}, "s1")),
         text("ok"),
@@ -821,6 +826,11 @@ def test_nothing_of_an_earlier_topic_reaches_the_lead_of_a_new_one(
     assert "Earlier topics" not in going_on
     turn(client, wait_run, cid, THIRD, new_topic=True)
     (fresh,) = sent_to(model, THIRD)
+    from app.agent.words import REVIEW_YOURS
+
+    # (what every Orchestrator is told of a Reviewer it opens names read_file: no earlier call)
+    told = json.loads(fresh)
+    told[0]["content"] = told[0]["content"].replace(REVIEW_YOURS, "")
     for part in (
         "SECRET-ALPHA",
         "FILE-ALPHA",
@@ -834,7 +844,7 @@ def test_nothing_of_an_earlier_topic_reaches_the_lead_of_a_new_one(
         "read_file",
         "hello.py",
     ):
-        assert part not in fresh, part
+        assert part not in json.dumps(told, ensure_ascii=False), part
     # only the name, on one line and as data
     asked = json.loads(fresh)
     assert [m["role"] for m in asked] == ["system", "user"]

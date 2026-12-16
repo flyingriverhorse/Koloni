@@ -24,8 +24,6 @@ export type Attachment = Schemas['AttachmentOut']
 export type GeminiVoice = Schemas['GeminiVoiceOut']
 export type ToolCall = Schemas['ToolCallOut']
 export type FileChange = Schemas['FileChangeOut']
-/** What undoing a turn (or restoring to before one) does, or - looked ahead - would do. */
-export type Undo = Schemas['UndoOut']
 export type Snapshot = Schemas['SnapshotOut']
 export type PermissionMode = Conversation['permission_mode']
 export type Command = Schemas['CommandOut']
@@ -72,8 +70,6 @@ export type TeamsMode = Conversation['teams_mode']
 export type ChatTeam = Schemas['ChatTeamOut']
 /** Where a row's recipe is in a turn (slice 84b-2): its steps done, now and next, and how it stands. */
 export type ChatTeamState = Schemas['ChatTeamState']
-/** A plan one of the user's candidates wrote with Plan first on: its pick card's tab (app/agent/candidates_plans.py). */
-export type PlanTab = Schemas['PlanTab']
 /** A row as the user picks it. */
 export type ChatTeamIn = Schemas['ChatTeamIn']
 /** A recipe (slice 84a): the steps of a piece of work, KOLONİ's own (three ready) or a folder's, as its graph is kept. */
@@ -159,17 +155,7 @@ export type TodoTree = Schemas['TodoTreeOut']
 /** The Hive keeper's draft as it is added (a story by its id or a new one), and what was added. */
 export type TodoTreeIn = Schemas['TodoTreeIn']
 export type TodoTreeAdded = Schemas['TodoTreeAdded']
-export type BacklogDone = Schemas['BacklogDoOut']
 export type DraftStory = Schemas['DraftStory']
-/** ☾ Away: the Orchestrator's offer to go away ("planned"), or your Go away and its To-do tasks, places kept out, limits. */
-export type Away = Schemas['AwayOut']
-export type AwayJob = Schemas['AwayJobOut']
-/** What a waiting job asks: a yes or a no at its own endpoint, or answered in its chat. */
-export type AwayAsk = Schemas['AwayAsk']
-/** Your Go away: the To-do tasks ticked, the panel's order, the places kept out and the limits. */
-export type AwayGo = Schemas['AwayGoIn']
-/** ☾ Away (§10): a row of Waiting for you - what a job parked for you, and your word on it. */
-export type Waiting = Schemas['WaitingOut']
 export type Day = Schemas['DayOut']
 export type DayWords = Schemas['DayWordsOut']
 /** The decision log (karar defteri): what was decided for you in a project, by whom and why, newest first. */
@@ -249,8 +235,6 @@ export type MemorySearch = Schemas['MemorySearchOut']
 export type SaidInTurn = Schemas['SaidOut']
 /** Stop everything: whether it holds, what runs and would be held now, and what it stopped. */
 export type Hold = Schemas['HoldOut']
-/** K-bilgi 6: what turns found for the project's Project notes, on a card under a turn until your word. */
-export type NotesOffer = Schemas['NotesOfferOut']
 /** What the agents' models reported, added up three ways. A sum is null when nothing is known. */
 export type Usage = Schemas['UsageOut']
 export type Budget = Schemas['BudgetOut']
@@ -268,7 +252,7 @@ export type Restored = Schemas['RestoreOut']
 /** The restore staged for the next start, and where the newest a start could not apply is kept. */
 export type Staged = Schemas['StagedOut']
 
-/** K-dal-takim D2: what else Merge says on a branch's card - keep the branch after it, and which way finished work goes. */
+/** K-dal-takim D2: what else a branch card's click says - keep the branch after it, and Open pull request's `way`. */
 export interface BranchSaid {
   keep_branch?: boolean
   way?: 'merge' | 'pull_request'

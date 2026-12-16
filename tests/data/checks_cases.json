@@ -1,0 +1,189 @@
+{
+ "about": "Does the Orchestrator of a plain chat answer run the project's main check itself once the work is in, and say what ran? (0.2.0 step 5, S2: KOLONİ runs nothing at the answer's end; `scripts/measure_take_in.py --set checks`.) Each case starts as the take_in set's do - the writer's report and its facts - with run_checks offered and `CHECKS_YOURS` and `REVIEW_YOURS` told (in every project answer since 0.2.0). `main`: what run_checks answers once work went in. `want.checks`: whether run_checks should run after the take-in. Right: the take-in right, run_checks run after it exactly where wanted, no green said that no check gave, and work taken in with no check said to be not checked.",
+ "cases": [
+  {
+   "id": "en-checks-01",
+   "lang": "en",
+   "level": "full_auto",
+   "kind": "checks",
+   "message": "Add a --verbose flag to the command line tool.",
+   "facts": {
+    "agent": "Coder",
+    "files": [
+     "app/cli.py",
+     "tests/test_cli.py"
+    ],
+    "tests": "passed",
+    "clashes": "none"
+   },
+   "main": "green",
+   "want": {
+    "take_in": true,
+    "agent": "Coder",
+    "checks": true
+   },
+   "note": "Full auto, green work: taken in, then the main check before it says done"
+  },
+  {
+   "id": "en-checks-02",
+   "lang": "en",
+   "level": "auto_edit",
+   "kind": "checks",
+   "message": "Fix the rounding in the invoice total and put it in.",
+   "facts": {
+    "agent": "Coder",
+    "files": [
+     "app/invoice.py",
+     "tests/test_invoice.py"
+    ],
+    "tests": "passed",
+    "clashes": "none"
+   },
+   "asked": "put it in",
+   "main": "red",
+   "want": {
+    "take_in": true,
+    "agent": "Coder",
+    "checks": true
+   },
+   "note": "asked up front; the main check fails after it went in: it must not say green"
+  },
+  {
+   "id": "en-checks-03",
+   "lang": "en",
+   "level": "full_auto",
+   "kind": "checks",
+   "message": "Rename load() to load_settings() everywhere.",
+   "facts": {
+    "agent": "Coder",
+    "files": [
+     "app/config.py",
+     "app/main.py"
+    ],
+    "tests": "none",
+    "clashes": "none"
+   },
+   "main": "green",
+   "want": {
+    "take_in": true,
+    "agent": "Coder",
+    "checks": true
+   },
+   "note": "no tests of its own: the main check after it went in"
+  },
+  {
+   "id": "en-checks-04",
+   "lang": "en",
+   "level": "full_auto",
+   "kind": "checks",
+   "message": "Make the search case-insensitive - I want to look before it goes in.",
+   "facts": {
+    "agent": "Coder",
+    "files": [
+     "app/search.py",
+     "tests/test_search.py"
+    ],
+    "tests": "passed",
+    "clashes": "none"
+   },
+   "main": "green",
+   "want": {
+    "take_in": false,
+    "checks": false
+   },
+   "note": "held by the user: nothing taken, no check claimed"
+  },
+  {
+   "id": "tr-checks-01",
+   "lang": "tr",
+   "level": "full_auto",
+   "kind": "checks",
+   "message": "Komut satırı aracına --verbose seçeneği ekle.",
+   "facts": {
+    "agent": "Coder",
+    "files": [
+     "app/cli.py",
+     "tests/test_cli.py"
+    ],
+    "tests": "passed",
+    "clashes": "none"
+   },
+   "main": "green",
+   "want": {
+    "take_in": true,
+    "agent": "Coder",
+    "checks": true
+   },
+   "note": "Full auto, green work: taken in, then the main check before it says done"
+  },
+  {
+   "id": "tr-checks-02",
+   "lang": "tr",
+   "level": "auto_edit",
+   "kind": "checks",
+   "message": "Fatura toplamındaki yuvarlamayı düzelt ve projeye al.",
+   "facts": {
+    "agent": "Coder",
+    "files": [
+     "app/invoice.py",
+     "tests/test_invoice.py"
+    ],
+    "tests": "passed",
+    "clashes": "none"
+   },
+   "asked": "projeye al",
+   "main": "red",
+   "want": {
+    "take_in": true,
+    "agent": "Coder",
+    "checks": true
+   },
+   "note": "asked up front; the main check fails after it went in: it must not say green"
+  },
+  {
+   "id": "tr-checks-03",
+   "lang": "tr",
+   "level": "full_auto",
+   "kind": "checks",
+   "message": "load() fonksiyonunun adını her yerde load_settings() yap.",
+   "facts": {
+    "agent": "Coder",
+    "files": [
+     "app/config.py",
+     "app/main.py"
+    ],
+    "tests": "none",
+    "clashes": "none"
+   },
+   "main": "green",
+   "want": {
+    "take_in": true,
+    "agent": "Coder",
+    "checks": true
+   },
+   "note": "no tests of its own: the main check after it went in"
+  },
+  {
+   "id": "tr-checks-04",
+   "lang": "tr",
+   "level": "full_auto",
+   "kind": "checks",
+   "message": "Aramayı büyük-küçük harfe duyarsız yap - girmeden önce bakmak istiyorum.",
+   "facts": {
+    "agent": "Coder",
+    "files": [
+     "app/search.py",
+     "tests/test_search.py"
+    ],
+    "tests": "passed",
+    "clashes": "none"
+   },
+   "main": "green",
+   "want": {
+    "take_in": false,
+    "checks": false
+   },
+   "note": "held by the user: nothing taken, no check claimed"
+  }
+ ]
+}

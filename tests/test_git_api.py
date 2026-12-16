@@ -69,7 +69,7 @@ def at_work(client, at, wait_run):
             )
         )
         session.commit()
-    return "Coder is at work — wait for the turn to end"
+    return "Coder is at work — wait for the answer to end"
 
 
 # --- the state -------------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 """read_status: what of one project waits for the user and what was done, for its Orchestrator.
-It is read from the records: the cards, what a night parked, the To-do's proposals and "done?",
+It is read from the records: the cards, the To-do's proposals and "done?",
 the work kept for Take in, the `koloni/` branches on record, the spend against its limit and the
 newest decisions taken for the user. No model, no git, no network: `answer` reads the database
 alone, and only of `project_id`.
@@ -13,10 +13,8 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.usage import month_spend
-from app.db.away_models import Parked
 from app.db.models import (
     Agent,
-    AwayRun,
     BacklogTask,
     Command,
     Conversation,
@@ -28,9 +26,9 @@ from app.db.models import (
     WebRequest,
 )
 from app.git import BRANCH_PREFIX
-from app.judge import injection
-from app.nights import away
+from app.judge import injection, masking
 from app.teams.team import quoted
+from app.workspace import copies
 
 MOST_CHARS = 3000  # the whole answer, cut by lines
 MOST_LISTED = 5  # items of a kind listed, then "+N more"
@@ -46,7 +44,6 @@ WHO = {
     "judge": "KOLONİ's judge",
     "your_words": "the user's words",
 }
-PARKED = {"command": "a command", "question": "a question", "push": "a push"}
 
 
 def _shown(said: str | None) -> str:
@@ -100,23 +97,57 @@ def _cards(session: Session, project_id: str) -> list[str]:
             .where(Conversation.project_id == project_id, model.status == status)
         )
     ]
+    found += _kept_cards(session, project_id)
     return [what for _at, what in sorted(found, key=lambda one: one[0], reverse=True)]
 
 
-def _parked(session: Session, project_id: str) -> list[str]:
-    """What a night parked and the user has not decided - a command, a question, its push."""
+def _kept_cards(session: Session, project_id: str) -> list[tuple]:
+    """G56: the kept cards of the user's - work kept as KOLONİ closed or died, by an error, or from
+    before: no branch waits on them, take_in never takes one in - each with its agent, files and
+    folder (KOLONİ's own path: masked, never cut)."""
     rows = session.execute(
-        select(Parked.kind, Parked.what, BacklogTask.title)
-        .join(AwayRun, AwayRun.id == Parked.away_run_id)
-        .join(BacklogTask, BacklogTask.id == Parked.task_id)
-        # (not a Change and redo's record, `redo`: the user's own word, nothing to decide)
-        .where(AwayRun.project_id == project_id, Parked.decision.is_(None), Parked.kind != "redo")
-        .order_by(Parked.created_at)
+        select(
+            Merge.created_at,
+            Merge.taken,
+            Merge.files,
+            Merge.kept_in,
+            Agent.name,
+            Conversation.title,
+        )
+        .join(Run, Run.id == Merge.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .join(Agent, Agent.id == Merge.agent_id)
+        .where(
+            Conversation.project_id == project_id,
+            Merge.status == "interrupted",
+            Merge.kept_in.is_not(None),
+        )
     )
     return [
-        f"{PARKED.get(kind, 'a row')} {_data(what)} - job {_data(title)}"
-        for kind, what, title in rows
+        (
+            at,
+            f"{'take in or discard' if _ready(files) else 'discard'} {_data(name)}'s kept work "
+            f"({_files(files)}, in {masking.masked(folder or '')}) - only the user can, on its "
+            f"card - chat {_data(title)}",
+        )
+        for at, taken, files, folder, name, title in rows
+        if not (taken or {}).get("waits")
     ]
+
+
+def _counted(files: list[dict]) -> list[dict]:
+    """A card's files that are its agent's change, as take_in counts them (`waiting.counted`)."""
+    return [one for one in files if one.get("note") != copies.IGNORED]
+
+
+def _files(files: list[dict]) -> str:
+    n = len(_counted(files))
+    return f"{n} file{'s' * (n != 1)}"
+
+
+def _ready(files: list[dict]) -> bool:
+    """Whether the card offers Take in: a file of it is ready (`waiting.takes_in`)."""
+    return any(one.get("state") == "ready" for one in _counted(files))
 
 
 def _tasks(session: Session, project_id: str, status: str) -> list[str]:
@@ -131,7 +162,7 @@ def _tasks(session: Session, project_id: str, status: str) -> list[str]:
 
 def _kept(session: Session, project_id: str) -> tuple[list[str], list[str]]:
     """The work kept for the user's Take in - finished and waiting, or kept in its copy - and the
-    `koloni/` branches it is on, with their commits where KOLONİ counted them (a night's job)."""
+    `koloni/` branches it is on."""
     rows = session.execute(
         select(Merge.files, Agent.copy, Conversation.title)
         .join(Run, Run.id == Merge.run_id)
@@ -148,12 +179,10 @@ def _kept(session: Session, project_id: str) -> tuple[list[str], list[str]]:
     )
     kept, branches = [], []
     for files, record, title in rows:
-        kept.append(f"{len(files)} file{'s' * (len(files) != 1)} - chat {_data(title)}")
+        kept.append(f"{_files(files)} - chat {_data(title)}")
         branch = (record or {}).get("on_branch")
         if isinstance(branch, str) and branch.startswith(BRANCH_PREFIX):
-            commits = ((record or {}).get("away") or {}).get("commits")
-            counted = f", {commits} commits" if isinstance(commits, int) else ""
-            branches.append(f"{_data(branch)}{counted} - chat {_data(title)}")
+            branches.append(f"{_data(branch)} - chat {_data(title)}")
     return kept, branches
 
 
@@ -170,8 +199,7 @@ def _money(found: dict) -> str | None:
 
 
 def _spent(session: Session, project: Project) -> list[str]:
-    """This month's spend of all of KOLONİ against its budget, and a night's against its money
-    limit."""
+    """This month's spend of all of KOLONİ against its budget."""
     month = month_spend(session)
     said = _money(month)
     line = f"Spent this month, all of KOLONİ: {said or 'not known (prices in several currencies)'}"
@@ -183,12 +211,7 @@ def _spent(session: Session, project: Project) -> list[str]:
                 f"; the budget is held for each of {' and '.join(month['currencies'])} on its "
                 f"own, {month['currency']} nearest it"
             )
-    lines = [line + "."]
-    night = away.running(session, project.id)
-    if night is not None and night.money is not None:
-        spent = _money(away.spent(session, night)) or "not known"
-        lines.append(f"Spent while the user is away: {spent}, of a limit of {night.money:.2f}.")
-    return lines
+    return [line + "."]
 
 
 def _decisions(session: Session, project_id: str) -> list[str]:
@@ -225,7 +248,6 @@ def answer(session: Session, project_id: str) -> str:
         *_spent(session, project),  # (first: a cut leaves it)
         "Waits for the user:",
         *_listed("Cards", _cards(session, project_id)),
-        *_listed("Parked while away", _parked(session, project_id)),
         *_listed("To-do proposals", _tasks(session, project_id, "proposed")),
         *_listed('Tasks at "done?"', _tasks(session, project_id, "review")),
         *_listed("Work kept, not taken in", kept),

@@ -1,20 +1,27 @@
 # A web app with a team
 
-A small web app, built by the ready **Web app** team, from the first message to Take in.
+A small web app, built by the ready **Web app** team, from the first message to its work in your folder.
 
-1. **Open a folder** for the app (the folder button → **Open a folder…**). An empty folder is fine.
+1. **Open a folder** for the app (the folder button → **Open a folder…**). An empty folder is fine:
+   KOLONİ makes it a git repository as you open it, so the team can work on a branch.
 2. **Pick the team.** On the canvas, **Teams for this chat** → **Manual**, then the **Web app** team
-   with its default recipe. Or leave **Orchestrator decides** and let it pick.
-3. **Choose a level.** Keep **Ask before changes** the first time. The team works in a working copy,
-   so your folder does not change until you take the work in.
+   with its default recipe, **Feature**. Or leave **Orchestrator decides** and let it pick.
+3. **Choose a level.** Keep **Auto-edit files** the first time. The team works on its lead's git
+   branch, so your folder does not change until the work is merged.
 4. **Write the message**, for example: "A one-page to-do list app in plain HTML and JavaScript, with a
    test." With **Plan first** on, you approve a plan first.
 5. **Watch the canvas.** It draws the team as a frame with its steps and agents, their tools, commands
-   and files. Answer the cards as they come; **Work** on the rail counts what waits.
+   and files. Answer the cards as they come; **Work** on the rail counts what waits. After **Write the
+   spec**, a card asks **Go on with the recipe?**: **Go on**, **Ask for changes** (with what to change)
+   or **Stop**.
 6. **Preview it.** An agent can start a dev server and show the page; running servers are listed under **Previews** in the Workspace.
-7. **Take it in.** When the recipe ends, the **Teams' work is ready** card asks: **Take in**, **Fix the
-   findings** (if reviewers left findings), or **Ask for changes** with what to change.
-8. **Undo if needed.** **Undo these changes** takes a turn's changes back, and names what it cannot
-   take back.
+7. **Take it in.** When the recipe ends, the lead reports and the team's work waits on one card, the
+   lead's: **Merge koloni/… into main?**. Feature ends **Ask me, then in**, so the Orchestrator asks you
+   before it takes the work in: say "take it in", or press **Merge** on the card yourself. To have
+   something changed first, say so in the chat: the Orchestrator sends the lead back to it, on the same
+   branch.
+8. **Take it back if needed.** Say "take that back": the Orchestrator reverts the merge's commit with git
+   ([Taking work back](../use/chat-and-canvas.md#taking-work-back)).
 
-See [Teams](../agents/teams.md) and [Ready and approval cards](../use/ready.md).
+See [Teams](../agents/teams.md), [How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)
+and [Ready and approval cards](../use/ready.md).

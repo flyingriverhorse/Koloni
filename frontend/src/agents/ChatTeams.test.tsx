@@ -97,7 +97,7 @@ test('the button says the mode; the window switches it at once', async () => {
   expect(within(panel()).getByRole('radio', { name: /No teams/ })).toBeChecked()
   // (Tarif maliyeti T2: a small change needs no team - and is checked all the same.)
   expect(within(panel()).getByRole('radio', { name: /^Orchestrator decides/ })).toHaveAccessibleName(
-    'Orchestrator decidesIt picks the teams and a recipe for each, and says why. A small change (a few lines in one or two files) needs no team: it makes it with one agent (or itself, where the project lets it write), and KOLONİ checks it all the same.',
+    'Orchestrator decidesIt picks the teams and a recipe for each, and says why. A small change (a few lines in one or two files) needs no team: it makes it with one agent (or itself, where the project lets it write).',
   )
   await userEvent.click(within(panel()).getByRole('radio', { name: /Manual/ }))
   expect(onChange).toHaveBeenCalledWith({ teams_mode: 'manual' })
@@ -168,7 +168,25 @@ test('a row its recipe runs for says where it is and what its agents reported, a
   expect(onStop).toHaveBeenCalledWith('web')
 })
 
-test('a running recipe can be finished now, its work to Ready for you; its buttons wait for the answer', async () => {
+test('an older chat’s row that ended "ready" says it is at its end - no Ready for you since 0.2.0', async () => {
+  const state = {
+    run_id: 'r',
+    team: 'Web app',
+    recipe: 'Feature',
+    status: 'ready' as const,
+    why: null,
+    steps: [],
+    agents: [],
+    ended_ready: true,
+    passes: [],
+  }
+  show({ teams_mode: 'manual', teams: [row('web', { state })] })
+  await userEvent.click(screen.getByRole('button', { name: 'Teams for this chat: 1 team, Manual' }))
+  expect(panel()).toHaveTextContent('Feature: at its end ·')
+  expect(panel()).not.toHaveTextContent('Feature: ready')
+})
+
+test('a running recipe can be finished now, its work to its end; its buttons wait for the answer', async () => {
   const state = {
     run_id: 'r',
     team: 'Web app',

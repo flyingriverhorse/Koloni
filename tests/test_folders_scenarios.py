@@ -67,7 +67,7 @@ def test_in_a_read_only_folder_reading_needs_no_card(make_client, wait_run, proj
     client, _model = make_client([read(shelf / "notes.md"), text("done")])
     pid = project(client, project_dir, read_in=[str(shelf)])
     assert client.get(f"/api/projects/{pid}").json()["read_in"] == [str(shelf)]
-    cid, run_id = converse(client, pid, mode="ask")
+    cid, run_id = converse(client, pid, mode="auto_edit")
     snap = wait_run(client, cid, run_id)
     (tool,) = snap["tool_calls"]
     assert tool["status"] == "succeeded" and "shelf notes" in tool["result"]

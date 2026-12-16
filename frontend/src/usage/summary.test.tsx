@@ -219,7 +219,7 @@ test('who started it is a bar each, by its money; its numbers folded under', () 
   expect(you).toHaveTextContent('You≈ 15.90 USD')
   expect(itself).toHaveTextContent('KOLONİ itself≈ 0.60 USD')
   expect(you.querySelector('.usage-share i')).toHaveStyle({ width: '100%' })
-  expect(within(who).getByText('3 messages by you · 2 requests by KOLONİ itself')).toBeInTheDocument()
+  expect(within(who).getByText('3 answers to your messages · 2 requests by KOLONİ itself')).toBeInTheDocument()
   expect(within(who).getByRole('table', { name: 'Usage by who sent the message' })).toBeInTheDocument()
 })
 

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { contrasts, level, LINK, OWN, putAppBack } from './helpers'
+import { contrasts, LINK, OWN, putAppBack } from './helpers'
 import { APP_PORT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: it opens no fresh chat, so it starts from the defaults too, not from
@@ -801,17 +801,15 @@ test('the Orchestrator’s git tool: each action a card with the line KOLONİ wr
   await page.goto('about:blank')
   await page.goto(LINK)
   await page.getByLabel('Message', { exact: true }).waitFor()
-  await level(page, 'ask')
   await page.getByLabel('Message', { exact: true }).fill('k-git-araci: commit what changed and push it')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 
-  // At Ask each action that changes something waits on a card, with the command line KOLONİ wrote for it.
+  // At Auto-edit `stage` goes without a card, as a file's edit does; a commit waits on a card, with the command line
+  // KOLONİ wrote for it.
   const chat = page.getByRole('region', { name: 'Chat' })
   const WAIT = { timeout: 20_000 }
-  await expect(chat.getByText('git add -- hello.py').first()).toBeVisible(WAIT)
-  expect(toolGit('diff', '--cached', '--name-only')).toBe('') // (nothing is done before the yes)
-  await chat.getByRole('button', { name: 'Run once' }).click()
   await expect(chat.getByText("git commit -m 'Say hi there'").first()).toBeVisible(WAIT)
+  expect(toolGit('diff', '--cached', '--name-only')).toBe('hello.py') // (staged, not committed before the yes)
   await chat.getByRole('button', { name: 'Run once' }).click()
   // The push would go to main: asked about, and refused here.
   await expect(chat.getByText('git push origin main').first()).toBeVisible(WAIT)

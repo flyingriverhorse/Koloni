@@ -47,23 +47,32 @@ If a CLI was installed when KOLONİ first started, you may find it on the Models
 Press the folder button at the top left and choose **Open a folder…**. Pick the project your agents
 should work in. To only talk, without files or commands, choose **No folder · a plain chat**.
 
+A folder that is not a git repository yet is made one as you open it: KOLONİ runs `git init` and
+commits its files as the first commit, by its own name and with no hook - so that each agent can work on
+a branch of its own. Secrets (by name, by what KOLONİ knows, or shaped like a key or a token), links,
+KOLONİ's own `.koloni/`, files over 50 MB and, with no `.gitignore`, dependency and build folders are left
+untracked. A line at the top of the page says what was committed and what was left out - or why nothing
+was - and the Project page's **Tests and git** keeps saying it. The commit stays on this machine: nothing
+is pushed ([Source Control](../use/source-control.md)).
+
 ## 4. Write your first message
 
-Next to the message box, check the permission level. Keep **Ask before changes** for now:
-commands that do more than read wait for you, and no change reaches your folder before you say so.
+Next to the message box, check the permission level. Keep **Auto-edit files** for now:
+commands that do more than read wait for you, and each file change can be reverted on its row.
 See [Permission levels](../use/permissions.md).
 
 Write what you want done, for example "Add a README that explains how to run this project", and
 send it.
 
 The chat shows the Orchestrator's answer and a row for each agent it opened. The canvas draws the
-turn: each agent as a box with its tools, commands and files.
+answer: each agent as a box with its tools, commands and files.
 
 ## 5. Answer the cards
 
 In a new project the Orchestrator plans, asks and checks, and hands every change to files to a
-sub-agent (for code, a Coder). The sub-agent usually works in its own copy of the project, not in your
-folder. So the first turn asks you on cards in the chat:
+sub-agent (for code, a Coder). The sub-agent works on a git branch of its own, not in your folder. The
+Orchestrator's answer may end while it works: you can write on, and the sub-agent's report wakes the
+Orchestrator's next answer. The first message asks you on cards in the chat:
 
 **Open this sub-agent?** shows the role, the model it runs on, its task and its tools. Press
 **Open agent** to let it start, or **Reject**.
@@ -75,15 +84,20 @@ folder. So the first turn asks you on cards in the chat:
   this chat.
 - **Reject** turns it down.
 
-**Take in …'s work?** (with the sub-agent's name) comes when the sub-agent has finished. It lists
-the files it changed; click a file to see its diff. Nothing is in your folder yet. Press **Take in**
-to bring the changes into your project, or **Discard** to throw the copy away. See
+**Merge koloni/coder-… into main?** (with the sub-agent's branch) comes when the sub-agent has
+finished. It lists the files it changed; click a file to see its diff. Nothing is in your folder yet.
+The Orchestrator takes the work in when it judges it ready, unless you said you want to look first ("I'll
+look first"); or press **Merge** to bring the changes into your project, or **Discard** to throw the
+branch away. Once the work is in, the Orchestrator runs your tests with `run_checks` where it judges
+them worth running - say "run the tests" to have them run: **Checked** under the answer says what
+passed, what failed and what was not run. See
 [Working copies and Take in](../use/workspace.md).
 
 If you let the Orchestrator change the files itself (Settings › How agents work › **Who
-changes the files**), or no copy can be made (a very large project), each change comes on a card
-with its diff and **Approve** or **Reject** instead, and after it is written you can still
-**Revert** it.
+changes the files**), or git can hold no branch here (a repository with no commit yet, a very large
+project), each change goes into your folder as it is written - at **Auto-edit files** with no card, except for a
+file that steers agents (`AGENTS.md`, `.github/`, …) - and **Revert** on its row in **Changes** puts it
+back.
 
 While something waits for you, the project's tab above the canvas turns orange, and **Work** on the
 rail counts it, so you can do something else meanwhile.

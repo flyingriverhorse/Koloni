@@ -11,34 +11,43 @@ import pytest
 
 from app import git
 
-MODULES = ("status", "copies", "merge", "secrets", "remote", "control", "sync", "shelf", "history")
+MODULES = (
+    "status",
+    "copies",
+    "merge",
+    "secrets",
+    "remote",
+    "control",
+    "sync",
+    "shelf",
+    "history",
+    "first",
+)
 # Every top-level name of the old `app/git.py` (0.1.10), private ones too: other modules read some of
 # them (`git._in`, `git._said`), and tests replace some.
 NAMES = """
 BRANCHES BRANCH_CHARS BRANCH_PREFIX COMMIT_SECONDS FETCH_FIRST FIELD_CHARS FILTER_KEYS GH_ENV
-GIT_OWN HALF_SAID HALF_SQUASH IGNORED IGNORED_AT_ONCE KEEP_REFLOG KOLONI_ID LOCK_REASON
-LOOK_SECONDS MARKS MOST_BRANCHES MOST_CARRIED MOST_LINKS MOST_LISTED NAMED_COMMITS NOT_FILES
-NOT_FOUND NOT_IN NOT_TAKEN NOT_THERE NOT_WHOLE NO_ADDRESS NO_ANSWER NO_GH NO_GRAPH OLD_GIT
-PUSH_OWN PUSH_SECONDS RECENT REFS REWRITTEN Refused SHARE_MESSAGE SHORT_SECONDS SNAPSHOT_MESSAGE
-SNAPSHOT_SECONDS STAGED STALE_SECONDS SUBFOLDER TAIL TAKEN_IN_UNKNOWN TAKEN_IN_UNPUSHED
-TEXT_MODES TOO_LONG TOO_MANY UNASKED UNASKED_ENV USERS_CONTENT WHY_CHARS _ELSEWHERE _MADE_HERE
-_OWN_INDEX _UNDER_WAY _VERSIONS _above _agents_parts _branch _carried _commit_of _cut
-_drop_stale_indexes _entries _entries_at _favoured _fed _from_head _from_snapshot _gh_env
-_gone_under _head _hook_changed _ignored_new _in _in_the_way _into_index _kill _kolonis_links
-_left _left_staged _letter _listed _logged _looking _made_on _marked _merged _names
-_names_between _new_blobs _no_filters _not_rewritten _nul _on _on_a_branch _origin _origin_held
-_origin_holds _origin_nots _ours _over _pattern _reflog _rewritten _said _said_or_refused _share
-_slugged _snapshot _snapshot_git _snapshot_of _started _status _taken_in_unpushed _taker _text
-_theirs_stand _through_link _to_commit_in _touched _tree _unlocked _unmerged _untracked
-_users_content _users_heads _users_unpushed _users_worktrees _verified _version _version_of
-_where _without _worktree_add _worktrees add_worktree agents_share blob_at branch_diffs
-branch_look branch_name changes changes_at commit commit_branch committed_since diff diff_at
-drop_branch fed_to file_at find folder_at folder_key foreign_folder forget_worktrees gh gh_repo
-github_remote held_since holding ignored listed look merge_base merge_base_known merge_branch
-merge_file merge_in open_pr origin_held pr_ready push_address push_one recent reopen_worktree
-reported repository resolved restore_at run summary switch task_branch turn_note undo_merge_in
-unpushed_count unpushed_places unsaved where
-""".split()  # noqa: SIM905  (197 names: a list of them would be 197 lines)
+GIT_OWN HALF_SAID HALF_SQUASH IGNORED_AT_ONCE KEEP_REFLOG KOLONI_ID LOCK_REASON LOOK_SECONDS MARKS
+MOST_BRANCHES MOST_CARRIED MOST_LINKS MOST_LISTED NAMED_COMMITS NOT_FILES NOT_FOUND NOT_IN NOT_TAKEN
+NOT_WHOLE NO_ADDRESS NO_ANSWER NO_GH NO_GRAPH OLD_GIT PUSH_OWN PUSH_SECONDS RECENT REFS REWRITTEN
+Refused SHARE_MESSAGE SHORT_SECONDS SNAPSHOT_MESSAGE SNAPSHOT_SECONDS STALE_SECONDS SUBFOLDER TAIL
+TAKEN_IN_UNKNOWN TAKEN_IN_UNPUSHED TEXT_MODES TOO_LONG TOO_MANY UNASKED UNASKED_ENV USERS_CONTENT
+WHY_CHARS _ELSEWHERE _MADE_HERE _OWN_INDEX _UNDER_WAY _VERSIONS _above _branch _carried _commit_of
+_cut _drop_stale_indexes _entries_at _favoured _fed _from_head _from_snapshot _gh_env _gone_under
+_head _in _in_the_way _kill _kolonis_links _left _left_staged _letter _listed _logged _looking
+_made_on _marked _merged _names _names_between _new_blobs _no_filters _not_rewritten _nul _on
+_on_a_branch _origin _origin_held _origin_holds _origin_nots _ours _over _pattern _reflog _rewritten
+_said _said_or_refused _share _slugged _snapshot _snapshot_git _snapshot_of _started _status
+_taken_in_unpushed _taker _text _theirs_stand _through_link _touched _tree _unlocked _unmerged
+_untracked _users_content _users_heads _users_unpushed _users_worktrees _verified _version
+_version_of _where _without _worktree_add _worktrees add_worktree agents_share blob_at branch_diffs
+branch_look branch_name changes changes_at commit_branch committed_since diff diff_at drop_branch
+fed_to file_at find folder_at folder_key foreign_folder forget_worktrees gh gh_repo github_remote
+held_since holding ignored listed look merge_base merge_base_known merge_branch merge_file merge_in
+open_pr origin_held pr_ready push_address push_one recent reopen_worktree reported repository
+resolved restore_at run summary switch turn_note undo_merge_in unpushed_count unpushed_places
+unsaved where
+""".split()  # noqa: SIM905  (186 names: a list of them would be 186 lines)
 
 
 def _trees() -> dict[str, ast.Module]:
@@ -90,7 +99,7 @@ def _bare(node: ast.AST, names: set[str], local: frozenset[str], found: list[tup
 
 
 def test_every_name_of_the_old_file_is_the_packages_own():
-    assert len(NAMES) == 197
+    assert len(NAMES) == 186  # (196, less the commit of what was taken in and its helpers: K4)
     assert [name for name in NAMES if not hasattr(git, name)] == []
     # (and the two modules of the standard library tests reach through it: `git.shutil`, `git.time`)
     assert callable(git.shutil.which) and callable(git.time.monotonic)

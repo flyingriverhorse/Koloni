@@ -47,7 +47,7 @@ test('0.1.10: a task’s notebook says it is the task’s, and a note left for t
   )
   await userEvent.click(screen.getByRole('button', { name: '1 note' }))
   expect(screen.getByRole('dialog', { name: 'Notebook of fix the parser' })).toHaveTextContent(
-    'Given to every turn of the task, as data.',
+    'Given to all work on the task, as data.',
   )
   expect(screen.getByRole('listitem')).toHaveTextContent('Note parser in app/parse.py · Coder')
 })

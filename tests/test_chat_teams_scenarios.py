@@ -366,7 +366,10 @@ def test_the_leads_picks_are_no_fence_for_a_built_in_role(make_client, wait_run,
     by = {t["provider_call_id"]: (t["status"], t["result"]) for t in snap["tool_calls"]}
     architect, forager, translator = by["s1"], by["s2"], by["s3"]
     assert architect[0] == "succeeded", architect
-    assert forager[0] == "failed" and "none of this chat's teams (Web app)" in forager[1], forager
+    assert (
+        forager[0] == "failed"
+        and "nor the lead of any of this chat's teams (Web app)" in forager[1]
+    )
     assert translator[0] == "failed" and "may not pick (Docs)" in translator[1], translator
     assert [a["role_name"] for a in snap["agents"]] == ["Lead", "Architect"]
 
@@ -417,7 +420,7 @@ def test_no_recipe_in_one_chat_leaves_the_teams_default_to_the_others(
         client.patch(f"/api/conversations/{cid}", json={"teams": both}, headers=OWN).status_code
         == 422
     )
-    # Another chat with the same team: its default, its first step's role only.
+    # Another chat with the same team: its default, run by its lead.
     other = client.post(f"/api/projects/{snap['conversation']['project_id']}/conversations").json()[
         "id"
     ]
@@ -439,7 +442,7 @@ def test_no_recipe_in_one_chat_leaves_the_teams_default_to_the_others(
     ).json()["run"]["id"]
     snap = wait_run(client, other, run_id)
     ((status, said),) = spawned(snap)
-    assert status == "failed" and "Docs writer" in said, said
+    assert status == "failed" and "open Docs lead" in said, said  # (it runs the recipe's steps)
     assert snap["conversation"]["teams"][0]["no_recipe"] is False
     # As a folder's default, a new chat there starts with it.
     pid = snap["conversation"]["project_id"]

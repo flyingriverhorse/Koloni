@@ -14,9 +14,8 @@ Contract:
   all of its steps are. A review step (done when "no findings") whose report leaves findings goes
   back along its loop while rounds are left, else on: what is left goes to the user.
 - "Ask me" on a step: KOLONİ's question card ("Go on" / "Stop") in the spawn call that finished
-  it. An "in" end: one card for all the chat's teams, "Ready for you" ("Take in" / "Ask for
-  changes"). Until Take in, the recipe's agents work in one working copy, nothing of it in the
-  project; Take in takes it in.
+  it. At its end the lead's work waits on its branch card (T2; in this module take_in is off: it
+  goes in by 0.1.13's way at the lead's end, no card asked).
 - The row's `state` on the conversation: {"run_id", "team", "recipe", "status" (running / ready / done /
   in / failed / stopped / interrupted), "why", "steps": [{"id", "name", "state": done|now|next,
   "round"}], "agents": [ids]}. A failed step whose if_fails is "ask": "Try again" / "Skip" /
@@ -34,6 +33,7 @@ from app.agent import recover_interrupted
 from app.db.models import ConversationTeam, Team
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.llm.model_client import ModelUnavailable
+from tests.conftest import over as over
 from tests.conftest import ready_recipe as recipe_named
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
@@ -44,11 +44,14 @@ from tests.test_parallel import until
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_recovery import seed
-from tests.test_spawn import begin, call, role_id, spawn, step
+from tests.test_spawn import begin, call, opens, role_id, spawn, step
 
-READY = "Ready for you"
+READY = "Ready for you"  # (an older chat's card: T2 asks none at a recipe's end)
+
+
 FOUND = "Found one.\n\n## Findings\n- greet says Helo | kind: code | role: Coder\n"
 NONE = "Fine.\n\nChecked: read greet.py\n\nFindings: none"
+LEAD = "Web app lead"  # (runs a recipe's row of its team, one team in the chat too: T1)
 
 
 # Kanıtlı bitiş R3: a Tester at a recipe's review step passes only on a command it ran that is no
@@ -126,6 +129,18 @@ def manual(client, project_dir, *rows):
     )
 
 
+def let_lead(client, cid, lead=LEAD):
+    """At spawn_approval "always" the team's lead, which runs the row, is the user's to let open
+    first."""
+    snap = until(
+        client,
+        cid,
+        lambda s: any(a["name"] == lead and a["status"] == "proposed" for a in s["agents"]),
+    )
+    opened = next(a for a in snap["agents"] if a["name"] == lead)
+    assert client.post(f"/api/agents/{opened['id']}/approve", headers=OWN).status_code == 200
+
+
 def asked(snap):
     return next((q for q in snap["questions"] if q["status"] == "pending"), None)
 
@@ -153,9 +168,11 @@ def strip(state):
 def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
     make_client, wait_run, project_dir
 ):
+    # T1 (`k-tarif-lider`): the team's lead runs it, one team in the chat too.
     client, model = make_client(
         {
-            "Lead": [
+            "Lead": [spawn("Web app lead", "the user's message", "l1"), text("its lead reports")],
+            "Web app lead": [
                 spawn("Tester", "test it", "t0"),
                 spawn("Spec writer", "write the spec", "s1"),
                 spawn("Coder", "build greet.py", "c1"),
@@ -198,37 +215,24 @@ def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
     )
     assert strip(row(snap))[:2] == [("spec", "now", 0), ("build", "next", 0)]
     # The step's roles, not the team's: Spec writer is in no Web app stage; Tester is a later step's.
-    offered = next(
-        t["function"] for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"
+    offered = next(  # (the lead's first step: the Orchestrator's opened it)
+        t["function"] for t in model.tool_args[1] if t["function"]["name"] == "spawn_agent"
     )
     assert "Spec writer" in offered["description"] and "- Tester" not in offered["description"]
     answer(client, card, "Go on")
 
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"])
-    # The work is in the recipe's copy, not in the project, until Take in.
-    assert not (project_dir / "greet.py").exists()
-    state = row(snap)
-    assert state["status"] == "ready" and state["why"].endswith("1 round of Reviews"), state
-    assert strip(state) == [
-        ("spec", "done", 0),
-        ("build", "done", 1),
-        ("reviews", "done", 1),
-        ("end", "now", 0),
-    ]
-    assert len(state["agents"]) == 7
-    card = asked(snap)  # (T3: the Reviewer's findings, its one round spent, said as G1.2 says them)
-    assert card["options"] == ["Take in", "Fix the findings", "Ask for changes"], card
-    answer(client, card, "Take in")
-
+    # (T2: no Ready for you card - in this module take_in is off, and the lead's work goes in by
+    # 0.1.13's way in at its end; the findings its one round left stay the row's why.)
     snap = wait_run(client, cid, run_id)
+    state = row(snap)
+    assert state["why"].endswith("1 round of Reviews"), state
+    assert len(state["agents"]) == 8  # (its lead among them)
+    assert not [q for q in snap["questions"] if READY in q["question"]]
     assert (project_dir / "greet.py").read_bytes() == b"print('Hello')\n"
-    assert (row(snap)["status"], row(snap)["team"], row(snap)["recipe"]) == (
-        "in",
-        "Web app",
-        "Small feature",
-    )
+    state = row(snap)
+    assert (state["status"], state["team"], state["recipe"]) == ("done", "Web app", "Small feature")
     assert strip(row(snap))[-1] == ("end", "done", 0)
-    calls = by_call(snap)
+    calls = by_call(snap)[1:]  # (the lead's: the Orchestrator's one opened it first)
     refused = calls[0]
     assert (
         refused[0] == "failed" and "Write the spec" in refused[1] and "Small feature" in refused[1]
@@ -261,13 +265,11 @@ def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
     assert snap["conversation"]["teams"] == []
     kept = next(r for r in snap["runs"] if r["id"] == run_id)["teams"]
     assert [(t["team_id"], t["state"]["status"], len(t["state"]["passes"])) for t in kept] == [
-        (web["id"], "in", 5)
+        (web["id"], "done", 5)
     ]
 
 
-def test_two_teams_run_by_their_leads_and_meet_in_one_ready_for_you(
-    make_client, wait_run, project_dir
-):
+def test_two_teams_run_by_their_leads_each_on_its_own_row(make_client, wait_run, project_dir):
     client, _model = make_client(
         {
             "Lead": [
@@ -290,15 +292,11 @@ def test_two_teams_run_by_their_leads_and_meet_in_one_ready_for_you(
         one_step(client, "Just write", "Docs writer"),
     )
     cid, run_id = manual(client, project_dir, (teams["Web app"], build), (teams["Docs"], words))
-
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"])
-    assert not (project_dir / "a.py").exists() and not (project_dir / "b.md").exists()
-    assert [row(snap, 0)["status"], row(snap, 1)["status"]] == ["ready", "ready"]
-    answer(client, asked(snap), "Take in")
-
+    # (No git here: each lead works in the project itself, T2 - in a repository, two branches and
+    # two cards: `test_recipe_branch`.)
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists() and (project_dir / "b.md").exists()
-    assert [row(snap, 0)["status"], row(snap, 1)["status"]] == ["in", "in"]
+    assert [row(snap, 0)["status"], row(snap, 1)["status"]] == ["done", "done"]
     refused = by_call(snap)[0]
     assert refused[0] == "failed" and "Web app lead" in refused[1]
     depth = {a["role_name"]: (a["depth"], a["parent_agent_id"]) for a in snap["agents"]}
@@ -338,72 +336,21 @@ def test_stop_ends_one_teams_agents_and_the_other_team_goes_on(
     assert client.post(stop, headers=OWN).status_code == 200
     gate.release()
 
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"])
+    snap = until(client, cid, over)
     assert (row(snap, 0)["status"], row(snap, 0)["why"]) == ("stopped", "Stopped by you")
-    assert row(snap, 1)["status"] == "ready"
+    assert row(snap, 1)["status"] == "done"
     coder = next(a for a in snap["agents"] if a["role_name"] == "Coder")
-    assert coder["status"] == "failed" and "stopped" in coder["error"].lower()
-    answer(client, asked(snap), "Take in")
+    assert coder["status"] == "cancelled" and "stopped" in coder["error"].lower()  # (G33: Stopped)
     snap = wait_run(client, cid, run_id)
-    assert (project_dir / "b.md").exists() and row(snap, 1)["status"] == "in"
-
-
-def test_a_failed_step_asks_and_ready_for_you_can_send_it_back_with_the_users_words(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        {
-            "Lead": [
-                spawn("Coder", "build", "c1"),
-                spawn("Coder", "build again", "c2"),
-                spawn("Coder", "make it blue", "c3"),
-                text("done"),
-            ],
-            "Coder": [RuntimeError("its model broke")],
-            "Coder 2": [step(write("a.py", "red\n")), text("built")],
-            "Coder 3": [step(write("a.py", "blue\n", id="w2")), text("blue now")],
-        }
-    )
-    web, build = teams_of(client)["Web app"], one_step(client, "Just build", "Coder")
-    cid, run_id = manual(client, project_dir, (web, build))
-
-    snap = until(client, cid, asked)
-    assert asked(snap)["options"] == ["Try again", "Skip", "Stop"]
-    answer(client, asked(snap), "Try again")
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"])
-    answer(client, asked(snap), "make it blue")
-    snap = until(
-        client,
-        cid,
-        lambda s: (
-            asked(s)
-            and "Ready for you" in asked(s)["question"]
-            and len([q for q in s["questions"] if "Ready for you" in q["question"]]) == 2
-        ),
-    )
-    assert not (project_dir / "a.py").exists()
-    answer(client, asked(snap), "Take in")
-    snap = wait_run(client, cid, run_id)
-    assert (project_dir / "a.py").read_bytes() == b"blue\n"
-    calls = by_call(snap)
-    assert "Open Coder again" in calls[0][1]
-    # (B-115: the words to its step and to the Lead as the user's, not in the call's result)
-    assert "Ask for changes at Ready for you" in calls[1][1] and "make it blue" not in calls[1][1]
-    assert "goes on from Just build - KOLONİ adds the user's words to its task" in calls[1][1]
-    assert '"make it blue"' in {a["name"]: a["task"] for a in snap["agents"]}["Coder 3"]
-    card = {
-        "role": "user",
-        "content": "The user answered KOLONİ's card (Ready for you): make it blue",
-    }
-    assert card in model.calls_of["Lead"][2]
-    assert row(snap)["status"] == "in"
+    assert (project_dir / "b.md").exists() and row(snap, 1)["status"] == "done"
 
 
 def test_a_failed_steps_card_takes_only_one_of_its_options(make_client, wait_run, project_dir):
     # B-326 (live): any other word was taken, and the card asked again at once - 25 times in 3 minutes.
     client, _model = make_client(
         {
-            "Lead": [spawn("Coder", "build", "c1"), text("done")],
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Coder", "build", "c1"), text("done")],
             "Coder": [RuntimeError("its model broke")],
         }
     )
@@ -431,8 +378,8 @@ def test_a_step_whose_provider_is_out_of_its_limit_asks_to_run_there_on_one_with
     nobody could pick it. The step's card offers one, and Run there opens the step on it."""
     client, _model = make_client(
         {
-            "Lead": [
-                text("hello"),
+            "Lead": [text("hello"), *opens(LEAD)],  # (a turn before, then the recipe's)
+            LEAD: [
                 spawn("Coder", "build", "c1"),
                 spawn("Coder", "build again", "c2"),
                 text("done"),
@@ -466,7 +413,8 @@ def test_a_step_whose_provider_is_out_of_its_limit_asks_to_run_there_on_one_with
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": build["id"]}],
     )
-    # (Its first Coder is the user's to let open: always asked.)
+    # (Its lead, then its first Coder, are the user's to let open: always asked.)
+    let_lead(client, cid)
     snap = until(client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]))
     first = next(a for a in snap["agents"] if a["status"] == "proposed")
     assert client.post(f"/api/agents/{first['id']}/approve").status_code == 200
@@ -478,7 +426,7 @@ def test_a_step_whose_provider_is_out_of_its_limit_asks_to_run_there_on_one_with
     )
     assert card["options"] == ["Run there", "Skip", "Stop"]
     answer(client, card, "Run there")
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     # The user's yes was the card's: the second Coder is not asked about again, and is on record
     # as their choice.
     second = next(a for a in snap["agents"] if a["name"] == "Coder 2")
@@ -490,15 +438,16 @@ def test_a_step_whose_provider_is_out_of_its_limit_asks_to_run_there_on_one_with
     assert second["chosen_why"] == (
         "the user's choice: it could not run on Qoder (its limit is reached)"
     )
-    assert 'KOLONİ opens it on "Local", as the user chose' in by_call(snap)[0][1]
-    answer(client, asked(snap), "Take in")
-    assert row(wait_run(client, cid, run_id))["status"] == "in"
+    assert 'KOLONİ opens it on "Local", as the user chose' in by_call(snap)[1][1]
+    assert row(wait_run(client, cid, run_id))["status"] == "done"
 
 
 def test_a_recipe_that_cannot_run_any_more_is_refused_as_it_starts(
     make_client, wait_run, project_dir
 ):
-    client, _model = make_client({"Lead": [spawn("Coder", "build it"), text("could not")]})
+    client, _model = make_client(
+        {"Lead": opens(LEAD), LEAD: [spawn("Coder", "build it"), text("could not")]}
+    )
     web = teams_of(client)["Web app"]
     helper = client.post("/api/roles", json={"name": "Helper", "tools": ["read_file"]}, headers=OWN)
     recipe = one_step(client, "Old one", "Helper")
@@ -552,73 +501,6 @@ def test_a_row_running_when_koloni_restarted_says_so(tmp_path):
     }
 
 
-def test_in_ask_mode_the_recipe_asks_once_at_ready_for_you(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Coder", "build"), text("done")],
-            "Coder": [step(write("a.py", "a\n")), text("built")],
-        }
-    )
-    web, build = teams_of(client)["Web app"], one_step(client, "Just build", "Coder")
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="ask",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": build["id"]}],
-    )
-    snap = until(client, cid, asked)
-    # The Coder's write went into the recipe's copy unasked; the one card is Ready for you.
-    assert READY in asked(snap)["question"] and not (project_dir / "a.py").exists()
-    assert [m for m in snap["merges"] if m["status"] == "pending"] == []
-    answer(client, asked(snap), "Take in")
-    snap = wait_run(client, cid, run_id)
-    assert (project_dir / "a.py").read_bytes() == b"a\n" and row(snap)["status"] == "in"
-    assert len(snap["questions"]) == 1
-
-
-def test_at_full_auto_the_recipes_work_is_taken_in_by_itself_with_no_card(
-    make_client, wait_run, project_dir
-):
-    """K-fullauto-sorma 2: Ready for you asks nobody at Full auto; the Lead hears it was taken in."""
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Coder", "build"), text("done")],
-            "Coder": [step(write("a.py", "a\n")), text("built")],
-        }
-    )
-    web, build = teams_of(client)["Web app"], one_step(client, "Just build", "Coder")
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": build["id"]}],
-    )
-    snap = wait_run(client, cid, run_id)
-    assert (project_dir / "a.py").read_bytes() == b"a\n" and row(snap)["status"] == "in"
-    assert snap["questions"] == []
-    assert "Full auto: the work is taken into the project" in by_call(snap)[0][1]
-
-
-def test_a_recipe_that_changed_no_file_ends_with_no_take_in_card(
-    make_client, wait_run, project_dir
-):
-    """B-359 (live): a Room-only recipe agreed and wrote nothing, and Ready for you still asked
-    "Take the work into the project?" - with nothing to take in, nobody is asked."""
-    client, _model = make_client(
-        {"Lead": [spawn("Coder", "look"), text("done")], "Coder": [text("nothing to change")]}
-    )
-    cid, run_id = manual(
-        client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
-    )
-    snap = wait_run(client, cid, run_id)
-    assert snap["questions"] == [] and snap["merges"] == [] and row(snap)["status"] == "done"
-    assert "it changed no file - nothing to take in" in by_call(snap)[0][1]
-
-
 def test_at_full_auto_the_lead_answers_ask_me_and_the_work_goes_in_by_itself(
     make_client, wait_run, project_dir
 ):
@@ -628,9 +510,11 @@ def test_at_full_auto_the_lead_answers_ask_me_and_the_work_goes_in_by_itself(
 
     client, _model = make_client(
         {
-            "Lead": [
+            # (the card is the Orchestrator's to answer at Full auto, its lead's call waiting)
+            "Lead": [spawn(LEAD, "the user's message", "l1"), says("Go on", "The spec covers it.")]
+            + opens(LEAD)[1:],
+            LEAD: [
                 spawn("Spec writer", "write the spec", "s1"),
-                says("Go on", "The spec covers it."),
                 spawn("Coder", "build it", "c1"),
                 text("done"),
             ],
@@ -661,7 +545,7 @@ def test_at_full_auto_the_lead_answers_ask_me_and_the_work_goes_in_by_itself(
     (card,) = snap["questions"]
     assert "Write the spec" in card["question"] and card["leave"]
     assert (card["answer"], card["lead_why"]) == ("Go on", "The spec covers it.")
-    assert (project_dir / "a.py").exists() and row(snap)["status"] == "in"
+    assert (project_dir / "a.py").exists() and row(snap)["status"] == "done"
 
 
 def test_at_full_auto_a_failed_step_is_tried_once_more_then_skipped_with_no_card(
@@ -670,7 +554,8 @@ def test_at_full_auto_a_failed_step_is_tried_once_more_then_skipped_with_no_card
     """K-fullauto-sorma 2: KOLONİ's own word, said to the Lead; Stop stays the user's."""
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 spawn("Coder", "build", "c1"),
                 spawn("Coder", "build again", "c2"),
                 text("done"),
@@ -690,7 +575,7 @@ def test_at_full_auto_a_failed_step_is_tried_once_more_then_skipped_with_no_card
     )
     snap = wait_run(client, cid, run_id, timeout=10)
     assert snap["questions"] == []
-    first, second = by_call(snap)
+    first, second = by_call(snap)[1:]  # (the lead's: the Orchestrator's opened it)
     assert (
         "KOLONİ's word on" in first[1]
         and ": Try again." in first[1]
@@ -699,62 +584,13 @@ def test_at_full_auto_a_failed_step_is_tried_once_more_then_skipped_with_no_card
     assert ": Skip." in second[1] and row(snap)["status"] == "done"  # (K-r144: nothing to take in)
 
 
-def test_at_full_auto_a_check_step_that_keeps_failing_is_never_skipped_and_the_user_decides(
-    make_client, wait_run, project_dir
-):
-    """Review of K-fullauto-sorma 2: a review / tests step is tried once more, then the work
-    stands unchecked - Ready for you stays the user's card, nothing is taken in by itself."""
-    client, _model = make_client(
-        {
-            "Lead": [
-                spawn("Coder", "build", "c1"),
-                spawn("Reviewer", "check", "r1"),
-                spawn("Reviewer", "check again", "r2"),
-                text("done"),
-            ],
-            "Coder": [step(write("a.py", "a\n")), text("built")],
-            "Reviewer": [RuntimeError("its model broke")],
-            "Reviewer 2": [RuntimeError("broke again")],
-        }
-    )
-    recipe = made(
-        client,
-        "Build and review",
-        graph(
-            [
-                part("build", "Build it", {"role": "Coder"}),
-                part("check", "Check it", {"role": "Reviewer"}, done_when="no_findings"),
-            ],
-            [("start", "build"), ("build", "check"), ("check", "end")],
-        ),
-    )
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": teams_of(client)["Web app"]["id"], "recipe_id": recipe["id"]}],
-    )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=10)
-    assert not (project_dir / "a.py").exists()
-    assert (row(snap)["status"], row(snap)["why"]) == (
-        "ready",
-        "Check it failed (Reviewer 2), and nothing was checked",
-    )
-    said = [result or "" for _status, result in by_call(snap)]  # (the card holds the last call)
-    assert any(": Try again." in one for one in said) and not any(": Skip." in one for one in said)
-    answer(client, asked(snap), "Take in")
-    snap = wait_run(client, cid, run_id)
-    assert (project_dir / "a.py").exists() and row(snap)["status"] == "in"
-
-
 def test_a_turn_that_ends_mid_recipe_stops_the_row_where_it_was_and_keeps_its_work(
     make_client, wait_run, project_dir
 ):
     client, model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 spawn("Coder", "build"),
                 text("I stop here"),
                 text("still here"),
@@ -779,134 +615,18 @@ def test_a_turn_that_ends_mid_recipe_stops_the_row_where_it_was_and_keeps_its_wo
     snap = wait_run(client, cid, run_id)
     # B-83: its answer was no end while Test it was left - told, an answer with no call is its why.
     told = "Not the end yet: the Build then test recipe's next step is Test it (Tester): open it with spawn_agent"
-    calls = model.calls_of["Lead"]
+    calls = model.calls_of[LEAD]
     assert (
         len(calls) == 3 and told in str(calls[2][-1]) and calls[2][-2]["content"] == "I stop here"
     )
     assert (row(snap)["status"], row(snap)["why"]) == (
         "stopped",
-        "rule broken: Test it was not done",
+        f"{LEAD} ended before its end: rule broken: Test it was not done",
     )
     assert [s["state"] for s in row(snap)["steps"]] == ["done", "skipped", "next"]
-    assert not (project_dir / "a.py").exists()
-    # What it made is a kept copy's card: the user's to take in or throw away.
-    assert [m["status"] for m in snap["merges"]] == ["kept"]
-
-
-def test_a_recipe_turn_ended_midway_keeps_its_work_and_take_in_takes_it_in(
-    make_client, wait_run, project_dir
-):
-    # B-67 (live, 25 Oct): the Lead asked the user mid-recipe, then ended its turn - the work is not lost.
-    from pathlib import Path
-
-    client, model = make_client(
-        {
-            "Lead": [
-                spawn("Coder", "build"),
-                step(
-                    call(
-                        "ask_user",
-                        {"question": "Go on?", "options": ["go on with the recipe", "stop"]},
-                        "q",
-                    )
-                ),
-                *[text("I stop here")] * 3,
-            ],
-            "Coder": [step(write("a.py", "a\n")), text("built")],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    two = made(
-        client,
-        "Build then test",
-        graph(
-            [
-                part("build", "Build it", {"role": "Coder"}),
-                part("test", "Test it", {"role": "Tester"}),
-            ],
-            [("start", "build"), ("build", "test"), ("test", "end")],
-        ),
-    )
-    cid, run_id = manual(client, project_dir, (web, two))
-    answer(
-        client,
-        asked(until(client, cid, lambda s: asked(s) and "Go on?" in asked(s)["question"])),
-        "go on with the recipe",
-    )
-    snap = wait_run(client, cid, run_id)
-    assert row(snap)["status"] == "stopped" and not (project_dir / "a.py").exists()
-    # Its copy stays on disk, for the user's Take in (or Discard) on Ready for you.
-    (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
-    assert kept["kept_in"] and Path(kept["kept_in"]).exists()
-    taken = client.post(f"/api/merges/{kept['id']}/approve", json={"choices": {}}, headers=OWN)
-    assert taken.status_code == 200, taken.text
-    assert (project_dir / "a.py").read_bytes() == b"a\n"
-    assert row(client.get(f"/api/conversations/{cid}").json())["status"] == "in"
-    # The Lead is told the recipe asks the user itself, and that Take in is the only way in.
-    offered = next(
-        t["function"] for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"
-    )
-    assert "ask_user" in offered["description"] and "Take in" in offered["description"]
-
-
-@pytest.mark.parametrize("mid", [False, True])
-def test_a_recipes_kept_work_outlives_a_restart_and_take_in_puts_its_rows_in(
-    settings_env, project_dir, mid
-):
-    # B-67: "the copy is deleted when the server stops". Kept after its turn ended (or with the turn
-    # still at work, `mid`), it is there after a restart; Take in brings it in and the row is in.
-    from app.config import load_settings
-    from app.main import create_app
-    from tests.conftest import Gate
-    from tests.fakes import ScriptedModel
-    from tests.keyed import TestClient
-    from tests.test_copy_later_scenarios import again
-
-    held = Gate()
-    app_ = create_app(
-        load_settings(settings_env),
-        model=ScriptedModel(
-            {
-                "Lead": [spawn("Coder", "build"), *[text("I stop here")] * 3],
-                "Coder": [
-                    step(write("a.py", "a\n")),
-                    held.step(text("built")) if mid else text("built"),
-                ],
-            }
-        ),
-    )
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        client.headers.update(OWN)
-        web = teams_of(client)["Web app"]
-        two = made(
-            client,
-            "Build then test",
-            graph(
-                [
-                    part("build", "Build it", {"role": "Coder"}),
-                    part("test", "Test it", {"role": "Tester"}),
-                ],
-                [("start", "build"), ("build", "test"), ("test", "end")],
-            ),
-        )
-        cid, _run_id = manual(client, project_dir, (web, two))
-        if mid:
-            held.wait_partial()
-        else:
-            until(client, cid, lambda s: s["runs"][0]["status"] == "completed")
-    held.release()
-    with again(settings_env) as client:
-        snap = client.get(f"/api/conversations/{cid}").json()
-        assert (
-            row(snap)["status"] == ("interrupted" if mid else "stopped")
-            and not (project_dir / "a.py").exists()
-        )
-        (kept,) = [m for m in snap["merges"] if m["status"] == "kept"]
-        assert kept["kept_in"]
-        taken = client.post(f"/api/merges/{kept['id']}/approve", json={"choices": {}})
-        assert taken.status_code == 200, taken.text
-        assert (project_dir / "a.py").read_bytes() == b"a\n"
-        assert row(client.get(f"/api/conversations/{cid}").json())["status"] == "in"
+    # What it made: no git here - its lead worked in the project itself (T2), no card. (In a
+    # repository it waits on the lead's branch card: `test_recipe_branch`.)
+    assert (project_dir / "a.py").exists() and snap["merges"] == []
 
 
 def test_the_ready_feature_recipe_runs_to_its_end_on_a_default_chat(
@@ -917,7 +637,8 @@ def test_the_ready_feature_recipe_runs_to_its_end_on_a_default_chat(
     # Approve step, batch-16.)
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 spawn("Spec writer", "write the spec", "s1"),
                 spawn("Coder", "build", "c1"),
                 spawn("UI designer", "review", "u1"),
@@ -950,14 +671,13 @@ def test_the_ready_feature_recipe_runs_to_its_end_on_a_default_chat(
     )
     assert client.get("/api/settings").json()["spawn_max_agents"] == 6
     answer(client, asked(until(client, cid, asked)), "Go on")
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=10)
-    assert len(snap["agents"]) == 6 and not [c for c in by_call(snap) if c[0] == "failed"]
+    snap = until(client, cid, over, timeout=10)
+    assert len(snap["agents"]) == 7 and not [c for c in by_call(snap) if c[0] == "failed"]
     assert [s["id"] for s in row(snap)["steps"]] == ["spec", "build", "ui", "end"]
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "greet.py").read_bytes() == b"print('Hello')\n" and row(snap)[
         "status"
-    ] == "in"
+    ] == "done"
     # (R116: the review that sent the work back ran again too - its round, not only build's)
     assert [(s["id"], s["round"]) for s in row(snap)["steps"]] == [
         ("spec", 0),
@@ -971,7 +691,8 @@ def test_one_step_opens_what_it_draws_whatever_the_chats_limit(make_client, wait
     # (Slice 84e: the drawing sets the limit; the chat's is for agents outside a recipe.)
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 step(
                     call("spawn_agent", {"role": "Reviewer", "task": "review"}, "r1"),
                     call("spawn_agent", {"role": "Tester", "task": "test"}, "t1"),
@@ -1050,7 +771,8 @@ def test_a_step_is_done_only_once_every_agent_of_it_has_finished(
 ):
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 step(
                     call("spawn_agent", {"role": "Coder", "task": "a"}, "c1"),
                     call("spawn_agent", {"role": "Coder", "task": "b"}, "c2"),
@@ -1072,10 +794,7 @@ def test_a_step_is_done_only_once_every_agent_of_it_has_finished(
     snap = client.get(f"/api/conversations/{cid}").json()
     assert asked(snap) is None and row(snap)["status"] == "running"
     gate.release()
-    snap = until(client, cid, asked)
-    assert READY in asked(snap)["question"]
-    answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id)
+    assert row(wait_run(client, cid, run_id))["status"] == "done"
 
 
 def test_a_teams_lead_has_its_own_roles_tools_and_its_agents_still_write(
@@ -1102,10 +821,9 @@ def test_a_teams_lead_has_its_own_roles_tools_and_its_agents_still_write(
         one_step(client, "Just write", "Docs writer"),
     )
     cid, run_id = manual(client, project_dir, (teams["Web app"], build), (teams["Docs"], words))
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+    snap = until(client, cid, over)
     lead = next(a for a in snap["agents"] if a["role_name"] == "Web app lead")
     assert "write_file" not in lead["tools"] and "run_command" not in lead["tools"]
-    answer(client, asked(snap), "Take in")
     wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists() and (project_dir / "b.md").exists()
 
@@ -1113,7 +831,8 @@ def test_a_teams_lead_has_its_own_roles_tools_and_its_agents_still_write(
 def test_a_recipe_deleted_mid_run_runs_on_as_it_started(make_client, wait_run, project_dir, gate):
     client, _model = make_client(
         {
-            "Lead": [spawn("Coder", "build"), spawn("Tester", "test", "t"), text("done")],
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Coder", "build"), spawn("Tester", "test", "t"), text("done")],
             "Coder": [step(write("c.txt", "c\n")), gate.step(text("built"))],
             "Tester": [text("tested")],
         }
@@ -1123,43 +842,8 @@ def test_a_recipe_deleted_mid_run_runs_on_as_it_started(make_client, wait_run, p
     gate.wait_partial()
     assert client.delete(f"/api/recipes/{recipe['id']}", headers=OWN).status_code == 204
     gate.release()
-    snap = until(client, cid, asked)
-    assert READY in asked(snap)["question"] and row(snap)["recipe"] == "Build then test"
-    answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id)
-
-
-def test_take_in_that_leaves_files_out_is_not_in_the_project(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Coder", "build"), text("done")],
-            "Coder": [
-                step(
-                    call(
-                        "edit_file",
-                        {"path": "hello.py", "old_string": "hi", "new_string": "yo"},
-                        "e",
-                    )
-                ),
-                text("built"),
-            ],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
-    snap = until(client, cid, asked)
-    (project_dir / "hello.py").write_bytes(
-        b"print('ho')\n"
-    )  # the same line, changed in the project meanwhile
-    answer(client, asked(snap), "Take in")
-    snap = until(client, cid, lambda s: any(m["status"] == "pending" for m in s["merges"]))
-    merge = next(m for m in snap["merges"] if m["status"] == "pending")
-    # B-128: the clash's card waits for the user in the Lead's name (the page's list has it as a
-    # decision, frontend/src/chat/waiting.ts).
-    assert merge["agent_id"] == next(a["id"] for a in snap["agents"] if a["depth"] == 0)
-    assert client.post(f"/api/merges/{merge['id']}/reject", headers=OWN).status_code == 200
     snap = wait_run(client, cid, run_id)
-    assert row(snap)["status"] == "stopped" and row(snap)["why"]
+    assert row(snap)["status"] == "done" and row(snap)["recipe"] == "Build then test"
 
 
 def test_try_again_opens_a_steps_agent_anew_within_what_it_draws(
@@ -1169,7 +853,8 @@ def test_try_again_opens_a_steps_agent_anew_within_what_it_draws(
     broke = RuntimeError("its model broke")
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 spawn("Coder", "a", "c1"),
                 spawn("Coder", "b", "c2"),
                 spawn("Coder", "c", "c3"),
@@ -1195,35 +880,16 @@ def test_try_again_opens_a_steps_agent_anew_within_what_it_draws(
         card = asked(until(client, cid, asked))
         answer(client, card, "Try again")
         until(client, cid, lambda s, card=card: asked(s) is None or asked(s)["id"] != card["id"])
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Take in")
+    snap = until(client, cid, over)
     snap = wait_run(client, cid, run_id)
-    assert [status for status, _ in by_call(snap)] == ["failed", "failed", "succeeded"]
-
-
-def test_stop_is_refused_once_the_work_waits_for_take_in(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Coder", "build"), text("done")],
-            "Coder": [step(write("c.txt", "c\n")), text("built")],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
-    snap = until(client, cid, asked)
-    stopped = client.post(f"/api/conversations/{cid}/teams/{web['id']}/stop", headers=OWN)
-    assert stopped.status_code == 409 and "Take in" in stopped.json()["detail"]
-    answer(
-        client, asked(snap), "Ask for changes: Take in"
-    )  # (the user's own words, even these, are no Take in)
-    snap = wait_run(client, cid, run_id)
-    assert row(snap)["status"] != "in"
+    assert [status for status, _ in by_call(snap)[1:]] == ["failed", "failed", "succeeded"]
 
 
 def test_only_skip_skips_and_a_step_nobody_can_open_is_refused(make_client, wait_run, project_dir):
     client, _model = make_client(
         {
-            "Lead": [spawn("Coder", "build"), spawn("Reviewer", "review", "r"), text("done")],
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Coder", "build"), spawn("Reviewer", "review", "r"), text("done")],
             "Coder": [RuntimeError("its model broke")],
         }
     )
@@ -1243,7 +909,9 @@ def test_only_skip_skips_and_a_step_nobody_can_open_is_refused(make_client, wait
     answer(client, card, "Stop")
     wait_run(client, cid, run_id)
     # A step whose role is off is refused as the recipe starts.
-    client2, _ = make_client({"Lead": [spawn("Helper", "help"), text("could not")]})
+    client2, _ = make_client(
+        {"Lead": opens(LEAD), LEAD: [spawn("Helper", "help"), text("could not")]}
+    )
     helper = client2.post(
         "/api/roles", json={"name": "Helper", "tools": ["read_file"]}, headers=OWN
     ).json()
@@ -1262,7 +930,8 @@ def test_only_skip_skips_and_a_step_nobody_can_open_is_refused(make_client, wait
 def test_a_declined_agent_does_not_use_up_its_step(make_client, wait_run, project_dir):
     client, _model = make_client(
         {
-            "Lead": [spawn("Coder", "a", "c1"), spawn("Coder", "b", "c2"), text("done")],
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Coder", "a", "c1"), spawn("Coder", "b", "c2"), text("done")],
             "Coder 2": [step(write("c.txt", "c\n")), text("built")],
         }
     )
@@ -1277,6 +946,7 @@ def test_a_declined_agent_does_not_use_up_its_step(make_client, wait_run, projec
         spawn_max_agents=1,
         teams=[{"team_id": web["id"], "recipe_id": build["id"]}],
     )
+    let_lead(client, cid)
     first = until(client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]))
     proposed = next(a for a in first["agents"] if a["status"] == "proposed")
     assert client.post(f"/api/agents/{proposed['id']}/reject", headers=OWN).status_code == 200
@@ -1291,10 +961,7 @@ def test_a_declined_agent_does_not_use_up_its_step(make_client, wait_run, projec
         a for a in second["agents"] if a["status"] == "proposed" and a["id"] != proposed["id"]
     )
     assert client.post(f"/api/agents/{nxt['id']}/approve", headers=OWN).status_code == 200
-    snap = until(client, cid, asked)
-    assert READY in asked(snap)["question"]
-    answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id)
+    assert row(wait_run(client, cid, run_id))["status"] == "done"
 
 
 # --- second review round (84b-2) --------------------------------------------------------------
@@ -1305,7 +972,8 @@ def test_a_step_agents_own_helpers_are_held_to_the_chats_limit_per_agent(
 ):
     client, _model = make_client(
         {
-            "Lead": [spawn("Coder", "build"), text("done")],
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Coder", "build"), text("done")],
             "Coder": [
                 step(
                     *(
@@ -1329,7 +997,9 @@ def test_a_step_agents_own_helpers_are_held_to_the_chats_limit_per_agent(
         teams=[{"team_id": web["id"], "recipe_id": one_step(client, "Just build", "Coder")["id"]}],
     )
     snap = until(client, cid, lambda s: asked(s) or s["runs"][0]["status"] != "running", timeout=10)
-    opened = [c for c in by_call(snap)[1:] if c[0] != "failed"]
+    opened = [
+        c for c in by_call(snap)[2:] if c[0] != "failed"
+    ]  # (after the lead's and its Coder's)
     if asked(snap):
         answer(client, asked(snap), "Ask for changes")
     wait_run(client, cid, run_id, timeout=10)
@@ -1363,7 +1033,8 @@ def test_a_declined_agent_does_not_leave_a_finished_step_waiting(
 ):
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 step(
                     call("spawn_agent", {"role": "Coder", "task": "a"}, "c1"),
                     call("spawn_agent", {"role": "Coder", "task": "b"}, "c2"),
@@ -1383,6 +1054,7 @@ def test_a_declined_agent_does_not_leave_a_finished_step_waiting(
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": pair(client, "Just build")["id"]}],
     )
+    let_lead(client, cid)
     snap = until(
         client, cid, lambda s: len([a for a in s["agents"] if a["status"] == "proposed"]) == 2
     )
@@ -1396,12 +1068,8 @@ def test_a_declined_agent_does_not_leave_a_finished_step_waiting(
         lambda s: any(a["id"] == first["id"] and a["status"] == "completed" for a in s["agents"]),
     )
     assert client.post(f"/api/agents/{second['id']}/reject", headers=OWN).status_code == 200
-    snap = until(client, cid, lambda s: asked(s) or s["runs"][0]["status"] != "running", timeout=10)
-    ready = asked(snap) and READY in asked(snap)["question"]
-    if asked(snap):
-        answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id, timeout=10)
-    assert ready
+    snap = wait_run(client, cid, run_id, timeout=10)  # (the step done: the turn ends - T2)
+    assert row(snap)["status"] == "done", row(snap)
 
 
 def test_an_extra_agents_failure_does_not_fail_a_step_another_filled(
@@ -1409,7 +1077,8 @@ def test_an_extra_agents_failure_does_not_fail_a_step_another_filled(
 ):
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 step(
                     call("spawn_agent", {"role": "Coder", "task": "a"}, "c1"),
                     call("spawn_agent", {"role": "Coder", "task": "b"}, "c2"),
@@ -1431,17 +1100,15 @@ def test_an_extra_agents_failure_does_not_fail_a_step_another_filled(
         lambda s: any(a["name"] == "Coder 2" and a["status"] == "completed" for a in s["agents"]),
     )
     gate.release()
-    snap = until(client, cid, lambda s: asked(s) or s["runs"][0]["status"] != "running", timeout=10)
-    if asked(snap):
-        answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id, timeout=10)
+    snap = wait_run(client, cid, run_id, timeout=10)
     assert row(snap)["status"] != "failed"
 
 
 def test_stop_answers_the_card_its_step_waits_on(make_client, wait_run, project_dir):
     client, _model = make_client(
         {
-            "Lead": [spawn("Coder", "build"), text("done")],
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Coder", "build"), text("done")],
             "Coder": [RuntimeError("its model broke")],
         }
     )
@@ -1461,13 +1128,18 @@ def test_stop_answers_the_card_its_step_waits_on(make_client, wait_run, project_
 # --- third review round (84b-2) ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize(("word", "then"), [("Go on", "Build it"), ("Stop", "Stopped by you")])
+# (Go on: the spec's step done, the lead's end at Build it, which nobody opened - T1's lead names no
+# step there: "<lead> ended before its end".)
+@pytest.mark.parametrize(
+    ("word", "then"), [("Go on", f"{LEAD} ended before its end"), ("Stop", "Stopped by you")]
+)
 def test_the_word_on_a_card_in_a_declined_agents_call_is_heard(
     make_client, wait_run, project_dir, word, then
 ):
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 step(
                     call("spawn_agent", {"role": "Spec writer", "task": "a"}, "s1"),
                     call("spawn_agent", {"role": "Spec writer", "task": "b"}, "s2"),
@@ -1499,6 +1171,7 @@ def test_the_word_on_a_card_in_a_declined_agents_call_is_heard(
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": two["id"]}],
     )
+    let_lead(client, cid)
     snap = until(
         client, cid, lambda s: len([a for a in s["agents"] if a["status"] == "proposed"]) == 2
     )
@@ -1514,8 +1187,9 @@ def test_the_word_on_a_card_in_a_declined_agents_call_is_heard(
     assert client.post(f"/api/agents/{second['id']}/reject", headers=OWN).status_code == 200
     answer(client, asked(until(client, cid, asked)), word)
     snap = wait_run(client, cid, run_id, timeout=10)
-    # (Go on: the turn then ends at the next step, which nobody opened.)
     assert then in (row(snap)["why"] or "")
+    if word == "Go on":
+        assert strip(row(snap))[0] == ("spec", "done", 0), row(snap)
 
 
 def test_a_teams_lead_opens_no_more_planners_than_the_chat_allows(
@@ -1523,7 +1197,8 @@ def test_a_teams_lead_opens_no_more_planners_than_the_chat_allows(
 ):
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 step(
                     call("spawn_agent", {"role": "Web app lead", "task": "the page"}, "l1"),
                     call("spawn_agent", {"role": "Docs lead", "task": "the words"}, "l2"),
@@ -1584,7 +1259,7 @@ def test_a_step_agent_may_open_a_helper_with_one_team_or_two_and_no_more_below(
             "Docs writer": [text("written")],
         }
         if two_teams
-        else {"Lead": [spawn("Coder", "build", "c"), text("done")]}
+        else {"Lead": opens(LEAD), LEAD: [spawn("Coder", "build", "c"), text("done")]}
     )
     client, _model = make_client(
         {
@@ -1604,7 +1279,7 @@ def test_a_step_agent_may_open_a_helper_with_one_team_or_two_and_no_more_below(
         a["role_name"] if a["role_name"] != "Coder" else a["name"]: a["depth"]
         for a in snap["agents"]
     }
-    base = 1 if two_teams else 0
+    base = 1  # (from its team's lead: one team or two)
     assert (depth["Coder"], depth["Coder 2"]) == (base + 1, base + 2)
     assert "Coder 3" not in depth
     helped = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "h2")
@@ -1652,10 +1327,6 @@ def test_a_discussion_beside_another_team_opens_members_by_the_levels_from_the_t
         (teams["Docs"], one_step(client, "Just write", "Docs writer")),
     )
 
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(
-        client, asked(snap), "Take in"
-    )  # (a row that failed: the user's word, nothing changed or not)
     snap = wait_run(client, cid, run_id)
     calls = {t["provider_call_id"]: t for t in snap["tool_calls"] if t["name"] == "discuss"}
     assert calls["d1"]["status"] == "succeeded", calls["d1"]["result"]
@@ -1674,7 +1345,8 @@ def test_the_ready_quality_check_recipe_runs_the_tests_then_two_reviews_at_once_
     reviewers = ("Reviewer", "Security reviewer")
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens("Quality lead"),
+            "Quality lead": [
                 spawn("Tester", "run the tests", "t1"),
                 step(
                     *(
@@ -1702,7 +1374,7 @@ def test_the_ready_quality_check_recipe_runs_the_tests_then_two_reviews_at_once_
     snap = wait_run(client, cid, run_id)
     assert not [c for c in by_call(snap) if c[0] == "failed"]
     # (The two reviews open at once: they can share a timestamp, and their order is then their ids'.)
-    first, *others = [a["role_name"] for a in snap["agents"] if a["depth"] == 1]
+    first, *others = [a["role_name"] for a in snap["agents"] if a["depth"] == 2]
     assert (first, sorted(others)) == ("Tester", sorted(reviewers))
     # (0102: the tests passed - its Debugger, which runs only on a problem found, was never opened.)
     assert strip(row(snap)) == [
@@ -1712,288 +1384,48 @@ def test_the_ready_quality_check_recipe_runs_the_tests_then_two_reviews_at_once_
         ("end", "done", 0),
     ]
     assert [s["unmet"] for s in row(snap)["steps"]] == [None, "no problem found", None, None]
-    assert "Skipped, no problem found: Find and fix the cause." in by_call(snap)[0][1]
+    assert "Skipped, no problem found: Find and fix the cause." in by_call(snap)[1][1]
     assert row(snap)["status"] == "done"
 
 
-def test_the_users_choice_on_a_card_of_some_of_an_all_at_once_steps_roles_opens_only_those(
-    make_client, wait_run, project_dir
-):
-    # B-173 (live): the user chose "Only with the Reviewer", and the Review only recipe's "all at
-    # once" step still opened the Reviewer, the Security reviewer and the UI designer (≈42k tokens).
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(
-                    call(
-                        "ask_user",
-                        {
-                            "question": "Who reviews cart.py?",
-                            "options": ["Only with the Reviewer", "All three"],
-                        },
-                        "q1",
-                    )
-                ),
-                spawn("Reviewer", "review cart.py", "r1"),
-                text("reviewed"),
-            ],
-            "Reviewer": [text(NONE)],
-            "Security reviewer": [text(NONE)],
-            "UI designer": [text(NONE)],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="auto_edit",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": recipe_named(client, "Review only")["id"]}],
-    )
-    answer(client, asked(until(client, cid, asked)), "Only with the Reviewer")
-    snap = wait_run(client, cid, run_id)
-    assert [a["role_name"] for a in snap["agents"] if a["depth"] == 1] == ["Reviewer"]
-    assert not [c for c in by_call(snap) if c[0] == "failed"]
-    # Done without the places the user left out: to its end, which reports - and says so, on the
-    # strip and to the Lead (no silent ✓).
-    assert row(snap)["status"] == "done"
-    assert [s["left_out"] for s in row(snap)["steps"]] == [["Security review", "UI review"], []]
-    told = next(t["result"] for t in snap["tool_calls"] if t["name"] == "spawn_agent")
-    assert "Left out by the user's choice: Security review, UI review." in told
-
-
-def test_a_choice_that_names_a_role_not_opened_leaves_the_step_as_drawn(
-    make_client, wait_run, project_dir
-):
-    # (B-173's limit: "not" is not read. "Without the UI designer" names only the UI designer - the
-    # Reviewer opened is not of it: the step opens all its roles, never only the one left out.)
-    client, _model = make_client(
-        {
-            "Lead": [
-                step(
-                    call(
-                        "ask_user",
-                        {
-                            "question": "Who reviews cart.py?",
-                            "options": ["Without the UI designer", "All three"],
-                        },
-                        "q1",
-                    )
-                ),
-                spawn("Reviewer", "review cart.py", "r1"),
-                text("reviewed"),
-            ],
-            "Reviewer": [text(NONE)],
-            "Security reviewer": [text(NONE)],
-            "UI designer": [text(NONE)],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="auto_edit",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": recipe_named(client, "Review only")["id"]}],
-    )
-    answer(client, asked(until(client, cid, asked)), "Without the UI designer")
-    snap = wait_run(client, cid, run_id)
-    assert sorted(a["role_name"] for a in snap["agents"] if a["depth"] == 1) == [
-        "Reviewer",
-        "Security reviewer",
-        "UI designer",
-    ]
-    assert row(snap)["status"] == "done"
-
-
-# --- B-173's review: which answer chooses -----------------------------------------------------
-
-CHOOSE = ["Only with the Reviewer", "All three"]
-
-
-def choose(id="q1", options=CHOOSE):
-    return step(call("ask_user", {"question": "Who reviews cart.py?", "options": options}, id))
-
-
-def review_only(client, project_dir):
-    web = teams_of(client)["Web app"]
-    return begin(
-        client,
-        project_dir,
-        mode="auto_edit",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": recipe_named(client, "Review only")["id"]}],
-    )
-
-
-def reviewers(snap):
-    return sorted(a["role_name"] for a in snap["agents"] if a["depth"] == 1)
-
-
-ALL_THREE = ["Reviewer", "Security reviewer", "UI designer"]
-EVERY_REVIEW = {
-    "Reviewer": [text(NONE)],
-    "Security reviewer": [text(NONE)],
-    "UI designer": [text(NONE)],
-}
-
-
-def test_a_later_all_three_undoes_an_earlier_only_the_reviewer(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            "Lead": [
-                choose("q1"),
-                choose("q2"),
-                spawn("Reviewer", "review cart.py", "r1"),
-                text("reviewed"),
-            ],
-            **EVERY_REVIEW,
-        }
-    )
-    cid, run_id = review_only(client, project_dir)
-    answer(client, asked(until(client, cid, asked)), "Only with the Reviewer")
-    answer(
-        client,
-        asked(until(client, cid, lambda s: asked(s) and asked(s)["id"] != "q1" and asked(s))),
-        "All three",
-    )
-    assert reviewers(wait_run(client, cid, run_id)) == ALL_THREE
-
-
-def test_an_answer_the_lead_gave_for_the_user_does_not_narrow(make_client, wait_run, project_dir):
-    from app.db.models import Question
-    from tests.conftest import Gate
-
-    held = Gate()
-    client, _model = make_client(
-        {
-            "Lead": [
-                choose(),
-                held.step(spawn("Reviewer", "review cart.py", "r1")),
-                text("reviewed"),
-            ],
-            **EVERY_REVIEW,
-        }
-    )
-    cid, run_id = review_only(client, project_dir)
-    card = asked(until(client, cid, asked))
-    answer(client, card, "Only with the Reviewer")
-    held.wait_partial()
-    # (As K-vekil-karar puts it on record when the Lead answers for the user, who was away.)
-    with client.app.state.runner._factory() as session:
-        session.get_one(Question, card["id"]).lead_why = "The user is away."
-        session.commit()
-    held.release()
-    assert reviewers(wait_run(client, cid, run_id)) == ALL_THREE
-
-
-def build_and_review(client):
-    """Build it, then a Reviewer and a Security reviewer at once, back to the build at most once."""
+def build_review_ship(client):
     return made(
         client,
-        "Build and review",
+        "Build review ship",
         graph(
             [
                 part("build", "Build it", {"role": "Coder"}),
-                part(
-                    "code",
-                    "Code review",
-                    {"role": "Reviewer"},
-                    group="reviews",
-                    done_when="no_findings",
-                ),
-                part(
-                    "security",
-                    "Security review",
-                    {"role": "Security reviewer"},
-                    group="reviews",
-                    done_when="no_findings",
-                ),
+                part("review", "Code review", {"role": "Reviewer"}, done_when="no_findings"),
+                part("ship", "Ship it", {"role": "Tester"}),
             ],
-            [("start", "build"), ("build", "reviews"), ("reviews", "end")],
-            loops=[{"from": "reviews", "to": "build", "rounds": 1}],
-            groups=[{"id": "reviews", "name": "Reviews"}],
-            ends=[{"id": "end", "then": "report"}],
+            [("start", "build"), ("build", "review"), ("review", "ship"), ("ship", "end")],
+            loops=[{"from": "review", "to": "build", "rounds": 1}],
         ),
     )
 
 
-def test_a_card_answered_before_the_step_was_come_to_does_not_narrow_it(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client(
-        {
-            "Lead": [
-                choose(options=["Only with the Reviewer", "Both"]),
-                spawn("Coder", "build it", "c1"),
-                spawn("Reviewer", "review it", "r1"),
-                text("done"),
-            ],
-            "Coder": [text("built")],
-            "Reviewer": [text(NONE)],
-            "Security reviewer": [text(NONE)],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = begin(
+def reviews_at_once(client):
+    return made(
         client,
-        project_dir,
-        mode="auto_edit",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": build_and_review(client)["id"]}],
-    )
-    # (Asked while the build was the step: not a choice for the reviews.)
-    answer(client, asked(until(client, cid, asked)), "Only with the Reviewer")
-    assert reviewers(wait_run(client, cid, run_id)) == ["Coder", "Reviewer", "Security reviewer"]
-
-
-def test_a_loop_round_back_to_the_step_does_not_keep_its_narrowing(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client(
-        {
-            "Lead": [
-                spawn("Coder", "build it", "c1"),
-                choose(options=["Only with the Reviewer", "Both"]),
-                spawn("Reviewer", "review it", "r1"),
-                step(
-                    call(
-                        "spawn_agent",
-                        {"role": "Coder", "task": "fix", "findings_from": "Reviewer"},
-                        "c2",
-                    )
+        "Reviews at once",
+        graph(
+            [
+                part(
+                    "code", "Code review", {"role": "Reviewer"}, group="g", done_when="no_findings"
                 ),
-                spawn("Reviewer", "review it again", "r2"),
-                text("done"),
+                part("tests", "Test it", {"role": "Tester"}, group="g", done_when="no_findings"),
             ],
-            "Coder": [text("built")],
-            "Coder 2": [text("fixed")],
-            "Reviewer": [text(FOUND)],
-            "Reviewer 2": [text(NONE)],
-            "Security reviewer": [text(NONE)],
-        }
+            [("start", "g"), ("g", "end")],
+            groups=[{"id": "g", "name": "All at once"}],
+        ),
     )
-    web = teams_of(client)["Web app"]
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="auto_edit",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": build_and_review(client)["id"]}],
-    )
-    answer(client, asked(until(client, cid, asked)), "Only with the Reviewer")
-    snap = wait_run(client, cid, run_id)
-    # Round one, the Reviewer alone; round two, as drawn.
-    assert [a["role_name"] for a in snap["agents"] if a["depth"] == 1] == [
-        "Coder",
-        "Reviewer",
-        "Coder",
-        "Reviewer",
-        "Security reviewer",
-    ]
-    assert [s["left_out"] for s in row(snap)["steps"]] == [[], [], []]
+
+
+def run_of(drawn, picks=("Coder", "Reviewer")):
+    from app.shapes.schemas import RecipeGraph, WhoRole
+    from app.teams import recipe_run
+
+    def who(one):
+        return [(one.who.role,)] if isinstance(one.who, WhoRole) else [picks]
+
+    return recipe_run.begin(RecipeGraph.model_validate(drawn), "r", "x", who)

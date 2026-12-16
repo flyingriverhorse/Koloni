@@ -15,11 +15,11 @@ The page reads from the top:
   used. Claude Code has used 62% of the week." The budget's part shows with **All projects** (and in a chat with
   no folder) where KOLONİ has a monthly budget - it is all of KOLONİ's, so This project never shows a project's
   spend as its share; the plan's part is the plan window used most, as the CLIs last said it. With nothing
-  priced it says "no money was counted". Under it: **Messages**, **Tokens sent**, **Tokens written** and
-  **Cost**, with **set prices**. **Messages** says how many agents worked in them and, apart, KOLONİ's own
-  requests outside a message: "12 agents", "1 request by KOLONİ itself". The Orchestrator's
-  `ask_advisor` is such a request of KOLONİ's in its turn: under the advisor's model, and in the
-  turn's spend that the line over the chat says.
+  priced it says "no money was counted". Under it: **Answers**, **Tokens sent**, **Tokens written** and
+  **Cost**, with **set prices**. **Answers** counts the Orchestrator's answers, woken ones too, and says how
+  many agents worked in them and, apart, KOLONİ's own requests outside a message: "12 agents", "1 request by
+  KOLONİ itself". The Orchestrator's `ask_advisor` is such a request of KOLONİ's in its answer: under the
+  advisor's model, and in the spend the line over the chat says.
 - **This month's budget (all of KOLONİ)**, with **All projects**, as ten cells, each a tenth of the budget:
   honey as it fills, a red-orange rim on what is left from 80%, all red-orange once it is over, with the amount,
   the share used and the days left in words beside them. Once all are full, new work waits for your word (see
@@ -30,15 +30,15 @@ The page reads from the top:
 - **Day by day**: the last 30 days in one strip, whatever the period, a bar a day. It is money where any of it is
   priced, else the tokens the models reported. A day that ran with nothing known has a dashed stub, never a zero.
   Under it: the first day, the day that spent most, and today.
-- **By provider and model**: messages, agents, tokens and cost for each model. A CLI on a subscription, or an API
+- **By provider and model**: answers, agents, tokens and cost for each model. A CLI on a subscription, or an API
   key marked as a plan, says **plan** instead of a cost; Copilot's AI credits stand beside it, such as "plan · 41
   AI credits". A model's **Agents** count KOLONİ's own requests to it outside a message too, and the line under
   the table says how many there were: 12 agents and 1 request are 13 there.
 - **Chats that spent most**: the top three, each opening its chat. **All N chats, in numbers** unfolds the full
   table, which every column sorts.
 - **Who started it**: a bar each for **You**, **KOLONİ itself** (requests KOLONİ makes outside a message, such as
-  a real run of a CLI from the Models page) and **A trigger, with nobody watching** (a turn before 0.1.10, when
-  triggers were removed). **In numbers** unfolds its table. A night's work while you are ☾ Away counts as yours.
+  a real run of a CLI from the Models page) and **A trigger, with nobody watching** (work before 0.1.10, when
+  triggers were removed). **In numbers** unfolds its table.
 - With **This project**, one line on the period's decisions: "12 decisions were made for you this month, 2 of them
   you haven't seen.", with **Open in Ready for you**, where **Decided for you** lists each. See
   [Decisions](../use/decisions.md).
@@ -88,7 +88,8 @@ USD). It is all of KOLONİ's: it counts this calendar month's messages in every 
 folder, and what KOLONİ asks a model for itself, by this machine's clock. (Before 0.1.11 each project had its own;
 the upgrade added them up - see the [upgrade notes](../reference/upgrade-notes.md#0111).)
 
-- At 80%, KOLONİ tells you once - "KOLONİ has used 80% of its monthly budget" -, the top bar shows it, and an
+- At 80%, KOLONİ tells you once - "KOLONİ has used 80% of its monthly budget", a note on the top bar's
+  bell ([The bell](../use/chat-and-canvas.md#writing-a-message)) -, the top bar's pill shows it, and an
   agent at work is told to do what its task needs and no more.
 - At 100%, a new message asks first, in any chat: "Over this month's budget. Send it anyway?" Press **Go on
   anyway** or **Cancel**. **Learn** on a knowledge asks the same way. A recipe's draft on the Agents page counts
@@ -99,30 +100,25 @@ the upgrade added them up - see the [upgrade notes](../reference/upgrade-notes.m
   80% note and Usage go by the currency nearest the budget, and say that each is held on its own. Where any price of your own is not in USD, work on a model at the catalogue's (USD) price counts as work with no price and is not held (Usage shows "ran on a model with no price"): give those models a price of your own to have them held.
 
 The Usage page shows **This month's budget (all of KOLONİ)** under All projects as ten cells, how much is used, the
-days left in the month, and **Change in Settings →**. The top bar's pill and the 80% note open Usage there, on All
-projects.
+days left in the month, and **Change in Settings →**. The top bar's pill and the 80% note's **Open** on the bell open Usage
+there, on All projects.
 
 ## A job's budget
 
 Settings › Limits and money › **Stop the work on a message over this many tokens**, in sight next to the
-monthly budget - in every project and in chats with no folder. A job is the work on one message: yours, a To-do task's, or a job's while you're away. KOLONİ checks
+monthly budget - in every project and in chats with no folder. A job is the work on one message. KOLONİ checks
 it before each model step (and as a CLI session's messages arrive) and stops the job once all its agents together
-have gone over it: "this turn used N tokens, over the limit of M". It counts tokens, not money, so it holds a
+have gone over it: "the work on this message used N tokens, over the limit of M". It counts tokens, not money, so it holds a
 CLI on a plan too, where the CLI reports them. A job tried again, or a message that goes on with it, starts from zero.
 
 The limits few change - how many agents work at once in all of KOLONİ, the sub-agents', a discussion's tokens -
-are under **More limits** in the same section. **Continue gives this many more steps** is each project's own: on the
-[Project page](../use/project-page.md), under **Limits**.
+are under **More limits** in the same section. No agent counts steps (none has since 0.2.0): these limits on
+tokens and money are what hold its spend ([What stops an agent](../agents/step-limits.md)).
 
 ## Providers' own limits
 
 Each provider can have a limit in dollars a day or a month, or step down a tier when a plan runs low: its **Limits**
 tab on the Models page. See [Limits](../models/limits.md).
-
-## A night's limits
-
-On the **Go away** card: **Until** a time, and **spend at most** an amount. A night with a monthly budget is held to
-what the month has left too. See [Work while you're away](../automation/overnight.md#going-away).
 
 ## Plan meters
 

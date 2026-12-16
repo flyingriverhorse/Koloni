@@ -248,10 +248,8 @@ def test_each_kind_says_who_decided_what_and_whether_change_works(client, tmp_pa
         f"answer:{ids['leave']}": ("answer", "orchestrator", "none", "the next step ran", False),
         # (its card is under Decided for you too: not seen until its OK)
         f"spawn:{ids['spawn']}": ("spawn", "orchestrator", "none", "the agent was opened", False),
-        # (one run or not run on your words, or refused by the judge, waits for your OK: not seen)
-        f"command:{ids['ran']}": ("command", "your_words", "none", "it ran", False),
-        f"command:{ids['kept']}": ("command", "your_words", "none", "it did not run", False),
-        f"command:{ids['old']}": ("command", "your_words", "none", "it ran", False),
+        # (0.2.0: one the check of your words - gone - ran or did not run is no row, its record
+        # kept from before as it is)
         # (0.1.13: what the judge refused is its turn's "Not done this turn": one row a turn)
         f"not_done:{run_of(client, ids['refused'])}": ("not_done", "judge", "none", None, False),
         # (none for the one it found risky and asked you about: your card, or a row parked for
@@ -283,20 +281,8 @@ def test_each_kind_says_who_decided_what_and_whether_change_works(client, tmp_pa
         None,
         {"kind": "agent", "id": ids["reviewer"]},
     )
-    ran = rows[f"command:{ids['ran']}"]
-    assert (ran["what"], ran["quote"], ran["why"]) == (
-        "Ran a command without asking, on a line of this project's rules",
-        "rm -rf build",
-        "You may delete ./build.",
-    )
-    # Where the line of yours is: "Your words" for your message, "Your rule" for the others.
-    assert [rows[f"command:{ids[one]}"]["source"] for one in ("ran", "kept", "old")] == [
-        "rules",
-        "preferences",
-        "message",
-    ]
     refused = rows[f"not_done:{run_of(client, ids['refused'])}"]
-    assert refused["what"] == "Not done this turn: 1"
+    assert refused["what"] == "Not done: 1"
     assert refused["lines"] == [
         {
             "id": f"command:{ids['refused']}",
@@ -343,12 +329,9 @@ def test_the_period_asked_bounds_it(client, tmp_path):
     early, late = seed(client, pid, cid), seed(client, pid, cid, minutes=600)
     rows = {row["id"] for row in log(client, pid, since=at(300))["rows"]}
     assert f"answer:{late['answer']}" in rows and f"task:{late['turned']}" in rows
-    assert (
-        not {f"answer:{early['answer']}", f"command:{early['ran']}", f"task:{early['turned']}"}
-        & rows
-    )
+    assert not {f"answer:{early['answer']}", f"task:{early['turned']}"} & rows
     rows = {row["id"] for row in log(client, pid, until=at(300))["rows"]}
-    assert f"command:{early['ran']}" in rows and f"answer:{late['answer']}" not in rows
+    assert f"answer:{early['answer']}" in rows and f"answer:{late['answer']}" not in rows
     within = log(client, pid, since=at(1), until=at(2))
     assert [row["id"] for row in within["rows"]] == [f"answer:{early['answer']}"]
     assert within["judge_fine"] == 0
@@ -449,10 +432,8 @@ def test_a_secret_with_a_space_written_across_a_line_break_is_masked(monkeypatch
 
 
 def test_a_lone_surrogate_a_model_wrote_is_kept_as_the_replacement_character():
-    from app import judge
     from app.agent.cards import lead_pick
     from app.judge import risk_judge
-    from app.todo import backlog
 
     # (A model's JSON as it writes them: "\ud83d" alone - and a pair, an emoji, which stays one.)
     lone, emoji, fffd = "\ud83d", "\U0001f600", "\N{REPLACEMENT CHARACTER}"
@@ -462,10 +443,6 @@ def test_a_lone_surrogate_a_model_wrote_is_kept_as_the_replacement_character():
         "verdict": "risky",
         "why": f"It is risky {fffd} and {emoji}",
     }
-    asked = judge.verdict(json.dumps({"verdict": "ask", "why": f"not sure {lone}"}), {})
-    assert asked is not None and asked["why"] == f"not sure {fffd}"
-    told = {"decisions": [{"task": 1, "add": False, "why": f"nope {lone}"}]}
-    assert backlog.lead_decided(json.dumps(told), 1) == {1: (False, f"nope {fffd}")}
     picked = lead_pick(json.dumps({"answer": f"A {lone}", "why": f"w {lone} {emoji}"}), [])
     assert picked == (f"A {fffd}", f"w {fffd} {emoji}")
 
@@ -507,18 +484,14 @@ def test_a_record_that_holds_a_lone_surrogate_is_read_everywhere(client, tmp_pat
 def test_a_reason_is_masked_before_it_is_cut(monkeypatch):
     from app.agent.cards import LEAD_WHY_CHARS, lead_pick
     from app.judge import risk_judge
-    from app.todo import backlog
 
     monkeypatch.setattr(raw, "_known", lambda fresh=False: raw.spellings([SECRET]))
     why = "w" * 296 + " " + SECRET  # (cut after the mask, nothing of it is left at the edge)
-    assert LEAD_WHY_CHARS == risk_judge.WHY_CHARS == backlog.MAX_WHY == 300
+    assert LEAD_WHY_CHARS == risk_judge.WHY_CHARS == 300
     picked = lead_pick(json.dumps({"answer": "A", "why": why}), [])
     shown = [
         picked[1] if picked else "",
         (risk_judge.verdict(json.dumps({"verdict": "risky", "why": why})) or {}).get("why", ""),
-        backlog.lead_decided(json.dumps({"decisions": [{"task": 1, "add": True, "why": why}]}), 1)[
-            1
-        ][1],
     ]
     for one in shown:
         assert one == "w" * 296 + " " + raw.HIDDEN, one

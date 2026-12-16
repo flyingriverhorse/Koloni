@@ -86,6 +86,82 @@ def _readings(line: str) -> tuple[list[bool], list[bool]] | None:
     return None if sh is None or ps is None else (sh, ps)
 
 
+# G35: `| Where-Object { $_.X -notmatch '<re>' }` (or `where`, `?`; -notlike; G46: -notin,
+# -notcontains, a comma list of such names): the command of a stage after a pipe, not sh's `>|`
+# (k-canli-2a review: `cat -- where { … }` reads it), each pattern one quoted run of no space nor
+# `;&<>$"^%` and backtick - no path, no command - on one line: past a line break (PowerShell's
+# list or operator goes on, sh's command ends) sh runs the next word. shortcut: `-and`, a `#`
+# comment, `-Exclude`, `tree -I`, `ls --ignore`, an `if (… -notin …)` in a loop's body stay cards;
+# cmd.exe is not read (as `hidden`); widen if one is met live.
+_LITERAL = r"'[^'\s;&<>`$\"^%]*'"
+_FILTER = re.compile(
+    r"(?i)((?<!>)\|[ \t]*(?:where(?:-object)?|\?)[ \t]*\{[ \t]*\$(?:_|psitem)(?:\.\w+)*[ \t]+"
+    rf"-[ic]?not(?:match|like|in|contains)[ \t]+)({_LITERAL}(?:[ \t]*,[ \t]*{_LITERAL})*)"
+)
+
+
+# F639 (live at Full auto: `git ls-files | Select-String -Pattern "app/|\.koloni"` was the card
+# "Names .koloni"): a filter of piped lines handed only its pattern - Select-String (`sls`) with
+# options that take no value, findstr with one-letter ones - reads no file: its pattern names no
+# place. The stage must end after it (no `-Path`, no second word: PowerShell's second positional
+# is a path, findstr's every other word a file). A pattern: one literal in single or double quotes,
+# or a bare word, of no space nor `;&<>$^%` and backtick - a double-quoted one of no `"` either -,
+# never one that starts as an option does (`/g:x` is findstr's pattern file, quoted or not).
+# Review of 3bfe0828: a lone grep's (one-letter options that take no value, grep's `_V`; `-e`), a
+# cluster of findstr's (`/in`), and Select-String's list of patterns (`'a','b'`) too.
+_SLS_FLAG = r"-(?:simplematch|casesensitive|notmatch|allmatches|quiet|list|raw)"
+_FINDSTR_FLAG = r"/[ilnrvxbemop]+"
+_GREP_FLAG = r"(?-i:-[iwxFEncvo]+)"
+_PATTERN = r"""'[^'\s;&<>`$\"^%]*'|"[^"\s;&<>`$^%]*"|[^\s'";&<>`$^%|(){}*?\[\]~,]+"""
+_PATTERNS = rf"(?:{_PATTERN})(?:[ \t]*,[ \t]*(?!['\"\\]*[-/])(?:{_PATTERN}))*"
+_PICKS = [
+    re.compile(
+        rf"(?i)((?<!>)\|[ \t]*{program}(?:[ \t]+{flag})*[ \t]+{named})(?!['\"\\]*[-/])({patterns})"
+        rf"(?=(?:[ \t]+{flag})*[ \t]*(?:\||$))",
+        re.M,
+    )
+    for program, flag, named, patterns in (
+        ("(?:select-string|sls)", _SLS_FLAG, "(?:-pattern[ \t]+)?", _PATTERNS),
+        ("findstr", _FINDSTR_FLAG, "", _PATTERN),
+        ("grep", _GREP_FLAG, "(?-i:-e[ \t]+)?", _PATTERN),
+    )
+]
+
+
+def filtered_out(line: str) -> str:
+    """`line` with each such filter's pattern blanked (`''`) - where both readings see its `|` and
+    its quotes unquoted and what they hold quoted - so the `|`s it may hold cut no part and its
+    words name no file (`commands._path_parts`, `commands._reasons`). A path's backslash elsewhere
+    on the line is read as `unseen_join` reads it (`.\\src`): one before a quote, a join or a
+    line's end is not followed."""
+    readings = _readings(line) or _readings(_PATH_SLASH.sub(lambda run: "/" * len(run[0]), line))
+    if readings is None:
+        return line
+    sh, ps = readings
+
+    def plain(found: re.Match, quoted: str = _LITERAL) -> bool:
+        # (`|` and what stands between the names unquoted in both readings; each name's opening
+        # quote unquoted, all after it to its closing one quoted)
+        inner = {
+            at
+            for one in re.finditer(quoted, found[2])
+            for at in range(found.start(2) + one.start() + 1, found.start(2) + one.end())
+        }
+        return not (sh[found.start()] or ps[found.start()]) and all(
+            (sh[at] and ps[at]) if at in inner else not (sh[at] or ps[at])
+            for at in range(found.start(2), found.end())
+        )
+
+    for picks in _PICKS:  # (first, each blank of its length: the readings' places stay)
+        line = picks.sub(
+            lambda found: (
+                found[1] + " " * len(found[2]) if plain(found, "'[^']*'|\"[^\"]*\"") else found[0]
+            ),
+            line,
+        )
+    return _FILTER.sub(lambda found: found[1] + "''" if plain(found) else found[0], line)
+
+
 def shown(text: str) -> str:
     """Text of a `hidden` line as it was written."""
     return text.translate(_SHOW)

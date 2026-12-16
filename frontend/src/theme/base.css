@@ -3029,11 +3029,6 @@ button.turn-name:hover {
   stroke-width: 1.2;
 }
 
-.composer-level[data-level='ask'] .comb [data-cell='on'] {
-  fill: var(--cat-blue);
-  stroke: var(--cat-blue);
-}
-
 .composer-level[data-level='auto_edit'] .comb [data-cell='on'] {
   fill: var(--accent);
   stroke: var(--accent);
@@ -3188,13 +3183,6 @@ button.turn-name:hover {
 
 .composer-below[data-tight] .composer-waits-short {
   display: inline;
-}
-
-/* Narrower: the model's lead words go (its tooltip and its window still say them). */
-@container composer (max-width: 450px) {
-  .model-picker-lead {
-    display: none;
-  }
 }
 
 /* Narrowest (a 340-380px chat): New topic and More are their icons, with their names and tooltips;

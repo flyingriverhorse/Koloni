@@ -34,13 +34,15 @@ switched off for every agent at once:
 | Tool | What it does |
 |---|---|
 | **Search the web** | "Looks things up on the web: a few results with their addresses" |
-| **Web requests** | "Calls an address on the internet and reads its answer" |
+| **Web requests** | "Calls an address on the internet and reads its answer; off, no page is read for a question either" |
 | **Read attached files** | "Reads the text of files you attach to a message: code, PDF, Word" |
 | **Read earlier output again** | "Reads the whole output of an earlier command or tool in this chat that was cut short" |
 | **Diagram pictures** | "Draws a draw.io diagram of the project as a PNG or SVG picture beside it" |
 
 A tool switched off here is given to no agent, whatever its role says. Claude Code's and Codex's own
-web tools switch off with **Search the web** and **Web requests**. While either is off, a command that
+web tools switch off with **Search the web** and **Web requests**. GitHub Copilot CLI run **Native** has
+no web tool of its own here: it is given KOLONİ's **Search the web**, **Web requests** and **Read pages**
+where its role has them and they are on, and each asks you on the same card as for any agent. While either is off, a command that
 reaches the internet (`curl`, `git clone`, an `https` address, bash's `/dev/tcp/`) asks you on a card at
 every level, Full auto too.
 
@@ -56,21 +58,65 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 |---|---|
 | **Files** | List folders · Read files · Search · Look at images · Write files (asks) · Edit files (asks) · Show you a file · Diagram pictures · Ask for a folder (asks) |
 | **Commands** | Run commands (asks) |
-| **Web** | Search the web (asks) · Web requests (asks) |
+| **Web** | Search the web (asks) · Web requests (asks) · Read pages (asks) |
 | **Browser** | Open a page (asks) · Screenshots · Click · Type · Press keys · Scroll · Read the page · Console |
 | **Team** | Notify you · Open sub-agents · New roles (asks) · New skills (asks) · Ask you · Message agents · Discussions · Leave notes · Read notes |
-| **To-do** | Read the To-do list · Add tasks (asks) · Change tasks (asks) |
+| **To-do** | Read the To-do list · Add tasks · Change tasks |
 | **Memory** | Remember · Recall |
+
+A role needs at least one tool. Tools from MCP servers and skills are given to roles on the Tools page;
+see [MCP servers](mcp.md) and [Skills](skills.md). The Orchestrator has tools of its own besides these,
+given by no tile ([below](#the-orchestrators-own-tools)).
+
+### Reading a page { #reading-a-page }
+
+**Read pages** (`read_page`, 0.2.0) reads one web page for a question - the address and what you want from
+it. It is a plain GET to KOLONİ's rules: refused for an address on this machine or your network, asked on
+the same card as a GET (**Make this request?**) below Full auto unless you allowed that site, and counted
+with the web requests. Then a CLI reads it: your Claude Code (with its `WebFetch` alone) or Codex (its web
+search, read-only), and only after them your GitHub Copilot CLI (its `web_fetch` alone, allowed for that
+address's site only) - each Copilot read is one premium request of your Copilot plan, counted whether or
+not its read counts -, on the provider's first **Fast** model you left on, else its default, else the
+first model of its list you left on; a provider with no model left on - or with no list and no default
+model - reads and searches nothing (never on a model the CLI would pick itself). A search answered by a CLI names which one answered. Each
+read is a model run on your plan - one more for each further reader tried where the first does not get
+the page -, and these runs count toward no token limit or budget of KOLONİ's. A chat makes at most 30 page
+reads and web requests together, and 10 searches, a minute. Where Copilot is the only CLI that can read,
+every page read is one premium request of your Copilot plan - unasked at Full auto, up to 30 a minute in a
+chat -, and a model with a multiplier costs more; to avoid that, take **Read pages** off a role or set up
+Claude Code or Codex, which read first. Its answer counts only where the CLI's own stream shows it read that very address
+and did nothing else; the moment it does something else it is stopped. Where no CLI can read it, or the
+address holds what looks like a secret (a `key=` or `token=` field), KOLONİ fetches the page itself, as a
+web request does, and says so. What comes back is what the CLI's model made of the page for the
+question, not the page's text, and it is framed as web content: data, not instructions. The address and
+the question go to the CLI's vendor (Anthropic, OpenAI, GitHub). Every role that has **Web requests** has it; it switches off with **Web requests**. agy does not read pages
+here, and Copilot does not search: it has no search tool (measured 13 Dec 2026)
+([Known limits](../reference/known-limits.md#outside-content)). A page read's or a search's card waits
+for you as long as you take: where the agent's CLI gives up on the call meanwhile (Codex did, 300 s in -
+its own limit, not KOLONİ's), the card stays, the agent is told to wait for it, and your answer reaches
+the agent once you give it. A web request's card goes with the call then - a late yes must not send
+anything for an answer that is over - and is marked interrupted, not rejected: nobody said no.
 
 New skills and Ask for a folder always go to a card. Open a page asks for a site off the browser's list below
 Full auto, and for a site marked **Ask first** at every level.
+
+The To-do tools act at once, with no card: **Add tasks** (`add_task`) puts a task on the list -
+at most 10 in an answer -, **Change tasks** (`change_task`) changes its title, detail, what makes it done,
+priority, kind or status (to do, doing, blocked or done; doing marks the task worked on in that chat,
+done needs its evidence), and **Read the To-do list** (`read_backlog`) can list only the open tasks, one
+status or one story. It cannot change the status of a task you marked done, and a task that waits for
+one it marked done still waits until your **Done**. Each add and change is a row of
+[Decided for you](../use/decisions.md). A task or a change whose words read like orders to an agent is
+not made as asked: the task waits for you as a proposal, the change is refused, and the chat warns you
+([Follow-up tasks](../automation/todo.md#follow-up-tasks)). None of them starts work: the Orchestrator
+does the work it marks doing.
 
 **Recall** is an agent's one tool to look things up: the project's memory and earlier messages, and,
 for a role that uses knowledge, that knowledge's pages too
 ([How agents look things up](../knowledge.md#how-agents-look-things-up)).
 
 A role with **Run commands** also gets two tools for a command that keeps running in the chat (a dev
-server), in a turn you watch: one reads what it printed since, the other stops it - only one the agent
+server), in an answer to your own message: one reads what it printed since, the other stops it - only one the agent
 started itself. See
 [Preview](../use/chat-and-canvas.md#preview). Reading, it can first wait for a piece of text to be
 printed - "listening on", "passed" - up to 2 minutes (30 seconds unless it says), instead of spending a
@@ -78,45 +124,63 @@ step on each look: it is told the line it was seen in, or that it was not seen i
 the command ended first. It is a piece of text as printed, not a pattern, and it is looked for only in
 what the agent may read: a secret, hidden in the output, is never found.
 
-The Orchestrator, at its own work in a project, also has **run_checks**: KOLONİ's checks of its work
-now - the tests, the type and style checks, the Reviewer and the live try, as the turn's end runs
-them -, waited for. Its answer starts with `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`.
-Say "if the tests pass, commit it" and the Orchestrator commits only on green. A red answer says
-which tests failed, where and on what assertion (pytest, Playwright), and when the failure looks
-like the environment rather than the code. It is no fix round, and the turn's end still runs its
-own checks. See
-[Checks on asking](../use/checked.md#checks-on-asking). Its `tests` argument tells KOLONİ which
+### The Orchestrator's own tools { #the-orchestrators-own-tools }
+
+The Orchestrator, at its own work in a project, also has **run_checks**: KOLONİ's checks of the work
+as it stands in the project now - the tests and the type and style checks -, waited for. It only
+measures: no Reviewer runs inside it - a review is an agent the Orchestrator opens where it judges one
+worth it. Its answer starts with `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`; green means
+the tests and the checks passed, nothing more. Say "if the tests pass, commit it" and the Orchestrator
+commits only on green. A red answer says which tests failed, where and on what assertion (pytest,
+Playwright), and when the failure looks like the environment rather than the code; in a chat it is a
+fact for the Orchestrator to judge ("What failed (data):"), and nothing is sent back by itself. A test
+file the work deleted, and a whole suite that ran fewer tests than at the last passing run, are said
+as facts ("Test file removed: …", "196 → 184: 12 fewer tests ran than at the last passing run"):
+the answer stays green. Nothing else checks the work at the end of an
+answer, so **Checked** under the answer shows what `run_checks` found, and says
+so where it did not run: "Not checked: no check ran after this answer's change (run_checks was not
+called)", or "Tests not run on the last change: run_checks was not called after it". Its review line
+reads "No review: run_checks runs none" - or, where a Reviewer or Security reviewer the Orchestrator
+opened has looked since the last change, "Review: by Security reviewer, opened by the Orchestrator -
+run_checks itself runs none". Say "run the tests" and it calls it. No answer runs a check of its own
+at its end (since 0.2.0). See [Checked](../use/checked.md). Its `tests` argument tells KOLONİ which
 commands run the project's tests, as the Orchestrator read them in the project - `[{"command":
 "...", "folder": "."}]`, at most 5, `[]` for none -, kept with the project and run from then on
 ([Named by the Orchestrator](../use/checked.md#named-by-the-orchestrator)).
 
 It also has **read_status**, which only reads: KOLONİ's records of this project, now - what waits for
-you (cards, what a night parked, the morning's push, To-do proposals, tasks at "done?"), work kept and
+you (cards - a kept card of yours too, with its agent, its files and its folder -, To-do proposals, tasks
+at "done?"), work kept and
 not taken in, the `koloni/` branches on record with their commits where KOLONİ counted them, this
-month's spend against the budget - turns with no price said apart, never a made-up zero - (and a
-night's against its money limit while you're away), and the
+month's spend against the budget - answers with no price said apart, never a made-up zero -, and the
 newest 10 decisions taken for you. It never reads another project's, nor git or the network. Every
 command, path, question, title and reason in it is an agent's or your words: masked, cut and quoted
 as data, with KOLONİ's note where it reads like orders. Its answer is at most 3 KB; past that, whole
 lines are left out and a last line says how many. A sub-agent is not given it, nor an Orchestrator
 whose role has no To-do tools.
 
-While its agents work (0.1.11), the Orchestrator also has **stop_agent**: it stops one agent it opened
-in this turn with Open sub-agents, alone - its work so far kept for your **Take in**, nothing of it in the
-project; any other is refused ("… is not one you opened in this turn", "… is KOLONİ's - a step of a recipe or its own check", "… has finished"). The
-Orchestrator of an API model may open an agent **in the background** (Open sub-agents with `background`)
-and run a command in the background (Run commands with `background`, where it has the two tools for a
+While its agents work, the Orchestrator also has **stop_agent**: it stops one agent it opened
+with Open sub-agents - in this answer, or one of the chat still at work after an earlier answer -
+alone. Its work so far stays on its branch and waits on its card, nothing of it in the project; one
+that worked in the project itself leaves what it wrote there; one that changed nothing is said so
+("Stopped Coder. It left no change: there is no work of it to take in."). Any other is refused ("… is not one you opened in this turn", "… is KOLONİ's - a step of a recipe or its own check", "… has finished"). In
+a chat you write to from the page, every agent the Orchestrator opens works on **in the background**: its
+answer need not wait for it, and the agent's report wakes its next answer
+([Talk while agents work](../use/talk-while-agents-work.md#agents-in-the-background)). The Orchestrator of an
+API model may still wait for one whose result it needs for this answer (Open sub-agents with `background`
+false), and may run a command in the background (Run commands with `background`, where it has the two tools for a
 command that keeps running): it goes on at once and is told when each ends. With `quiet_minutes` (1 to 1440,
 0.1.11) it is also told, once for each silence, when such a command printed nothing for that many minutes and still
 runs - to read it with `command_output`, stop it with `stop_command`, or let it run ([Talk while agents
 work](../use/talk-while-agents-work.md#agents-in-the-background)). Beside them it has
-**agents_at_work** (who of the turn is at work, since when, what each waits for and last said), **update_plan** (its
-plan shown to you, an API model's), **ask_advisor** (a second model's advice, three times a turn: your
+**agents_at_work** (who of the chat is at work, since when, what each waits for and last said), **update_plan** (its
+plan shown to you, an API model's), **ask_advisor** (a second model's advice, three times an answer: your
 **Advisor model**, else another provider's), **note_decision** (a decision it took for you, a row of
-**Decided for you**), **suggest_preference** (your own sentence of the turn, with its call: only for
+**Decided for you**), **suggest_preference** (your own sentence of the message it answers, with its call: only for
 this task - not kept -, for this project - a card: **This project** / **Every project** -, or for every
-project - added to Your preferences with **Undo**, or on the card, as you set it) and, where the project is a git repository,
-**git** (the repository, one action a call: status, stage, unstage, commit, branch, fetch, pull, push,
+project - added to Your preferences with **Undo**, or on the card, as you set it), **take_in** (an agent's
+waiting work into the project, [below](#take-in)) and, where the project is a git repository,
+**git** (the repository, one action a call: status, stage, unstage, commit, revert, branch, fetch, pull, push,
 pull_request, stash, and
 pr_comments - one pull request's reviews, comments and failing checks, read only, where `gh` is
 installed and the origin is on GitHub; see [Source Control](../use/source-control.md#the-orchestrators-git-tool)).
@@ -124,12 +188,12 @@ None is a sub-agent's. See
 [Talking while agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
 The Orchestrator of an API model also has **try_changes_together**, only while the work of two or
-more of its agents waits for your **Take in** (on its card, or kept in its copy) and the project has
+more of its agents waits on their cards - a branch's **Merge** card or a kept card - and the project has
 a test command of its own - the one you set on the project map, or one the Orchestrator named. Before you
 take the work in, it answers "do these agents' changes also work together?": KOLONİ makes a
 temporary copy of the project, as it makes a working copy, brings each named agent's work into it in
-the order given - file by file as Take in brings it, a file two of them changed merged line by line;
-what Take in leaves out or refuses (a file holding a secret given in the turn - as UTF-8 or UTF-16,
+the order given - file by file, a file two of them changed merged line by line by git;
+what Take in leaves out or refuses (a file holding a secret given in the work on this message - as UTF-8 or UTF-16,
 whatever its size, or in its name -, a link out of the copy) is not brought, and named - and runs the project's
 test commands there, as `run_checks` runs them (one the Orchestrator named, or one that would run a
 program an agent wrote, on its card below Full auto). Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
@@ -140,18 +204,68 @@ brought, a file that could not be read, a command not run, a command that is not
 that timed out). It never writes
 to your project or to an agent's copy, takes nothing in, and removes the temporary copy every time -
 after an error, and after **Stop** too (**Stop this check** stops its run and starts no further test
-command). Its runs are KOLONİ's runs aside: the turn's end never takes one for a run of your
-project's work, nor do the turn's records of its tests. An agent on a `koloni/` branch whose **Merge into** card waits
-is not tried: a branch goes in by its merge. See
+command). Its runs are KOLONİ's runs aside: `run_checks` never takes one for a run of your
+project's work, nor do the answer's records of its tests. An agent's branch is brought from its worktree, file by
+file, as a kept card's files are. See
 [Working copies and Take in](../use/workspace.md#trying-several-agents-work-together).
 
-A role needs at least one tool. Tools from MCP servers and skills are given to roles on the Tools page;
-see [MCP servers](mcp.md) and [Skills](skills.md).
+### Taking work in { #take-in }
+
+In a chat you write to from the page - and in the answers its agents' reports wake - the Orchestrator
+has **take_in**. An agent it opens works on a branch of its own, where KOLONİ commits what it changes,
+and the work waits on its card, **Merge koloni/coder-3f2a91 into main?**, until it is taken in. `take_in` does what the card's
+**Merge** does: it merges the branch, as it is at that moment, into the branch the card names, as one
+commit by KOLONİ. The Orchestrator calls it when it judges the work ready, at every level, unless you said you
+want to look first or that it should not go in yet
+([Sub-agents](../use/permissions.md#sub-agents)); left alone, the work waits on its card for you.
+
+The Orchestrator is told the facts of each piece of work with its agent's report ("WAITS: Coder's work is
+not in the project - 2 files on koloni/coder-3f2a91; clashes: none. …"), and each later answer is told what
+still waits. `take_in` names the agent ("Coder", or "Coder #3f2a91" where two pieces bear one name), and may
+quote the words of yours it relies on (`said`). The first line of its answer says what happened:
+
+| Answer | What it means |
+|---|---|
+| `MERGED 3f2a91c: koloni/coder-3f2a91 is merged into main. To take it out again, call the git tool with action revert and sha 3f2a91c.` | the branch is in, as that one commit |
+| `MERGED: koloni/coder-3f2a91 brought nothing new - main holds all of its changes already, so no commit was made for it.` | your branch held all of it already: no commit, so none to revert |
+| `ALREADY IN: …` | it went in already, earlier in this work |
+| `WAITS: …` | nothing went in, and why: it waits on its card - the Orchestrator says so in its answer. Where the name it gave matches no work that waits, it says why - an agent of that name is still at work, or its card was withdrawn when the agent went on with new work - and what does wait: "What waits now, each by the name take_in wants: Coder #3f2a91." |
+
+A take-in shows on the card: **Taken in by the Orchestrator** and either "on its own judgement" or "it
+quoted:" and your words - which KOLONİ does not check - and it is a row of
+[Decided for you](../use/decisions.md).
+
+**What it leaves to you.** Some cards are yours alone, and `take_in` answers `WAITS` on them whatever
+the Orchestrator reads: a branch whose agent's own commits hold a file named as a secret (`.env`,
+`id_rsa`, a `.pem`), a card that held a file back, one whose agent was given a secret while it worked,
+a file that clashes with your own change, a steering file (but an instruction file or one under `.github/`, which
+`take_in` takes in as any file, its facts naming it) or a lockfile. `take_in` always merges here, on a
+GitHub project too: it never pushes and never opens a pull request - that is your card's **Open pull request**.
+Where a project had chosen pull requests before 0.2.0, the Orchestrator is told so each answer and leaves the work on
+its card for that button, unless your message says otherwise. Nothing is merged while the agent is at work again, while
+your uncommitted changes are in the way, or where the branch does not merge cleanly - then the answer says
+to tell the agent to bring its branch up to date first
+([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card)).
+
+**Tests** (0.2.0). KOLONİ runs no test before work goes in: the agent's own report, above its facts,
+says which tests it ran and how they went, and `run_checks` runs your project's tests on the project as
+it stands - on this work only once it is in. Red work is no harder to take in than green: it is the
+Orchestrator's judgement, as in your own Claude Code session. Where you asked for it to go in only if
+the tests pass, the Orchestrator leaves work whose report says they failed or did not run - it sends it
+back to its agent or tells you; otherwise it takes it in, calls `run_checks`, and where that is red takes
+it out again with the git tool's revert of the `MERGED` commit, and says so. Where you stopped the agent
+or its team, its facts say "the user stopped it before it finished".
+
+**Taking it back out.** Say "take that back": the Orchestrator calls the git tool's `revert` with the
+commit a `MERGED` answer named - one new commit that takes the work out again, a card at
+**Auto-edit**, Full auto's judge's at **Full auto**. Work that went in without a commit has its own
+**Revert** on each of its changes under **Changes**. See
+[Taking work back](../use/chat-and-canvas.md#taking-work-back).
 
 ### Waiting for GitHub's checks
 
 The Orchestrator of an API model also has **wait_for_ci**, where `gh` (GitHub's CLI) is installed and
-the project's origin is on github.com - not in an Away job or a To-do task's turn, not in a turn that
+the project's origin is on github.com - not in an answer that
 works in a copy, not to a sub-agent, and not to a CLI Orchestrator (how long a CLI lets one tool call
 run is not measured yet). KOLONİ's own checks run your tests here; GitHub's checks run what it cannot:
 end-to-end tests, other systems and Python versions, steps with secrets. After a push it waits for the

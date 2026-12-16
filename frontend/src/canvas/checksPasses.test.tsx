@@ -34,8 +34,6 @@ const pass = (n: number, more: Partial<Pass> = {}): Pass => ({
   why: null,
   sent: null,
   fixers: [],
-  diagnosis: null,
-  tier: null,
   ...more,
 })
 const looked = (agent_id: string, verdict: string | null) => ({ agent_id, role: 'Reviewer', verdict })
@@ -126,40 +124,16 @@ test('B: tests fail twice, then a look holds - four passes, four dots; rounds 1-
   expect(loop.rounds.map(one => one.fixed.map(f => f.name))).toEqual([['Coder 2'], ['Coder 3'], ['Coder 4'], []])
 })
 
-test('C: a stronger tier’s diagnosis is its own kind - no look - and its fixer a fix; D: the Orchestrator fixing itself is a round with no fixer', () => {
-  const parts = [
-    opened('cf1', 'Coder 2', null),
-    opened('dg', 'Coder 4', 'diagnose', { report: 'Diagnosis: fix-incomplete - the zero case' }),
-    opened('sf1', 'Coder 5', 'fix'),
-  ]
+test('D: the Orchestrator fixing itself is a round with no fixer', () => {
+  const parts = [opened('cf1', 'Coder 2', null)]
   const passes = [
     pass(1, { tests: 'failed', why: 'tests fail', sent: 'fix', fixers: ['cf1'] }),
     pass(2, { tests: 'failed', why: 'tests fail', sent: 'fix', fixers: [] }),
-    pass(3, { tests: 'failed' }),
-    pass(4, {
-      kind: 'stronger',
-      tier: 'balanced',
-      tests: 'passed',
-      why: 'tests fail',
-      sent: 'fix',
-      fixers: ['sf1'],
-      diagnosis: 'dg',
-    }),
+    pass(3, { tests: 'passed' }),
   ]
   const loop = loopIn(graphOf(turn(parts, [passed], passes)))!
-  expect(loop.status).toBe('2 fix rounds · 1 stronger round · ✓ checked')
-  expect(loop.looks).toEqual([
-    { agentId: 'tests:r', name: 'Tests', count: 1, said: 'pytest · 36 ✓', tone: 'ok' },
-    { agentId: 'dg', name: 'Coder 4 · diagnosis', count: 1, said: 'fix-incomplete', tone: 'note' },
-  ])
-  expect(loop.fixes).toEqual([{ agentId: 'sf1', name: 'Coder · fix', count: 2, said: 'last: 0 files', tone: 'note' }])
+  expect(loop.status).toBe('2 fix rounds · ✓ checked')
   expect(loop.rounds[1]).toMatchObject({ sent: 'fix', fixed: [] })
-  expect(loop.rounds[3]).toMatchObject({
-    kind: 'stronger',
-    tier: 'balanced',
-    diagnosis: { agentId: 'dg', name: 'Coder 4' },
-    looks: [],
-  })
 })
 
 test('S2: a turn stopped mid-round is never “✓ checked” - no passed test line, not checked; the Tests card a test line (D2)', () => {
@@ -250,11 +224,11 @@ test('keyboard: the tag is the box’s click (its panel), a card its agent’s w
 })
 
 test('the panel: the way to the Checked section only once it is written - a turn at work has none; its rounds say how each went back', () => {
-  const parts = [opened('cf1', 'Coder 2', null), opened('dg', 'Coder 4', 'diagnose')]
+  const parts = [opened('cf1', 'Coder 2', null)]
   const passes = [
     pass(1, { looks: [], sent: 'ask' }),
     pass(2, { tests: 'failed', why: 'tests fail', sent: 'fix', fixers: [] }),
-    pass(3, { kind: 'stronger', tier: 'balanced', why: 'tests fail', sent: 'fix', fixers: ['cf1'], diagnosis: 'dg' }),
+    pass(3, { why: 'tests fail', sent: 'fix', fixers: ['cf1'] }),
   ]
   const state = turn(parts, [passed], passes)
   render(<Inspector state={state} selectedId="checks:r" onClose={() => {}} onOpenAgent={() => {}} />)
@@ -262,9 +236,6 @@ test('the panel: the way to the Checked section only once it is written - a turn
   expect(within(panel).getByRole('region', { name: 'Round 1' })).toHaveTextContent('asked for a test - no fix round')
   expect(within(panel).getByRole('region', { name: 'Round 2' })).toHaveTextContent(
     'sent back: tests fail - no agent opened for it',
-  )
-  expect(within(panel).getByRole('region', { name: 'Round 3' })).toHaveTextContent(
-    'Round 3 · a stronger model (balanced)Coder 4diagnosis',
   )
   expect(within(panel).getByRole('button', { name: 'Open the Checked section' })).toBeInTheDocument()
 })

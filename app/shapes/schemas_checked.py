@@ -1,11 +1,17 @@
 """A turn's Checked section as a message carries it (`MessageOut.checked`, `.passes`): its rows
 (`app.checked.proof.Row`) and the passes of KOLONİ's checks (`app.checked.proof.new_pass`)."""
 
-from typing import Literal
+from typing import Annotated, Literal, get_args
 
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator
 
 from app.checked.ledger import Reason
+
+
+def _known(value: object, known: tuple, otherwise: object) -> object:
+    """A value kept before 0.2.0 that the fix ladder alone wrote (a reason code, a pass kind):
+    `otherwise`, so an old Checked section still reads - its row as its text."""
+    return value if value is None or value in known else otherwise
 
 
 class CheckedCounts(BaseModel):
@@ -19,7 +25,8 @@ class CheckedCounts(BaseModel):
 class CheckedRow(BaseModel):
     """One line of a turn's Checked section (`app.checked.proof.Row`)."""
 
-    # "tests", "rounds", "waiting", "not_checked", and others.
+    # "tests", "rounds", "waiting", "not_checked", "count" and "test_removed" (facts of a whole
+    # suite that passed: fewer tests, more skipped, a test file removed), and others.
     kind: str
     state: Literal["passed", "failed", "running", "not_run", "timed_out", "note"]
     text: str
@@ -36,11 +43,13 @@ class CheckedRow(BaseModel):
     # sends the user's answer to.
     merge_id: str | None = None
     question: str | None = None
-    # Why a stronger model's rounds were no pass, on a "stronger" or "rounds" row Fix it
-    # reads (`Reason`) - or "on_hold" on a "not_taken" row a look still holds, "kinds" on the
-    # closing row or the "not_taken" row of a kind's check that still fails, "undone", "left_alone"
-    # on the request's change put back, its tests left alone; None on any other, or one kept before.
-    reason: Reason | None = None
+    # The row's code Fix it reads (`Reason`): "on_hold" on a "not_taken" row a look still holds,
+    # "kinds" on the closing row or the "not_taken" row of a kind's check that still fails,
+    # "undone", "left_alone" on the request's change put back, its tests left alone; None on any
+    # other, one kept before codes, or a gone one (the fix ladder's, "removed").
+    reason: Annotated[
+        Reason | None, BeforeValidator(lambda one: _known(one, get_args(Reason), None))
+    ] = None
 
 
 class CheckedLook(BaseModel):
@@ -59,8 +68,10 @@ class CheckedPass(BaseModel):
     the canvas draws its loop from these, never from the order agents were opened in."""
 
     n: int
-    # "check": the gate's steps; "stronger": a stronger tier's round.
-    kind: Literal["check", "stronger", "asked"]
+    # "check": the gate's steps; "asked": run_checks' (an old fix ladder's pass reads as "check").
+    kind: Annotated[
+        Literal["check", "asked"], BeforeValidator(lambda one: _known(one, ("asked",), "check"))
+    ]
     # How its tests came out; None: none ran.
     tests: Literal["passed", "failed"] | None
     looks: list[CheckedLook]
@@ -68,8 +79,5 @@ class CheckedPass(BaseModel):
     why: str | None
     # "fix": a fix round; "ask": the ask for a test, which spends none; None: not sent back.
     sent: Literal["fix", "ask"] | None
-    # The agents that fixed it: those its send-back had the Lead open, or a stronger tier's.
+    # The agents that fixed it: those its send-back had the Lead open.
     fixers: list[str]
-    # A stronger tier's diagnosis - its own kind, no look - and the tier.
-    diagnosis: str | None = None
-    tier: str | None = None

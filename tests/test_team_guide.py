@@ -428,7 +428,7 @@ def before():
     import json
     from pathlib import Path
 
-    from app.toolbox.tools import OPENED_TOGETHER, spawn_schema
+    from app.toolbox.tools import MESSAGE_FOR, OPENED_TOGETHER, SAME_WORK, spawn_schema
 
     was = json.loads(
         Path(__file__).with_name("tool_schemas_before_team.json").read_text(encoding="utf-8")
@@ -437,8 +437,18 @@ def before():
     # more sentence, guide or not.
     told = was["spawn_agent"]["function"]
     told["description"] = told["description"].replace(
-        "You wait while it works.\n", f"You wait while it works. {OPENED_TOGETHER}\n"
+        "You wait while it works.\n", f"You wait while it works. {OPENED_TOGETHER} {SAME_WORK}\n"
     )
+    # When a message is for (S3, 0.2.0): a sentence more, each.
+    sent = was["message_agent"]["function"]
+    sent["description"] = sent["description"].replace(
+        "by the name spawn_agent returns.\n", f"by the name spawn_agent returns. {MESSAGE_FOR}\n"
+    )
+    # One at work - waiting for its sub-agents too - is handed a message at its next step (F640):
+    # the tool says so, where it said every agent takes a turn and replies.
+    from tests.test_answer_turns import MESSAGE_NOW, MESSAGE_WAS
+
+    sent["description"] = sent["description"].replace(MESSAGE_WAS, MESSAGE_NOW)
     # How hard the sub-agent thinks came later (slice 59a): one more input, guide or not.
     later = spawn_schema([])["function"]["parameters"]["properties"]
     # (K-rol-model: with no guide, why came later too - the reason for a level picked.)
@@ -494,7 +504,7 @@ def test_the_guide_lists_only_what_the_user_ticked():
         ("codex_cli", "session", "as a session, KOLONİ's tools"),
         ("codex_cli", "native", "with its own tools, asks first"),  # over its app-server (89a)
         ("copilot_cli", "session", "as a session, KOLONİ's tools"),
-        ("copilot_cli", "native", "with its own tools, needs Full auto"),
+        ("copilot_cli", "native", "with its own tools, asks first"),  # through its hook
     ],
 )
 def test_each_way_of_running_has_its_own_fixed_words(kind, mode, runs):

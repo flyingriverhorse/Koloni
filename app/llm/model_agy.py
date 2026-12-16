@@ -216,7 +216,7 @@ KEYS = {
     **dict.fromkeys(("arguments", "args"), "arguments"),
 }
 # What KOLONİ says where agy ended its turn with no word after a step was refused.
-NO_ANSWER = "KOLONİ: agy ended its turn without an answer, after it was refused {steps}."
+NO_ANSWER = "KOLONİ: agy ended without an answer, after it was refused {steps}."
 BY_AGY = "refused by agy"  # (its own words are not repeated: they hold the command line)
 # How long its bridge is waited for before it is given its task (as its hook is: `loaded`).
 # shortcut: that agy starts its MCP servers before it reads its prompt is a reading of

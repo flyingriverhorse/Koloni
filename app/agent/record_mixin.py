@@ -7,7 +7,9 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -36,7 +38,6 @@ from app.db.models import (
 )
 from app.judge import whole
 from app.memory import earlier
-from app.nights import away
 from app.shapes.serialize import (
     board_post_out,
     conversation_out,
@@ -111,6 +112,9 @@ class RecordMixin:
                 .where(ToolCall.id.in_(only) if only is not None else true())
                 .order_by(ToolCall.seq)
             ).all()
+            # (the run's: never what an agent that outlives its answer asked - `_outlives`)
+            spared = [] if agent_id else [a for a in self._ctxs if self._lives_on(a)]
+            open_calls = [c for c in open_calls if c.agent_id not in spared]
             asked = [c for c in open_calls if c.name in asks_open.QUESTIONS]
             answered = asks_open.heard(session, asked)  # (before their records change)
             for call in open_calls:
@@ -129,7 +133,7 @@ class RecordMixin:
         asks_open.let_go(cut_short)  # (a question's wait its CLI let go of ends with its call)
         if only is None or cut_short:
             self._interrupt_hanging(
-                run_id, cid, agent_id, cut_short, None if only is None else cut_short
+                run_id, cid, agent_id, cut_short, None if only is None else cut_short, spared
             )
 
     def _interrupt_hanging(
@@ -139,16 +143,20 @@ class RecordMixin:
         agent_id: str | None,
         cut_short: list[str],
         calls: list[str] | None,
+        spared: Sequence[str] = (),
     ) -> None:
         """`_interrupt_open_calls`: what hangs on the calls `calls` - else the run's, or its
-        agent's, all of it: its commands, cards, questions and discussion."""
+        agent's, all of it: its commands, cards, questions and discussion. Never what the agents
+        `spared` (those that outlive their answer) wait on: theirs until they end."""
 
         def of(model):
             if calls is not None:
                 return model.tool_call_id.in_(calls)
-            return model.agent_id == agent_id if agent_id else true()
+            if agent_id:
+                return model.agent_id == agent_id
+            return or_(model.agent_id.is_(None), model.agent_id.not_in(spared))
 
-        self.commands.close_open(run_id, cid, agent_id, calls)
+        self._close_commands(run_id, cid, agent_id, calls, spared)
         # A change still waiting for a decision dies with its run. One the user had said
         # yes to, whose agent never got its place, is not "rejected" - that is the user's
         # own no: it was never made ("discarded"), and when the yes was said stays.
@@ -159,6 +167,7 @@ class RecordMixin:
                 .where(of(FileChange))
             ).all()
             for change in waiting:
+                self._decided_closed(change.id)
                 change.status, change.decided_at = (
                     ("discarded", change.decided_at)
                     if change.status == "approved"
@@ -171,7 +180,8 @@ class RecordMixin:
         # And a search or a request nobody decided on. One the user had said yes to
         # whose call was cut short here - its agent never got its place, or its answer
         # never came - is not left "approved", which is what one that went out is:
-        # "interrupted", as its call is.
+        # "interrupted", as its call is. Nor one nobody decided on whose call its CLI let go of (a
+        # time limit of its own): nobody rejected it - "interrupted", undecided.
         with self._factory() as session:
             undecided = session.scalars(
                 select(WebRequest)
@@ -187,7 +197,8 @@ class RecordMixin:
                 .where(of(WebRequest))
             ).all()
             for asked in undecided:
-                if asked.status == "approved":
+                self._decided_closed(asked.id)
+                if asked.status == "approved" or calls is not None:
                     asked.status = "interrupted"
                 else:
                     asked.status, asked.decided_at = "rejected", now()
@@ -208,7 +219,31 @@ class RecordMixin:
             payloads = [question_out(question) for question in unanswered]
         for payload in payloads:
             self.bus.emit(cid, run_id, "question.updated", payload)
-        self._interrupt_talks(run_id, cid, agent_id, calls)
+        self._interrupt_talks(run_id, cid, agent_id, calls, spared=spared)
+
+    def _close_commands(
+        self: "AgentRunner",
+        run_id: str,
+        cid: str,
+        agent_id: str | None,
+        calls: list[str] | None,
+        spared: Sequence[str],
+    ) -> None:
+        """`_interrupt_hanging`'s commands: the run's - each agent's but the `spared` ones' -,
+        its agent's, or these calls'."""
+        if not (spared and not agent_id and calls is None):
+            self.commands.close_open(run_id, cid, agent_id, calls)
+            return
+        with self._factory() as session:
+            mine = set(session.scalars(select(Agent.id).where(Agent.run_id == run_id)))
+        for one in mine - set(spared):
+            self.commands.close_open(run_id, cid, one)
+
+    def _decided_closed(self: "AgentRunner", card_id: str) -> None:
+        """A card closed on record is decided once: its waiter hears no, and no later yes reaches
+        it (`decide`)."""
+        if (waits := self._decisions.get(card_id)) is not None and not waits.done():
+            waits.set_result("reject")
 
     def _interrupt_talks(
         self: "AgentRunner",
@@ -217,6 +252,7 @@ class RecordMixin:
         agent_id: str | None,
         calls: list[str] | None = None,
         status: str = "cancelled",
+        spared: Sequence[str] = (),
     ) -> None:
         # And a discussion that was going on: the whole run's, the one this agent opened, or one
         # of these calls - cut off ("cancelled"), or broken by an error ("failed": `_discuss_cut`).
@@ -227,7 +263,11 @@ class RecordMixin:
             talks = session.scalars(
                 select(Discussion)
                 .where(Discussion.run_id == run_id, Discussion.status == "running")
-                .where(Discussion.agent_id == agent_id if agent_id else true())
+                .where(
+                    Discussion.agent_id == agent_id
+                    if agent_id
+                    else Discussion.agent_id.not_in(spared)
+                )
                 .where(Discussion.tool_call_id.in_(calls) if calls is not None else true())
             ).all()
             for talk in talks:
@@ -242,21 +282,16 @@ class RecordMixin:
         # until the last of them has its decision.
         """Set fields on a run and send it to the page. Several agents may be waiting on the user
         at once: each "waiting_approval" is counted, and the turn is "running" again only when
-        the last of them has its decision (and not while the turn is being stopped); an Away job
-        is told when it starts and stops waiting. A turn already over keeps its end's status. A
-        change of status tells the To-do list."""
+        the last of them has its decision (and not while the turn is being stopped). A turn already
+        over keeps its end's status. A change of status tells the To-do list."""
         if fields == {"status": "waiting_approval"}:
             self._asking[run_id] = self._asking.get(run_id, 0) + 1
-            if run_id in self._away_jobs:  # (after what it waits for is on record)
-                asyncio.get_running_loop().call_soon(self._job_waits, run_id, True)
         elif fields == {"status": "running"}:
             left = self._asking[run_id] = max(0, self._asking.get(run_id, 0) - 1)
             task = self._tasks.get(run_id)
             # Not while another still asks; and a turn being stopped is not "running".
             if left or (task is not None and task.cancelling()):
                 return
-            if run_id in self._away_jobs:
-                self._job_waits(run_id, False)
         with self._factory() as session:
             run = session.get(Run, run_id)
             # (A turn already over keeps its end's status: a wait that ends after it - a card of
@@ -280,8 +315,9 @@ class RecordMixin:
 
     def _roles_not_opened(self: "AgentRunner", run_id: str, cid: str, ctx: Ctx) -> None:
         """An Orchestrator's answer that claims a role's work ("Reviewer confirmed the change",
-        "I asked Tester to run it") while no agent of that role was opened this turn gets one
-        line of KOLONİ's own under it - a "koloni" message, which no agent is given - so the user
+        "I asked Tester to run it") while no agent of that role was ever opened in the chat - in
+        this answer or any before it - gets one line of
+        KOLONİ's own under it - a "koloni" message, which no agent is given - so the user
         is not told of a check that was not made. Role names as whole words, whatever their case;
         not the Orchestrator's own role. A bare mention, a list of roles, a could / would / can /
         will / may / might / should, or a line ending with "?" is no claim - nor what stands in a
@@ -300,10 +336,18 @@ class RecordMixin:
             message = self.last_answer(session, run_id, ctx.agent_id)
             if message is None:
                 return
+            # Every agent ever opened in the chat (G45, live: an answer telling an earlier
+            # message's agent's report - at work, finished, read by a woken answer - got "Coder
+            # was not opened."): a false line is worse than a missed one. Not one declined, nor
+            # one still waiting to be let start.
             opened = {
                 name.casefold()
                 for name in session.scalars(
-                    select(Agent.role_name).where(Agent.run_id == run_id, Agent.id != ctx.agent_id)
+                    select(Agent.role_name).where(
+                        Agent.run_id.in_(select(Run.id).where(Run.conversation_id == cid)),
+                        Agent.status.not_in(("rejected", "proposed")),
+                        Agent.id != ctx.agent_id,
+                    )
                 )
             }
             # (A fence left open: the rest of the answer is its code.)
@@ -328,7 +372,7 @@ class RecordMixin:
         self._koloni_line(
             cid,
             run_id,
-            (f"{', '.join(named)} {'was' if len(named) == 1 else 'were'} not opened this turn."),
+            f"{', '.join(named)} {'was' if len(named) == 1 else 'were'} not opened.",
         )
 
     def _closed_not_opened(self: "AgentRunner", run_id: str, cid: str | None) -> None:
@@ -387,7 +431,7 @@ class RecordMixin:
             return
         try:
             with self._factory() as session:
-                said = self._landed_on_branch(session, run_id) or landed(session, run_id)
+                said = landed(session, run_id)
                 note = session.scalar(
                     select(Message).where(Message.run_id == run_id, Message.role == "landed")
                 )
@@ -422,11 +466,17 @@ class RecordMixin:
         clis = self._git_clis.get(run_id, {})
         cli = next(iter(clis.values())) if len(clis) == 1 else None
         reports = list(self._git_said.get(run_id, []))
-        own = self._switched_by_tool(run_id)
+        own, (trees, merged) = self._switched_by_tool(run_id), self._koloni_git(run_id)
 
         def note() -> str | None:
             after = git.where(root)
-            return None if after is None else git.turn_note(root, before, after, cli, reports, own)
+            # (its trees as git may list them: as made, and where they really are - macOS's /var)
+            koloni = ([*trees, *map(os.path.realpath, trees)], merged)
+            return (
+                None
+                if after is None
+                else git.turn_note(root, before, after, cli, reports, own, koloni)
+            )
 
         said = await asyncio.to_thread(note)
         if said is None:
@@ -437,6 +487,40 @@ class RecordMixin:
             session.commit()
             payload = message_out(message)
         self.bus.emit(cid, run_id, "message.completed", payload)
+
+    def _koloni_git(self: "AgentRunner", run_id: str) -> tuple[list[str], dict[str, str | None]]:
+        """What KOLONİ did itself to git in the turn (`git.turn_note`'s `koloni`): the worktrees
+        of its agents (`Agent.copy`'s tree) and the branches it merged - a card of the
+        conversation applied during the turn, by take_in or a click - each with its commit."""
+        try:
+            with self._factory() as session:
+                run = session.get_one(Run, run_id)
+                trees = [
+                    str(copy["tree"])
+                    for copy in session.scalars(select(Agent.copy).where(Agent.run_id == run_id))
+                    if isinstance(copy, dict) and copy.get("tree")
+                ]
+                cards = session.scalars(
+                    select(Merge)
+                    .join(Run, Run.id == Merge.run_id)
+                    .where(
+                        Run.conversation_id == run.conversation_id,
+                        Merge.status == "applied",
+                        Merge.decided_at >= run.created_at,
+                    )
+                )
+                merged = {
+                    str(card.branch["name"]): (card.commit or {}).get("sha")
+                    for card in cards
+                    if isinstance(card.branch, dict)
+                    and card.branch.get("name")
+                    # (sent as a pull request, not merged - whatever an old card's stored way)
+                    and (card.commit or {}).get("state") != "pull_request"
+                }
+        except Exception as exc:  # (none of it then: the turn's git line is said all the same)
+            log.warning("run %s: KOLONİ's own git acts were not read: %r", run_id, exc)
+            return [], {}
+        return trees, merged
 
     def _switched_by_tool(self: "AgentRunner", run_id: str) -> set[str]:
         """The branch KOLONİ's own `git` tool last switched the project to in the turn, by its
@@ -468,15 +552,12 @@ class RecordMixin:
         self: "AgentRunner", run_id: str, cid: str, status: str, error: str | None
     ) -> list[str]:
         """Put the turn on record as over, with `status` and `error`, and do what follows at
-        once: the chat is marked updated, and seen where it is on screen as the turn ends; the
-        To-do task it worked on moves (`backlog.turn_ended`) and an Away job's turn ends
-        (`away.turn_ended`); what was said in the turn is indexed for recall
-        (`app.memory.earlier`; where that cannot be written the turn ends all the same and is
+        once: the chat is marked updated, and seen where it is on screen as the turn ends; a To-do
+        task worked on here moves (`backlog.turn_ended`); what was said in the turn is indexed for
+        recall (`app.memory.earlier`; where that cannot be written the turn ends all the same and is
         indexed at the next start); its agents are closed and a note of where the work stands is
-        written (`_continuation_note`); the events go out; then the user's own message queued
-        behind the turn starts (`start_next`) and - not while KOLONİ closes, nor after a side of
-        a comparison - a night's next job and the chats' queues of To-do tasks go on. Returns the
-        backlog tasks it moved, or whose turn stopped the backlog working itself."""
+        written (`_continuation_note`); the events go out; then the user's own message queued behind
+        the turn starts (`start_next`). Returns the backlog tasks it moved."""
         with self._factory() as session:
             run = session.get(Run, run_id)
             run.status, run.error, run.ended_at = status, error, now()
@@ -488,20 +569,17 @@ class RecordMixin:
             # (and goes back to todo where a turn ends otherwise: `_force_fail`,
             # `recover_interrupted`, a Stop with nothing to stop).
             moved = backlog.turn_ended(session, run, status)
-            job = away.turn_ended(session, run, status)
-            later = away.after_the_night(session, run) if job else None
             session.commit()
-            backlog.tell(session, self.bus)  # (where its turn stopped the chat's To-do queue)
             payload, conversation_payload = run_out(run), conversation_out(conversation)
-            if later is not None:
-                self.bus.emit(later.conversation_id, None, "message.completed", message_out(later))
             project_id = conversation.project_id
-            side = run.compare_id is not None
         # What was said in it is found from here on (`app.memory.earlier`). If that cannot be
         # written the turn ends all the same: it is indexed when the app next starts.
+        if self._living.get(run_id):  # (agents of it at work past it: once they end)
+            self._index_due.add(run_id)
         with contextlib.suppress(Exception), self._factory() as session:
-            earlier.index_run(session, run_id)
-            session.commit()
+            if run_id not in self._index_due:
+                earlier.index_run(session, run_id)
+                session.commit()
         self._close_agents(run_id, cid, status, error)
         try:
             self._continuation_note(run_id, cid)
@@ -509,20 +587,13 @@ class RecordMixin:
             log.warning("run %s: no continuation note: %r", run_id, exc)
         self.bus.emit(cid, None, "conversation.updated", conversation_payload)
         self.bus.emit(cid, run_id, "run.finished", payload)
-        # The user's own message queued behind the turn goes first (`start_next`); then a
-        # night's next job, and the chats' queues of To-do tasks (`backlog.go_on`: one waits
-        # while its chat is at work). None raises.
-        # Not after a side of a comparison: only the conversation's own turns move them.
+        # The user's own message queued behind the turn goes next (`start_next`). None raises.
         self.start_next(cid)
-        if project_id is None:  # (a plain chat has none - and None would name every plain chat)
-            return moved
-        changed = job
-        if not self._closing and not side:
-            with contextlib.suppress(Exception), self._factory() as session:
-                changed = away.go_on(session, project_id, self) or changed
-            with contextlib.suppress(Exception), self._factory() as session:
-                changed = backlog.go_on(session, project_id, self.bus, self.start) or changed
-        if moved or changed:  # (once, after the chain: a halt it set is seen too)
+        try:  # (a report that came while it worked wakes an answer now: `_wake`)
+            self.wake_held(cid)
+        except Exception:  # (never the answer's end: what follows it goes on)
+            log.warning("chat %s: a waiting report woke no answer", cid, exc_info=True)
+        if project_id is not None and moved:  # (a plain chat has none: None names every one)
             announce(self._factory, self.bus, project_id, "backlog.changed")
         return moved
 

@@ -202,7 +202,7 @@ def test_found_takes_files_then_part_then_words_and_leaves_out_the_rejected_and_
         ]
         assert block.endswith(
             "done: not said · open work: not said · known problems: not said "
-            "· ended: stopped by KOLONİ: stopped at its step limit"
+            '· ended: stopped by KOLONİ: "step_limit"'
         )
 
 
@@ -379,6 +379,28 @@ def test_a_file_thrown_away_with_its_copy_does_not_read_as_the_users_no(make_cli
             '"b.md" (modified, turned down by the user)',
             '"c.md" (modified, taken in, then undone by the user)',
         ]
+
+
+def test_work_taken_in_is_not_told_as_did_not_work_whatever_a_dev_row_stored(
+    make_client, project_dir
+):
+    # (0.2.0: no test runs before a take-in and none is said; a development build's row with
+    # `tests` / `although` reads as any work that went in - nothing did not work)
+    client, _model = make_client([])
+    with db(client) as session:
+        project = Project(name="p", root_path=str(project_dir))
+        session.add(project)
+        session.flush()
+        chat = Conversation(project_id=project.id)
+        session.add(chat)
+        session.flush()
+        agent = ended(session, chat.id, "t")
+        record = {"by": "orchestrator", "although": "zed", "tests": "failed"}
+        session.add(
+            Merge(run_id=agent.run_id, agent_id=agent.id, status="applied", files=[], taken=record)
+        )
+        session.commit()
+        assert agent.id not in handoff.did_not_work(session, [agent])
 
 
 # --- with agents at work -----------------------------------------------------------------

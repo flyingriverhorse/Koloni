@@ -24,7 +24,11 @@ for (const [width, title] of [
     await page.setViewportSize({ width, height: 800 })
     sent = await openFreshConversation(page)
     // (The first message is the conversation's title.)
-    await page.getByLabel('Message', { exact: true }).fill(title ?? 'say hello instead of hi')
+    // (0.2.0: an ordinary file is written at once at Auto-edit files - AGENTS.md steers agents, so its change
+    // waits.)
+    await page
+      .getByLabel('Message', { exact: true })
+      .fill(title ? `${title} flip the agents file` : 'flip the agents file, 65')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     const state = page.locator('[data-run="waiting_approval"]')
     const turns = page.getByRole('button', { name: /^Recent/ })
@@ -45,5 +49,5 @@ for (const [width, title] of [
 
     // (The file is left as it was.)
     await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
-    await expect(page.getByText('Okay, I left hello.py unchanged.')).toBeVisible()
+    await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
   })

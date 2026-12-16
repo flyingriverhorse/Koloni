@@ -380,150 +380,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/away/{away_id}/back": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Come Back
-         * @description I'm back: Away ends, its summary in the chat; the job at work finishes.
-         */
-        post: operations["come_back_api_away__away_id__back_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/away/{away_id}/jobs/{task_id}/again": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Try Again
-         * @description Try again: a job that could not be done or was stopped, worked on in its chat again - a
-         *     turn of the user's own, the night over.
-         */
-        post: operations["try_again_api_away__away_id__jobs__task_id__again_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/away/{away_id}/jobs/{task_id}/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop Task
-         * @description Stop this task: what it parked is closed, it is stopped - no going-on turn; one under way
-         *     is cut (what was Run and runs now is killed).
-         */
-        post: operations["stop_task_api_away__away_id__jobs__task_id__stop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/away/{away_id}/seen": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Seen
-         * @description The night's report was on the user's screen: KOLONİ opened from now on does not go to it.
-         */
-        post: operations["seen_api_away__away_id__seen_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/away/{away_id}/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop All
-         * @description Stop all: the job at work stops, its copy kept, and no other starts - one that waits for
-         *     the user's word too, and the chat gone from's turn.
-         */
-        post: operations["stop_all_api_away__away_id__stop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/away/{away_id}/waiting": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Waiting
-         * @description Waiting for you: what the card's jobs parked, its jobs in order, each in the order
-         *     parked.
-         */
-        get: operations["read_waiting_api_away__away_id__waiting_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/away/{away_id}/waiting/{item_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Decide Waiting
-         * @description The user's Run, Reject or answer of a parked row - only from the app's own page.
-         */
-        post: operations["decide_waiting_api_away__away_id__waiting__item_id__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/backlog/{task_id}": {
         parameters: {
             query?: never;
@@ -536,7 +392,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Task
-         * @description Delete a task; a Scout's proposal that was never worked on counts as turned down.
+         * @description Delete a task.
          */
         delete: operations["delete_task_api_backlog__task_id__delete"];
         options?: never;
@@ -567,48 +423,6 @@ export interface paths {
          */
         post: operations["decide_api_backlog__task_id__decide_post"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/backlog/{task_id}/fix": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Fix It
-         * @description Fix it, on a stuck task's card: one more fix round in its chat, in its topic, on why it
-         *     is stuck - a turn the user pays for, by their click (`backlog.fix_again`). 409 with why
-         *     where it is not stuck in a chat.
-         */
-        post: operations["fix_it_api_backlog__task_id__fix_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/backlog/{task_id}/queue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Unqueue
-         * @description Out of its chat's queue, back on To-do (the queue's Remove); 409 where it waits in none.
-         */
-        delete: operations["unqueue_api_backlog__task_id__queue_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -980,9 +794,9 @@ export interface paths {
         put?: never;
         /**
          * Seen
-         * @description The user's OK on a command the check of their words let run without a card, or
-         *     did not run, or one run as with Full auto's judge off as every judge was refused for want of
-         *     room - it leaves Decided for you.
+         * @description The user's OK on a command Full auto's judge refused, or one run as with it off as every
+         *     judge was refused for want of room - it leaves Decided for you. (A record of the check of the
+         *     user's words, gone in 0.2.0, kept from before: its "run" too.)
          */
         post: operations["seen_api_commands__command_id__seen_post"];
         delete?: never;
@@ -1073,7 +887,7 @@ export interface paths {
          * Choose
          * @description Take the chosen side's changes into the project and throw the other's copy away.
          *     Where a file of the chosen side clashes with the project as it is now, nothing is chosen
-         *     for the user: that side's kept card stays, asking whose side is taken of each.
+         *     for the user: that side's kept card stays - the file is copied by hand from it, or Discarded.
          */
         post: operations["choose_api_compares__compare_id__choose_post"];
         delete?: never;
@@ -1153,80 +967,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/conversations/{cid}/away": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Cards
-         * @description The cards the Lead put in this chat, oldest first - with their nights.
-         */
-        get: operations["read_cards_api_conversations__cid__away_get"];
-        put?: never;
-        /**
-         * Go Away
-         * @description The user's Go away from this chat: the only way Away begins. 409 where `away.go`
-         *     refuses. How its jobs work on the project (a copy, a branch, a branch pushed in the morning)
-         *     is read from the project's folder, and on a branch, what every job's push is compared with
-         *     is the repository as it is now.
-         */
-        post: operations["go_away_api_conversations__cid__away_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/conversations/{cid}/notes-offers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Notes Offers
-         * @description The "Add to Project notes?" offers under the chat's turns, decided or not.
-         */
-        get: operations["notes_offers_api_conversations__cid__notes_offers_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/conversations/{cid}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Restore Ahead
-         * @description What putting the conversation back to before the turn `before` would do. Changes
-         *     nothing.
-         */
-        get: operations["restore_ahead_api_conversations__cid__restore_get"];
-        put?: never;
-        /**
-         * Restore
-         * @description Put the conversation back to before the turn `before`: undo it and every later turn.
-         *     Only from the app's own page. `through`: the last turn the look ahead listed; the card always
-         *     sends it. (Left out, the turns are not checked against what was shown.)
-         */
-        post: operations["restore_api_conversations__cid__restore_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/conversations/{conversation_id}": {
         parameters: {
             query?: never;
@@ -1253,8 +993,7 @@ export interface paths {
          *     From a request that does not say it is from the app's own page only the title, a lower
          *     level, Plan first on, page scripts off and fewer folders to write in are taken; any other
          *     change is 403 from there. A level other than Full auto is 409 while an agent works with its
-         *     own tools; a raised level is 409 while what a message from no page of the app started is
-         *     open (its turn, the plan it wrote, or that plan's work).
+         *     own tools.
          */
         patch: operations["patch_conversation_api_conversations__conversation_id__patch"];
         trace?: never;
@@ -1431,9 +1170,8 @@ export interface paths {
         /**
          * Post Message
          * @description The user's message: it starts a turn (running, or queued behind one still open), with the
-         *     files added to it. A message that does not say it is from the app's own page is 403 in a
-         *     chat above Ask; at Ask it is taken, but it ends no Away, opens no folder it names, and holds
-         *     the chat at Ask while what it started is open. 422 for an empty message, a topic refused, or
+         *     files added to it. A message that does not say it is from the app's own page is 403 at every
+         *     level: nothing else may start a turn. 422 for an empty message, a topic refused, or
          *     a file that is not one added to this conversation's next message; 409 where the chat is
          *     above the level the box showed (`shown_level`), or where KOLONİ is over its monthly budget
          *     or the Lead's provider over its limit, unless `over_budget` is set (which needs the app's
@@ -1545,8 +1283,7 @@ export interface paths {
          *     router's guard: never an agent's command). Each line said is seen. Where any is allowed: ONE
          *     going-on turn of its chat on KOLONİ's message (`not_done.told`), queued behind a turn at work,
          *     and in it each allowed call passes once (`NotDoneMixin.allow_once`) - nothing runs from here.
-         *     {"run": the going-on turn or None}. 404 no such line, 409 said already, the user away, or a
-         *     budget spent.
+         *     {"run": the going-on turn or None}. 404 no such line, 409 said already or a budget spent.
          */
         post: operations["not_done_said_api_decisions_not_done__run_id__post"];
         delete?: never;
@@ -1568,7 +1305,7 @@ export interface paths {
          * Noted Change
          * @description The user's Change on a noted decision, in their own words: into its turn while that one is
          *     at work and takes a word - Send now's own way (`post_message`); else in a turn of KOLONİ's of
-         *     its chat, queued behind one at work - not a job's chat (`JOB_CHAT`). Seen once sent.
+         *     its chat, queued behind one at work. Seen once sent.
          */
         post: operations["noted_change_api_decisions__decision_id__change_post"];
         delete?: never;
@@ -1846,7 +1583,7 @@ export interface paths {
         put?: never;
         /**
          * Stop Everything
-         * @description Hold first - a turn that ends starts no next task, no night's job - then stop.
+         * @description Hold first - a report that comes wakes no answer - then stop.
          */
         post: operations["stop_everything_api_hold_post"];
         delete?: never;
@@ -1866,9 +1603,9 @@ export interface paths {
         put?: never;
         /**
          * Resume
-         * @description What was held goes on: each backlog that works itself with its next task, each night
-         *     with its next job. What was stopped stays stopped, and the answer says so (`stays_stopped`,
-         *     read before the hold that lists them goes).
+         * @description What was held goes on: a report that waited wakes its answer. What was stopped stays stopped,
+         *     and the answer says so (`stays_stopped`, read before
+         *     the hold that lists them goes).
          */
         post: operations["resume_api_hold_resume_post"];
         delete?: never;
@@ -2498,51 +2235,9 @@ export interface paths {
         put?: never;
         /**
          * Approve
-         * @description Take the card's changes in, with the user's choices where files clash.
+         * @description Take the card's changes in: each file still as the card showed it (Take in).
          */
         post: operations["approve_api_merges__merge_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/merges/{merge_id}/commit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Commit
-         * @description Commit the files that were taken, they alone, with this message: once.
-         */
-        post: operations["commit_api_merges__merge_id__commit_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/merges/{merge_id}/continue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Go On
-         * @description Continue on the kept card of an agent that stopped at a step limit - it
-         *     gets the project's `continue_steps` more and goes on in its kept copy; the card is
-         *     withdrawn as it does (events say so). 409 with why it cannot.
-         */
-        post: operations["go_on_api_merges__merge_id__continue_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2563,50 +2258,6 @@ export interface paths {
          * @description Throw the card's changes away.
          */
         post: operations["reject_api_merges__merge_id__reject_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/merges/{merge_id}/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Resolve
-         * @description An agent puts the files a branch clashes on together, in the branch's
-         *     worktree; the card asks again with what came of it.
-         */
-        post: operations["resolve_api_merges__merge_id__resolve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/notes-offers/{offer_id}/answer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Answer Notes Offer
-         * @description The user's word on an offer, whenever they give it: the lines it ticks (`add`) written as
-         *     notes, none ticked is Not now - and the offer is decided either way. `lines`: what its card
-         *     showed; 409 where the offer has others now (the card reads it again), 422 for a tick that is
-         *     not on it - it waits on (`project_notes.decide`).
-         */
-        post: operations["answer_notes_offer_api_notes_offers__offer_id__answer_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2868,7 +2519,8 @@ export interface paths {
          * @description Open an existing folder as a project, one its agents then work in: the user's to open,
          *     from the app's own page. 422 for a folder that does not exist or is not a full path, a share
          *     or device path, or one KOLONİ cannot open; a folder already opened answers 200 with its
-         *     project.
+         *     project. A folder in no git repository is made one, with its first commit (`git_start` says
+         *     what was done, or why not: it is added all the same).
          */
         post: operations["create_project_api_projects_post"];
         delete?: never;
@@ -2900,7 +2552,7 @@ export interface paths {
          *     (`copy_git.drop_project`); KOLONİ's own files of its chats go as a chat's delete takes them
          *     (`_forget_files`: CLI sessions, attachments, kept sides of a commit). On the loop, as the
          *     app's clock is.
-         *     shortcut: KOLONİ's own model call after a turn that ended (the note of what it found) is
+         *     shortcut: KOLONİ's own model call after a turn that ended (the Scout's proposals) is
          *     not waited for; a row of the project it writes after the delete is refused by the foreign
          *     key. Wait for it here if that bites.
          */
@@ -2941,29 +2593,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{project_id}/away": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Night
-         * @description The project's night that runs, else its last one; null: it never had one; 404 for an
-         *     unknown project. Only this answer carries the night's strip on Ready for you
-         *     (`away_night`): building it reads every decision of the night, and a chat's snapshot, on
-         *     the event loop, reads every night the chat had.
-         */
-        get: operations["read_night_api_projects__project_id__away_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/projects/{project_id}/backlog": {
         parameters: {
             query?: never;
@@ -2986,30 +2615,6 @@ export interface paths {
          *     404 for an unknown project.
          */
         post: operations["add_task_api_projects__project_id__backlog_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/backlog/do-in-chat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Do In Chat
-         * @description Do in chat: the ticked tasks wait in a chat's queue - this one, or a new chat of the
-         *     project named by the first of them - and run there one by one, each story in a topic of its
-         *     own (`backlog.queue_in_chat`, `backlog.go_on`). Checked here as they stand now, not as the
-         *     page saw them: all of them or none (422 with why); an unknown chat is 404. Not over the
-         *     month's budget (409), as a message is not.
-         */
-        post: operations["do_in_chat_api_projects__project_id__backlog_do_in_chat_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3380,6 +2985,36 @@ export interface paths {
         get: operations["project_git_api_projects__project_id__git_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/git-start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Git Start Offered
+         * @description For the Project page: whether “Make this a git repository” is offered - the folder is in
+         *     no repository - or why it cannot be (null where it
+         *     is not wanted: a repository with a commit, a folder inside a bigger one).
+         */
+        get: operations["git_start_offered_api_projects__project_id__git_start_get"];
+        put?: never;
+        /**
+         * Make Git Start
+         * @description “Make this a git repository”: what adding a project does now, for one added before 0.2.0
+         *     or whose first commit failed - the user's click, from the app's own page. 409 while a turn of
+         *     the project runs - its agents may be writing in the folder -, or another click makes it. A
+         *     finished agent's work that waits (a Take in, a kept copy) is no reason: it is in its copy, and
+         *     the first commit takes only the folder's own files into a new repository.
+         */
+        post: operations["make_git_start_api_projects__project_id__git_start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4025,31 +3660,10 @@ export interface paths {
         get?: never;
         /**
          * Set Project Notes
-         * @description The Project notes, the rules' second box - what the user kept at turns' ends, a
-         *     line each, as the user corrects them (`project_notes.check`); one text, as the preferences.
+         * @description The Project notes, the rules' second box - what the user keeps for the project, a
+         *     line each, as the user writes them (`project_notes.check`); one text, as the preferences.
          */
         put: operations["set_project_notes_api_projects__project_id__project_notes_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/pull-request": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Pull Request Ready
-         * @description For the Project page: whether a finished branch can go as a pull request - null -
-         *     or why not (gh not installed or not logged in, no GitHub remote). Runs gh, not git's push.
-         */
-        get: operations["pull_request_ready_api_projects__project_id__pull_request_get"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -4524,7 +4138,7 @@ export interface paths {
          *     each fact with where it came from: the user's own (a tier in the team guide, a price),
          *     then the catalogue, then what the provider says where asking spends nothing (an
          *     OpenAI-compatible server's `/props`, Anthropic's Models API for a model the catalogue
-         *     does not know).
+         *     does not know). A CLI's own catalogue's window, where it says one (Codex), is `own_window`.
          *     What none of them says is null; `failed` where one that was asked did not answer.
          */
         get: operations["model_facts_api_providers__provider_id__model_facts_get"];
@@ -4909,8 +4523,7 @@ export interface paths {
          *     now in this conversation (without one: in a new one), where that comes from, and the
          *     providers an agent may pick for it instead - with what stands in the way of either
          *     now, in the words an agent that asks for it is told. Read off `would_run`, which is
-         *     what `spawn_agent` acts on. And, where the conversation has its lead's model follow
-         *     the message, whom the Lead's question would go to (`asked_how_hard`). `levels`: also
+         *     what `spawn_agent` acts on. `levels`: also
          *     the levels each model takes and its window (`_levels`), asked once per client and all
          *     at once.
          */
@@ -5041,7 +4654,8 @@ export interface paths {
         put?: never;
         /**
          * Cancel Run
-         * @description Stop a turn that has not ended; 409 where it has already finished.
+         * @description Stop a turn that has not ended; 409 where it has already finished - saying so where an
+         *     agent of it works on after its answer (its own Stop, or Stop everything, ends that).
          */
         post: operations["cancel_run_api_runs__run_id__cancel_post"];
         delete?: never;
@@ -5106,34 +4720,12 @@ export interface paths {
         /**
          * Approve Ci
          * @description "Run these": the CI lines this turn's row showed are approved - exactly
-         *     those, the user's own approval from the app's page; the end check runs them from the next
-         *     change on. The offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be
-         *     on this turn's row, be the project's offer still, and its workflow files be as they are now -
+         *     those, the user's own approval from the app's page; run_checks runs them from then on. The
+         *     offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be on this turn's
+         *     row, be the project's offer still, and its workflow files be as they are now -
          *     else 409, offered again after the next change (another turn may have offered other lines).
          */
         post: operations["approve_ci_api_runs__run_id__ci_approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runs/{run_id}/held/fix": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Fix Held
-         * @description Fix it on a "Not taken in" row: the user's answer to its question starts
-         *     a turn that goes on in the kept work's copy - the row's own kept copy, still undecided (409:
-         *     decided since - Take in anyway, then Fix it).
-         */
-        post: operations["fix_held_api_runs__run_id__held_fix_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5243,32 +4835,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runs/{run_id}/undo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Undo Ahead
-         * @description What undoing this turn would do: what it would revert, skip and discard, and what stays.
-         *     Changes nothing.
-         */
-        get: operations["undo_ahead_api_runs__run_id__undo_get"];
-        put?: never;
-        /**
-         * Undo
-         * @description Undo this turn: revert its applied changes, discard its kept working copies, and say what
-         *     could not be taken back. Only from the app's own page.
-         */
-        post: operations["undo_api_runs__run_id__undo_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -5290,7 +4856,7 @@ export interface paths {
          * Patch Settings
          * @description Who changes the files, the follow-up tasks, Full auto's judge, who answers while you are
          *     away, when a sub-agent asks, the deletes that go without a card, the longest command, what of
-         *     your secrets commands see, what is checked after a change, the budget and the limits, the
+         *     your secrets commands see, which kinds of work run_checks checks, the budget and the limits, the
          *     search and the notifications, what a new chat starts with - in every project and chat: the
          *     user's to say from the app's own page, never a command's that an agent runs against the app's
          *     address. Every open chat is told.
@@ -5370,30 +4936,6 @@ export interface paths {
         patch: operations["patch_skill_api_skills__skill_id__patch"];
         trace?: never;
     };
-    "/api/steps": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Steps
-         * @description The most steps one agent takes on a job: the user's setting, else the configured default.
-         */
-        get: operations["steps_api_steps_get"];
-        /**
-         * Set Steps
-         * @description The most steps one agent takes on a job, in every project - the user's to say.
-         */
-        put: operations["set_steps_api_steps_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/storage": {
         parameters: {
             query?: never;
@@ -5427,8 +4969,7 @@ export interface paths {
         post?: never;
         /**
          * Delete Story
-         * @description Delete a story; its tasks stay, with no story. Its git branch is not deleted with it: the
-         *     chat it is in is told, for git to merge or drop.
+         * @description Delete a story; its tasks stay, with no story.
          */
         delete: operations["delete_story_api_stories__story_id__delete"];
         options?: never;
@@ -5437,10 +4978,8 @@ export interface paths {
          * Change Story
          * @description Change a story: its title, goal (null takes it out of its goal), position, or close and
          *     reopen it. 422 for a title nobody can see or one another story of the project has, or
-         *     another project's goal. A story is closed only once each of its tasks is done (409); where
-         *     its work waits on a git branch, closing it starts a turn in that branch's chat that merges
-         *     the branch or opens a pull request (409 while that chat is at work), and the story is done
-         *     once that went in.
+         *     another project's goal. A story is closed only once each of its tasks is done (409): a change
+         *     of its state, no more (work an earlier version left on a story's branch stays in git).
          */
         patch: operations["change_story_api_stories__story_id__patch"];
         trace?: never;
@@ -5706,13 +5245,14 @@ export interface paths {
         };
         /**
          * Unattended Limits
-         * @description How long a turn nobody watches may stand still, and how long such a turn works at most.
+         * @description How long an agent that works on after its answer may stand still, and how long it works at
+         *     most.
          */
         get: operations["unattended_limits_api_unattended_get"];
         /**
          * Set Unattended
-         * @description How long a turn nobody watches may go with nothing moving, and how long a night's
-         *     job or a To-do task's turn works at most (null: no ceiling) - the user's to say.
+         * @description How long an agent that works on after its answer may go with nothing moving, and how long
+         *     it works at most (null: no ceiling) - the user's to say.
          */
         put: operations["set_unattended_api_unattended_put"];
         post?: never;
@@ -5858,7 +5398,6 @@ export interface components {
         };
         /** AgentOut */
         AgentOut: {
-            asked_how_hard: components["schemas"]["AskedModel"] | null;
             /** Cache Read Tokens */
             cache_read_tokens: number | null;
             /** Cache Write Tokens */
@@ -5947,8 +5486,6 @@ export interface components {
              * @enum {string}
              */
             status: "proposed" | "queued" | "running" | "waiting" | "blocked" | "completed" | "failed" | "cancelled" | "rejected" | "interrupted";
-            /** Steps Given */
-            steps_given: number;
             /** Summarised */
             summarised: number;
             /** Summary */
@@ -6050,7 +5587,7 @@ export interface components {
             /** Answer */
             answer: string;
             /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
+            shown_level?: ("auto_edit" | "full_auto") | null;
         };
         /**
          * AnswerLanguage
@@ -6068,15 +5605,6 @@ export interface components {
          *     starts with.
          */
         AppSettingsOut: {
-            /**
-             * After Change
-             * @enum {string}
-             */
-            after_change: "check" | "tests" | "nothing";
-            /** After Change From Off */
-            after_change_from_off: boolean;
-            /** Auto Notes */
-            auto_notes: boolean;
             /** Away Minutes */
             away_minutes: number;
             /** Canary */
@@ -6090,25 +5618,14 @@ export interface components {
             check_kinds: {
                 [key: string]: boolean;
             };
-            /** Day Note At */
-            day_note_at: string | null;
             /** Discussion Budget */
             discussion_budget: number | null;
             /** Disposable Deletes */
             disposable_deletes: boolean;
             /** Evolve Rounds */
             evolve_rounds: number;
-            /** Fix Rounds */
-            fix_rounds: number | null;
-            /**
-             * Full Auto Check
-             * @enum {string}
-             */
-            full_auto_check: "ask" | "judge";
             /** Full Auto Judge */
             full_auto_judge: boolean;
-            /** Git Commit */
-            git_commit: boolean;
             /** Hide Secrets */
             hide_secrets: boolean;
             /**
@@ -6116,8 +5633,6 @@ export interface components {
              * @enum {string}
              */
             judge_risky: "refuse" | "ask";
-            /** Judge Words */
-            judge_words: boolean;
             /**
              * Lead Work
              * @enum {string}
@@ -6129,13 +5644,11 @@ export interface components {
             max_agents: number | null;
             /** Monthly Budget */
             monthly_budget: number | null;
-            /** New Chat Lead Auto */
-            new_chat_lead_auto: boolean;
             /**
              * New Chat Mode
              * @enum {string}
              */
-            new_chat_mode: "ask" | "auto_edit" | "full_auto";
+            new_chat_mode: "auto_edit" | "full_auto";
             /** New Chat Model Id */
             new_chat_model_id: string | null;
             /** New Chat Plan First */
@@ -6144,16 +5657,6 @@ export interface components {
             new_chat_provider_id: string | null;
             /** Notify Desktop */
             notify_desktop: boolean;
-            /**
-             * Review Files
-             * @default 3
-             */
-            review_files: number;
-            /**
-             * Review Lines
-             * @default 80
-             */
-            review_lines: number;
             /** Search Agy */
             search_agy: boolean;
             /**
@@ -6174,15 +5677,6 @@ export interface components {
             spawn_max_depth: number;
             /** Spawn Max Parallel */
             spawn_max_parallel: number;
-            /** Stronger Model */
-            stronger_model: boolean;
-            /** Suggest Tasks */
-            suggest_tasks: boolean;
-            /**
-             * Suggest Tier
-             * @enum {string}
-             */
-            suggest_tier: "fast" | "balanced" | "strongest";
             /** Turn Token Limit */
             turn_token_limit: number | null;
             /**
@@ -6194,15 +5688,11 @@ export interface components {
         /**
          * AppSettingsPatch
          * @description Each left out: kept as it is. Null takes away what may be none (`NULL_CLEARS`: a limit, the
-         *     budget, the summary's time, the search address; fix rounds: until it passes) and is refused
+         *     budget, the search address) and is refused
          *     (422) for the rest, which have no none - never a 200 that kept the old value. A name it does
          *     not have is refused (422).
          */
         AppSettingsPatch: {
-            /** After Change */
-            after_change?: ("check" | "tests" | "nothing") | null;
-            /** Auto Notes */
-            auto_notes?: boolean | null;
             /** Away Minutes */
             away_minutes?: number | null;
             /** Canary */
@@ -6213,26 +5703,18 @@ export interface components {
             check_kinds?: {
                 [key: string]: boolean;
             } | null;
-            /** Day Note At */
-            day_note_at?: string | null;
             /** Discussion Budget */
             discussion_budget?: number | null;
             /** Disposable Deletes */
             disposable_deletes?: boolean | null;
             /** Evolve Rounds */
             evolve_rounds?: number | null;
-            /** Fix Rounds */
-            fix_rounds?: number | "until" | null;
             /** Full Auto Judge */
             full_auto_judge?: boolean | null;
-            /** Git Commit */
-            git_commit?: boolean | null;
             /** Hide Secrets */
             hide_secrets?: boolean | null;
             /** Judge Risky */
             judge_risky?: ("refuse" | "ask") | null;
-            /** Judge Words */
-            judge_words?: boolean | null;
             /** Lead Work */
             lead_work?: ("delegates" | "decides" | "itself") | null;
             /** Longest Command */
@@ -6241,10 +5723,8 @@ export interface components {
             max_agents?: number | null;
             /** Monthly Budget */
             monthly_budget?: number | null;
-            /** New Chat Lead Auto */
-            new_chat_lead_auto?: boolean | null;
             /** New Chat Mode */
-            new_chat_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            new_chat_mode?: ("auto_edit" | "full_auto") | null;
             /** New Chat Model Id */
             new_chat_model_id?: string | null;
             /** New Chat Plan First */
@@ -6267,12 +5747,6 @@ export interface components {
             spawn_max_depth?: number | null;
             /** Spawn Max Parallel */
             spawn_max_parallel?: number | null;
-            /** Stronger Model */
-            stronger_model?: boolean | null;
-            /** Suggest Tasks */
-            suggest_tasks?: boolean | null;
-            /** Suggest Tier */
-            suggest_tier?: ("fast" | "balanced" | "strongest") | null;
             /** Turn Token Limit */
             turn_token_limit?: number | null;
             /** When Away */
@@ -6315,7 +5789,7 @@ export interface components {
         /**
          * AskedModel
          * @description A model KOLONİ itself asked something: the one a lead's "how hard is this message"
-         *     goes to, or the summariser that made a note of what a turn found.
+         *     goes to, or the summariser that made a note of what a turn found (until 0.2.0).
          */
         AskedModel: {
             /** Did */
@@ -6398,273 +5872,14 @@ export interface components {
             signed_in?: boolean | null;
         };
         /**
-         * AwayAsk
-         * @description What a waiting job's turn asks: `kind` the endpoint that answers it with yes or no
-         *     (/api/{kind}/{id}/approve), or None - answered in its chat.
+         * BacklogDoneOut
+         * @description An agent's done of a task (change_task): its evidence (its words, never checked), and who.
          */
-        AwayAsk: {
-            /** Id */
-            id: string;
-            /** Kind */
-            kind: ("commands" | "file-changes" | "web-requests" | "agents") | null;
-            /** Text */
-            text: string;
-        };
-        /**
-         * AwayBranchOut
-         * @description A job's branch as its turn left it (`away_branch.row`): its name, its commit and the
-         *     branch it was made from, its commits and files since, KOLONİ's checks' verdict, origin's
-         *     address (never its password) and what moved outside it meanwhile. `why` is what git said
-         *     where it could not look at the branch; `gone` is true once git deleted it at its Take in or
-         *     Discard.
-         */
-        AwayBranchOut: {
-            /** Checks */
-            checks: ("green" | "red" | "not complete") | null;
-            /** Commits */
-            commits: number | null;
-            /** Files */
-            files: number | null;
-            /** From Head */
-            from_head?: string | null;
-            /**
-             * Gone
-             * @default false
-             */
-            gone: boolean;
-            /** Into */
-            into: string | null;
-            /**
-             * Moved
-             * @default []
-             */
-            moved: string[];
-            /** Name */
-            name: string | null;
-            /** Origin */
-            origin: string | null;
-            /** Tip */
-            tip: string | null;
-            /** Why */
-            why?: string | null;
-        };
-        /**
-         * AwayGoIn
-         * @description The user's Go away (☾ Away): the To-do tasks ticked, the panel's order of the list, the
-         *     places kept out, the limits - none unless named: `until` (HH:MM) and `money` null - and
-         *     `word`, the user's word for tonight, read by each job and by the night's judge.
-         */
-        AwayGoIn: {
-            /**
-             * Kept Out
-             * @default []
-             */
-            kept_out: string[];
-            /** Money */
-            money?: number | null;
-            /**
-             * Order
-             * @default []
-             */
-            order: string[];
-            /**
-             * Task Ids
-             * @default []
-             */
-            task_ids: string[];
-            /** Until */
-            until?: string | null;
-            /** Word */
-            word?: string | null;
-        };
-        /**
-         * AwayJobOut
-         * @description A job of the card, and once started how it stands: next (not started), working, waits,
-         *     done, failed or stopped (cut by the night's time, money or Stop all). `why` says why it
-         *     waits, failed or stopped.
-         */
-        AwayJobOut: {
-            /**
-             * Asks
-             * @default []
-             */
-            asks: components["schemas"]["AwayAsk"][];
-            /** Assessment */
-            assessment?: string | null;
-            branch?: components["schemas"]["AwayBranchOut"] | null;
-            /**
-             * Checks
-             * @default []
-             */
-            checks: string[];
-            /** Conversation Id */
-            conversation_id?: string | null;
-            /**
-             * Decisions
-             * @default []
-             */
-            decisions: components["schemas"]["Decision"][];
-            /**
-             * Discarded
-             * @default []
-             */
-            discarded: string[];
-            /** Ended At */
-            ended_at?: string | null;
-            /**
-             * Files
-             * @default []
-             */
-            files: string[];
-            /**
-             * Kept
-             * @default []
-             */
-            kept: string[];
-            /**
-             * Kept Out
-             * @default []
-             */
-            kept_out: string[];
-            /** Line */
-            line: string | null;
-            /** Mode */
-            mode?: ("copy" | "branch" | "push") | null;
-            /** Mode Why */
-            mode_why?: string | null;
-            /** Not Checked */
-            not_checked?: string[] | null;
-            /** Now */
-            now?: string | null;
-            /** Recipe */
-            recipe: string | null;
-            /**
-             * Shared
-             * @default []
-             */
-            shared: string[];
-            /** Spent */
-            spent?: number | null;
-            /** Started At */
-            started_at?: string | null;
-            /**
-             * State
-             * @default planned
-             * @enum {string}
-             */
-            state: "planned" | "next" | "working" | "waits" | "done" | "failed" | "stopped";
-            /**
-             * Taken
-             * @default []
-             */
-            taken: string[];
-            /** Task Id */
-            task_id?: string | null;
-            /** Team */
-            team: string | null;
-            /** Title */
-            title: string;
-            /** Why */
-            why?: string | null;
-        };
-        /**
-         * AwayOut
-         * @description ☾ Away (`app.nights.away`): the Orchestrator's offer ("planned"), or the user's Go away and
-         *     what came of it.
-         */
-        AwayOut: {
-            /** At Least */
-            at_least: boolean;
-            /** Conversation Id */
-            conversation_id: string;
-            /** Counts */
-            counts: {
-                [key: string]: number;
-            };
-            /** Currency */
-            currency: string;
-            /**
-             * Decided
-             * @default []
-             */
-            decided: string[];
-            /** Ended At */
-            ended_at: string | null;
-            /** Id */
-            id: string;
-            /** Job Minutes */
-            job_minutes: number | null;
-            /** Jobs */
-            jobs: components["schemas"]["AwayJobOut"][];
-            /** Kept Out */
-            kept_out: string[];
-            /** Money */
-            money: number | null;
-            /** On Plan */
-            on_plan?: string | null;
-            /** Project Id */
-            project_id: string;
-            /** Proposed */
-            proposed: components["schemas"]["BacklogTaskOut"][];
-            /** Run Id */
-            run_id: string;
-            /** Seen At */
-            seen_at: string | null;
-            /**
-             * Slipped
-             * @default []
-             */
-            slipped: components["schemas"]["AwayTried"][];
-            /** Spent */
-            spent: number | null;
-            /** Started At */
-            started_at: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "planned" | "running" | "ended" | "dismissed";
-            /** Tried */
-            tried: components["schemas"]["AwayTried"][];
-            /** Until */
-            until: string | null;
-            /** Why */
-            why: string | null;
-            /** Word */
-            word?: string | null;
-        };
-        /**
-         * AwayTried
-         * @description Something a job tried or changed in a place the user kept out (`AwayOut.tried` and
-         *     `slipped`): `what` says what, and `task_id` is the To-do task of that job, None for none.
-         */
-        AwayTried: {
-            /** Task Id */
-            task_id: string | null;
-            /** What */
-            what: string;
-        };
-        /**
-         * BacklogDoIn
-         * @description Do in chat: the ticked tasks, for the queue of this chat - or of a new one (None).
-         */
-        BacklogDoIn: {
-            /** Conversation Id */
-            conversation_id?: string | null;
-            /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
-            /** Task Ids */
-            task_ids: string[];
-        };
-        /**
-         * BacklogDoOut
-         * @description The chat the tasks wait in, and the ids queued there, in their order.
-         */
-        BacklogDoOut: {
-            /** Conversation Id */
-            conversation_id: string;
-            /** Queued */
-            queued: string[];
+        BacklogDoneOut: {
+            /** By */
+            by: string;
+            /** Evidence */
+            evidence: string;
         };
         /** BacklogDraftIn */
         BacklogDraftIn: {
@@ -6705,17 +5920,17 @@ export interface components {
             why: string | null;
         };
         /**
-         * BacklogFixIn
-         * @description Fix it on a stuck task's card, in its chat.
+         * BacklogPoOut
+         * @description A follow-up task the Scout proposed at a turn's end, as kept before 0.2.0 - still shown,
+         *     and still the user's to add, OK or change - or one an agent proposed with add_task whose words
+         *     read like orders (`injection` alone).
          */
-        BacklogFixIn: {
-            /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
-        };
-        /** BacklogPoOut */
         BacklogPoOut: {
+            /** Added By */
+            added_by?: string | null;
             /** Chat */
-            chat: string;
+            chat?: string | null;
+            done?: components["schemas"]["BacklogDoneOut"] | null;
             /**
              * Injection
              * @default []
@@ -6731,7 +5946,7 @@ export interface components {
              */
             seen: boolean;
             /** Why */
-            why: string;
+            why?: string | null;
         };
         /**
          * BacklogTaskIn
@@ -6810,8 +6025,6 @@ export interface components {
             pending: {
                 [key: string]: unknown;
             } | null;
-            /** Place */
-            place?: number | null;
             po?: components["schemas"]["BacklogPoOut"] | null;
             /** Position */
             position: number;
@@ -6833,8 +6046,6 @@ export interface components {
             story_id?: string | null;
             /** Story Title */
             story_title?: string | null;
-            /** Stuck */
-            stuck?: string | null;
             /** Title */
             title: string;
             /**
@@ -7077,6 +6288,11 @@ export interface components {
             by: "user" | "orchestrator" | "koloni" | "judge";
             /** Goes On */
             goes_on: string;
+            /**
+             * Said
+             * @default
+             */
+            said: string;
         };
         /**
          * CandidatesWish
@@ -7291,8 +6507,6 @@ export interface components {
             ended_ready?: boolean | null;
             /** Judge Rounds */
             judge_rounds?: components["schemas"]["JudgeRound"][];
-            /** Look Rounds */
-            look_rounds?: components["schemas"]["LookRound"][];
             /**
              * Passes
              * @default []
@@ -7300,8 +6514,6 @@ export interface components {
             passes: components["schemas"]["RecipePass"][];
             /** Pick Rounds */
             pick_rounds?: components["schemas"]["CandidatesPick"][];
-            /** Plans */
-            plans?: components["schemas"]["PlanTab"][];
             /**
              * Recipe
              * @default
@@ -7360,15 +6572,13 @@ export interface components {
          *     the canvas draws its loop from these, never from the order agents were opened in.
          */
         CheckedPass: {
-            /** Diagnosis */
-            diagnosis?: string | null;
             /** Fixers */
             fixers: string[];
             /**
              * Kind
              * @enum {string}
              */
-            kind: "check" | "stronger" | "asked";
+            kind: "check" | "asked";
             /** Looks */
             looks: components["schemas"]["CheckedLook"][];
             /** N */
@@ -7377,8 +6587,6 @@ export interface components {
             sent: ("fix" | "ask") | null;
             /** Tests */
             tests: ("passed" | "failed") | null;
-            /** Tier */
-            tier?: string | null;
             /** Why */
             why: string | null;
         };
@@ -7399,7 +6607,7 @@ export interface components {
             /** Question */
             question?: string | null;
             /** Reason */
-            reason?: ("touched" | "held" | "unread" | "no_verdict" | "still" | "on_hold" | "removed" | "kinds" | "undone" | "left_alone") | null;
+            reason?: ("on_hold" | "kinds" | "undone" | "left_alone") | null;
             /** Started At */
             started_at: string | null;
             /**
@@ -7579,14 +6787,12 @@ export interface components {
          * @description A new chat: as `NewChatIn`, and the folder (`project_id`) it is made in; none: plain.
          */
         ConversationIn: {
-            /** Lead Auto */
-            lead_auto?: boolean | null;
             /** Lead Effort */
             lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
             model_id?: string | null;
             /** Permission Mode */
-            permission_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            permission_mode?: ("auto_edit" | "full_auto") | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Project Id */
@@ -7599,8 +6805,6 @@ export interface components {
          * @description A conversation as the project's list shows it.
          */
         ConversationListed: {
-            /** After Change */
-            after_change: ("off" | "on") | null;
             /** Also In */
             also_in: string[];
             /** Archived At */
@@ -7615,8 +6819,6 @@ export interface components {
             id: string;
             /** Kept */
             kept: boolean;
-            /** Lead Auto */
-            lead_auto: boolean;
             /** Lead Effort */
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -7629,7 +6831,7 @@ export interface components {
              * Permission Mode
              * @enum {string}
              */
-            permission_mode: "ask" | "auto_edit" | "full_auto";
+            permission_mode: "auto_edit" | "full_auto";
             /** Plan First */
             plan_first: boolean;
             /** Project Id */
@@ -7638,6 +6840,11 @@ export interface components {
             provider_id: string | null;
             /** Read In */
             read_in: string[];
+            /**
+             * Reports
+             * @default 0
+             */
+            reports: number;
             /** Teams */
             teams: components["schemas"]["ChatTeamOut"][];
             /**
@@ -7657,8 +6864,6 @@ export interface components {
         };
         /** ConversationOut */
         ConversationOut: {
-            /** After Change */
-            after_change: ("off" | "on") | null;
             /** Also In */
             also_in: string[];
             /** Archived At */
@@ -7670,8 +6875,6 @@ export interface components {
             created_at: string;
             /** Id */
             id: string;
-            /** Lead Auto */
-            lead_auto: boolean;
             /** Lead Effort */
             lead_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -7684,7 +6887,7 @@ export interface components {
              * Permission Mode
              * @enum {string}
              */
-            permission_mode: "ask" | "auto_edit" | "full_auto";
+            permission_mode: "auto_edit" | "full_auto";
             /** Plan First */
             plan_first: boolean;
             /** Project Id */
@@ -7711,18 +6914,14 @@ export interface components {
         /**
          * ConversationPatch
          * @description A chat's changes (a field left out is kept). An app setting (`PATCH /api/settings`) sent here
-         *     is refused, not dropped unsaid - all but `after_change`, which a chat keeps of its own - and so
-         *     is the old `lead_hands_code`.
+         *     is refused, not dropped unsaid - and so are the old `lead_hands_code` and a setting gone
+         *     (`after_change`, a chat's own Test and review changes until 0.2.0).
          */
         ConversationPatch: {
-            /** After Change */
-            after_change?: ("off" | "on") | null;
             /** Also In */
             also_in?: string[] | null;
             /** Archived */
             archived?: boolean | null;
-            /** Lead Auto */
-            lead_auto?: boolean | null;
             /** Lead Effort */
             lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
@@ -7732,7 +6931,7 @@ export interface components {
             /** Part */
             part?: string | null;
             /** Permission Mode */
-            permission_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            permission_mode?: ("auto_edit" | "full_auto") | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Project Id */
@@ -7839,18 +7038,21 @@ export interface components {
          * CopyOut
          * @description Where an agent changes files: in a working copy of its own, in the copy of the
          *     agent it works for ("parent"), or in the project - because that is too big to copy
-         *     ("too_big"), or because the copy could not be made ("failed").
+         *     ("too_big"), git holds no branch for it there ("no_branch"), or because the copy could not be
+         *     made ("failed").
          */
         CopyOut: {
             /** Branch */
             branch?: string | null;
+            /** New Branch */
+            new_branch?: string | null;
             /** On Branch */
             on_branch?: string | null;
             /**
              * State
              * @enum {string}
              */
-            state: "own" | "parent" | "too_big" | "failed";
+            state: "own" | "parent" | "too_big" | "no_branch" | "failed";
         };
         /** CostOut */
         CostOut: {
@@ -7974,31 +7176,9 @@ export interface components {
             text: string;
         };
         /**
-         * DecideIn
-         * @description The user's word on a parked row: run, reject or answer (`answer` for an answer). On a
-         *     push's row, `tip` is the commit the row showed - a Run of another commit is 409 - and `seen`
-         *     the notes its first Run answered with 409, which the user saw, sent with its second Run.
-         */
-        DecideIn: {
-            /** Answer */
-            answer?: string | null;
-            /**
-             * Seen
-             * @default []
-             */
-            seen: string[];
-            /** Tip */
-            tip?: string | null;
-            /**
-             * Word
-             * @enum {string}
-             */
-            word: "run" | "reject" | "answer";
-        };
-        /**
          * Decision
          * @description One thing decided for the user. `what` is KOLONİ's own sentence; `quote`, `answer` and `why`
-         *     are agents' and models' words (and, of Check what I said first, the user's own line): every
+         *     are agents' and models' words: every
          *     secret KOLONİ knows masked, on one line, cut, and after `injection.NOTE` where they read like
          *     orders.
          */
@@ -8022,7 +7202,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read" | "unasked" | "not_done";
+            kind: "answer" | "command" | "task" | "spawn" | "noted" | "read" | "unasked" | "not_done" | "take_in";
             /** Lines */
             lines?: components["schemas"]["DecisionLine"][] | null;
             link: components["schemas"]["DecisionLink"];
@@ -8043,8 +7223,6 @@ export interface components {
              * @enum {string}
              */
             undo: "change" | "change_and_redo" | "none";
-            /** Undo Note */
-            undo_note?: string | null;
             /** Undo Reason */
             undo_reason: string | null;
             /** What */
@@ -8719,8 +7897,9 @@ export interface components {
         /**
          * GitOut
          * @description The project's git, read only: its branch ("" where HEAD is on none), how many files are
-         *     changed and not committed, its worktrees and other branches, what agents said with report_git,
-         *     and whether what is taken from a copy is offered for a commit (`commit`: an app setting).
+         *     changed and not committed, its worktrees and other branches, and what agents said with
+         *     report_git. (`commit`, whether what is taken from a copy was offered for a commit, went in
+         *     0.2.0 with its setting.)
          */
         GitOut: {
             /** Branch */
@@ -8729,8 +7908,6 @@ export interface components {
             branches: components["schemas"]["GitBranchOut"][];
             /** Changed */
             changed: number;
-            /** Commit */
-            commit: boolean;
             current: components["schemas"]["GitBranchOut"] | null;
             /** Reports */
             reports: components["schemas"]["GitReportOut"][];
@@ -9052,18 +8229,6 @@ export interface components {
             tools_supported: boolean | null;
         };
         /**
-         * HeldFixIn
-         * @description The user's answer (`reply`) to a "Not taken in" row's question, for its kept copy.
-         */
-        HeldFixIn: {
-            /** Merge Id */
-            merge_id: string;
-            /** Reply */
-            reply: string;
-            /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
-        };
-        /**
          * HistoryCount
          * @description How a role's agents, or a team's or a recipe's runs, ended: done, failed or stopped,
          *     or still in progress.
@@ -9119,17 +8284,11 @@ export interface components {
         /**
          * HoldOut
          * @description Stop everything (`app.api.hold`): whether it holds, since when, how many turns of every
-         *     chat have not ended, and what a hold holds (the projects with To-do tasks
-         *     waiting in a chat's queue - `backlogs` - and the projects' nights while the user is away) -
-         *     and, while it holds, the turns it stopped.
+         *     chat have not ended - and, while it holds, the turns it stopped.
          */
         HoldOut: {
-            /** Backlogs */
-            backlogs: string[];
             /** Held */
             held: boolean;
-            /** Nights */
-            nights: string[];
             /** Running */
             running: number;
             /** Since */
@@ -9164,8 +8323,6 @@ export interface components {
         JudgeChoice: {
             /** Cli */
             cli: boolean;
-            /** Measured */
-            measured: boolean;
             /** Model Id */
             model_id: string;
             /** Provider Id */
@@ -9187,14 +8344,11 @@ export interface components {
         };
         /**
          * JudgeModel
-         * @description A model a judge may ask: its provider and name, whether it is a CLI, and whether it
-         *     runs as its measurement of Check what I said first passed.
+         * @description A model a judge may ask: its provider and name, and whether it is a CLI.
          */
         JudgeModel: {
             /** Cli */
             cli: boolean;
-            /** Measured */
-            measured: boolean;
             /** Model Id */
             model_id: string;
             /** Provider Id */
@@ -9251,28 +8405,22 @@ export interface components {
         };
         /**
          * Judged
-         * @description What KOLONİ's check of the user's words, or Full auto's judge, said of one command.
-         *     At Full auto the judge also checks the user's words: `kind` "words" ("" on a record from
-         *     before 0.1.9). Its `verdict` is "run" (the command ran with no card, on `quote`, a line of the
-         *     user's found in `source`), "refuse" (it was not run and its agent was told that line) or "ask"
-         *     (it was asked; `why` is the check's own sentence where it said so). Full auto's judge is `kind`
-         *     "risk": "fine" (the command ran), "risky" (it got its card; `why` is the judge's sentence, or
+         * @description What Full auto's judge said of one command - `kind` "risk": "fine" (the command ran), "risky"
+         *     (it got its card; `why` is the judge's sentence, or
          *     KOLONİ's where the judge was not asked or gave no answer to go by, and `model` is then ""
          *     where none was asked), "refuse" (not run; its agent was told the judge's sentence - the
          *     app's setting Refuse and go on) or "unasked" (it ran unlooked-at, as with the judge's switch
          *     off: every judge model asked was refused by its provider for want of room - `why` names the
          *     providers; `model` "") or "allowed" (it ran on the user's Allow on "Not done this turn": once,
-         *     the same line and file, in the going-on turn they opened).
-         *     `kind` "said" is a verdict "ask" - the command still got its
-         *     card, one click - whose card quotes the sentence of the user's own message in this turn
-         *     (`quote`, `source` "message") that asked for this push, pull request or merge
-         *     (`judge.asked_for`); `action` says which, as its card's verb, and is absent on any other
-         *     record. `model` is who was asked; `seen` is the user's OK on a command that ran or was not
-         *     run (Decided for you).
+         *     the same line and file, in the going-on turn they opened). A push let go on two keys also
+         *     has `quote` and `source` "message": the user's sentence the push question found.
+         *     The check of the user's words, gone in 0.2.0, kept records of `kind` "words" ("" before 0.1.9;
+         *     `verdict` "run", "refuse" or "ask", on `quote` in `source`) and "said" (an "ask" whose card
+         *     quoted the user): such a record still loads, and its card is the plain one.
+         *     `model` is who was asked; `seen` is the user's OK on a command that ran or was not run
+         *     (Decided for you).
          */
         Judged: {
-            /** Action */
-            action?: ("push" | "pr" | "merge") | null;
             /**
              * Kind
              * @default
@@ -9511,20 +8659,6 @@ export interface components {
             asks: components["schemas"]["KoloniAsks"];
         };
         /**
-         * LastAuto
-         * @description How it went when a fast model was to note what a turn found (`auto_notes`).
-         */
-        LastAuto: {
-            /** Note */
-            note: string | null;
-            /** Noted */
-            noted: number;
-            /** Run Id */
-            run_id: string;
-            /** Skipped */
-            skipped: number;
-        };
-        /**
          * LastRun
          * @description Where a role's latest agent ran, and at which tier (None: its model had none).
          */
@@ -9546,7 +8680,7 @@ export interface components {
             /** Project Id */
             project_id: string;
             /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
+            shown_level?: ("auto_edit" | "full_auto") | null;
         };
         /** LearnWith */
         LearnWith: {
@@ -9587,8 +8721,6 @@ export interface components {
             short?: number | null;
             /** Symbols */
             symbols?: number | null;
-            /** Unknown */
-            unknown?: string[] | null;
             /**
              * Unread
              * @default 0
@@ -9781,37 +8913,6 @@ export interface components {
              * @enum {string}
              */
             state: "stopped" | "running" | "exited";
-        };
-        /**
-         * LookRound
-         * @description The Reviewer's look before a pick at one candidate (`candidates_review.on_canvas`), as KOLONİ
-         *     kept it on the row - never the Reviewer's findings (model text: the card and Checked quote
-         *     them).
-         */
-        LookRound: {
-            /** Agent */
-            agent: string;
-            /**
-             * By
-             * @default []
-             */
-            by: string[];
-            /**
-             * Name
-             * @default
-             */
-            name: string;
-            /** Round */
-            round: string;
-            /**
-             * Seen
-             * @default
-             */
-            seen: string;
-            /** Verdict */
-            verdict?: ("MERGE" | "HOLD") | null;
-            /** Why */
-            why?: string | null;
         };
         /**
          * LookingIn
@@ -10122,18 +9223,15 @@ export interface components {
          * @description A line's work on its own git branch, on its way into the project's: the branch, the one it
          *     merges into (None where git did not say), the files both changed that git does not put
          *     together, the user's files in the way (uncommitted where the branch changes them, or any
-         *     staged), and why git did not say or merge. Merge waits while any. `resolve`: an agent may be
-         *     asked to put the conflicts together (in the branch's worktree); `way`: "pull_request" where
-         *     the project's finished work goes as one; `ask_way`: the card asks which way (the project's
-         *     first finished branch with a GitHub remote) - `pr_off` says why a pull request cannot be
-         *     chosen now. `taken_in`: whose Take in, in the folder and not committed, is among what is in
+         *     staged), and why git did not say or merge. Merge waits while any. `pr_offered`: the project's
+         *     origin is on GitHub (git's config): the card offers Open pull request beside Merge - a card
+         *     stored before 0.2.0 with `ask_way` or `way` "pull_request" reads so (`way_is_gone`).
+         *     `taken_in`: whose Take in, in the folder and not committed, is among what is in
          *     the way; `started`: that the branch began from the user's last commit, not their folder as it
          *     was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
          *     said, never in the way (not in `note`, which the card counts so).
          */
         MergeBranchOut: {
-            /** Ask Way */
-            ask_way?: boolean | null;
             /** Conflicts */
             conflicts?: string[];
             /** Dirty */
@@ -10146,16 +9244,12 @@ export interface components {
             not_taken?: string | null;
             /** Note */
             note?: string | null;
-            /** Pr Off */
-            pr_off?: string | null;
-            /** Resolve */
-            resolve?: boolean | null;
+            /** Pr Offered */
+            pr_offered?: boolean | null;
             /** Started */
             started?: string | null;
             /** Taken In */
             taken_in?: string | null;
-            /** Way */
-            way?: "pull_request" | null;
         };
         /**
          * MergeCheckOut
@@ -10186,18 +9280,12 @@ export interface components {
         };
         /**
          * MergeChoices
-         * @description For each file whose two sides clash, by its path: whose is taken ("agent" or "project").
-         *     `shown`: of Apply, each file the card showed, by path, as its `shown` - one not as the card has
-         *     it now, and nothing is taken; None (a Take in that shows no files): as last shown, and choices
-         *     without it are refused. `files`: of Take in, only these; the rest stay on the card.
+         * @description The user's Take in on a card. `shown`: each file the card showed, by path, as its `shown` -
+         *     one not as the card has it now, and nothing is taken; None: as last shown. Since 0.2.0 a card
+         *     takes all it can or nothing - no side chosen of a file that clashes, no files picked: sending
+         *     `choices` or `files` is refused (422), never ignored.
          */
         MergeChoices: {
-            /** Choices */
-            choices?: {
-                [key: string]: "agent" | "project";
-            };
-            /** Files */
-            files?: string[] | null;
             /**
              * Keep Branch
              * @default false
@@ -10211,16 +9299,6 @@ export interface components {
             way?: ("merge" | "pull_request") | null;
         };
         /**
-         * MergeCommitIn
-         * @description The message of the commit of the files taken in, and with or without git's hooks.
-         */
-        MergeCommitIn: {
-            /** Hooks */
-            hooks?: ("with" | "without") | null;
-            /** Message */
-            message: string;
-        };
-        /**
          * MergeCommitOut
          * @description The commit of the files that were taken: "offered" to the user, or "committed" by their own
          *     click (`sha`) - or "not_offered", with why as its `message` (the project is a subfolder of a
@@ -10229,7 +9307,8 @@ export interface components {
          *     ("hooks", "config") - the commit waits for the user to say with them or without; None: nothing
          *     is asked. `notes`: of a made commit, what did not go in as the agent's change alone, a sentence
          *     each - a file that went in whole, one left out and why, what a commit hook changed, an index git
-         *     would not set (`git.commit`).
+         *     would not set (`git.commit`). 0.2.0: none is offered any more - an old card's stored "offered"
+         *     is read as "not_offered", with why (`COMMIT_GONE_ON_CARD`).
          */
         MergeCommitOut: {
             /** Asks */
@@ -10259,10 +9338,6 @@ export interface components {
         MergeFileOut: {
             /** Additions */
             additions?: number | null;
-            /** Chose */
-            chose?: ("project" | "agent") | null;
-            /** Clash */
-            clash?: string | null;
             /** Deletions */
             deletions?: number | null;
             /** Diff */
@@ -10278,7 +9353,6 @@ export interface components {
             path: string;
             /** Shown */
             shown?: (string | null)[] | null;
-            sides?: components["schemas"]["MergeSidesOut"] | null;
             /**
              * State
              * @enum {string}
@@ -10323,24 +9397,26 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "applied" | "rejected" | "discarded" | "kept" | "interrupted";
-        };
-        /** MergeSideOut */
-        MergeSideOut: {
-            /** Changed At */
-            changed_at: string | null;
+            taken?: components["schemas"]["MergeTakenOut"] | null;
         };
         /**
-         * MergeSidesOut
-         * @description When each side last changed a file both changed: the project's file as the disk
-         *     has it; the agent's last change to it as its record has it or, with none on record
-         *     (a command's doing), as the copy's file has it. `newer`: which came last - shown,
-         *     never acted on; None where one of the two is not known.
+         * MergeTakenOut
+         * @description Who took a card's work in where it was not the user's click: `waits` while it waits for the
+         *     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
+         *     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
+         *     No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
+         *     development build's stored `tests` / `although` / `moved` are not read.
          */
-        MergeSidesOut: {
-            agent: components["schemas"]["MergeSideOut"];
-            /** Newer */
-            newer: ("project" | "agent") | null;
-            project: components["schemas"]["MergeSideOut"];
+        MergeTakenOut: {
+            /** By */
+            by?: "orchestrator" | null;
+            /** Said */
+            said?: string | null;
+            /**
+             * Waits
+             * @default false
+             */
+            waits: boolean;
         };
         /**
          * MessageIn
@@ -10372,13 +9448,15 @@ export interface components {
              * @default false
              */
             over_budget: boolean;
+            /** Pasted */
+            pasted?: number[][];
             /**
              * Save To Project
              * @default false
              */
             save_to_project: boolean;
             /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
+            shown_level?: ("auto_edit" | "full_auto") | null;
             spoken?: components["schemas"]["SpokenIn"] | null;
             /** Topic Id */
             topic_id?: string | null;
@@ -10461,6 +9539,8 @@ export interface components {
             inputs: components["schemas"]["ModelInputOut"][];
             /** Max Output */
             max_output: number | null;
+            /** Own Window */
+            own_window?: number | null;
             price: components["schemas"]["ModelPriceOut"] | null;
             /** Sources */
             sources: {
@@ -10583,18 +9663,16 @@ export interface components {
         /**
          * NewChatIn
          * @description What the page picked for a new chat before it was made (the message box; To-do's Plan it in
-         *     a chat: Ask before changes), each in place of Settings' - left out: as Settings say. From
+         *     a chat: Auto-edit files), each in place of Settings' - left out: as Settings say. From
          *     elsewhere only what narrows is taken (`conversations._made`).
          */
         NewChatIn: {
-            /** Lead Auto */
-            lead_auto?: boolean | null;
             /** Lead Effort */
             lead_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Model Id */
             model_id?: string | null;
             /** Permission Mode */
-            permission_mode?: ("ask" | "auto_edit" | "full_auto") | null;
+            permission_mode?: ("auto_edit" | "full_auto") | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Provider Id */
@@ -10627,37 +9705,6 @@ export interface components {
         NotedChangeIn: {
             /** Words */
             words: string;
-        };
-        /**
-         * NotesAnswerIn
-         * @description The user's word on a Project notes offer: the lines its card showed, and those of them
-         *     ticked - none is Not now.
-         */
-        NotesAnswerIn: {
-            /** Add */
-            add: string[];
-            /** Lines */
-            lines: string[];
-        };
-        /**
-         * NotesOfferOut
-         * @description What turns found for the project's Project notes, on a card under the turn whose chat
-         *     shows it until the user's word (`NotesAnswerIn`) - which never held it.
-         */
-        NotesOfferOut: {
-            /** Answer */
-            answer: string | null;
-            /** Id */
-            id: string;
-            /** Lines */
-            lines: string[];
-            /** Run Id */
-            run_id: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "waiting" | "added" | "discarded";
         };
         /**
          * OfferedTier
@@ -10941,7 +9988,7 @@ export interface components {
              */
             over_budget: boolean;
             /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
+            shown_level?: ("auto_edit" | "full_auto") | null;
             /** Text */
             text?: string | null;
         };
@@ -10949,8 +9996,6 @@ export interface components {
         PlanOut: {
             /** Model Id */
             model_id: string | null;
-            /** Picked */
-            picked?: string | null;
             /**
              * Status
              * @enum {string}
@@ -10970,94 +10015,6 @@ export interface components {
         PlanRejectIn: {
             /** Why */
             why?: string | null;
-        };
-        /**
-         * PlanTab
-         * @description A plan one of the user's candidates wrote with Plan first on (`candidates_plans`), as its
-         *     pick card's tab shows it: model-written text, shown as such.
-         */
-        PlanTab: {
-            /** Agent */
-            agent: string;
-            /**
-             * As Written
-             * @default false
-             */
-            as_written: boolean;
-            /**
-             * Cut
-             * @default false
-             */
-            cut: boolean;
-            /**
-             * Name
-             * @default
-             */
-            name: string;
-            /**
-             * Picked
-             * @default false
-             */
-            picked: boolean;
-            /**
-             * Recommended
-             * @default false
-             */
-            recommended: boolean;
-            /** Score */
-            score?: number | null;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "written" | "out" | "none" | "failed" | "stopped" | "refused";
-            /** Text */
-            text?: string | null;
-        };
-        /** PoDropped */
-        PoDropped: {
-            /** Title */
-            title: string;
-            /** Why */
-            why: string;
-        };
-        /**
-         * PoOut
-         * @description The Scout's one request after a turn (`PoMixin`): the model asked, whether it
-         *     was heard out and what it spent (None: not said), how many of its proposals went on the
-         *     To-do list, and why each other was dropped - never its answer nor words the turn did not
-         *     say. `note`: why its answer proposed nothing it could read.
-         */
-        PoOut: {
-            /**
-             * Dropped
-             * @default []
-             */
-            dropped: components["schemas"]["PoDropped"][];
-            /**
-             * Dropped More
-             * @default 0
-             */
-            dropped_more: number;
-            /** Heard */
-            heard: boolean;
-            /** Input Tokens */
-            input_tokens?: number | null;
-            /** Lead Added */
-            lead_added?: number | null;
-            /** Model Id */
-            model_id: string | null;
-            /** Note */
-            note?: string | null;
-            /** Output Tokens */
-            output_tokens?: number | null;
-            /**
-             * Proposed
-             * @default 0
-             */
-            proposed: number;
-            /** Provider Name */
-            provider_name: string | null;
         };
         /**
          * PostMessageOut
@@ -11216,7 +10173,6 @@ export interface components {
             from_words: components["schemas"]["MemoryOut"][];
             /** Journal */
             journal: components["schemas"]["MemoryOut"][];
-            last_auto?: components["schemas"]["LastAuto"] | null;
             /** Past */
             past: components["schemas"]["MemoryOut"][];
             /** Preferences */
@@ -11258,8 +10214,6 @@ export interface components {
         ProjectOut: {
             /** Also In */
             also_in: string[];
-            /** Continue Steps */
-            continue_steps: number;
             /**
              * Created At
              * Format: date-time
@@ -11274,8 +10228,8 @@ export interface components {
              * @enum {string}
              */
             exec_location: "host" | "docker";
-            /** Finish Way */
-            finish_way: ("merge" | "pull_request") | null;
+            /** Git Start */
+            git_start?: string | null;
             /**
              * Held Env
              * @description The secret variables of KOLONİ's environment its commands are not given: the
@@ -11346,16 +10300,12 @@ export interface components {
         ProjectPatch: {
             /** Also In */
             also_in?: string[] | null;
-            /** Continue Steps */
-            continue_steps?: number | null;
             /** Docker Image */
             docker_image?: string | null;
             /** Docker Network */
             docker_network?: boolean | null;
             /** Exec Location */
             exec_location?: ("host" | "docker") | null;
-            /** Finish Way */
-            finish_way?: ("merge" | "pull_request") | null;
             /** Forget Tests Found */
             forget_tests_found?: boolean | null;
             /** Measure Command */
@@ -11705,8 +10655,8 @@ export interface components {
         };
         /**
          * RecipeChecks
-         * @description What KOLONİ checks at the end of this recipe's turn, set for the recipe - its Checks
-         *     step's "Set for this recipe"; each part on or off.
+         * @description What a recipe's Checks step set - each part on or off. Kept as saved and read by nothing
+         *     since 0.2.0: a recipe's turn runs no end check of its own (T2).
          */
         RecipeChecks: {
             /**
@@ -11714,16 +10664,6 @@ export interface components {
              * @default true
              */
             config: boolean;
-            /**
-             * Data
-             * @default false
-             */
-            data: boolean;
-            /**
-             * Diagram
-             * @default false
-             */
-            diagram: boolean;
             /**
              * Docs
              * @default false
@@ -11741,11 +10681,6 @@ export interface components {
              * @default true
              */
             scripts: boolean;
-            /**
-             * Slides
-             * @default false
-             */
-            slides: boolean;
             /**
              * Style
              * @default true
@@ -12123,8 +11058,6 @@ export interface components {
             kind?: string | null;
             /** Max Effort */
             max_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            /** Max Steps */
-            max_steps?: number | null;
             /** Max Tokens */
             max_tokens?: number | null;
             /** Model Id */
@@ -12196,7 +11129,6 @@ export interface components {
          * @description What an agent of a role would run on now, and what may be picked for it.
          */
         RoleModelOut: {
-            asks_how_hard: components["schemas"]["AskedModel"] | null;
             /** Cannot Pick */
             cannot_pick: {
                 [key: string]: string;
@@ -12279,8 +11211,6 @@ export interface components {
             readonly locked_tools: string[];
             /** Max Effort */
             max_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            /** Max Steps */
-            max_steps: number | null;
             /** Max Tokens */
             max_tokens: number | null;
             /** Mcp */
@@ -12334,8 +11264,6 @@ export interface components {
             kind?: string | null;
             /** Max Effort */
             max_effort?: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
-            /** Max Steps */
-            max_steps?: number | null;
             /** Max Tokens */
             max_tokens?: number | null;
             /** Mcp */
@@ -12491,7 +11419,6 @@ export interface components {
             plan: components["schemas"]["PlanOut"] | null;
             /** Plan Turn */
             plan_turn: boolean;
-            po?: components["schemas"]["PoOut"] | null;
             /** Started At */
             started_at: string | null;
             /**
@@ -12511,6 +11438,11 @@ export interface components {
             trigger_name: string | null;
             /** Unattended */
             unattended: boolean;
+            /**
+             * Woken
+             * @default false
+             */
+            woken: boolean;
         };
         /**
          * RunSpentOut
@@ -12597,7 +11529,7 @@ export interface components {
              */
             over_budget: boolean;
             /** Shown Level */
-            shown_level?: ("ask" | "auto_edit" | "full_auto") | null;
+            shown_level?: ("auto_edit" | "full_auto") | null;
         };
         /**
          * SharedFileOut
@@ -12845,11 +11777,6 @@ export interface components {
              * @default []
              */
             attachments: components["schemas"]["AttachmentOut"][];
-            /**
-             * Away
-             * @default []
-             */
-            away: components["schemas"]["AwayOut"][];
             /** Board Posts */
             board_posts: components["schemas"]["BoardPostOut"][];
             /** Channel Messages */
@@ -12871,11 +11798,6 @@ export interface components {
             merges: components["schemas"]["MergeOut"][];
             /** Messages */
             messages: components["schemas"]["MessageOut"][];
-            /**
-             * Notes Offers
-             * @default []
-             */
-            notes_offers: components["schemas"]["NotesOfferOut"][];
             /** Older */
             older?: number | null;
             /** Older From */
@@ -12984,15 +11906,6 @@ export interface components {
             started_by: "user" | "trigger" | "koloni";
             /** Unknown Agents */
             unknown_agents: number;
-        };
-        /**
-         * StepLimit
-         * @description The most steps one agent takes on a job (`limits_mixin.app_steps`): one setting of
-         *     the whole app. A role's own limit, where nearer, still holds.
-         */
-        StepLimit: {
-            /** Max Steps */
-            max_steps: number;
         };
         /**
          * StorageOut
@@ -13122,9 +12035,7 @@ export interface components {
          * TaskDecideIn
          * @description The user's word on a task an agent proposed - and, from the decision log's Change, the
          *     state its row showed the Orchestrator's word in (`decisions.as_shown`): None from
-         *     the To-do page and the chat, which decide what waits now. It lives here, not beside the log's
-         *     shapes in `app.schemas_decisions`, because those are used in `AwayJobOut`, which `app.schemas`
-         *     imports.
+         *     the To-do page and the chat, which decide what waits now.
          */
         TaskDecideIn: {
             /**
@@ -13417,70 +12328,18 @@ export interface components {
         };
         /**
          * Unattended
-         * @description A turn nobody watches ends where nothing real moved for `stuck_minutes`, and a night's job or
-         *     a To-do task's turn after `turn_hours` (`away.unattended`): settings of the whole app. Their
-         *     ranges are `away.STUCK_RANGE` and `CEILING_RANGE`, written again here and in Settings.tsx. Sent
-         *     one at a time - the one not sent stays as it is; `turn_hours` null is no ceiling.
+         * @description An agent that works on after its answer (0.2.0: nobody may watch it) stops where nothing of
+         *     its work moved for `stuck_minutes`, and after `turn_hours` (`limits_mixin.unattended`, the
+         *     `LimitsMixin` clocks): settings of the whole app. Their
+         *     ranges are `limits_mixin.STUCK_RANGE` and `CEILING_RANGE`, written again here and in
+         *     Settings.tsx. Sent one at a time - the one not sent stays as it is; `turn_hours` null is no
+         *     ceiling.
          */
         Unattended: {
             /** Stuck Minutes */
             stuck_minutes?: number | null;
             /** Turn Hours */
             turn_hours?: number | null;
-        };
-        /**
-         * UndoCopy
-         * @description A kept working copy discarded: its folder is deleted, and these files were only there.
-         */
-        UndoCopy: {
-            /** Files */
-            files: string[];
-            /** Folder */
-            folder: string;
-        };
-        /**
-         * UndoOut
-         * @description A turn undone, or the conversation put back to before one - or, looked ahead, what
-         *     that would do: the turns it takes back; the changes reverted (a path for each,
-         *     latest first), those skipped and why; the files of kept working copies turned down, and
-         *     those copies, whose folders are deleted; the commands run and what else is done but not
-         *     on record to take back (`stays`); and, once done, what happened meanwhile (`note`).
-         */
-        UndoOut: {
-            /** Commands */
-            commands: string[];
-            /** Copies */
-            copies: components["schemas"]["UndoCopy"][];
-            /** Note */
-            note?: string | null;
-            /** Reject */
-            reject: string[];
-            /** Revert */
-            revert: string[];
-            /** Skip */
-            skip: components["schemas"]["UndoSkip"][];
-            /** Stays */
-            stays: string[];
-            /** Turns */
-            turns: components["schemas"]["UndoTurn"][];
-        };
-        /** UndoSkip */
-        UndoSkip: {
-            /** Path */
-            path: string;
-            /** Why */
-            why: string;
-        };
-        /** UndoTurn */
-        UndoTurn: {
-            /** Request */
-            request: string;
-            /** Run Id */
-            run_id: string;
-            /** Topic */
-            topic: string | null;
-            /** Turn */
-            turn: number | null;
         };
         /**
          * UsageOut
@@ -13565,59 +12424,6 @@ export interface components {
             conversation_title?: string | null;
             /** Path */
             path: string;
-        };
-        /**
-         * WaitingOut
-         * @description A row of Waiting for you (`parked.waiting`): what a job parked, why in KOLONİ's words
-         *     alone, and - not decided yet - why it cannot be now (`closed`; None: it can).
-         */
-        WaitingOut: {
-            /** Answer */
-            answer: string | null;
-            /** By */
-            by?: string | null;
-            /** Closed */
-            closed: string | null;
-            /** Conversation Id */
-            conversation_id: string | null;
-            /** Cwd */
-            cwd: string | null;
-            /** Danger */
-            danger: string | null;
-            /** Decision */
-            decision: string | null;
-            /** Held */
-            held: boolean;
-            /** Id */
-            id: string;
-            /** Kind */
-            kind: string;
-            /** Opens Pr */
-            opens_pr?: boolean | null;
-            /** Options */
-            options: string[];
-            /** Place */
-            place: ("copy" | "project" | "gone") | null;
-            /** Result */
-            result: string | null;
-            /** Seq */
-            seq: number;
-            /** Task */
-            task: string;
-            /** Task Id */
-            task_id: string;
-            /** Tip */
-            tip?: string | null;
-            /** Warn */
-            warn: string | null;
-            /** What */
-            what: string;
-            /** What Shown */
-            what_shown: string;
-            /** Why */
-            why: string;
-            /** Wrote */
-            wrote: string | null;
         };
         /**
          * WarningOut
@@ -14356,228 +13162,6 @@ export interface operations {
             };
         };
     };
-    come_back_api_away__away_id__back_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    try_again_api_away__away_id__jobs__task_id__again_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stop_task_api_away__away_id__jobs__task_id__stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    seen_api_away__away_id__seen_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stop_all_api_away__away_id__stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_waiting_api_away__away_id__waiting_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaitingOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    decide_waiting_api_away__away_id__waiting__item_id__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                away_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DecideIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaitingOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     delete_task_api_backlog__task_id__delete: {
         parameters: {
             query?: never;
@@ -14665,70 +13249,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BacklogTaskOut"] | null;
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    fix_it_api_backlog__task_id__fix_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["BacklogFixIn"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BacklogTaskOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    unqueue_api_backlog__task_id__queue_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -15561,170 +14081,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversationsDeletedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_cards_api_conversations__cid__away_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                cid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    go_away_api_conversations__cid__away_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                cid: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AwayGoIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    notes_offers_api_conversations__cid__notes_offers_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                cid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotesOfferOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    restore_ahead_api_conversations__cid__restore_get: {
-        parameters: {
-            query: {
-                before: string;
-            };
-            header?: never;
-            path: {
-                cid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UndoOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    restore_api_conversations__cid__restore_post: {
-        parameters: {
-            query: {
-                before: string;
-                through?: string | null;
-            };
-            header?: never;
-            path: {
-                cid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UndoOut"];
                 };
             };
             /** @description Validation Error */
@@ -17845,72 +16201,6 @@ export interface operations {
             };
         };
     };
-    commit_api_merges__merge_id__commit_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                merge_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MergeCommitIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MergeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    go_on_api_merges__merge_id__continue_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                merge_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     reject_api_merges__merge_id__reject_post: {
         parameters: {
             query?: never;
@@ -17929,72 +16219,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MergeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    resolve_api_merges__merge_id__resolve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                merge_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MergeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    answer_notes_offer_api_notes_offers__offer_id__answer_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                offer_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NotesAnswerIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotesOfferOut"];
                 };
             };
             /** @description Validation Error */
@@ -18647,37 +16871,6 @@ export interface operations {
             };
         };
     };
-    read_night_api_projects__project_id__away_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AwayOut"] | null;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     read_backlog_api_projects__project_id__backlog_get: {
         parameters: {
             query?: never;
@@ -18731,41 +16924,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BacklogTaskOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    do_in_chat_api_projects__project_id__backlog_do_in_chat_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BacklogDoIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BacklogDoOut"];
                 };
             };
             /** @description Validation Error */
@@ -19369,6 +17527,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    git_start_offered_api_projects__project_id__git_start_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_git_start_api_projects__project_id__git_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
                 };
             };
             /** @description Validation Error */
@@ -20467,39 +18689,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreferencesOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    pull_request_ready_api_projects__project_id__pull_request_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
             /** @description Validation Error */
@@ -22278,41 +20467,6 @@ export interface operations {
             };
         };
     };
-    fix_held_api_runs__run_id__held_fix_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["HeldFixIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     write_note_api_runs__run_id__notes_post: {
         parameters: {
             query?: never;
@@ -22471,68 +20625,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunSpentOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    undo_ahead_api_runs__run_id__undo_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UndoOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    undo_api_runs__run_id__undo_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UndoOut"];
                 };
             };
             /** @description Validation Error */
@@ -22736,59 +20828,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SkillOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    steps_api_steps_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepLimit"];
-                };
-            };
-        };
-    };
-    set_steps_api_steps_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StepLimit"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepLimit"];
                 };
             };
             /** @description Validation Error */

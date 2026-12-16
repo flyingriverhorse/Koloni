@@ -15,8 +15,9 @@ export interface TeamRequest {
   /** It came with a contract, which KOLONİ wrote into the shared folder's contracts/. */
   contract: boolean
   lead: Agent | undefined
-  /** How it stands: its lead at work while the asker waits for it, or not; its answer; or it never reached the team. */
-  stands: 'waits' | 'at work' | 'answered' | 'declined' | 'failed' | 'not delivered' | 'refused'
+  /** How it stands: its lead at work while the asker waits for it, or not; its answer; handed to the team's lead already at
+   * work (`sent`: no lead opened for it, G24); or it never reached the team. */
+  stands: 'waits' | 'at work' | 'answered' | 'declined' | 'failed' | 'sent' | 'not delivered' | 'refused'
 }
 
 const OPEN: ReadonlySet<Agent['status']> = new Set(['proposed', 'queued', 'running', 'waiting', 'blocked'])
@@ -31,6 +32,28 @@ const parsed = (text: string | null | undefined): Record<string, unknown> => {
 }
 const str = (value: unknown) => (typeof value === 'string' ? value : '')
 
+/** How a request stands whose lead was opened for it: at work, or how it ended. */
+const leadStands = (call: ToolCall, lead: Agent): TeamRequest['stands'] =>
+  OPEN.has(lead.status)
+    ? call.status === 'running'
+      ? 'waits'
+      : 'at work'
+    : lead.status !== 'completed'
+      ? 'failed'
+      : /^\s*declined/i.test(lead.report ?? '')
+        ? 'declined'
+        : 'answered'
+
+/** ...and one no lead was opened for: waiting, handed to the lead at work (G24), queued for the Orchestrator, refused. */
+const unopened = (call: ToolCall): TeamRequest['stands'] =>
+  call.status === 'running' || call.status === 'pending'
+    ? 'waits'
+    : call.result?.startsWith('queued for the ')
+      ? 'not delivered'
+      : call.result?.startsWith('sent to ')
+        ? 'sent'
+        : 'refused'
+
 /** The requests between teams of a turn (or of the chat), oldest first. */
 export function requestsOf(state: ConvState, runId?: string): TeamRequest[] {
   return state.toolCalls
@@ -40,21 +63,7 @@ export function requestsOf(state: ConvState, runId?: string): TeamRequest[] {
       const args = parsed(call.arguments)
       const opening = state.toolCalls.find(t => t.parent_call_id === call.id && t.name === 'spawn_agent')
       const lead = opening && state.agents.find(a => a.tool_call_id === opening.id)
-      const stands: TeamRequest['stands'] = lead
-        ? OPEN.has(lead.status)
-          ? call.status === 'running'
-            ? 'waits'
-            : 'at work'
-          : lead.status !== 'completed'
-            ? 'failed'
-            : /^\s*declined/i.test(lead.report ?? '')
-              ? 'declined'
-              : 'answered'
-        : call.status === 'running' || call.status === 'pending'
-          ? 'waits'
-          : call.result?.startsWith('queued for the ')
-            ? 'not delivered'
-            : 'refused'
+      const stands = lead ? leadStands(call, lead) : unopened(call)
       return {
         call,
         from: state.agents.find(a => a.id === call.agent_id),
@@ -102,6 +111,8 @@ export function standsLine(request: TeamRequest, member?: Agent): string {
       return `${lead} declined: ${(request.lead?.report ?? '').replace(/^\s*declined:?\s*/i, '').split('\n')[0]}`
     case 'failed':
       return `${lead} ${request.lead?.status ?? 'failed'}`
+    case 'sent':
+      return `handed to ${request.to}'s lead at work`
     case 'not delivered':
       return 'not delivered: the Orchestrator has it'
     case 'refused':

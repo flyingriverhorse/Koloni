@@ -81,7 +81,7 @@ def test_the_tools_end_to_end_on_the_stand_in_and_the_screenshot_reaches_user_an
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "ask"},
+        json={"permission_mode": "auto_edit"},
         headers={"Origin": "http://127.0.0.1:8790"},
     )
     seeing(client, cid)  # (its model takes images)
@@ -204,7 +204,8 @@ def test_what_is_not_this_machines_preview_is_refused(tmp_path):
         "http://user@127.0.0.1:5173/": "with \\\\, @ or %",
         "http://localhost:abc/": "no port that can be read",
         # (re-review: the browser's own profile is no page; its screenshots are)
-        ".koloni/tmp/browser/profile-a/Default/Cookies": "the browser's own profile",
+        # (G37: refused where every tool of an agent's is - `Workspace.koloni_s`)
+        ".koloni/tmp/browser/profile-a/Default/Cookies": "KOLONİ's browser profile",
     }
     (tmp_path / ".koloni/tmp/browser/profile-a/Default").mkdir(parents=True)
     (tmp_path / ".koloni/tmp/browser/profile-a/Default/Cookies").write_text("x")

@@ -2,7 +2,8 @@
 test, then Fix it. A failing test on record opens Fix it; a Debugger that fixed the bug too in its
 step (red, then green) goes on to Fix it, which checks that fix; one that showed no failing test
 asks the user - Go on to Fix it, Ask for changes, Stop - before the work is ever called ready. No
-row says "ready" with a step still to come."""
+row says "ready" with a step still to come. The team's lead runs the row (T1, `k-tarif-lider`): the
+steps are opened under it."""
 
 import json
 import sys
@@ -20,12 +21,14 @@ from app.main import create_app
 from app.teams import recipe_run
 from app.teams.recipe_run import BY_YOU
 from app.teams.roles import Door, closed
+from tests.conftest import over
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_claim_scenarios import write
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_recipe_cost_scenarios import THIN, fixed
 from tests.test_recipe_proof_scenarios import (
@@ -39,19 +42,26 @@ from tests.test_recipe_proof_scenarios import (
     ran_tests,
     scripts,
 )
-from tests.test_recipe_run_scenarios import READY, answer, asked, by_call, row, strip
-from tests.test_spawn import call, role_id, step
+from tests.test_recipe_run_scenarios import answer, asked, by_call, row, strip
+from tests.test_spawn import call, opens, role_id, step, under
+from tests.test_take_in_scenarios import needs_git
 
 GREEN = Script(["1 passed\n"], exit_code=0)
 TEST = "tests/test_repro.py"
 RUN = f"{PYTEST} {TEST}"
 NOT_SHOWN = f"Not checked: {NOT_REPRODUCED['what']}"
 ALL_DONE = [("reproduce", "done", 0), ("fix", "done", 0), ("end", "done", 0)]
+LEAD = "Backend / API lead"
 
 
 def bugfix(make_client, project_dir, debugger, runs, mode="full_auto", lead=None):
     client, _model = make_client(
-        {"Lead": lead or [*THIN, text("done again")], "Debugger": debugger, "Coder": fixed()},
+        {
+            "Lead": opens(LEAD),
+            LEAD: lead or [*THIN, text("done again")],
+            "Debugger": debugger,
+            "Coder": fixed(),
+        },
         executor=ScriptedExecutor(runs),
     )
     cid, run_id = bugfix_run(client, project_dir, mode=mode, ready=True)
@@ -86,12 +96,23 @@ def card_at_reproduce(client, cid):
 
 
 def test_a_failing_test_on_record_opens_fix_it(make_client, wait_run, project_dir):
-    # (a) - so it was before: the Debugger's own test fails, Fix it's Coder makes it pass.
+    # (a) - so it was before: the Debugger's own test fails, Fix it's Coder makes it pass - under
+    # the team's lead, which opens both steps.
     debugger = [step(write(TEST, "def test_calc(): 1 / 0\n", "wr")), cmd(RUN, "kr"), text("ok")]
-    client, cid, run_id = bugfix(make_client, project_dir, debugger, [REPRO])
+    client, _model = make_client(
+        {
+            "Lead": opens(LEAD),
+            LEAD: THIN,
+            "Debugger": debugger,
+            "Coder": fixed(),
+        },
+        executor=ScriptedExecutor([REPRO]),
+    )
+    cid, run_id = bugfix_run(client, project_dir, ready=True)
     snap = wait_run(client, cid, run_id)
-    assert opened(snap) == ["Debugger", "Coder"], by_call(snap)
-    assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
+    assert opened(snap, 1) == [LEAD], by_call(snap)
+    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
+    assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
 
 
 def test_a_debugger_that_fixed_it_too_goes_on_to_fix_it_which_checks_it(
@@ -108,19 +129,18 @@ def test_a_debugger_that_fixed_it_too_goes_on_to_fix_it_which_checks_it(
     ]
     client, cid, run_id = bugfix(make_client, project_dir, debugger, [REPRO, GREEN])
     snap = wait_run(client, cid, run_id)
-    assert opened(snap) == ["Debugger", "Coder"], by_call(snap)
+    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
     assert not [f for f in agent(snap, "Debugger")["findings"] or [] if f["blocking"]], snap[
         "agents"
     ]
     # Fix it is told the fix may be in: it checks it, as its own.
     assert FIX_IN.format(files="calc.py") in agent(snap, "Coder")["task"]
     assert FIX_IN.split("{")[0] not in agent(snap, "Debugger")["task"]
-    assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
+    assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
 
 
 def test_no_failing_test_asks_before_fix_it_and_go_on_opens_it(make_client, wait_run, project_dir):
-    # (c) Its test passed: no bug shown - the user is asked with Fix it still to come, not
-    # "Ready for you" with Take in.
+    # (c) Its test passed: no bug shown - the user is asked with Fix it still to come.
     client, cid, run_id = bugfix(make_client, project_dir, passing(), [GREEN], mode="auto_edit")
     snap = card_at_reproduce(client, cid)
     card = asked(snap)
@@ -136,14 +156,11 @@ def test_no_failing_test_asks_before_fix_it_and_go_on_opens_it(make_client, wait
         ("end", "next", 0),
     ], state
     answer(client, card, "Go on")
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    assert opened(snap) == ["Debugger", "Coder"], by_call(snap)
-    # (At its end the user still hears no bug was shown.)
-    assert (row(snap)["status"], row(snap)["why"]) == ("ready", NOT_SHOWN), row(snap)
-    assert "Take in" in asked(snap)["options"], asked(snap)
-    answer(client, asked(snap), "Take in")
     snap = wait_run(client, cid, run_id)
-    assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
+    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
+    # (At its end the user still hears no bug was shown - the row's why; T2: no Take in card.)
+    assert (row(snap)["status"], row(snap)["why"]) == ("done", NOT_SHOWN), row(snap)
+    assert strip(row(snap)) == ALL_DONE, row(snap)
 
 
 def test_no_failing_test_and_stop_ends_the_run_there(make_client, wait_run, project_dir):
@@ -151,20 +168,8 @@ def test_no_failing_test_and_stop_ends_the_run_there(make_client, wait_run, proj
     snap = card_at_reproduce(client, cid)
     answer(client, asked(snap), "Stop")
     snap = wait_run(client, cid, run_id)
-    assert opened(snap) == ["Debugger"], by_call(snap)
+    assert opened(snap, 2) == ["Debugger"], by_call(snap)
     assert (row(snap)["status"], row(snap)["why"]) == ("stopped", BY_YOU), row(snap)
-
-
-def test_at_full_auto_the_orchestrator_may_go_on_but_the_work_is_not_taken_in_unasked(
-    make_client, wait_run, project_dir
-):
-    # (By the user's Full auto the Orchestrator answers the card - its word on record; with no bug
-    # shown, Ready for you still asks the user.)
-    lead = [THIN[0], text('{"answer": "Go on", "why": "the fix is asked for"}'), *THIN[1:]]
-    client, cid, _run_id = bugfix(make_client, project_dir, passing(), [GREEN], lead=lead)
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    assert opened(snap) == ["Debugger", "Coder"], by_call(snap)
-    assert (row(snap)["status"], row(snap)["why"]) == ("ready", NOT_SHOWN), row(snap)
 
 
 def test_a_row_with_no_step_open_tells_no_role_to_open():
@@ -305,16 +310,15 @@ def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
     snap = approving(
         client,
         cid,
-        lambda s: asked(s) and ("Go on" in asked(s)["options"] or READY in asked(s)["question"]),
+        lambda s: (asked(s) and "Go on" in asked(s)["options"]) or over(s),
     )
     if want != "in":
         said = TESTS_CHANGED.split("(")[0] if want == "held" else NOT_REPRODUCED["what"]
         assert said in asked(snap)["question"], asked(snap)
-        assert opened(snap) == ["Debugger"], by_call(snap)
+        assert opened(snap, 2) == ["Debugger"], by_call(snap)
         answer(client, asked(snap), "Stop")
     else:
-        assert opened(snap) == ["Debugger", "Coder"], (by_call(snap), asked(snap))
-        answer(client, asked(snap), "Take in")
+        assert opened(snap, 2) == ["Debugger", "Coder"], (by_call(snap), asked(snap))
     wait_run(client, cid, run_id)
 
 
@@ -322,64 +326,20 @@ def test_fix_it_hears_the_fix_may_be_in_not_on_a_loops_round(make_client, wait_r
     # (Bugfix as 0161 / 0170 drew it: Test it loops back to Fix it - `rounds` is keyed by Test it.)
     shown = scripts(ran_tests(), ran_tests(id="k2"))
     shown["Debugger"] = [RED_W, RED_RUN, CALC, GREEN_RUN, text("Reproduced and fixed.")]
-    client, _model = make_client(shown, executor=ScriptedExecutor([REPRO, GREEN, FAILED, PASSED]))
+    client, _model = make_client(
+        under(LEAD, shown), executor=ScriptedExecutor([REPRO, GREEN, FAILED, PASSED])
+    )
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)
-    assert opened(snap)[:4] == ["Debugger", "Coder", "Tester", "Coder"], by_call(snap)
+    assert opened(snap, 2)[:4] == ["Debugger", "Coder", "Tester", "Coder"], by_call(snap)
     assert FIX_IN.format(files="calc.py") in agent(snap, "Coder")["task"]
     assert FIX_IN.split("{")[0] not in agent(snap, "Coder 2")["task"], agent(snap, "Coder 2")
-
-
-def test_ask_for_changes_after_go_on_keeps_why_no_bug_was_shown(make_client, wait_run, project_dir):
-    lead = [*THIN[:2], THIN[1], text("done")]
-    client, _model = make_client(
-        {"Lead": lead, "Debugger": passing(), "Coder": fixed(), "Coder 2": fixed()},
-        executor=ScriptedExecutor([GREEN]),
-    )
-    cid, run_id = bugfix_run(client, project_dir, mode="auto_edit", ready=True)
-    snap = card_at_reproduce(client, cid)
-    answer(client, asked(snap), "Go on")
-    snap = approving(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Ask for changes: zero too")
-    snap = approving(
-        client,
-        cid,
-        lambda s: asked(s) and READY in asked(s)["question"] and len(opened(s)) >= 3,
-    )
-    assert (row(snap)["status"], row(snap)["why"]) == ("ready", NOT_SHOWN), row(snap)
-    assert NOT_SHOWN in asked(snap)["question"], asked(snap)
-    answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id)
-
-
-def test_fix_it_hears_the_fix_may_be_in_only_at_its_first_round(make_client, wait_run, project_dir):
-    debugger = [
-        step(write(TEST, "def test_calc(): 1 / 0\n", "wr")),
-        cmd(RUN, "kr"),
-        step(write("calc.py", "def calc(x):\n    return 0\n", "wf")),
-        cmd(RUN, "kr2"),
-        text("Reproduced and fixed."),
-    ]
-    lead = [*THIN[:2], THIN[1], text("done")]  # (Fix it again, after Ask for changes)
-    client, _model = make_client(
-        {"Lead": lead, "Debugger": debugger, "Coder": fixed(), "Coder 2": fixed()},
-        executor=ScriptedExecutor([REPRO, GREEN]),
-    )
-    cid, run_id = bugfix_run(client, project_dir, mode="auto_edit", ready=True)
-    snap = approving(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    answer(client, asked(snap), "Ask for changes: zero too")
-    snap = approving(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
-    assert opened(snap) == ["Debugger", "Coder", "Coder"], by_call(snap)
-    assert FIX_IN.format(files="calc.py") in agent(snap, "Coder")["task"]
-    assert FIX_IN.split("{")[0] not in agent(snap, "Coder 2")["task"], agent(snap, "Coder 2")
-    answer(client, asked(snap), "Take in")
-    wait_run(client, cid, run_id)
 
 
 def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
     # (Two agents at the step, the one that showed no bug back first: the card still asks.)
-    from tests.test_recipe_checks_scenarios import run_of
     from tests.test_recipe_conditions import done
+    from tests.test_recipe_run_scenarios import run_of
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
 
@@ -402,7 +362,7 @@ def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
     done(state, "Reviewer", found=True)
     recipe_run.advance(state)
     assert (state["status"], state["why"]) == (
-        "ready",
+        "done",
         f"{NOT_SHOWN}; findings are left after Code review",
     ), state
 
@@ -411,7 +371,56 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
     make_client, wait_run, project_dir, monkeypatch
 ):
     # (Review of 45938d42: the scan held the whole app still - `Copy.changes` reads every file.
-    # A write as the very next call of the same answer lands after the set is taken.)
+    # A write as the very next call of the same answer lands after the set is taken. Since 0.2.0
+    # the Debugger here works in the project itself - no git branch in this folder - whose test
+    # files `tests_of` reads with `copies._scan`, as walked here.)
+    import asyncio
+    import sys
+
+    from app.workspace import copies
+
+    on_loop, scan = [], copies._scan
+
+    def walked(*args, **kwargs):
+        if sys._getframe(1).f_code.co_name == "tests_of":  # (ours; others are no business here)
+            try:
+                asyncio.get_running_loop()
+                on_loop.append(True)
+            except RuntimeError:
+                on_loop.append(False)
+        return scan(*args, **kwargs)
+
+    monkeypatch.setattr(copies, "_scan", walked)
+    red_then_gut = step(
+        call("run_command", {"command": RUN}, "kr"),
+        call("write_file", {"path": TEST, "content": "def test_calc(): pass\n"}, "wg"),
+    )
+    client, cid, run_id = bugfix(
+        make_client, project_dir, [RED_W, red_then_gut, text("done")], [REPRO], "auto_edit"
+    )
+    snap = approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
+    assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in asked(snap)["question"], asked(snap)
+    from app.db.models import ConversationTeam
+
+    with client.app.state.session_factory() as session:
+        (state,) = [one.state for one in session.query(ConversationTeam).all() if one.state]
+    (kept,) = state["reds"].values()
+    assert set(kept) == {TEST}, kept  # (the red's own: the test as it failed, not the gutted one)
+    assert on_loop and not any(on_loop), on_loop
+    # (where it worked: in the project itself, no copy of its own - its gutted test is there)
+    debugger = next(one for one in snap["agents"] if one["role_name"] == "Debugger")
+    assert debugger["copy"] is None, debugger["copy"]
+    assert (project_dir / TEST).read_text(encoding="utf-8") == "def test_calc(): pass\n"
+    answer(client, asked(snap), "Stop")
+    wait_run(client, cid, run_id)
+
+
+@needs_git
+def test_on_a_git_project_the_red_is_kept_and_scanned_off_the_event_loop(
+    make_client, wait_run, repo, monkeypatch
+):
+    # (The same on a git project, as production meets it: the Debugger works in its lead's
+    # branch's worktree, a copy whose `Copy.changes` `tests_of` reads - off the event loop.)
     import asyncio
     import sys
 
@@ -434,17 +443,17 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
         call("write_file", {"path": TEST, "content": "def test_calc(): pass\n"}, "wg"),
     )
     client, cid, run_id = bugfix(
-        make_client, project_dir, [RED_W, red_then_gut, text("done")], [REPRO], "auto_edit"
+        make_client, repo, [RED_W, red_then_gut, text("done")], [REPRO], "auto_edit"
     )
     snap = approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
     assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in asked(snap)["question"], asked(snap)
-    from app.db.models import ConversationTeam
-
-    with client.app.state.session_factory() as session:
-        (state,) = [one.state for one in session.query(ConversationTeam).all() if one.state]
-    (kept,) = state["reds"].values()
-    assert set(kept) == {TEST}, kept  # (the red's own: the test as it failed, not the gutted one)
     assert on_loop and not any(on_loop), on_loop
+    # (where it worked: its lead's branch's worktree - its gutted test is not in the project)
+    states = {one["name"]: (one["copy"] or {}).get("state") for one in snap["agents"]}
+    assert states[LEAD] == "own", states
+    assert not (repo / TEST).exists() or (repo / TEST).read_text(encoding="utf-8") != (
+        "def test_calc(): pass\n"
+    )
     answer(client, asked(snap), "Stop")
     wait_run(client, cid, run_id)
 
@@ -478,8 +487,12 @@ def cli_debugger(settings_env):
     the other agents are scripted, and its commands play `runs`."""
     opened = []
 
-    def make(cli, runs, kind="codex_cli", mode="session", lead=None):
-        scripted = ScriptedModel({"Lead": lead or [*THIN, text("done again")], "Coder": fixed()})
+    def make(cli, runs, kind="codex_cli", mode="session", said=()):
+        # (`said`: the Orchestrator's answers to KOLONİ's cards, at Full auto, before its own)
+        orchestrator = [*opens(LEAD)[:1], *said, *opens(LEAD)[1:]]
+        scripted = ScriptedModel(
+            {"Lead": orchestrator, LEAD: [*THIN, text("done again")], "Coder": fixed()}
+        )
         app = create_app(
             load_settings(settings_env),
             model=scripted,
@@ -569,24 +582,23 @@ def test_a_cli_sessions_red_through_koloni_s_tool_is_kept_as_it_ended(
     snap = approving(
         client,
         cid,
-        lambda s: asked(s) and ("Go on" in asked(s)["options"] or READY in asked(s)["question"]),
+        lambda s: (asked(s) and "Go on" in asked(s)["options"]) or over(s),
     )
-    question = asked(snap)["question"]
+    question = (asked(snap) or {}).get("question")
     if want == "in":
-        assert opened(snap) == ["Debugger", "Coder"], (by_call(snap), question)
+        assert opened(snap, 2) == ["Debugger", "Coder"], (by_call(snap), question)
         (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]
         assert list(kept_reds(client)) == [red] and set(kept_reds(client)[red]) == {TEST}
-        answer(client, asked(snap), "Take in")
     else:
         said = TESTS_CHANGED.format(files=TEST) if want == "held" else NOT_REPRODUCED["what"]
         assert said in question, question
-        assert opened(snap) == ["Debugger"], by_call(snap)
+        assert opened(snap, 2) == ["Debugger"], by_call(snap)
         answer(client, asked(snap), "Stop")
     wait_run(client, cid, run_id)
 
 
 NATIVE = [sys.executable, str(Path(__file__).with_name("fake_claude_native_cli.py"))]
-GO_ON = [THIN[0], text('{"answer": "Go on", "why": "the fix is asked for"}'), *THIN[1:]]
+GO_ON = text('{"answer": "Go on", "why": "the fix is asked for"}')
 
 
 def bash(command, **did):
@@ -608,17 +620,26 @@ def test_a_native_clis_red_by_its_own_shell_holds_to_its_own_shell_too(
     plan = tmp_path / "plan.json"
     plan.write_text(json.dumps({"record": str(tmp_path / "record.json"), "script": script}))
     cli = ClaudeNativeClient(launcher=NATIVE, timeout=30, env={"FAKE_CLI_PLAN": str(plan)})
-    client = cli_debugger(cli, [], kind="claude_cli", mode="native", lead=GO_ON if gut else None)
+    client = cli_debugger(cli, [], kind="claude_cli", mode="native", said=[GO_ON] if gut else [])
     cid, run_id = bugfix_run(client, project_dir, ready=True)
     if gut:
-        snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"])
+        snap = until(client, cid, over)
         assert row(snap)["why"] == f"Not checked: {TESTS_CHANGED.format(files=TEST)}", row(snap)
     else:  # (at Full auto, shown: taken in unasked)
         snap = wait_run(client, cid, run_id)
-        assert (row(snap)["status"], strip(row(snap))) == ("in", ALL_DONE), row(snap)
-    assert opened(snap) == ["Debugger", "Coder"], by_call(snap)
+        assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
+    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
     (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]
     assert list(kept_reds(client)) == [red], kept_reds(client)
     if gut:
-        answer(client, asked(snap), "Take in")
         wait_run(client, cid, run_id)
+
+
+def test_the_step_is_told_to_run_its_test_plain_and_its_card_says_why_a_red_may_not_show():
+    # (seen live twice: `python -m unittest; echo EXIT=$LASTEXITCODE` - exit 0 on record, red test)
+    from app.agent.words import REPRODUCE_FIRST
+
+    assert "no pipe, no `; echo`, nothing after it: KOLONİ reads its exit code" in REPRODUCE_FIRST
+    assert NOT_REPRODUCED["what"].endswith(
+        "- a pipe or a second command after the test line hides its exit code"
+    )

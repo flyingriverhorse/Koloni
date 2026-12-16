@@ -14,7 +14,6 @@ from app.api.usage import over_limit
 from app.db.models import Conversation, Provider, Role, UserPreferences
 from app.llm import catalog, own_models
 from app.llm.limits import plan_used
-from app.llm.model_native import CopilotNativeClient
 from app.llm.providers import (
     CLI_NAMES,
     HTTP_KINDS,
@@ -50,12 +49,13 @@ RUNS = {
 }
 RUNS_OWN_ASKS = "with its own tools, asks first"
 RUNS_OWN = "with its own tools, needs Full auto"
-# The CLIs that ask KOLONİ for leave before a tool of their own acts (Codex over its
-# app-server; agy through its hook). Not Copilot: its sandboxed commands were
-# seen to run unasked. Codex looks at files only by running commands: a role short of
+# The CLIs that ask KOLONİ for leave before a tool of their own acts (Claude Code and agy
+# through their hook, Codex over its app-server, Copilot through its hook - protocol 4; one on
+# protocol 3, which runs some tools unasked, runs as its talker where it must ask first:
+# `cli_surface.checked`). Codex looks at files only by running commands: a role short of
 # the write and command tools would be refused it, so it is started read-only for such
 # a role, with KOLONİ's read tools over the bridge (`reads_only`).
-ASKS_FIRST = ("claude_cli", "codex_cli", "agy_cli")
+ASKS_FIRST = ("claude_cli", "codex_cli", "agy_cli", "copilot_cli")
 # What a CLI that works with its own tools, and does not ask first, does whatever it is
 # offered: only a role allowed all of these may work that way.
 NATIVE_NEEDS_TOOLS = ("write_file", "edit_file", "run_command")
@@ -232,11 +232,6 @@ def guide(providers: Iterable[Provider], copy: dict | None = None) -> list[Entry
             )
         )
     return entries
-
-
-# How hard a message is said to be, in the order of `TIERS`: for a lead whose model follows
-# the message, the tier it runs at.
-DIFFICULTY = ("easy", "normal", "hard")
 
 
 def tier_of(provider: Provider, model: str | None) -> str | None:
@@ -506,10 +501,10 @@ def reads_only(model: object, tools: Iterable[str]) -> bool:
 def only_in_project(model: object, tools: Iterable[str] | None = None) -> bool:
     """Whether an agent on this model works in the project whatever it is opened as.
     That is a CLI with tools of its own (KOLONİ does not make its changes) that is not one of
-    those started in a working copy (`own_copy`: Claude Code, Codex and native agy). Such an agent
-    is no recipe's step (`ONLY_IN_THE_PROJECT`). With the agent's `tools`: not one that works
-    read-only (`reads_only`) - it changes nothing itself, and is started in its line's copy, where
-    KOLONİ's write tools write for it."""
+    those started in a working copy (`own_copy`: Claude Code, Codex, Copilot and native agy) -
+    so today agy reading only. Such an agent is no recipe's step (`ONLY_IN_THE_PROJECT`). With the
+    agent's `tools`: not one that works read-only (`reads_only`) - it changes nothing itself, and
+    is started in its line's copy, where KOLONİ's write tools write for it."""
     return (
         bool(getattr(model, "native", False))
         and not getattr(model, "own_copy", False)
@@ -540,14 +535,9 @@ def _in_the_way(
     # role short of NATIVE_NEEDS_TOOLS.)
     # shortcut: judged by the kind's table, not the client (`AgentRunner._needs_its_tools`);
     # `spawn_agent` judges the client again. Judge it here too if the two are seen to part.
-    # But Copilot, the one kind that works so, is started with its view tool only for
-    # a role short of the write and command tools (`reads_only`): no tools of its own
-    # act unasked then. Its tier passed it over for such a role, onto the conversation's model.
-    unasked = _runs(one) == RUNS_OWN and not reads_only(
-        CopilotNativeClient if one.kind == "copilot_cli" else None, has
-    )
+    # (Every native kind asks first today: none is passed over below Full auto.)
     return _in_step(role, step, has, one) or cannot_pick(
-        unasked, shown_name(one.name), mode, has, role.name
+        _runs(one) == RUNS_OWN, shown_name(one.name), mode, has, role.name
     )
 
 
@@ -601,9 +591,9 @@ def would_run(
     whole = entries = guide(providers)
     if role is not None and role.pick_from is not None:
         entries = [entry for entry in entries if entry.provider_id in role.pick_from]
-    # By how the provider is set up (a new conversation starts at Ask); `spawn_agent`
+    # By how the provider is set up (with no chat, as at the lowest level); `spawn_agent`
     # asks the client itself, which is built from the same settings.
-    mode = conversation.permission_mode if conversation else "ask"
+    mode = conversation.permission_mode if conversation else "auto_edit"
 
     has = (role.tools if tools is None else list(tools)) if role else []
     by_id = {one.id: one for one in providers}
@@ -748,11 +738,11 @@ def closed_to_agents(provider: Provider, model: str | None) -> bool:
 def asked_how_hard(
     session: Session, would: Would, clients: Providers, tier: str = TIERS[0]
 ) -> tuple[Entry, str] | None:
-    """Whom a lead whose model follows the message asks how hard it is: the first fast
-    model that may be picked for the Lead (`would`) now and that can answer with every
-    tool off (`askable`). None: nobody is asked. What `AgentRunner._by_how_hard` acts on, and
-    what the table of who uses what says. `tier`: another tier's first, for another request
-    of KOLONİ's own (a recipe drawn: balanced)."""
+    """Whom KOLONİ asks a small request of its own for the Lead (`would`): the first fast
+    model that may be picked for it now and that can answer with every tool off (`askable`).
+    None: nobody is asked. (Named after the "how hard" question it was made for, gone since
+    0.2.0.) `tier`: another tier's first, for another request of KOLONİ's own (a recipe
+    drawn: balanced)."""
     return next(askable(session, would, clients, tier), None)
 
 
@@ -780,7 +770,7 @@ def askable(
 def judge_choices(
     session: Session, would: Would, clients: Providers
 ) -> list[tuple[Entry, str, str]]:
-    """The models KOLONİ's judges - Full auto's, and the check of the user's words - may be asked
+    """The models KOLONİ's judges - Full auto's, and the day's push question - may be asked
     on: of every tier, in the tiers' order and each tier's, those `askable` now (may be picked for
     the Lead, not down, answer with every tool off): (entry, model, tier). Whatever the level
     `would` was read at (`_judges`): Settings' and a Full auto turn's are one."""
@@ -816,8 +806,8 @@ def _judges(would: Would) -> Would:
     """`would` as a judge is asked on it.
     What holds a provider back from an agent's pick (`cannot_pick`: a CLI whose tools of its own
     act unasked short of Full auto) is no matter for an answer with every tool off (`askable`
-    passes over one that keeps them). So Settings, which reads `would` at Ask, does not hide the
-    Native Copilot that a Full auto turn's judge asks."""
+    passes over one that keeps them). So Settings, which reads `would` at Auto-edit, does not hide
+    the Native Copilot that a Full auto turn's judge asks."""
     return replace(would, cannot_pick={})
 
 

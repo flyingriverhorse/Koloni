@@ -5,10 +5,7 @@ the Orchestrator. However its last step goes, it ends as the stop says: failed, 
 
 import asyncio
 import json
-from dataclasses import replace
 from types import SimpleNamespace
-
-import pytest
 
 from app.agent import limits_mixin
 from app.agent.limits_mixin import LAST_STEP, ROLE_TOKENS, TRY_ANOTHER_WAY
@@ -281,28 +278,26 @@ def test_a_session_that_says_nothing_more_ends_at_its_seconds(
 # --- review of 1 Dec: its last word is no step, no limit's stop, no card ------------------------
 
 
-@pytest.mark.parametrize("limit", ["the app's steps", "its role's tokens"])
-def test_a_session_stopped_at_its_last_step_ends_as_the_guard_said(
-    settings_env, project_dir, limit
-):
-    # (the guard stops it at its 10th call, its 10th step: its last word would be an 11th)
+def test_a_session_stopped_at_its_last_step_ends_as_the_guard_said(settings_env, project_dir):
+    # (the guard stops it at its 10th call, its 10th step: its last word would be an 11th. Its
+    # role's tokens are spent by then - the app's step limit was this test's other case until
+    # 0.2.0 - held as `_hold_to_role` holds a step: once before it starts, then at each message)
     cli = Circling("ends")
     with TestClient(
         create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"
     ) as client:
         client.headers["Origin"] = OWN["Origin"]
         runner = client.app.state.runner
-        if limit == "the app's steps":
-            runner.settings = replace(runner.settings, max_steps=2 * signs.STOP_AT)
-        else:  # (its role's tokens spent by then: held as `_hold_to_role` holds a step)
-            held = runner._hold_to_role
+        held, counted = runner._hold_to_role, {}
 
-            def spent(ctx, taken):
-                if ctx.depth and taken is not None and taken >= 2 * signs.STOP_AT:
+        def spent(ctx):
+            if ctx.depth:
+                counted[ctx.agent_id] = counted.get(ctx.agent_id, 0) + 1
+                if counted[ctx.agent_id] > 2 * signs.STOP_AT + 1:  # (the start, then 10 messages)
                     raise OwnStop(ROLE_TOKENS.format(limit=1000, used=1000))
-                held(ctx, taken)
+            held(ctx)
 
-            runner._hold_to_role = spent
+        runner._hold_to_role = spent
         cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
 
         def settled(snap):
@@ -326,7 +321,7 @@ def test_a_session_stopped_at_its_last_step_ends_as_the_guard_said(
 def test_a_sessions_last_word_is_held_to_the_turns_own_limit(settings_env, project_dir):
     # (the turn's token limit - and through it a night's time and money - holds it as any step;
     # met there, the turn ends as that limit ends any turn)
-    over = "this turn used 101 tokens, over the limit of 100"
+    over = "the work on this message used 101 tokens, over the limit of 100"
     cli = Circling("ends")
     with TestClient(
         create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"

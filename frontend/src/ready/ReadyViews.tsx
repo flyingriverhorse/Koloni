@@ -3,7 +3,6 @@ import { type KeyboardEvent as KeyEvent, type ReactNode, useEffect, useId, useRe
 import { titleOf } from '../agents/agentStatus'
 import { errorText } from '../api/client'
 import type { Team } from '../api/types'
-import { NightRow } from './NightRow'
 import { WaitRow } from '../backlog/BacklogPage'
 import { count, since } from '../board/columns'
 import { type RequestHandlers, WaitingCard, WaitingList } from '../chat/MessageList'
@@ -17,10 +16,17 @@ import { Decisions } from './Decisions'
 import { readySentence } from './decisionLog'
 import { Cell } from '../shell/Cell'
 import { CELL } from './cells'
-import { greeting } from './nightText'
-import { Report } from './Report'
-import { ParkedRow } from './ParkedRow'
-import { READY_PANEL, type ReadyItem, type ReadySource, SOURCES, type TaskWait, chatOf, ofChat, readyId } from './ready'
+import {
+  READY_PANEL,
+  type ReadyItem,
+  type ReadySource,
+  SOURCES,
+  type TaskWait,
+  chatOf,
+  greeting,
+  ofChat,
+  readyId,
+} from './ready'
 
 /** Open a chat; `key`: at that card of it (the panel's This chat). Resolves once it is open. */
 type OpenChat = (conversationId: string, key?: string) => Promise<void>
@@ -29,7 +35,6 @@ const WORD: Record<ReadySource, string> = {
   chat: 'chat',
   todo: 'to-do',
   memory: 'memory',
-  night: 'while away',
   other: 'other folder',
 }
 
@@ -58,7 +63,6 @@ function handlersOf(
     onDecideSpawn: then(s.decideSpawn),
     onDecideRole: then(s.decideRole),
     onDecideMerge: then(s.decideMerge),
-    onCommitMerge: then(s.commitMerge),
     onAnswer: then(s.answerQuestion),
     onDecidePlan: then(s.decidePlan),
   }
@@ -71,8 +75,6 @@ function handlersOf(
 function fromOf(item: ReadyItem, folder: (projectId: string | null) => string | undefined, teams: Team[]): string {
   if (item.what === 'task') return 'To-do'
   if (item.what === 'memory') return item.suggestion ? 'Memory · for your preferences' : 'Memory'
-  if (item.what === 'night') return "While you're away"
-  if (item.what === 'parked') return item.row.task
   const agent = item.state.agents.find(a => a.id === item.row.agentId)
   const name = agent && titleOf(agent.name || agent.role_name, teams)
   const where = item.source === 'other' ? folder(item.state.conversation.project_id) : undefined
@@ -93,19 +95,14 @@ const CARD_WORD: Record<WaitingRow['what'], string> = {
   outside: 'Outside the folder',
   plan: 'Plan',
   merge: 'Take in',
-  night: 'Night job',
-  notes: 'Project notes',
 }
 const TASK_WORD: Record<TaskWait, string> = { 'new task': 'Proposed task', 'done?': 'Done?', change: 'Proposed change' }
-const PARKED_WORD: Record<string, string> = { push: 'Push', command: 'Parked command', question: 'Question' }
 
 /** What a row is, first on it: a push, a parked command, a question, a proposed task, a card's kind. */
 export function kindWord(item: ReadyItem): string {
   if (item.what === 'card') return item.row.kind === 'ready' ? 'Ready to take in' : CARD_WORD[item.row.what]
   if (item.what === 'task') return TASK_WORD[item.kind]
-  if (item.what === 'parked') return PARKED_WORD[item.row.kind] ?? item.row.kind
-  if (item.what === 'memory') return item.suggestion ? 'Suggestion' : 'Memory proposal'
-  return 'Night job'
+  return item.suggestion ? 'Suggestion' : 'Memory proposal'
 }
 
 /** A proposal - a new task, a memory record - is a thin cell; the rest wait for your word. */
@@ -136,8 +133,7 @@ function MemoryRow({ item }: { item: Extract<ReadyItem, { what: 'memory' }> }) {
   )
 }
 
-/** A row's own card, its decision on it. A night's job, whether from the night or from its chat's card: what it asks,
- *  and the way to its chat - nothing more. */
+/** A row's own card, its decision on it. */
 function RowBody({
   item,
   openChat,
@@ -150,11 +146,7 @@ function RowBody({
   off?: boolean
 }) {
   const s = useApp.getState()
-  const night =
-    item.what === 'night' ? item.job : item.what === 'card' && item.row.what === 'night' ? item.row.item.job : null
-  if (night) return <NightRow job={night} onOpen={id => void openChat(id)} />
   if (item.what === 'card') return <ChatCard state={item.state} row={item.row} openChat={openChat} />
-  if (item.what === 'parked') return <ParkedRow row={item.row} awayId={item.away.id} />
   if (item.what === 'memory') return <MemoryRow item={item} />
   if (item.what !== 'task') return null
   return (
@@ -325,10 +317,10 @@ export function ReadyPanel({ items, openChat, onPage, onClose }: PanelProps) {
 }
 
 /** The project's decision log beside the list: what `Decisions` reads and is asked. */
-type DecisionsProps = Omit<Parameters<typeof Decisions>[0], 'onLeft'>
+type DecisionsProps = Parameters<typeof Decisions>[0]
 
 /**
- * Waiting for your word (0.1.10): one list in one frame, oldest first - what the night parked, a chat's cards, To-do's
+ * Waiting for your word (0.1.10): one list in one frame, oldest first - a chat's cards, To-do's
  * proposals and "done?", Memory's proposals -, each row saying what it is and whose; filtered by where it is from; the
  * To-do list's new tasks approved together - one after another, each as its own Approve does it, one that fails left on
  * its row with why.
@@ -448,29 +440,24 @@ function WorkTabs({ tab, waiting, open }: { tab: WorkTab; waiting: number; open:
 }
 
 /**
- * The Work page (tek-ev §1; 0.1.10 Ready and To-do one page, as two tabs): Ready for you - what was done, the project's
- * last night and its report, then what waits for your word and what was decided for you (karar defteri) - and To-do,
- * `todo`, with `todoOpen` its open tasks. The tab shown is the store's; both stay drawn, so what is typed or open in one
- * stays as the other is shown. `onReport` opens the night's whole report.
+ * The Work page (tek-ev §1; 0.1.10 Ready and To-do one page, as two tabs): Ready for you - what waits for your word and
+ * what was decided for you (karar defteri) - and To-do, `todo`, with `todoOpen` its open tasks. The tab shown is the
+ * store's; both stay drawn, so what is typed or open in one stays as the other is shown.
  */
 export function ReadyPage({
   items,
   openChat,
   decisions,
-  onReport,
   todo,
   todoOpen = null,
 }: {
   items: ReadyItem[]
   openChat: OpenChat
   decisions?: DecisionsProps
-  onReport?: () => void
   todo?: ReactNode
   todoOpen?: number | null
 }) {
-  const away = useApp(s => s.away)
   const tab = useApp(s => s.readyTab)
-  const [left, setLeft] = useState<number | null>(null)
   const panelOf = (of: WorkTab) => ({
     id: `work-panel-${of}`,
     role: 'tabpanel',
@@ -488,16 +475,9 @@ export function ReadyPage({
         <h2 className="ready-greet">
           <span className="ready-eyebrow">Ready for you</span> {greeting()}
         </h2>
-        <p className="ready-said">{readySentence(items.length, decisions?.leftAt ? left : null)}</p>
-        <Report
-          away={away}
-          parked={items.flatMap(item => (item.what === 'parked' ? [item.row] : []))}
-          onReport={onReport}
-          onOpen={id => void openChat(id)}
-          hidden={tab !== 'ready'}
-        />
+        <p className="ready-said">{readySentence(items.length)}</p>
         <WaitingPart items={items} openChat={openChat} />
-        {decisions && <Decisions {...decisions} onLeft={setLeft} />}
+        {decisions && <Decisions {...decisions} />}
       </div>
       <div {...panelOf('todo')} className="ready-right">
         {todo}

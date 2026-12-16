@@ -1,5 +1,5 @@
 """A branch's worktree for an agent, and what git ignores or lists for a copy.
-The worktree is on a branch of KOLONİ's naming (`koloni/<name>`, `branch_name`, `task_branch`),
+The worktree is on a branch of KOLONİ's naming (`koloni/<name>`, `branch_name`),
 made from a snapshot of the user's folder as it is, opened again where an agent goes on, and
 forgotten by git once its folder is gone; KOLONİ's own commit of the agents' work in it. Part of
 `app.git`.
@@ -111,6 +111,10 @@ KOLONI_ID = {
 # `remove` or `move` of the user's (or another agent's) leaves them alone - `git worktree list
 # -v` says why. KOLONİ unlocks one before it removes it (`_unlocked`).
 LOCK_REASON = "KOLONİ: an agent works here; KOLONİ removes it"
+# Where `git worktree add` fails for the length of its path (git for Windows: "'$GIT_DIR' too big",
+# "Filename too long"; measured at a ~160-character project path, 13 Dec 2026).
+LONG_PATH = re.compile(r"too big|too long", re.IGNORECASE)
+PATH_TOO_LONG = "the path is too long for a git worktree"
 
 
 def _slugged(said: str) -> str:
@@ -125,25 +129,6 @@ def branch_name(said: str) -> str:
     if not name:
         raise ValueError("on_branch: give a short name of letters and digits, as login-form")
     return name
-
-
-def task_branch(title: str, task_id: str) -> str:
-    """A task's branch name: its title's, as `branch_name` leaves it, and 4 characters of its id's.
-    The title's part is "task" where the title has no letter or digit, or holds a secret KOLONİ
-    checks (any case, or spelt as a name) or one's shape: a name is pushed.
-    shortcut: a secret's head alone is not seen; look if titles hold it."""
-    from app.shell import secret_set  # (here: it reads app.shell.commands, which reads this module)
-
-    said, slug = title.casefold(), core._slugged(title)
-    known = [(one.casefold(), core._slugged(one)) for one in secret_set.checked()]
-    held = secret_set.shaped(title) or any(one in said or bit and bit in slug for one, bit in known)
-    try:
-        if held:
-            raise ValueError(title)
-        name = core.branch_name(title)[: core.BRANCH_CHARS - 5].strip("-")
-    except ValueError:
-        name = "task"  # (a title of no letter or digit, or holding a secret)
-    return f"{name}-{task_id[:4]}"
 
 
 def _on_a_branch(project: Path) -> tuple[str, Path, str]:
@@ -516,11 +501,19 @@ def add_worktree(
         snapshot, why, left = core._snapshot(project, git, folder, sha, no_hooks, most, branch)
     except (core.Refused, OSError) as exc:  # (no branch lost for it: from HEAD, and said)
         snapshot, why, left = None, core.NOT_TAKEN.format(why=core._cut(str(exc))), []
+    core.vouch(tree, project)  # (every git in it held to this project's: `_pinned`)
     code, out, said = core._worktree_add(
         project, git, no_hooks, "-b", branch, str(tree), snapshot or sha
     )
     if code != 0:
-        raise core.Refused(f"git worktree add failed: {core._text(out, said)[-core.TAIL :]}")
+        # (git made the branch before the worktree failed: KOLONİ's own, a moment old - it goes,
+        # only while it is at the very commit it was made at: `update-ref -d <ref> <that>`)
+        with contextlib.suppress(core.Refused, OSError):
+            core.drop_branch(project, tree, branch, no_hooks, at=snapshot or sha)
+        said = core._text(out, said)
+        if core.LONG_PATH.search(said):  # (Windows: ~160 characters of project path, measured)
+            raise core.Refused(core.PATH_TOO_LONG)
+        raise core.Refused(f"git worktree add failed: {said[-core.TAIL :]}")
     return branch, into, sha, snapshot, why, left
 
 
@@ -577,6 +570,7 @@ def reopen_worktree(
                 hooks = ("-c", f"core.hooksPath={empty}")
                 core._unlocked(project, git, hooks, one["path"])
                 core._in(project, git, *hooks, "worktree", "remove", "--", one["path"])
+    core.vouch(tree, project)
     code, out, said = core._worktree_add(project, git, no_hooks, str(tree), branch)
     if code != 0:
         raise core.Refused(
@@ -733,6 +727,7 @@ def _addable(tree: Path, git: str, paths: list[str]) -> list[str]:
     return [one for one in paths if os.path.lexists(tree / one) or fold(one) in indexed]
 
 
+@core._chained
 def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_hooks: Path) -> bool:
     """Commit these files of `branch`'s worktree as they are there - made, changed or gone
     (by an agent's own `git rm` or `git mv` too, `_addable`) - and nothing else, as KOLONİ,
@@ -745,13 +740,9 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
     index first and stays in the folder, uncommitted (`_merge_without`). False where nothing
     of them changes (none, or an agent committed them itself). Refused, with why, where git
     will not - a cherry-pick or revert under way too - and where the worktree is on another
-    branch now (an agent's `git switch`): never onto one of the user's."""
-    git = core.find()
-    if git is None:
-        raise core.Refused(core.NOT_FOUND)
-    code, out, _said = core._in(tree, git, "symbolic-ref", "-q", "--short", "HEAD")
-    if code != 0 or out.decode("utf-8", "replace").strip() != branch:
-        raise core.Refused(f"its worktree is no longer on {branch}")
+    branch now (an agent's `git switch`): never onto one of the user's - nor where its `.git`
+    is not as KOLONİ made it (`_own_tree`)."""
+    git = core._on(tree, branch)
     if not paths:
         return False
     under_way = core._under_way(core.repository(tree)[1])
@@ -814,6 +805,7 @@ def commit_branch(tree: Path, branch: str, paths: list[str], message: str, no_ho
     return True
 
 
+@core._chained
 def committed_since(tree: Path, start: str) -> list[str]:
     """The files commits made in a branch's worktree changed since `start` (an agent's own
     `git commit`), by path - read only. Empty where git does not say."""

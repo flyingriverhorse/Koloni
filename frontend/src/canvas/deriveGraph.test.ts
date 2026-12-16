@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import type { Agent, Run, Team } from '../api/types'
+import type { Agent, Run, Team, WebRequest } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import type { SharedData } from './sharedColumn'
 import {
@@ -13,7 +13,7 @@ import {
   toolCall,
   userMessage,
 } from '../test-fixtures'
-import { deriveGraph, findingsLine, poSaid, poTokens, type AgentData, type RequestData } from './deriveGraph'
+import { deriveGraph, findingsLine, type AgentData, type RequestData } from './deriveGraph'
 
 test('an empty conversation has no nodes', () => {
   expect(deriveGraph(convState())).toEqual({ nodes: [], edges: [] })
@@ -133,13 +133,6 @@ test('each agent at work says for itself whether its model is thinking or writin
 
 test('a finished run reports how it ended', () => {
   expect(activity({}, 'completed')).toBe('Completed')
-  expect(activity({}, 'failed', { error: 'step_limit' })).toBe('Stopped at its step limit')
-  // K-devam-butce (B-327): stopped at the end of the steps it was given, the node says the budget, not the app's limit.
-  expect(
-    activity({ agents: [agent('r', 'failed', { error: 'stopped after the 2 steps it was given' })] }, 'failed', {
-      error: 'stopped after the 2 steps it was given',
-    }),
-  ).toBe('Stopped after the 2 steps it was given')
   expect(activity({}, 'failed', { error: 'model server unreachable' })).toBe('Failed')
   // Where its provider said why, the node says it in plain words.
   const limited = agent('r', 'failed', {
@@ -150,21 +143,6 @@ test('a finished run reports how it ended', () => {
   expect(activity({ agents: [limited] }, 'failed', { error: limited.error })).toBe('Codex: limit reached')
   expect(activity({}, 'cancelled')).toBe('Stopped')
   expect(activity({}, 'interrupted')).toBe('Interrupted')
-})
-
-test('a sub-agent stopped at the app’s step limit says so without a number: the limit is a setting, and no payload has it', () => {
-  const kid = agent('r', 'failed', {
-    id: 'k',
-    parent_agent_id: 'r',
-    role_name: 'Coder',
-    name: 'Coder',
-    depth: 1,
-    error: 'step_limit',
-  })
-  const g = deriveGraph(convState({ runs: [run('r', 'running')], agents: [agent('r', 'running'), kid] }))
-  const said = (g.nodes.find(n => n.id === 'agent:k')!.data as AgentData).activity
-  expect(said).toBe('Stopped at its step limit')
-  expect(said).not.toMatch(/\d/)
 })
 
 test('a turn a trigger started begins at the trigger’s message, named for the trigger and not for the user', () => {
@@ -332,7 +310,7 @@ test('a waiting agent names who it waits for and a proposed one waits for you', 
   expect((asked.nodes.find(n => n.id === 'agent:kid')!.data as AgentData).status).toBe('proposed')
 })
 
-test('a waiting agent calls the Lead the Orchestrator, and a team’s lead its coordinator, as their nodes do', () => {
+test('a waiting agent calls the Lead the Orchestrator, and a team’s lead “<Team> lead”, as their nodes do', () => {
   const docs = { id: 'docs', name: 'Docs', roles: [], lead: { name: 'Docs lead' }, lead_on: true } as unknown as Team
   const asked = (to: string) =>
     toolCall(`m-${to}`, 'r', 'message_agent', 'running', JSON.stringify({ to, message: 'Which file?' }), {
@@ -351,7 +329,7 @@ test('a waiting agent calls the Lead the Orchestrator, and a team’s lead its c
     }),
     [docs],
   )
-  expect(activityOf(g, 'agent:lead')).toBe('Waiting for Docs coordinator')
+  expect(activityOf(g, 'agent:lead')).toBe('Waiting for Docs lead')
 })
 
 test('the agent that asked is the one that shows the approval', () => {
@@ -361,6 +339,26 @@ test('the agent that asked is the one that shows the approval', () => {
   })
   expect(activityOf(g, 'agent:kid')).toBe('Waits for your approval')
   expect(activityOf(g, 'agent:lead')).toBe('Waiting for Reviewer')
+})
+
+test('G40: an Orchestrator whose web card waits waits for you, not for a sub-agent', () => {
+  const asked = { id: 'w1', run_id: 'r', agent_id: 'lead', status: 'proposed', kind: 'http' } as WebRequest
+  const g = deriveGraph(
+    convState({
+      runs: [run('r', 'waiting_approval')],
+      messages: [userMessage('r', 'x')],
+      agents: [agent('r', 'waiting', { id: 'lead' })],
+      webRequests: [asked],
+    }),
+  )
+  expect(activityOf(g, 'agent:lead')).toBe('Waits for your approval')
+  const answered = convState({
+    runs: [run('r', 'running')],
+    messages: [userMessage('r', 'x')],
+    agents: [agent('r', 'waiting', { id: 'lead' })],
+    webRequests: [{ ...asked, status: 'rejected' }],
+  })
+  expect(activityOf(deriveGraph(answered), 'agent:lead')).toBe('Waiting for a sub-agent')
 })
 
 test('every node says which agent it belongs to', () => {
@@ -697,42 +695,6 @@ test('an approved plan has one line of its own down to the Lead of its work turn
   // (No other line meets it: not a work, talk or spawn line.)
   expect(edges.filter(e => [e.source, e.target].includes('planned:p'))).toHaveLength(1)
   expect(approved(graph(['p']).edges)).toEqual([])
-})
-
-test('the user’s (7 Nov): the Scout is a node under the turn’s Lead, on its own dashed line, only where it was asked', () => {
-  const po = {
-    provider_name: 'Fast',
-    model_id: 'gpt-6-luna',
-    heard: true,
-    input_tokens: 3000,
-    output_tokens: 100,
-    proposed: 2,
-    dropped: [{ title: 'Docs', why: 'like the open task' }],
-    dropped_more: 0,
-  }
-  const graph = (asked: typeof po | null) =>
-    deriveGraph(
-      convState({
-        runs: [run('r', 'completed', { po: asked })],
-        agents: [agent('r')],
-        messages: [userMessage('r', 'x')],
-      }),
-    )
-  const { nodes, edges } = graph(po)
-  expect(nodes.find(n => n.kind === 'po')).toMatchObject({ id: 'po:r', runId: 'r', refId: 'r', data: po })
-  expect(edges.filter(e => e.target === 'po:r')).toEqual([
-    { id: 'agent:r>po:r', source: 'agent:r', target: 'po:r', active: false, plan: true, po: true },
-  ])
-  expect([poSaid(po), poTokens(po)]).toEqual(['2 proposed · 1 dropped', '3k tokens'])
-  // not asked: no node, no line
-  expect(graph(null).nodes.some(n => n.kind === 'po')).toBe(false)
-  // sent and not heard out, and what it spent not said: never 0
-  const lost = { ...po, heard: false, input_tokens: null, output_tokens: null, proposed: 0, dropped: [] }
-  expect([poSaid(lost), poTokens(lost)]).toEqual(['Sent, not heard out', '– tokens'])
-  // at Full auto, the Lead's word; past the nine listed, counted
-  expect(poSaid({ ...po, proposed: 3, dropped_more: 6, lead_added: 1 })).toBe(
-    '3 proposed · 7 dropped · Orchestrator added 1',
-  )
 })
 
 test('B-192: a suggestion is said apart from a finding left on the node line', () => {

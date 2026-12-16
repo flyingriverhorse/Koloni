@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import git
 from app.agent import (
     TERMINAL,
     AgentRunner,
@@ -154,24 +155,25 @@ async def choose(
 ):
     """Take the chosen side's changes into the project and throw the other's copy away.
     Where a file of the chosen side clashes with the project as it is now, nothing is chosen
-    for the user: that side's kept card stays, asking whose side is taken of each."""
+    for the user: that side's kept card stays - the file is copied by hand from it, or Discarded."""
     compare = _decided(session, compare_id)
     if body.run_id not in [side["run_id"] for side in compare.sides]:
-        raise HTTPException(422, "that turn is not a side of this comparison")
+        raise HTTPException(422, "that answer is not a side of this comparison")
     # On record before anything is awaited: a second click is refused, not carried out.
     compare.status, compare.chosen_run_id = "chosen", body.run_id
     session.commit()
-    runner = request.app.state.runner
+    runner, why = request.app.state.runner, None
     for side in compare.sides:
         merge = _kept(session, side["run_id"])
         if merge is None:
             continue  # it changed nothing
         if side["run_id"] != body.run_id:
-            await runner.decide_kept(merge.id, "reject")
+            why = await _rejected(runner, merge.id) or why
         elif not unchosen(merge.files, {}):
             await runner.decide_kept(merge.id, "approve")
-    runner.note_chosen(body.run_id)  # (what it found stands now: into the journal)
     session.expire_all()
+    if why:  # (a side's branch moved since its card: kept, shown again - `_discard_waiting`)
+        raise HTTPException(409, why)
     return compare_out(session, compare)
 
 
@@ -192,9 +194,22 @@ async def discard(compare_id: str, request: Request, session: Session = Depends(
         run = session.get_one(Run, side["run_id"])
         if run.status not in TERMINAL:
             stop(session, request, run)
+    why = None
     for side in compare.sides:
         merge = _kept(session, side["run_id"])
         if merge is not None:
-            await request.app.state.runner.decide_kept(merge.id, "reject")
+            why = await _rejected(request.app.state.runner, merge.id) or why
     session.expire_all()
+    if why:
+        raise HTTPException(409, why)
     return compare_out(session, compare)
+
+
+async def _rejected(runner, merge_id: str) -> str | None:
+    """A side's kept card discarded; why not, where KOLONİ shows it again instead (a waiting
+    branch that moved since its card, or whose worktree holds more: `git.Refused`)."""
+    try:
+        await runner.decide_kept(merge_id, "reject")
+    except git.Refused as exc:
+        return str(exc)
+    return None

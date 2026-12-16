@@ -1,0 +1,207 @@
+"""The words of "the Orchestrator takes work in, not the program" (0.2.0), drafted to be measured
+before any of them ships: the take_in tool, the facts an opener gets where an agent's work waits,
+the list of work still waiting from earlier turns, take_in's answers, and the lines of a recipe's
+end and of a ☾ Away job. Constants only, read by `take_in_mixin`, `waiting` and
+`scripts/measure_take_in.py`. A sentence that fails its measurement changes here first, and is
+measured again."""
+
+from app.toolbox.tools import _fn
+
+TAKE_IN_SCHEMA = _fn(
+    "take_in",
+    "Take work that waits into the project. An agent's finished work does not go in by itself: it "
+    "waits on its branch, and its facts come under its report (WAITS: ...) or in the list of work "
+    "still waiting, and whether it waits for the user. Take it in when you judge it ready - never "
+    "where its facts say it waits for the user, nor where the user said they want to look at it "
+    "first or that it should not go in yet. KOLONİ runs no test before it goes in: its agent's "
+    "report says which tests it ran and how they went, and run_checks runs the project's tests on "
+    "the project as it stands - on this work only once it is in. Where the user wanted it in only "
+    "if the tests pass: if its agent's report says they failed or did not run, leave it - send it "
+    "back to its agent or tell the user; else take it in, call run_checks, and if it is red take "
+    "it out again with the git tool's revert of the MERGED commit, and say so. Left alone, it "
+    "waits for the user on its card. KOLONİ does the merge and records that you decided, and on "
+    "which words. The answer's first line is MERGED (with its commit, where one was made), "
+    "ALREADY IN or WAITS: <why> - then it is not in: tell the user so.",
+    {
+        "agent": {
+            "type": "string",
+            "description": "Whose work: the agent's name as spawn_agent's answer gives it "
+            '("Coder 2"), or a piece\'s name as the list of work still waiting gives it '
+            '("Coder 2 #3f2a91").',
+        },
+        "said": {
+            "type": "string",
+            "description": "Optional: the user's words in this chat that you rely on, as they "
+            'wrote them ("tamam, al"). Recorded beside the take-in, not checked. Leave it out '
+            "where you decide on your own.",
+        },
+    },
+    ["agent"],
+)
+
+# Under a sub-agent's report, where its work waits (the spawn result); {files}: `FILES_ONE` or
+# `FILES_MANY`, {place}: `ON_BRANCH` or `ON_CARD`, {clashes}: none or the files, {stopped}: "" or
+# "; " and `waiting.BY_USER_FACT` (the user stopped its agent) or `waiting.UNFINISHED_FACT` (it
+# stopped otherwise before it finished: `waiting.stopped`), {may}: the one clause (`MAY`, after
+# `STEERS_FACT` where it changes one), `WAITS_FOR_USER` where the card is the user's alone
+# (`waiting.clause_of`). No word
+# on tests: KOLONİ runs none before take_in (0.2.0) - the agent's report above says what it ran.
+WAITS_FACTS = (
+    "WAITS: {name}'s work is not in the project - {files} {place}; clashes: {clashes}{stopped}. "
+    "{may}"
+)
+FILES_ONE = "1 file"
+FILES_MANY = "{n} files"
+ON_BRANCH = "on {branch}"
+ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
+# The one clause, at every level, the turn the work began to wait and every later one (the owner,
+# 13 Dec 2026): taking it in is the Orchestrator's judgement, as in his own session - unless the
+# user said they want to look first or that it should not go in yet. Whether they said so is the
+# model's reading: no text matching. Red work is no easier and no harder than green: the same
+# clause - its agent's report says how its tests went, and run_checks tests it once it is in.
+#
+# Measured with `scripts/measure_take_in.py` to make these words right and to say honestly where a
+# model went wrong - never to close a situation for a model (the owner, 11 Dec 2026: every
+# Orchestrator takes work in; a wrong take-in shows on its card and git's revert takes it out).
+# What KOLONİ itself closes is apart: a clash, a secret, a file it held back, a lockfile
+# (`WAITS_FOR_USER`); a pull request is the user's click on the card, never take_in's. A failing
+# test is no lock (the owner, 12 Dec 2026: it never locks a merge in his own session; the session
+# judges and says so) - and since 0.2.0 KOLONİ runs none before take_in: the Orchestrator takes work
+# in on its judgement and runs the project's tests (run_checks) once it is in, as his session merges
+# and then tests.
+MAY = (
+    "You may take it in yourself when you judge it ready, unless the user said they want to look "
+    "at it first or that it should not go in yet. take_in puts it in; left alone it waits on its "
+    "card."
+)
+# Where the card is the user's alone (a secret, its own file held back, a file named as a secret on
+# its branch): take_in never puts it in.
+WAITS_FOR_USER = (
+    "It waits for the user on its card: take_in cannot put it in this turn. Say so in your answer."
+)
+# Work that changes an instruction file (AGENTS.md, CLAUDE.md, GEMINI.md) or a file under .github
+# (`waiting.steering`): a fact before `MAY`, nothing more - taking it in is the Orchestrator's
+# judgement like any work's (the owner, 18 Dec 2026: "sil gitsin" - his own session merges a
+# writer's branch that touched AGENTS.md on its own reading of the diff). {files}:
+# `waiting.paths_said`'s.
+STEERS_FACT = "It changes a file that steers agents: {files}."
+# The stored reason of a file that stays the user's click alone (`words.ASKED_AT_EVERY_LEVEL`,
+# `merge.ROOT_LOCK_ASKED` - compared with old cards' notes, never changed), as take_in says it
+# (`waiting.held_why`): "the user's word" read as if a sentence of theirs could take it in.
+STORED_WORD = "taken only on the user's word, at every permission level"
+CLICK_ONLY = "taken only by the user's click on its card - no word in a message takes it in"
+# Each turn, in the Orchestrator's instructions: work of earlier turns still waiting (rebuilt each
+# turn, so a summary cannot lose it). One line a piece, its {may} as under a report.
+WAITING_HEAD = (
+    "Work of earlier turns still waits, not in the project. take_in puts a piece in; the user may "
+    "also use its card:"
+)
+WAITING_LINE = "- {name} ({task}): {files} {place}; clashes: {clashes}{stopped}. {may}"
+
+# take_in's answers.
+MERGED = (
+    "MERGED {sha}: {branch} is merged into {into}. To take it out again, call the git tool with "
+    "action revert and sha {sha}."
+)
+# ...a merge whose squash brought nothing ({into} held all of it already): no commit is made, so
+# none is named to revert - HEAD is someone else's.
+MERGED_NOTHING = (
+    "MERGED: {branch} brought nothing new - {into} holds all of its changes already, so no commit "
+    "was made for it."
+)
+WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card."
+# ...of a kept card that is no branch's (K3b-2: a plain copy's - work kept as KOLONİ closed or died,
+# by an error, or from before - take_in takes none): where it is and how much (G56, live: the model
+# was told nothing named it waited, and rewrote the work by another agent). {files}: `FILES_ONE`,
+# `FILES_MANY`; {folder}: the card's, masked; {offers}: what the card offers - `USERS_TAKES`, or
+# `USERS_DISCARDS` where none of its files can be taken in (`waiting.users_card`).
+USERS_CARD = (
+    "{name}'s work is kept on a card of the user's ({files}, in {folder}): only the user {offers}"
+)
+USERS_TAKES = "takes it in, with Take in on the card, or discards it"
+USERS_DISCARDS = "discards it, with Discard on the card: nothing on it can be taken in now"
+# ...and what a branch that moved since its card holds that the card did not show (after MOVED).
+MOVED_HOLDS = ": + {files} ({commits})"
+NO_FILE = "no file changed"
+NOTHING_WAITS = "nothing named {name} waits to be taken in"
+# ...and to a second take_in of a piece that went in this turn.
+ALREADY_IN = (
+    "ALREADY IN: {name}'s work went into the project earlier in this turn; nothing more to do."
+)
+
+# T1 - the app's own words beside the measured ones (not measured: KOLONİ's reasons, no decision
+# of the model's rests on them alone).
+# ...where a file of it would not go in with nobody asked, after all (it changed meanwhile).
+NOT_ALONE = "a file of it changed or could not be taken as it was: its card shows which"
+# T1, round 3 (the security review): a name that fits more than one waiting piece, with the
+# handles the waiting list gives them ("Coder #3f2a91").
+NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call take_in with one'
+# k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
+# what its branch is merged into, which its own agent puts right on its branch; its agent at work
+# again; the user's uncommitted files in the way.
+CONFLICTED = (
+    "does not merge cleanly ({files}): tell {name} to bring its branch up to date with {into}, "
+    "then take it in"
+)
+AT_WORK = "{name} is at work again: its work waits until it is done"
+IN_THE_WAY = "the user's uncommitted changes are in the way ({files}): they commit them first"
+MARKED = "{files} still holds git's conflict marks: its agent takes them out first"
+# k-al-dal, its review: a path held back when the card was made (a secret given in its turn, the
+# project's own file there) that is on the branch since - never merged or pushed from that card.
+HELD_BACK = (
+    "{files} was held back from this card when it was made and is on the branch now: "
+    "never merged or sent from this card - take it off the branch, or Discard"
+)
+# ...on Discard of a waiting branch whose worktree holds what its card does not show.
+DISCARD_HOLDS = (
+    "its worktree {folder} holds what this card does not show - Discard again deletes it"
+)
+# ...a card that held anything back (a secret given in its turn, the project's own file there) is
+# the user's: never take_in's (HELD_THEIRS); said once on the card, the user's click goes on
+# (HELD_CARD) - a secret's value lives only in the turn it was given in.
+# ...and every one of those: the user's alone, said to the model, which judges what it does next.
+THE_USERS_ALONE = "the branch is the user's alone to decide, from its card"
+HELD_THEIRS = (
+    "its card held back {n} file(s) - named as a secret, holding one, or the project's own file "
+    "there: " + THE_USERS_ALONE
+)
+# ...and where a secret was given while its agent worked, though no file of it was held back.
+SECRET_THEIRS = (
+    "a secret was given while its agent worked, and KOLONİ no longer has its value to look for "
+    "it: " + THE_USERS_ALONE
+)
+SECRET_CARD = (
+    "A secret was given while this card's agent worked: after it finished KOLONİ does not look for "
+    "it on the branch. Press again to go on"
+)
+HELD_CARD = (
+    "This card held back {n} file(s) - named as a secret, holding a secret given while it worked, "
+    "or your own file there: only they stay out, by name; KOLONİ does not look for that secret "
+    "elsewhere on the branch after it finished. Press again to go on"
+)
+# ...where the agent's own commits on its branch hold a file named as a secret (`_named_in`): never
+# take_in's (NAMED_THEIRS); said on the card before the user's Merge (NAMED_CARD), whose click is
+# then theirs - nothing rewrites the agent's commits. Names only, never a value.
+NAMED_THEIRS = "its branch's own commits hold {files}, named as a secret: " + THE_USERS_ALONE
+NAMED_CARD = (
+    "The agent's own commits on this branch hold {files}, named as a secret: Merge brings them "
+    "into your branch's history."
+)
+# ...beside its facts, where the branch began from the last commit, not the user's folder (the
+# card's `FROM_HEAD`, said to the Orchestrator: what take_in would bring is without their changes).
+FROM_HEAD_FACT = (
+    "{branch} began from the project's last commit, not the user's folder as it was ({why}): the "
+    "user's uncommitted changes are not in it."
+)
+# ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
+WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
+# Each answer, in the Orchestrator's instructions where take_in is offered, of a project whose
+# stored `finish_way` is "pull_request" (the Project page's row, gone in 0.2.0): a choice told, not
+# a rule kept - the user's message overrides it, and take_in merges locally whatever it says. A
+# pull request stays the user's click on the card: it pushes (`_pr_waiting`).
+PR_WAY_TOLD = (
+    "Earlier, the user chose that this project's finished work goes in as pull requests. Unless "
+    "their message says otherwise, do not take an agent's finished work in with take_in: leave it "
+    "on its card and tell them it waits there - its Open pull request pushes the branch and opens "
+    "the pull request; you cannot open one for an agent's branch yourself."
+)

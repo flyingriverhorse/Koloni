@@ -1,7 +1,7 @@
 """The limits an agent works within - `LimitsMixin`: a turn's tokens and KOLONİ's monthly budget,
-a role's steps and tokens, the app's step limit and the Continue card at it, how near an agent
-is to a limit, the loop guard that stops an agent going round in circles, the clocks of no
-progress, and the card about a slow Orchestrator model.
+a role's tokens, how near an agent is to a limit, the loop guard that stops an agent going round
+in circles, the clocks of no progress, and the card about a slow Orchestrator model. No count of
+steps: the owner's Claude Code counts none either; what is measured holds an agent.
 """
 
 import asyncio
@@ -15,21 +15,15 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import false, func, select
 
-from app.agent.cards import _at_a_step_limit, _goes_on, _steps_of_chain
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _NobodyToAsk, _Slow, _Transcript
 from app.agent.words import (
     AGENT_TERMINAL,
     ANSWER_PREFIX,
-    CONTINUE_WORDS,
-    GIVEN_UNDONE,
-    LEFT_UNDONE,
     MAX_WHY,
     MINUTE,
-    STEPS_ASKED,
-    STEPS_CONTINUE,
     STEPS_STOP,
     TEAM_STOPPED,
-    USER_STOPPED_HERE,
 )
 from app.api.usage import month_spend
 from app.db.models import (
@@ -38,34 +32,31 @@ from app.db.models import (
     Conversation,
     FileChange,
     Flag,
+    Merge,
     Message,
     OwnRequest,
     Provider,
     Question,
     Run,
     ToolCall,
+    WebRequest,
     now,
 )
 from app.db.settings_models import app_settings
 from app.llm.model_client import ModelClient, ModelInfo, ModelUnavailable, OwnStop
 from app.llm.model_session import SessionStop
 from app.llm.providers import works_with_own_tools
-from app.nights import away
-from app.shapes.serialize import question_out
-from app.teams import recipe_run
 from app.teams.roles import find_role, shown_name
-from app.toolbox import signs
-from app.toolbox.tools import ToolError
+from app.toolbox import signs, web
 from app.workspace import standing_asks
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 # An agent that came to what its role lets one agent use: KOLONİ's own rule (OwnStop).
-ROLE_STEPS = "stopped at its role's limit of {limit} step{s}"
 ROLE_TOKENS = "stopped at its role's limit of {limit} tokens: it used {used}"
-# In a turn that is not a night's job, the first time the Orchestrator's loop guard stops it,
-# it is told this and goes on (its counts start again); the next time, the user is asked on a card.
+# The first time the Orchestrator's loop guard stops it, it is told this and goes on (its counts
+# start again); the next time, the user is asked on a card.
 CIRCLING_NUDGE = (
     "KOLONİ: you seem to go round in circles: {tool} again and again, with the same "
     "result, and nothing moved in between. Try a different approach, or report what "
@@ -74,7 +65,7 @@ CIRCLING_NUDGE = (
 CIRCLING_ASKED = (
     "The Orchestrator has no step limit, and it seems to go round in circles: {why} "
     "Go on lets it carry on; Stop here ends it, with what it did so far. With no "
-    "answer in 10 minutes its turn ends, its work kept."
+    "answer in 10 minutes its answer ends, its work kept."
 )
 CIRCLING_GO_ON = "Go on"
 # The first time a sub-agent's loop guard stops it, it is told this and goes on (its counts
@@ -83,30 +74,40 @@ AGENT_NUDGE = (
     "KOLONİ: you keep repeating {tool} and nothing has changed between the calls. Try another "
     "way, or write your report and end."
 )
-# How long that card waits: then the turn ends by itself, so a queued message, the To-do run or
-# the night goes on. shortcut: a fixed 10 minutes, not a setting; make it one if users ask.
+# How long that card waits: then the turn ends by itself, so a queued message goes on. shortcut: a
+# fixed 10 minutes, not a setting; make it one if users ask.
 CIRCLING_WAIT = 600.0
 CIRCLING_NO_ANSWER = "No answer in 10 minutes"
 # Said on the desktop as the card goes up.
 CIRCLING_TOLD = (
     "The Orchestrator seems stuck: it repeated {tool} with the same result. Go on "
-    "or Stop here in the chat; with no answer in 10 minutes its turn ends, its work "
+    "or Stop here in the chat; with no answer in 10 minutes its answer ends, its work "
     "kept."
 )
 # KOLONİ's line where nobody answered it.
 CIRCLING_REPORT = (
-    "No answer in 10 minutes: the Orchestrator's turn ended here, its work kept. It "
+    "No answer in 10 minutes: the Orchestrator's answer ended here, its work kept. It "
     "had opened {agents} and changed {files} in the project; it got stuck repeating "
     "{tool}."
 )
-CIRCLING_LANDED = "The Orchestrator ended after this turn's work was in the project: {why}"
+CIRCLING_LANDED = "The Orchestrator ended after this answer's work was in the project: {why}"
+# A turn nobody watches - a To-do task's - and an agent that works on after its answer end where
+# nothing real moved for STUCK_FLAG's minutes (`_progress`, `_agent_moved`), and, a last resort,
+# after CEILING_FLAG's hours, their copies kept. Settings › Limits; a ceiling of "" is none.
+STUCK_FLAG, STUCK_RANGE, STUCK_MINUTES = "stuck_minutes", (5, 1440), 30
+CEILING_FLAG, CEILING_RANGE, CEILING_HOURS = "turn_hours", (1, 72), 8
 TODO_TOO_LONG = (
     "stopped after {hours} hour{s}, the longest a To-do task's turn works: what it did is kept"
 )
-# A turn nobody watches - a To-do task's, a night's job - whose Orchestrator
-# counts no steps, ends where nothing real moved for Settings' minutes (`_progress`).
+# An agent that works on after its answer, at Settings' ceiling of hours (`_living_ceiling`).
+LIVED_TOO_LONG = (
+    "stopped after {hours} hour{s}, the longest an agent works on after its answer: what it did "
+    "is kept"
+)
+# A turn nobody watches - a To-do task's - ends where nothing real moved for Settings' minutes
+# (`_progress`).
 NO_PROGRESS = (
-    "stopped: nothing moved in {minutes} minutes - no file of the turn changed, no "
+    "stopped: nothing moved in {minutes} minutes - no file of the answer changed, no "
     "agent finished its work, no failing command passed"
 )
 # A sub-agent's own clock (`_agent_moved`): in a turn the user can be asked in, this many
@@ -121,7 +122,7 @@ AGENT_IDLE_NUDGE = (
 AGENT_IDLE = "stopped: nothing of its work moved for {minutes} minutes"
 # What the opener of an agent KOLONİ's loop guard or its idle clock
 # stopped is told last (`_see_through_failed`); and, gone on with in a later turn, what it is told
-# with its result (`_stopped_before`), as STOPPED_BEFORE is of a step limit.
+# with its result (`_stopped_before`).
 TRY_ANOTHER_WAY = (
     "Do not open the same job the same way again: give a narrower job, give it to another role "
     "or to a stronger model (tier), or do it yourself."
@@ -130,22 +131,12 @@ STOPPED_CIRCLING = (
     "{name} was stopped last time ({why}) - give it a narrower task, another role or a stronger "
     "model rather than the same task again.\n\n"
 )
-# Seen live: the Orchestrator reopened a lead that had failed at its step limit three times, the
-# same task each time - told so with what the reopened one did (`_go_on`).
-STOPPED_BEFORE = (
-    "{name} failed last time at its step limit ({why}) - give it a smaller task or more steps, "
-    "rather than the same task again.\n\n"
-)
 # A role whose agents KOLONİ stopped this often in a turn, going round or moving nothing, is opened
 # again only on the user's word (`_third_opening`): asked on the spawn's card, or refused.
 STOPPED_TWICE = 2
 THIRD_ASKED = (
-    "{role} was stopped twice this turn for going round in circles or moving nothing. Open it "
-    "again?"
-)
-THIRD_REFUSED = (
-    "{role} was stopped twice this turn; it is not opened a third time while nobody is here. Do "
-    "the rest yourself, or end and say what is not done and why."
+    "{role} was stopped twice in this answer for going round in circles or moving nothing. "
+    "Open it again?"
 )
 # The last step of an agent the loop guard stopped (`_last_step`, `_last_word`): told this, with no
 # tools, for this many seconds at most.
@@ -153,30 +144,16 @@ LAST_STEP = (
     "KOLONİ stopped you: {why} In a few lines, write what you did and what is left. Call no tools."
 )
 LAST_STEP_SECONDS = 60.0
-# In a turn that is not a night's job, the Orchestrator's model silent this long is asked about
-# on a card (`_slow`) - measured 20 Nov 2026: Codex at its 5-hour limit answered every 7-10 min;
-# a CLI's own silence limit (`model_first_token_seconds`, 15 min) is longer, so the card comes
-# first. shortcut: a constant, not a setting; make it a setting if the user asks.
+# The Orchestrator's model silent this long is said in the chat (`_slow`) - measured 20 Nov 2026:
+# Codex at its 5-hour limit answered every 7-10 min; a CLI's own silence limit
+# (`model_first_token_seconds`, 15 min) is longer, so the line comes first. shortcut: a constant,
+# not a setting; make it a setting if the user asks.
 WATCHED_SLOW_MINUTES = 5
-SLOW_SILENT = "{who} has not answered for {minutes} min."
-SLOW_ASKED = "{said} Keep waiting, or stop this turn and pick another model?"
-SLOW_WAIT = "Keep waiting"
-SLOW_STOP = "Stop and pick another model"
-# shortcut: one wording for every Orchestrator - a plan turn's (the team's strongest model) is
-# picked elsewhere; word it from `would_run`'s source if a user is seen sent to the wrong place.
-SLOW_STOPPED = (
-    "You stopped this turn: {said} What it did so far is kept. To go on, pick another "
-    "model for the Orchestrator - in the chat's model picker, or on the Agents page "
-    "where the Orchestrator role has a model of its own - and send your message again."
-)
+SLOW_SILENT = "No answer from {who} for {minutes} minutes - Stop ends the answer."
 
-# How a stop at the end of the steps given once more (`GIVEN_ONCE`) is on
-# record (not "step_limit", whose words everywhere say the app's limit).
-GIVEN_LIMIT = "stopped after the {steps} steps it was given"
 
-# Near a limit (`_near_a_limit`): from this many steps left, or this share of the role's
-# tokens spent. Fixed, as the signs' counts are.
-WRAP_UP_STEPS = 2
+# Near a limit (`_near_a_limit`): this share of the role's tokens spent. Fixed, as the signs'
+# counts are.
 WRAP_UP_SHARE = 0.9
 WRAP_UP = (
     "KOLONİ: {near} before you are stopped. Start nothing new: finish what you are on, or "
@@ -194,37 +171,15 @@ BUDGET_NEAR = (
 # seen to matter.
 BUDGET_EVERY = 60.0
 
-OVER_LIMIT = "this turn used {used} tokens, over the limit of {limit}"
+OVER_LIMIT = "the work on this message used {used} tokens, over the limit of {limit}"
 # Where the stop cut a step or a CLI at work: what that had spent by then is not all known.
-OVER_LIMIT_AT_LEAST = "this turn used at least {used} tokens, over the limit of {limit}"
+OVER_LIMIT_AT_LEAST = (
+    "the work on this message used at least {used} tokens, over the limit of {limit}"
+)
 # What an agent is on record as having spent: all it sent and all it wrote.
 SPENT = func.coalesce(Agent.input_tokens_total, 0) + func.coalesce(Agent.output_tokens, 0)
 # The same of a request KOLONİ made itself in a turn: the turn spent it, no agent did.
 ASKED = func.coalesce(OwnRequest.input_tokens, 0) + func.coalesce(OwnRequest.output_tokens, 0)
-
-# A team's lead's steps on top of the app's limit, for each step of its recipe
-# (`_recipe_steps`): open the step's agents, wait for them, read what came back, one to spare.
-LEAD_STEPS_PER_RECIPE_STEP = 4
-# Each Ask for changes runs the recipe again from its loop's step, so it gives its runner
-# the recipe's steps once more - for this many rounds at most: past them a loop the user keeps
-# sending back stops at the limit, not runs on unbounded.
-ASKED_ROUNDS_PAID = 3
-# Settings › Limits and money's "Steps an agent may take" (the `flags` row STEPS_FLAG); or
-# `config.max_steps`. Held to MOST_STEPS_RANGE.
-STEPS_FLAG = "max_steps"
-MOST_STEPS_RANGE = (5, 200)
-
-
-def app_steps(session, default: int) -> int:
-    """The app's step limit for one agent's job, from the `flags` row STEPS_FLAG (Settings ›
-    Limits and money): `default` where there is no row or its value is no whole number; a value
-    outside MOST_STEPS_RANGE is held to that range."""
-    row = session.get(Flag, STEPS_FLAG)
-    try:
-        low, high = MOST_STEPS_RANGE
-        return min(high, max(low, int(row.value))) if row else default
-    except ValueError:
-        return default
 
 
 @dataclass
@@ -238,6 +193,29 @@ class _LastWord:
     end: tuple[str, str | None] | None = None
 
 
+def unattended(session) -> tuple[int, int | None]:
+    """The minutes with nothing moving that end a turn nobody watches, and the hours a To-do
+    task's turn or an agent that works on after its answer works at most (None: no ceiling, an
+    empty row) - as Settings › Limits and money has them; a row out of its range is held to it,
+    one that is no whole number is the default, and so is an empty minutes row."""
+
+    def read(name: str, low_high: tuple[int, int], default: int | None) -> int | None:
+        row = session.get(Flag, name)
+        if row is None:
+            return default
+        if row.value == "":
+            return None
+        try:
+            return min(low_high[1], max(low_high[0], int(row.value)))
+        except ValueError:
+            return default
+
+    return (
+        read(STUCK_FLAG, STUCK_RANGE, STUCK_MINUTES) or STUCK_MINUTES,
+        read(CEILING_FLAG, CEILING_RANGE, CEILING_HOURS),
+    )
+
+
 def _session_stop(end: tuple[str, str | None]) -> SessionStop:
     """The SessionStop that ends a CLI session with the end `_circled` gave: (status, why)."""
     stop = SessionStop(end[1] or "")
@@ -246,19 +224,22 @@ def _session_stop(end: tuple[str, str | None]) -> SessionStop:
 
 
 class LimitsMixin:
-    """`AgentRunner`'s part for limits: budgets and token limits, step limits and the Continue
-    card, the loop guard's and the idle clock's stops, and the card about a slow model."""
+    """`AgentRunner`'s part for limits: budgets and token limits, the loop guard's and the idle
+    clock's stops, and the card about a slow model."""
 
     def _over_budget(self: "AgentRunner", run_id: str, why: str | int) -> None:
         """Stop a turn the way Stop does - every agent, command and CLI of it ends with it - and
         have it recorded as failed, with `why`: a reason, or the token limit it went over (its
         sentence is made at the end: `_why_over`). Also how a turn that sent its planted test key
-        out is stopped. Nothing where the turn is not running, or is stopped so already."""
+        out is stopped. Its agents that outlive its answer stop too (`_over_living`). Nothing
+        where nothing of the turn is at work, or it is stopped so already."""
         task = self._tasks.get(run_id)
-        if task is None or run_id in self._over:
+        if (task is None and not self._living.get(run_id)) or run_id in self._over:
             return
         self._over[run_id] = why
-        task.cancel()
+        if task is not None:
+            task.cancel()
+        self._over_living(run_id, why)
 
     def _why_over(self: "AgentRunner", run_id: str) -> str:
         """Why a turn over its budget was stopped. For the limit on tokens the sentence is
@@ -275,10 +256,12 @@ class LimitsMixin:
     @staticmethod
     def _turn_spent(session, run_id: str) -> tuple[int, bool]:
         """What a turn is on record as having spent - its agents, and what KOLONİ asked
-        itself for them (`OwnRequest`) - and whether any of that was cut short."""
+        itself for them (`OwnRequest`), with the rest of its message's chain (`chain_of`) - and
+        whether any of that was cut short."""
+        runs = chain_of(session, run_id)
         spent = [
             session.execute(
-                select(func.sum(tokens), func.max(of.cut_short)).where(of.run_id == run_id)
+                select(func.sum(tokens), func.max(of.cut_short)).where(of.run_id.in_(runs))
             ).one()
             for tokens, of in ((SPENT, Agent), (ASKED, OwnRequest))
         ]
@@ -307,10 +290,7 @@ class LimitsMixin:
         turn use is stopped. Only what was reported counts - a model that reports nothing is not
         limited - and a CLI that keeps its own loop reports when it ends, so what it
         spends itself holds nothing back until then: it is checked before it starts and
-        at each message of it, against what the turn's others have reported. A job while
-        the user is away is held to its night's time and money, and to the job's ceiling of
-        hours, too (`_hold_to_away`)."""
-        self._hold_to_away(ctx)
+        at each message of it, against what the turn's others have reported."""
         with self._factory() as session:
             limit = app_settings(session).turn_token_limit
             used = limit and self._turn_spent(session, ctx.run_id)[0]
@@ -318,19 +298,14 @@ class LimitsMixin:
             self._over_budget(ctx.run_id, limit)
             raise asyncio.CancelledError
 
-    def _hold_to_role(self: "AgentRunner", ctx: Ctx, taken: int | None) -> None:
-        """Before a model step, or a CLI, is started: an agent that has come to what its
-        role lets one agent use stops here - that agent, not the turn (OwnStop: a rule of
-        KOLONİ's own, so no class of failure and no advice about other providers).
-        `taken`: the model steps of the job at hand so far (its task, or a turn on a
-        message), as the app's own step limit counts them; a job given steps on top
-        (`_given_steps`) is not held to its role's steps here: its budget holds it
-        (`_step_limit`). Tokens: all the agent has
-        reported, as the turn's token limit counts them - a model that reports nothing is
-        not held. A CLI session is held at each message it writes (`_Transcript`), which
-        is the step KOLONİ counts of it; one at work with its own tools takes none
-        (`taken` is None). Either reports what it spent when it ends: by tokens it is
-        held before it starts, a first or a later time. An agent `_halt` marked (its team
+    def _hold_to_role(self: "AgentRunner", ctx: Ctx) -> None:
+        """Before a model step, or a CLI, is started: an agent that has spent what its role
+        lets one agent use stops here - that agent, not the turn (OwnStop: a rule of KOLONİ's
+        own, so no class of failure and no advice about other providers). Tokens: all the agent
+        has reported, as the turn's token limit counts them - a model that reports nothing is
+        not held. A CLI session is held at each message it writes (`_Transcript`); one at work
+        with its own tools reports what it spent when it ends: it is held before it starts, a
+        first or a later time. An agent `_halt` marked (its team
         stopped by the user, say) stops here too, with its why. An agent KOLONİ stopped that
         takes a step again - a reply turn on a message - is no longer marked as stopped by it: a
         stop of it after this is a new one, counted (`_koloni_stop`). Its last step after the
@@ -339,19 +314,6 @@ class LimitsMixin:
         if ctx.agent_id in self._halted:
             self._stopped_by_koloni(ctx)
             raise OwnStop(self._halt_why.get(ctx.agent_id, TEAM_STOPPED))
-        # (A job on a budget given on top runs its steps, not the role's.)
-        if (
-            taken is not None
-            and ctx.role_steps is not None
-            and (
-                ctx.agent_id not in self._given_steps
-                and taken + self._role_before(ctx) >= ctx.role_steps
-            )
-        ):
-            self._stopped_by_koloni(ctx)
-            raise OwnStop(
-                ROLE_STEPS.format(limit=ctx.role_steps, s="" if ctx.role_steps == 1 else "s")
-            )
         if ctx.role_tokens is None:
             return
         with self._factory() as session:
@@ -360,42 +322,13 @@ class LimitsMixin:
             self._stopped_by_koloni(ctx)
             raise OwnStop(ROLE_TOKENS.format(limit=ctx.role_tokens, used=used))
 
-    def _role_before(self: "AgentRunner", ctx: Ctx) -> int:
-        """The steps of its own work an agent took before this job, where it was told to go on:
-        in this turn, and in the earlier turns it goes on from (`continues_id`), as their records
-        have them (`_steps_of_chain`, read once). 0 where its job's steps do not add up with its
-        others (`_role_counts`)."""
-        if not self._role_counts(ctx):
-            return 0
-        if ctx.agent_id not in self._role_taken and ctx.continues_id:
-            with self._factory() as session:
-                self._role_taken[ctx.agent_id] = _steps_of_chain(session, ctx.continues_id)
-        return self._role_taken.get(ctx.agent_id, 0)
-
-    def _given_limit(self: "AgentRunner", ctx: Ctx) -> str:
-        """How a stop at the end of a job's steps is on record: "step_limit" (the app's limit)
-        or, for a job given steps on top (`_given_steps`), GIVEN_LIMIT with that number - so the
-        words that say the app's limit are not said of it."""
-        given = self._given_steps.get(ctx.agent_id)
-        return "step_limit" if given is None else GIVEN_LIMIT.format(steps=given)
-
-    def _role_counts(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether a job's steps add up with its agent's others against its role's limit. Not an
-        answer's or a discussion's (`_goes_on`), nor one with a step limit of its own (a speech):
-        each time it is woken counts on its own."""
-        return _goes_on(ctx) and not ctx.max_steps
-
     def _role_now(self: "AgentRunner", ctx: Ctx) -> Ctx:
-        """The agent's context with its role's step and token limits as they stand now (the user
-        may have changed them since it was opened); where the role is gone, the ones it had. The
-        role is found by name: an agent's record keeps no role id."""
+        """The agent's context with its role's token limit as it stands now (the user may have
+        changed it since it was opened); where the role is gone, the one it had. The role is
+        found by name: an agent's record keeps no role id."""
         with self._factory() as session:
             role = find_role(session, ctx.role)
-        return (
-            ctx
-            if role is None
-            else replace(ctx, role_steps=role.max_steps, role_tokens=role.max_tokens)
-        )
+        return ctx if role is None else replace(ctx, role_tokens=role.max_tokens)
 
     def _stopped_by_koloni(self: "AgentRunner", ctx: Ctx) -> None:
         """Mark an agent as stopped by a limit, a rule or a count of KOLONİ's own
@@ -404,16 +337,11 @@ class LimitsMixin:
         self._set_agent(ctx.cid, ctx.agent_id, stopped_by_koloni=True)
 
     def _near_a_limit(self: "AgentRunner", ctx: Ctx) -> str:
-        """What an agent is told before a step near the end of what it may do - one of its
-        last steps, or most of its role's tokens spent - so that it ends with a report
-        rather than being cut off in the middle of its work; "" when it is not near one.
-        A CLI session is told with a tool result (`_session_loop`), its steps left
-        kept at each message it writes (`_Transcript`). shortcut: a CLI with tools of its own
-        is told only what its first prompt says - of tokens, not of steps: nothing reaches it
-        between its steps."""
-        left = self._steps_left.get(ctx.agent_id)
-        if left is not None and left <= WRAP_UP_STEPS:
-            return WRAP_UP.format(near=f"you have {left} step{'' if left == 1 else 's'} left")
+        """What an agent is told before a step once most of its role's tokens are spent - so
+        that it ends with a report rather than being cut off in the middle of its work; "" when
+        it is not near that. A CLI session is told with a tool result (`_session_loop`).
+        shortcut: a CLI with tools of its own is told only what its first prompt says: nothing
+        reaches it between its steps."""
         if ctx.role_tokens is None:
             return ""
         with self._factory() as session:
@@ -451,37 +379,15 @@ class LimitsMixin:
             self._budget_told.add(ctx.agent_id)
         return said
 
-    def _step_limit(self: "AgentRunner", ctx: Ctx) -> int | None:
-        """The most model steps one agent takes on a job: the steps given on top
-        (`_given_steps`) where it has them, else the app's step limit with a team lead's room for
-        its recipe (`_recipe_steps`). None for the Orchestrator, which has no count of its own and
-        no Continue card: teams and the messages between them can run a fixed count out after
-        the work is in the project. What holds it instead: the loop guard (`_counted`,
-        `_circled`), a limit the user set - its role's own (the Orchestrator role's
-        `max_steps`) - the turn's tokens, a night's limits (`_hold_to_away`), the clock of no
-        progress in a To-do task's turn or a night's job (`_progress`), and Stop. KOLONİ's
-        monthly budget stops it only in a night's job while its night runs - the night's money was
-        held, as it began, to what the budget had left (`app.nights.away.most_money`); elsewhere a
-        new turn waits there (`app.api.usage.over_budget`)."""
-        if (given := self._given_steps.get(ctx.agent_id)) is not None:
-            return given
-        if not ctx.depth:
-            return None
-        return self._app_steps() + self._recipe_steps(ctx)
-
     async def _circled(self: "AgentRunner", ctx: Ctx) -> tuple[str, str | None] | None:
         """How an agent KOLONİ stopped (`_stuck`) ends, as (status, why) - or None where it goes
         on. A stop that is not the loop guard's (no `_circling` call) ends it failed with why. A
-        sub-agent's loop guard: `_sub_circled`. The Orchestrator's loop guard (`_counted`), in a
-        turn that is not a night's job (`_attended`; a To-do task's turn is one): the first time it
-        is told to try another way and goes on, then the user is asked on a card
+        sub-agent's loop guard: `_sub_circled`. The Orchestrator's loop guard (`_counted`): the
+        first time it is told to try another way and goes on, then the user is asked on a card
         (`_circling_goes_on`); on Go on it goes on (None), its counts started again. Otherwise it
-        ends. In a night's job it ends failed with why on record, and the night goes on with the
-        next. A To-do task's turn that fails so gets its fix round, then is blocked, and its
-        chat's queue goes on (`backlog.turn_ended`). In a turn that is not a night's job, where
-        work of it is in the project (a change applied), the value is "completed", with KOLONİ's
-        line (CIRCLING_REPORT where nobody answered the card, else why in CIRCLING_LANDED): a
-        guard does not make red a turn whose work landed. The Orchestrator's end is the turn's:
+        ends. Where work of it is in the project (a change applied), the value is "completed", with
+        KOLONİ's line (CIRCLING_REPORT where nobody answered the card, else why in CIRCLING_LANDED):
+        a guard does not make red a turn whose work landed. The Orchestrator's end is the turn's:
         nothing more is waited for or told (`_guard_ended`, `_loop_steps`)."""
         why = self._stuck.pop(ctx.agent_id)
         call_id = self._circling.pop(ctx.agent_id, None)
@@ -489,18 +395,22 @@ class LimitsMixin:
             return "failed", why
         if ctx.depth:
             return self._sub_circled(ctx, call_id, why)
-        attended = self._attended(ctx)
-        said = await self._circling_goes_on(ctx, call_id, why) if attended else ""
+        said = await self._circling_goes_on(ctx, call_id, why)
         if said is True:
             self._counts.pop(ctx.agent_id, None)
             return None
         self._stopped_by_koloni(ctx)
         self._guard_ended.add(ctx.agent_id)
-        with self._factory() as session:  # (written in the project, or a copy taken in)
-            landed = attended and session.scalar(
+        with self._factory() as session:  # (written in the project, a copy or a branch taken in)
+            landed = session.scalar(
                 select(FileChange.id)
                 .where(FileChange.run_id == ctx.run_id, FileChange.status == "applied")
                 .limit(1)
+            ) or any(  # (a branch's merge: its records "merged", its commit made - no PR's)
+                (merge.commit or {}).get("state") == "committed"
+                for merge in session.scalars(
+                    select(Merge).where(Merge.run_id == ctx.run_id, Merge.status == "applied")
+                )
             )
         if not landed:
             if said:
@@ -605,17 +515,13 @@ class LimitsMixin:
         return f"\n\n{TRY_ANOTHER_WAY}"
 
     def _stopped_before(self: "AgentRunner", name: str, past: Agent) -> str:
-        """`_go_on`'s words, told with its result, of an agent of an earlier turn that failed at
-        a step limit (STOPPED_BEFORE) or that KOLONİ stopped going round in circles or moving
-        nothing (STOPPED_CIRCLING); "" for any other end. Read from its record, as the turn that
-        marked it is over: KOLONİ's own stop (`stopped_by_koloni`) with its loop guard's or idle
-        clock's why."""
+        """`_go_on`'s words, told with its result, of an agent of an earlier turn that KOLONİ
+        stopped going round in circles or moving nothing (STOPPED_CIRCLING); "" for any other end.
+        Read from its record, as the turn that marked it is over: KOLONİ's own stop
+        (`stopped_by_koloni`) with its loop guard's or idle clock's why."""
         error = past.error or ""
         if past.status != "failed":
             return ""
-        if _at_a_step_limit(error):
-            why = f"{self._app_steps()} steps" if error == "step_limit" else error
-            return STOPPED_BEFORE.format(name=name, why=why)
         idle = AGENT_IDLE.split("{", 1)[0]
         if past.stopped_by_koloni and error.startswith((signs.CIRCLING, idle)):
             return STOPPED_CIRCLING.format(name=name, why=error)
@@ -624,10 +530,9 @@ class LimitsMixin:
     def _third_opening(self: "AgentRunner", ctx: Ctx, call_id: str, role: str, recipe: bool) -> str:
         """`_propose`, before an agent of `role` is opened (spawn_agent, a go on): where KOLONİ
         stopped STOPPED_TWICE of the role's agents in this turn (`_koloni_stop`), it is opened only
-        on the user's word. In a turn that is not a night's job (`_attended`) the spawn's own card
-        asks it, whatever "Ask before opening" says, with THIRD_ASKED as its reason (`chosen_why`;
-        the Orchestrator never answers that card for the user: `_spawn_word`). In a night's job
-        it is not opened at all: ToolError with THIRD_REFUSED. "": no such opening - fewer
+        on the user's word: the spawn's own card asks it, whatever "Ask before opening" says, with
+        THIRD_ASKED as its reason (`chosen_why`; the Orchestrator never answers that card for the
+        user: `_spawn_word`). "": no such opening - fewer
         stops, a step of a team's recipe (`recipe`), or a call of KOLONİ's own."""
         if (
             recipe
@@ -638,8 +543,6 @@ class LimitsMixin:
             call = session.get(ToolCall, call_id)
             if call is not None and call.provider_call_id.startswith("koloni_"):
                 return ""
-        if not self._attended(ctx):
-            raise ToolError(THIRD_REFUSED.format(role=role))
         return THIRD_ASKED.format(role=role)
 
     @staticmethod
@@ -704,8 +607,8 @@ class LimitsMixin:
     ) -> str:
         """`_session_loop`'s call after which `_circled` ended a CLI session: where its last step is
         due (`_last_step_due`), LAST_STEP to go with the call's result, and LAST_STEP_SECONDS from
-        now for its last message, which is no step (`_Transcript.last_word`: not counted, nor held
-        to a step limit or its role's - only to the turn's own limits, as any step). Where none is
+        now for its last message, which is no step (`_Transcript.last_word`: not held to its
+        role's limits - only to the turn's own, as any step). Where none is
         due it raises the SessionStop of its end."""
         if not self._last_step_due(ctx, end):
             raise _session_stop(end)
@@ -739,7 +642,7 @@ class LimitsMixin:
     async def _circling_goes_on(
         self: "AgentRunner", ctx: Ctx, call_id: str, why: str
     ) -> bool | str:
-        """`_circled` for the Orchestrator in a turn that is not a night's job: the first time it
+        """`_circled` for the Orchestrator: the first time it
         is told to try another way or end (CIRCLING_NUDGE) and goes on; after that the user is
         asked on a card (Go on / Stop here), told on the desktop too (`_tell_stuck`). True: it
         goes on. Else CIRCLING_REPORT where nobody answered in CIRCLING_WAIT, "" for any other
@@ -801,27 +704,25 @@ class LimitsMixin:
         )
 
     def _tell_stuck(self: "AgentRunner", ctx: Ctx, tool: str) -> None:
-        """Tell the desktop, as the card goes up, that the Orchestrator seems stuck - as a
-        night's end is told (`away.send`): where notices are on, within `_toasts`. Never fails
-        the turn."""
+        """Tell the desktop, as the card goes up, that the Orchestrator seems stuck (`web.send`):
+        where notices are on, within `_toasts`. Never fails the turn."""
         with contextlib.suppress(Exception):
             with self._factory() as session:
                 project = self._project(session, ctx.cid)
                 if not (app_settings(session).notify_desktop and self._toasts.take(ctx.cid)):
                     return
                 note = (project.name if project else None, CIRCLING_TOLD.format(tool=tool))
-            away.send(note)
+            web.send(note)
 
     def _arm_todo_deadline(self: "AgentRunner", run_id: str) -> None:
-        """Start a To-do task's turn's clocks: its Orchestrator counts no steps, so the turn ends
+        """Start the clocks of a turn on a task's words: nobody may watch it, so the turn ends
         where nothing moves (`_progress`) and, as a last resort, at Settings' ceiling of hours
-        (`away.unattended`; none where it is empty) - as one over its budget ends: failed with
-        why, its copies kept - so its task gets its fix round, then is blocked, and the run goes
-        on. No ceiling here for a night's job: it has its own (`_arm_deadline`)."""
+        (`unattended`; none where it is empty) - as one over its budget ends: failed with why,
+        its copies kept."""
         self._progress(run_id, arm=True)
         with self._factory() as session:
-            hours = away.unattended(session)[1]
-        if run_id in self._away_jobs or not hours:  # (a night's job: `_arm_deadline`)
+            hours = unattended(session)[1]
+        if not hours:
             return
         later = self.call_later or asyncio.get_running_loop().call_later
         self._away_timers[run_id] = later(hours * 3600.0, self._todo_ceiling, run_id, hours)
@@ -829,8 +730,7 @@ class LimitsMixin:
     def _todo_ceiling(self: "AgentRunner", run_id: str, hours: int) -> None:
         """`_arm_todo_deadline`'s hours are up: the turn stops (TODO_TOO_LONG, `_over_budget`) -
         but not while it waits for the user's word (`_waits_for_user`; a To-do task's card waits
-        for it), as a night's job that waits is spared (`_deadline`): its ceiling is then looked
-        at again a minute later."""
+        for it): its ceiling is then looked at again a minute later."""
         with self._factory() as session:
             waits = self._waits_for_user(session, run_id)
         if waits:
@@ -839,17 +739,73 @@ class LimitsMixin:
             return
         self._over_budget(run_id, TODO_TOO_LONG.format(hours=hours, s="" if hours == 1 else "s"))
 
+    def _arm_living_ceiling(self: "AgentRunner", agent_id: str) -> None:
+        """An agent that works on after its answer (`_lives`) - nobody may watch it, and a native
+        CLI's has no idle clock (`_agent_moved`) -: at Settings' ceiling of hours (`turn_hours`;
+        none where it is empty) KOLONİ stops it (`_living_ceiling`). Its clock, by its own id
+        among the turns' (`_away_timers`), goes as it ends (`_ended_living`)."""
+        with self._factory() as session:
+            hours = unattended(session)[1]
+        later = self.call_later or asyncio.get_running_loop().call_later
+        if hours:
+            self._away_timers[agent_id] = later(
+                hours * 3600.0, self._living_ceiling, agent_id, hours
+            )
+        # (its idle clock, set as it started at a watched agent's minutes: Settings' from now on)
+        known = self._ctxs.get(agent_id)
+        if known is not None and (idle := self._agent_clocks.pop(agent_id, None)) is not None:
+            idle.cancel()
+            self._agent_moved(known, arm=True)
+
+    def _living_ceiling(self: "AgentRunner", agent_id: str, hours: int) -> None:
+        """`_arm_living_ceiling`'s hours are up: the agent stops as the turn's limit stops one that
+        outlived its answer (`_over_living`) - failed with why (LIVED_TOO_LONG), its copy kept -
+        but not while a card of it waits for the user, as a To-do task's turn that waits is spared
+        (`_todo_ceiling`): looked at again a minute later. Nothing for one that ended."""
+        self._away_timers.pop(agent_id, None)
+        work, known = self._own_work.get(agent_id), self._ctxs.get(agent_id)
+        if work is None or work.done() or known is None or not self._lives_on(agent_id):
+            return  # (ended, or waited for by its answer again: `_no_copy_lives`)
+        with self._factory() as session:
+            waits = any(
+                session.scalar(query.limit(1)) is not None
+                for query in (
+                    select(Command.id).where(
+                        Command.agent_id == agent_id, Command.status == "proposed"
+                    ),
+                    select(Question.id).where(
+                        Question.agent_id == agent_id, Question.status == "pending"
+                    ),
+                    select(FileChange.id).where(
+                        FileChange.agent_id == agent_id, FileChange.status == "proposed"
+                    ),
+                    select(WebRequest.id).where(
+                        WebRequest.agent_id == agent_id, WebRequest.status == "proposed"
+                    ),
+                    select(Agent.id).where(
+                        Agent.parent_agent_id == agent_id, Agent.status == "proposed"
+                    ),
+                )
+            )
+        if waits:
+            later = self.call_later or asyncio.get_running_loop().call_later
+            self._away_timers[agent_id] = later(MINUTE, self._living_ceiling, agent_id, hours)
+            return
+        self._stopped_one[agent_id] = LIVED_TOO_LONG.format(
+            hours=hours, s="" if hours == 1 else "s"
+        )
+        self._set_agent(known.cid, agent_id, stopped_by_koloni=True)
+        work.cancel()
+
     def _waits_for_user(self: "AgentRunner", session, run_id: str) -> bool:
         """Whether a turn waits for the user's word: a card, a command, a change or an agent
-        asked about, or a night's job that waits."""
+        asked about."""
         run = session.get(Run, run_id)
         if run is None:
             return False
-        task = away.job_of(session, run.conversation_id)
         return (
             run.status == "waiting_approval"
             or self._asking.get(run_id, 0) > 0
-            or (task is not None and task.away_state == "waits")
             or any(
                 session.scalar(query.limit(1)) is not None
                 for query in (
@@ -867,14 +823,14 @@ class LimitsMixin:
     def _progress(self: "AgentRunner", run_id: str, arm: bool = False) -> None:
         """Something real moved in a turn - a file of it changed, an agent finished its work, a
         command that failed passed (`_counted`): its clock of minutes with nothing moving
-        (`away.unattended`) starts again. `arm`: start its clock (a To-do task's turn, a night's
-        job); without it, a turn with no clock is not timed. At their end: `_progress_due`."""
+        (`unattended`) starts again. `arm`: start its clock (a To-do task's turn); without it, a
+        turn with no clock is not timed. At their end: `_progress_due`."""
         if (timer := self._progress_timers.pop(run_id, None)) is not None:
             timer.cancel()
         elif not arm:
             return
         with self._factory() as session:
-            minutes = away.unattended(session)[0]
+            minutes = unattended(session)[0]
         later = self.call_later or asyncio.get_running_loop().call_later
         self._progress_timers[run_id] = later(minutes * 60.0, self._progress_due, run_id)
 
@@ -883,8 +839,8 @@ class LimitsMixin:
         why (NO_PROGRESS) - unless it is not idle, and its clock starts again: it waits for the
         user (`_waits_for_user`), a command of it runs that does not keep running (a server's
         does not count) or a model step is under way (a command has no time limit unless the
-        app's Longest command is set - the turn's ceiling of hours, where one is set, or its
-        night's stop time ends one that hangs), a test run of its end check is at work or waits
+        app's Longest command is set - the turn's ceiling of hours, where one is set, ends one
+        that hangs), a test run of its end check is at work or waits
         for the machine or for a copy another of KOLONİ's runs holds (`checking`), an agent below
         the Orchestrator moved within those minutes - a call of its work brought something new,
         or its work moved (`_worked_below`, `_agent_moved`; not an answer to a message: an
@@ -892,7 +848,7 @@ class LimitsMixin:
         changed (a native CLI's own edits too, on record as they are seen) or an agent of it
         finished. Nothing for a turn no longer on record."""
         with self._factory() as session:
-            minutes = away.unattended(session)[0]
+            minutes = unattended(session)[0]
             if session.get(Run, run_id) is None:
                 return
             since = now() - timedelta(minutes=minutes)
@@ -939,13 +895,13 @@ class LimitsMixin:
         starts again, its word of being idle unsaid. `arm`: its clock is set and nothing moved -
         it starts its work (`_run_child`: an agent opened moves its opener, not itself), or its
         minutes ran out (`_agent_due`: `told`, whether it was told it was idle). The clock is
-        WATCHED_MINUTES in a turn that is not a night's job (`_attended`), else Settings'
-        minutes; at their end `_agent_due`. Not an answer to a message (an exchange of messages
-        alone keeps nothing going), nor the Orchestrator, nor a speech, nor a CLI working with its
-        own tools - whose own reads KOLONİ does not see, and which is stopped only where it calls
-        one of KOLONİ's tools (the loop guard): none is armed for them.
-        shortcut: a native CLI that `cli_surface` runs the older way after its start has none
-        either; arm it there if one is seen idle."""
+        WATCHED_MINUTES, else - an agent that works on after its answer - Settings' minutes; at
+        their end `_agent_due`. Not an answer to a message (an exchange of messages alone keeps
+        nothing going), nor the Orchestrator, nor a speech, nor a CLI working with its own tools -
+        whose own reads KOLONİ does not see, and which is stopped only where it calls one of
+        KOLONİ's tools (the loop guard): none is armed for them. shortcut: a native CLI that
+        `cli_surface` runs the older way after its start has none either; arm it there if one is
+        seen idle."""
         if not ctx.depth or ctx.answering:
             return
         if not arm:
@@ -962,11 +918,12 @@ class LimitsMixin:
         self._agent_stamps.setdefault(ctx.agent_id, now())  # (its clock's first start)
 
     def _agent_minutes(self: "AgentRunner", ctx: Ctx) -> int:
-        """`_agent_moved`'s minutes: WATCHED_MINUTES, or Settings' for a night's job."""
-        if self._attended(ctx):
+        """`_agent_moved`'s minutes: WATCHED_MINUTES, or Settings' for one nobody may watch - an
+        agent that works on after its answer (`_lives_on`)."""
+        if not self._lives_on(ctx.agent_id):
             return WATCHED_MINUTES
         with self._factory() as session:
-            return away.unattended(session)[0]
+            return unattended(session)[0]
 
     def _agent_clock_off(self: "AgentRunner", agent_id: str) -> None:
         """`_forget_turn`: an agent's own clock goes with its turn."""
@@ -997,7 +954,7 @@ class LimitsMixin:
         on. A CLI session is busy while it is heard from (`last_event_at`: a word or a call),
         which is all that shows of its model's time.
         shortcut: one `stop_agent` cannot stop - a step of a team's recipe, one not opened by
-        spawn_agent, a turn on a message - is told, then left to its step limit and the turn's
+        spawn_agent, a turn on a message - is told, then left to its loop guard and the turn's
         clocks; its clock ends here. Stop those too if one is seen idle.
         shortcut: no last step after the idle clock's stop: it cancels the agent's task; end it at
         its next call instead if its reports are missed."""
@@ -1076,13 +1033,12 @@ class LimitsMixin:
             )
         )
 
-    # --- an Orchestrator whose model is slow, in a turn that is not a night's job ----------
+    # --- an Orchestrator whose model is slow ----------------------------------------------
 
     def _slow(self: "AgentRunner", ctx: Ctx, arm: bool = False) -> None:
-        """The Orchestrator of a turn that is not a night's job (`_attended`, read as its clock is
-        first set) heard from its model - a step began, words
+        """The Orchestrator of a turn heard from its model - a step began, words
         or thinking came, a call of it began or ended (`_set_agent`'s `last_event_at`, `_touch`) -
-        or, `arm`, its model is asked now: its slow clock starts again, and a card of it is closed.
+        or, `arm`, its model is asked now: its slow clock starts again.
         Not `_progress`'s notion of a turn that moves: an open model step is busy there, and here
         that is the slow model itself.
         shortcut: no sub-agent has one - a provider that fails it moves it on (`_moved_on`), and
@@ -1097,7 +1053,7 @@ class LimitsMixin:
         if ctx.depth or ctx.answering or ctx.discussion:
             return
         slow = self._slow_turns.get(ctx.run_id)
-        if slow is None and arm and self._attended(ctx):
+        if slow is None and arm:
             slow = self._slow_turns[ctx.run_id] = _Slow(ctx.agent_id)
         if slow is None or slow.agent_id != ctx.agent_id or not (arm or slow.timer):
             return
@@ -1113,8 +1069,7 @@ class LimitsMixin:
         slow.timer = later(WATCHED_SLOW_MINUTES * 60.0, self._slow_due, run_id)
 
     def _slow_off(self: "AgentRunner", ctx: Ctx) -> None:
-        """`_slow`: its model is no longer asked, or was heard from - no clock, and its card is
-        closed (it ends by itself; `_slow_ended` waits for that)."""
+        """`_slow`: its model is no longer asked, or was heard from - no clock."""
         slow = self._slow_turns.get(ctx.run_id)
         if (
             slow is not None
@@ -1128,32 +1083,25 @@ class LimitsMixin:
         if (slow := self._slow_turns.pop(run_id, None)) is not None:
             slow.off()
 
-    async def _slow_ended(self: "AgentRunner", ctx: Ctx) -> None:
-        """`_loop_end`: the Orchestrator's work is over - its card's end is waited for before the
-        turn's is on record (its `_ask_user` puts the run back to "running" as it ends)."""
-        if ctx.depth or ctx.answering or ctx.discussion:
-            return
-        self._slow_off(ctx)
-        slow = self._slow_turns.pop(ctx.run_id, None)
-        if slow is not None and slow.card is not None:
-            await asyncio.shield(asyncio.gather(slow.card, return_exceptions=True))
+    def _slow_ended(self: "AgentRunner", ctx: Ctx) -> None:
+        """`_loop_end`: the Orchestrator's work is over - its clock goes."""
+        if not (ctx.depth or ctx.answering or ctx.discussion):
+            self._slow_dropped(ctx.run_id)
 
     def _slow_due(self: "AgentRunner", run_id: str) -> None:
-        """`_slow`'s minutes are up: the user is asked on one card, unless the wait is not the
-        model's - a card or anything else of the turn waits for the user (they are slow, not the
-        model), a call of the Orchestrator's is at work (KOLONİ's time: a sub-agent, a command), or
-        it is not at work itself (in line for a place): then its clock starts again. The card says
-        its model and how long: the limits gone by with no word.
+        """`_slow`'s minutes are up: KOLONİ's line in the chat says so, once - the clock is set
+        again only when its model is heard from - unless the wait is not the model's: a card or
+        anything else of the turn waits for the user (they are slow, not the model), a call of the
+        Orchestrator's is at work (KOLONİ's time: a sub-agent, a command), or it is not at work
+        itself (in line for a place): then its clock starts again. Nothing is stopped: Stop is
+        the user's.
+        shortcut: the line is said once a turn (`_koloni_line`), so a second silence of the same
+        model in it is not said again; word them apart if users miss it.
         shortcut: a CLI's spawn_agent answered at once stays at work on record till its sub-agent
-        is back - no card meanwhile; tell the two apart if a CLI is seen silent then."""
+        is back - no line meanwhile; tell the two apart if a CLI is seen silent then."""
         slow = self._slow_turns.get(run_id)
         ctx = self._ctxs.get(slow.agent_id) if slow is not None else None
-        if (
-            slow is None
-            or ctx is None
-            or slow.timer is None
-            or (slow.card is not None and not slow.card.done())
-        ):
+        if slow is None or ctx is None or slow.timer is None:
             return
         with self._factory() as session:
             lead = session.get_one(Agent, ctx.agent_id)
@@ -1176,174 +1124,19 @@ class LimitsMixin:
         if busy:
             self._slow_timer(run_id)
             return
-        slow.waited += 1
         said = SLOW_SILENT.format(
-            who=f"{provider} · {model}" if model else provider,
-            minutes=slow.waited * WATCHED_SLOW_MINUTES,
+            who=f"{provider} · {model}" if model else provider, minutes=WATCHED_SLOW_MINUTES
         )
-        slow.card = asyncio.ensure_future(self._slow_asked(ctx, said))
-
-    async def _slow_asked(self: "AgentRunner", ctx: Ctx, said: str) -> None:
-        """`_slow_due`'s card, asked beside the model's work, which keeps its place: Keep waiting -
-        its clock again, a whole limit; Stop and pick another model - KOLONİ's line, then the turn
-        ends as the user's Stop ends it, its work kept. No answer: it waits - this card never ends
-        the turn by itself. The Orchestrator never answers it for the user (it has no `kind`).
-        Closed, not answered, when its model
-        is heard from or no longer asked (`_slow_off`), at Stop, and at the turn's end.
-        shortcut: no "Use <model>" answer - the Orchestrator's model is the chat's, the user's own
-        pick, and `_moved_on` moves no lead; offer the next of its tier if the user asks."""
-        ids: list[str] = []
-        try:
-            _status, word = await self._ask_user(
-                ctx,
-                None,
-                {"question": SLOW_ASKED.format(said=said), "options": [SLOW_WAIT, SLOW_STOP]},
-                leave=True,
-                ids=ids,
-                aside=False,
-            )
-        except asyncio.CancelledError:
-            self._slow_closed(ctx, ids)
-            raise
-        if word.removeprefix(ANSWER_PREFIX) == SLOW_STOP:
-            self._koloni_line(ctx.cid, ctx.run_id, SLOW_STOPPED.format(said=said))
-            self.cancel(ctx.run_id)
-        elif (slow := self._slow_turns.get(ctx.run_id)) is not None and slow.timer is not None:
-            self._slow_timer(ctx.run_id)
-
-    def _slow_closed(self: "AgentRunner", ctx: Ctx, ids: list[str]) -> None:
-        """`_slow_asked`'s card closed with no answer: on record as not answered."""
-        if not ids:
-            return
-        with self._factory() as session:
-            question = session.get_one(Question, ids[0])
-            if question.status != "pending":
-                return
-            question.status = "cancelled"
-            session.commit()
-            payload = question_out(question)
-        self.bus.emit(ctx.cid, ctx.run_id, "question.updated", payload)
-
-    def _attended(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether the user can be asked on a card in this turn: any turn but a night's job
-        (`_away_jobs`) - a To-do task's turn is its chat's, and counts."""
-        return ctx.run_id not in self._away_jobs
-
-    async def _more_steps(self: "AgentRunner", ctx: Ctx) -> bool:
-        """A sub-agent - a team's coordinator too - that came to the app's step limit asks the
-        user on a card under the call that opened it: Continue gives it the project's
-        `continue_steps` (the app's step limit in a chat with no project) on top of the steps its
-        job took (`_give_steps`), and it goes on where it is (True); Stop here ends it (False),
-        and where the user chose it the agent is not to go on in this turn (`_stopped_here`). The
-        Orchestrator may answer the card for the user, either way (`_decide_after`): at once at
-        Full auto or while the chat is under Away, and after the app's minutes where the user lets
-        it - not where it is a CLI at Full auto alone, past the turn's tokens, or over KOLONİ's
-        month budget or its provider's limits (`_lead_answers`). At Full auto the card comes once
-        for each agent in a turn (`_budgeted`; a go on by message, `_go_on_gate`, counts as its
-        once too): past that it ends. No card where nobody would be there to answer - a night's
-        job (a To-do task's turn gets one) - nor for a job with a limit of its own (a speech), an
-        answer, or a turn on another's message (its sender waits for the reply), nor for an agent
-        `_halt` marked or one no call opened. Nor where its work is kept on a card of its own with
-        Continue on it (`_kept_card_comes`: that ends at once and holds nobody up). Its role's
-        step limit still holds: Continue gives at most what the role has left, and none is asked
-        where it has none left."""
-        if not await self._steps_card_offered(ctx):
-            return False
-        key = (ctx.run_id, ctx.name.casefold())
-        taken = self._steps_used.get(ctx.agent_id, 0)
-        with self._factory() as session:
-            call_id = session.get_one(Agent, ctx.agent_id).tool_call_id
-            project = self._project(session, ctx.cid)
-            steps = project.continue_steps if project else self._app_steps()
-        if (role := self._role_now(ctx).role_steps) is not None:
-            steps = min(steps, role - self._role_before(ctx) - taken)
-        if call_id is None or steps <= 0:
-            return False
-        go_on, ids = STEPS_CONTINUE.format(steps=steps), []
-        try:
-            _status, word = await self._ask_user(
-                ctx,
-                call_id,
-                {
-                    "question": STEPS_ASKED.format(name=ctx.name, taken=taken, steps=steps),
-                    "options": [go_on, STEPS_STOP],
-                },
-                leave=True,
-                ids=ids,
-                kind="steps",
-            )
-        except _NobodyToAsk:
-            return False
-        by_user = self._who_answered(ctx, ids) == "The user"
-        if word.removeprefix(ANSWER_PREFIX) != go_on:
-            if by_user:  # (the Orchestrator's own Stop here is its decision: it knows it)
-                self._stopped_here.add(key)
-            return False
-        how = self._how_lead(ctx)
-        whose = (
-            "the user's Continue" if by_user else f"the Orchestrator's answer for the user {how}"
-        )
-        self._budgeted[key] = self._give_steps(ctx, whose, taken, steps)
-        self._nudge(ctx, CONTINUE_WORDS.format(steps=steps))
-        return True
-
-    async def _steps_card_offered(self: "AgentRunner", ctx: Ctx) -> bool:
-        """`_more_steps`: whether its card is asked at all."""
-        if (
-            not ctx.depth
-            or ctx.max_steps
-            or not _goes_on(ctx)
-            or ctx.in_turn
-            or ctx.agent_id in self._halted
-            or ctx.run_id in self._away_jobs
-            or await self._kept_card_comes(ctx)
-        ):
-            return False
-        return not ((ctx.run_id, ctx.name.casefold()) in self._budgeted and self._full_auto(ctx))
-
-    def _left_undone(self: "AgentRunner", ctx: Ctx) -> str:
-        """What its opener is told of an agent that stopped at a step limit, so its part is
-        handed on, not taken for done: USER_STOPPED_HERE where the user ended it on its card,
-        GIVEN_UNDONE where it had its more steps once in this turn (`_budgeted`), else
-        LEFT_UNDONE - never to go on in the first two cases (`_go_on_gate`)."""
-        key = (ctx.run_id, ctx.name.casefold())
-        if key in self._stopped_here:
-            return USER_STOPPED_HERE
-        return GIVEN_UNDONE if key in self._budgeted else LEFT_UNDONE
-
-    def _app_steps(self: "AgentRunner") -> int:
-        """The app's step limit, as Settings › Limits and money has it (`app_steps`)."""
-        with self._factory() as session:
-            return app_steps(session, self.settings.max_steps)
-
-    def _recipe_steps(self: "AgentRunner", ctx: Ctx) -> int:
-        """A team lead's steps on top of the app's limit for its recipe: it runs the recipe step
-        by step - opening each step's agents, waiting, reading what came back - and a recipe of
-        six steps does not fit in the app's limit, so it has LEAD_STEPS_PER_RECIPE_STEP more
-        for each step of its row's recipe, and as much again for each Ask for changes on it, up
-        to ASKED_ROUNDS_PAID. Read at each step: a recipe is sent back while its runner works. 0
-        for any agent but a team lead at depth 1. (The Orchestrator, which runs a row no lead
-        runs, counts no steps of its own: `_step_limit`.)"""
-        if ctx.depth != 1:
-            return 0
-        steps = 0
-        with self._factory() as session:
-            for row, _team, lead in self._rows(session, ctx.cid):
-                if lead and lead.name == ctx.role and (state := self._live_state(row, ctx.run_id)):
-                    asked = min(state.get("asked", 0), ASKED_ROUNDS_PAID)
-                    steps += len(recipe_run.graph_of(state).steps) * (1 + asked)
-        return LEAD_STEPS_PER_RECIPE_STEP * steps
+        self._koloni_line(ctx.cid, run_id, said)
 
     def _full_auto(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether the turn runs at Full auto: its chat's level is Full auto and the turn is not a
-        night's job (`_away_jobs`; a To-do task's turn counts). What that changes is decided where
-        it is read: a command's checks, and which of KOLONİ's cards the Orchestrator answers for
-        the user (`_decide_after`): Full auto alone never lets it answer a sub-agent's opening -
-        the chat under Away, or the app's away setting after its minutes, does.
+        """Whether the turn runs at Full auto: its chat's level is Full auto (a To-do task's turn
+        counts). What that changes is decided where it is read: a command's checks, and which of
+        KOLONİ's cards the Orchestrator answers for the user (`_decide_after`): Full auto alone
+        never lets it answer a sub-agent's opening - the app's away setting after its minutes
+        does.
         shortcut: a session per call, at every command look too; cache it per run once a
         turn is seen to feel it (the level may change mid-turn: read it then)."""
-        if ctx.run_id in self._away_jobs:
-            return False
         with self._factory() as session:
             return session.get_one(Conversation, ctx.cid).permission_mode == "full_auto"
 

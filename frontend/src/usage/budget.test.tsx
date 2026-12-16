@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { Board, Budget } from '../api/types'
 import { Composer } from '../chat/Composer'
 import { renderApp } from '../shell/appHarness'
-import { Toasts } from '../shell/Toasts'
+import { NotificationBell } from '../shell/NotificationBell'
 import { resetStoreForTests } from '../state/store'
 import { BudgetPill, BudgetSection } from './Budget'
 
@@ -154,7 +154,13 @@ test('over the budget a message waits for the user’s word: Go on sends it over
   const onSend = vi
     .fn()
     .mockRejectedValueOnce(new ApiError(409, "KOLONİ is over this month's budget (13 of 12 USD): say to go on over it"))
-  const props = { running: false, permissionMode: 'ask' as const, onSend, onStop: vi.fn(), onPermissionMode: vi.fn() }
+  const props = {
+    running: false,
+    permissionMode: 'auto_edit' as const,
+    onSend,
+    onStop: vi.fn(),
+    onPermissionMode: vi.fn(),
+  }
   render(<Composer {...props} />)
   const box = screen.getByLabelText('Message')
   await userEvent.type(box, 'more{Enter}')
@@ -175,21 +181,27 @@ test('over the budget a message waits for the user’s word: Go on sends it over
   expect(screen.queryByRole('group', { name: 'Over this month’s budget' })).toBeNull()
 })
 
-test('reaching 80% is said once in a toast, whose Open goes to Usage', async () => {
+test('reaching 80% is said once on the bell, whose Open goes to Usage', async () => {
   const board: Board = { backlog_waiting: 0, limit: null, running: 0, conversations: [], conflicts: [] }
   const onUsage = vi.fn()
-  const toasts = (budget: Budget | null) => (
-    <Toasts board={board} budget={budget} shownId={null} onOpen={vi.fn()} onUsage={onUsage} />
+  const bellIn = document.body.appendChild(document.createElement('span'))
+  const bell = (budget: Budget | null) => (
+    <NotificationBell board={board} budget={budget} shownId={null} onOpen={vi.fn()} onUsage={onUsage} bellIn={bellIn} />
   )
-  const { rerender, container } = render(toasts(null))
+  const { rerender, container } = render(bell(null))
+  const live = container.querySelector('[aria-live="polite"]') as HTMLElement
   // The first reading is how things stand, not news.
-  rerender(toasts(under))
-  expect(container.querySelectorAll('.toast')).toHaveLength(0)
-  rerender(toasts(spend()))
-  expect(container.querySelector('.toast')).toHaveTextContent('KOLONİ has used 87% of its monthly budget')
-  rerender(toasts(spend({ spent: 11, share: 11 / 12 })))
-  expect(container.querySelectorAll('.toast')).toHaveLength(1)
-  await userEvent.click(screen.getByRole('button', { name: 'Open' }))
+  rerender(bell(under))
+  expect(live).toBeEmptyDOMElement()
+  expect(bellIn).toBeEmptyDOMElement()
+  rerender(bell(spend()))
+  expect(live).toHaveTextContent('KOLONİ has used 87% of its monthly budget')
+  rerender(bell(spend({ spent: 11, share: 11 / 12 })))
+  await userEvent.click(screen.getByRole('button', { name: 'Notifications, 1 new' }))
+  const list = screen.getByRole('dialog', { name: 'Recent notifications' })
+  expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+  expect(list).toHaveTextContent('KOLONİ has used 87% of its monthly budget')
+  await userEvent.click(within(list).getByRole('button', { name: 'Open' }))
   expect(onUsage).toHaveBeenCalled()
-  expect(container.querySelectorAll('.toast')).toHaveLength(0)
+  expect(document.querySelector('.toast')).toBeNull()
 })

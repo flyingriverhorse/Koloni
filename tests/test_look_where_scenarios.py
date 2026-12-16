@@ -1,298 +1,13 @@
-"""k-bakis-yeri P: KOLONİ's look at a recipe's work (a recipe with no Review step of its own, at
-Test and review) reads and runs where that work is - the recipe's copy, where the end gate's own
-tests ran - never the project, which does not have it yet. A fake model per agent, a scripted
-executor."""
-
-import os
+"""A Reviewer's commands in a working copy (a team lead's worktree): they run only where what they
+write can be put back, one window at a time in a copy (`_copy_lock`) shared with KOLONİ's own test
+runs, which take it only once they have the machine. (0.2.0: KOLONİ's own look at a turn's end went
+with the end check; these windows and locks are a Reviewer's and run_checks' now.)"""
 
 import pytest
 
-from app.agent.stronger_mixin import ON_HOLD
 from tests.conftest import scaled
-from tests.fakes import ScriptedExecutor
-from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN, teams_of
-from tests.test_claim_scenarios import write
-from tests.test_parallel import until
-from tests.test_proof_end_scenarios import PASS
-from tests.test_proof_review_scenarios import BIG, MERGE
-from tests.test_recipe_run_scenarios import READY, answer, asked, made
-from tests.test_recipes_scenarios import graph
-from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, spawn, step
 
 pytestmark = pytest.mark.no_po
-
-CHECK = "python check.py"
-DONE = [text(f"done {i}") for i in range(3)]
-
-
-def started(make_client, project_dir, mode, reviewer, scripts, **checks):
-    """The user's own recipe - one step, Fix it (Coder), no Review step; its Checks step tests and
-    reviews (and `checks`) - picked for Web app; its Coder writes a big calc.py; KOLONİ's Reviewer
-    as given."""
-    executor = ScriptedExecutor(scripts)
-    client, model = make_client(
-        {
-            "Lead": [spawn("Coder", "fix it", "c1"), *DONE],
-            "Coder": [step(write("calc.py", BIG)), text("fixed")],
-            "Reviewer": reviewer,
-        },
-        executor=executor,
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    patched = client.patch(f"/api/projects/{pid}", json={"check_command": CHECK}, headers=OWN)
-    assert patched.status_code == 200, patched.text
-    recipe = made(
-        client,
-        "Just fix it",
-        {
-            **graph([part("fix", "Fix it", {"role": "Coder"})], [("start", "fix"), ("fix", "end")]),
-            "checks": {"tests": True, "review": True, **checks},
-        },
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode=mode,
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": recipe["id"]}],
-    )
-    return client, executor, cid, run_id
-
-
-def calls_of(snap, name):
-    (agent,) = [a for a in snap["agents"] if a["name"] == name]
-    return {t["provider_call_id"]: t for t in snap["tool_calls"] if t["agent_id"] == agent["id"]}
-
-
-def test_the_look_reads_and_runs_in_the_recipes_copy(make_client, project_dir):
-    reads = step(
-        call("read_file", {"path": "calc.py"}, "r1"),
-        call("run_command", {"command": CHECK}, "r2"),
-    )
-    client, executor, cid, _run_id = started(
-        make_client, project_dir, "auto_edit", [reads, MERGE], [PASS, PASS, PASS]
-    )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=20)
-    looked = calls_of(snap, "Reviewer")
-    # (the file only the copy has: found, not "does not exist")
-    assert looked["r1"]["status"] == "succeeded" and "x89 = 89" in looked["r1"]["result"], looked
-    assert looked["r2"]["status"] == "succeeded", looked["r2"]
-    # (every run - the gate's and the look's own - in the copy; the project untouched)
-    here = os.path.realpath(project_dir)
-    assert [cmd for cmd, _cwd in executor.started] == [CHECK, CHECK], executor.started
-    assert all(os.path.realpath(cwd) != here for _c, cwd in executor.started), executor.started
-    assert not (project_dir / "calc.py").exists()
-    answer(client, asked(snap), "Take in")
-    assert until(client, cid, lambda _s: (project_dir / "calc.py").exists(), timeout=20)
-
-
-def test_what_the_looks_run_writes_in_the_copy_is_not_taken_in(make_client, project_dir):
-    from tests.fakes import Script
-
-    runs = step(call("run_command", {"command": CHECK}, "r2"))
-    wrote = Script(PASS.chunks, writes={"htmlcov/index.html": "<html></html>\n"})
-    client, executor, cid, _run_id = started(
-        make_client, project_dir, "auto_edit", [runs, MERGE], [PASS, wrote, PASS]
-    )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=20)
-    assert calls_of(snap, "Reviewer")["r2"]["status"] == "succeeded", calls_of(snap, "Reviewer")
-    answer(client, asked(snap), "Take in")
-    assert until(client, cid, lambda _s: (project_dir / "calc.py").exists(), timeout=20)
-    assert not (project_dir / "htmlcov").exists()
-
-
-def held_rows(snap, run_id):
-    return [
-        r
-        for m in snap["messages"]
-        if m["role"] == "checked" and m["run_id"] == run_id
-        for r in m["checked"]
-    ]
-
-
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
-def test_work_a_look_still_holds_is_not_taken_in_at_any_level(
-    make_client, wait_run, project_dir, mode
-):
-    from tests.test_proof_review_scenarios import hold
-
-    client, executor, cid, run_id = started(
-        make_client,
-        project_dir,
-        mode,
-        [hold("calc.py: the names are wrong")],
-        [PASS, PASS, PASS],
-        fix_rounds=0,
-    )
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    rows = held_rows(snap, run_id)
-    (kept,) = [r for r in rows if r["kind"] == "not_taken"]
-    # (Fix rounds 0: none were spent - not said "after its fix rounds", k-a11y-2's review)
-    assert kept["text"] == f"Not taken in: {ON_HOLD.removesuffix(' after its fix rounds')}", rows
-    assert kept["reason"] == "on_hold" and kept["merge_id"], kept
-    assert not any(READY in q["question"] for q in snap["questions"]), snap["questions"]
-    assert not (project_dir / "calc.py").exists()
-    # (Fix it says why in KOLONİ's words, by the row's code)
-    fixed = client.post(
-        f"/api/runs/{run_id}/held/fix",
-        json={"merge_id": kept["merge_id"], "reply": "rename them"},
-        headers=OWN,
-    )
-    assert fixed.status_code == 202, fixed.text
-    snap = until(client, cid, lambda s: len([m for m in s["messages"] if m["role"] == "user"]) > 1)
-    said = [m["content"] for m in snap["messages"] if m["role"] == "user"][-1]
-    assert "a look of KOLONİ's still held it" in said and "rename them" in said, said
-
-
-def held_then_fix_it(
-    make_client, wait_run, project_dir, second_look, lower=None, then=None, more=None
-):
-    """A recipe's big change a look holds (Fix rounds 0: kept, "Not taken in: on hold"), then
-    Fix it: its turn's Lead changes one line of it in the kept copy (or does `then`, the agents
-    of its turn `more`); the next look as given. `lower(client, pid, cid)`: done before Fix it."""
-    from tests.test_proof_review_scenarios import hold
-
-    executor = ScriptedExecutor([PASS for _ in range(10)])
-    client, model = make_client(
-        {
-            "Lead": [spawn("Coder", "fix it", "c1"), text("done 0")],
-            "Coder": [step(write("calc.py", BIG)), text("fixed")],
-            "Reviewer": [hold("calc.py: the names are wrong"), second_look],
-            "Reviewer 2": [second_look],
-        },
-        executor=executor,
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    client.patch(
-        f"/api/projects/{pid}", json={"check_command": CHECK, "fix_rounds": 1}, headers=OWN
-    )
-    recipe = made(
-        client,
-        "Just fix it",
-        {
-            **graph([part("fix", "Fix it", {"role": "Coder"})], [("start", "fix"), ("fix", "end")]),
-            "checks": {"tests": True, "review": True, "fix_rounds": 0},
-        },
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": recipe["id"]}],
-    )
-    snap = wait_run(client, cid, run_id)
-    (kept,) = [r for r in held_rows(snap, run_id) if r["kind"] == "not_taken"]
-    if lower is not None:
-        lower(client, pid, cid)
-    model.by_agent["Lead"] += then or [step(write("calc.py", FIXED, "w9")), text("renamed it")]
-    model.by_agent["Lead"] += DONE
-    for name, steps in (more or {}).items():
-        model.by_agent.setdefault(name, []).extend(steps)
-    client.patch(f"/api/conversations/{cid}", json={"lead_hands_code": False}, headers=OWN)
-    went = client.post(
-        f"/api/runs/{run_id}/held/fix",
-        json={"merge_id": kept["merge_id"], "reply": "rename them"},
-        headers=OWN,
-    )
-    assert went.status_code == 202, went.text
-    second = went.json()["run_id"]
-    return client, model, cid, second, wait_run(client, cid, second)
-
-
-FIXED = BIG.replace("x1 = 1", "y1 = 1")
-
-
-def test_fix_it_on_held_work_looks_at_the_whole_kept_work_and_a_merge_takes_it_in(
-    make_client, wait_run, project_dir
-):
-    client, model, cid, second, snap = held_then_fix_it(make_client, wait_run, project_dir, MERGE)
-    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
-    rows = [r["text"] for r in held_rows(snap, second)]
-    # (the fix is one line; the look is of the whole kept work, as Take in brings it)
-    looks = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
-    assert len(looks) == 2, ([a["name"] for a in looks], rows)
-    asked = str(model.calls_of[looks[-1]["name"]][-1])  # (the second turn's look)
-    assert "x89 = 89" in asked and "y1 = 1" in asked, asked[-600:]
-    assert any(one.startswith("Review: Reviewer") and "MERGE" in one for one in rows), rows
-    assert (project_dir / "calc.py").read_bytes() == FIXED.encode()
-
-
-def test_fix_it_on_held_work_a_hold_keeps_it_held(make_client, wait_run, project_dir):
-    from tests.test_proof_review_scenarios import hold
-
-    client, model, cid, second, snap = held_then_fix_it(
-        make_client, wait_run, project_dir, hold("calc.py: still wrong")
-    )
-    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
-    rows = held_rows(snap, second)
-    assert any(r["kind"] == "not_taken" and r["reason"] == "on_hold" for r in rows), [
-        r["text"] for r in rows
-    ]
-    assert not (project_dir / "calc.py").exists()
-
-
-def test_at_the_turns_end_a_hold_after_a_stronger_pass_keeps_the_copy_out(make_client):
-    # (`_stronger_at_end`: the Orchestrator's answer changed nothing - the gate is not run again,
-    # the stronger model's hand-off and its look may still come; a hold then keeps the work out,
-    # as at the gate's end)
-    import asyncio
-
-    from app.agent.ctx import Ctx
-    from app.agent.proof_mixin import Proof
-
-    client, _model = make_client([])
-    runner = client.app.state.runner
-    held = Proof(gated=True)  # (the turn's end gate ran: run_checks alone keeps the copy in)
-    held.verdict = "HOLD"
-    runner._proofs["r"], runner._resumed["r"], runner._copies["lead"] = held, "lead", object()
-    try:
-        asyncio.run(runner._stronger_at_end(Ctx("r", "c", "x", "lead", "Lead", (), 0), "completed"))
-        assert runner._held_back.get("r") == ON_HOLD
-    finally:
-        for one in (runner._proofs, runner._resumed, runner._held_back):
-            one.pop("r", None)
-        runner._copies.pop("lead", None)
-
-
-def chat_off(client, _pid, cid):
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}", json={"after_change": "off"}, headers=OWN
-        ).status_code
-        == 200
-    )
-
-
-def lowered_to_tests_only(client, pid, _cid):
-    assert (
-        client.patch(
-            f"/api/projects/{pid}", json={"after_change": "tests"}, headers=OWN
-        ).status_code
-        == 200
-    )
-
-
-@pytest.mark.parametrize("lower", [chat_off, lowered_to_tests_only], ids=["chat_off", "tests_only"])
-def test_fix_it_on_held_work_keeps_the_held_turns_checks(make_client, wait_run, project_dir, lower):
-    # (B2: the Fix it turn has no recipe - its checks would follow the chat's switch or the
-    # project's After a change, lowered since; the held work goes in by this gate alone)
-    from tests.test_proof_review_scenarios import hold
-
-    client, _model, cid, second, snap = held_then_fix_it(
-        make_client, wait_run, project_dir, hold("calc.py: still wrong"), lower=lower
-    )
-    rows = held_rows(snap, second)
-    assert any(r["kind"] == "review" and "HOLD" in r["text"] for r in rows), rows
-    assert any(r["kind"] == "not_taken" for r in rows), [r["text"] for r in rows]
-    assert not (project_dir / "calc.py").exists()
 
 
 class _Unread:
@@ -345,25 +60,6 @@ def test_a_looks_command_runs_only_where_what_it_writes_can_be_put_back():
     assert "could not put back" in said and "htmlcov/index.html" in said, said
 
 
-def test_a_tracked_file_the_gates_own_test_run_writes_in_the_copy_is_not_the_work(
-    make_client, project_dir
-):
-    # (CL-345: a test that writes a tracked file - a.txt - run by KOLONİ's end check in the
-    # recipe's copy: put back there, never taken in as the work. An agent's own run_command's
-    # writes stay its work, by design.)
-    from tests.fakes import Script
-
-    (project_dir / "a.txt").write_text("as it was\n", encoding="utf-8")
-    wrote = Script(PASS.chunks, writes={"a.txt": "written by a test\n"})
-    client, executor, cid, _run_id = started(
-        make_client, project_dir, "auto_edit", [MERGE], [wrote, PASS, PASS]
-    )
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=20)
-    answer(client, asked(snap), "Take in")
-    assert until(client, cid, lambda _s: (project_dir / "calc.py").exists(), timeout=20)
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "as it was\n", executor.started
-
-
 def test_two_looks_commands_in_one_copy_leave_neither_ones_report(tmp_path):
     # (S1 of the review: the Reviewer's and the Security reviewer's runs at once - A writes its
     # report, B starts, A puts back, B puts back: B's snapshot held A's report and brought it
@@ -371,8 +67,8 @@ def test_two_looks_commands_in_one_copy_leave_neither_ones_report(tmp_path):
     import asyncio
     import contextlib
 
+    from app.agent.check_runs_mixin import CheckRunsMixin
     from app.agent.ctx import Ctx
-    from app.agent.proof_later_mixin import ProofLaterMixin
     from app.agent.review_mixin import ReviewMixin
     from app.workspace import copies
 
@@ -385,7 +81,7 @@ def test_two_looks_commands_in_one_copy_leave_neither_ones_report(tmp_path):
     class Runner:
         _ctxs, _copies, _copy_locks = {"lead": object()}, {"lead": copy}, {}
         _works_in = staticmethod(lambda _ctx: "lead")
-        _copy_lock = ProofLaterMixin._copy_lock
+        _copy_lock = CheckRunsMixin._copy_lock
         _look_kept, _look_untrace = ReviewMixin._look_kept, ReviewMixin._look_untrace
         _look_trace = staticmethod(ReviewMixin._look_trace)
 
@@ -436,8 +132,8 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
     # The window is taken once the run has the machine.)
     import asyncio
 
+    from app.agent.check_runs_mixin import Check, Slots
     from app.agent.ctx import Ctx
-    from app.agent.proof_later_mixin import Check, Slots
     from app.agent.proof_mixin import Proof
     from app.checked.proof import TestRun
     from app.workspace import copies
@@ -449,7 +145,7 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
     runtime.mkdir()
     (project / "calc.py").write_text("x = 1\n", encoding="utf-8")
     copy = copies.make(project, runtime, "waits")
-    lead = Ctx("r", "c", str(project), "lead", "Lead", (), 0)
+    lead = Ctx("r", "c", str(project), "lead", "Lead", (), 1)  # (a team lead in its worktree)
     look = Ctx("r", "c", str(project), "look", "Reviewer", (), 1, parent_id="lead")
     ran = []
 
@@ -471,7 +167,8 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
         "_run_in_copy": run_in_copy,
     }.items():
         monkeypatch.setattr(runner, name, value)
-    runner._copies["lead"], runner._ctxs["lead"], runner._recipe_copy["r"] = copy, lead, "lead"
+    # (the lead's worktree, its Reviewer reading there)
+    runner._copies["lead"], runner._ctxs["lead"] = copy, lead
 
     async def both():
         slot = Slots(1)
@@ -495,8 +192,10 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
     finally:
         for one in (runner._copies, runner._ctxs):
             one.pop("lead", None)
-        runner._recipe_copy.pop("r", None)
         copies.remove(runtime, "waits")
+
+
+TICK = 0.016  # (one tick of Windows' clock, ~15.6 ms)
 
 
 def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_took(tmp_path):
@@ -505,7 +204,7 @@ def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_
     # let go by the lock its key found then, which a junction's path could make another one)
     import asyncio
 
-    from app.agent.proof_later_mixin import SLOT_BUSY, ProofLaterMixin
+    from app.agent.check_runs_mixin import SLOT_BUSY, CheckRunsMixin
     from app.toolbox.tools import ToolError
     from app.workspace import copies
 
@@ -517,8 +216,8 @@ def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_
 
     class Runner:
         _copy_locks: dict = {}
-        _copy_lock = ProofLaterMixin._copy_lock
-        _window_open, _window_close = ProofLaterMixin._window_open, ProofLaterMixin._window_close
+        _copy_lock = CheckRunsMixin._copy_lock
+        _window_open, _window_close = CheckRunsMixin._window_open, CheckRunsMixin._window_close
 
         async def _tests_put_back(self, *_args):
             return None
@@ -545,12 +244,13 @@ def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_
         await held.acquire()
         with pytest.raises(ToolError, match=SLOT_BUSY):
             await runner._window_open(copy, busy, 0.2, [])
-        assert busy["other"] >= 0.2, busy
+        # (a lower bound one clock tick short: Windows' clock ticks ~15 ms - 0.188 seen on CI)
+        assert busy["other"] >= 0.2 - TICK, busy
         asyncio.get_running_loop().call_later(0.3, held.release)
         look = {"other": 1.0}  # (its wait for the machine before)
         await runner._window_open(copy, look, scaled(5), [])
-        # (0.3 s of it, as a timer measures it: Windows' clock ticks in ~15 ms)
-        assert 0.25 <= look["other"] - 1.0 < scaled(5), look
+        # (0.3 s of it, as a timer measures it: Windows' clock ticks in ~15 ms - one tick of room)
+        assert 0.25 - TICK <= look["other"] - 1.0 < scaled(5), look
         await runner._window_close(copy, look)
 
     try:
@@ -565,8 +265,8 @@ def test_code_styles_window_waits_no_longer_than_its_time_and_says_the_copy_busy
     # said busy, never an error out of the gate; held, it is let go after the block)
     import asyncio
 
+    from app.agent.check_runs_mixin import CheckRunsMixin
     from app.agent.kinds_mixin import KindsMixin
-    from app.agent.proof_later_mixin import ProofLaterMixin
     from app.agent.review_mixin import COPY_BUSY
     from app.workspace import copies
 
@@ -577,7 +277,7 @@ def test_code_styles_window_waits_no_longer_than_its_time_and_says_the_copy_busy
 
     class Runner:
         _copy_locks: dict = {}
-        _copy_lock = ProofLaterMixin._copy_lock
+        _copy_lock = CheckRunsMixin._copy_lock
         _copy_window = KindsMixin._copy_window
 
     runner = Runner()

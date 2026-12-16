@@ -96,7 +96,7 @@ class Session:
 
 def test_the_case_file_is_half_english_half_turkish_and_says_what_it_wants():
     cases = json.loads(CASES.read_text("utf-8"))["cases"]
-    assert 36 <= len(cases) <= 44
+    assert 44 <= len(cases) <= 54
     langs = [one["lang"] for one in cases]
     assert abs(langs.count("en") - langs.count("tr")) <= 1
     assert len({one["id"] for one in cases}) == len(cases)

@@ -25,7 +25,7 @@ from tests.test_board import written
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_model_cli import gone
-from tests.test_parallel import statuses, until
+from tests.test_parallel import agent_copy, in_project, statuses, until
 from tests.test_questions import OWN
 from tests.test_spawn import begin, call, reported, role_id, spawn, step
 from tests.test_team_requests_scenarios import API, LEADS, WEB, two_teams
@@ -134,6 +134,7 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "show",
         "web_search",
         "http_request",
+        "read_page",
         "spawn_agent",
         "create_role",
         "add_skill",
@@ -146,7 +147,6 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "add_task",
         "change_task",
         "assess_task",
-        "offer_away",
         "run_checks",  # (0.1.9: KOLONİ's checks now, the Orchestrator's at its own work)
         "read_status",  # (0.1.9: KOLONİ's records of the project, read)
         "post_note",
@@ -158,6 +158,7 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "ask_advisor",  # (0.1.11: a second model's advice)
         "note_decision",  # (0.1.11: a row of Decided for you)
         "suggest_preference",  # (the user's words, a line for their preferences)
+        "take_in",  # (0.2.0: an agent's work goes into the project by the Orchestrator's word)
         "recall_output",
         "command_output",  # (0.1.8: a session is given its tools once, before it serves any)
         "stop_command",
@@ -169,21 +170,24 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
 
 def test_a_change_waits_for_approval_and_the_cli_waits_with_it(session_app, wait_run, project_dir):
     client, provider, _ = session_app(
-        [{"call": "write_file", "args": {"path": "n.txt", "content": "new\n"}}, {"say": "Written."}]
+        [
+            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "new\n"}},
+            {"say": "Written."},
+        ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     change = snap["file_changes"][0]
-    assert change["status"] == "proposed" and not (project_dir / "n.txt").exists()
+    assert change["status"] == "proposed" and not (project_dir / "AGENTS.md").exists()
     assert snap["messages"][-1]["content"] == ""  # a call with nothing said before it
     client.post(f"/api/file-changes/{change['id']}/approve")
     snap = wait_run(client, cid, run_id)
-    assert (project_dir / "n.txt").read_bytes() == b"new\n"
-    assert session_app.record()["results"][0]["content"][0]["text"].startswith("applied: n.txt")
+    assert (project_dir / "AGENTS.md").read_bytes() == b"new\n"
+    assert session_app.record()["results"][0]["content"][0]["text"].startswith("applied: AGENTS.md")
     # (Under the answer, KOLONİ's line on where the work is: B-205.)
     assert [m["content"] for m in snap["messages"] if m["role"] != "checked"][-2:] == [
         "Written.",
-        "In the project: n.txt (+1 −0).",
+        "In the project: AGENTS.md (+1 −0).",
     ]
 
 
@@ -191,15 +195,18 @@ def test_a_declined_change_goes_back_to_the_cli_as_the_users_decision(
     session_app, wait_run, project_dir
 ):
     client, provider, _ = session_app(
-        [{"call": "write_file", "args": {"path": "n.txt", "content": "x"}}, {"say": "Understood."}]
+        [
+            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x"}},
+            {"say": "Understood."},
+        ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     client.post(f"/api/file-changes/{change['id']}/reject")
     snap = wait_run(client, cid, run_id)
     result = session_app.record()["results"][0]
     assert result["isError"] is True and "not a tool error" in result["content"][0]["text"]
-    assert snap["tool_calls"][0]["status"] == "denied" and not (project_dir / "n.txt").exists()
+    assert snap["tool_calls"][0]["status"] == "denied" and not (project_dir / "AGENTS.md").exists()
 
 
 def test_a_tool_outside_the_role_is_neither_listed_nor_run(session_app, wait_run, project_dir):
@@ -224,11 +231,11 @@ def test_stop_ends_the_cli_and_settles_what_was_open(session_app, wait_run, proj
     client, provider, _ = session_app(
         [
             {"say": "Working."},
-            {"call": "write_file", "args": {"path": "n.txt", "content": "x"}},
+            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x"}},
             {"hang": True},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     wait_status(client, cid, "waiting_approval")
     pid = session_app.record()["pid"]
     client.post(f"/api/runs/{run_id}/cancel")
@@ -427,21 +434,28 @@ def test_an_agent_whose_cli_gives_up_waiting_for_a_file_is_at_work_again(
 
 
 def test_a_message_whose_reply_the_cli_stopped_waiting_for_is_closed_with_the_turn(
-    session_app, wait_run, project_dir, tmp_path, monkeypatch
+    session_app, wait_run, project_dir, tmp_path, monkeypatch, gate
 ):
+    # (the Coder's CLI asks the finished Reviewer - one at work, waiting for its sub-agents
+    # too, is handed a note at its next step since F640, and takes no answer turn)
     go, held = tmp_path / "go", threading.Event()
     client, provider, _ = session_app(
         [
-            {"send": "message_agent", "args": {"to": "Lead", "message": "ok?"}},
+            {"send": "message_agent", "args": {"to": "Reviewer", "message": "ok?"}},
             {"wait_for": str(go)},
             {"say": "A done"},
         ],
         default_steps={
             "Lead": [
-                step(call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1")),
-                step(call("recall", {"query": "the plan"}, "r1")),
+                step(call("spawn_agent", {"role": "Reviewer", "task": "do R"}, "s1")),
+                gate.step(step(call("spawn_agent", {"role": "Coder", "task": "do A"}, "s2"))),
                 text("done"),
-            ]
+            ],
+            "Reviewer": [
+                text("R done"),
+                step(call("recall", {"query": "the plan"}, "r1")),
+                text("my answer"),
+            ],
         },
     )
 
@@ -449,7 +463,7 @@ def test_a_message_whose_reply_the_cli_stopped_waiting_for_is_closed_with_the_tu
         held.wait(scaled(60))
         return ""
 
-    # (The Lead's answer looks in the memory and is held there: a call of its own is open.)
+    # (The Reviewer's answer looks in the memory and is held there: a call of its own is open.)
     monkeypatch.setattr(client.app.state.runner, "_recall", held_up)
     assert (
         client.patch(
@@ -459,6 +473,9 @@ def test_a_message_whose_reply_the_cli_stopped_waiting_for_is_closed_with_the_tu
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     try:
+        gate.wait_partial()  # (the Coder is opened once the Reviewer has finished)
+        until(client, cid, lambda s: statuses(s).get("Reviewer") == "completed", timeout=20)
+        gate.release()
         until(
             client,
             cid,
@@ -477,8 +494,9 @@ def test_a_message_whose_reply_the_cli_stopped_waiting_for_is_closed_with_the_tu
     assert [cut(one_call(snap, name)) for name in ("message_agent", "recall")] == [
         ("interrupted", UNFINISHED, True)
     ] * 2, snap["tool_calls"]
-    assert one_call(snap, "spawn_agent")["status"] == "succeeded"
-    assert statuses(snap) == {"Lead": "completed", "Coder": "completed"}
+    spawns = [t["status"] for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
+    assert spawns == ["succeeded"] * 2
+    assert statuses(snap) == {"Lead": "completed", "Reviewer": "completed", "Coder": "completed"}
 
 
 def test_a_request_its_cli_gave_up_on_on_its_way_is_interrupted(
@@ -502,7 +520,7 @@ def test_a_request_its_cli_gave_up_on_on_its_way_is_interrupted(
             {"say": "Went on."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     snap = until(
         client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"], timeout=20
     )
@@ -527,28 +545,6 @@ def test_a_request_its_cli_gave_up_on_on_its_way_is_interrupted(
     ) == (["interrupted"], "interrupted", "running")
     on.touch()
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-
-
-def test_a_session_that_goes_on_too_long_hits_the_step_limit(session_app, wait_run, project_dir):
-    script = [{"call": "list_dir"} for _ in range(30)] + [{"hang": True}]
-    client, provider, _ = session_app(script)
-    # (B-413: the Orchestrator's step limit is only one the user set - its role's)
-    assert (
-        client.patch(
-            f"/api/roles/{role_id(client, 'Lead')}",
-            json={"max_steps": 8},
-            headers={"Origin": "http://127.0.0.1:8790"},
-        ).status_code
-        == 200
-    )
-    cid, run_id = start(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id, timeout=30)
-    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == (
-        "failed",
-        "stopped at its role's limit of 8 steps",
-    )
-    assert len(snap["tool_calls"]) == 8
-    assert gone(session_app.record()["pid"])
 
 
 def test_a_cli_that_fails_fails_the_turn_with_its_reason(session_app, wait_run, project_dir):
@@ -605,14 +601,17 @@ def test_a_sub_agent_can_run_as_a_session(session_app, wait_run, project_dir):
     read = next(t for t in snap["tool_calls"] if t["name"] == "read_file")
     assert read["agent_id"] == reviewer["id"]
     seen = session_app.record()
-    # the Reviewer's own
+    # the Reviewer's own, and run_command held to reads and the approved tests (a session's tools
+    # are KOLONİ's: `_runs_held`), with ask_secret, which comes with it
     assert seen["tools"] == [
         "list_dir",
         "read_file",
         "search",
         "view_image",
+        "run_command",
         "show",
         "ask_user",
+        "ask_secret",
         "message_agent",
         "post_note",
         "read_notes",
@@ -747,9 +746,9 @@ def test_a_cli_that_dies_while_a_change_waits_leaves_nothing_open(
     session_app, wait_run, project_dir
 ):
     client, provider, _ = session_app(
-        [{"call_then_die": "write_file", "args": {"path": "n.txt", "content": "x"}, "after": 1}]
+        [{"call_then_die": "write_file", "args": {"path": "AGENTS.md", "content": "x"}, "after": 1}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "failed" and "crashed" in snap["runs"][0]["error"]
@@ -757,7 +756,7 @@ def test_a_cli_that_dies_while_a_change_waits_leaves_nothing_open(
     assert snap["file_changes"][0]["status"] == "rejected"
     assert snap["tool_calls"][0]["status"] == "interrupted"
     assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 409
-    assert not (project_dir / "n.txt").exists()
+    assert not (project_dir / "AGENTS.md").exists()
 
 
 def test_a_bug_in_a_tool_fails_the_turn_with_the_bug_and_settles_the_call(
@@ -798,11 +797,11 @@ def test_a_server_shutdown_in_the_middle_of_a_session_settles_it(session_app, pr
     client, provider, _ = session_app(
         [
             {"say": "Working."},
-            {"call": "write_file", "args": {"path": "n.txt", "content": "x"}},
+            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x"}},
             {"hang": True},
         ]
     )
-    cid, _run_id = start(client, project_dir, provider, mode="ask")
+    cid, _run_id = start(client, project_dir, provider, mode="auto_edit")
     wait_status(client, cid, "waiting_approval")
     pid = session_app.record()["pid"]
     client.portal.call(client.app.state.runner.shutdown)
@@ -896,54 +895,6 @@ def test_a_session_sub_agent_takes_another_turn_on_a_message(session_app, wait_r
     assert "Review hello.py" in document
 
 
-def test_a_session_that_dies_while_answering_leaves_its_waiting_work_alone(
-    session_app, wait_run, project_dir, gate
-):
-    from tests.conftest import Gate
-    from tests.test_spawn import call, step
-
-    # The Lead is a CLI session whose Coder is at work (its spawn_agent returned at once,
-    # K-paralel-spawn); once the Lead's CLI has ended its turn and waits for the Coder, a
-    # second run of the CLI is started to answer its Coder, and that one gives up. The
-    # Lead's own run after its turn reads the Coder's report.
-    asks = Gate()
-    client, provider, default = session_app(
-        [
-            {"call": "spawn_agent", "args": {"role": "Coder", "task": "Fix the greeting"}},
-            {"say": "All done."},
-        ],
-        default_steps=[
-            asks.step(step(call("message_agent", {"to": "Lead", "message": "Which file?"}, "m1"))),
-            gate.step(text("Went on alone.")),
-        ],
-        answer_script=[{"exit": 3, "stderr": "boom"}],
-        later_script=[{"say": "Read it."}],
-        later_when="Went on alone.",
-    )
-    local = next(p for p in client.get("/api/providers").json() if p["name"] != "Session")
-    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
-    cid, run_id = start(client, project_dir, provider)
-    asks.wait_partial()
-    for _ in range(400):  # (its CLI's turn over: it waits for the Coder)
-        if client.get(f"/api/conversations/{cid}").json()["agents"][0]["status"] == "waiting":
-            break
-        time.sleep(0.02)
-    asks.release()
-    gate.wait_partial()
-    snap = client.get(f"/api/conversations/{cid}").json()
-    by_name = {t["name"]: t for t in snap["tool_calls"]}
-    assert by_name["message_agent"]["status"] == "failed"
-    assert by_name["spawn_agent"]["status"] == "running"
-    assert [(a["name"], a["status"], a["error"]) for a in snap["agents"]] == [
-        ("Lead", "waiting", None),
-        ("Coder", "running", None),
-    ]
-    gate.release()
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [a["status"] for a in snap["agents"]] == ["completed", "completed"]
-
-
 # --- agents at the same time (slice 9) --------------------------------------------
 
 
@@ -991,10 +942,12 @@ def test_a_session_opens_two_sub_agents_at_once(session_app, wait_run, project_d
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # Their reports came after, as notes, read in a run of the CLI after its turn.
+    # (no git here: each works in the project itself, and its report says so)
     assert sorted(reported(m["content"]) for m in snap["messages"] if m["role"] == "agent") == [
-        "Coder finished.\n\nA done",
-        "Tester finished.\n\nB done",
+        "Coder finished.\n\nA done" + in_project("Coder"),
+        "Tester finished.\n\nB done" + in_project("Tester"),
     ]
+    assert agent_copy(snap, "Coder") == agent_copy(snap, "Tester") == {"state": "no_branch"}
     assert snap["messages"][-1]["content"] == "Both done."
 
 
@@ -1072,13 +1025,13 @@ def test_the_turn_stops_waiting_when_the_agent_that_asked_is_gone(
         default_steps={
             "Lead": [
                 spawn("Reviewer", "Review hello.py"),
-                step(call("write_file", {"path": "n.txt", "content": "x\n"}, "w")),
+                step(call("write_file", {"path": "AGENTS.md", "content": "x\n"}, "w")),
                 gate.step(text("done")),
             ],
         },
     )
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
-    cid, run_id = _begin(client, project_dir, None, "ask")
+    cid, run_id = _begin(client, project_dir, None, "auto_edit")
     for _ in range(400):
         snap = client.get(f"/api/conversations/{cid}").json()
         if snap["file_changes"]:
@@ -1105,7 +1058,7 @@ def test_an_answer_that_fails_leaves_the_sessions_own_pending_change_alone(
             {
                 "parallel": [
                     {"call": "spawn_agent", "args": {"role": "Coder", "task": "Fix the greeting"}},
-                    {"call": "write_file", "args": {"path": "n.txt", "content": "x\n"}},
+                    {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x\n"}},
                 ]
             },
             {"say": "All done."},
@@ -1123,7 +1076,7 @@ def test_an_answer_that_fails_leaves_the_sessions_own_pending_change_alone(
     client.patch(
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": _local(client)["id"]}
     )
-    cid, run_id = _begin(client, project_dir, provider, "ask", spawn_approval="never")
+    cid, run_id = _begin(client, project_dir, provider, "auto_edit", spawn_approval="never")
     gate.wait_partial()
     snap = client.get(f"/api/conversations/{cid}").json()
     change = snap["file_changes"][0]
@@ -1135,7 +1088,7 @@ def test_an_answer_that_fails_leaves_the_sessions_own_pending_change_alone(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert snap["file_changes"][0]["status"] == "applied"
-    assert (project_dir / "n.txt").read_text() == "x\n"
+    assert (project_dir / "AGENTS.md").read_text() == "x\n"
 
 
 # --- discussions (slice 10) ---------------------------------------------------------

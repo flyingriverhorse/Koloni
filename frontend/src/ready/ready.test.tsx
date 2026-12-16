@@ -1,11 +1,11 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Away, BacklogTask, Merge, Waiting } from '../api/types'
+import type { BacklogTask, Merge } from '../api/types'
 import { Rail } from '../shell/Rail'
 import { resetStoreForTests, useApp } from '../state/store'
 import { agent, command, conversation, convState, memoryRecord, projectMemory, question, run } from '../test-fixtures'
-import { readyItems } from './ready'
+import { greeting, readyItems } from './ready'
 import { ReadyPage, ReadyPanel } from './ReadyViews'
 import { useReady } from './useReady'
 
@@ -23,7 +23,6 @@ const task = (id: string, over: Partial<BacklogTask> = {}): BacklogTask => ({
   assessment: null,
   not_in: false,
   after: [],
-  stuck: null,
   waiting: false,
   kind: 'task',
   created_at: '2026-10-05T10:00:00Z',
@@ -71,31 +70,15 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-test('one list, oldest first, each decision once: a night job whose ask is its chat’s card is that card; a task waiting for Take in is its chat’s', () => {
-  const night = {
-    id: 'a',
-    status: 'ended',
-    started_at: '2026-10-05T08:00:00Z',
-    jobs: [
-      {
-        title: 'one',
-        task_id: 'j1',
-        state: 'waits',
-        asks: [{ kind: 'commands', id: 'cmd', text: 'Coder asks to run …' }],
-      },
-      { title: 'two', task_id: 'j2', state: 'waits', asks: [{ kind: null, id: 'call', text: 'asks you something' }] },
-    ],
-  } as unknown as Away
+test('one list, oldest first, each decision once: a task waiting for Take in is its chat’s', () => {
   const items = readyItems({
     conv: here,
     chats: { x: other, c: here },
     projectId: 'p',
     backlog: [task('t1'), task('t3', { status: 'review', not_in: true }), task('t4', { status: 'review' })],
     memory: null,
-    away: night,
   })
   expect(items.map(item => [item.key, item.source])).toEqual([
-    ['a:j2', 'night'],
     ['cmd', 'chat'],
     ['q', 'chat'],
     ['todo:t1:new task', 'todo'],
@@ -109,7 +92,6 @@ test('one list, oldest first, each decision once: a night job whose ask is its c
       projectId: 'p',
       backlog: null,
       memory: null,
-      away: null,
     })[0].source,
   ).toBe('other')
 })
@@ -231,14 +213,14 @@ test('the page: the same list, by where it is from', async () => {
     within(shows)
       .getAllByRole('button')
       .map(button => button.textContent),
-  ).toEqual(['All · 5', 'Chats · 2', 'To-do · 2', 'Memory · 1', 'Last night · 0', 'Other folders · 0'])
+  ).toEqual(['All · 5', 'Chats · 2', 'To-do · 2', 'Memory · 1', 'Other folders · 0'])
   await userEvent.click(within(shows).getByRole('button', { name: 'To-do · 2' }))
   expect(
     screen.getAllByRole('group', { name: /^(chat|to-do|memory)/ }).map(row => row.getAttribute('aria-label')),
   ).toEqual(['to-do: To-do', 'to-do: To-do'])
   await userEvent.click(within(shows).getByRole('button', { name: 'Memory · 1' }))
   expect(screen.getByRole('button', { name: 'Approve' })).toBeInTheDocument()
-  await userEvent.click(within(shows).getByRole('button', { name: 'Last night · 0' }))
+  await userEvent.click(within(shows).getByRole('button', { name: 'Other folders · 0' }))
   expect(screen.getByText('Nothing waits for you here.')).toBeInTheDocument()
 })
 
@@ -266,7 +248,7 @@ test('the same decision everywhere: answered in Ready, another chat’s card is 
     async (url: string) =>
       new Response(
         JSON.stringify(
-          url.endsWith('/conversations/x?turns=40')
+          url.endsWith('/conversations/x?turns=1')
             ? {
                 conversation: other.conversation,
                 messages: [],
@@ -309,8 +291,8 @@ test('the same decision everywhere: answered in Ready, another chat’s card is 
   expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(
     expect.arrayContaining([
       expect.stringContaining('/api/commands/cmd/approve'),
-      // (its newest page, not the whole chat: an older turn that still waits comes with it)
-      expect.stringContaining('/api/conversations/x?turns=40'),
+      // (its newest turn, not the whole chat: every older turn that still waits comes with it)
+      expect.stringContaining('/api/conversations/x?turns=1'),
     ]),
   )
   await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'chat: “Fix the login”' })).toBeNull())
@@ -364,7 +346,7 @@ test('a chat answered here that asks again with the same Board row is read again
     'fetch',
     vi.fn(async (url: string) => {
       if (url.includes('/approve')) asking = { ...asking, status: 'approved' }
-      return new Response(JSON.stringify(url.endsWith('/conversations/x?turns=40') ? snapshot() : {}), { status: 200 })
+      return new Response(JSON.stringify(url.endsWith('/conversations/x?turns=1') ? snapshot() : {}), { status: 200 })
     }),
   )
   // (The Board's row says "x" waits - before the decision, and the same again once it asks anew.)
@@ -403,6 +385,66 @@ test('a chat answered here that asks again with the same Board row is read again
   expect(ready).toHaveAccessibleDescription('1 waiting')
 })
 
+test('opening with 6 waiting chats asks no 40 turns of any but the one whose agent waits to be opened; the badge counts each card', async () => {
+  const asked: string[] = []
+  // (Each chat's newest turn alone: its older turn that still waits comes with it, as the server sends it.)
+  const page = (id: string) => ({
+    conversation: { ...conversation, id, title: `chat ${id}` },
+    messages: [],
+    runs: [
+      run(`old-${id}`, 'completed', { conversation_id: id }),
+      run(`new-${id}`, 'completed', { conversation_id: id }),
+    ],
+    tool_calls: [],
+    file_changes: [],
+    commands: [command(`cmd-${id}`, `old-${id}`, { status: 'proposed', command: 'python check.py' })],
+    allowed_commands: [],
+    agents: id === 'w5' ? [agent(`sp-${id}`, 'proposed', { run_id: `new-${id}` })] : [],
+    channel_messages: [],
+    pending_roles: [],
+    questions: [],
+    discussions: [],
+    discussion_posts: [],
+    board_posts: [],
+    last_event_id: 1,
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      asked.push(url)
+      const id = /conversations\/([^/?]+)\?turns=\d+$/.exec(url)?.[1]
+      return new Response(JSON.stringify(id ? page(id) : {}), { status: 200 })
+    }),
+  )
+  const row = (id: string) => ({
+    conversation_id: id,
+    title: `chat ${id}`,
+    merges_pending: id === 'w5' ? 0 : 1,
+    turn: null,
+    project_id: 'p',
+    agents: id === 'w5' ? [{ id: `sp-${id}`, status: 'proposed', changes_to_approve: 0, questions: 0 }] : [],
+  })
+  const ids = ['w0', 'w1', 'w2', 'w3', 'w4', 'w5']
+  useApp.setState({
+    conv: null,
+    readyChats: {},
+    backlog: [],
+    memory: null,
+    everywhere: { backlog_waiting: 0, limit: null, running: 0, conflicts: [], conversations: ids.map(row) } as never,
+  })
+  await act(() => useApp.getState().loadReadyChats())
+  expect(asked.filter(url => url.includes('?turns=40'))).toEqual(['/api/conversations/w5?turns=40'])
+  expect(asked.filter(url => url.includes('?turns=1')).sort()).toEqual(
+    ids.slice(0, 5).map(id => `/api/conversations/${id}?turns=1`),
+  )
+  function Badge() {
+    return <span data-testid="count">{useReady().length}</span>
+  }
+  render(<Badge />)
+  // (each chat's proposed command, and w5's agent to open: what the 40 turns drew before)
+  expect(screen.getByTestId('count')).toHaveTextContent('7')
+})
+
 test('Approve all approves only what is shown: no button under a filter that shows no new task', async () => {
   render(<Shown page />)
   expect(screen.getByRole('button', { name: 'Approve all 2 proposals' })).toBeInTheDocument()
@@ -416,91 +458,11 @@ test('the panel asked to open at a card takes the focus to it', () => {
   expect(document.getElementById('ready-cmd')).toHaveFocus()
 })
 
-/** A row the night parked for you (§10), as Waiting for you reads it. */
-const parkedRow = (over: Partial<Waiting>): Waiting => ({
-  id: 'w1',
-  kind: 'command',
-  task_id: 'j1',
-  task: 'Clean old fixtures',
-  conversation_id: 'cj',
-  what: 'curl -o data/sample.csv https://example.com/sample.csv',
-  cwd: '.',
-  why: 'No rule covers it',
-  warn: null,
-  options: [],
-  decision: null,
-  answer: null,
-  result: null,
-  closed: null,
-  held: false,
-  seq: 1,
-  tip: null,
-  place: 'copy',
-  danger: null,
-  wrote: null,
-  ...over,
-  what_shown: over.what_shown ?? over.what ?? 'curl -o data/sample.csv https://example.com/sample.csv',
-})
-const ended = (jobs: unknown[] = []) =>
-  ({ id: 'a', status: 'ended', started_at: '2026-10-05T08:00:00Z', jobs }) as unknown as Away
-
-test('what the night parked joins the list first, its push first of all; a decided row does not, nor a job it already is', () => {
-  const push = parkedRow({
-    id: 'p1',
-    kind: 'push',
-    task_id: 'j2',
-    task: 'Fix the login',
-    what: 'Push koloni/fix',
-    tip: 'abc',
-  })
-  const items = readyItems({
-    conv: here,
-    chats: {},
-    projectId: 'p',
-    backlog: null,
-    memory: null,
-    // (j1 waits only for what it parked: those rows, not a night row as well)
-    away: ended([{ title: 'Clean old fixtures', task_id: 'j1', state: 'waits', why: '1 parked', asks: [], kept: [] }]),
-    parked: [parkedRow({}), parkedRow({ id: 'w0', decision: 'run' }), push],
-  })
-  expect(items.map(item => [item.key, item.source])).toEqual([
-    ['parked:p1:abc', 'night'],
-    ['parked:w1:', 'night'],
-    ['q', 'chat'],
+test('the greeting by the hour', () => {
+  expect([6, 13, 19, 2].map(hour => greeting(new Date(2026, 10, 26, hour)))).toEqual([
+    'Good morning',
+    'Good afternoon',
+    'Good evening',
+    'Good evening',
   ])
-  // A plan parks nothing.
-  const plan = { ...ended(), status: 'planned' } as Away
-  expect(
-    readyItems({ conv: null, chats: {}, projectId: 'p', backlog: null, memory: null, away: plan, parked: [push] }),
-  ).toEqual([])
-})
-
-test('a parked row on the page: Run or Reject, its push Push and open PR or Not now, Last night shows them', async () => {
-  const awayDo = vi.fn(async () => {})
-  const push = { kind: 'push', task_id: 'j2', task: 'Fix the login', what: 'Push koloni/fix', tip: 'abc' } as const
-  const rows = [
-    parkedRow({ id: 'p1', ...push, opens_pr: true }),
-    parkedRow({ what: 'curl -H "Authorization: Bearer ghp_x"', what_shown: 'curl -H "Authorization: ***"' }),
-    parkedRow({ id: 'p2', ...push, task_id: 'j3', task: 'Docs', opens_pr: false }),
-  ]
-  const get = vi.fn(async () => new Response(JSON.stringify(rows), { status: 200 }))
-  vi.stubGlobal('fetch', get)
-  useApp.setState({ awayDo, away: ended() })
-  render(<Shown page />)
-  const shows = screen.getByRole('group', { name: 'Show' })
-  await userEvent.click(await within(shows).findByRole('button', { name: 'Last night · 3' }))
-  const [first, plain, second] = screen.getAllByRole('group', { name: /^while away/ })
-  // (where the project's way is no pull request, its Push says no more than that)
-  expect(within(plain).getByRole('button', { name: 'Push' })).toBeInTheDocument()
-  expect(within(plain).queryByRole('button', { name: /open PR/ })).toBeNull()
-  // (the line as the server shows it: masked)
-  expect(second).toHaveTextContent('curl -H "Authorization: ***"')
-  expect(second).not.toHaveTextContent('ghp_x')
-  expect(first).toHaveAccessibleName('while away: Fix the login')
-  await userEvent.click(within(first).getByRole('button', { name: 'Push and open PR' }))
-  expect(awayDo).toHaveBeenCalledWith('a', 'waiting/p1', { word: 'run', seen: [], tip: 'abc' })
-  expect(within(first).getByRole('button', { name: 'Not now' })).toBeInTheDocument()
-  await userEvent.click(within(second).getByRole('button', { name: 'Reject' }))
-  expect(awayDo).toHaveBeenCalledWith('a', 'waiting/w1', { word: 'reject', answer: undefined })
-  expect(get).toHaveBeenCalledTimes(1) // (one read of the night's rows)
 })

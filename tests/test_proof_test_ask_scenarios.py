@@ -1,104 +1,56 @@
-"""Kanıtlı bitiş S2: a turn that changed source and no test is asked, once, for a test (a bug fix:
-one that fails without the fix first) - the gate's last step, after the tests and the review; its
-Checked section names the new tests, a test it removed, or the Orchestrator's one-line reason for
-none. Agents that write and run code are told to run the tests near their change; the Orchestrator
-what KOLONİ checks at the end."""
+"""Kanıtlı bitiş S2: a turn's Checked section names the new tests and a test it removed. Since
+0.2.0 no turn is asked for a test at its end (A test for the change is gone): an agent that writes
+and runs code is told, with the tests near its change, to add or update a test or say why none
+fits; the Orchestrator that the main check is its run_checks (0.2.0: no answer's end checks)."""
 
 import pytest
 from sqlalchemy import select
 
-from app.agent.words import NEAR_TESTS, PROOF_LEAD
+from app.agent.words import CHECKS_YOURS, OWN_TESTS
+from app.checked.checks_now import NOT_CHECKED_ASKED
 from app.db.models import Agent, FileChange, Run
-from app.llm.model_client import StepResult
 from app.workspace.changes import DELETED_SHA
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
-from tests.test_proof_end_scenarios import OWN, PASS, begin, checked, texts
+from tests.test_proof_end_scenarios import OWN, PASS, asked, begin, checked, texts
 from tests.test_spawn import spawn
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would take a scripted step)
 
-ASKED = "Not the end yet: a.py changed and no test did."
+ASKED = "Not the end yet: a.py changed and no test did."  # (the ask of before 0.2.0)
 TEST_A = "def test_a():\n    assert True\n"
 
 
-def asked(model) -> int:
+def asked_for_a_test(model) -> int:
     """How often the Orchestrator was asked for a test, in its last request."""
     return sum(
         str(m.get("content")).startswith(ASKED) for m in model.calls[-1] if m["role"] == "user"
     )
 
 
-def test_a_change_without_a_test_is_asked_for_one_once(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([PASS, PASS])
+def test_a_change_without_a_test_is_not_asked_for_one(make_client, wait_run, project_dir):
+    # (0.2.0: whatever Settings saved for the box - an old project's "test": true too)
+    executor = ScriptedExecutor([PASS])
     client, model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            text("done"),
-            write("tests/test_a.py", TEST_A, "w2"),
-            text("done, with its test"),
-        ],
-        executor=executor,
+        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
     )
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert asked(model) == 1  # (once: the answer with its test ends the turn)
-    # (The test written after the first run: the tests run again on it - not fresh.)
-    assert len(executor.started) == 2
-    assert texts(snap) == [
-        "Tests passed: python check.py - 4 passed in 0.1s",
-        "New tests: tests/test_a.py",
-    ]
-
-
-def test_a_reason_instead_of_a_test_is_quoted_and_ends_it(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([PASS])
-    client, model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            text("done"),
-            text("No test fits: a.py is a one-off script.\nIt runs once."),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed" and len(executor.started) == 1
-    assert asked(model) == 1
-    assert texts(snap)[-1] == (
-        "No new test: the Orchestrator said “No test fits: a.py is a one-off script.”"
-    )
-    assert checked(snap)[-1]["state"] == "note"
-
-
-def test_a_project_with_the_box_off_is_not_asked(make_client, wait_run, project_dir):
-    # (0.1.10: A test for the change is off unless ticked - this module ticks it by default,
-    # conftest; a project that unticked it is never asked)
-    executor = ScriptedExecutor([PASS])
-    client, model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
-    cid, run_id = begin(
-        client, project_dir, check_command="python check.py", check_kinds={"test": False}
-    )
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert asked(model) == 0
-    assert texts(snap) == [
-        "Tests passed: python check.py - 4 passed in 0.1s",
-        "Not checked: a test for the change switched off in Settings",
-    ]
+    assert asked_for_a_test(model) == 0 and len(model.calls) == 3
+    assert texts(snap)[0] == "Tests passed: python check.py - 4 passed in 0.1s"
 
 
 def test_a_turn_with_a_test_changed_is_not_asked(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([PASS])
     client, model = make_client(
-        [write("a.py", "x = 1\n"), write("tests/test_a.py", TEST_A, "w2"), text("done")],
+        [write("a.py", "x = 1\n"), write("tests/test_a.py", TEST_A, "w2"), asked(), text("done")],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     snap = wait_run(client, cid, run_id)
-    assert asked(model) == 0 and len(model.calls) == 3
+    assert asked_for_a_test(model) == 0 and len(model.calls) == 4
     assert texts(snap)[-1] == "New tests: tests/test_a.py"
 
 
@@ -125,103 +77,92 @@ def deletes(client, project_dir, path):
             )
             session.commit()
         (project_dir / path).unlink()
-        return StepResult("done", [], 1, 1)
+        return asked("k0")  # (then run_checks)
 
     return deleted
 
 
-def test_a_deleted_test_is_a_failed_row(make_client, wait_run, project_dir):
+def test_a_deleted_test_file_is_a_fact_note(make_client, wait_run, project_dir):
     (project_dir / "tests").mkdir()
     (project_dir / "tests" / "test_old.py").write_text(TEST_A, encoding="utf-8")
     executor = ScriptedExecutor([PASS])
     client, model = make_client([write("a.py", "x = 1\n")], executor=executor)
-    model.steps += [
-        deletes(client, project_dir, "tests/test_old.py"),
-        text("The test was for code that is gone."),
-    ]
+    model.steps += [deletes(client, project_dir, "tests/test_old.py"), text("done")]
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     snap = wait_run(client, cid, run_id)
     rows = [(row["state"], row["text"]) for row in checked(snap)]
-    assert ("failed", "Test removed: tests/test_old.py") in rows, rows
-    # (a.py changed and no test did: asked - its reason quoted)
-    assert rows[-1] == (
-        "note",
-        "No new test: the Orchestrator said “The test was for code that is gone.”",
-    ), rows
+    assert ("note", "Test file removed: tests/test_old.py") in rows, rows
+    assert not any(state == "failed" for state, _text in rows), rows
 
 
-def test_nothing_asks_for_no_test(make_client, wait_run, project_dir):
-    client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([])
-    )
-    cid, run_id = begin(client, project_dir, after_change="nothing")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed" and asked(model) == 0
-    assert texts(snap) == ["Not checked: After a change is set to Nothing"]
-    assert all(PROOF_LEAD not in str(call[0]["content"]) for call in model.calls)
+def old_off(client, cid=None) -> None:
+    """After a change saved at Nothing - and a chat's own "off" - as an old database keeps them:
+    gone in 0.2.0, read by nothing."""
+    from app.db.models import Conversation
+    from app.db.settings_models import app_settings
+
+    with client.app.state.session_factory() as session:
+        app_settings(session).after_change = "nothing"
+        if cid is not None:
+            session.get_one(Conversation, cid).after_change = "off"
+        session.commit()
 
 
-def test_tests_only_asks_too(make_client, wait_run, project_dir):
-    client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), text("No test fits: settings only.")],
-        executor=ScriptedExecutor([PASS]),
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py", after_change="tests")
-    snap = wait_run(client, cid, run_id)
-    assert asked(model) == 1 and texts(snap)[-1].startswith("No new test:")
-
-
-def test_a_chat_with_checks_off_is_not_asked(make_client, wait_run, project_dir):
-    # (S10: off for this chat - nothing is checked, nothing asked, nothing told.)
+@pytest.mark.parametrize("chat_off", [False, True])
+def test_where_nothing_or_off_was_saved_the_lead_is_told_and_nothing_asked(
+    make_client, wait_run, project_dir, chat_off
+):
     client, model = make_client(
         [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([])
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={"permission_mode": "full_auto", "lead_hands_code": False, "after_change": "off"},
-            headers=OWN,
-        ).status_code
-        == 200
+    old_off(client, cid if chat_off else None)
+    level = client.patch(
+        f"/api/conversations/{cid}",
+        json={"permission_mode": "full_auto", "lead_hands_code": False},
+        headers=OWN,
     )
+    assert level.status_code == 200, level.text
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
         "run"
     ]["id"]
     snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed" and asked(model) == 0
-    assert texts(snap) == ["Not checked: off for this chat"]
-    assert all(PROOF_LEAD not in str(call[0]["content"]) for call in model.calls)
+    assert snap["runs"][0]["status"] == "completed" and asked_for_a_test(model) == 0
+    assert texts(snap) == [NOT_CHECKED_ASKED]
+    assert all(CHECKS_YOURS in str(call[0]["content"]) for call in model.calls)
 
 
 def test_the_lead_is_told_what_koloni_checks_at_every_step(make_client, wait_run, project_dir):
     client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), text("No test fits.")],
-        executor=ScriptedExecutor([PASS]),
+        [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([PASS])
     )
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     wait_run(client, cid, run_id)
     systems = [str(call[0]["content"]) for call in model.calls]
-    assert len(systems) == 3 and all(PROOF_LEAD in one for one in systems)
+    assert len(systems) == 2 and all(CHECKS_YOURS in one for one in systems)
     assert len(set(systems)) == 1  # (the same words at every step: the cache's prefix holds)
 
 
 def test_a_coder_is_told_to_run_nearby_tests(make_client, wait_run, project_dir):
     client, model = make_client(
         {
-            "Lead": [spawn("Coder", "fix it"), text("done"), text("No test fits.")],
+            "Lead": [spawn("Coder", "fix it"), text("done")],
             "Coder": [write("calc.py", "x = 1\n"), text("fixed")],
         },
         executor=ScriptedExecutor([PASS]),
     )
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     wait_run(client, cid, run_id)
-    assert NEAR_TESTS in str(model.calls_of["Coder"][0][0]["content"])
-    assert NEAR_TESTS not in str(model.calls_of["Lead"][0][0]["content"])
+    # (and, since 0.2.0, to add or update a test for its change - A test for the change's ask gone)
+    assert OWN_TESTS in str(model.calls_of["Coder"][0][0]["content"])
+    assert "add or update a test for it" in OWN_TESTS
+    assert OWN_TESTS not in str(model.calls_of["Lead"][0][0]["content"])
 
 
-def test_a_coder_is_told_nothing_of_nearby_tests_under_nothing(make_client, wait_run, project_dir):
+def test_a_coder_is_told_to_run_nearby_tests_where_settings_once_said_nothing(
+    make_client, wait_run, project_dir
+):
     client, model = make_client(
         {
             "Lead": [spawn("Coder", "fix it"), text("done")],
@@ -229,31 +170,10 @@ def test_a_coder_is_told_nothing_of_nearby_tests_under_nothing(make_client, wait
         },
         executor=ScriptedExecutor([]),
     )
-    cid, run_id = begin(client, project_dir, after_change="nothing")
+    old_off(client)
+    cid, run_id = begin(client, project_dir)
     wait_run(client, cid, run_id)
-    assert NEAR_TESTS not in str(model.calls_of["Coder"][0][0]["content"])
-
-
-def test_a_recipe_whose_reproduce_step_wrote_a_test_is_not_asked(
-    make_client, wait_run, project_dir
-):
-    from tests.test_recipe_proof_scenarios import PASSED, REPRO, bugfix_run, ran_tests, scripts
-
-    # (S7's R4: its Reproduce step writes tests/test_repro.py and runs it failing - `REPRODUCES`)
-    client, model = make_client(
-        scripts(ran_tests()), executor=ScriptedExecutor([REPRO, PASSED, PASSED, PASSED])
-    )
-    cid, run_id = bugfix_run(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert not [
-        m
-        for call in model.calls_of["Lead"]
-        for m in call
-        if str(m.get("content")).startswith("Not the end yet: ")
-        and "no test did" in str(m.get("content"))
-    ]
-    assert "New tests: tests/test_repro.py" in texts(snap), texts(snap)
+    assert OWN_TESTS in str(model.calls_of["Coder"][0][0]["content"])
 
 
 @pytest.mark.skipif(__import__("shutil").which("git") is None, reason="git is not installed")
@@ -266,8 +186,8 @@ def test_a_test_a_command_deleted_is_said_removed(make_client, wait_run, project
     (project_dir / "test_b.py").write_text("def test_b():\n    pass\n")
     _git_project(project_dir, monkeypatch)
     executor = _Deletes([Script(["\n"]), PASS])
-    client, _model = make_client([run("python rm.py"), text("done")], executor=executor)
+    client, _model = make_client([run("python rm.py"), asked(), text("done")], executor=executor)
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     rows = texts(wait_run(client, cid, run_id))
     assert proof.UNRECORDED.format(command="test_b.py - python rm.py") in rows, rows
-    assert proof.TEST_REMOVED.format(path="test_b.py") in rows, rows
+    assert proof.TEST_REMOVED.format(files="test_b.py") in rows, rows

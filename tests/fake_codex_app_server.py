@@ -36,6 +36,11 @@ ACCOUNT = {
 }
 RUN_ASKED = "item/commandExecution/requestApproval"
 PATCH_ASKED = "item/fileChange/requestApproval"
+# Its own listing tools and what each asks an MCP server (measured 11 Dec 2026).
+LISTINGS = {
+    "list_mcp_resources": "resources/list",
+    "list_mcp_resource_templates": "resources/templates/list",
+}
 
 
 def say(message: dict) -> None:
@@ -76,6 +81,10 @@ def native() -> None:  # noqa: C901
         {"write_abs": "C:/elsewhere/x.txt", ...}         the same, by absolute path
         {"delete": "a.py"}                               a patch that deletes a file
         {"mcp": {"server": "s", "tool": "t", ...}}       a call to one of its own MCP servers
+        {"own_mcp": "list_mcp_resources"}                a tool of its own about MCP, as measured
+                                                         (11 Dec 2026): items of server "codex"
+                                                         ("arguments"); its two listings ask
+                                                         KOLONİ's server first ("listed")
         {"web": "query"}                                 a web search
         {"compaction": true}                             it compacted its thread (an item)
         {"koloni": "ask_user", "args": {...}}            a call to KOLONİ's MCP server, for real
@@ -517,6 +526,20 @@ def native() -> None:  # noqa: C901
                     "result": {"content": [{"type": "text", "text": call.get("result", "")}]},
                 },
             )
+        elif "own_mcp" in action:
+            body = {
+                "id": item_id,
+                "type": "mcpToolCall",
+                "server": "codex",
+                "tool": action["own_mcp"],
+                "arguments": action.get("arguments", {}),
+            }
+            item("started", {**body, "status": "inProgress"})
+            method = LISTINGS.get(action["own_mcp"])
+            if method:  # (it asks every MCP server it has on: here KOLONİ's alone)
+                record.setdefault("listed", []).append(koloni(method, {}))
+                save()
+            item("completed", {**body, "status": "completed"})
         elif "web" in action:
             item("completed", {"id": item_id, "type": "webSearch", "query": action["web"]})
         elif "begin" in action:  # an item of that type, begun, at work for "hold" s, then done
@@ -689,6 +712,16 @@ if told.get("starts"):  # every way it was started, one line each
 if sys.argv[1:] == ["--version"]:  # the plan's "version", if it names one
     print(f"codex-cli {told.get('version', '0.164.0-fake')}")
     sys.exit(0)
+if sys.argv[1:] == ["debug", "models"]:
+    # Its own catalogue (`tests/data/codex_debug_models.json`); FAKE_DEBUG_MODELS "garbage" prints
+    # something else, "hang" never ends, "old" is a Codex without the command (as any other line).
+    debug = os.environ.get("FAKE_DEBUG_MODELS", "")
+    if debug == "hang":
+        time.sleep(600)
+    if debug != "old":
+        catalogue = Path(__file__).parent / "data" / "codex_debug_models.json"
+        print("Error: no catalogue {" if debug == "garbage" else catalogue.read_text("utf-8"))
+        sys.exit(0)
 if sys.argv[-1] != "app-server":
     sys.exit(2)
 if os.environ.get("FAKE_APP_SERVER_STARTED"):

@@ -47,6 +47,10 @@ hand. A file KOLONİ cannot read is listed with the reason.
 - **ends** (at most 10): `id`, `then` (`in`: take the work in; `report`: say what was found).
 - **arrows** (at most 200): `{"from", "to"}`.
 - **loops** (at most 20): `{"from", "to", "rounds"}`, going back, 1 to 5 rounds.
+- **checks** (before 0.2.0, optional): what a recipe's Checks step set - `tests`, `review`, `docs`, `ui`,
+  `config`, `scripts`, `style` (true or false) and `fix_rounds`. KOLONİ still reads it and saves it back
+  as it was, but nothing uses it: since 0.2.0 KOLONİ runs no check at a recipe's end and the editor draws
+  no Checks step.
 
 A recipe must start from `start`, reach an end on every path, and loop only backwards with a round limit (an
 Evolve's loop goes to its own step).
@@ -88,9 +92,9 @@ Instructions for the agent.
 | `recipes/` | Recipes kept in this folder. |
 | `knowledge/` | Knowledge topics: each one's guide; the pages read are kept out of git. |
 | `shared/` | Files teams share while they work; kept out of git. |
-| `tmp/` | The agents' scratch space; kept out of git. The copies of images an agent looked at (`tmp/images/`) and the browser's screenshots go after a week, as new ones come. |
-| `worktrees/` | KOLONİ's git worktrees for a branch's agents (a ☾ Away job, a team on a branch), each KOLONİ's in a folder of its own; kept out of git by the repository's `.git/info/exclude` and by `.koloni/.gitignore` ([where](../use/workspace.md#where-copies-and-worktrees-are)). |
-| `copies/` | Sub-agents' working copies, in a project with no git only; likewise. |
+| `tmp/` | The agents' scratch space; kept out of git. The copies of images an agent looked at (`tmp/images/`) and the browser's screenshots go after a week, as new ones come. The browser's own profile there (`tmp/browser/profile-…`: its cookies) is never read by an agent's tools ([why](../security/model.md#places-agents-never-open)). |
+| `worktrees/` | KOLONİ's git worktrees for a branch's agents (a team on a branch; a ☾ Away job's, before 0.2.0), each KOLONİ's in a folder of its own; kept out of git by the repository's `.git/info/exclude` and by `.koloni/.gitignore` ([where](../use/workspace.md#where-copies-and-worktrees-are)). |
+| `copies/` | A recipe step's candidates' copies where the project has no git, and copies an older KOLONİ kept; likewise. |
 
 `settings.json` holds only these keys:
 

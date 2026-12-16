@@ -23,13 +23,11 @@ const project: Project = {
   exec_location: 'docker',
   docker_image: 'python:3.12',
   docker_network: false,
-  continue_steps: 25,
   measure_command: null,
   tests_found: {},
   test_commands: {},
   test_runs: [],
   memory_links: [],
-  finish_way: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
@@ -50,7 +48,6 @@ beforeEach(() => {
     const read: Record<string, unknown> = {
       '/answer-in': { answer_in: null },
       '/compaction': { compact_at: 75 },
-      '/steps': { max_steps: 25 },
       '/unattended': { stuck_minutes: 30, turn_hours: 8 },
       '/knowledge-limits': { max_files: 50000, max_mb: 300 },
       '/test-load': { runs_at_once: 1, workers: 2 },
@@ -61,11 +58,7 @@ beforeEach(() => {
       '/experimental-clis': { show: true },
     }
     return (read[path] ??
-      (path.endsWith('/others-instructions')
-        ? { paths: [], more: 0, partial: false }
-        : path.endsWith('/pull-request')
-          ? { why_not: null }
-          : [])) as never
+      (path.endsWith('/others-instructions') ? { paths: [], more: 0, partial: false } : [])) as never
   })
   useApp.setState({ conv: convState(), projects: [project, other], teams: [], settingsAsked: null })
 })
@@ -154,20 +147,17 @@ test('each place a link or Ctrl+K asks for lands on its section - a place folded
 const WHERE: [string | RegExp, string][] = [
   ['Who changes the files', 'How agents work'], // # This project › How agents work
   ['Answer in', 'How agents work'], // # The app › Agents
-  [/^Suggest follow-up tasks after each turn/, 'How agents work'],
-  ['Follow-up tasks from', 'How agents work'],
   ['Permission level', 'How agents work'], // A new chat starts with (0.1.11, slice 4)
   [/^Plan first/, 'How agents work'],
   ['Model', 'How agents work'],
-  [/^Orchestrator model: automatic/, 'How agents work'],
   ['Summarise a long context at (%)', 'How agents work'], // under More; # The app › Agents
   ['Advisor model', 'How agents work'], // under More; # The app › Agents
   ['New preferences from your words', 'How agents work'], // under More; # The app › Agents
   [/^Show experimental features/, 'How agents work'], // under More; # The app › Agents
+  ['Documents', 'How agents work'], // Check by kind of work, under More (When the work is done › More before 0.2.0)
   ['Name', 'How agents work'], // # Slash commands, under More
   [/^Full auto’s judge/, 'When you’re asked'],
   ['When the judge finds a command risky', 'When you’re asked'], // under More (0.1.11)
-  [/^It also lets a delete or a push run/, 'When you’re asked'],
   ['Judge model', 'When you’re asked'], // # The app › Agents
   ['When you’re away', 'When you’re asked'],
   ['Minutes before the Orchestrator answers', 'When you’re asked'],
@@ -176,33 +166,25 @@ const WHERE: [string | RegExp, string][] = [
   ['Longest command (minutes)', 'When you’re asked'], // under More
   [/^Hide secret files from commands/, 'When you’re asked'], // under More
   [/^Planted test key/, 'When you’re asked'], // under More
-  ['After a change', 'When the work is done'],
-  ['Fix rounds', 'When the work is done'],
-  [/^Then a stronger model/, 'When the work is done'],
-  [/^Save each sub-agent’s work as a git commit/, 'When the work is done'],
-  ['Documents', 'When the work is done'], // Check by kind of work, under More
-  ['KOLONİ’s test runs at once', 'When the work is done'], // under More; # The app › Agents
-  ['Test processes per run', 'When the work is done'], // under More; # The app › Agents
   ['Monthly budget', 'Limits and money'],
   ['Stop the work on a message over this many tokens', 'Limits and money'],
   ['At most this many agents at work', 'Limits and money'], // under More limits
   ['Agents at the same time', 'Limits and money'], // under More limits
+  ['KOLONİ’s test runs at once', 'Limits and money'], // under More limits (When the work is done › More before 0.2.0)
+  ['Test processes per run', 'Limits and money'], // under More limits (When the work is done › More before 0.2.0)
   ['Sub-agent levels', 'Limits and money'], // under More limits
   ['Sub-agents per request', 'Limits and money'], // under More limits
   ['A discussion’s tokens, at most', 'Limits and money'], // under More limits
   ['Candidates at most', 'Limits and money'], // under More limits
   ['Evolve rounds', 'Limits and money'], // under More limits
   ['Stuck after this many minutes with no progress', 'Limits and money'], // under More limits; # The app › Agents
-  ['An unattended turn runs at most (hours)', 'Limits and money'], // under More limits; # The app › Agents
-  ['Steps an agent may take', 'Limits and money'], // under More limits; # The app › Agents
-  [/^Note what the work found, by itself/, 'Memory and web'],
+  ['A background agent runs at most (hours)', 'Limits and money'], // under More limits; # The app › Agents
   ['Search address (SearXNG)', 'Memory and web'],
   ['Otherwise search with', 'Memory and web'],
   [/^Let agy search too/, 'Memory and web'], // (with experimental features shown)
   ['Knowledge reads at most (files)', 'Memory and web'], // under More; # The app › Agents
   ['Knowledge reads at most (MB)', 'Memory and web'], // under More; # The app › Agents
   [/^Show a desktop notification/, 'Notifications'],
-  ['Send the day’s summary at', 'Notifications'],
   [/^Whole answer/, 'Voice'],
   [/^Short summary/, 'Voice'],
   ['Dictation language', 'Voice'],
@@ -216,10 +198,7 @@ const WHERE: [string | RegExp, string][] = [
   ['Image', 'Project page'],
   ['Allow network access', 'Project page'],
   ['Secret variables commands may see', 'Project page'],
-  [/Merge here/, 'Project page'],
-  [/Open a pull request/, 'Project page'],
   ['Measure command', 'Project page'],
-  ['Continue gives this many more steps', 'Project page'], // # Limits and money › More limits in 0.1.10
   ['Also look in the memory of other', 'Project page'],
 ]
 

@@ -3,6 +3,7 @@ of any tier, answering with no tools -, else the Fast tier's first; and K-yargı
 CLI waits as long as Full auto's judge's does."""
 
 import asyncio
+import json
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -16,8 +17,11 @@ from app.teams.team import judge_choices, judge_pick, would_run
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
-from tests.test_judge_scenarios import RULE, begin, carded, judging, verdict_line  # noqa: F401
+from tests.test_judge_scenarios import begin, carded, judging  # noqa: F401
 from tests.test_team import ADDRESS, SECRET
+
+# Full auto's judge's "risky": its card where the user said Ask me.
+RISKY = text(json.dumps({"verdict": "risky", "why": "It is not the task."}))
 
 
 def provider(client, name, models):
@@ -112,7 +116,6 @@ def test_settings_offer_the_judge_full_auto_asks(client, project_dir, monkeypatc
         "provider_name": "Copilot",
         "model_id": "quick",
         "cli": True,
-        "measured": False,
     }
     said = client.get("/api/judge").json()
     assert (said["now"], said["choices"]) == (shown, [{**shown, "tier": "fast"}]), said
@@ -127,10 +130,9 @@ def test_settings_offer_the_judge_full_auto_asks(client, project_dir, monkeypatc
 
 
 @pytest.mark.no_po
+@pytest.mark.judge
 @pytest.mark.parametrize("cli", [False, True])
-def test_the_check_of_the_users_words_waits_longer_for_a_cli(
-    judging, wait_run, project_dir, monkeypatch, cli
-):
+def test_full_auto_s_judge_waits_longer_for_a_cli(judging, wait_run, project_dir, monkeypatch, cli):
     seen, timeout = [], asyncio.timeout
 
     def spy(seconds):
@@ -145,9 +147,7 @@ def test_the_check_of_the_users_words_waits_longer_for_a_cli(
 
     monkeypatch.setattr(TiersMixin, "_on", as_cli)
     monkeypatch.setattr(asyncio, "timeout", spy)
-    client, *_ = judging(
-        [cmd("rm -rf build"), text("left it")], [verdict_line("ask", why="No line.")], []
-    )
-    _, cid, run_id = begin(client, project_dir, "tidy up", rules=RULE)
+    client, *_ = judging([cmd("python gen.py"), text("left it")], [RISKY], [])
+    _, cid, run_id = begin(client, project_dir, "tidy up", risky="ask")
     carded(client, cid, run_id, wait_run)
     assert (risk_judge.CLI_SECONDS if cli else risk_judge.API_SECONDS) in seen

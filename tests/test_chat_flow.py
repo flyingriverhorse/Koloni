@@ -35,8 +35,8 @@ def start_in_mode(client, project_dir, mode, content="hello"):
 
 def not_the_users(client, cid, content="hello"):
     """A turn whose message is not the user's own (`Run.by_user` False), as KOLONİ starts one -
-    a decision's Change later (`noted_change`): with no request, as a chat above Ask takes a
-    message from nowhere but the app's own page (0.1.11). Its run's id: running, or queued."""
+    a decision's Change later (`noted_change`): with no request, as KOLONİ takes a message from
+    nowhere but the app's own page (0.2.0). Its run's id: running, or queued."""
     from app.api.conversations import new_turn
     from app.todo import topics
 

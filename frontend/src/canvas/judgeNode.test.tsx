@@ -16,7 +16,7 @@ afterEach(() => {
 
 type Held = Pick<ChatTeamState, 'judge_rounds' | 'pick_rounds'>
 
-/** The Evolve scene (two rounds of two Coders: c1 c2, then c3 c4; KOLONİ's Checks at its end), with the row's record. */
+/** The Evolve scene (two rounds of two Coders: c1 c2, then c3 c4), with the row's record. */
 function scene(record: Held = {}): ConvState {
   const state = evolved()
   const web = structuredClone(state.conversation.teams[0])
@@ -32,8 +32,8 @@ function scene(record: Held = {}): ConvState {
 function thirdRound(): ConvState {
   const state = scene({
     pick_rounds: [
-      { agent: 'c2', by: 'user', goes_on: 'c2' },
-      { agent: 'c3', by: 'user', goes_on: 'c2' },
+      { agent: 'c2', by: 'user', goes_on: 'c2', said: '' },
+      { agent: 'c3', by: 'user', goes_on: 'c2', said: '' },
     ],
   })
   const web = state.conversation.teams[0]
@@ -63,10 +63,9 @@ const into = (graph: ReturnType<typeof deriveGraph>, id: string) =>
   graph.edges.filter(e => e.target === id).map(e => e.source)
 
 describe('the Judge on the canvas', () => {
-  test('no record (a row from before): no Judge, the Checks line from every candidate of the last round', () => {
+  test('no record (a row from before): no Judge', () => {
     const graph = deriveGraph(scene())
     expect(graph.nodes.filter(n => n.kind === 'judge')).toEqual([])
-    expect(into(graph, 'checks:r').sort()).toEqual(['agent:c3', 'agent:c4'])
   })
 
   test('asked in a round: a node in its frame under that round, a line from each of its own it read - none from the work kept, which its card names (the owner’s, 11 Dec)', () => {
@@ -92,22 +91,29 @@ describe('the Judge on the canvas', () => {
     expect(graph.nodes.filter(n => n.kind === 'judge')).toEqual([])
   })
 
-  test('once picked, the Checks line leaves the work that went on alone, its card says so', () => {
-    const graph = deriveGraph(scene({ pick_rounds: [{ agent: 'c4', by: 'judge', goes_on: 'c4' }] }))
-    expect(into(graph, 'checks:r')).toEqual(['agent:c4'])
+  test('once picked, the work that went on says so on its card', () => {
+    const graph = deriveGraph(scene({ pick_rounds: [{ agent: 'c4', by: 'judge', goes_on: 'c4', said: '' }] }))
     expect((graph.nodes.find(n => n.id === 'agent:c4')!.data as AgentData).picked).toBe(
       "picked by KOLONİ, on the Judge's word",
     )
     expect((graph.nodes.find(n => n.id === 'agent:c3')!.data as AgentData).picked).toBeUndefined()
   })
 
-  test('a round that did not beat the work kept: the line from the work kept, of the round before', () => {
+  test("since 0.2.0 the card says KOLONİ's why, the pick's own record - no Checks node", () => {
+    const pick = { agent: 'c4', by: 'koloni' as const, goes_on: 'c4', said: 'because it has the highest score' }
+    const graph = deriveGraph(scene({ pick_rounds: [pick] }))
+    expect((graph.nodes.find(n => n.id === 'agent:c4')!.data as AgentData).picked).toBe(
+      'picked by KOLONİ - because it has the highest score',
+    )
+    expect(graph.nodes.filter(n => n.kind === 'checks')).toEqual([])
+  })
+
+  test('a round that did not beat the work kept: the work kept, of the round before, goes on', () => {
     const picks = [
-      { agent: 'c2', by: 'user' as const, goes_on: 'c2' },
-      { agent: 'c3', by: 'orchestrator' as const, goes_on: 'c2' },
+      { agent: 'c2', by: 'user' as const, goes_on: 'c2', said: '' },
+      { agent: 'c3', by: 'orchestrator' as const, goes_on: 'c2', said: '' },
     ]
     const graph = deriveGraph(scene({ pick_rounds: picks }))
-    expect(into(graph, 'checks:r')).toEqual(['agent:c2'])
     // Round 1's work line on to round 2 leaves its pick alone.
     const out = graph.edges.filter(e => e.work && ['agent:c1', 'agent:c2'].includes(e.source))
     expect(new Set(out.map(e => e.source))).toEqual(new Set(['agent:c2']))
@@ -157,16 +163,15 @@ test('the Judge’s card shows a hostile name as text, cut - never markup', () =
   expect(document.querySelector('.node-title')!.textContent).toBe('Judge')
 })
 
-test('drawn: the Judge under its round, its lines and the one into Checks behind no card - the round open or folded', async () => {
+test('drawn: the Judge under its round, its lines behind no card - the round open or folded', async () => {
   const found: string[] = []
   const picks = [
-    { agent: 'c2', by: 'judge' as const, goes_on: 'c2' },
-    { agent: 'c4', by: 'judge' as const, goes_on: 'c4' },
+    { agent: 'c2', by: 'judge' as const, goes_on: 'c2', said: '' },
+    { agent: 'c4', by: 'judge' as const, goes_on: 'c4', said: '' },
   ]
   for (const folds of [{}, { 'round:team:r:web:build:0': true }]) {
     const drawn = await drawScene(scene({ judge_rounds: [ROUND_1, ROUND_2], pick_rounds: picks }), folds)
     expect(drawn.nodes.filter(n => n.kind === 'judge').length).toBe(Object.keys(folds).length ? 2 : 1)
-    expect(drawn.edges.filter(e => e.target === 'checks:r').map(e => e.source)).toEqual(['agent:c4'])
     found.push(...underCards(drawn).map(one => `${JSON.stringify(folds)}: ${one}`))
     cleanup()
     vi.restoreAllMocks()
@@ -174,13 +179,12 @@ test('drawn: the Judge under its round, its lines and the one into Checks behind
   expect(found).toEqual([])
 })
 
-test('drawn: the work kept of a folded round goes on - one line into Checks, from its round’s line, behind no card', async () => {
+test('drawn: the work kept of a folded round goes on - its lines behind no card', async () => {
   const picks = [
-    { agent: 'c2', by: 'judge' as const, goes_on: 'c2' },
-    { agent: 'c3', by: 'user' as const, goes_on: 'c2' },
+    { agent: 'c2', by: 'judge' as const, goes_on: 'c2', said: '' },
+    { agent: 'c3', by: 'user' as const, goes_on: 'c2', said: '' },
   ]
   const drawn = await drawScene(scene({ judge_rounds: [ROUND_1, ROUND_2], pick_rounds: picks }))
-  expect(drawn.edges.filter(e => e.target === 'checks:r').map(e => e.source)).toEqual(['round:team:r:web:build:0'])
   expect(underCards(drawn)).toEqual([])
 })
 

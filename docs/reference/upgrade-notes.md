@@ -18,6 +18,438 @@ put one back in place of `runtime/data/koloni.db`.
 
 Only what needs your attention after an update; everything else is in the [Changelog](../changelog.md).
 
+### 0.2.0
+
+<a id="0114"></a>
+
+0.2.0 changes how KOLONİ works with your agents. They work on while you talk, each on a git branch of its
+own, and the Orchestrator, not KOLONİ by itself, takes their work in and runs the checks. KOLONİ states what
+it measured - tests passed, failed or not run - and the model decides what to do with it. Read this section
+top to bottom before you upgrade from 0.1.13.
+
+#### Before you upgrade
+
+Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
+upgrades the database with migrations 0217 to 0226 ([the table](#020-migrations)), and going back to 0.1.13
+needs that copy - put it back in place of `runtime/data/koloni.db` under the older version.
+
+#### What 0.2.0 breaks
+
+- **☾ Away is gone**, with its nights, parking, the morning report and a night's branch and push.
+- **To-do starts nothing by itself**: Do in chat, its queue and a story's own branch are gone; the list stays.
+- **KOLONİ's Undo is gone**: the git tool's `revert` takes a commit back; a change's own **Revert** stays.
+- **KOLONİ's end check is gone**: no answer runs the tests, a fix round or a Reviewer of KOLONİ's by itself,
+  and a chat takes no agent's work in by itself, at any level. **Fix rounds** and **Fix it** are gone with it.
+- **A recipe's Ready for you card is gone**: a recipe's work waits on its team lead's branch card.
+- **A kept card is Take in and Discard**: no side to choose, no file to pick, no agent to resolve a clash and no
+  commit step; a file changed in your project since is copied by hand from the card's folder. Reload a page left
+  open from before: its every Take in and Merge is refused.
+- **Two permission levels**: Ask before changes is gone. A chat at it, and Settings › How agents work › A new
+  chat starts with set to it, are at **Auto-edit files** after the upgrade: a write goes at once and can be
+  reverted on its row; a file that steers agents and every command still ask
+  ([Choosing a level](../use/permissions.md#choosing-a-level)). A tab left open from before that still sends
+  the old level is refused once and keeps your words: reload it.
+- **Nothing is put back after a command**: the **Keep it?** / **Take back** card after a command that
+  changed a file that steers agents (`AGENTS.md`, `.github/`, `.claude/`, git's hooks…) without naming it is
+  gone. Such a change stays, as any file's does; a command that names one still asks first
+  ([Files that steer later work](../security/model.md#files-that-steer-later-turns)). A card left open by
+  0.1.13 is closed at the first start; the file it took back stays as it is, and the agent's version it kept
+  in `runtime/taken-back/` is deleted after 14 days.
+- **A message from outside KOLONİ's page is refused**, at every level: "KOLONİ takes a message only from its
+  own page: send it from there." A script or an agent's command that posted into a chat at Ask before changes
+  gets a 403 now.
+- **A recipe step's pick card is gone, and the Reviewer before it**: KOLONİ picks its candidates by itself
+  at every level - the highest score with no flag, else the Judge reading them once - and tells the lead.
+  An Evolve with no measure command runs one round. A candidate no pick took in keeps its copy on disk,
+  with no card ([Candidates](../use/candidates.md#in-a-recipes-step)).
+- **How a team's finished branch reaches yours is gone** (the Project page's row, and a card's question which
+  way): the Orchestrator's `take_in` merges here, on a GitHub project too; a branch card on a project whose origin
+  is on GitHub has **Open pull request** beside **Merge**, and only that click pushes. A project you had set to
+  **Open a pull request** keeps that choice as a sentence the Orchestrator is told each answer - it leaves the
+  work on its card for your **Open pull request** - and a message of yours ("merge it here") overrides it; no
+  switch turns the sentence off any more. A card made before the upgrade that asked the way, or went as a pull
+  request, shows both buttons. A page left open from before cannot save the gone row (a 422 naming
+  `finish_way`): reload it - and reload it before you click a card there that showed only **Open pull
+  request**: that click, from an old page, merges here.
+- **Smaller checks and settings are gone**: each is under Everything else.
+- **Older Away chats and night rows read, but do nothing**; no old card of a removed feature can be answered.
+- **Nothing on disk is deleted**: kept copies, worktrees and branches stay.
+- **Back up `koloni.db` first** (the update script does): migrations 0217-0226 add columns, rewrite the Hive
+  keeper's and the Scout's instructions where still KOLONİ's own, move the search order, add **Read pages** and
+  move every chat at Ask before changes to Auto-edit files (going back does not move them back).
+
+#### How you work now
+
+**Agents work on while you talk.** In a chat you write to from the page, the Orchestrator opens each agent in
+the background, and its answer ends while the agent works: you go on writing. The line over the message box
+says "1 agent at work"; open it for the agent's **Stop** and **Message**. When the agent ends, its report
+wakes a new answer of the Orchestrator's, with "after Coder's report" where your message would stand. A woken
+answer does only what can be undone and is never your word: a push goes in it only on the words of the
+message that started it. **Stop** on the answer stops the answer, not its agents; the agent's own **Stop**
+and **Stop everything** stop them. A chain of reports is bounded by the token limit for one message, your
+monthly budget and your provider's limit - with no token limit set, only your provider's limit stops it - and
+each agent left at work by **Stuck after this many minutes with no progress** and **A background agent runs
+at most (hours)** under Settings › Limits and money
+([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)).
+
+**Each agent works on a git branch of its own**, such as `koloni/coder-3f2a91`, in a worktree under your
+project's `.koloni/worktrees/`. What it changes is committed there and waits on a card, **Merge
+koloni/coder-3f2a91 into main?**, until you or the Orchestrator take it in. An agent you stop, or one at
+work as KOLONİ closes, leaves its work committed there, on that card (after a crash, its worktree is a kept
+card of yours instead: **Take in** or **Discard**). Such a card is merged whole: to take
+one file of it, ask the Orchestrator. Two agents that change one file no longer wait for each other: they
+meet at the merge, and a branch that does not merge cleanly goes back to its agent. Where git can hold no
+branch - a repository with no commit yet, a subfolder of a repository, a detached HEAD, a path too long for
+a worktree - the agent works in the project itself and the Orchestrator waits for it. A recipe's agents
+write in their team lead's worktree; an agent of one part of the project works on a branch of the whole
+project, its commands in its part's folder (a part's copy an older KOLONİ kept is still taken in or
+discarded on its card). Where git can hold no branch - a folder that is not a git repository, a
+repository with no commit yet, a project that is a subfolder of a repository, a detached HEAD, a merge or
+rebase under way, a path too long for a worktree, or a project over a copy's limits (20,000 files or
+500 MB; a part's copy was sized to the part alone, so a big project's part used to fit) - a part's agent
+now works in your project folder itself, like every other agent there: each write is a change on record
+with its **Revert**, and nothing waits on a card. A candidate's agents still get a copy of their kind
+([Working copies](../use/workspace.md#working-copies)).
+
+**A folder you open is made a git repository.** Opening a folder that is in no git repository now runs
+`git init` there and makes a first commit by KOLONİ of its files - secrets, links, `.koloni/`, big files
+and (with no `.gitignore`) dependency folders left untracked, and said as you open it and on the Project
+page. A repository with no commit yet is left as it is: make its first commit yourself. A project you
+opened before is left as it is at the upgrade: nothing runs in its folder by itself, and where it is no git
+repository its agents work in the project itself, with no branch, until you make it one. Its Project page ›
+**Tests and git** offers **Make this a git repository**, which does the same when you press it
+([Source Control](../use/source-control.md)).
+
+**The Orchestrator takes the work in.** In a chat you write to, at **Auto-edit files** and **Full auto**
+too, an agent's finished work no longer comes into the project by itself. The Orchestrator takes it in with a new tool, `take_in`:
+when it judges it ready, at every level. Say "I'll look first" or "not yet" and it waits. The card then says **Taken in by the Orchestrator** and the
+words it quoted as yours. No test of KOLONİ's runs before it goes in: the agent's report says which
+tests it ran, and the Orchestrator runs `run_checks` once the work is in - and takes it out again with
+git's revert where that is red and you asked for green work only. A card from 0.1.13 keeps showing the
+check it stored, read-only. A secret, a clash with your own change, a steering file and a lockfile always
+wait for your click - but an instruction file (`AGENTS.md`, …) or a file under `.github/`, which it takes in as
+any file, its facts naming it ([Sub-agents](../use/permissions.md#sub-agents)).
+
+**No end check.** At the end of the Orchestrator's answer KOLONİ runs nothing by itself:
+no tests, no fix round, no stronger model, no Reviewer. Each agent runs the tests of its own change; the
+Orchestrator runs your project's main check with `run_checks` once the work is together, and says what ran,
+what failed and what was not run. `run_checks` only measures - its green means the tests and the type and
+style checks passed - and opens no Reviewer: the Orchestrator opens one for a big or security-touching
+change, and you can ask for a review in words. Where no check ran after a change, **Checked** says "Not
+checked: no check ran after this answer's change (run_checks was not called)": say "run the tests".
+This holds for every answer - a To-do task you ask about, a decision's Change applied later, Not done's
+**Allow**, a recipe's work too ([What KOLONİ checked](../use/checked.md)).
+
+**Plan first's work goes the same way.** The work of a plan you approve, and the answer **Change and redo**
+starts, run as a message you write does: agents on branches of their own, in the background where they
+may, their work on its card until `take_in`, and no end check by itself. The plan's words are the model's,
+even approved: a push or a pull request only the plan asks for waits on its card
+([After you approve](../use/plan-first.md#after-you-approve)).
+
+**A recipe runs under its team's lead.** In a chat of one team, the Orchestrator opens the team's
+lead with your message, and the lead opens the recipe's steps: the steps sit under it on
+the canvas, and each recipe run costs one agent more ([Recipes](../agents/recipes.md#how-a-recipe-runs-and-ends)).
+
+**A recipe's work is its lead's branch; "Ready for you" no longer asks for recipes.** A recipe's team
+now works on its lead's git branch, and at its end the work waits on that lead's card, like any agent's
+branch: the Orchestrator takes it in with `take_in`, or you merge it. Most ready recipes end **Ask me,
+then in**: for those the Orchestrator is told, in words, to ask you before it takes the work in, at
+Auto-edit files (at Full auto it decides), unless your message already asked for it (no lock: its card
+waits); a recipe ending **Tell me what was found** has no such line. The
+**Teams' work is ready** card, its **Fix the findings** and **Ask for changes**, the "earlier turn's
+work" card and KOLONİ's own checks and fix rounds at a recipe's end are gone
+([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
+
+- A recipe left waiting at **Ready for you** in 0.1.13 still shows, answered or not, but its card only
+  tells: its row reads "at its end" and offers nothing. Its work stays where it was kept - a kept copy
+  on its own card, under **Ready to take in**, with **Take in** and **Discard** - and nothing of it is
+  deleted by itself.
+- A recipe's **Checks** step (its graph's `checks`, in KOLONİ and in a folder's `.koloni/recipes/*.json`)
+  is no longer drawn in the editor; its `checks` is kept as saved - saving the recipe again leaves it as
+  it was - and read by nothing: a recipe set to check less or more than Settings runs no end
+  check of its own now. Each step's agents run their tests; the Orchestrator runs `run_checks` once it
+  takes the work in.
+- `on_branch` is no longer refused in a recipe's work: on the lead, it names the lead's branch.
+
+**Take work back with git.** A message has no **↺** any more, and neither its **⋯** nor the canvas's
+**Recent** list has **Restore to before**. Say "take that back" in the chat: the Orchestrator reverts the
+merge's commit with its git tool's `revert` - one new commit that takes the changes out, a card first
+below Full auto. A change the Orchestrator wrote itself, not committed,
+still has **Revert** on its row; your own last commit has Source Control's **Undo the last commit**
+([Taking work back](../use/chat-and-canvas.md#taking-work-back)). An older chat's undone answers read as
+they are.
+
+**A web search now asks a CLI first.** Settings › Memory and web › **Otherwise search with** becomes
+**A CLI first, then the built-in search** - after your own SearXNG, where you set one. KOLONİ cannot tell a
+**The built-in search first** you chose from one left as the old default, so every install moves: to have
+KOLONİ's own search (DuckDuckGo) first again, choose it there. A search through a CLI is one request on your
+plan, on the provider's first **Fast** model where you gave it one, else on its default model - give your
+Claude Code or Codex provider a Fast model on the Models page if its default is a dear one.
+
+**Read pages is a new tool.** Every role that has **Web requests**, yours too, gets **Read pages** after it
+([Reading a page](../tools/built-in.md#reading-a-page)); take it off a role's **Tools** tab where you do not
+want it. It asks as a GET does. A CLI reads the page - Claude Code or Codex, on your plan, then your GitHub
+Copilot CLI provider, each of whose reads is one premium request of your Copilot plan.
+
+**A GitHub Copilot CLI agent run Native works on its own branch.** Its work waits on a card like any
+agent's, and it may be a recipe's step: a step on a role whose model is a Copilot one now runs on
+Copilot - on your Copilot plan - where before the step went to the next provider in the order. It also gets
+KOLONİ's **Search the web**, **Read pages** and **Web requests**, where its role has them
+([GitHub Copilot CLI](../models/setup-cli.md#github-copilot-cli)).
+
+**A chat's /candidates has no pick card any more.** `/candidates` and `/evolve` in a chat now need the
+project to be a git repository: each candidate is an ordinary agent on a branch of its own, KOLONİ tells
+the Orchestrator its order of them, and the Orchestrator takes one in with `take_in`; the others wait on
+their cards. With Plan first on, the tabbed plan pick is gone too: the candidates write plans, which
+needs no repository, and the Orchestrator proposes the one it takes on the ordinary plan card - say
+"use the second one" for another. A pick card left waiting in an older chat can no longer be answered
+([Candidates from the chat](../use/candidates.md)).
+
+#### Everything else
+
+**Check what I said first is gone.** Its box under Full auto's judge (Settings › When you're asked, **It also
+lets a delete or a push run when a line you saved names it**) and its rows under Decided for you are removed. At
+Full auto a command is looked at by [Full auto's judge](../use/permissions.md#full-autos-judge) and, for a push,
+by the [push question](../use/permissions.md#two-keys-for-a-push); everything else is a card. Where you had the
+box ticked and the judge off, such a delete, push or send is a card, as it was. Where the box worked (ticked
+before 0.1.9) and a line of yours let one run with no card, a delete in the project, git work thrown away or a
+stop by name now goes to the judge, and any other send is a card. A line of yours that forbade a command ("Never delete ./x.") or asked to be asked no longer refuses it or keeps its card by itself: such a plain delete in the project goes to Full auto's judge, which reads your words too. A push, pull request or merge card no
+longer quotes your sentence: it is the plain **Run this command?** with **Run once**. A card or a row kept from
+before is shown the plain way.
+
+**☾ Away is gone.** No night starts any more: to leave work running, say so in the chat and go
+([Leaving work running](../automation/overnight.md)). "I'm going to sleep, finish these tonight" is a
+message like any other: nothing offers to go away, and the Orchestrator may do the work at once. To-do's
+**☾ Away** button and a story's moon button are gone too; an offer an older version left in a chat is no
+longer shown. A night that was running when you upgraded stays
+on record as it was - nothing ends it and nothing reads it: it holds no project, chat or delete, and Stop
+everything lists none -, and its job at work was stopped as any restart stops an answer; nothing of it runs
+again. `KOLONI_CLOCK` is no longer read. What it parked for you stays on record and never runs - run the
+command yourself, or ask in its chat; there is no **Run**, **Try again** or **Stop this task** any more, and
+no morning report: an older night's report, its strip on Ready for you and its summary in the chat are
+gone, its one line in the chat it was gone from reads as written. Its jobs' chats, kept copies and branches
+stay: take a kept copy in from its card. A message, or **Change** of a decision noted there, in a job's chat
+starts a plain answer in that chat; **Change and redo** of a question there is refused (its work is on its
+card). Below Full auto, work you leave running now stops at the first command its level asks about (the
+night parked it and went on): choose the level before you go.
+
+**To-do starts nothing.** Tell the Orchestrator in a chat which tasks to work on ("work through the login
+story"): it opens agents as for any message and marks the task it works on **doing** - a label, which
+starts nothing. A task an older version left queued or doing simply sits on the list. **Close story** only
+closes the story; work an earlier version left on a story's branch stays in git: merge it with plain git, or
+ask the Orchestrator ([Working through To-do](../automation/todo.md#working-through-to-do)).
+
+**The Orchestrator edits To-do itself.** `add_task` puts a task on the list at once and `change_task`
+changes it at once - done only with its evidence, shown on the task with **Done** and **Reopen**; a task
+that waits for it stays waiting until your **Done**: nothing starts. Each is a row of Decided for you. No new
+card opens for them, but for a task whose words read like orders to an agent; cards waiting from before are
+still answered as they were ([How tasks get on the list](../automation/todo.md#follow-up-tasks)).
+
+**No follow-up request after each answer.** Settings › How agents work › **Suggest follow-up tasks after each
+turn** and **Follow-up tasks from** are gone (a value you set is kept in the database, read by nothing): the
+Orchestrator adds what is left with `add_task`, on To-do at once. Proposals the
+Scout made before still wait for you; the canvas no longer draws a Scout box under an answer
+([Follow-up tasks](../automation/todo.md#follow-up-tasks)).
+
+**A push at Full auto goes only on your word.** A
+plain push of your feature branch no longer goes out on Full auto's judge's **fine** alone: it also
+needs a sentence you typed asking for this very push - "Push it." in the message whose work pushes, a sentence
+naming the branch, or a standing word for it ("Push feature/login whenever its tests pass.") - read by a
+question open only with a judge model measured for it - Codex's `gpt-6.2-astra` or Claude Code's
+`sonnet`. With any other, a push that went out unasked before - or on the older choice **judge** of
+Check what I said first - now waits on its card, the plain **Run this command?**: **Run once** is one
+click. A force push, a push to `main`, a delete, a tag or a push
+to another remote needs your sentence to ask for that very push - whether it does is the judge model's
+reading, in any language, never a word list of KOLONİ's. A push KOLONİ cannot
+read as one it knows (`git send-pack`, `git-push`, a `git -c alias.…` line, `git subtree push`, `hub
+push`, …) is a card at every level. The git tool's push of `main` is no longer a card at every level by
+itself: at Full auto it goes the same two keys, below it (since 0.2.0: Auto-edit files, the one
+level left there) it is a card as before ([two keys](../use/permissions.md#two-keys-for-a-push)).
+
+**A version or help probe is judged again** at Full auto: `node --version`, `git --help`, `python -V` go to
+Full auto's judge like any other command - one judge request each - where 0.1.13 let them run unasked.
+They take whatever any judged line takes: a card where there is no judge model, the work on its message is past its
+token limit or the judge gives no verdict, and a refusal without asking past the answer's refusal limit
+([Full auto's judge](../use/permissions.md#full-autos-judge)).
+
+**A drop in tests is a fact, never a failure.** A whole suite that passes with fewer tests, or more skipped,
+than at the last passing run stays green and says so - "214 → 210: 4 fewer tests ran than at the last passing
+run" - in **Checked** and in `run_checks`' answer; a test file the work deleted is said the same way, "Test
+file removed: …". In 0.1.13 such a drop failed unless the agent's answer named the tests; now nothing fails
+and nothing is sent back - the Orchestrator and you judge it - and that run is the last passing one from then
+on. A push that waits for the tests ("push it when the tests pass") waits for your card where tests went away
+in what it sends ([The last passing run](../use/checked.md#the-last-passing-run)).
+
+**A knowledge card has no Not known yet tab.** A learning you click no longer ends by asking its guide
+questions made from its own headings: it ends with its guide, and spends nothing more. What a guide listed
+there before is no longer shown; **Try it** still asks it anything ([Knowledge](../knowledge.md)).
+
+**Four of Checked's own checks are gone** (the owner's rule: a mechanism the main way of working
+does not have, and nobody misses there):
+
+- **Slides, Diagrams and Data** in **Check by kind of work** (Settings › How agents work › More since
+  0.2.0) and a recipe's Checks step, and the check that a Word file opens: such a file is said
+  "not checked: only Markdown and plain text are read" with the documents, never sent back. Have
+  your project's own check read them - its test command, or a CI line under **Run these**
+  ([Documents, config files and scripts](../use/checked.md#documents-config-files-and-scripts)).
+- **Pages' accessibility read** - alt text, names, contrast, aria-hidden: **Pages** still opens a
+  changed page at three widths for console errors and sideways scrolling. Ask the **Accessibility
+  reviewer** where a page's accessibility matters ([Pages](../use/checked.md#pages)).
+- **The live try** - a changed tool's `--help`, the Tester KOLONİ opened by itself on a big change of
+  screens, the dev server it started for it. The Orchestrator opens the **Tester** as any sub-agent
+  when a change should be tried like a user would.
+- **A test for the change** (off unless ticked): no turn is asked for a test at its end. An agent that
+  writes and runs code is told to add or update a test for its change, or say why none fits
+  ([New and removed tests](../use/checked.md#new-and-removed-tests)).
+
+A setting or a recipe saved with one of these boxes reads as before, the box left out; a turn on
+record from before still shows its rows.
+
+**No stronger model takes the fix over.** **Then a stronger model** (Settings › When the work is done) is
+gone, and with it the fix ladder: where a recipe's Fix rounds (an approved plan's work's too, before
+0.2.0) were spent with a test still failing, KOLONİ handed the fix to the next stronger tier on the
+Models page by itself. If you had it
+on, nothing runs it any more, and since 0.2.0 no fix round runs at all (below).
+The Orchestrator may open a stronger agent itself (`spawn_agent` with `tier: strongest`), and you can ask
+it to. Your saved choice stays in the database and is not read; a turn on record from before still shows
+its rows, a ladder row as its text ([Checked](../use/checked.md)).
+
+**KOLONİ's end check, its Fix rounds and Fix it are gone.** Before 0.2.0 some answers - a To-do or story
+task's, a decision's Change applied later, Not done's **Allow**, **Fix it** itself, a **Change and redo**
+that went on in a kept copy - ended in KOLONİ's own check: it ran the tests, had KOLONİ's Reviewer look at a
+big change, sent failing work back to the Orchestrator for **Fix rounds**, held failing work in its copy
+("Not taken in" with **Take in anyway** and **Fix it**) and read whether you asked that the tests be left
+alone. None of it runs now: each agent runs its own tests, the Orchestrator's `run_checks` measures and
+sends nothing back, a Reviewer is one the Orchestrator opens, and you ask for more in your message.
+Settings › When the work is done › **Fix rounds** is gone; the value you saved stays in the database and is
+not read, and a script that sends `fix_rounds` to `PATCH /api/settings` is refused (422) - so is a
+KOLONİ page left open from before the upgrade, which still sends it: reload the page before you change
+Settings. `POST
+/api/runs/{id}/held/fix` is gone (404). **Change and redo** no longer goes on in a kept copy: it starts a
+plain answer, and that work stays on its own card. An older chat opens as before: its Checked rows of the
+end check ("Sent back to fix: …", "Still failing after 2 fix rounds …", "Not taken in: …") read as
+history with no button, and work held in a copy waits on its own card under **Ready to take in**, with
+**Take in** and **Discard** ([Checked](../use/checked.md)).
+
+**After a change and a chat's Test and review changes are gone.** Settings › When the work is done › **After a
+change** (Test and review, Tests only, Nothing), the **Test and review changes** switch in a chat's permission level
+menu and the Checks node's **Off for this chat** are removed: whether to call `run_checks`, and whether a change is
+worth a review, is the Orchestrator's judgement, as it is a session's in Claude Code. In every answer in a project
+the Orchestrator is told it may run the project's tests with `run_checks` - where the change's tests are worth
+running, and not where you said not to - and have a big or security-touching change read by a Reviewer of its own,
+and each agent that writes code is told to run the tests near its change. Where you had chosen **Nothing** or
+**Tests only**, or switched a chat's checks off, that choice stays in the database and is read by nothing:
+
+- The Orchestrator is told the same as in every project, and `run_checks`, when it calls it, runs the tests and the
+  checks by kind of work that are on. The checks only measure: nothing lands by itself.
+- An answer whose change no check ran after now reads "Not checked: no check ran after this answer's change
+  (run_checks was not called)", where it read "Not checked: After a change is set to Nothing" or "off for this chat".
+- The Orchestrator may now open a Reviewer for a big or security-touching change: that is more model requests, so
+  more spend on your plan or your provider.
+- A candidate's test lines (`/candidates`, `/evolve`) now run for you too, where they ran none.
+
+To skip the tests or the review, say so in the chat. A script that sends `after_change` to `PATCH /api/settings`, or
+to a project's or a chat's PATCH, is refused (422, naming it). So is a KOLONİ page left open from before the upgrade,
+but only where it sends that field - choosing After a change, the level menu's **Test and review changes**, or the
+Checks node's **Off for this chat**; its other saves go through. Reload it. **Check by kind of work** moved to
+Settings › How agents work › **More**, and **KOLONİ's test runs at once** and **Test processes per run** to Settings ›
+Limits and money › **More limits**; what you saved in them is kept ([What run_checks
+runs](../use/checked.md#what-run_checks-runs)).
+
+**When the work is done is gone, with Save each sub-agent's work as a git commit.** The section's last row, **Save
+each sub-agent's work as a git commit**, and its note on what runs before a sub-agent's work is added are removed, and
+the section with them: an agent works on a branch, and taking its work in is a commit, so no commit is offered after
+it. An older card whose commit was offered and never made says, in one line, "The commit this card offered is gone
+in 0.2.0 - commit it with git.", and a branch held up by such a Take in is told to commit it with git first, then Merge.
+A saved choice stays in the database, read by nothing. A script that sends `git_commit` to `PATCH /api/settings`, or to a project's or a
+chat's PATCH, is refused (422, naming it); so is a KOLONİ page left open from before the upgrade where it sends that
+row: reload it. Ctrl+K no longer lists the section; an old link to it opens Settings at its top.
+
+**A kept card is Take in and Discard.** A card's side choice (**Take …'s file** / **Keep the project's file**),
+taking in some of its files, **Let an agent resolve the conflicts** and the commit step after a Take in are
+gone. A card kept from before the upgrade - and one 0.2.0 keeps, where a branch's worktree could not be read,
+on an error, when KOLONİ closed while the work was under way, or after a crash - offers **Take in** and
+**Discard**: Take in writes every file your project did not change since the card was made, and lists the
+rest under **Copy by hand**, with the card's folder: copy what you want of them from there before you
+**Discard** it. A file such a card had put together line by line before the upgrade is copied by hand too.
+A commit the card offered and you never made is gone: commit those files with git. A branch's card keeps
+**Merge** (or **Open pull request**) and **Discard**; a branch that does not merge cleanly goes back to its
+agent when the Orchestrator sends it on. A KOLONİ page left open from before the upgrade sends `choices` with
+every **Take in** and **Merge**, and the server refuses each (`choices` or `files` sent to
+`POST /api/merges/{id}/approve` is a 422; `/resolve` and `/commit` are gone): reload it before you click
+([Taking work in](../use/workspace.md#taking-work-in)).
+
+**No bug-fix check by your words.** A turn whose request said fix, bug, broken or error no longer runs its
+new test alone on the old code: ask for a test that fails first, or use the ready **Bugfix** recipe, whose
+**Reproduce it** step checks it ([A bug fix](../use/checked.md#a-bug-fix)).
+
+**No "Add to Project notes?" card at the end of an answer.** The lines you added from it stay in the
+Project notes box, and the Orchestrator is given them as before; an offer that still waited when you
+upgraded is not shown. Write what you want kept in the box yourself, or ask the Orchestrator to
+remember it ([Project notes](../memory.md#project-notes)).
+
+**Automatic notes are gone** (Settings › Memory and web › **Note what the work found, by itself**, off
+by default): no fast model is asked after a message's work any more, so a project that had it on
+spends one request less per message. Agents still keep notes with **remember**, and the Orchestrator
+still suggests preferences from your words. The notes and suggested preferences it wrote stay in
+Memory, signed as KOLONİ's summariser's, and a waiting suggestion is decided as before; the setting
+you saved is kept in the database but no longer read ([Memory](../memory.md#who-writes-what)).
+
+**No step limits.** No agent stops after a count of steps any more: Settings › Limits and money › More
+limits › **Steps an agent may take**, a role's **At most this many steps**, the Project page's **Limits**
+(**Continue gives this many more steps**) and the "Go on past its step limit?" card with **Continue (+N
+steps)** are gone - a count of steps never held spend (an agent stopped at its role's step limit having done
+nothing had still sent 399 thousand tokens). What you set in tokens and money holds as before - the
+token limit for a message, a role's **At most this many tokens**, the monthly budget -
+and so do the loop guard and the clocks of work that moves nothing. A value you had set stays in the
+database, read by nothing; a script that reads or sets `/api/steps` gets a 404 ([What stops an
+agent](../agents/step-limits.md)).
+
+**The loop chip cannot be hidden.** Its **Snooze 10 min**, **It's fine** and **Don't show for this agent**
+are gone; a chip you hid in this browser shows again ([what stops an agent](../agents/step-limits.md)).
+
+**A silent Orchestrator model is said, not asked about.** After 5 minutes with no word, a line in the
+chat says so; the **Keep waiting** / **Stop and pick another model** card is gone. Press **Stop** to end
+the answer. A card of that kind still open as you upgrade is closed by the restart
+([what stops an agent](../agents/step-limits.md#when-the-orchestrators-model-is-slow-to-answer)).
+
+**No day's summary at a set hour.** Settings › Notifications › **Send the day's summary at** is gone: no
+desktop notification of the day comes any more. Read the day on Usage › **Today** instead. A time you set
+stays in the database, unread; nothing else changes ([Usage](../money/usage.md#the-usage-page)).
+
+**Orchestrator model: automatic is gone.** A chat that had it on - and Settings' **A new chat starts with**
+where it was ticked - now runs its Orchestrator on the chat's picked model (the Orchestrator role's own model
+where it has one; with nothing picked, the Models page's first). No "how hard" request is made per message any
+more. A script that sends `new_chat_lead_auto` to `PATCH /api/settings` is refused (422); `lead_auto` sent
+with a chat is ignored
+([the Orchestrator's model](../models/tiers.md#the-orchestrators-model)).
+
+**The screen no longer says "turn".** A message gets an answer of the Orchestrator's, and the agents it
+opens may work on after it, so the buttons and lines say so: **After this answer** (was After this turn),
+**At work on this message** over the chat, **Show 40 earlier answers** in a long chat, **Answers** on the
+Usage page (it counts the Orchestrator's answers, woken ones too), and Settings › Limits and money ›
+**A background agent runs at most (hours)** (was An unattended turn runs at most (hours); what you set is
+kept). Chats written before keep the lines KOLONİ wrote into them as they were, "turn" and all
+([Glossary](glossary.md)).
+
+**A route is gone for scripts.** `GET /api/projects/{id}/pull-request`, which told the Project page whether a
+finished branch could go as a pull request, is gone (404): a branch card says it now.
+
+#### Migrations { #020-migrations }
+
+At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
+
+| Migration | What it does to your data |
+|---|---|
+| 0217 | A card keeps who took its work in where it was not your click - the Orchestrator's `take_in`, with the words it quoted. Cards from before have none and read as they did. Going back drops the column. |
+| 0218 | A project keeps what KOLONİ said when it made its folder a git repository, or why it did not. A project from before has none: nothing is done in its folder at the upgrade. Going back drops the column. |
+| 0219 | The Hive keeper's and the Scout's instructions are rewritten to say that what they add or change is on To-do at once - only where they are still word for word as KOLONİ gave them; instructions you changed are left alone. Going back gives the old words, where the new ones are still there. |
+| 0220 | A message keeps which of its characters you pasted, dropped or had the page put in, for the push question. A message from before has none and counts as pasted for a push. Going back drops the column. |
+| 0221 | A project keeps the remotes other than origin you let a push go to (its name and address, no user or token). None is filled in. Going back drops the column. |
+| 0222-0224 | An answer keeps whether an agent's report woke it, which answer's agent did, whether an agent of it worked on past it, and whether your click (an approved plan, Change and redo) started it. Answers from before are none of these. Going back drops the columns. |
+| 0225 | **Otherwise search with** moves to **A CLI first, then the built-in search**, and every role that has **Web requests** gets **Read pages** after it, yours too. Going back puts the old default back and leaves your row as it is, and takes **Read pages** off every role. |
+| 0226 | A chat at Ask before changes, and **A new chat starts with** set to it, move to **Auto-edit files**. Going back puts the old default back and leaves the rows as they are: which chats were at Ask is not kept. |
+
 ### 0.1.13
 
 **A command Full auto's judge finds risky is refused by default** in a new KOLONİ - **Refuse and go on**: it
@@ -62,7 +494,8 @@ ended - a card now asks before Fix it: **Go on**,
 **Ask for changes** or **Stop** (at Full auto and while you are away the Orchestrator may answer Go on or Ask
 for changes; Stop is yours). Before, the recipe stopped at Ready for you there. After Go on, Ready for you
 still says no bug was shown, and Full auto does not take the work in by itself
-([Recipe cookbook](../agents/recipe-cookbook.md)).
+([Recipe cookbook](../agents/recipe-cookbook.md)). (Since 0.2.0 a recipe has no Ready for you card: its
+work waits on its lead's branch card - see [0.2.0](#020).)
 
 **A test run that timed out is not run again while you watch.** Of a turn's wait for its tests, a run now
 loses only the time it waited for another of KOLONİ's test runs or for work that holds its copy, so one that
@@ -113,11 +546,11 @@ programs' data too, no longer always a card.
 An Evolve with no measure command now goes round on the Judge's score - more model requests than its one
 round before; set a measure command to keep it to one round (switching the Judge role off does too,
 but also ends its tie-breaks at a pick and its reading of plans)
-([the Judge's score](../use/candidates.md#with-no-measure-command-the-judges-score)). A recipe's step of
+([Evolve](../use/candidates.md#evolve)). A recipe's step of
 candidates has KOLONİ's Reviewer look at the one it would pick, before the pick - more model requests -
 unless a review step of the recipe's own is on every way after it, the recipe's Checks step has review
 off, or **After a change** is **Tests only**
-([Recipes](../agents/recipes.md#candidates)).
+([Recipes](../agents/recipes.md#candidates)). (Since 0.2.0 a recipe has no Checks step - see [0.2.0](#020).)
 
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
 
@@ -317,7 +750,7 @@ adds what a new chat starts with; 0204 makes a risky command a card; 0205 keeps 
   classes stay cards (see [What the judge decides where its model was
   measured](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured)).
 - **A sub-agent that goes round in circles, or moves nothing for 10 minutes (in a job while you're away, Stuck
-  after's minutes), is stopped.** It is told once, then stopped (an agent at a recipe's step is only told); its Orchestrator is told and goes on (see [Step limits](../agents/step-limits.md#when-an-agent-moves-nothing)).
+  after's minutes), is stopped.** It is told once, then stopped (an agent at a recipe's step is only told); its Orchestrator is told and goes on (see [What stops an agent](../agents/step-limits.md#when-an-agent-moves-nothing)).
 - **A model name cannot start with `-`.** One already saved stays, but agents are not offered it and nothing starts
   with it: remove it on the Models page and add it under its right name (see
   [Providers](../models/providers.md)).
@@ -327,8 +760,8 @@ adds what a new chat starts with; 0204 makes a risky command a card; 0205 keeps 
   `set-branches`). Where an agent did this unasked at Full auto, it now waits on a card (see [Files that
   steer later turns](../security/model.md#files-that-steer-later-turns)).
 - **For scripts that send messages through the API:** a message with no `Origin` header is refused (403) by a
-  chat at Auto-edit files or Full auto - keep a chat you write into from a script at **Ask before changes** -,
-  and while its turn waits or works the chat's level cannot be raised (409); a file for a message
+  chat at Auto-edit files or Full auto - since 0.2.0 at every level, the level it was taken at, Ask before
+  changes, being gone ([0.2.0](#020)) -, and while its turn waits or works the chat's level cannot be raised (409); a file for a message
   (`POST /api/conversations/{id}/attachments`) is refused with no `Origin` at every level (see [HTTP API](openapi.md#where-a-request-comes-from)).
 - **For scripts that set KOLONİ up through the API:** these now need the app's own `Origin` header (403
   otherwise): `POST /api/providers` and `PATCH /api/providers/{id}` (every field), `PATCH /api/roles/{id}`,
@@ -394,7 +827,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   on, and **A test for the change** is a new box, off. A turn that wrote a page says "Not checked:
   pages switched off for this project", and one that changed code and no test says "Not checked: a
   test for the change switched off for this project". Tick them to have them as before (see
-  [What KOLONİ checked](../use/checked.md#a-test-for-the-change)). Nothing in the database changes.
+  [What KOLONİ checked](../use/checked.md#new-and-removed-tests)). Nothing in the database changes.
 - **Project notes are Memory's.** At the first start the database is upgraded (migration 0196), after
   KOLONİ copies it to `runtime/data/backups/`: where the Orchestrator had a project's **Project notes** on
   (Agents › **Lead** › **Knowledge**), their lines, as the folder's
@@ -466,7 +899,8 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   pipeline → Check the data quality. The three check their tests and a review themselves, even in a project
   at **Nothing**. Your copies keep their steps: copy one again and add a step to have a Tester or a Reviewer
   of the recipe's own (see the [Recipe cookbook](../agents/recipe-cookbook.md)). Going back to 0.1.9 draws
-  them as before.
+  them as before. (Since 0.2.0 a recipe has no Checks step and KOLONİ runs no check at its end - see
+  [0.2.0](#020).)
 - **Codex's One run per model step is gone.** A Codex provider saved so runs as **One session per agent**,
   and its window shows that. On a model server of your own a Codex session is not yet measured: try it
   there knowing that, or set **How it runs** to **Native**. See
@@ -511,13 +945,13 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
 - **To-do: Run the backlog, Runs by itself and Run settings are gone.** Tick tasks on To-do and press
   **Do in chat**: they wait in that chat's queue and run there one by one, your own messages first. A
   project whose To-do ran by itself stops; the Run settings (level, model, who changes the files) are
-  not kept anywhere. See [Doing tasks in a chat](../automation/todo.md#doing-tasks-in-a-chat).
+  not kept anywhere. See [Doing tasks in a chat](../automation/todo.md).
 - **A To-do task's turn is its chat's**: at that chat's permission level and on its model (a CLI with
   tools of its own too), asking on its cards there - no longer under a night's rules. Look at the level
   of a chat before you give it tasks.
 - **A story works on its own git branch** (`koloni/…`) in a project in git: nothing of it is in your
   project until **Close the story** checks the branch and merges it or opens a pull request. See
-  [A story's branch](../automation/todo.md#a-storys-branch).
+  [A story's branch](../automation/todo.md).
 - **☾ Away** runs its jobs at the level of the chat you go away from, no longer the lower of it and the
   To-do page's. See [Work while you're away](../automation/overnight.md).
 - **Copilot on your GitHub account**: once the Models page or the chat's model panel opens, KOLONİ asks
@@ -580,4 +1014,4 @@ Nothing to do.
 - A project that already had **Project notes** keeps them off for the Orchestrator: switch them on once
   on the Agents page, the **Lead** role, **Knowledge** tab. See [Project notes](../knowledge.md#project-notes).
 - The Orchestrator no longer stops at a fixed count of steps. A limit of your own goes on the **Lead**
-  role. See [Step limits](../agents/step-limits.md#the-orchestrator-no-step-count).
+  role. See [What stops an agent](../agents/step-limits.md#the-orchestrator-no-step-count).

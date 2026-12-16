@@ -61,8 +61,8 @@ function set(id: string, picked: NewChat): Promise<Conversation> {
   return saved
 }
 
-/** The chat made for the box: with what was picked and, where nothing was, what the box shows - its level, Plan first
- *  and automatic (a page with no chat open is not told of Settings changed elsewhere); the model only where picked. */
+/** The chat made for the box: with what was picked and, where nothing was, what the box shows - its level and Plan
+ *  first (a page with no chat open is not told of Settings changed elsewhere); the model only where picked. */
 function make(picked: NewChat = {}): Making {
   const shown = useSettings.getState().settings
   const level = picked.permission_mode ?? shown?.new_chat_mode ?? null
@@ -70,7 +70,7 @@ function make(picked: NewChat = {}): Making {
   const body = {
     project_id: projectId,
     ...(level && { permission_mode: level }),
-    ...(shown && { plan_first: shown.new_chat_plan_first, lead_auto: shown.new_chat_lead_auto }),
+    ...(shown && { plan_first: shown.new_chat_plan_first }),
     ...picked,
   }
   const id = api.post<Conversation>('/conversations', body).then(made => made.id)
@@ -104,10 +104,9 @@ function opening(m: Making): Promise<string> {
 
 /** The words written in the box before there was a chat go into the box of the chat made from it. */
 function carry(m: Making) {
-  const { drafts, setDraft } = useApp.getState()
+  const { drafts, moveDraft } = useApp.getState()
   if (!m.made || !drafts[m.from] || drafts[m.made]) return
-  setDraft(m.made, drafts[m.from])
-  setDraft(m.from, '')
+  moveDraft(m.from, m.made)
 }
 
 /** The chat a file added in the box goes to: the one open, else the one being made, else one made now. */

@@ -1,4 +1,4 @@
-"""A stand-in for the claude and codex commands, driven by a plan file.
+"""A stand-in for the claude and codex commands - and copilot reading a page - driven by a plan file.
 
 FAKE_CLI_PLAN names a JSON file: {"mode": ..., "answer": ..., "record": path}. The
 script writes down how it was called (arguments, folder, what the folder holds,
@@ -28,6 +28,8 @@ if plan.get("spawn"):
     Path(plan["child_pid"]).write_text(" ".join(str(kid.pid) for kid in kids), encoding="utf-8")
 argv = sys.argv[1:]
 codex = "exec" in argv[:2]  # `codex exec`, or `codex --search exec`
+copilot = "--available-tools" in argv  # (`CopilotRead`)
+home = os.environ.get("COPILOT_HOME")
 stdin = sys.stdin.buffer.read().decode("utf-8")
 cwd = Path.cwd()
 Path(plan["record"]).write_text(
@@ -66,6 +68,14 @@ Path(plan["record"]).write_text(
                     )
                 },
             },
+            # Copilot's home (empty, or not), its token, and any GitHub token of the machine's.
+            "copilot": {
+                "env": {k: v for k, v in os.environ.items() if k.startswith("COPILOT_")},
+                "home_was_empty": bool(home)
+                and Path(home).is_dir()
+                and not any(Path(home).iterdir()),
+                "github_tokens": sorted(k for k in os.environ if k in ("GH_TOKEN", "GITHUB_TOKEN")),
+            },
         }
     ),
     encoding="utf-8",
@@ -102,7 +112,47 @@ if mode in ("hang", "hang_with_child"):
     time.sleep(120)
 
 answer = plan.get("answer", {"text": "hello", "tool_calls": []})
-if codex:
+# A page read (`model_cli_read._Reads`): what its tool did, each {"url": ...} - and "name" (Claude's tool),
+# "failed", or "item" (Codex: an item of another kind, as it starts) - then its answer as text.
+reads = plan.get("reads")
+said = answer if isinstance(answer, str) else json.dumps(answer)
+
+
+def emit(event):
+    print(json.dumps(event), flush=True)
+
+
+def after_reads():
+    if plan.get("hang_after"):  # it would go on working: only a stop ends it
+        time.sleep(120)
+
+
+if copilot:
+    # As measured on 13 Dec 2026: its tool's start (asked for first), its complete, its answer.
+    emit(
+        {
+            "type": "session.info",
+            "data": {"infoType": "configuration", "message": "Disabled tools: create"},
+        }
+    )
+    for at, one in enumerate(reads or []):
+        call = {"toolCallId": f"c{at}", "toolName": one.get("name", "web_fetch")}
+        call["arguments"] = {"url": one["url"], "max_length": 5000}
+        emit({"type": "assistant.message", "data": {"content": "", "toolRequests": [call]}})
+        emit({"type": "tool.execution_start", "data": call})
+        done = {"toolCallId": call["toolCallId"], "success": not one.get("failed")}
+        if one.get("failed"):
+            done["error"] = {
+                "message": "Permission denied because no interactive user response was available"
+            }
+        else:
+            done["result"] = {"content": f"Contents of {one['url']}:\nthe page"}
+        emit({"type": "tool.execution_complete", "data": done})
+    if reads:
+        after_reads()
+    emit({"type": "assistant.message", "data": {"content": said, "toolRequests": []}})
+    emit({"type": "result", "exitCode": 0, "usage": {"premiumRequests": 1}})
+elif codex:
     if mode == "reported_error":
         print(json.dumps({"type": "error", "message": "usage limit reached, try again later"}))
         sys.exit(1)
@@ -143,6 +193,14 @@ if codex:
                 }
             )
         )
+    for one in reads or []:
+        if "item" in one:
+            emit({"type": "item.started", "item": {"id": "x", "type": one["item"]}})
+        else:
+            action = {"type": one.get("type", "open_page"), "url": one["url"]}
+            emit({"type": "item.completed", "item": {"type": "web_search", "action": action}})
+    if reads:
+        after_reads()
     print(
         json.dumps(
             {
@@ -155,7 +213,7 @@ if codex:
         json.dumps(
             {
                 "type": "item.completed",
-                "item": {"type": "agent_message", "text": json.dumps(answer)},
+                "item": {"type": "agent_message", "text": said if reads else json.dumps(answer)},
             }
         )
     )
@@ -298,28 +356,42 @@ else:
                 }
             )
         )
-    # Its own way of answering is a tool too; that one is not a request for KOLONİ.
-    print(
-        json.dumps(
+    for at, one in enumerate(reads or []):
+        use = {"type": "tool_use", "id": f"toolu_r{at}", "name": one.get("name", "WebFetch")}
+        use["input"] = {"url": one["url"], "prompt": "p"}
+        emit({"type": "assistant", "message": {"content": [use]}})
+        told = {"type": "tool_result", "tool_use_id": use["id"], "content": "a reading"}
+        emit(
             {
-                "type": "assistant",
-                "message": {
-                    "content": [
-                        {
-                            "type": "tool_use",
-                            "id": "toolu_0",
-                            "name": "StructuredOutput",
-                            "input": answer,
-                        }
-                    ]
-                },
+                "type": "user",
+                "message": {"content": [{**told, "is_error": bool(one.get("failed"))}]},
             }
         )
-    )
+    if reads:
+        after_reads()
+    # Its own way of answering is a tool too; that one is not a request for KOLONİ.
+    if not reads:  # (a page read has none: it answers in text)
+        print(
+            json.dumps(
+                {
+                    "type": "assistant",
+                    "message": {
+                        "content": [
+                            {
+                                "type": "tool_use",
+                                "id": "toolu_0",
+                                "name": "StructuredOutput",
+                                "input": answer,
+                            }
+                        ]
+                    },
+                }
+            )
+        )
     result = {
         "type": "result",
         "is_error": False,
-        "result": json.dumps(answer),
+        "result": said if reads else json.dumps(answer),
         "total_cost_usd": 0.5,
     }
     if plan.get("structured", True):

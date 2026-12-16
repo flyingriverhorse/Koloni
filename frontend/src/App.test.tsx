@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { OPEN_TODO } from './chat/TodoCards'
 import { OPEN_CANVAS } from './git/scm'
-import { greeting } from './ready/nightText'
+import { greeting } from './ready/ready'
 import { resetStoreForTests, useApp } from './state/store'
 import type { Discussion } from './api/types'
 import { agent, appSettings, command, conversation, question, run } from './test-fixtures'
@@ -24,9 +24,6 @@ const project = {
   turn_token_limit: null,
   max_agents: null,
   monthly_budget: null,
-  git_commit: false,
-  auto_notes: false,
-  day_note_at: null,
   also_in: [],
   read_in: [],
   hide_secrets: true,
@@ -86,8 +83,6 @@ const answer = (url: string, over: Record<string, unknown> = {}) => {
       held: false,
       since: null,
       running: 0,
-      backlogs: [],
-      nights: [],
       stopped: [],
       stopping: 0,
     },
@@ -365,7 +360,7 @@ test('a page the server has since built anew says so, with a Reload; one of the 
   }
 })
 
-test('in a plain chat what waits in another folder’s chat is counted on the rail and said in a toast', async () => {
+test('in a plain chat what waits in another folder’s chat is counted on the rail and said on the bell', async () => {
   const asking = (id: string, title: string) => ({
     conversation_id: id,
     title,
@@ -422,6 +417,7 @@ test('in a plain chat what waits in another folder’s chat is counted on the ra
   everywhere.conversations = [...everywhere.conversations, asking('y', 'Tidy the docs')]
   await act(() => useApp.getState().loadBoard())
   expect(await screen.findByText('Orchestrator waits for you · Tidy the docs')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Notifications, 1 new' })).toBeInTheDocument()
   expect(await screen.findByText('2 waiting')).toBeInTheDocument()
 })
 
@@ -508,7 +504,7 @@ test('0.1.11: ⚙ beside the folder button opens the open chat’s Project page 
       url.split('?')[0].endsWith('/map')
         ? new Response('{"detail": "no map"}', { status: 404 })
         : // (all the page reads, so that nothing is a change not saved when it opens)
-          answer(url, { '/api/projects': [{ ...project, continue_steps: 25 }] }),
+          answer(url, { '/api/projects': [project] }),
     ),
   )
   render(<App />)
@@ -890,123 +886,22 @@ test("Usage's Today says the day's decisions in one line; Open in Ready for you 
 })
 
 /** A night of project p that ended and is not seen yet. */
-const endedNight = {
-  id: 'a1',
-  project_id: 'p',
-  conversation_id: 'c',
-  run_id: 'r',
-  status: 'ended',
-  jobs: [],
-  kept_out: [],
-  until: null,
-  money: null,
-  started_at: new Date(Date.now() - 6 * 3600 * 1000).toISOString(),
-  ended_at: new Date(Date.now() - 3600 * 1000).toISOString(),
-  why: null,
-  seen_at: null,
-  tried: [],
-  slipped: [],
-  spent: null,
-  currency: 'USD',
-  job_minutes: null,
-  at_least: false,
-  counts: {},
-  proposed: [],
-  decided: [],
-}
-
-test('after a night while you were away KOLONİ opens on Ready for you, where its strip is, and marks it seen', async () => {
-  const read = vi.fn(async (url: string) =>
-    url === '/api/projects/p/away' ? new Response(JSON.stringify(endedNight), { status: 200 }) : answer(url),
-  )
-  vi.stubGlobal('fetch', read)
-  render(<App />)
-  expect(await screen.findByRole('heading', { name: /^Ready for you/ })).toBeInTheDocument()
-  expect(screen.getByRole('region', { name: /^Last night/ })).toBeInTheDocument()
-  await vi.waitFor(() => expect(read.mock.calls.some(([url]) => url === '/api/away/a1/seen')).toBe(true))
-})
-
-test('a page you opened before the night was read is never taken from you: the morning leaves it (M1)', async () => {
-  let release = () => {}
-  const held = new Promise<void>(go => (release = go))
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      if (url !== '/api/projects/p/away') return answer(url)
-      await held
-      return new Response(JSON.stringify(endedNight), { status: 200 })
-    }),
-  )
+test('Work opens on the tab shown last, its arrows go between its two', async () => {
   render(<App />)
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   await screen.findByRole('button', { name: 'Folder: demo' })
-  await userEvent.click(rail('Agents'))
-  release()
-  await vi.waitFor(() => expect(useApp.getState().away?.id).toBe('a1'))
-  await act(async () => {})
-  expect(rail('Agents')).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.queryByRole('heading', { name: /^Ready for you/ })).toBeNull()
-})
-
-test('Work opens on the tab shown last, its arrows go between its two; the night is seen only once Ready for you is shown', async () => {
-  let release = () => {}
-  const held = new Promise<void>(go => (release = go))
-  const read = vi.fn(async (url: string) => {
-    if (url !== '/api/projects/p/away') return answer(url)
-    await held
-    return new Response(JSON.stringify(endedNight), { status: 200 })
-  })
-  vi.stubGlobal('fetch', read)
-  render(<App />)
-  const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
-  await screen.findByRole('button', { name: 'Folder: demo' })
-  // (Another page first: the morning leaves it, M1.)
-  await userEvent.click(rail('Agents'))
-  release()
-  await vi.waitFor(() => expect(useApp.getState().away?.id).toBe('a1'))
   act(() => useApp.setState({ readyTab: 'todo' }))
   await userEvent.click(rail('Work'))
   const tab = (name: RegExp) => screen.getByRole('tab', { name })
   expect(tab(/^To-do/)).toHaveAttribute('aria-selected', 'true')
-  expect(screen.queryByRole('region', { name: /^Last night/ })).toBeNull()
-  const seen = () => read.mock.calls.some(([url]) => url === '/api/away/a1/seen')
-  await act(async () => {})
-  expect(seen()).toBe(false)
   tab(/^To-do/).focus()
   await userEvent.keyboard('{ArrowLeft}')
   expect(tab(/^Ready for you/)).toHaveFocus()
   expect(tab(/^Ready for you/)).toHaveAttribute('aria-selected', 'true')
-  expect(screen.getByRole('region', { name: /^Last night/ })).toBeVisible()
-  await vi.waitFor(() => expect(seen()).toBe(true))
   await userEvent.keyboard('{End}')
   expect(tab(/^To-do/)).toHaveFocus()
   await userEvent.keyboard('{Home}')
   expect(tab(/^Ready for you/)).toHaveAttribute('aria-selected', 'true')
-})
-
-test('the morning is asked of the first answer about the night alone: a later one never moves you (M1)', async () => {
-  // (the first read fails; the next, a minute later, finds the night ended - you may be typing by then)
-  let failed = false
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      if (url !== '/api/projects/p/away') return answer(url)
-      if (!failed) {
-        failed = true
-        return new Response('{"detail":"down"}', { status: 500 })
-      }
-      return new Response(JSON.stringify(endedNight), { status: 200 })
-    }),
-  )
-  render(<App />)
-  await screen.findByRole('button', { name: 'Folder: demo' })
-  await vi.waitFor(() => expect(failed).toBe(true))
-  await act(async () => {
-    await useApp.getState().loadAway()
-  })
-  expect(useApp.getState().away?.id).toBe('a1')
-  expect(screen.queryByRole('heading', { name: /^Ready for you/ })).toBeNull()
-  expect(screen.getByLabelText('Message')).toBeVisible()
 })
 
 test("an agent's window and a discussion's open over the canvas only with a chat; selecting a node opens the inspector", async () => {
@@ -1060,7 +955,6 @@ test('To-do is a tab of Work (0.1.10): no rail button of its own; a chat’s Ope
     assessment: null,
     not_in: false,
     after: [],
-    stuck: 'two tests fail',
     waiting: false,
     kind: 'task',
     created_at: '2026-10-05T10:00:00Z',
@@ -1081,7 +975,9 @@ test('To-do is a tab of Work (0.1.10): no rail button of its own; a chat’s Ope
   expect(screen.getByRole('tab', { name: 'To-do · 1' })).toHaveAttribute('aria-selected', 'true')
   await vi.waitFor(() => expect(within(panel).getByRole('button', { name: 'Fix the login' })).toHaveFocus())
   // Its card says how it stands, in a word beside its cell.
-  expect(screen.getByRole('button', { name: 'Without a story: 0 of 1 done' })).toHaveTextContent('Fix the login: stuck')
+  expect(screen.getByRole('button', { name: 'Without a story: 0 of 1 done' })).toHaveTextContent(
+    'Fix the login: blocked',
+  )
 })
 
 test('To-do asked at a task opens there once: Work opened again from the rail is on its To-do, as any', async () => {
@@ -1099,7 +995,6 @@ test('To-do asked at a task opens there once: Work opened again from the rail is
     assessment: null,
     not_in: false,
     after: [],
-    stuck: null,
     waiting: false,
     kind: 'task',
     created_at: '2026-10-05T10:00:00Z',
@@ -1119,7 +1014,7 @@ test('To-do asked at a task opens there once: Work opened again from the rail is
   expect(screen.queryByRole('complementary', { name: 'Without a story' })).toBeNull()
 })
 
-test('To-do’s Plan it in a chat starts its chat at Ask before changes whatever Settings say, as a chat KOLONİ opens itself does - its ask is KOLONİ’s words', async () => {
+test('To-do’s Plan it in a chat starts its chat at Auto-edit files whatever Settings say, as a chat KOLONİ opens itself does - its ask is KOLONİ’s words', async () => {
   const posted: [string, unknown][] = []
   vi.stubGlobal(
     'fetch',
@@ -1138,5 +1033,5 @@ test('To-do’s Plan it in a chat starts its chat at Ask before changes whatever
   await userEvent.type(await screen.findByRole('textbox', { name: 'Your rough note' }), 'reports as PDF')
   await userEvent.click(screen.getByRole('button', { name: 'Plan it in a chat' }))
   await vi.waitFor(() => expect(posted.some(([url]) => url === '/api/conversations/c/messages')).toBe(true))
-  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', permission_mode: 'ask' }])
+  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', permission_mode: 'auto_edit' }])
 })

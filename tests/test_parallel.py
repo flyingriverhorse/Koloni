@@ -8,6 +8,7 @@ from alembic import command
 
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate, scaled
+from tests.test_agent_talk import in_project  # (`project_dir` holds no git: said after a report)
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
@@ -40,6 +41,10 @@ def until(client, cid, ready, timeout=5.0):
 
 def statuses(snap):
     return {a["name"]: a["status"] for a in snap["agents"]}
+
+
+def agent_copy(snap, name):
+    return next(a["copy"] for a in snap["agents"] if a["name"] == name)
 
 
 # --- the setting and the migration ----------------------------------------------
@@ -119,7 +124,14 @@ def test_two_sub_agents_work_at_the_same_time(make_client, wait_run, project_dir
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"completed"}
     back = [reported(m["content"]) for m in model.calls[-1] if m["role"] == "tool"]
-    assert back == ["Coder finished.\n\nA done", "Tester finished.\n\nB done"]  # in call order
+    assert back == [  # in call order
+        "Coder finished.\n\nA done" + in_project("Coder"),
+        "Tester finished.\n\nB done" + in_project("Tester"),
+    ]
+    assert {a["name"]: a["copy"] for a in snap["agents"] if a["depth"] == 1} == {
+        "Coder": {"state": "no_branch"},
+        "Tester": {"state": "no_branch"},
+    }
 
 
 def test_with_one_slot_they_take_turns(make_client, wait_run, project_dir):
@@ -133,11 +145,9 @@ def test_with_one_slot_they_take_turns(make_client, wait_run, project_dir):
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=1)
     a.wait_partial()
-    assert statuses(now_snap(client, cid)) == {
-        "Lead": "waiting",
-        "Coder": "running",
-        "Tester": "queued",
-    }
+    # (the Tester is "proposed" a moment while its place is decided, take_in on: then it queues)
+    want = {"Lead": "waiting", "Coder": "running", "Tester": "queued"}
+    assert statuses(until(client, cid, lambda s: statuses(s) == want)) == want
     a.release()
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"completed"}
@@ -155,7 +165,8 @@ def test_one_failing_does_not_stop_the_other(make_client, wait_run, project_dir)
     snap = wait_run(client, cid, run_id)
     assert statuses(snap) == {"Lead": "completed", "Coder": "failed", "Tester": "completed"}
     back = [reported(m["content"]) for m in model.calls[-1] if m["role"] == "tool"]
-    assert back[0].startswith("Coder failed:") and back[1] == "Tester finished.\n\nB done"
+    assert back[0].startswith("Coder failed:")
+    assert back[1] == "Tester finished.\n\nB done" + in_project("Tester")
 
 
 def test_other_tools_between_spawns_keep_their_order(make_client, wait_run, project_dir):
@@ -222,29 +233,34 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
     client, model = make_client(
         {
             "Lead": [SPAWN_BOTH, text("done")],
-            "Coder": [write("a.txt"), text("A done")],
+            "Coder": [write("AGENTS.md"), text("A done")],
             "Tester": [step(call("run_command", {"command": "pytest"}, "c")), text("B done")],
         }
     )
-    # sub-agents open without asking; their work asks (since slice 19b a sub-agent's
-    # file changes are asked about once, when its working copy is taken into the project)
-    cid, run_id = begin(client, project_dir, mode="ask", spawn_approval="never")
-    snap = until(client, cid, lambda s: s["merges"] and s["commands"])
+    # sub-agents open without asking; their work asks (no git here: each works in the project
+    # itself, and the Coder's write of AGENTS.md, which steers agents, waits on its own card)
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    snap = until(client, cid, lambda s: s["file_changes"] and s["commands"])
     assert snap["runs"][0]["status"] == "waiting_approval"
-    card, asked = snap["merges"][0], snap["commands"][0]
-    assert (card["status"], asked["status"]) == ("pending", "proposed")
+    change, asked = snap["file_changes"][0], snap["commands"][0]
+    assert (change["status"], asked["status"]) == ("proposed", "proposed")
+    assert agent_copy(snap, "Coder") == {"state": "no_branch"}
     client.headers["Origin"] = "http://127.0.0.1:8790"  # the app's own page decides it
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
+    assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
     until(
         client,
         cid,
-        lambda s: s["merges"][0]["status"] == "applied" and statuses(s)["Coder"] == "completed",
+        lambda s: (
+            s["file_changes"][0]["status"] == "applied" and statuses(s)["Coder"] == "completed"
+        ),
     )
     assert now_snap(client, cid)["runs"][0]["status"] == "waiting_approval"  # one still asks
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
+    # (the Coder's AGENTS.md, taken in while the Tester's command waited, is not the command's)
+    assert snap["questions"] == [], snap["questions"]
     assert snap["runs"][0]["status"] == "completed"
-    assert (project_dir / "a.txt").read_text() == "x\n"
+    assert (project_dir / "AGENTS.md").read_text() == "x\n"
 
 
 def test_stop_ends_every_agent_at_work(make_client, wait_run, project_dir):
@@ -290,6 +306,8 @@ def test_two_agents_writing_one_file_are_both_recorded_truthfully(
     until(client, cid, lambda s: statuses(s).get("Coder 2") == "completed")
     a.release()
     snap = wait_run(client, cid, run_id)
+    # (no git here: both work in the project itself, one after the other on the file)
+    assert agent_copy(snap, "Coder") == agent_copy(snap, "Coder 2") == {"state": "no_branch"}
     first, second = snap["file_changes"]
     by = {x["id"]: x["name"] for x in snap["agents"]}
     assert [(by[c["agent_id"]], c["kind"]) for c in (first, second)] == [
@@ -374,44 +392,39 @@ def test_a_note_that_was_never_read_stays_undelivered(make_client, wait_run, pro
     assert "too late" not in json.dumps(model.calls_of["Lead"])
 
 
-def test_two_children_asking_the_waiting_parent_are_answered_in_turn(
+def test_two_children_writing_to_the_waiting_parent_are_handed_both_at_its_next_step(
     make_client, wait_run, project_dir
 ):
-    g = Gate()
+    # (F640: one at work that waits for its sub-agents takes no side turn to answer: notes)
     ask = lambda q: step(call("message_agent", {"to": "Lead", "message": q}, "q"))  # noqa: E731
     client, model = make_client(
         {
-            "Lead": [SPAWN_BOTH, g.step(text("first answer")), text("second answer"), text("done")],
-            "Coder": [ask("q1"), text("A done")],
-            "Tester": [ask("q2"), text("B done")],
+            "Lead": [SPAWN_BOTH, text("done")],
+            "Coder": [ask("q1 from the coder"), text("A done")],
+            "Tester": [ask("q2 from the tester"), text("B done")],
         }
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
-    g.wait_partial()
-    snap = until(
-        client,
-        cid,
-        lambda s: len([t for t in s["tool_calls"] if t["name"] == "message_agent"]) == 2,
-    )
-    time.sleep(0.2)
-    # both have asked; the Lead is in one answer, not two at once
-    assert len(model.calls_of["Lead"]) == 2
-    assert statuses(snap)["Lead"] == "running"
-    g.release()
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"completed"}
-    replies = sorted(t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent")
-    assert replies == ["Lead replied:\n\nfirst answer", "Lead replied:\n\nsecond answer"]
+    told = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert len(told) == 2 and all(one.startswith("noted: Lead is at work") for one in told), told
+    assert len(model.calls_of["Lead"]) == 2  # (no answer turn: its one next step reads both)
+    seen = json.dumps(model.calls_of["Lead"][1])
+    assert "q1 from the coder" in seen and "q2 from the tester" in seen
 
 
-def test_a_waiting_agent_does_not_go_on_while_it_answers(make_client, wait_run, project_dir):
-    r, g = Gate(), Gate()
+def test_a_message_to_a_waiting_agent_is_handed_to_it_at_its_next_step(
+    make_client, wait_run, project_dir
+):
+    # (F640: the Coder, waiting for its Reviewer, takes no answer turn - it reads the Tester's
+    # message at its next step, beside its Reviewer's report)
+    r = Gate()
     client, model = make_client(
         {
             "Lead": [SPAWN_BOTH, text("done")],
             "Coder": [
                 step(call("spawn_agent", {"role": "Reviewer", "task": "look"}, "s3")),
-                g.step(text("my answer")),
                 text("A done"),
             ],
             "Reviewer": [r.step(text("looked"))],
@@ -422,21 +435,19 @@ def test_a_waiting_agent_does_not_go_on_while_it_answers(make_client, wait_run, 
         }
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=3)
-    r.wait_partial()
-    g.wait_partial()  # the Coder, waiting for its Reviewer, is answering the Tester
+    r.wait_partial()  # (the Coder waits for its Reviewer while the Tester writes to it)
+    until(client, cid, lambda s: any(t["name"] == "message_agent" for t in s["tool_calls"]))
     r.release()
-    until(client, cid, lambda s: statuses(s)["Reviewer"] == "completed")
-    time.sleep(0.2)
-    # its Reviewer is back, but the Coder finishes its answer before it takes up its work
-    assert len(model.calls_of["Coder"]) == 2
-    g.release()
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"completed"}
-    assert len(model.calls_of["Coder"]) == 3
-    last = model.calls_of["Coder"][2]
+    (told,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
+    assert told.startswith("noted: Coder is at work"), told
+    assert len(model.calls_of["Coder"]) == 2
+    last = model.calls_of["Coder"][1]
     assert "Reviewer finished.\n\nlooked" in [
         reported(m["content"]) for m in last if m["role"] == "tool"
     ]
+    assert "status?" in json.dumps(last)
 
 
 # --- review fixes: an agent that already holds something waits again ----------------
@@ -459,7 +470,9 @@ def test_a_continued_agent_can_ask_the_agent_that_continued_it(make_client, wait
     snap = wait_run(client, cid, run_id)  # it used to hang here, each waiting for the other
     assert set(statuses(snap).values()) == {"completed"}
     results = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
-    assert sorted(results) == ["Coder replied:\n\nsecond", "Lead replied:\n\nyes"]
+    # (the Lead waits on it: a note, F640)
+    assert "Coder replied:\n\nsecond" + in_project("Coder") in results
+    assert any(one.startswith("noted: Lead is at work") for one in results), results
 
 
 def test_a_continued_agent_can_open_a_sub_agent(make_client, wait_run, project_dir):
@@ -482,44 +495,6 @@ def test_a_continued_agent_can_open_a_sub_agent(make_client, wait_run, project_d
     snap = wait_run(client, cid, run_id)
     assert set(statuses(snap).values()) == {"completed"}
     assert snap["agents"][1]["report"] == "second"
-
-
-def test_a_refused_message_leaves_the_sender_at_work(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    from app import agent as agent_module
-    from app.toolbox.tools import ToolError
-
-    g = Gate()
-    checks = []
-
-    def limit(self, ctx):  # passes when first checked, and no longer once it has waited
-        checks.append(ctx.name)
-        if len(checks) > 1:
-            raise ToolError("limit reached meanwhile")
-
-    monkeypatch.setattr(agent_module.AgentRunner, "_within_limit", limit)
-    client, model = make_client(
-        {
-            "Lead": [
-                step(call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1")),
-                text("done"),
-            ],
-            "Coder": [
-                step(call("message_agent", {"to": "Lead", "message": "ok?"}, "q")),
-                g.step(text("went on")),
-            ],
-        }
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    g.wait_partial()
-    snap = now_snap(client, cid)
-    refused = next(t for t in snap["tool_calls"] if t["name"] == "message_agent")
-    assert refused["status"] == "failed" and "limit reached meanwhile" in refused["result"]
-    # it is taking a model step: it is at work, and counted as at work
-    assert statuses(snap) == {"Lead": "waiting", "Coder": "running"}
-    g.release()
-    assert set(statuses(wait_run(client, cid, run_id)).values()) == {"completed"}
 
 
 _ = wait_status

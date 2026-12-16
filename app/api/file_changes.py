@@ -34,7 +34,8 @@ async def _decide(change_id: str, decision: str, request: Request, session: Sess
     """Pass the user's decision on a proposed change to the runner and answer once the agent
     task has applied it (5 s at most); 409 if it is no longer waiting."""
     change = _change(session, change_id)
-    if not request.app.state.runner.decide(change_id, decision):
+    # (decided once, by the record: one closed on record takes no later word, whoever waits)
+    if change.status != "proposed" or not request.app.state.runner.decide(change_id, decision):
         raise HTTPException(409, "this change is no longer waiting for a decision")
     # The agent task applies the decision; answer once it has.
     deadline = asyncio.get_running_loop().time() + DECISION_TIMEOUT
@@ -86,7 +87,7 @@ def held_by_another(request: Request, root: str, change: FileChange) -> str | No
 
 async def revert_one(request: Request, session: Session, change: FileChange) -> dict:
     """Revert one applied change, or raise 409 with why not; the one revert there is (the
-    Revert button's, and each of an undone turn's)."""
+    Revert button's)."""
     run = session.get_one(Run, change.run_id)
     conversation = session.get_one(Conversation, run.conversation_id)
     project = session.get_one(Project, conversation.project_id)

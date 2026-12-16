@@ -105,7 +105,7 @@ and the Pages workflow before it publishes the guide.
 
 The guide's screenshots in `docs/images/` and its short videos in `docs/videos/` are taken from the
 real app by `frontend/e2e/guide-shots.spec.ts`, with the scripted model, in the light theme: pictures at
-1280×800 (the Away panel's at 1280×900, so it shows whole), videos at 1280×720. A video is Playwright's own WebM recording, with a JPEG poster beside
+1280×800, videos at 1280×720. A video is Playwright's own WebM recording, with a JPEG poster beside
 it; a page shows it with a `<video>` tag. The spec is skipped in an ordinary run. To take them again, build first, then from `frontend/`:
 
 ```powershell
@@ -123,11 +123,15 @@ In a page, a video's `src` is written from the page's own file (`../videos/team.
 
 ## Tests against real things
 
-Tests marked `live` are left out of `verify`:
+Tests marked `live` are left out of `verify`, and run only where `KOLONI_LIVE=1` is set too - a `-m`
+on the command line replaces the default that leaves them out, so without the variable a live test is
+skipped ("set KOLONI_LIVE=1 to run it"):
 
 ```powershell
+$env:KOLONI_LIVE = "1"
 .venv/Scripts/python.exe -m pytest tests/test_live.py -m live
 .venv/Scripts/python.exe -m pytest tests/test_docker_executor.py -m live
+Remove-Item Env:KOLONI_LIVE
 ```
 
 The first needs a model server on port 8080 and, for its CLI tests, signed-in `claude` and `codex`. The second needs a Docker daemon and the `alpine` image.

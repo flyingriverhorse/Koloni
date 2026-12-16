@@ -12,7 +12,7 @@ afterEach(() => {
 
 const props = {
   running: true,
-  permissionMode: 'ask' as const,
+  permissionMode: 'auto_edit' as const,
   onSend: vi.fn().mockResolvedValue(null),
   onStop: vi.fn(),
   onPermissionMode: vi.fn(),
@@ -22,11 +22,11 @@ test('while a turn runs, Send now is Enter’s and goes into the turn; After thi
   const onSend = vi.fn().mockResolvedValue(null)
   const { rerender } = render(<Composer {...props} onSend={onSend} />)
   const box = screen.getByLabelText('Message')
-  expect(box).toHaveAttribute('placeholder', 'Write to the Orchestrator - it reads it in this turn…')
+  expect(box).toHaveAttribute('placeholder', 'Write to the Orchestrator - it reads it while it answers…')
   const now = screen.getByRole('button', { name: 'Send now' })
-  const later = screen.getByRole('button', { name: 'After this turn' })
-  expect(now).toHaveAttribute('title', 'Send now: the Orchestrator reads it in this turn')
-  expect(later).toHaveAttribute('title', 'After this turn: it waits in the queue and starts its own turn')
+  const later = screen.getByRole('button', { name: 'After this answer' })
+  expect(now).toHaveAttribute('title', 'Send now: the Orchestrator reads it while it answers')
+  expect(later).toHaveAttribute('title', 'After this answer: it waits in the queue and gets an answer of its own')
   await userEvent.type(box, 'how is it going?{Enter}')
   expect(onSend).toHaveBeenLastCalledWith('how is it going?', false, undefined, undefined, true)
   await userEvent.type(box, 'then this')
@@ -38,15 +38,15 @@ test('while a turn runs, Send now is Enter’s and goes into the turn; After thi
   expect(screen.queryByRole('status', { name: /Queued/ })).toBeNull()
   rerender(<Composer {...props} running={false} onSend={onSend} />)
   expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'After this turn' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'After this answer' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull()
 })
 
 test('a word sent now that the turn does not take waits in the queue, and the box says why under it', async () => {
-  const onSend = vi.fn().mockResolvedValue('this turn takes no message now (a plan turn)')
+  const onSend = vi.fn().mockResolvedValue('this answer takes no message now (it writes a plan)')
   render(<Composer {...props} onSend={onSend} />)
   await userEvent.type(screen.getByLabelText('Message'), 'one more thing{Enter}')
-  expect(await screen.findByText('Queued: this turn takes no message now (a plan turn)')).toHaveAttribute(
+  expect(await screen.findByText('Queued: this answer takes no message now (it writes a plan)')).toHaveAttribute(
     'role',
     'status',
   )
@@ -59,16 +59,19 @@ test('a word sent now that the turn does not take waits in the queue, and the bo
 test('the store sends now: true and gives back why it was queued', async () => {
   const posted = vi.fn(
     async () =>
-      new Response(JSON.stringify({ message: {}, run: {}, queued_why: 'the turn was ending' }), {
+      new Response(JSON.stringify({ message: {}, run: {}, queued_why: 'the answer was ending' }), {
         status: 201,
         headers: { 'Content-Type': 'application/json' },
       }),
   )
   vi.stubGlobal('fetch', posted)
   useApp.setState({ conv: convState({ runs: [run('r', 'running')] }) })
-  expect(await useApp.getState().send('hi', { now: true })).toBe('the turn was ending')
+  expect(await useApp.getState().send('hi', { now: true })).toBe('the answer was ending')
   expect(posted).toHaveBeenCalledWith(
     '/api/conversations/c/messages',
-    expect.objectContaining({ method: 'POST', body: JSON.stringify({ content: 'hi', now: true, shown_level: 'ask' }) }),
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ content: 'hi', now: true, shown_level: 'auto_edit' }),
+    }),
   )
 })

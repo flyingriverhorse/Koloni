@@ -19,6 +19,7 @@ from app.config import load_settings
 from app.main import create_app
 from app.shapes.schemas import RecipeGraph
 from app.teams.recipe_run import cap, slot_map
+from tests.conftest import over
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -26,10 +27,12 @@ from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claims import edit
 from tests.test_discussion import discuss
 from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import READY, asked, by_call, made, manual, row
+from tests.test_recipe_run_scenarios import by_call, made, manual, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_spawn import begin, call, opens, spawn, step
+
+LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 HI, YO = b"print('hi')\n", b"print('yo')\n"
 
@@ -97,15 +100,12 @@ def test_a_teams_lead_asks_the_user_nothing_while_its_recipe_runs_its_roles_do_t
         graph([part("do", "Write", {"role": "Docs writer"})], [("start", "do"), ("do", "end")]),
     )
     cid, _run_id = manual(client, project_dir, (teams["Web app"], build), (teams["Docs"], words))
-    snap = until(client, cid, lambda s: asked(s) and READY in asked(s)["question"], timeout=20)
+    snap = until(client, cid, over, timeout=20)
     (refused,) = [(t["status"], t["result"]) for t in snap["tool_calls"] if t["name"] == "ask_user"]
     assert refused[0] == "denied" and "does not ask the user" in refused[1]
     assert "Build step, for Coder" in refused[1]
     assert not [q for q in snap["questions"] if "route" in q["question"]]  # never the user's card
     assert "ask the user nothing" in json.dumps(model.calls_of["Web app lead"][0])
-    assert (project_dir / "b.md").exists() is False and (
-        project_dir / "hello.py"
-    ).read_bytes() == HI
 
 
 # --- a discussion inside a step -----------------------------------------------------------------
@@ -114,7 +114,8 @@ def test_a_teams_lead_asks_the_user_nothing_while_its_recipe_runs_its_roles_do_t
 def test_a_discussion_inside_a_recipe_is_its_steps_work(make_client, wait_run, project_dir):
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 discuss("Is hello.py fine?", ["Reviewer", "Tester"], rounds=1),
                 text("Fine by me."),
                 text("done"),
@@ -140,16 +141,16 @@ def test_a_discussion_inside_a_recipe_is_its_steps_work(make_client, wait_run, p
 def test_no_cli_that_works_in_the_project_itself_joins_a_discussion_in_a_recipe(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    # (Gone on with later, such a member would write in the project itself: no Take in.)
-    monkeypatch.setattr("app.agent.only_in_project", lambda model, tools=None: True)
-    monkeypatch.setattr("app.agent.cards.only_in_project", lambda model, tools=None: True)
+    # (Gone on with later, such a member would write in the project itself: no Take in. The
+    # members alone are such a CLI here - the discussion's own look: the team's lead is not, else
+    # it would run no recipe.)
     monkeypatch.setattr(
         "app.agent.discussions_mixin.only_in_project", lambda model, tools=None: True
     )
-    monkeypatch.setattr("app.agent.spawn_mixin.only_in_project", lambda model, tools=None: True)
     client, _model = make_client(
         {
-            "Lead": [discuss("Is hello.py fine?", ["Reviewer", "Tester"], rounds=1), text("done")],
+            "Lead": opens(LEAD),
+            LEAD: [discuss("Is hello.py fine?", ["Reviewer", "Tester"], rounds=1), text("done")],
         }
     )
     web = teams_of(client)["Web app"]
@@ -159,7 +160,7 @@ def test_no_cli_that_works_in_the_project_itself_joins_a_discussion_in_a_recipe(
     snap = wait_run(client, cid, run_id)
     status, said = call_of(snap, "discuss")
     assert status == "failed" and "in the project itself" in said
-    assert [a["name"] for a in snap["agents"]] == ["Lead"]
+    assert [a["name"] for a in snap["agents"]] == ["Lead", LEAD]
 
 
 # --- the drawing sets the limit -----------------------------------------------------------------
@@ -180,7 +181,8 @@ def test_a_seven_role_step_opens_all_seven_on_a_chat_that_lets_six(
 ):
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 step(
                     *(
                         call("spawn_agent", {"role": role, "task": "do your part"}, f"x{at}")
@@ -199,7 +201,7 @@ def test_a_seven_role_step_opens_all_seven_on_a_chat_that_lets_six(
     )
     snap = wait_run(client, cid, run_id, timeout=20)
     assert client.get("/api/settings").json()["spawn_max_agents"] == 6
-    calls = by_call(snap)
+    calls = by_call(snap)[1:]  # (the lead's: the Orchestrator's opened it)
     assert [status for status, _ in calls[:7]] == ["succeeded"] * 7
     # (The recipe is at its end by then: nothing more is opened for it.)
     assert calls[7][0] == "failed"
@@ -209,7 +211,8 @@ def test_a_seven_role_step_opens_all_seven_on_a_chat_that_lets_six(
 def test_one_step_opens_as_many_as_it_draws_and_no_more(make_client, wait_run, project_dir, gate):
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 step(
                     call("spawn_agent", {"role": "Coder", "task": "a"}, "c1"),
                     call("spawn_agent", {"role": "Coder", "task": "b"}, "c2"),
@@ -248,14 +251,16 @@ def test_one_step_opens_as_many_as_it_draws_and_no_more(make_client, wait_run, p
 
 
 class _AsksTwice(ScriptedModel):
-    """A CLI session Lead (its spawn_agent answered "proposed" at once, K-paralel-spawn) that asks
-    for the step's Coder again while the first one's card waits; the Coder only answers."""
+    """A CLI session (its spawn_agent answered "proposed" at once, K-paralel-spawn): the
+    Orchestrator opens the team's lead, which asks for the step's Coder again while the first
+    one's card waits; the Coder only answers."""
 
     session = True
 
     def __init__(self):
         super().__init__([])
         self.said = []
+        self.opened = False
 
     async def run_session(
         self,
@@ -268,8 +273,14 @@ class _AsksTwice(ScriptedModel):
         effort=None,
         on_live=None,
     ):
-        if "Your name here is Coder" in str(messages[0]["content"]):
+        told = str(messages[0]["content"])
+        if "Your name here is Coder" in told:
             await on_text("built")
+        elif f"Your name here is {LEAD}" not in told:  # (the Orchestrator)
+            if not self.opened:
+                self.opened = True
+                await call_tool("spawn_agent", json.dumps({"role": LEAD, "task": "build it"}))
+            await on_text("its lead reports")
         elif not self.said:
             for task in ("a", "b"):
                 self.said.append(
@@ -304,10 +315,15 @@ def test_one_more_of_a_step_whose_agents_card_waits_is_told_to_wait_for_the_user
         cid, run_id = begin(
             client,
             project_dir,
-            mode="ask",
+            mode="auto_edit",
+            spawn_approval="always",
             teams_mode="manual",
             teams=[{"team_id": teams_of(client)["Web app"]["id"], "recipe_id": build["id"]}],
         )
+        # (Always ask: the team's lead is opened first, on its own card.)
+        lead = until(client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]))
+        (team_lead,) = [a for a in lead["agents"] if a["status"] == "proposed"]
+        assert client.post(f"/api/agents/{team_lead['id']}/approve").status_code == 200
         # (Its card is looked for until it is there, not read once: a slow runner shows it later.)
         snap = until(
             client,
@@ -353,15 +369,15 @@ def test_the_runs_total_comes_from_the_drawing():
 def test_the_lead_is_told_what_the_step_draws_and_the_runs_total(
     make_client, wait_run, project_dir
 ):
-    client, model = make_client({"Lead": [text("nothing to do")]})
+    client, model = make_client({"Lead": opens(LEAD), LEAD: [text("nothing to do")]})
     web = teams_of(client)["Web app"]
     cid, run_id = manual(
         client, project_dir, (web, at_once(client, "Fix it together", ["Coder", "Reviewer"]))
     )
     wait_run(client, cid, run_id)
     offered = next(
-        t["function"] for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"
-    )
+        t["function"] for t in model.tool_args[1] if t["function"]["name"] == "spawn_agent"
+    )  # (the lead's first call: the Orchestrator's opened it)
     assert "for Coder, Reviewer: it draws 2 agents, 2 in all for the run" in offered["description"]
 
 
@@ -388,7 +404,7 @@ def test_a_room_step_drawn_before_is_an_all_at_once_group_of_its_roles(
 ):
     # Rooms are gone: saved (or in a folder's file) it reads as a group in its place - its arrows
     # still meet it - with a step of each role, which the Lead opens at once with spawn_agent.
-    client, model = make_client({"Lead": [text("nothing to do")]})
+    client, model = make_client({"Lead": opens(LEAD), LEAD: [text("nothing to do")]})
     saved = made(
         client,
         "Meet on it",
@@ -411,8 +427,8 @@ def test_a_room_step_drawn_before_is_an_all_at_once_group_of_its_roles(
     cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], saved))
     wait_run(client, cid, run_id)
     offered = next(
-        t["function"] for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"
-    )
+        t["function"] for t in model.tool_args[1] if t["function"]["name"] == "spawn_agent"
+    )  # (the lead's first call: the Orchestrator's opened it)
     assert "for Coder, Reviewer: it draws 2 agents, 2 in all for the run" in offered["description"]
 
 
@@ -579,96 +595,3 @@ def test_a_saved_recipe_that_no_longer_reads_is_listed_as_broken(make_client):
 
 
 # --- review round (84e): the Take-in guarantee on every way --------------------------------------
-
-
-def test_an_agent_beside_a_recipe_is_kept_for_the_user_and_its_kept_copy_is_not_the_recipes(
-    settings_env, project_dir
-):
-    # A role the user named passes the step's door without being one of its agents: its work, kept
-    # as a kept copy, is not the recipe's - taken in, it leaves the row as it was (after a restart too).
-    from app.config import load_settings
-    from app.main import create_app
-    from tests.fakes import ScriptedModel
-    from tests.keyed import TestClient
-    from tests.test_copy_later_scenarios import again
-    from tests.test_recipe_run_scenarios import write
-
-    app_ = create_app(
-        load_settings(settings_env),
-        model=ScriptedModel(
-            {
-                # (Told twice the recipe's next step is left, B-83.)
-                "Lead": [
-                    spawn("Debugger", "debug it", "d"),
-                    spawn("Coder", "build", "c"),
-                    *[text("I stop here")] * 3,
-                ],
-                "Debugger": [step(write("b.py", "b\n", id="wb")), text("debugged")],
-                "Coder": [step(write("a.py", "a\n")), text("built")],
-            }
-        ),
-    )
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        client.headers.update(OWN)
-        web = teams_of(client)["Web app"]
-        two = made(
-            client,
-            "Build then test",
-            graph(
-                [
-                    part("build", "Build it", {"role": "Coder"}),
-                    part("test", "Test it", {"role": "Tester"}),
-                ],
-                [("start", "build"), ("build", "test"), ("test", "end")],
-            ),
-        )
-        cid, run_id = begin(
-            client,
-            project_dir,
-            mode="auto_edit",
-            spawn_approval="never",
-            teams_mode="manual",
-            content="fix it, with the Debugger too",
-            teams=[{"team_id": web["id"], "recipe_id": two["id"]}],
-        )
-        snap = until(client, cid, lambda s: s["runs"][0]["status"] == "completed")
-        debugged = next(t["result"] for t in snap["tool_calls"] if t["name"] == "spawn_agent")
-        assert debugged.startswith("Debugger finished") and "kept copy" in debugged
-        assert not (project_dir / "b.py").exists() and not (project_dir / "a.py").exists()
-    with again(settings_env) as client:
-        snap = client.get(f"/api/conversations/{cid}").json()
-        lead = next(a["id"] for a in snap["agents"] if a["depth"] == 0)
-        kept = {m["agent_id"] == lead: m for m in snap["merges"] if m["status"] == "kept"}
-        assert set(kept) == {True, False}
-        assert (
-            client.post(
-                f"/api/merges/{kept[False]['id']}/approve", json={"choices": {}}
-            ).status_code
-            == 200
-        )
-        assert (project_dir / "b.py").exists() and not (project_dir / "a.py").exists()
-        assert row(client.get(f"/api/conversations/{cid}").json())["status"] == "stopped"
-        assert (
-            client.post(f"/api/merges/{kept[True]['id']}/approve", json={"choices": {}}).status_code
-            == 200
-        )
-        assert (project_dir / "a.py").exists()
-        assert row(client.get(f"/api/conversations/{cid}").json())["status"] == "in"
-
-
-def test_a_project_that_cannot_be_copied_runs_no_recipe(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    from app.workspace import copies
-
-    monkeypatch.setattr(copies, "MAX_FILES", 0)
-    client, _model = make_client({"Lead": [spawn("Coder", "build"), text("could not")]})
-    web = teams_of(client)["Web app"]
-    cid, run_id = manual(
-        client, project_dir, (web, at_once(client, "Fix it together", ["Coder", "Reviewer"]))
-    )
-    snap = wait_run(client, cid, run_id)
-    ((status, said),) = by_call(snap)
-    assert status == "failed" and "could not be copied" in said and "Take in" in said
-    assert (row(snap)["status"], "could not be copied" in row(snap)["why"]) == ("failed", True)
-    assert [a["name"] for a in snap["agents"]] == ["Lead"]

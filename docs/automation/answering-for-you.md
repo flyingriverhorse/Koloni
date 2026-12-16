@@ -14,10 +14,9 @@ A new KOLONİ has the second, after 5 minutes; where any of your projects waited
 waits - turn it on here. A chat with no folder follows it too (since 0.1.11): the Orchestrator answers its
 agents' questions there after the same minutes, and may open a sub-agent on its role's own model in your
 place. With it, once you have not answered a card for that many minutes, "the Orchestrator picks,
-says why, and you see it under "Decided for you"". In the chat you went away from ([☾ Away](overnight.md))
-and its tasks' chats it decides at once, whatever this setting says - also the cards that waited when
-you pressed Go away. While you type an answer to a question, it waits (2 minutes after your last key);
-once you are back, a card held so waits this setting's minutes again.
+says why, and you see it under "Decided for you"". The minutes are the same whether you are there or not
+(since 0.2.0 nothing decides at once because you left - [Leaving work running](overnight.md)). While you
+type an answer to a question, it waits (2 minutes after your last key).
 
 "An Orchestrator on a CLI uses one request of your plan for each answer." When it answers, it also
 reads your preferences and this project's rules as saved on the [Memory](../memory.md) page - of your
@@ -30,24 +29,18 @@ Only:
 
 - an agent's question to you;
 - a recipe's "Ask me";
-- opening a sub-agent on its role's own model, while that provider has room;
-- going on or stopping at a sub-agent's [step limit](../agents/step-limits.md), where that card comes.
+- opening a sub-agent on its role's own model, while that provider has room.
 
 ## What always waits for you
 
-Commands, file changes, the web, installing, secrets, folders, new roles or skills, deleting, Take in,
-Discard, Commit, a different model that may cost money, and Stop. It also does not answer when the turn
-is over its token limit, KOLONİ is over its monthly budget, or the provider is over its limit.
+Commands, file changes, the web, installing, secrets, folders, new roles or skills, deleting, Take in
+(the Orchestrator's own `take_in` is apart: [Sub-agents](../use/permissions.md#sub-agents)),
+Discard, Commit, a different model that may cost money, and Stop. It also does not answer when the work on
+the message is over its token limit, KOLONİ is over its monthly budget, or the provider is over its limit.
 
-The same rule holds in To-do task chats and while you're away. Your Orchestrator's own questions to
-you wait for you - but in a job while you're away (☾ Away), where it decides them itself: "The user is
-away. Decide yourself and say what you assumed in one sentence. Only if the answer is something only
-the user can know (a password, an account, a personal fact), answer `park`." Its answer and reason are
-under **Decided for you**. What it answers `park` is parked for you under **Waiting for you**, and so is
-a question it could not answer (no answer it could read, a CLI past its most or with tools of its own);
-the job goes on. A sub-agent's question there is asked with the second sentence alone. `park` decides
-nothing by itself - an option spelled "Park" is parked, not picked. See [Work while you're
-away](overnight.md#questions-and-approvals).
+The same rule holds while you're away. Your Orchestrator's own questions to you wait for you; an answer
+a report wakes, with nobody there, is told to decide itself what can be taken back, note it, and ask you
+nothing it can decide ([Leaving work running](overnight.md#questions-and-approvals)).
 
 ## Decided for you
 
@@ -56,17 +49,14 @@ project's whole list: who decided, what the Orchestrator chose, and why. Press *
 **Change →** to give another answer while the agent that asked still works. If the answer cannot be
 undone any more, the row says why. The chat says it beside its tabs, "3 decided for you" - a click
 opens Ready for you with **Decided for you** in view. See
-[Decisions](../use/decisions.md). A chat with no folder keeps its own **Decided for you while you were
-away** box, with the same **OK** and **Change →**.
+[Decisions](../use/decisions.md). A chat with no folder keeps its own **Decided for you**
+box, with the same **OK** and **Change →**.
 
 At **Full auto** the Orchestrator also answers questions in a chat you watch, at once, and some of
-KOLONİ's own cards, such as an agent's Continue / Stop here card at its
-[step limit](../agents/step-limits.md#who-answers-the-card); those answers are in the same list.
-So does a command that [Check what I said first](../use/permissions.md#check-what-i-said-first) ran
-without a card, or did not run, on a line of yours: "Coder ran … without asking" or "KOLONİ did not run
-… for Coder", with that line, until you press **OK**.
-Full auto alone does not let it open a sub-agent for you; of KOLONİ's own cards only the step limit's
-is decided while you're away. An Orchestrator on a CLI answers at Full auto only where **When you're away** is set
+KOLONİ's own cards - a recipe's "Who checks?", an expert's "Add this to the guide?"; those answers are
+in the same list.
+Full auto alone does not let it open a sub-agent for you, and none of KOLONİ's own cards is decided
+while you're away. An Orchestrator on a CLI answers at Full auto only where **When you're away** is set
 to **The Orchestrator answers what it safely can**.
 
 A decision the Orchestrator took without a card - a library, an approach - it can note for you with
@@ -74,8 +64,18 @@ A decision the Orchestrator took without a card - a library, an approach - it ca
 your **OK**; **Change** takes your own words. See
 [Talking while agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
+An agent's work the Orchestrator took into the project with `take_in` (0.2.0) is a row too: "Took
+Coder's work into the project (2 files) - on its own judgement", or "quoting words it gave as
+yours" with those words; in the work of a plan you approved, "- on the plan you approved", with no quote
+(KOLONİ knows that work by the answer your Approve started, never by its words). The row says nothing of
+the work's tests: none runs before a take-in (0.2.0)
+([Sub-agents](../use/permissions.md#sub-agents)). Ask the Orchestrator to take it back: its git tool reverts
+the merge's commit, which the row names ("can't be undone: it is commit abc1234: ask the Orchestrator to
+revert it"; work taken in but not committed: "each change's own Revert under Changes takes it back")
+([Taking work back](../use/chat-and-canvas.md#taking-work-back)).
+
 ## The same question again
 
-If the same agent asks the same question again in the turn, with the same words and choices, it gets
+If the same agent asks the same question again while it works, with the same words and choices, it gets
 the Orchestrator's earlier answer at once, with no new request. Its line under **Decided for you** says
 it is "its answer when this was asked before". If you changed that answer, your answer is the one given.

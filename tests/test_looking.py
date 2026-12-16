@@ -11,8 +11,10 @@ from app.events import EventBus
 from tests.conftest import Gate
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_done_notice import begin
 from tests.test_spawn import step
+from tests.test_take_in_scenarios import needs_git
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -58,10 +60,14 @@ def shown(monkeypatch):
     return said
 
 
+@needs_git
 @pytest.mark.parametrize("looking", [True, False])
 def test_a_background_agents_end_is_told_where_its_chat_is_open_but_not_looked_at(
-    make_client, wait_run, project_dir, shown, looking
+    make_client, wait_run, repo, shown, looking
 ):
+    # (a git project: on a branch of its own the Coder works on in the background - one in the
+    # project itself is waited for, 0.2.0)
+    project_dir = repo
     gate = Gate()
     client, _model = make_client(
         {
@@ -72,7 +78,10 @@ def test_a_background_agents_end_is_told_where_its_chat_is_open_but_not_looked_a
     _name, cid, run_id = begin(client, project_dir)
     opened(client.app.state.bus, cid, "tab-1", looking)  # (open in a tab, seen or hidden)
     gate.release()
-    wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id)
+    assert (
+        next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    )  # (on its branch)
     for _ in range(200):  # (shown off the event loop)
         if shown or looking:
             break

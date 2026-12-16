@@ -1,4 +1,4 @@
-// k-use-it (0.1.11): a test command the Orchestrator named asks once a project - "Use it?", with Use it and Not this in
+// k-use-it (0.1.11; 0.2.0 S2: the Orchestrator runs run_checks itself): a test command it named asks once a project - "Use it?", with Use it and Not this in
 // place of Run once · Always run · Reject. Use it makes it the project's own test command: the next turn runs it with no
 // card. Not this turns it down: the next turn runs nothing and asks nothing, and Checked says why and how to change it.
 // The backend is shared with the other specs: what is set and written here is put back.
@@ -15,7 +15,7 @@ const TURNED = 'Tests not run: you turned down python check.py on its card'
 
 test.afterEach(async ({ page }) => {
   rmSync(path.join(PROJECT_DIR, 'useit.py'), { force: true })
-  await setProject(page, { check_command: '', after_change: 'nothing', forget_tests_found: true })
+  await setProject(page, { check_command: '', forget_tests_found: true })
 })
 
 async function send(page: Page, text: string) {
@@ -23,17 +23,17 @@ async function send(page: Page, text: string) {
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 }
 
-/** A turn that writes a file, at Auto-edit, in a project with no test command: at its end the Orchestrator is asked for
- *  one, names `python check.py` - and its card asks "Use it?". */
+/** A turn that writes a file, at Auto-edit, in a project with no test command: the Orchestrator runs its checks with
+ *  run_checks, naming `python check.py` - and its card asks "Use it?". */
 async function theCard(page: Page) {
   await openFreshConversation(page)
-  await setProject(page, { check_command: '', after_change: 'check', forget_tests_found: true })
+  await setProject(page, { check_command: '', forget_tests_found: true })
   await level(page, 'auto_edit')
   await send(page, 'write the file, k-use-it')
   const card = page.getByRole('region', { name: 'Chat' }).locator('.cmd-approval').filter({ hasText: 'Use it?' })
   await expect(card.locator('.cmd-approval-kicker')).toHaveText(ASKED, { timeout: END_WAIT })
   await expect(card.getByRole('button')).toHaveText(['Use it', 'Not this'])
-  await expect(card).toContainText('KOLONİ runs it after every change from now on, in every chat of this project')
+  await expect(card).toContainText('runs without asking whenever the tests are run, in every chat of this project')
   return card
 }
 

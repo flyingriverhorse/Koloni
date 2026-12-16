@@ -6,9 +6,10 @@ is-dizini.md` K-takimlar-arasi, K-ortak-klasor; G2 in `tasarim/specs/2026-10-25-
 tur.md`.
 
 Contract:
-- The request goes to the asked team's lead - a new run of its role, under the Lead (the lead
-  opened beside at the turn's start may be at work, or done) - which hands it to one of its
-  members or declines ("Declined: ..."). The asker waits and is given the report and the files;
+- The request goes to the asked team's lead: one at work is handed it as a message from its next
+  step on (G24: never a second lead beside it); else a new run of its role, under the Lead (the
+  lead opened beside at the turn's start done), which hands it to one of its members or declines
+  ("Declined: ..."). The asker waits and is given the report and the files;
   with wait false it goes on, and is handed the answer as a note (at its end it waits for it).
   Its own team, or one not of the chat, is refused; one not reached is a note for the Lead.
 - `.koloni/shared/`: a team writes only its folder, a team's lead contracts/, KOLONİ decisions/;
@@ -20,11 +21,14 @@ import json
 import time
 from datetime import datetime
 
+from app.db.models import Agent
 from app.workspace import copies, shared
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, no_recipe, recipe
 from tests.test_spawn import begin, call, spawn, step
+
+LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 WEB, API = "Web app", "Backend / API"
 # (B-161: in Manual the Lead opens the teams the message concerns - here both, at once.)
@@ -68,15 +72,22 @@ def agent(snap, name):
 
 
 class Seen:
-    """The model, once made: a step of the Coder's waits for Backend's lead opened beside the Web
-    app's at the turn's start (on the user's message) to have taken a step - else which of the
-    two is "Backend / API lead 2" is not fixed."""
+    """The app, once made: a step of the Coder's waits for Backend's lead opened beside the Web
+    app's at the turn's start (on the user's message) to have ended - else which of the two is
+    "Backend / API lead 2" is not fixed, and one still at work is handed the request instead
+    (`team_requests._to_lead_at_work`)."""
 
     model = None
+    client = None
+
+    def ended(self, name):
+        with self.client.app.state.session_factory() as session:
+            found = session.query(Agent).filter(Agent.name == name).first()
+            return found is not None and found.ended_at is not None
 
     def after(self, name, result):
         async def held(on_delta):
-            while name not in self.model.calls_of:
+            while not self.ended(name):
                 await asyncio.sleep(0.01)
             return result
 
@@ -94,7 +105,7 @@ def lead_of_web(seen, first, *coder):
 
 def made(make_client, seen, steps):
     client, model = make_client(steps)
-    seen.model = model
+    seen.model, seen.client = model, client
     return client, model
 
 
@@ -146,9 +157,7 @@ def test_a_request_reaches_the_other_teams_lead_which_hands_it_on_and_the_asker_
     assert [t["status"] for t in calls_of(snap, "write_shared", "Coder 2")] == ["succeeded"]
     # The asker waited and was given the report and the files.
     assert request["status"] == "succeeded"
-    assert request["result"].startswith(
-        "Backend / API (Backend / API coordinator) answered your request"
-    )
+    assert request["result"].startswith("Backend / API (Backend / API lead) answered your request")
     assert "GET /api/items is in app/items.py" in request["result"]
     assert "Files changed in Backend / API's work: items.py." in request["result"]
     # The contract is KOLONİ's file in contracts/, the answer the member's in its team's folder.
@@ -177,6 +186,206 @@ def test_a_request_reaches_the_other_teams_lead_which_hands_it_on_and_the_asker_
     assert all(name != "Lead" for name, _to in offered)
 
 
+def test_a_request_to_a_team_whose_lead_is_at_work_goes_to_that_lead(
+    make_client, wait_run, project_dir
+):
+    # G24 / G28 / G31 (live, F636): the Web app's Coder asked Backend / API while Backend's lead was
+    # at work - KOLONİ opened "Backend / API lead 2" beside it, and the two ran one row. The
+    # request goes TO the lead at work, read from its next step on; the asker is told so. Here its
+    # step in flight is its last: it takes a step more to read it, never ending with it unread.
+    from app.teams.team_requests import SENT_TO_LEAD
+
+    gate = Gate()
+
+    async def once_at_work(_on_delta):
+        while not gate._partial_seen.is_set():
+            await asyncio.sleep(0.01)
+        return ask()
+
+    client, model = make_client(
+        {
+            "Lead": [LEADS, text("done")],
+            "Web app lead": [spawn("Coder", "build the page", "c1"), text("web done")],
+            "Backend / API lead": [gate.step(text("first part done")), text("Declined: read only")],
+            "Coder": [once_at_work, text("page built")],
+        }
+    )
+    cid, run_id = two_teams(client, project_dir)
+    until(client, cid, lambda s: calls_of(s, "request_work", "Coder"), "the Coder did not ask")
+    snap = until(
+        client, cid, lambda s: calls_of(s, "request_work", "Coder")[0]["result"], "no result"
+    )
+    (request,) = calls_of(snap, "request_work", "Coder")
+    assert request["status"] == "succeeded", request["result"]
+    assert request["result"] == SENT_TO_LEAD.format(lead="Backend / API lead", team=API)
+    gate.release()
+    snap = wait_run(client, cid, run_id, timeout=20)
+    assert [a["name"] for a in snap["agents"] if a["name"].startswith("Backend")] == [
+        "Backend / API lead"
+    ]
+    read = "\n".join(str(m["content"]) for m in model.calls_of["Backend / API lead"][-1])
+    assert '"GET /api/items, 20 a page"' in read and "not to a second" in read, read[-1500:]
+    assert agent(snap, "Backend / API lead")["report"] == "Declined: read only"
+
+
+def handed_at_work(make_client, backend):
+    """Two teams; the Web app's Coder asks Backend / API while Backend's lead is in its first,
+    gated step (`backend`: its steps after it). (client, model, cid, run_id, the gate)."""
+    gate = Gate()
+
+    async def once_at_work(_on_delta):
+        while not gate._partial_seen.is_set():
+            await asyncio.sleep(0.01)
+        return ask()
+
+    client, model = make_client(
+        {
+            "Lead": [LEADS, text("done"), text("read"), text("read")],
+            "Web app lead": [spawn("Coder", "build the page", "c1"), text("web done")],
+            "Backend / API lead": [gate.step(text("first part done")), *backend],
+            "Coder": [once_at_work, text("page built")],
+        }
+    )
+    return client, model, gate
+
+
+def noted_for_the_lead(client, cid, run_id, wait_run):
+    """KOLONİ's notes to the Orchestrator of the turn, once it is over."""
+    snap = wait_run(client, cid, run_id, timeout=30)
+    lead = agent(snap, "Lead")
+    return [
+        m["content"] for m in snap["messages"] if m["agent_id"] == lead["id"] and m["by_koloni"]
+    ]
+
+
+def test_a_request_handed_to_a_lead_whose_step_more_breaks_goes_to_the_orchestrator(
+    make_client, wait_run, project_dir
+):
+    # (Review of G24: the step more that would read it failed - and the request was lost, the asker
+    # told "sent to".)
+    from app.teams.team_requests import NOT_READ
+
+    client, _model, gate = handed_at_work(make_client, [RuntimeError("the model broke")])
+    cid, run_id = two_teams(client, project_dir)
+    until(client, cid, lambda s: calls_of(s, "request_work", "Coder"), "the Coder did not ask")
+    until(client, cid, lambda s: calls_of(s, "request_work", "Coder")[0]["result"], "no result")
+    gate.release()
+    notes = noted_for_the_lead(client, cid, run_id, wait_run)
+    why = NOT_READ.format(lead="Backend / API lead", status="failed")
+    (note,) = [one for one in notes if why in one]
+    assert '"GET /api/items, 20 a page"' in note and "asked the Backend / API team" in note, note
+
+
+def test_a_request_handed_to_a_lead_stopped_before_it_read_it_goes_to_the_orchestrator(
+    make_client, wait_run, project_dir
+):
+    # (Review of G24: a lead that never takes another step - stopped here - was dropped with the
+    # request unread.)
+    from app.teams.team_requests import NOT_READ
+    from tests.keyed import OWN
+
+    client, _model, _gate = handed_at_work(make_client, [text("never")])
+    cid, run_id = two_teams(client, project_dir)
+    snap = until(
+        client,
+        cid,
+        lambda s: (calls_of(s, "request_work", "Coder") or [{}])[0].get("result"),
+        "no result",
+    )
+    backend = agent(snap, "Backend / API lead")
+    assert client.post(f"/api/agents/{backend['id']}/stop", headers=OWN).status_code == 204
+    notes = noted_for_the_lead(client, cid, run_id, wait_run)
+    why = NOT_READ.format(lead="Backend / API lead", status="its work over")
+    (note,) = [one for one in notes if why in one]
+    assert '"GET /api/items, 20 a page"' in note, note
+
+
+def test_a_request_to_a_recipes_lead_at_work_past_the_answer_goes_to_that_lead(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # G24 as seen live (T3): both teams run recipes, their leads opened in the background, the
+    # Orchestrator's answer over; the Web app's Coder asks Backend / API, whose lead still works.
+    from app.teams.team_requests import SENT_TO_LEAD
+    from tests.test_outlive_scenarios import until_true
+    from tests.test_recipe_branch import on_its_branch
+    from tests.test_recipe_run_scenarios import one_step
+
+    gate = Gate()
+
+    async def once_at_work(_on_delta):
+        while not gate._partial_seen.is_set():
+            await asyncio.sleep(0.01)
+        return ask(wait=False)
+
+    def opens(role, id):
+        return call("spawn_agent", {"role": role, "task": "the page", "background": None}, id)
+
+    client, model = make_client(
+        {
+            "Lead": [step(opens(LEAD, "l1"), opens("Backend / API lead", "l2"))]
+            + [text("at work"), text("read"), text("read"), text("read")],
+            LEAD: [spawn("Coder", "build the page", "c1"), text("web done")],
+            "Backend / API lead": [gate.step(text("first part")), text("Declined: read only")],
+            "Coder": [once_at_work, step(call("write_file", {"path": "a.py", "content": "a\n"}))]
+            + [text("page built")],
+        }
+    )
+    teams = teams_of(client)
+    rows = [(teams[WEB], one_step(client, "Just build", "Coder"))]
+    rows.append((teams[API], one_step(client, "Just build API", "Coder")))
+    cid, run_id = on_its_branch(client, project_dir, *rows)
+    wait_run(client, cid, run_id, timeout=40)  # (the answer ends: the leads work on)
+    until_true(lambda: calls_of(now(client, cid), "request_work", "Coder"), 30)
+    (request,) = calls_of(now(client, cid), "request_work", "Coder")
+    until_true(lambda: calls_of(now(client, cid), "request_work", "Coder")[0]["result"], 30)
+    (request,) = calls_of(now(client, cid), "request_work", "Coder")
+    assert request["result"] == SENT_TO_LEAD.format(lead="Backend / API lead", team=API)
+    gate.release()
+    # (its next step reads it - a step more, where the one in flight was its last)
+    until_true(lambda: len(model.calls_of["Backend / API lead"]) >= 2, 40)
+    read = "\n".join(str(m["content"]) for m in model.calls_of["Backend / API lead"][1])
+    assert '"GET /api/items, 20 a page"' in read, read[-1500:]
+    assert not [a for a in now(client, cid)["agents"] if a["name"] == "Backend / API lead 2"]
+
+
+def now(client, cid):
+    return client.get(f"/api/conversations/{cid}").json()
+
+
+def test_a_request_opens_the_teams_lead_on_a_branch_of_its_own_where_none_is_at_work(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # G24's other half (live: lead 2's record had no branch, its Coder's `git status` exit 129, and
+    # its worktree read "Not reported"): a lead a request opens, none at work, is the Orchestrator's
+    # as any it opens - on a branch of its own, its helper writing there, KOLONİ's worktree said.
+    from tests.test_take_in_scenarios import git, ready
+
+    ready(project_dir)
+    seen = Seen()
+    client, _model = made(
+        make_client,
+        seen,
+        {
+            **lead_of_web(seen, ask(), text("page built")),
+            "Backend / API lead 2": [spawn("Coder", "write items.py", "b1"), text("in")],
+            "Coder 2": [
+                step(call("write_file", {"path": "items.py", "content": "ok\n"}, "f1")),
+                text("wrote it"),
+            ],
+        },
+    )
+    cid, run_id = two_teams(client, project_dir)
+    snap = wait_run(client, cid, run_id, timeout=40)
+    with client.app.state.session_factory() as session:
+        lead2 = session.query(Agent).filter(Agent.name == "Backend / API lead 2").one()
+        record = dict(lead2.copy or {})
+    assert record.get("on_branch", "").startswith("koloni/backend-api-lead-2-"), record
+    assert not (project_dir / "items.py").exists()
+    assert git(project_dir, "show", f"{record['on_branch']}:items.py") == "ok"
+    said = [m["content"] for m in snap["messages"] if m["role"] == "git"]
+    assert not any("Not reported" in one for one in said), said
+
+
 def test_a_lead_that_declines_says_why_and_opens_no_one(make_client, wait_run, project_dir):
     seen = Seen()
     client, _model = made(
@@ -193,9 +402,7 @@ def test_a_lead_that_declines_says_why_and_opens_no_one(make_client, wait_run, p
     snap = wait_run(client, cid, run_id, timeout=20)
     (request,) = calls_of(snap, "request_work", "Coder")
     assert request["status"] == "succeeded"
-    assert request["result"].startswith(
-        "Backend / API (Backend / API coordinator) declined your request"
-    )
+    assert request["result"].startswith("Backend / API (Backend / API lead) declined your request")
     assert "no API is needed" in request["result"]
     asked = agent(snap, "Backend / API lead 2")
     assert not [a for a in snap["agents"] if a["parent_agent_id"] == asked["id"]]
@@ -254,7 +461,7 @@ def test_an_asker_that_does_not_wait_goes_on_and_reads_the_answer_at_its_end(
     snap = wait_run(client, cid, run_id, timeout=20)
     (request,) = calls_of(snap, "request_work", "Coder")
     assert request["status"] == "succeeded" and request["result"].startswith(
-        "requested: Backend / API coordinator"
+        "requested: Backend / API lead"
     )
     # Its work done, it waited for the answer and took a step more to read it.
     coder = agent(snap, "Coder")
@@ -363,10 +570,7 @@ def test_the_shared_folder_s_write_rules(make_client, wait_run, project_dir):
         for t in snap["tool_calls"]
         if t["name"] in ("write_shared", "read_shared")
     }
-    assert (
-        said["w1"][0] == "failed"
-        and "contracts/ is written by a team's coordinator" in said["w1"][1]
-    )
+    assert said["w1"][0] == "failed" and "contracts/ is written by a team's lead" in said["w1"][1]
     assert said["w2"][0] == "failed" and "your team writes in web-app/" in said["w2"][1]
     assert said["w3"][0] == "failed" and "decisions/ is KOLONİ's own" in said["w3"][1]
     assert said["w4"][0] == "failed" and "not a file of the shared folder" in said["w4"][1]
@@ -484,9 +688,13 @@ def test_a_shared_file_is_taken_into_the_project_without_its_header_never_over_o
     assert not (project_dir / "backend").exists()
 
 
-def test_a_request_back_to_the_team_that_waits_for_it_is_refused(
+def test_a_request_back_to_the_team_that_waits_for_it_goes_to_its_lead_at_work(
     make_client, wait_run, project_dir
 ):
+    # (Each waiting for the other was refused; its lead at work - waiting for its Coder - is handed
+    # it instead, which waits for nothing: G24.)
+    from app.teams.team_requests import SENT_TO_LEAD
+
     seen = Seen()
     client, _model = made(
         make_client,
@@ -500,10 +708,9 @@ def test_a_request_back_to_the_team_that_waits_for_it_is_refused(
     cid, run_id = two_teams(client, project_dir)
     snap = wait_run(client, cid, run_id, timeout=20)
     (back,) = calls_of(snap, "request_work", "Coder 2")
-    # Each would wait for the other.
-    assert (
-        back["status"] == "failed"
-        and "Web app waits for an answer of your team's" in back["result"]
+    assert (back["status"], back["result"]) == (
+        "succeeded",
+        SENT_TO_LEAD.format(lead="Web app lead", team=WEB),
     )
     (request,) = calls_of(snap, "request_work", "Coder")
     assert request["status"] == "succeeded" and "answered your request" in request["result"]
@@ -787,9 +994,7 @@ def test_a_team_lead_asked_for_before_its_team_starts_says_the_way(
             "Lead": [
                 step(
                     call("discuss", {"topic": "the API", "with": ["Web app lead"]}, "d1"),
-                    call(
-                        "message_agent", {"to": "Backend / API coordinator", "message": "hi"}, "m1"
-                    ),
+                    call("message_agent", {"to": "Backend / API lead", "message": "hi"}, "m1"),
                     call("create_role", {"name": "Web app lead", "tools": ["read_file"]}, "r1"),
                 ),
                 text("done"),
@@ -799,8 +1004,8 @@ def test_a_team_lead_asked_for_before_its_team_starts_says_the_way(
     cid, run_id = two_teams(client, project_dir)
     said = {t["provider_call_id"]: t["result"] for t in wait_run(client, cid, run_id)["tool_calls"]}
     assert said["d1"] == f"error: Web app lead is not at work yet: {LEADS_LATER}"
-    assert said["m1"] == f"error: Backend / API coordinator is not at work yet: {LEADS_LATER}"
-    assert LEADS_LATER in said["r1"] and "a team's coordinator" in said["r1"]
+    assert said["m1"] == f"error: Backend / API lead is not at work yet: {LEADS_LATER}"
+    assert LEADS_LATER in said["r1"] and "a team's lead" in said["r1"]
 
 
 def test_a_contracts_header_names_the_team_it_is_for_whole_and_on_its_own_line(tmp_path):

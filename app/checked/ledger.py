@@ -37,22 +37,12 @@ SHORT = 60  # characters of a command, a path or a pattern
 # shortcut: a copy discarded later drops its files from the list (once, on a restart: in memory
 # the first one made stays); keep the status at the turn's end on the change if that is seen.
 KEPT = ("applied", "in_copy")
-# Why a stronger model's rounds were no pass - a test changed without leave, the Reviewer held or
-# did not read the test change, the tests gave no verdict, they still fail, a round undid the
-# request - and "kinds": a kind's check still fails; "left_alone": the user asked that the tests be
-# left alone (no round ran). A Checked row's code (`proof.Row`): Fix it's words go by it.
-Reason = Literal[
-    "touched",
-    "held",
-    "unread",
-    "no_verdict",
-    "still",
-    "on_hold",
-    "removed",
-    "kinds",
-    "undone",
-    "left_alone",
-]
+# A Checked row's code (`proof.Row`): Fix it's words go by it. "on_hold": a look still holds the
+# work; "kinds": a kind's check still fails; "undone": a fix round undid the request;
+# "left_alone": the user asked that the tests be left alone (no round ran). (The fix ladder's
+# codes went with it in 0.2.0, and "removed" - fewer tests ran - when a drop became a fact, 16 Dec
+# 2026: an old row's reads as none.)
+Reason = Literal["on_hold", "kinds", "undone", "left_alone"]
 # A test run of KOLONİ's made aside - in a throwaway copy of the code before the turn, or of
 # agents' work not taken in (try_changes_together) - is on record under its own kind of KOLONİ's
 # call (`proof.PROOF_CALL` + "aside_"): it says nothing of the turn's work, and no reader of what
@@ -249,7 +239,7 @@ NAMED = 3  # files named in that line; the rest counted
 # (Asked and not run: not.)
 RAN = ("exited", "running", "timed_out", "killed", "failed_to_start", "blocked")
 FAILED = re.compile(r"\b[1-9]\d* failed\b", re.IGNORECASE)  # (its sum: "1 failed, 3 passed")
-WEB = ("web_search", "http_request", "claude__WebSearch", "claude__WebFetch")
+WEB = ("web_search", "http_request", "read_page", "claude__WebSearch", "claude__WebFetch")
 # A line is read as its shell splits it, each part past what leads into it;
 # a small reader of its own - `app.shell.commands`' is private to its checks.
 _OPERATORS = frozenset({"&&", "||", ";", "|", "&", "|&"})
@@ -331,15 +321,45 @@ def _name(word: str) -> str:
 _REDIRECT = re.compile(r"[<>]+&?|&>+")  # (`>`, `>>`, `2>&1`'s `>&`, `&>`)
 
 
+# A quoted stretch as each shell KOLONİ runs lines in reads it, an escaped character first (one
+# outside quotes opens none): sh's `\x`, `"..."` with `\` escapes and `'...'`; PowerShell's
+# `` `x ``, `"..."` with backtick escapes or `""`, and `'...'` with `''` in it.
+_QUOTED = (
+    re.compile(r"""\\.|"(?:\\.|[^"\\])*"|'[^']*'""", re.S),
+    re.compile(r"""`.|"(?:`.|""|[^"`])*"|'(?:[^']|'')*'""", re.S),
+)
+
+
 def _lexed(line: str) -> list[str]:
     """A line's words as its shell reads them, its operators and redirections words of their own
-    (quotes kept: a quoted `">"` is no redirection)."""
-    lexer = shlex.shlex(line.replace("\n", " ; "), posix=False, punctuation_chars=True)
+    (quotes kept: a quoted `">"` is no redirection; glued to a word too, `--name="a|b"`): its
+    first reading (`_readings`)."""
+    return _readings(line)[0]
+
+
+def _readings(line: str) -> list[list[str]]:
+    """A line's words by each shell's quotes whose quotes all pair - sh's, then PowerShell's
+    (`"C:\\x\\"` ends there to PowerShell alone); none pairs: one reading, nothing held - each
+    `|` an operator, quoted or not. `_test_of` reads the exit masked if either reading does."""
+    readings = [words for words, paired in (_held(line, one) for one in _QUOTED) if paired]
+    return readings or [_held(line, None)[0]]
+
+
+def _held(line: str, quoted: re.Pattern[str] | None) -> tuple[list[str], bool]:
+    """`_lexed`'s words by one shell's quotes (its stretches out of shlex's sight while it
+    splits; None: none held), and whether every quote of the line paired."""
+    stretches: list[str] = []
+
+    def held(found: re.Match[str]) -> str:
+        stretches.append(found[0])
+        return f"\0{len(stretches) - 1}\0"
+
+    rest = quoted.sub(held, line) if quoted else line
+    lexer = shlex.shlex(rest.replace("\n", " ; "), posix=False, punctuation_chars=True)
     lexer.whitespace_split = True
-    try:
-        return list(lexer)
-    except ValueError:  # (quotes that do not pair)
-        return line.split()
+    lexer.quotes = ""  # (none left but those that do not pair)
+    words = [re.sub(r"\0(\d+)\0", lambda at: stretches[int(at[1])], word) for word in lexer]
+    return words, not re.search("[\"']", rest)
 
 
 # Where a redirection writes nothing of the project's: nowhere, or another stream.
@@ -393,7 +413,11 @@ def _split(line: str) -> list[tuple[list[str], str]]:
     a redirection off them (`> out.txt`, `2>&1`: no word of the command's; `written_to` reads
     what they write).
     shortcut: a number before one is taken as its stream (`2>`), also one spaced off (`-n 2 >`)."""
-    words = _lexed(line)
+    return _parts(_lexed(line))
+
+
+def _parts(words: list[str]) -> list[tuple[list[str], str]]:
+    """`_split`'s parts of a line's words."""
     parts: list[tuple[list[str], str]] = []
     part: list[str] = []
     target = False
@@ -500,8 +524,14 @@ _ADDOPTS = re.compile(r"ADDOPTS\s*=", re.IGNORECASE)  # (`PYTEST_ADDOPTS=-k x`, 
 def _test_of(command: str) -> _Test | None:
     """The test run a command line holds, or None: its first part that runs a test tool, also inside
     a line it hands to a shell, with the folders `cd` went to before it, whether an operator other
-    than `&&` after it masks its exit, and whether `*_ADDOPTS` was set before it."""
-    parts = _split(command)
+    than `&&` after it masks its exit, and whether `*_ADDOPTS` was set before it. Where shells
+    read the line apart (`_readings`): the first reading that finds a test, masked if any is."""
+    found = [one for words in _readings(command) if (one := _test_in(_parts(words)))]
+    return found[0]._replace(masked=any(one.masked for one in found)) if found else None
+
+
+def _test_in(parts: list[tuple[list[str], str]]) -> _Test | None:
+    """`_test_of` by one reading's parts."""
     cds: list[str] = []
     addopts = False
     for at, (words, _after) in enumerate(parts):
@@ -1309,7 +1339,7 @@ WRITTEN = ("write_file", "edit_file", "delete_file", "diagram_image")
 
 def changed_nothing(session: Session, agent_id: str) -> bool:
     """Whether KOLONİ's record holds no file change by an agent and those it opened, and by the
-    earlier turn it goes on from where that one did not finish (stopped, failed, at its step limit:
+    earlier turn it goes on from where that one did not finish (stopped, failed:
     it goes on with that work; a go-on after a finished turn is new work).
     None of: a change row that reached a file, a write call that succeeded, a file a command made
     that is shown (`_record_made`), one kept for Take in, a call of an MCP server's tool (no look
@@ -1432,3 +1462,21 @@ def gist(name: str, arguments: str, result: str) -> str | None:
     if name == "list_dir":
         return f"listed {_short(argument(arguments, 'path') or '.')}"
     return None
+
+
+def of_turns(run_id: str, also: Collection, merged: str):
+    """A turn's kept changes (`KEPT`, and `merged`: a branch's merged in), and of `also`
+    (run_checks' scope, `ChecksToolMixin._checked_scope`) those in the project: of a turn by its
+    id, all; of a card, (turn, agent, paths), its agent's changes to those paths alone."""
+    own = (FileChange.run_id == run_id) & FileChange.status.in_((*KEPT, merged))
+    turns = [one for one in also if isinstance(one, str)]
+    cards = [one for one in also if not isinstance(one, str)]
+    if not also:
+        return own
+    went = FileChange.status.in_(("applied", merged))
+    some = [FileChange.run_id.in_(turns)] if turns else []
+    some += [
+        (FileChange.run_id == run) & (FileChange.agent_id == agent) & FileChange.path.in_(paths)
+        for run, agent, paths in cards
+    ]
+    return own | (went & or_(*some))

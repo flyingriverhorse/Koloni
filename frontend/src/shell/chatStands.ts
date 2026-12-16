@@ -40,8 +40,8 @@ const line = (...parts: (string | false | null | undefined)[]) => parts.filter(B
 /** A turn that ended, by how: done, stuck, or stopped (an empty cell). */
 const ENDED: Partial<Record<string, [ChatStands, string]>> = {
   completed: ['done', 'Done'],
-  failed: ['stuck', 'Stuck: its last turn failed'],
-  interrupted: ['stuck', 'Stuck: its last turn was interrupted'],
+  failed: ['stuck', 'Stuck: its last answer failed'],
+  interrupted: ['stuck', 'Stuck: its last answer was interrupted'],
   cancelled: ['queued', 'Stopped'],
 }
 
@@ -95,7 +95,7 @@ export function chatStands(
   const ran = line(...ranOf(on.turn))
   if (task?.status === 'blocked' && ended?.[0] !== 'stuck') return ['stuck', 'Stuck: its To-do task is blocked', ran]
   // herdr's "done, not seen": its last turn ended after you last had it on screen.
-  return ended ? [ended[0], on.unseen ? `${ended[1]} · ${NOT_SEEN}` : ended[1], ran] : ['queued', 'No turn yet', '']
+  return ended ? [ended[0], on.unseen ? `${ended[1]} · ${NOT_SEEN}` : ended[1], ran] : ['queued', 'No answer yet', '']
 }
 
 /** What a chat whose last turn ended out of sight says, after how it ended: opening it makes it seen. */

@@ -146,8 +146,8 @@ def _onto(
 ) -> bytes | None:
     """An agent's file (`theirs`; None: it deleted it) put onto what the temporary copy holds
     (`mine`; None: no file), from what the agent's copy was made from (`was`, its bytes - None: not
-    kept; `started`, its digest - None: no such file then) - as Take in's `_both_changed` merges a
-    file the project changed too: git's own merge on the three, in a folder of the temporary copy's.
+    kept; `started`, its digest - None: no such file then) - as 0.1.13's Take in merged a file the
+    project changed too: git's own merge on the three, in a folder of the temporary copy's.
     What the file then holds (None: no file); Clash where they do not go together. Nothing is
     merged where both already hold the same, or where the temporary copy still holds what the
     agent's copy was made from: the agent's file goes in as it is."""

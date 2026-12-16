@@ -3,7 +3,7 @@
 KOLONİ's words, each in two or three sentences, with a link to the page that goes deeper. The map shows
 how they hang together.
 
-[![Concept map: project, chat, turn, Orchestrator, sub-agent, role, team, recipe, discussion, memory, knowledge, To-do (story, task or bug: ticked tasks run in a chat's queue), ☾ Away and card](../diagrams/concept-map.svg)](../diagrams/concept-map.svg)
+[![Concept map: project, chat, answer, Orchestrator, sub-agent, role, team, recipe, discussion, memory, knowledge, To-do (story, task or bug) and card](../diagrams/concept-map.svg)](../diagrams/concept-map.svg)
 
 *KOLONİ's words and how they hang together.*
 
@@ -16,15 +16,21 @@ how they hang together.
 
 **Chat**
 : One conversation with the Orchestrator, in a project. Each chat has its own permission level, and
-  other folders can join it, read only or read & write. While agents work, **Send now** puts a new
-  message into the turn at work, and **After this turn** keeps it in a queue for a turn of its own. See
-  [Chat and canvas](../use/chat-and-canvas.md) and [Talking while agents work](../use/talk-while-agents-work.md).
+  other folders can join it, read only or read & write. While the Orchestrator answers, **Send now** puts a
+  new message into the answer at work, and **After this answer** keeps it in a queue for an answer of its
+  own. See [Chat and canvas](../use/chat-and-canvas.md) and [Talking while agents work](../use/talk-while-agents-work.md).
 
-**Turn**
-: Everything that happens for one message, and for those you send into it with **Send now**: the
-  Orchestrator's answer, the agents it opened, their tools, commands and changes. The canvas draws one
-  turn at a time, from what really happened.
-  See [Chat and canvas](../use/chat-and-canvas.md).
+**Answer**
+: The Orchestrator's reply to your message, or to an agent's report: its steps, the agents it opened and
+  their changes. It can end while agents it opened work on; a report wakes a new one. The canvas draws one
+  answer at a time, from what really happened. (Before 0.2.0 KOLONİ called a message and the work it
+  started a *turn*.) See [Chat and canvas](../use/chat-and-canvas.md).
+
+**Background agent**
+: An agent that works on after the answer that opened it ended. Its report wakes a new answer of the
+  Orchestrator's; its own **Stop** or **Stop everything** ends it, and **A background agent runs at most
+  (hours)** (Settings › Limits and money) bounds it. See
+  [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
 
 ## Who does the work
 
@@ -34,8 +40,10 @@ how they hang together.
   changes the files**). Behind the scenes its role is named Lead. See [Roles](../agents/roles.md).
 
 **Sub-agent**
-: An agent that the Orchestrator, or another agent, opens for one part of the work. It changes files
-  in its own working copy, not in your folder. Opening one can ask you first (Settings › When you're asked › **Opening a sub-agent**). See [Permission levels](../use/permissions.md#sub-agents).
+: An agent that the Orchestrator, or another agent, opens for one part of the work. One the
+  Orchestrator opens changes files on a git branch of its own (`koloni/coder-3f2a91`), not in your folder;
+  where git can hold no branch it works in the project itself, and the Orchestrator waits for it. The Orchestrator's answer can end while
+  the agent works: you go on writing, and the agent's report wakes the Orchestrator's next answer. Opening one can ask you first (Settings › When you're asked › **Opening a sub-agent**). See [Permission levels](../use/permissions.md#sub-agents).
 
 **Role**
 : What an agent is for: a description, instructions, the tools it may use and, if you like, its own
@@ -67,20 +75,27 @@ how they hang together.
 
 ## Your say
 
-**Working copy and Take in**
-: A sub-agent changes files in a copy of your project (outside your folder, or in its `.koloni/copies/`
-  where it has no git), so your folder does not change until you say so. Its work comes back on a card: **Take in** or **Discard**. A team's recipe keeps
-  its work in one copy until you press **Take in**. See
-  [Working copies and Take in](../use/workspace.md).
+**Branch and Take in**
+: A sub-agent's work is committed on its branch, so your folder does not change until the work is taken
+  in. It waits on a card, **Merge koloni/coder-3f2a91 into main?**, with each file's diff. The Orchestrator
+  takes it in with `take_in` when it judges it ready, unless you said you want to look first or that it
+  should not go in yet, or you press **Merge**; **Discard** throws the branch away. Say "take that back"
+  and the Orchestrator reverts the merge's commit with git. A team's recipe works the same way: its work
+  is its lead's branch, on the lead's card. See [Working copies and Take in](../use/workspace.md).
+
+**Checked**
+: Under an answer, what was checked and what came of it, from KOLONİ's record: tests passed, failed or
+  not run. KOLONİ states the facts; the Orchestrator decides what to do with them - in a chat it runs
+  your tests with `run_checks` once the work is together. See [What KOLONİ checked](../use/checked.md).
 
 **Ready for you (cards)**
 : A card is a box that waits for your answer, such as "Run this command?" or a file change. Everything
   that waits is listed on the **Work** page's **Ready for you** tab (the left rail's **Work**, with
-  its count) and in the **Ready for you** panel the chat opens. The card where a recipe's work ends is **Teams' work is ready**, with **Take in**,
-  **Fix the findings** and **Ask for changes**. See [Ready and approval cards](../use/ready.md).
+  its count) and in the **Ready for you** panel the chat opens. A recipe's work ends on its team lead's branch card, as any agent's work
+  does (since 0.2.0). See [Ready and approval cards](../use/ready.md).
 
 **Permission levels**
-: What agents may do without asking: **Ask before changes**, **Auto-edit files** or **Full auto**.
+: What agents may do without asking: **Auto-edit files** or **Full auto**.
   Each chat has its own. Harmful commands, secret files and files that steer agents ask at every level,
   with a few exceptions for CLIs run with their own tools ([Known limits](../reference/known-limits.md#secrets)).
   See [Permission levels](../use/permissions.md).
@@ -99,18 +114,18 @@ how they hang together.
   learned; knowledge is reading you hand to agents - both on the Memory page, its two parts, and one
   tool, **Recall**, looks in both. See [Sources to look things up in](../knowledge.md).
 
-## Work that starts by itself
+## Work over time
 
 **To-do**
 : A project's tasks, in your order, on the **Work** page's **To-do** tab, beside **Ready for you**: a story holds tasks
-  and bugs. Tick tasks and
-  give them to a chat (**Do in chat**): they wait in its queue and run there one by one, each story in a
-  topic of its own, with a short notebook. Agents can propose tasks, and you decide when a task is done.
+  and bugs, with a short notebook. Nothing on it starts by itself: tell the Orchestrator in a chat which tasks to
+  work on. The Orchestrator adds and changes tasks itself, each on the record, and marks one done only with its evidence; you delete or reopen what you do not want.
   See [To-do](../automation/todo.md).
 
-**☾ Away**
-: Press **☾ Away** on a chat's status line: your To-do tasks are worked through, each in its own copy of
-  the project, until you are back. See [Work while you're away](../automation/overnight.md).
+**Leaving work running**
+: Tell the Orchestrator what to do and go. Its agents work on in the background, each on its branch;
+  each report wakes its next answer, and the same permission rules hold whether you are there or not. See
+  [Leaving work running](../automation/overnight.md).
 
 ## Next
 

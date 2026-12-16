@@ -18,6 +18,15 @@ export function sourceOf(record: Pick<MemoryRecord, 'source_state'>): string {
   return SOURCE_SAYS[record.source_state]
 }
 
+/** Two stored `checked_how` texts (app/memory READ_HERE, CHANGED_HERE: compared in code, so kept) in the page's words;
+ *  any other is shown as it is. */
+const CHECKED_SAYS: Record<string, string> = {
+  'read by the agent in the turn it was noted': 'read by the agent in the answer it was noted in',
+  'changed by an agent in the turn it was noted': 'changed by an agent in the answer it was noted in',
+}
+
+export const checkedHow = (stored: string) => CHECKED_SAYS[stored] ?? stored
+
 /** The file lines a record rests on, as `file:start-end`; null when no file is behind it. */
 export function whereOf(record: Pick<MemoryRecord, 'source'>): string | null {
   const source = record.source
@@ -51,14 +60,16 @@ export function moment(iso: string): string {
 export function saidWhere(said: SaidInTurn): string {
   const who = said.kind === 'task' ? 'a To-do task closed by you' : titleOf(said.who)
   const when = said.at ? moment(said.at) : 'a day not on record'
-  return [who, said.conversation_title, when, said.trigger ? 'in a trigger’s turn' : ''].filter(Boolean).join(' · ')
+  return [who, said.conversation_title, when, said.trigger ? 'in an answer a trigger started' : '']
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-/** The model that made a note by itself, as it was asked for: provider · model. */
+/** The model that made a note by itself (until 0.2.0; KOLONİ for its own), as it was asked for: provider · model. */
 export function summariser(record: Pick<MemoryRecord, 'noted_by'>): string {
   const by = record.noted_by
   return [by?.provider_name, by?.model_id].filter(Boolean).join(' · ') || 'not on record'
@@ -75,15 +86,6 @@ export function whoWhen(record: MemoryRecord): string {
         ? `noted by KOLONİ’s summariser (${summariser(record)}) from what was said on a message`
         : `noted by ${titleOf(record.agent_name || 'an agent')}`
   return `${who} · ${day(record.observed_at)}`
-}
-
-/** How noting by itself went after the last turn it was tried for (`turn`: which one, in words); null when for none yet. */
-export function lastAutoText(last: ProjectMemory['last_auto'], turn: string): string | null {
-  if (!last) return null
-  const after = `After the last work noted by itself (${turn})`
-  if (last.noted === 0) return `${after} nothing was noted: ${last.note ?? 'no reason on record'}.`
-  const skipped = last.skipped ? `, ${last.skipped} skipped` : ''
-  return `${after}: ${last.noted} noted${skipped}.`
 }
 
 /** 1240 -> "1 240": thousands apart, whatever the browser's own way of writing numbers. */

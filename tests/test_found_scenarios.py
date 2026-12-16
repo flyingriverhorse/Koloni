@@ -1,18 +1,16 @@
 """The test command the Orchestrator named (slice 3a; since slice 3b the only one KOLONİ keeps): kept
-with the project, forgotten from the app's own page, asked for once at a turn's end where none is
-known; a named line's card - Always makes it yours, Run once keeps it named."""
+with the project, forgotten from the app's own page; a named line's card - Always makes it yours,
+Run once keeps it named. (0.2.0: no answer's end asks for one - run_checks' `tests` names it.)"""
 
 import json
 import sys
 
 import pytest
-from sqlalchemy import select
 
 from app.agent import found_mixin
 from app.checked import proof, test_found
-from app.db.models import Command, Project
+from app.db.models import Project
 from app.llm.model_client import StepResult, ToolCallRequest
-from app.shell import cards
 from tests.conftest import named
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
@@ -20,6 +18,7 @@ from tests.test_chat_flow import text
 from tests.test_proof_end_scenarios import (
     OWN,
     PASS,
+    asked,
     begin,
     checked,
     failing,
@@ -73,7 +72,9 @@ def test_forget_it_tells_each_chat_of_the_project_as_a_save_does(client, project
         lambda cid, type, payload: sent.append((cid, type, payload)),
     )
     assert (
-        client.patch(f"/api/projects/{pid}", json={"continue_steps": 9}, headers=OWN).status_code
+        client.patch(
+            f"/api/projects/{pid}", json={"measure_command": "score"}, headers=OWN
+        ).status_code
         == 200
     )
     assert sent == []  # (another setting: the page that set it has it)
@@ -116,10 +117,12 @@ def test_always_on_another_lines_card_lets_the_named_line_run_in_that_chat_alone
     executor = ScriptedExecutor([PASS, PASS, PASS])
     client, _model = make_client(
         [
-            run("python -m pytest tests/x.py -k foo", "k1"),
+            run("python -m pytest tests/x.py -k foo", "r1"),
             write("a.py", "x = 1\n"),
+            asked(),
             text("done"),
             write("a.py", "x = 2\n", "w2"),
+            asked("k2"),
             text("done"),
         ],
         executor=executor,
@@ -139,8 +142,8 @@ def test_always_on_another_lines_card_lets_the_named_line_run_in_that_chat_alone
     seen = project(client, project_dir)
     assert (seen["test_commands"], set(seen["tests_found"]["."])) == ({}, {"command", "from", "at"})
     other, _second = another_chat(client, project_dir)
-    (asked,) = asked_for(client, other)
-    assert asked["command"] == "python -m pytest -q"
+    (card,) = asked_for(client, other)
+    assert card["command"] == "python -m pytest -q"
 
 
 @pytest.mark.parametrize("old", ["./web/", "Web"])
@@ -153,7 +156,9 @@ def test_an_entry_under_an_old_key_is_kept_under_its_folders_key(
         pytest.skip("one folder in one case only where the file system has one")
     (project_dir / "web").mkdir()
     executor = ScriptedExecutor([PASS])
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
+    )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     with client.app.state.session_factory() as session:
         session.get(Project, pid).tests_found = {
@@ -213,9 +218,8 @@ def test_a_part_none_of_the_runs_is_for_is_said_and_the_pass_stays_green(
     # (slice 3b: its guess gone, a part's tests stop running - said as a note, never in silence;
     # the other part's counted pass is green all the same)
     two_parts(project_dir)
-    asked = StepResult("", [ToolCallRequest("k1", "run_checks", "{}")], 1, 1)
     client, _model = make_client(
-        [write("web/a.js", "x\n"), asked, text("done")], executor=ScriptedExecutor([PASS, PASS])
+        [write("web/a.js", "x\n"), asked(), text("done")], executor=ScriptedExecutor([PASS, PASS])
     )
     cid, run_id = begin(client, project_dir, parts={"web/": "npm test"})
     snap = wait_run(client, cid, run_id)
@@ -225,7 +229,7 @@ def test_a_part_none_of_the_runs_is_for_is_said_and_the_pass_stays_green(
     assert texts(snap).count(said) == 1, texts(snap)
 
 
-def test_the_end_gate_runs_your_command_where_the_turns_map_is_not_made(client, project_dir):
+def test_run_checks_runs_your_command_where_the_turns_map_is_not_made(client, project_dir):
     # (review of slice 3b part A: where the turn's map could not be made, `_map_made` None, the
     # user's map commands were not run and the Orchestrator was asked - the one list reads them
     # without the map, `proof.test_runs`)
@@ -248,192 +252,26 @@ def test_the_end_gate_runs_your_command_where_the_turns_map_is_not_made(client, 
 def test_a_part_you_set_to_no_test_is_not_said(make_client, wait_run, project_dir):
     two_parts(project_dir)
     client, _model = make_client(
-        [write("web/a.js", "x\n"), text("done")], executor=ScriptedExecutor([PASS])
+        [write("web/a.js", "x\n"), asked(), text("done")], executor=ScriptedExecutor([PASS])
     )
     cid, run_id = begin(client, project_dir, parts={"web/": "npm test", "api/": ""})
     rows = texts(wait_run(client, cid, run_id))
     assert rows and not any(one.startswith("No test command for") for one in rows), rows
 
 
-# --- slice 3a: where KOLONİ knows no test command, the Orchestrator is asked once -------------
-
-ASK_NAMED = found_mixin.FoundMixin._ask_named  # (off in every module by tests/conftest.py)
-QUESTION = found_mixin.NAME_TESTS.split("{how}")[0]
 PYTEST = "python -m pytest -q"
-NAMES_IT = f'Here:\n```json\n{{"tests": [{{"command": "{PYTEST}", "folder": "."}}]}}\n```'
-
-
-@pytest.fixture
-def asks(monkeypatch):
-    """The end's question for a test command, on."""
-    monkeypatch.setattr(found_mixin.FoundMixin, "_ask_named", ASK_NAMED)
 
 
 def names(tests, id="k1"):
     return StepResult("", [ToolCallRequest(id, "run_checks", json.dumps({"tests": tests}))], 1, 1)
 
 
-def asked_in(model) -> list[str]:
-    """The question as the Orchestrator was told it, in its last request."""
-    return [
-        str(m["content"])
-        for m in model.calls[-1]
-        if m["role"] == "user" and QUESTION in str(m["content"])
-    ]
-
-
-def test_a_project_with_no_known_command_asks_its_orchestrator_once(
-    make_client, wait_run, project_dir, asks
-):
-    executor = ScriptedExecutor([PASS, PASS])
-    client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), names([{"command": PYTEST}]), text("named it")],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (told,) = asked_in(model)
-    assert told == found_mixin.NAME_TESTS.format(how=found_mixin.HOW_TOOL), told
-    assert [command for command, _cwd in executor.started][:1] == [PYTEST]
-    rows = checked(snap)
-    assert [row["state"] for row in rows if row["kind"] == "tests"] == ["passed"], rows
-    assert project(client, project_dir)["tests_found"]["."]["from"] == "orchestrator"
-    assert len(model.calls) == 4
-
-
-def test_an_orchestrator_without_the_tool_answers_in_json_and_the_check_runs_once_more(
-    make_client, wait_run, project_dir, asks, monkeypatch
-):
-    from app.agent.checks_tool_mixin import ChecksToolMixin
-
-    monkeypatch.setattr(ChecksToolMixin, "_checks_offered", lambda _self, _ctx: False)
-    executor = ScriptedExecutor([PASS])
-    client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), text(NAMES_IT)], executor=executor
-    )
-    cid, run_id = begin(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (told,) = asked_in(model)
-    assert told == found_mixin.NAME_TESTS.format(how=found_mixin.HOW_JSON), told
-    assert texts(snap) == [
-        found_mixin.NAMED.format(command=PYTEST, where=""),
-        f"Tests passed: {PYTEST} - 4 passed in 0.1s",
-    ]
-    assert len(model.calls) == 3 and len(executor.started) == 1
-
-
-@pytest.mark.parametrize(
-    "answer",
-    [
-        [text("I could not find one.")],
-        [text('{"tests": [{"command": ')],
-        [text('{"tests": "pytest"}')],
-        [StepResult("", [ToolCallRequest("k1", "run_checks", "{}")], 1, 1), text("done")],
-    ],
-    ids=["prose", "broken", "not_a_list", "run_checks_alone"],
-)
-def test_prose_or_broken_json_ends_the_turn_not_complete_and_asks_no_more(
-    make_client, wait_run, project_dir, asks, answer
-):
-    # (Review Focus 4: asked once, it cannot loop - not red, no fix round spent)
-    client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), *answer], executor=ScriptedExecutor([])
-    )
-    cid, run_id = begin(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    rows = checked(snap)
-    tests = [(row["text"], row["state"]) for row in rows if row["kind"] == "tests"]
-    assert tests == [(found_mixin.NAMED_NOTHING, "not_run")], rows
-    assert not any(row["state"] == "failed" for row in rows), rows
-    assert len(asked_in(model)) == 1 and len(model.calls) == 2 + len(answer)
-
-
-def test_the_question_spends_no_fix_round(make_client, wait_run, project_dir, asks):
-    executor = ScriptedExecutor([failing(), PASS])
-    client, _model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            text("done"),
-            text(NAMES_IT),
-            write("a.py", "x = 2\n", "w2"),
-            text("fixed"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, fix_rounds=1)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    (said,) = [m for m in snap["messages"] if m["role"] == "checked"]
-    sent = [(one["kind"], one.get("sent")) for one in said["passes"]]
-    assert sent == [("check", "ask"), ("check", "fix"), ("check", None)], sent
-    assert [r["state"] for r in checked(snap) if r["kind"] == "tests"] == ["passed"], texts(snap)
-    assert proof.SENT_BACK.format(n=1, most=1) in texts(snap), texts(snap)
-
-
-@pytest.mark.parametrize("known", ["yours", "ci", "named"])
-def test_it_is_not_asked_where_a_command_is_known(make_client, wait_run, project_dir, asks, known):
-    from app.checked import ci_commands
-
-    client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([PASS, PASS])
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    if known == "ci":
-        (project_dir / ".github" / "workflows").mkdir(parents=True)
-        (project_dir / ".github" / "workflows" / "ci.yml").write_text(
-            f"jobs:\n  test:\n    steps:\n      - run: {PYTEST}\n", encoding="utf-8"
-        )
-    with client.app.state.session_factory() as session:
-        one = session.get_one(Project, pid)
-        if known == "ci":
-            line = {"command": PYTEST, "cwd": ".", "step": "test"}
-            mark = ci_commands.fingerprint(project_dir)
-            one.ci_commands = {"approved": {"hash": mark, "commands": [line]}}
-        elif known == "named":
-            one.tests_found = {".": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
-        session.commit()
-    more = {"check_command": "python check.py"} if known == "yours" else {}
-    cid, run_id = begin(client, project_dir, **more)
-    snap = wait_run(client, cid, run_id)
-    assert checked(snap)[0]["state"] == "passed", texts(snap)
-    assert len(model.calls) == 2 and asked_in(model) == []
-
-
-def test_it_is_not_asked_after_no_tests_was_said_until_forget_it(
-    make_client, wait_run, project_dir, asks
-):
-    client, model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            text("done"),
-            write("a.py", "x = 2\n", "w2"),
-            text("done"),
-            text("No tests here."),
-        ],
-        executor=ScriptedExecutor([]),
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    with client.app.state.session_factory() as session:
-        none = {"command": "", "from": "orchestrator", "at": "x"}
-        session.get_one(Project, pid).tests_found = {".": none}
-        session.commit()
-    cid, run_id = begin(client, project_dir)
-    assert texts(wait_run(client, cid, run_id)) == [found_mixin.NAMED_NONE]
-    assert len(model.calls) == 2 and asked_in(model) == []
-    forgot = client.patch(f"/api/projects/{pid}", json={"forget_tests_found": True}, headers=OWN)
-    assert forgot.status_code == 200
-    rows = again(client, cid, wait_run)
-    assert [row["text"] for row in rows] == [found_mixin.NAMED_NOTHING]
-    assert len(asked_in(model)) == 1 and len(model.calls) == 5
-
-
 def test_a_users_map_command_set_later_wins_over_no_tests(make_client, wait_run, project_dir):
     # (Review Focus 5: no Forget it needed - the user's own command stands in its folder)
     executor = ScriptedExecutor([PASS])
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
+    )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     with client.app.state.session_factory() as session:
         none = {"command": "", "from": "orchestrator", "at": "x"}
@@ -443,41 +281,6 @@ def test_a_users_map_command_set_later_wins_over_no_tests(make_client, wait_run,
     snap = wait_run(client, cid, run_id)
     assert [command for command, _cwd in executor.started] == ["python check.py"]
     assert found_mixin.NAMED_NONE not in texts(snap), texts(snap)
-
-
-def test_an_away_job_asks_its_orchestrator_too(make_client, project_dir, asks):
-    from tests.test_agent_writes import edit
-    from tests.test_away_scenarios import evening, go_away, looked_at, night
-    from tests.test_backlog_auto import until
-    from tests.test_proof_end_scenarios import ONE_JOB, PASSES
-
-    (project_dir / "check.py").write_text(PASSES, encoding="utf-8")
-    answer = '{"tests": [{"command": "python check.py", "folder": "."}]}'
-    client, model, pid, cid, _run = evening(
-        make_client,
-        project_dir,
-        [edit(), text("one done"), text(answer), text("good morning")],
-        mode="ask",
-        plan=ONE_JOB,
-        lead_work="itself",
-    )
-    until(
-        lambda: client.get(f"/api/conversations/{cid}").json()["runs"][0]["status"] == "completed"
-    )
-    assert go_away(client, cid).status_code in (200, 201)
-    (job,) = until(lambda: (n := night(client, pid)) and looked_at(n) and n, seconds=30)["jobs"]
-    snap = client.get(f"/api/conversations/{job['conversation_id']}").json()
-    (rows,) = [m["checked"] for m in snap["messages"] if m["role"] == "checked"]
-    assert any(QUESTION in str(m) for one in model.calls for m in one if m["role"] == "user")
-    # (review 1: below Full auto a named line that is no ordinary work is the agent's own command
-    # while away - parked for the morning, not run unasked)
-    (row,) = [r for r in rows if r["kind"] == "tests"]
-    assert row["state"] == "not_run" and "parked" in row["text"], (job, rows)
-    assert 'run "python check.py"' in row["text"], rows
-    with client.app.state.session_factory() as session:  # (slice 3b: a job's card is today's)
-        line = select(Command.asked_reason).where(Command.command == "python check.py")
-        asked = set(session.scalars(line))
-    assert asked and cards.USE_IT not in asked, asked
 
 
 # --- slice 3a: a named command's card - Always makes it yours, Run once keeps it named ---------
@@ -504,7 +307,14 @@ def decided(client, cid, decision, **body):
 def test_always_on_a_named_commands_card_makes_it_the_users_own(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([Script(["all good\n"])] * 2)
     client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("done")],
+        [
+            write("a.py", "x = 1\n"),
+            asked(),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            asked("k2"),
+            text("done"),
+        ],
         executor=executor,
     )
     pid = named_project(client, project_dir)
@@ -525,7 +335,9 @@ def test_always_on_a_named_commands_card_makes_it_the_users_own(make_client, wai
 
 def test_run_once_keeps_it_named(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([PASS])
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
+    )
     named_project(client, project_dir)
     cid, run_id = begin(client, project_dir, mode="auto_edit")
     decided(client, cid, "approve", remember=False)
@@ -537,12 +349,15 @@ def test_run_once_keeps_it_named(make_client, wait_run, project_dir):
 def test_reject_runs_nothing_and_says_so(make_client, wait_run, project_dir):
     # (slice 3b: its card asks "Use it?" - Not this turns the line down: tests/test_use_it_*)
     executor = ScriptedExecutor([])
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
+    )
     named_project(client, project_dir)
     cid, run_id = begin(client, project_dir, mode="auto_edit")
     decided(client, cid, "reject")
     why = found_mixin.TURNED_DOWN.format(command=PYTEST, where="")
-    assert texts(wait_run(client, cid, run_id)) == [proof.NOT_RUN.format(why=why)]
+    said = [one for one in texts(wait_run(client, cid, run_id)) if not one.startswith("No review")]
+    assert said == [proof.NOT_RUN.format(why=why)], said
     assert executor.started == [] and project(client, project_dir)["tests_found"]["."]["command"]
 
 
@@ -554,7 +369,9 @@ def test_a_request_not_from_the_apps_own_page_cannot_say_always_to_a_named_comma
     # make its named line the user's. No Lead answers a command's card in KOLONİ at all: the card
     # endpoint is the only way to one.)
     executor = ScriptedExecutor([])
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
+    )
     named_project(client, project_dir)
     cid, run_id = begin(client, project_dir, mode="auto_edit")
     (card,) = asked_for(client, cid)
@@ -569,41 +386,7 @@ def test_a_request_not_from_the_apps_own_page_cannot_say_always_to_a_named_comma
     assert seen["test_commands"] == {} and seen["tests_found"]["."]["from"] == "orchestrator"
 
 
-def test_only_an_answer_after_the_question_is_read(make_client, wait_run, project_dir, asks):
-    # (review: the Lead's last words with text were read - words written before the question,
-    # where the answer to it was tool calls alone)
-    early = 'done ```json {"tests": [{"command": "python -m pytest -q"}]}```'
-    executor = ScriptedExecutor([])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), text(early), write("b.py", "y = 1\n", "w2"), text("")],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert texts(snap) == [found_mixin.NAMED_NOTHING], texts(snap)
-    assert executor.started == [] and project(client, project_dir)["tests_found"] == {}
-
-
-def test_an_answer_that_names_the_planted_key_stops_the_turn(
-    make_client, wait_run, project_dir, asks
-):
-    # (101: a named line read from the answer is a command KOLONİ would run - read as one)
-    from app.agent.words import CANARY_STOPPED
-    from app.shell.commands import CANARY
-
-    answer = json.dumps({"tests": [{"command": f"pytest -q ${CANARY}"}]})
-    executor = ScriptedExecutor([])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), text(answer)], executor=executor
-    )
-    cid, run_id = begin(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("failed", CANARY_STOPPED)
-    assert executor.started == [] and project(client, project_dir)["tests_found"] == {}
-
-
-# --- slice 3b, review: a map part with no test command is asked about once a turn --------------
+# --- slice 3b, review: a map part with no test command is said ------------------------------------
 
 
 @pytest.mark.parametrize("known", ["ci", "nothing"])
@@ -614,7 +397,7 @@ def test_no_part_is_said_where_ci_lines_run_alone_or_nothing_runs(
 
     two_parts(project_dir)
     client, _model = make_client(
-        [write("web/a.js", "x\n"), text("done")], executor=ScriptedExecutor([PASS])
+        [write("web/a.js", "x\n"), asked(), text("done")], executor=ScriptedExecutor([PASS])
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     if known == "ci":
@@ -642,114 +425,20 @@ def parts(project_dir, *names) -> None:
         (project_dir / name / "package.json").write_text("{}", encoding="utf-8")
 
 
-def json_answer(tests) -> StepResult:
-    return text(f"Here:\n```json\n{json.dumps({'tests': tests})}\n```")
-
-
-@pytest.fixture
-def no_tool(monkeypatch):
-    """An Orchestrator without run_checks: the question asks for one JSON object."""
-    from app.agent.checks_tool_mixin import ChecksToolMixin
-
-    monkeypatch.setattr(ChecksToolMixin, "_checks_offered", lambda _self, _ctx: False)
-
-
-def parts_asked(names: str) -> str:
-    return found_mixin.NAME_PARTS.format(parts=names, how=found_mixin.HOW_JSON)
-
-
-def test_a_part_with_no_command_is_asked_about_and_an_unread_answer_leaves_its_note(
-    make_client, wait_run, project_dir, asks, no_tool
-):
-    # (review of slice 3b, finding 1: the root's own `pytest`, and frontend/ that only a guess ever
-    # ran - an agent could break its tests unseen)
-    parts(project_dir, "frontend")
-    client, model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            text("done"),
-            text("I could not find one"),
-            write("a.py", "x = 2\n", "w2"),
-            text("done again"),
-            text("still none"),
-        ],
-        executor=ScriptedExecutor([PASS] * 4),
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST)
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert str(model.calls[-1][-1]["content"]) == parts_asked("frontend/"), model.calls[-1][-1]
-    note = found_mixin.NO_PART_COMMAND.format(part="frontend/")
-    rows = checked(snap)
-    assert note in texts(snap), texts(snap)
-    assert [one["state"] for one in rows if one["kind"] == "tests"] == ["note", "passed"], rows
-    # (unread: asked again in the next turn)
-    calls = len(model.calls)
-    later = again(client, cid, wait_run)
-    assert note in [one["text"] for one in later] and len(model.calls) == calls + 3, later
-    assert str(model.calls[-1][-1]["content"]) == parts_asked("frontend/")
-
-
 def test_a_command_named_for_a_part_runs_in_that_pass_and_its_failure_is_red(
-    make_client, wait_run, project_dir, asks
+    make_client, wait_run, project_dir
 ):
     parts(project_dir, "frontend")
     client, _model = make_client(
         [
             write("a.py", "x = 1\n"),
-            text("done"),
             names([{"command": "npm test", "folder": "frontend"}]),
-            text("named it"),
             text("I cannot fix it"),
-            text("still not"),
         ],
         executor=ScriptedExecutor([PASS, failing(), failing(), failing(), failing()]),
     )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
     snap = wait_run(client, cid, run_id)
     (answer,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"]
     assert answer.startswith("CHECKS: red\n") and "npm test" in answer, answer
     assert project(client, project_dir)["tests_found"]["frontend"]["command"] == "npm test"
-
-
-def test_an_empty_command_keeps_a_parts_no_tests_and_it_is_not_asked_again(
-    make_client, wait_run, project_dir, asks, no_tool
-):
-    parts(project_dir, "frontend")
-    client, model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            text("done"),
-            json_answer([{"command": "", "folder": "frontend"}]),
-            write("a.py", "x = 2\n", "w2"),
-            text("done again"),
-        ],
-        executor=ScriptedExecutor([PASS] * 3),
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST)
-    snap = wait_run(client, cid, run_id)
-    assert not any(one.startswith("No test command for") for one in texts(snap)), texts(snap)
-    one = project(client, project_dir)["tests_found"]["frontend"]
-    assert (one["command"], one["from"]) == ("", "orchestrator"), one
-    calls = len(model.calls)
-    later = again(client, cid, wait_run)
-    assert not any(row["text"].startswith("No test command for") for row in later), later
-    assert len(model.calls) == calls + 2, model.calls[-1][-1]  # (no question: two steps)
-
-
-def test_one_question_names_every_part_and_one_answer_settles_them(
-    make_client, wait_run, project_dir, asks, no_tool
-):
-    parts(project_dir, "web", "api", "lib")
-    settled = [{"command": "", "folder": name} for name in ("api", "lib", "web")]
-    client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), json_answer(settled)],
-        executor=ScriptedExecutor([PASS] * 2),
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST)
-    snap = wait_run(client, cid, run_id)
-    asked = str(model.calls[-1][-1]["content"])
-    assert asked == parts_asked("api/, lib/, web/"), asked
-    assert not any(one.startswith("No test command for") for one in texts(snap)), texts(snap)
-    kept = project(client, project_dir)["tests_found"]
-    assert {key: one["command"] for key, one in kept.items()} == {"api": "", "lib": "", "web": ""}

@@ -5,19 +5,18 @@ import { saveSettings, useSettings } from '../state/settings'
 import { useAgents } from './sections/Agents'
 import { useAppRows } from './sections/AppRows'
 import { useAsking } from './sections/Asked'
-import { useChecks } from './sections/Checks'
 import { useLimits } from './sections/Limits'
 import { useMemoryWeb } from './sections/MemoryWeb'
 import { useNotifications } from './sections/Notifications'
 import { type Part, SaveBar } from './sections/part'
 import { changes } from './sections/usual'
 
-/** Settings' sections, in order (0.1.11: one list, every project's and chat's - no levels). */
-export type AppSection = 'agents' | 'asking' | 'checks' | 'limits' | 'memory' | 'notifications' | 'voice' | 'data'
+/** Settings' sections, in order (0.1.11: one list, every project's and chat's - no levels; 0.2.0: When the work is done
+ *  is gone, its rows with it or moved to How agents work and Limits and money). */
+export type AppSection = 'agents' | 'asking' | 'limits' | 'memory' | 'notifications' | 'voice' | 'data'
 export const APP_SECTIONS: [AppSection, string][] = [
   ['agents', 'How agents work'],
   ['asking', 'When you’re asked'],
-  ['checks', 'When the work is done'],
   ['limits', 'Limits and money'],
   ['memory', 'Memory and web'],
   ['notifications', 'Notifications'],
@@ -25,9 +24,9 @@ export const APP_SECTIONS: [AppSection, string][] = [
   ['data', 'Your data'],
 ]
 
-/** The six with a Save of their own; the others save each choice as it is made. */
-export type Saved = 'agents' | 'asking' | 'checks' | 'limits' | 'memory' | 'notifications'
-const SAVED: Saved[] = ['agents', 'asking', 'checks', 'limits', 'memory', 'notifications']
+/** The five with a Save of their own; the others save each choice as it is made. */
+export type Saved = 'agents' | 'asking' | 'limits' | 'memory' | 'notifications'
+const SAVED: Saved[] = ['agents', 'asking', 'limits', 'memory', 'notifications']
 const isSaved = (section: AppSection): section is Saved => (SAVED as AppSection[]).includes(section)
 
 /** What was folded into them, by its old name: the section it is in now, whose More opens. */
@@ -42,14 +41,12 @@ export type AppPlace = keyof typeof APP_MOVED
 export const APP_OLD_NAMES: Partial<Record<AppSection, string[]>> = {
   agents: ['Agents'],
   asking: ['Asking and away'],
-  checks: ['Checks and git'],
 }
 
 interface Props {
   section: AppSection
   onSection: (section: AppSection) => void
-  /** The open chat's folder: its slash commands are listed under How agents work › More, its test commands named by
-   *  After a change, its page a link away from the step limit; none for a plain chat. */
+  /** The open chat's folder: its slash commands are listed under How agents work › More; none for a plain chat. */
   project: Project | null
   /** This month's spend against the budget, as last read (Limits and money). */
   spend?: Budget | null
@@ -62,7 +59,7 @@ interface Props {
 }
 
 /**
- * Settings' sections (0.1.11: one list, no levels), listed on the left - the six with a Save of their own, then Voice and
+ * Settings' sections (0.1.11: one list, no levels), listed on the left - the five with a Save of their own, then Voice and
  * Your data. What is typed in one stays while another is shown, and a field changed elsewhere (the level menu, a card)
  * shows its new value unless it was typed in.
  */
@@ -126,8 +123,7 @@ function Form({
   const parts: Record<Saved, Part<AppSettingsPatch>> = {
     agents: useAgents(settings, rows, project?.id ?? null, opens('agents')),
     asking: useAsking(settings, opens('asking')),
-    checks: useChecks(settings, rows, project),
-    limits: useLimits(settings, rows, spend, project !== null, opens('limits')),
+    limits: useLimits(settings, rows, spend, opens('limits')),
     memory: useMemoryWeb(settings, rows),
     notifications: useNotifications(settings, desktopAvailable),
   }

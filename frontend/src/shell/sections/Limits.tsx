@@ -1,5 +1,4 @@
-import type { AppSettings, AppSettingsPatch, Budget, Project } from '../../api/types'
-import { useApp } from '../../state/store'
+import type { AppSettings, AppSettingsPatch, Budget } from '../../api/types'
 import { nowIn } from '../../usage/budgetText'
 import { GUIDE } from '../guide'
 import { type AppRows, WholeRow } from './AppRows'
@@ -59,18 +58,12 @@ function useField<T>(start: string, read: (text: string) => T, usual: unknown): 
 
 /**
  * Settings › Limits and money (This project's before 0.1.11): what a month may cost in all of KOLONİ and a job's budget
- * up front; under More limits (closed unless asked open, each time with a new count) how many agents, a discussion's
- * tokens, Candidates at most and Evolve rounds, how long work nobody watches may go and the steps an agent may take
- * (The app's Agents before 0.1.11). (Continue's steps are each project's: the Project page's `useContinueSteps`;
- * `inProject`: the open chat has one, its page a link away.)
+ * up front; under More limits (closed unless asked open, each time with a new count) how many agents, how many of
+ * KOLONİ's test runs go at once and the processes each may start (When the work is done › More before 0.2.0), a
+ * discussion's tokens, Candidates at most and Evolve rounds, and how long work nobody watches may go (The app's Agents
+ * before 0.1.11). No count of steps: none since 0.2.0.
  */
-export function useLimits(
-  settings: AppSettings,
-  rows: AppRows,
-  spend: Budget | null,
-  inProject: boolean,
-  moreAsked?: number,
-) {
+export function useLimits(settings: AppSettings, rows: AppRows, spend: Budget | null, moreAsked?: number) {
   // Empty: no limit. Anything else has to be a whole number from 1 to 1000 - nothing else is sent.
   const most = useField(
     typed(settings.max_agents || null),
@@ -126,8 +119,8 @@ export function useLimits(
     [ways, USUAL.candidates_most, 'Candidates at most'],
     [rounds, USUAL.evolve_rounds, 'Evolve rounds'],
   ]
-  const { stuck, ceiling, steps } = rows
-  const flags = [stuck, ceiling, steps]
+  const { stuck, ceiling, testRuns, testWorkers } = rows
+  const flags = [stuck, ceiling, testRuns, testWorkers]
   // (Yours: as saved, by name and value.)
   const set = [
     ...usual
@@ -150,33 +143,16 @@ export function useLimits(
         asked={moreAsked}
       >
         <AgentLimits most={most} parallel={parallel} depth={depth} per={per} />
+        <WholeRow setting={testRuns} />
+        <WholeRow setting={testWorkers} />
         <TalkRow talk={talk} />
         <WaysRows ways={ways} rounds={rounds} />
         <WholeRow setting={stuck} />
         <WholeRow setting={ceiling} />
-        <WholeRow setting={steps} also={<ContinueNote inProject={inProject} />} />
       </More>
       <Legend />
     </>,
     { others: flags.map(one => one.other) },
-  )
-}
-
-/** Under the step limit: where Continue's extra steps are - each project's, on its Project page; a link there where the
- *  open chat has a folder. */
-function ContinueNote({ inProject }: { inProject: boolean }) {
-  return (
-    <span className="choice-note">
-      Continue’s extra steps are each project’s:{' '}
-      {inProject ? (
-        <button type="button" className="link-btn" onClick={() => useApp.getState().askSettings('project-limits')}>
-          its Project page, under Limits
-        </button>
-      ) : (
-        'its Project page, under Limits'
-      )}
-      .
-    </span>
   )
 }
 
@@ -225,7 +201,7 @@ function AgentLimits({
         from={parallel.from}
         htmlFor="spawn-parallel"
         doc={GUIDE.settingsLimits}
-        why="Of one message’s work. Each provider has its own limit too, in its window; this is the most over all of them."
+        why="In one answer. Each provider has its own limit too, in its window; this is the most over all of them."
         warn={
           <span className={`choice-note${crowded ? ' spawn-limit-warn' : ''}`}>
             {parallel.value === undefined ? '1 to 32. ' : ''}
@@ -266,7 +242,7 @@ function AgentLimits({
         from={per.from}
         htmlFor="spawn-agents"
         doc={GUIDE.settingsLimits}
-        why="For each message you send, the Orchestrator opens at most this many in all. A recipe opens as many sub-agents as its drawing has: this limit is for the ones opened outside a recipe."
+        why="In one answer the Orchestrator opens at most this many in all. A recipe opens as many sub-agents as its drawing has: this limit is for the ones opened outside a recipe."
         warn={per.value === undefined && <span className="choice-note">1 to 20.</span>}
       >
         <input
@@ -327,8 +303,9 @@ function MoneyLimits({
           <span className="choice-note">
             <span id="turn-token-limit-note">
               {turn.value === undefined ? 'A whole number above zero, or empty for no limit. ' : ''}A job’s budget:
-              tokens sent and written by all the agents working on one message, together - yours, a To-do task’s, or a
-              job’s while you’re away. A job tried again, or a message that goes on with it, starts from zero.
+              tokens sent and written by all the agents working on one message, together - and by every answer their
+              reports wake after it: work you leave running for the night, this is its limit. A message that goes on
+              with it starts from zero.
             </span>{' '}
             <span id="turn-token-limit-more">
               Checked before each model step, and for a CLI session as its messages arrive. Once over, whatever is still
@@ -380,53 +357,6 @@ function TalkRow({ talk }: { talk: Field<number | null | undefined> }) {
         value={talk.text}
         aria-invalid={talk.value === undefined || undefined}
         onChange={e => talk.set(e.target.value)}
-      />
-    </Row>
-  )
-}
-
-/** K-devam-butce: the steps Continue gives, each project's (the Project page's Limits, 0.1.11); the step limit
- *  itself is in Settings › Limits and money. Its part of the page's Save. */
-export function useContinueSteps(project: Project) {
-  // A whole number from 1 to 200. (A server older than the page has no such field yet.)
-  const more = useField(
-    String(project.continue_steps ?? 25),
-    text => (/^[1-9]\d{0,2}$/.test(text.trim()) && Number(text) <= 200 ? Number(text) : undefined),
-    USUAL.continue_steps,
-  )
-  return part(
-    sent('continue_steps', more.value, project.continue_steps),
-    more.value !== undefined,
-    <ContinueRow more={more} />,
-  )
-}
-
-function ContinueRow({ more }: { more: Field<number | undefined> }) {
-  return (
-    <Row
-      label="Continue gives this many more steps"
-      from={more.from}
-      htmlFor="continue-steps"
-      doc={GUIDE.settingsLimits}
-      why="What Continue gives an agent stopped at a step limit: on its card, or the Orchestrator’s at Full auto. An agent told to go on by a message gets a fresh app step limit instead."
-      warn={
-        <span className="choice-note">
-          {more.value === undefined ? 'A whole number from 1 to 200. ' : ''}
-          The step limit itself is in{' '}
-          <button type="button" className="link-btn" onClick={() => useApp.getState().askSettings('more-limits')}>
-            Settings › Limits and money
-          </button>{' '}
-          (Steps an agent may take).
-        </span>
-      }
-    >
-      <input
-        id="continue-steps"
-        className="input mono"
-        inputMode="numeric"
-        value={more.text}
-        aria-invalid={more.value === undefined || undefined}
-        onChange={e => more.set(e.target.value)}
       />
     </Row>
   )

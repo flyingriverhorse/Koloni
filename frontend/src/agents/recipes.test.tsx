@@ -6,24 +6,17 @@ import {
   addEnd,
   addGroup,
   addStep,
-  boardPlaces,
-  checkedEnds,
-  CHECKS as CHECKS_STEP,
   changeStep,
-  checksLine,
   combId,
   connect,
   emptyGraph,
-  lastParts,
   layout,
   loopBack,
   loopCurve,
   loopTargets,
-  ownChecks,
   place,
   remove,
   renameGroup,
-  roundsChosen,
   summary,
   START,
   targets,
@@ -1144,166 +1137,61 @@ test('a refused save is said in words: its parts counted, the request’s own ch
   await waitFor(() => expect(alerts()).toEqual(['the recipe could not be saved']))
 })
 
-// --- S5c: the recipe's locked Checks step --------------------------------------------------------------------------------------------
+// --- 0.2.0: no Checks step - a recipe saved with one keeps its `checks` as it is (the user's file) -----------------------------------
 
-test('S5c: the Checks step is joined to the last step(s) - each an arrow to an end leaves, else the tail - and follows a step added after', () => {
-  expect(lastParts(FEATURE.graph)).toEqual(['g'])
-  let [graph, first] = addStep(emptyGraph(), START)
-  expect(lastParts(emptyGraph())).toEqual([START])
-  expect(lastParts(graph)).toEqual([first])
-  let second
-  ;[graph, second] = addStep(graph, first)
-  expect(lastParts(graph)).toEqual([second])
-  expect(checksLine(undefined)).toBe('follows Settings')
-  expect(checksLine({ ...ownChecks(), tests: false, docs: true, fix_rounds: 0 })).toBe(
-    'Review · Docs · Config · Scripts · Code style and types · check only',
-  )
-})
-
-test('S5c: the Checks step is drawn after the last step, never dragged nor removed; its panel sets it for the recipe, saved with it', async () => {
-  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100)
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(50)
-  onTestFinished(() => {
-    vi.restoreAllMocks()
-  })
-  const mine: Recipe = { ...FEATURE, id: 'mine', ready: false }
-  const given = draw(actions(), { ...list, recipes: [mine] })
-  const node = document.querySelector(`.react-flow__node[data-id="${CHECKS_STEP}"]`) as HTMLElement
-  expect(node).not.toBeNull()
-  expect(node).not.toHaveClass('draggable')
-  await waitFor(() => expect(document.querySelector('.react-flow__edge[data-id="checks-g"]')).not.toBeNull())
-  fireEvent.click(part(/^Checks 🔒/))
-  expect(within(panel()).getByRole('heading', { name: 'Checks - the end of this recipe' })).toBeVisible()
-  expect(within(panel()).queryByRole('button', { name: /^Remove/ })).toBeNull()
-  expect(within(panel()).getByRole('radio', { name: /^Follow Settings/ })).toBeChecked()
-  fireEvent.click(within(panel()).getByRole('radio', { name: 'Set for this recipe' }))
-  fireEvent.click(within(panel()).getByRole('checkbox', { name: /^Tests/ }))
-  fireEvent.click(within(panel()).getByRole('checkbox', { name: /^Docs/ }))
-  // (S5b: Pages is a choice too - a changed page in KOLONİ's browser)
-  fireEvent.click(within(panel()).getByRole('checkbox', { name: /^Pages/ }))
-  // (0.1.7: Config too - JSON, YAML and TOML files parse - ticked as it starts, as the server reads a recipe without it; unticked here)
-  expect(within(panel()).getByRole('checkbox', { name: /^Config/ })).toBeChecked()
-  fireEvent.click(within(panel()).getByRole('checkbox', { name: /^Config/ }))
-  // (0.1.7: Scripts - shell scripts parse, never run - and Code style and types - the project's own linters and type checkers - ticked as it starts, and kept)
-  expect(within(panel()).getByRole('checkbox', { name: /^Scripts/ })).toBeChecked()
-  expect(within(panel()).getByRole('checkbox', { name: /^Code style and types/ })).toBeChecked()
-  fireEvent.change(within(panel()).getByRole('combobox', { name: 'Fix rounds' }), { target: { value: '0' } })
-  expect(part(/^Checks 🔒/)).toHaveTextContent('Review · Docs · Pages · Scripts · Code style and types · check only')
-  fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
-  await waitFor(() => expect(given.saveRecipe).toHaveBeenCalled())
-  const [, body] = (given.saveRecipe as ReturnType<typeof vi.fn>).mock.calls[0]
-  expect(body.graph.checks).toEqual({
+test('a recipe saved with a Checks step’s choice is drawn without it, and saving it keeps its checks untouched', async () => {
+  const checks = {
     tests: false,
     review: true,
     docs: true,
-    diagram: false,
-    data: false,
-    slides: false,
-    ui: true,
-    config: false,
+    ui: false,
+    config: true,
     scripts: true,
     style: true,
     fix_rounds: 0,
-  })
+  } as const
+  const mine: Recipe = { ...FEATURE, id: 'mine', ready: false, graph: { ...FEATURE.graph, checks } }
+  const given = draw(actions(), { ...list, recipes: [mine] })
+  expect(document.querySelector('.react-flow__node[data-id="checks:end"]')).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Checks/ })).toBeNull()
+  fireEvent.click(part(/^Build it/))
+  fireEvent.change(within(panel()).getByLabelText('Name'), { target: { value: 'Build it well' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
+  await waitFor(() => expect(given.saveRecipe).toHaveBeenCalled())
+  const [, body] = (given.saveRecipe as ReturnType<typeof vi.fn>).mock.calls[0]
+  expect(body.graph.steps[0].name).toBe('Build it well')
+  expect(body.graph.checks).toEqual(checks)
 })
 
-test('k-canli-016: a recipe’s Checks step may go on until it passes', async () => {
-  expect(checksLine({ ...ownChecks(), fix_rounds: 'until' })).toBe(
-    'Tests · Review · Config · Scripts · Code style and types · until it passes',
-  )
-  expect(roundsChosen('until')).toBe('until')
-  expect(roundsChosen('')).toBeNull()
-  expect(roundsChosen('7')).toBe(7)
-})
-
-test('S5c: a ready recipe’s Checks step is shown, not changed', () => {
-  draw(actions(), {
-    ...list,
-    recipes: [{ ...FEATURE, graph: { ...FEATURE.graph, checks: { ...ownChecks(), fix_rounds: null } } }],
-  })
-  fireEvent.click(part(/^Checks 🔒/))
-  expect(within(panel()).getByRole('radio', { name: 'Set for this recipe' })).toBeChecked()
-  expect(within(panel()).getByRole('checkbox', { name: /^Tests/ })).toBeDisabled()
-  expect(part(/^Checks 🔒/)).toHaveTextContent(
-    'Tests · Review · Config · Scripts · Code style and types · Settings’ rounds',
-  )
-})
-
-// --- k-sira-016: KOLONİ's checks before Ready for you - the Checks step between the last step(s) and the end(s) ----------------------
-
-const above = (graph: RecipeGraph, top: string, below: string) => {
-  const places = boardPlaces(graph)
-  return places[top].y + places[top].h <= places[below].y
-}
-
-test('k-sira-016: a new recipe draws its Checks step between its step and its end', () => {
-  let [graph, first] = addStep(emptyGraph(), START)
-  let end
-  ;[graph, end] = addEnd(graph, first)
-  expect(above(graph, first, CHECKS_STEP) && above(graph, CHECKS_STEP, end)).toBe(true)
-  expect(lastParts(graph)).toEqual([first])
-  expect(checkedEnds(graph)).toEqual([end])
-})
-
-test('k-sira-016: a step added before the end - the Checks step moves with the end, after the new step', () => {
-  let [graph, first] = addStep(emptyGraph(), START)
-  let second, end
-  ;[graph, second] = addStep(graph, first)
-  ;[graph, end] = addEnd(graph, second)
-  expect(lastParts(graph)).toEqual([second])
-  expect(above(graph, first, second) && above(graph, second, CHECKS_STEP) && above(graph, CHECKS_STEP, end)).toBe(true)
-})
-
-test('k-sira-016: several ends - one Checks step, before them all, an arrow to each end joined', () => {
-  let [graph, a] = addStep(emptyGraph(), START)
-  let b, inEnd, tell
-  ;[graph, b] = addStep(graph, START)
-  ;[graph, inEnd] = addEnd(graph, a)
-  ;[graph, tell] = addEnd(graph, b)
-  expect(new Set(lastParts(graph))).toEqual(new Set([a, b]))
-  expect(new Set(checkedEnds(graph))).toEqual(new Set([inEnd, tell]))
-  for (const end of [inEnd, tell]) expect(above(graph, CHECKS_STEP, end)).toBe(true)
-  for (const step of [a, b]) expect(above(graph, step, CHECKS_STEP)).toBe(true)
-})
-
-test('k-sira-016: an end dragged where the user wants it keeps its place - the Checks step goes over it, nothing stored moved', () => {
-  let [graph, first] = addStep(emptyGraph(), START)
-  let end
-  ;[graph, end] = addEnd(graph, first)
-  graph = { ...graph, ends: graph.ends.map(one => ({ ...one, pos: { x: 400, y: 600 } })) }
-  const places = boardPlaces(graph)
-  expect(places[end]).toMatchObject({ x: 400, y: 600 })
-  expect(places[CHECKS_STEP].y + places[CHECKS_STEP].h).toBeLessThanOrEqual(600)
-})
-
-test('k-sira-016: a saved recipe is drawn the new way - its arrow to the end goes through the Checks step', async () => {
+test('an arrow into an end is drawn as itself, from the last step', async () => {
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100)
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(50)
   onTestFinished(() => {
     vi.restoreAllMocks()
   })
   draw(actions(), { ...list, recipes: [{ ...FEATURE, id: 'mine', ready: false }] })
-  const end = FEATURE.graph.ends[0].id
-  await waitFor(() => expect(document.querySelector(`.react-flow__edge[data-id="checks>${end}"]`)).not.toBeNull())
-  expect(document.querySelector('.react-flow__edge[data-id="checks-g"]')).not.toBeNull()
-  // (the saved arrow g → end is drawn through the Checks step, not as its own line)
-  expect(document.querySelector('.react-flow__edge[data-id="a2"]')).toBeNull()
+  // (a2: g → end)
+  await waitFor(() => expect(document.querySelector('.react-flow__edge[data-id="a2"]')).not.toBeNull())
   expect(document.querySelector('.react-flow__edge[data-id="a1"]')).not.toBeNull()
 })
 
-// k-tahta-ust-uste: the Checks step was drawn on an end not joined yet (a new recipe, "+ Ask me" with nothing chosen) ---------------
+const above = (graph: RecipeGraph, top: string, below: string) => {
+  const places = layout(graph)
+  return places[top].y + places[top].h <= places[below].y
+}
+
+// k-tahta-ust-uste: no two parts of the board drawn on one another (an end not joined yet, a new recipe's "+ Ask me") ---------------
 
 /** The board's parts that are drawn on one another, as "a/b" pairs - a step's comb a part too; a group's steps and combs among
  * themselves, placed inside it (and a comb out of its group, "comb/group"). */
 function onEachOther(graph: RecipeGraph): string[] {
-  const places = boardPlaces(graph)
+  const places = layout(graph)
   const combs = (steps: RecipeGraph['steps']) => steps.map(one => combId(one.id)).filter(id => places[id])
   const ids = [
     START,
     ...graph.steps.filter(one => !one.group).map(one => one.id),
     ...graph.groups.map(one => one.id),
     ...graph.ends.map(one => one.id),
-    CHECKS_STEP,
     ...combs(graph.steps.filter(one => !one.group)),
   ]
   const meet = (a: (typeof places)[string], b: (typeof places)[string]) =>
@@ -1367,7 +1255,7 @@ function lowerThanTheLast(): Record<string, RecipeGraph> {
   }
 }
 
-test('k-tahta-ust-uste: no two parts of the board are drawn on one another - an end not joined yet goes under the Checks step', () => {
+test('k-tahta-ust-uste: no two parts of the board are drawn on one another - an end not joined yet goes under the start', () => {
   const [one, first] = addStep(emptyGraph(), START)
   const [loneEnd, end] = addEnd(emptyGraph(), null)
   const [joined, joinedEnd] = addEnd(emptyGraph(), START)
@@ -1422,10 +1310,8 @@ test('k-tahta-ust-uste: no two parts of the board are drawn on one another - an 
       .filter(([, pairs]) => pairs.length),
   )
   expect(stacked).toEqual({})
-  // An end not joined yet is where the recipe will end: under the Checks step, the Checks step under the start.
-  expect(above(loneEnd, START, CHECKS_STEP) && above(loneEnd, CHECKS_STEP, end)).toBe(true)
-  // Dragged, it keeps its place and the Checks step goes over it, as over an end joined.
-  expect(above(states['an end not joined, dragged'], CHECKS_STEP, end)).toBe(true)
+  // An end not joined yet is where the recipe will end: under the start.
+  expect(above(loneEnd, START, end)).toBe(true)
 })
 
 test('k-tahta-ust-uste: every board the toolbar and arrows can draw, up to three steps and an end - no two parts on one another', () => {

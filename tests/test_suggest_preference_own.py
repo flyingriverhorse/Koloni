@@ -4,15 +4,12 @@ that holds more than the wish, a turn the user is away from, and what a gate rea
 alone - each held to a card, refused, or left out of the gate."""
 
 import pytest
-from sqlalchemy import select
 
 from app.agent.judge_mixin import JudgeMixin
-from app.db.models import AwayRun, Run
 from app.memory import preference_words
-from app.nights import away
 from app.toolbox.tools_at_work import NOT_THEIRS
 from tests.test_background_spawn import tool_result
-from tests.test_chat_flow import text
+from tests.test_chat_flow import not_the_users, text
 from tests.test_claim_scenarios import ORIGIN
 from tests.test_spawn import step
 from tests.test_suggest_preference import begin, memory, suggest
@@ -75,10 +72,9 @@ def test_words_shown_that_name_a_push_never_become_a_rule(make_client, wait_run,
     [
         ("Please don't\nalways run the slow tests.", "always run the slow tests"),
         ("I don't want this; always run the slow tests.", "always run the slow tests"),
-        ("Should I always skip the slow tests?", "always skip the slow tests"),
     ],
 )
-def test_a_piece_of_a_sentence_or_a_question_is_never_added_alone(
+def test_a_piece_of_a_sentence_is_never_added_alone(
     make_client, wait_run, project_dir, content, quote
 ):
     client, pid, told = asked(make_client, wait_run, project_dir, content, quote)
@@ -86,6 +82,20 @@ def test_a_piece_of_a_sentence_or_a_question_is_never_added_alone(
     assert read["preferences"] is None, told
     (waiting,) = read["suggestions"]
     assert waiting["noted_by"]["sentence"] is None  # (no This project for it)
+
+
+def test_a_sentence_ending_in_a_question_mark_is_the_orchestrators_call(
+    make_client, wait_run, project_dir
+):
+    # (0.2.0: no card for the "?" alone - the Orchestrator said standing, for every project, so
+    # the user's own short sentence is added with Undo, and is theirs for This project on a Move)
+    said = "Always ask me before deleting anything, ok?"
+    client, pid, told = asked(make_client, wait_run, project_dir, said, "ask me before deleting")
+    assert told.startswith("Added to the user's preferences"), told
+    read = memory(client, pid)
+    assert read["preferences"] == said
+    (kept,) = read["from_words"]
+    assert kept["noted_by"]["sentence"] == said
 
 
 def test_a_quote_inside_a_code_span_is_not_the_users(make_client, wait_run, project_dir):
@@ -156,57 +166,15 @@ def test_a_short_plain_wish_is_still_added_alone(make_client, wait_run, project_
     assert memory(client, pid)["preferences"] == said
 
 
-def test_while_the_user_is_away_an_every_project_wish_waits_on_its_card(
-    make_client, wait_run, project_dir
-):
-    held: dict = {}
-
-    async def gone(_on_delta):
-        with held["factory"]() as session:
-            run = session.scalar(select(Run).where(Run.status == "running"))
-            assert run is not None
-            session.add(
-                AwayRun(
-                    project_id=held["pid"],
-                    conversation_id=run.conversation_id,
-                    run_id=run.id,
-                    status="running",
-                )
-            )
-            session.commit()
-            assert away.gone_from(session, run.conversation_id) is not None
-        return step(suggest("p1", quote="answer in short sentences"))
-
-    client, model = make_client({"Lead": [gone, text("ok")]})
-    held["factory"] = client.app.state.session_factory
-    client.headers["Origin"] = ORIGIN
-    pid = held["pid"] = client.post("/api/projects", json={"root_path": str(project_dir)}).json()[
-        "id"
-    ]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    run = client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "Always answer in short sentences."}
-    ).json()
-    wait_run(client, cid, run["run"]["id"])
-    told = tool_result(model.calls_of["Lead"][1], "p1")
-    assert told.startswith("Not added at once - " + preference_words.AWAY), told
-    read = memory(client, pid)
-    assert read["preferences"] is None and len(read["suggestions"]) == 1
-
-
 def test_a_turn_that_is_not_the_users_is_refused(make_client, wait_run, project_dir):
     client, model = make_client(
         {"Lead": [step(suggest("p1", quote="answer in short sentences")), text("ok")]}
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    # (no Origin: an agent's command, say - the chat at Ask takes it, but it is not the user's)
-    run = client.post(
-        f"/api/conversations/{cid}/messages",
-        json={"content": "Always answer in short sentences."},
-        headers={"Origin": ""},
-    ).json()
-    wait_run(client, cid, run["run"]["id"])
+    # (a turn KOLONİ starts itself: its message is not the user's - one from no page is refused)
+    run_id = not_the_users(client, cid, "Always answer in short sentences.")
+    wait_run(client, cid, run_id)
     assert tool_result(model.calls_of["Lead"][1], "p1") == f"error: {NOT_THEIRS}"
     assert memory(client, pid)["suggestions"] == [] and memory(client, pid)["preferences"] is None
 
@@ -225,10 +193,8 @@ def test_a_line_added_alone_does_not_count_where_koloni_decides(make_client, wai
     )
     with client.app.state.session_factory() as session:
         assert preference_words.confirmed(session) == "Answer briefly."  # (typed in the box)
-        loosens = JudgeMixin._users_said(session, cid, None, gate=True)[0]
-        refuses = JudgeMixin._users_words(session, cid, None)
+        loosens = JudgeMixin._users_said(session, cid, None)[0]
     assert said not in "\n".join(loosens["preferences"]) and loosens["preferences"]
-    assert said in "\n".join(refuses["preferences"])  # (the words check reads every line)
     assert memory(client, pid)["preferences"] == f"{said}\nAnswer briefly."  # (still a wish)
 
 
@@ -252,11 +218,10 @@ def test_full_preferences_refuse_the_tool_and_leave_no_record(make_client, wait_
 
 def test_what_decides_reads_only_the_preferences_the_user_confirmed():
     # (Your preferences whole: the page and every agent's instructions; what decides - the judges,
-    # the words check, the Orchestrator answering for the user - reads `confirmed`)
+    # the Orchestrator answering for the user - reads `confirmed`)
     from tests.test_judge_scenarios import where
 
     assert where(r"\b(?:kept|memory)\.preferences\b") == [
-        "agent/judge_mixin.py",  # (the check of the words: it can only refuse - every line)
         "api/memory.py",  # (the page's own reads)
         "memory/preference_words.py",  # (confirmed, unconfirmed, the writes)
     ]

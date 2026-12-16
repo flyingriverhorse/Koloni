@@ -22,7 +22,7 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import ORIGIN, agent
+from tests.test_claim_scenarios import ORIGIN, agent, git_project
 from tests.test_spawn import call, step
 
 WINDOWS = sys.platform == "win32"
@@ -375,8 +375,11 @@ def test_a_card_offers_its_rule_unless_the_gate_gave_it_a_reason(monkeypatch, fa
 # --- through the gate, with a scripted runner ------------------------------------------------
 
 
-def coder_runs(make_client, project_dir, *commands, executor=None):
-    """A Lead spawns a Coder that runs `commands`, at the Ask level: (client, cid)."""
+def coder_runs(make_client, project_dir, monkeypatch, *commands, executor=None):
+    """A Lead spawns a Coder that runs `commands`, at the Ask level, in a git project - the Coder
+    on a branch of its own, in a worktree; the project's `.venv` is git's to ignore, so it is
+    linked in where it is there: (client, cid)."""
+    git_project(project_dir, monkeypatch, ignore=".venv/\n")
     client, _model = make_client(
         {
             "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "test"}, "s")), text("ok")],
@@ -387,7 +390,7 @@ def coder_runs(make_client, project_dir, *commands, executor=None):
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "ask", "spawn_approval": "never"}
+    settings = {"permission_mode": "auto_edit", "spawn_approval": "never"}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
     client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
     return client, cid
@@ -409,13 +412,14 @@ def card(client, cid, command):
 
 
 def test_in_a_linked_copy_the_projects_venv_python_is_an_ordinary_card(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, monkeypatch
 ):
     python = venv_python(project_dir)
     line = f"{python} -m pytest -q"
     executor = ScriptedExecutor([Script(["1 passed\n"], exit_code=0)])
-    client, cid = coder_runs(make_client, project_dir, line, executor=executor)
+    client, cid = coder_runs(make_client, project_dir, monkeypatch, line, executor=executor)
     snap, asked_, made = card(client, cid, line)
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (its worktree)
     # below Full auto: its usual card, with "Always" - no reason at every level
     assert asked_["status"] == "proposed" and not made["why_asked"], made
     assert asked_["suggested_prefix"].endswith("-m pytest"), asked_
@@ -429,11 +433,12 @@ def test_in_a_linked_copy_the_projects_venv_python_is_an_ordinary_card(
 
 
 def test_without_links_it_names_the_project_and_its_card_offers_no_rule(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, monkeypatch
 ):
     line = f"{project_dir / '.venv' / 'Scripts' / 'python.exe'} -m pytest -q"
-    client, cid = coder_runs(make_client, project_dir, line)
+    client, cid = coder_runs(make_client, project_dir, monkeypatch, line)
     snap, asked_, made = card(client, cid, line)
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (its worktree)
     assert made["why_asked"] == NAMES_PROJECT.format(root=str(project_dir)), made
     # a rule would never let it by: none is offered
     assert asked_["suggested_prefix"] == "", asked_

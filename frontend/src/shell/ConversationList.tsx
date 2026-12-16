@@ -227,6 +227,9 @@ function Said({ c, said, archived }: { c: ListedConversation; said: ChatSaid | n
       {said?.[2] && ` · ${said[2]}`} <TaskState task={c.backlog_task} stands={said?.[0]} />{' '}
       {/* As its turn says in the turn list: over, and its changes still yours to take in or discard. */}
       {c.kept && <span className="tag turn-row-waits">changes kept</span>}{' '}
+      {c.reports > 0 && (
+        <span className="tag turn-row-waits">{c.reports === 1 ? '1 report waits' : `${c.reports} reports wait`}</span>
+      )}{' '}
       {archived && <span className="tag">archived</span>}
     </span>
   )

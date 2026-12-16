@@ -30,6 +30,8 @@ from tests.test_spawn import begin, call, spawn, step
 from tests.test_topic_scenarios import turn
 from tests.test_topics import db
 
+LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
+
 
 def two_teams(client, project_dir, **settings):
     teams = no_recipe(client, "Web app", "Docs")  # (0093 and 0103 give them recipes: none here)
@@ -92,7 +94,7 @@ def test_a_teams_notes_are_its_own_and_a_leads_note_for_every_team_reaches_both(
     }
     # Only a team's lead writes for every team.
     (refused,) = [t for t in result_of(snap, "post_note", "Coder") if t["status"] == "failed"]
-    assert "team's coordinator" in refused["result"]
+    assert "team's lead" in refused["result"]
     # Docs reads the note for every team, and none of the Web app's own.
     ((docs_read,),) = [result_of(snap, "read_notes", "Docs lead")]
     assert '"the API is /v2 from now on"' in docs_read["result"]
@@ -230,10 +232,9 @@ def test_only_the_lead_or_a_teams_lead_brings_teams_together(make_client, wait_r
     cid, run_id = two_teams(client, project_dir)
     snap = wait_run(client, cid, run_id)
     (refused,) = [t for t in snap["tool_calls"] if t["name"] == "discuss"]
-    assert (
-        refused["status"] == "failed"
-        and "Orchestrator or a team's coordinator" in refused["result"]
-    ), refused
+    assert refused["status"] == "failed" and "Orchestrator or a team's lead" in refused["result"], (
+        refused
+    )
     assert "(Web app, Docs)" in refused["result"]
     assert [a["name"] for a in snap["agents"]] == ["Lead", "Coder"]  # (nobody was opened for them)
 

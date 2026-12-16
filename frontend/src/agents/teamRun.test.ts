@@ -72,9 +72,9 @@ test('with a team that ended badly each team says its own state, and what Take i
     { id: 'e', status: 'running' as const },
   ]
   expect(readyLine(state(teams, agents), 'r')).toBe(
-    `Docs failed: rule broken: Test it was not done (1 file) · Web app is ready (2 files) · Backend failed: ${LONG.slice(0, 59)}… (0 files) · Lead only running (nothing to take in) · Stopped stopped (0 files) · Take in also takes in what Docs left before it stopped.`,
+    `Docs failed: rule broken: Test it was not done (1 file) · Web app is at its end (2 files) · Backend failed: ${LONG.slice(0, 59)}… (0 files) · Lead only running (nothing to take in) · Stopped stopped (0 files) · The card also takes in what Docs left before it stopped.`,
   )
   expect(readyLine(state(teams, agents), 'r', { at: '2026-10-05T10:01:00Z', open: false })).toBe(
-    'Docs failed (1 file) · Web app is ready (1 file) · Backend failed (0 files) · Lead only running (nothing to take in) · Stopped stopped (0 files)',
+    'Docs failed (1 file) · Web app is at its end (1 file) · Backend failed (0 files) · Lead only running (nothing to take in) · Stopped stopped (0 files)',
   )
 })

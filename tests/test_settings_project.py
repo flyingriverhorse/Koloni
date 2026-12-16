@@ -5,10 +5,7 @@ are the app's - a night's job's chat too; a project's change tells no chat (noth
 changes); and what runs without asking in each chat is read in one list."""
 
 from app.db.models import AllowedCommand, AllowedWeb
-from tests.test_away_scenarios import ended, evening, go_away
-from tests.test_chat_flow import text
 from tests.test_koloni_wide import TWO_CODERS, opened_one
-from tests.test_lead_hands_code import DECIDES
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 # What a chat's own record no longer says (0.1.11): the app's, or its project's.
@@ -52,23 +49,6 @@ def test_a_chat_with_no_project_has_no_limits_of_its_own(client):
     assert not NOT_A_CHATS & made.keys()
 
 
-def test_a_nights_job_follows_the_apps_who_changes_the_files(make_client, wait_run, project_dir):
-    client, model, pid, cid, run_id = evening(
-        make_client, project_dir, [text("one done"), text("two done")], lead_work="decides"
-    )
-    wait_run(client, cid, run_id)
-    assert go_away(client, cid).json()["status"] == "running"
-    jobs = [job["conversation_id"] for job in ended(client, pid)["jobs"]]
-    assert len(jobs) == 2
-    for job in jobs:
-        assert (
-            not NOT_A_CHATS & client.get(f"/api/conversations/{job}").json()["conversation"].keys()
-        )
-    # (each job's Orchestrator was told the app's choice, as the evening's was: it decides)
-    told = [call[0]["content"].lower() for call in model.calls]
-    assert len(told) == 4 and all(DECIDES in one for one in told), told
-
-
 def test_what_runs_without_asking_is_listed_by_chat(client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     a = client.post(f"/api/projects/{pid}/conversations").json()["id"]
@@ -110,7 +90,7 @@ def test_a_project_change_tells_no_chat(client, project_dir, monkeypatch):
     )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     client.post(f"/api/projects/{pid}/conversations")
-    for change in ({"continue_steps": 5}, {"measure_command": "score"}, {"pass_env": "X"}):
+    for change in ({"measure_command": "score"}, {"pass_env": "X"}):
         assert client.patch(f"/api/projects/{pid}", json=change, headers=OWN).status_code == 200
     # (a chat's page shows nothing of these: the app's settings tell every chat, `settings.changed`)
     assert told == []

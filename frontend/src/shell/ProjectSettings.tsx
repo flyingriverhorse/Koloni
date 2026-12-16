@@ -10,14 +10,10 @@ export interface ProjectSettingsValues {
   docker_network?: boolean
   /** The secret variables commands are given all the same: sent only when changed, with the three above. */
   pass_env?: string
-  /** K-devam-butce: the steps a stopped agent gets on top when told to go on with none left. */
-  continue_steps?: number
   /** K-evrim: the command that scores a candidate's work - the last line of its output, 0–100; empty: none. */
   measure_command?: string
   /** S1b: forget the test command KOLONİ found and saved, and its look; found again at the next change. */
   forget_tests_found?: boolean
-  /** K-dal-takim D2: how a team's finished branch reaches yours - merged here, or as a pull request. */
-  finish_way?: 'merge' | 'pull_request'
   /** 22c: the other projects whose memory an agent's recall also looks in (ids): the whole list. */
   memory_links?: string[]
   /** The extra folders a new chat in this folder starts with (slice 86b), to work and to read only in: each whole list. */

@@ -19,15 +19,12 @@ const LEAD: Record<AppSettings['lead_work'], string> = {
 }
 /** Settings › How agents work (0.1.11). (What a new chat starts with is said after it: `NewChatStart.newChatSaid`; its
  *  teams and folders are the Project page's.) `answer_in`: the language agents write in, '' Auto - left out until read. */
-export function agentsSaid(now: AppNow<'lead_work' | 'suggest_tasks' | 'suggest_tier'> & { answer_in?: string }) {
+export function agentsSaid(now: AppNow<'lead_work'> & { answer_in?: string }) {
   const language =
     now.answer_in === undefined
       ? ''
       : ` Agents answer in ${now.answer_in ? now.answer_in : 'the language you write in'}.`
-  const scout = now.suggest_tasks
-    ? `After each turn the Scout suggests follow-up tasks, from the ${now.suggest_tier} tier.`
-    : 'No follow-up tasks are suggested.'
-  return `${LEAD[now.lead_work] ?? ''}${language} ${scout}`
+  return `${LEAD[now.lead_work] ?? ''}${language}`
 }
 
 const SPAWN: Record<AppSettings['spawn_approval'], string> = {
@@ -53,7 +50,7 @@ export function askedMore(now: Folded): string[] {
   ].filter((one): one is string => typeof one === 'string')
 }
 
-type Judged = AppNow<'full_auto_judge' | 'judge_risky' | 'judge_words'> & {
+type Judged = AppNow<'full_auto_judge' | 'judge_risky'> & {
   /** The Judge model as read (`/api/judge`): no model to ask (`now` null), or the one asked. Left out until read. */
   judge?: JudgeOut
 }
@@ -68,15 +65,15 @@ export function askedSaid(
 ) {
   const away =
     now.when_away !== 'lead'
-      ? 'Every card waits for you, while you’re away too.'
+      ? 'Every card waits for you.'
       : now.away_minutes === 0
         ? 'The Orchestrator answers what it safely can of a card at once.'
-        : `When a card has waited ${times(now.away_minutes, 'minute')} - at once while you’re away - the Orchestrator answers what it safely can.`
+        : `When a card has waited ${times(now.away_minutes, 'minute')}, the Orchestrator answers what it safely can.`
   const folded = now.folded?.length ? ` Under More: ${now.folded.join('; ')}.` : ''
   return `${judgeSaid(now)} ${away} ${SPAWN[now.spawn_approval] ?? ''}${folded}`.trim()
 }
 
-/** When you’re asked's judge: what it does with a command, its box for your words, and whom it asks. */
+/** When you’re asked's judge: what it does with a command, and whom it asks. */
 function judgeSaid(now: Judged) {
   const none = now.judge?.now === null
   const judge = !now.full_auto_judge
@@ -86,35 +83,13 @@ function judgeSaid(now: Judged) {
       : now.judge_risky === 'ask'
         ? 'At Full auto a small model looks at each command the list does not stop; one it finds risky waits for you on a card.'
         : 'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying.'
-  const words =
-    now.full_auto_judge && !none && now.judge_words
-      ? ' It also lets a delete or a push run when a line you saved names it.'
-      : ''
-  return `${judge}${words}${now.full_auto_judge && now.judge?.now ? ` ${judgeAsks(now.judge)}` : ''}`
+  return `${judge}${now.full_auto_judge && now.judge?.now ? ` ${judgeAsks(now.judge)}` : ''}`
 }
 
 /** Whom the judges ask: the model chosen, or the Fast tier's first. */
 function judgeAsks(judge: JudgeOut) {
   const own = judge.now && judge.provider_id === judge.now.provider_id && judge.model_id === judge.now.model_id
   return `KOLONİ’s judges ask ${judge.now?.model_id}${own ? '' : ', the Fast tier’s first'}.`
-}
-
-const AFTER: Record<AppSettings['after_change'], string> = {
-  check: 'After a change tests run, and a Reviewer reads a big or security-touching one',
-  tests: 'After a change tests run',
-  nothing: 'Nothing is tested or reviewed after a change.',
-}
-
-/** Settings › When the work is done (This project's before 0.1.11). (How a team's finished branch reaches yours: the Project page's, 0.1.11.) */
-export function doneSaid(
-  now: AppNow<'after_change' | 'stronger_model' | 'git_commit'> & { fix_rounds: number | null },
-) {
-  const back =
-    now.after_change === 'nothing'
-      ? ''
-      : `; failing work goes back ${now.fix_rounds === null ? 'until it passes' : `up to ${times(now.fix_rounds, 'time')}`}${now.stronger_model ? ', then to a stronger model' : ''}.`
-  const commit = now.git_commit ? ' Each sub-agent’s work is offered as a git commit.' : ''
-  return `${AFTER[now.after_change] ?? ''}${back}${commit}`
 }
 
 const amount = (value: number) => value.toLocaleString('en', { maximumFractionDigits: 2 })
@@ -143,32 +118,20 @@ export function moneySaid(
 }
 
 /** Settings › Memory and web (This project's before 0.1.11). (Where recall also looks is the Project page's since 0.1.11.) */
-export function memorySaid(now: AppNow<'auto_notes' | 'search_url' | 'search_order'>) {
-  const notes = now.auto_notes
-    ? 'After each message’s work a fast model notes what it found.'
-    : 'Nothing is noted by itself.'
+export function memorySaid(now: AppNow<'search_url' | 'search_order'>) {
   const then = now.search_order === 'cli' ? 'a CLI, then the built-in search' : 'the built-in search, then a CLI'
   const search = now.search_url?.trim() ? `your SearXNG first, then ${then}` : then
-  return `${notes} A web search asks ${search}.`
+  return `A web search asks ${search}.`
 }
 
 /** Settings › Notifications (This project's before 0.1.11). */
-export function notifySaid(now: AppNow<'notify_desktop' | 'day_note_at'>, available: boolean) {
-  const desktop = !available
+export function notifySaid(now: AppNow<'notify_desktop'>, available: boolean) {
+  return !available
     ? `A desktop notification is not available on this system${now.notify_desktop ? ', though it is on here' : ''}.`
     : now.notify_desktop
       ? 'A desktop notification shows when an agent notifies you or something waits for you.'
       : 'No desktop notification is shown.'
-  return desktop + dayOf(now.day_note_at, available && now.notify_desktop)
 }
-
-/** The day's summary is a desktop notification: sent only where one shows (app/nights/clock.py). */
-const dayOf = (at: string | null, shows: boolean) =>
-  !at
-    ? ' No day’s summary is sent.'
-    : shows
-      ? ` The day’s summary comes at ${at}.`
-      : ` The day’s summary at ${at} is sent only with a desktop notification on.`
 
 /** The Project page (This folder before 0.1.11): what of the project the folder’s .koloni/ keeps. */
 export function folderSaid(koloni: Project['koloni'] | undefined) {

@@ -49,14 +49,17 @@ def test_a_stalled_turn_says_who_stands_where_and_what_it_waits_on(
         lambda s: any(m["status"] == "streaming" and m["content"] for m in s["messages"]),
     )
     said = _stuck(snap)
+    assert agent(snap, "Coder")["copy"] == {"state": "no_branch"}  # (in the project itself)
     a.release()
     wait_run(client, cid, run_id)
     lines = said.splitlines()
     assert lines[0] == "the run did not finish in time. Turn: running."
     assert lines[1:4] == [
         "Agents:",
+        # (0.2.0: a spawn goes on by default; one in the project itself - no git here - is
+        # waited for, and its call says so)
         "- Lead (Lead role, Local · fake-model): waiting; last tool call: spawn_agent "
-        '{"role": "Coder", "task": "do A"} - running',
+        '{"role": "Coder", "task": "do A", "background": false} - running',
         "- Coder (Coder role, Local · fake-model): running; last tool call: list_dir {} - "
         "succeeded",
     ]
@@ -84,7 +87,11 @@ def test_a_turn_waiting_for_the_user_says_for_what(make_client, wait_run, projec
             ],
         }
     )
-    cid, run_id = begin(client, project_dir, mode="ask")
+    # (Always ask: both wait to be opened; the Reviewer is let in to ask its question.)
+    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="always")
+    snap = until(client, cid, lambda s: statuses(s).get("Reviewer") == "proposed")
+    reviewer = next(x for x in snap["agents"] if x["name"] == "Reviewer")
+    assert client.post(f"/api/agents/{reviewer['id']}/approve").status_code == 200
     snap = until(client, cid, lambda s: s["questions"] and statuses(s).get("Coder") == "proposed")
     waiting = _stuck(snap).split("Waiting on:\n")[1].splitlines()
     assert "- your approval to open Coder" in waiting
@@ -352,24 +359,6 @@ def test_the_users_stop_and_kolonis_own_do_not_cross(quiet, wait_run):
     assert client.portal.call(both) == (None, STOP_FINISHED.format(name="Coder"))
     found = agent(wait_run(client, cid, run_id, timeout=30), "Coder")
     assert (found["status"], found["error"]) == ("cancelled", "stopped by the user"), found
-
-
-def test_an_unwatched_sub_agents_clock_is_the_apps_minutes(client):
-    client.headers.update(OWN)
-    assert client.put("/api/unattended", json={"stuck_minutes": 45}).status_code == 200
-    runner = client.app.state.runner
-    clock = runner.call_later = HeldClock(agents=True)
-    night = SimpleNamespace(
-        agent_id="a1", run_id="r1", depth=1, answering=False, discussion=None, model=None
-    )
-    runner._away_jobs["r1"] = "lead"  # (a night's job: nobody is there to watch it)
-    runner._agent_moved(night, arm=True)
-    runner._away_jobs.pop("r1")
-    runner._agent_moved(SimpleNamespace(**{**vars(night), "agent_id": "a2"}), arm=True)
-    assert [t.delay for t in clock.set] == [45 * 60.0, 10 * 60.0]
-    for one in ("a1", "a2"):
-        runner._agent_clock_off(one)
-    assert runner._agent_clocks == {} and all(t.cancelled for t in clock.set)
 
 
 def test_a_cli_working_with_its_own_tools_has_no_clock_of_its_own(client):

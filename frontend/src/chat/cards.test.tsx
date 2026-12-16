@@ -152,7 +152,7 @@ test('a copy’s card says Take in, as the recipe’s card and the counts do; Di
   // (what the copy holds and what Discard deletes stays in sight)
   expect(folded(/made these in a working copy of its own/)).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
-  expect(onDecide).toHaveBeenCalledWith('approve', {}, {})
+  expect(onDecide).toHaveBeenCalledWith('approve', {})
   expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument()
 })
 
@@ -225,11 +225,7 @@ test('cards that only tell are quiet - no honey edge - and those that ask are no
       <CommandApproval command={command('c', 'r', { status: 'proposed' })} onDecide={vi.fn()} />
     </>,
   )
-  for (const title of [
-    'Text tried to give orders',
-    "Not all of Coder's work reached the project",
-    'Decided for you while you were away',
-  ])
+  for (const title of ['Text tried to give orders', "Not all of Coder's work reached the project", 'Decided for you'])
     expect(card(title)).toHaveClass('card-tell')
   expect(card('Run this command?')).not.toHaveClass('card-tell')
 })
@@ -243,7 +239,6 @@ const on = {
   onDecideSpawn: vi.fn(),
   onDecideRole: vi.fn(),
   onDecideMerge: vi.fn(async () => {}),
-  onCommitMerge: vi.fn(),
   onAnswer: vi.fn(async () => {}),
 }
 const chat = convState({

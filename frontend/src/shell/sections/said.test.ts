@@ -5,7 +5,6 @@ import {
   askedMore,
   askedSaid,
   dataSaid,
-  doneSaid,
   folderSaid,
   memorySaid,
   moneySaid,
@@ -18,48 +17,41 @@ import {
 const judge: JudgeOut = {
   provider_id: null,
   model_id: null,
-  now: { provider_id: 'p1', provider_name: 'Local', model_id: 'quick', cli: false, measured: false },
+  now: { provider_id: 'p1', provider_name: 'Local', model_id: 'quick', cli: false },
   choices: [],
 }
 
-test('How agents work: who changes the files, the language agents write in once it is read, and the Scout (what a new chat starts with is the Project page’s, 0.1.11)', () => {
-  const now = { lead_work: 'delegates', suggest_tasks: true, suggest_tier: 'fast' } as const
-  expect(agentsSaid(now)).toBe(
-    'The Orchestrator plans, asks and checks; sub-agents change the files. After each turn the Scout suggests follow-up tasks, from the fast tier.',
-  )
-  expect(agentsSaid({ ...now, lead_work: 'itself', suggest_tasks: false })).toBe(
-    'The Orchestrator changes the files itself. No follow-up tasks are suggested.',
-  )
+test('How agents work: who changes the files and the language agents write in once it is read (what a new chat starts with is the Project page’s, 0.1.11)', () => {
+  const now = { lead_work: 'delegates' } as const
+  expect(agentsSaid(now)).toBe('The Orchestrator plans, asks and checks; sub-agents change the files.')
+  expect(agentsSaid({ ...now, lead_work: 'itself' })).toBe('The Orchestrator changes the files itself.')
   // (Answer in, The app's Agents' before 0.1.11: said once read - Auto is the language you write in)
   expect(agentsSaid({ ...now, answer_in: '' })).toBe(
-    'The Orchestrator plans, asks and checks; sub-agents change the files. Agents answer in the language you write in. After each turn the Scout suggests follow-up tasks, from the fast tier.',
+    'The Orchestrator plans, asks and checks; sub-agents change the files. Agents answer in the language you write in.',
   )
-  expect(agentsSaid({ ...now, answer_in: 'Türkçe' })).toContain(' Agents answer in Türkçe. ')
+  expect(agentsSaid({ ...now, answer_in: 'Türkçe' })).toContain(' Agents answer in Türkçe.')
 })
 
 test('When you’re asked: the judge as it is set, who answers a card that waits, and when a sub-agent asks', () => {
   const now = {
     full_auto_judge: true,
     judge_risky: 'refuse',
-    judge_words: false,
     when_away: 'lead',
     away_minutes: 5,
     spawn_approval: 'auto',
   } as const
   expect(askedSaid(now)).toBe(
-    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. When a card has waited 5 minutes - at once while you’re away - the Orchestrator answers what it safely can. Opening a sub-agent asks you when it matters.',
+    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. When a card has waited 5 minutes, the Orchestrator answers what it safely can. Opening a sub-agent asks you when it matters.',
   )
-  expect(askedSaid({ ...now, judge_risky: 'ask', judge_words: true })).toMatch(
-    /^At Full auto a small model .*; one it finds risky waits for you on a card\. It also lets a delete or a push run when a line you saved names it\./,
+  expect(askedSaid({ ...now, judge_risky: 'ask' })).toMatch(
+    /^At Full auto a small model .*; one it finds risky waits for you on a card\. When a card/,
   )
-  // Off: no judge - and its box for your words says nothing then, whatever it holds.
-  expect(
-    askedSaid({ ...now, full_auto_judge: false, judge_words: true, when_away: 'waits', spawn_approval: 'never' }),
-  ).toBe(
-    'At Full auto no judge looks at commands: what the list does not stop runs. Every card waits for you, while you’re away too. Sub-agents open without asking.',
+  // Off: no judge.
+  expect(askedSaid({ ...now, full_auto_judge: false, when_away: 'waits', spawn_approval: 'never' })).toBe(
+    'At Full auto no judge looks at commands: what the list does not stop runs. Every card waits for you. Sub-agents open without asking.',
   )
-  // No model to ask: every such command waits for you, whatever Refuse and go on says - and so the box for your words.
-  expect(askedSaid({ ...now, judge: { ...judge, now: null }, judge_words: true })).toMatch(
+  // No model to ask: every such command waits for you, whatever Refuse and go on says.
+  expect(askedSaid({ ...now, judge: { ...judge, now: null } })).toMatch(
     /^At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card\. When a card/,
   )
   // The Judge model beside the judge (0.1.11; The app's Agents before): whom it asks, once read - while it is on.
@@ -70,7 +62,7 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
     'KOLONİ’s judges ask quick. When a card',
   )
   expect(askedSaid({ ...now, full_auto_judge: false, judge })).not.toContain('judges ask')
-  expect(askedSaid({ ...now, away_minutes: 1 })).toContain('When a card has waited 1 minute -')
+  expect(askedSaid({ ...now, away_minutes: 1 })).toContain('When a card has waited 1 minute,')
   expect(askedSaid({ ...now, away_minutes: 0 })).toContain(
     'The Orchestrator answers what it safely can of a card at once.',
   )
@@ -98,7 +90,6 @@ test('When you’re asked › More: what of it is not its default, in words - sa
   const now = {
     full_auto_judge: true,
     judge_risky: 'refuse',
-    judge_words: false,
     when_away: 'waits',
     away_minutes: 5,
     spawn_approval: 'auto',
@@ -107,18 +98,6 @@ test('When you’re asked › More: what of it is not its default, in words - sa
     / Under More: no planted test key; commands see NPM_TOKEN\.$/,
   )
   expect(askedSaid({ ...now, folded: [] })).not.toContain('Under More')
-})
-
-test('When the work is done: what runs after a change, how far failing work goes back, and whether it is offered as a commit', () => {
-  const now = { after_change: 'check', fix_rounds: null, stronger_model: true, git_commit: false } as const
-  expect(doneSaid(now)).toBe(
-    'After a change tests run, and a Reviewer reads a big or security-touching one; failing work goes back until it passes, then to a stronger model.',
-  )
-  expect(doneSaid({ ...now, after_change: 'tests', fix_rounds: 1, stronger_model: false, git_commit: true })).toBe(
-    'After a change tests run; failing work goes back up to 1 time. Each sub-agent’s work is offered as a git commit.',
-  )
-  // (0.1.11: how a team's finished branch reaches yours is the Project page's: no longer said here)
-  expect(doneSaid({ ...now, after_change: 'nothing' })).toBe('Nothing is tested or reviewed after a change.')
 })
 
 const spend = (over: Partial<Budget> = {}): Budget => ({
@@ -150,24 +129,17 @@ test('Limits and money: the month’s budget - held for each currency on its own
 })
 
 test('Memory and web, Notifications and the Project page', () => {
-  const memory = { auto_notes: false, search_url: null, search_order: 'builtin' as const }
-  expect(memorySaid(memory)).toBe('Nothing is noted by itself. A web search asks the built-in search, then a CLI.')
-  expect(memorySaid({ ...memory, auto_notes: true, search_url: 'http://x', search_order: 'cli' })).toBe(
-    'After each message’s work a fast model notes what it found. A web search asks your SearXNG first, then a CLI, then the built-in search.',
+  const memory = { search_url: null, search_order: 'builtin' as const }
+  expect(memorySaid(memory)).toBe('A web search asks the built-in search, then a CLI.')
+  expect(memorySaid({ ...memory, search_url: 'http://x', search_order: 'cli' })).toBe(
+    'A web search asks your SearXNG first, then a CLI, then the built-in search.',
   )
-  expect(notifySaid({ notify_desktop: false, day_note_at: null }, true)).toBe(
-    'No desktop notification is shown. No day’s summary is sent.',
+  expect(notifySaid({ notify_desktop: false }, true)).toBe('No desktop notification is shown.')
+  expect(notifySaid({ notify_desktop: false }, false)).toBe('A desktop notification is not available on this system.')
+  expect(notifySaid({ notify_desktop: true }, false)).toBe(
+    'A desktop notification is not available on this system, though it is on here.',
   )
-  expect(notifySaid({ notify_desktop: false, day_note_at: '18:00' }, false)).toBe(
-    'A desktop notification is not available on this system. The day’s summary at 18:00 is sent only with a desktop notification on.',
-  )
-  expect(notifySaid({ notify_desktop: true, day_note_at: '18:00' }, false)).toBe(
-    'A desktop notification is not available on this system, though it is on here. The day’s summary at 18:00 is sent only with a desktop notification on.',
-  )
-  expect(notifySaid({ notify_desktop: true, day_note_at: '18:00' }, true)).toContain(
-    'The day’s summary comes at 18:00.',
-  )
-  expect(notifySaid({ notify_desktop: true, day_note_at: null }, true)).toMatch(/^A desktop notification shows when/)
+  expect(notifySaid({ notify_desktop: true }, true)).toMatch(/^A desktop notification shows when/)
   const koloni = { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} }
   expect(folderSaid(koloni)).toBe('No setting of this project is kept in this folder.')
   expect(folderSaid({ ...koloni, settings_kept: true, rules_kept: true })).toBe(

@@ -1,19 +1,19 @@
 # To-do
 
 To-do holds a project's tasks, in your order: a **story** holds the **tasks** and **bugs** that go on
-together (see [Stories](#goals-and-stories)). Ticked tasks run in a chat you give them to, one by one;
-you decide when each is done (see [Doing tasks in a chat](#doing-tasks-in-a-chat)).
+together (see [Stories](#goals-and-stories)). Nothing on it starts by itself: you tell the
+Orchestrator which tasks to work on, and you decide when each is done (see [Working through To-do](#working-through-to-do)).
 
 Since 0.1.10 To-do is a tab of the [Work](../use/ready.md#the-page) page, beside **Ready for you** -
-what was done and what waits for your word - so the morning's report, the decisions that wait and your
+what was done and what waits for your word - so what waits, the decisions made for you and your
 tasks are in one place. Open **Work** on the left rail and its **To-do** tab ("To-do · 5": the tasks not
 done yet); Work opens on the tab you showed last. Ctrl+K's **Work › To-do**, a chat's **Open it in
 To-do**, a To-do row of **Decided for you** and the canvas's **To-do →** open the To-do tab - at that
 task, where one is named.
 
-Its bar has the filters **All**, **Todo**, **Running** and **Done**, **+ Task** (to the line where a task
-is added) and **☾ Away**. **☾ Away** opens the Away panel of the chat you have open, when it is a chat
-of this project that has had a turn (see [Work while you're away](overnight.md)).
+Its bar has the filters **All**, **Todo**, **Running** and **Done**, and **+ Task** (to the line where a
+task is added). To have tasks worked through while you are away, tell the Orchestrator which ones and
+go (see [Leaving work running](overnight.md)).
 
 ## Adding tasks
 
@@ -37,9 +37,9 @@ The draft appears under the box for you to change: each story's title and tasks,
 stand alone. A story's **Add** adds that story; **✕** drops a task; **Add
 all** adds the rest. The tasks are yours and to do, as if you had typed them. Nothing is saved until you
 add it. **Plan it in a chat** works the other way: it opens a chat in the project whose first message
-asks for the Hive keeper. The Hive keeper reads the project and proposes tasks, which wait for you like
-any agent's. That chat starts at Ask before changes, whatever Settings say - its first message is KOLONİ's,
-sent for you - with Plan first, model and Orchestrator model: automatic as Settings › How agents work ›
+asks for the Hive keeper. The Hive keeper reads the project and adds tasks to the list, each a row of
+Decided for you. That chat starts at Auto-edit files, whatever Settings say - its first message is KOLONİ's,
+sent for you - with Plan first and model as Settings › How agents work ›
 [A new chat starts with](../settings.md#a-new-chat-starts-with) say.
 
 ![Work's To-do tab: a rough note in its box, and under it the stories and tasks the model wrote from it, each story with Add and each task with a cross to drop it](../images/todo-draft.png)
@@ -47,96 +47,92 @@ sent for you - with Plan first, model and Orchestrator model: automatic as Setti
 *A rough note split into two stories and three tasks by **Split into tasks**; nothing is saved until you
 add it.*
 
-Agents with the To-do tools (the Hive keeper and the Scout) can propose tasks and
-changes. A task an agent proposes may name its story: one of the project's open stories by its title,
-or a new one that shows on the list once you add one of its tasks. Its card says where adding it puts
-it - *In story “Login” (new) · bug*, "(new)" where the agent's proposal opened the story. Once you add
-one of its tasks, the story is yours: it stays though its tasks go. A story an agent opened goes when you reject all its tasks. They wait for you
-under **Waiting for your word**, on Work's **Ready for you** tab, with everything else that waits:
+Agents with the To-do tools - the Orchestrator, the Hive keeper and the Scout - add tasks and change
+them themselves, with no card (since 0.2.0). A task an agent adds may name its story: one of the
+project's open stories by its title, or a new one, which shows on the list with it; a story an agent
+opened goes when its last task is deleted or moved out of it. The task's row says who added it
+(*Added by the Orchestrator*). How tasks get on the list and what the Orchestrator may do to them:
+[Follow-up tasks](#follow-up-tasks).
+
+What still waits for you under **Waiting for your word**, on Work's **Ready for you** tab, with everything
+else that waits:
 
 | What waits | Buttons |
 |---|---|
-| A new task an agent proposed | **Add to To-do** / **Edit** / **Not wanted** |
+| A new task whose words read like orders to an agent, or one proposed before 0.2.0 | **Add to To-do** / **Edit** / **Not wanted** |
 | A task an agent thinks is done ("done?") | **Done** / **Not yet** |
-| A change an agent proposed | **Change** / **Reject** |
+| A change an agent proposed before 0.2.0 | **Change** / **Reject** |
 
 When several new tasks wait, **Approve all** adds them all. **Edit** opens the task's title and detail;
 change them, then press **Add to To-do**.
 
 ## Follow-up tasks
 
-After a turn in one of the project's chats, the **Scout** - the role that looks for what is left
-after each turn - suggests what to do next. It looks at
-the turn's record: work left undone or for later, a TODO, a step that failed. It proposes at most
-three tasks, each with the words they came from ("Proposed by the Scout, from: ..."). Those
-words must be an agent's in that turn, or the first line of a step that failed, not your message.
-Backticks, `*` and `_` are ignored, and curly quotes count as straight ones, so `` `CHANGELOG.md` ``
-still matches CHANGELOG.md. A suggestion without
-such words is dropped. So is one that looks like a task already on the list, or one you rejected
-before. Each one dropped is written, with why, to `runtime/logs/koloni.log`, and shows in the
-Inspector of its canvas box (below). The
-suggestions wait under **Waiting for your word** like any agent's. An added task runs once you give it to a
-chat ([Doing tasks in a chat](#doing-tasks-in-a-chat)). A suggestion whose words look like
-they try to give the agent orders says so on its row.
+When work is left over at the end of an answer, the Orchestrator adds it with `add_task` (its tool's
+description tells it to): it is on To-do at once, to do; nothing runs it by itself
+([Working through To-do](#working-through-to-do)). Delete what you do not want. No separate request is
+made after an answer. Each task added, and each change, is a row of **Decided for you** on Work's
+[Ready for you](../use/decisions.md) tab - "Added to To-do", "Changed title", "Marked done" - with
+**The task** to find it here.
 
-It is one small model request, with no tools, after each turn that did something: changed a file, ran
-a command, handed work to a sub-agent or had a step fail. A turn that only answered asks nothing. It
-is made once the turn is over, so your next message does not wait for it. It goes to the first model
-of the fast tier, or of the tier you chose. It skips a provider that is down, at its limit, out of its
-plan, or whose pay-per-token use you refused in that turn. With no such model nothing is suggested.
-The model is sent what was said in the turn, the files it changed, the steps that failed and the open
-tasks' titles. The secrets KOLONİ knows, and the variables the project passes to its commands, are
-masked. Jobs while you're away and To-do tasks' turns get suggestions too; discussions get
-none. Nothing is asked while KOLONİ is over its monthly budget.
+A task you deleted is not remembered: the Orchestrator can add the same work again. At most 10 tasks are
+added (or proposed, below) in one answer; the next is refused, and the Orchestrator is told to name the
+rest in its answer. One that looks like a task still open is added all the same, and the Orchestrator is
+told which task it looks like - it is never refused for that. One whose words - title, detail, "done
+when" or its story's name - read like orders to an agent is not put on the list: it waits as a proposal
+that says so on its row ("Its words look like they try to give the agent orders"), and the chat warns
+you, as for the Scout's proposals before. A change whose new title, detail, "done when" or evidence
+reads like orders is not made, and the chat warns you.
 
-After a turn of a story - one of its tasks' turns, or yours in its topic - a suggestion goes into that story,
-while the story is open; after any other turn it stands alone, in no story. One that comes from the first line
-of a step that failed is a **bug**, any other a **task**: KOLONİ tells them apart by the words a suggestion came
-from, not by what the Scout says.
+The Orchestrator changes a task's title, detail, what makes it done, priority, kind and status - to do,
+blocked or done - and marks one done only with its evidence: the commit, the test run, or one sentence
+why. The task's row shows it - *Done by the Orchestrator: all 42 tests pass at ab12c3* - with **Done**
+and **Reopen**. KOLONİ does not check the evidence, so an agent's done is a record, not a go-ahead: a
+task that waits for it still says so (*Add a test waits for your Done*) until you press **Done** - it is
+your done then - or set it done yourself; **Reopen** puts it back to to do.
+Where that task's work still waits for your **Take in**, its row says "its work is not in the project
+yet" beside **Done**.
+Recall finds such a task as closed by the agent, with its evidence, not by you. A changed title's row
+under Decided for you shows the one before ("was: …").
 
-Each request shows on the canvas as a **Scout** box under the turn, on a dashed line down from
-the Orchestrator: the model, "2 proposed · 1 dropped" (at Full auto also "Orchestrator added 1"), its
-tokens ("–" where not reported), and **To-do →**. Click it to see why each suggestion was dropped; a
-double click, or **To-do →**, opens Work's To-do tab. A request that failed or timed out says "Sent, not heard
-out". A turn where it was not asked has no such box.
+It cannot change the status of a task you marked
+done, or move one at done? (its **Done?** card is yours); **doing** starts nothing. A task you wrote whose
+words an agent changed since is no longer handed on as "written by you": `read_backlog` says an agent
+changed them. An agent's assessment that reads like orders
+is not kept, and the chat warns you. Reading the list, it
+can ask for the open tasks only, one status, or one story.
 
-At **Full auto**, in a turn you started, you are not asked. The Orchestrator's model decides each
-suggestion, add or reject, with one more request, and says why in one sentence. You see its word under
-**Decided for you** on Work's [Ready for you](../use/decisions.md) tab. **OK** keeps it; **Change** undoes
-it while the task is still todo. A
-task it added cannot be given to a chat until you press **OK** there. One it rejected stays on To-do,
-folded under **Rejected by the Orchestrator**, with **Add**. It is not
-asked when the provider has no room left on its plan. Nor is
-it asked when the Orchestrator runs on a CLI and the project does not let it answer while you're away.
-It never adds a suggestion whose words look like orders. Suggestions from jobs while you're away always
-wait for you.
-
-Turn it off, or choose the tier, in [Settings › How agents work](../settings.md#how-agents-work) (every project's since 0.1.11).
+Until 0.2.0 KOLONİ also asked a fast model, in the **Scout**'s name, after each answer that did something,
+for at most three follow-up tasks - and at Full auto the Orchestrator's model decided them with one more
+request. That is gone, with its setting and its box on the canvas. Proposals it made before still show
+("Proposed by the Scout, from: ..."), and are still yours to add or turn down. One the Orchestrator added
+for you at Full auto still waits under **Decided for you** on Work's [Ready for you](../use/decisions.md)
+tab for your **OK**; one it rejected stays folded under **Rejected by the
+Orchestrator**, with **Add**.
 
 ## Stories { #goals-and-stories }
 
 Each **story** is a card, in the stories' order: its name, how many of its tasks are done ("3 / 4"), a
 [cell](../use/ready.md#the-cells) for each task in a row of honeycomb, and its tasks, each with its cell
-and how it stands - *done*, *at work*, *done?*, *waits for Take in*, *push waits for you*, *stuck*,
-*queued*, *to do*. The tasks of no story are one more card, **Without a story**, last. What the cells
+and how it stands - *done*, *doing*, *done?*, *waits for Take in*, *blocked*, *to do*. The tasks of no story are one more card, **Without a story**, last. What the cells
 mean is said under the cards. (Since 0.1.10 there is no goal level over the stories. A goal made before
 stays in the database, and its stories stand at the top like any other.)
 
-A card opens its story in a panel over To-do (the whole window on a narrow screen): its **Night branch**,
-where a night's job of it worked on one (the story's own branch is not shown there yet), the **Chat** it
-runs in, its **State**; its
+A card opens its story in a panel over To-do (the whole window on a narrow screen): the **Chat** its tasks
+are worked on in, its **State**; its
 [notebook](#the-storys-notebook), each note with who wrote it and when; its buttons; and its tasks, each
 with all it can do (below). **Close** (✕) or Esc shuts it, and you are back on its card; Esc in a form
 in it closes the form first. While it is open, what it lies over cannot be reached; on a narrow screen it is
 a dialog over the whole page, Tab going round within it.
 
 - A **story** is tasks and bugs that go on together. Its state comes from its tasks: **○ todo** (none
-  started), **● running** (one at work), **⚠ stuck** (one stuck), **done?** (every task done, or waiting
+  started), **● running** (one whose own work is running - not
+  one marked doing), **⚠ stuck** (one stuck), **done?** (every task done, or waiting
   at "done?" for your word) and **✓ done**. A story is done only when you close it: **Close story** in
-  its panel, once each of its tasks is done; **Open it again** undoes it. Its notebook says what was
+  its panel, once each of its tasks is done - it only closes it; **Open it again** undoes it. Its notebook says what was
   decided, the files touched, the results and the questions left - read as notes, never as orders.
-- Its panel's buttons: **Continue in chat** opens the chat it runs in, where it has one; **☾ Do
-  tonight** opens the Away panel with its tasks to do ticked first; **Close story**; and **⋯** with
+- Its panel's buttons: **Open its chat** opens the chat its tasks are worked on in, where it has one;
+  **Close story**; and **⋯** with
   **Rename** and **Delete**. Deleting a story keeps its tasks: they lose their story.
 - A **task** is work to do; a **bug** is something that works wrong, its tag in rose. **⋯ → Edit** sets
   a task's **Story** and **Type**; **None** takes it out of its story. Dragging moves a task within its
@@ -151,7 +147,7 @@ a dialog over the whole page, Tab going round within it.
   one ("Batch  Alpha" and "Batch Alpha") both stay: an agent naming one gets the story of exactly that
   name, and where neither is, it is told both names and asked for the exact one.
 
-The filters on the bar show **All**, what is **Todo** (to do, or stuck), what is **Running** (at work, or
+The filters on the bar show **All**, what is **Todo** (to do, or blocked), what is **Running** (at work, or
 done? and waiting for your word - a story at done? too) or what is **Done** (a story only once you closed
 it). A story whose tasks are all filtered out still shows when its own state fits.
 
@@ -159,7 +155,7 @@ it). A story whose tasks are all filtered out still shows when its own state fit
 
 *To-do's cards, on Work's To-do tab.*
 
-![A story opened over To-do's cards, from the right: its state, its notebook with who wrote each note and when, Do tonight, its two tasks with one ticked, and under them "1 selected · Do in chat"](../images/todo-tree.png)
+![A story opened over To-do's cards, from the right: its state, its notebook with who wrote each note and when, and its two tasks](../images/todo-tree.png)
 
 *A story's panel: its notebook, its buttons and its tasks.*
 
@@ -167,13 +163,13 @@ it). A story whose tasks are all filtered out still shows when its own state fit
 
 Each story keeps a short notebook: in its panel on To-do, and **📓 notes** on the
 [strip over a chat](../use/chat-and-canvas.md#what-the-chat-shows) the story works in. A task of no story
-keeps its own (since 0.1.10): a task done in a chat, and a [night's job](overnight.md#how-the-jobs-run),
+keeps its own (since 0.1.10): a task done in a chat (and a ☾ Away job's, before 0.2.0),
 with **📓 N notes** beside the task. It is the job's notebook, for as long as the job runs: what its next
-turns go on from. Each note is one line - a **decision**, a **file**, a **result**, a **question** or a
+answers go on from. Each note is one line - a **decision**, a **file**, a **result**, a **question** or a
 **note** - with who wrote it:
 
-- **KOLONİ** notes how each turn of the story's tasks ended - *“Add the reset mail” — done?*, *— stuck: …*
-  or *— not finished: …* - and the files that turn changed in the project, five at most.
+- **KOLONİ** notes how each answer on the story's tasks ended - *“Add the reset mail” — done?* or *— done* -
+  and the files that answer changed in the project, five at most.
 - The task's **Orchestrator** is asked to end its answer with up to three lines
   `Story note: <decision|file|result|question>: <one line>` (`Task note: …` for a task of no story);
   KOLONİ reads them off its answer. A note
@@ -184,28 +180,27 @@ turns go on from. Each note is one line - a **decision**, a **file**, a **result
   blank line) is not, nor is a line right after a quote's with no blank line between: Markdown reads
   it as the quote's too.
 - The **Hive keeper** adds its notes as it drafts a story.
-- A **note** left for the whole turn on the chat's shared notebook - the
+- A **note** left for the whole answer on the chat's shared notebook - the
   [Notes](../use/chat-and-canvas.md) tab - goes in too: yours, and an agent's `post_note`, at most three
-  of the agents' a turn (a team's note to its own team stays the turn's). The agent is told whether it
+  of the agents' an answer (a team's note to its own team stays the answer's). The agent is told whether it
   went in.
 
-![A chat working through a story: the strip over it reads "Story · Two-step sign-in · 2 / 3 · next: Turn it on in Settings · notes", and its notebook is open - the Hive keeper's decision and KOLONİ's result line for the first task](../images/story-notebook.png)
+![A chat working through a story: the Orchestrator read To-do and marked its first task doing (read_backlog, change_task); the strip over the chat reads "Story · Two-step sign-in · 1 / 3 · notes", and its notebook is open - the Hive keeper's decision](../images/story-notebook.png)
 
 *The strip over a chat a story works in, and its notebook opened from it.*
 
-Every turn of the job is given the notebook, quoted as data, not instructions - each line saying whose it
-is: KOLONİ's, an agent's or yours, so an agent's note never passes for your word: each task's first message
-and its fix round carry it, and so do the Orchestrator's instructions in a turn of yours in the story's
-(or the task's) topic, as the notebook stood when that turn began. Any agent of the turn reads it with
-`read_notes`; in place of the notebook of the turn before, which a turn of a plain chat is given. Once
-the job is over - its task done, its story closed - a turn in its topic is a plain chat's again. What a
+Every answer of the job is given the notebook, quoted as data, not instructions - each line saying whose it
+is: KOLONİ's, an agent's or yours, so an agent's note never passes for your word. The Orchestrator's instructions carry it in an answer to your message in the story's
+(or the task's) topic, as the notebook stood when that answer began. Any agent of the answer reads it with
+`read_notes`; in place of the notebook of the answer before, which an answer in a plain chat is given. Once
+the job is over - its task done, its story closed - an answer in its topic is a plain chat's again. What a
 search of earlier messages finds (**Search deeper**, an agent's **Recall**) never includes a notebook a
 task's message carried. A session that summarises itself keeps short notes
 it was given and loses details read in passing (in one measured run, 5 of 5 notes against 0 of 5 details
 buried in a long log): the notebook is what is not lost. Long content - a file, an output - is read
 again when it is needed.
 
-What agents write there goes to models at every turn, so KOLONİ holds it to a few rules: the secrets
+What agents write there goes to models in every answer, so KOLONİ holds it to a few rules: the secrets
 KOLONİ knows, and the variables the project passes to its commands, are masked, and a word next to a
 character nobody sees - a zero-width space, a joiner, a braille blank - is hidden whole (`***`), so a
 secret split by one is not kept in parts (an emoji family, an emoji with a hidden variant mark such as
@@ -219,113 +214,29 @@ with look-alike letters, is not found.
 ## Your tasks
 
 In a story's panel, tasks are listed by priority, then in your order. Drag a task, or use **⋯** → move up /
-move down. The **⋯** menu also has **Edit**, **Waits for** ("it starts once these are done") and
+move down. The **⋯** menu also has **Edit**, **Waits for** (a note the Orchestrator reads: which tasks to finish first) and
 **Delete**.
 
-A task's state shows as a tag, such as queued, running, "needs you", "needs you · Take in", stuck, or
-done.
+A task's state shows as a tag, such as doing, "needs you", "needs you · Take in", blocked, or done.
 
-## Doing tasks in a chat
+## Working through To-do
 
-Open a story and tick the tasks you want done - **Tick its open tasks** ticks them all - and the bar under
-them says "N selected · **Do in chat** ▾". Ticks stay while you open another card: tasks of two stories go
-to a chat together. Its menu gives them to **This chat - "…"** (the chat you have open, when
-it is a chat of this project) or to **A new chat**, named by the first of them. "Each story goes into its
-own topic; a task without a story gets a topic of its own. They wait in the chat's queue." KOLONİ checks
-your ticks as they stand when you press it: a task done meanwhile, one waiting in another chat's queue,
-a proposal, one the Orchestrator added for you that waits for your **OK**, a night's job or a task of
-another project is refused, and so is a story's task while another task of that story waits or works in
-another chat ("do the story there") - then nothing is queued. Over KOLONİ's monthly budget nothing
-is queued either. **A new chat** starts at Ask before changes, whatever Settings say - KOLONİ opened it, not you; its
-Plan first, model and Orchestrator model: automatic are those of Settings › How agents work ›
-[A new chat starts with](../settings.md#a-new-chat-starts-with). A task's own turn is never a plan turn.
+Nothing on To-do starts by itself. To have tasks done, say so in a chat - "work through the login
+story", "do the two bugs on To-do" - and the Orchestrator does them as it does any message: it reads the
+list with `read_backlog` (each task's id, status, what makes it done and the tasks not done it waits for),
+opens agents as it sees fit, and they go on in the background after its answer; their report wakes a new
+answer ([Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background)). It marks the task it works on **doing** with
+`change_task` - a label: it links the task to the chat (and says so where it moves it from another
+chat), starts nothing, and nothing holds on it - and marks it **done** with
+its evidence once it is. You decide when each is done (**Done**, **Reopen**).
 
-![A new chat running a story's tasks: each task's message "From To-do · task 2 / 3" with its title and the brief folded under, the Orchestrator's answer, and a "Done?" card with Yes, done and Not yet](../images/todo-in-chat.png)
-
-*A story given to a new chat: each task as itself, and "Done?" under it.*
-
-The chat runs them one by one. Above its message box, **N wait** lists the queue - the task at work
-"· running", each waiting one with **Remove** (back to To-do) - and "+ your message goes first when you
-send one": a message of yours goes before the next task, and goes on in the topic you were last in. A
-task that waits for others (**⋯** → **Waits for**) is passed over until they are done; the next ready
-task goes first.
-
-A task's turn is an ordinary turn of that chat: at the chat's level, on the chat's model (Claude Code and
-the other CLIs included), and what needs your word asks on its cards there. Its first message is the
-task - in the chat as **From To-do · task 2 / 3**, its title and what makes it done, the whole brief folded
-under. A story's tasks go on in one topic - a line **Topic · Story · … · 📓 notes** over it, its 📓 a
-button that opens the story's [notebook](#the-storys-notebook) once the notebook has a note - so the
-Orchestrator and a CLI that goes on in its session remember the task before; after a task that ended badly, or a day later, the story's next task
-starts in a new topic, told the story so far ([A story's session](#a-storys-session)). A task of no story
-has a topic of its own; given to a chat again, it starts in a new one - only a fix round, or a turn Stop
-everything cut, goes on in the topic it had.
-
-"A task not finished gets one fix round; still not, it is stuck and the next goes on." Under a task's last
-turn the chat asks:
-
-- **Done? - "…"**, with the Scout's view if a fast model wrote one: **Yes, done** or **Not yet** (back to
-  To-do).
-- **Stuck - "…"**, with why: **Fix it** (one more round in its topic), **Open it in To-do**, or **Leave
-  it** (the card folds to one line).
-- **Story done? - "…"**, once every task of a story is done: **Close the story** or **Add a task** (it joins
-  the story and this chat's queue).
-
-A task's turn works as long as it makes progress. Once nothing has moved for Settings › Limits and money › More limits ›
-**Stuck after this many minutes with no progress** (30 unless you change it) - no file of the turn
-changed, no agent finished its work, no failing command passed - it stops, its work kept, and counts
-as not finished: its fix round comes, then it is stuck and the next task goes on. The same happens,
-as a last resort, after **An unattended turn runs at most (hours)** (8 unless you change it; empty:
-no limit). A task's turn also waits for its checks before it ends, so a check that failed gives it its
-fix round.
-
-**Stop** on a task's turn, a restart of KOLONİ, KOLONİ's monthly budget, a task's turn stopped by
-the token limit or its provider's limit, or archiving the chat stops the queue: the task and
-those waiting go back to To-do, and one line in the chat says why ("The To-do queue stopped: …").
-**Stop everything** and **☾ Away** only hold it: the stopped task goes back to the head of the queue, and
-**Resume** - or your coming back - goes on.
-
-### A story's session
-
-A story's tasks go on in one topic of the chat they run in: its Orchestrator sees the turns of the task
-before, and on Claude Code goes on in the same session. The next task starts a new topic of the story -
-a new session - instead where:
-
-- a task of it got **stuck**, or went back to To-do (**Not yet**, **Stop**), so its wrong guess is not
-  carried on - that task too, given to the chat again, starts there. A turn **Stop everything** cut is
-  held, not judged: at **Resume** it goes on in its topic;
-- a **day** has passed since its last turn there.
-
-A session's size starts no new topic: Claude Code compacts its own session, and Copilot's and Codex's
-are bound by KOLONİ already, at 75% (by default) of their window
-([Going on from the last turn](../models/setup-cli.md#going-on-from-the-last-turn)).
-
-The first task in the new topic is told the story so far - KOLONİ's own record of each earlier task and
-how it stands, and the files their turns changed - with the notebook. This is decided as each task
-starts: a **Not yet** on a task while the next one works moves only the ones after it. Any turn's
-Orchestrator is told the names of the chat's other topics, with how a story's or a To-do task's stands:
-*(done)*, *(done?)* or *(stuck)*.
+A task's row links to the chat that works on it. **Stop everything** stops that work as any other.
+Before 0.2.0 the page had **Do in chat**, a queue above the message box and **Fix it** on a stuck task;
+they are gone: a task an older version left queued or doing simply sits on the list.
 
 ### A story's branch
 
-In a project that is a git repository, a story's tasks run on the story's own branch
-(`koloni/<its name>-<4 characters of its id>`), one after another - each turn in a worktree of it, so nothing of the story is in your project until you close
-it. **Close the story** runs KOLONİ's check on the branch - the tests its tasks wrote: it passes, the branch
-is merged into yours, or sent as a pull request where the project's finished work goes so
-([Branches](../use/workspace.md#branches)); it fails, the branch waits and the story's last task
-is stuck with why - **Fix it** goes on on the branch, then close it again. Close the story is your word to run that
-check at any level - but at **Full auto** a test line that is not yours and that Full auto's judge finds risky runs
-only on a card of its own, which Close the story cannot show: it is not run, the branch waits and the story stays
-open, saying why - make it your own test command on the project map (Project page › Tests and git), then close the
-story again (where you chose **Refuse and go on**, it is not run and the branch waits too). It goes in by itself only at
-**Full auto**, or where its check ran and passed; below that, a branch nothing tested waits on its **Merge**
-(or pull request) card in the chat, and **Discard** there keeps the branch and the story open. A branch
-holding a secret KOLONİ knows is held too, its last task stuck with why (KOLONİ looks at the files as the branch ends; a pull request sends its whole history, so a secret committed and removed on it still goes up). Where the branch cannot be opened -
-your folder on no branch, or on the story's branch itself - nothing goes in and the story stays open; only a
-branch deleted from git counts as gone. A chat holding a story's branch is not deleted until the story is
-closed or deleted; a deleted story's branch stays in git, and its chat says so. A task added to a closed
-story opens it again. A message of your own in the story's topic works in the project, not on the
-story's branch. A task of no story has a small
-branch of its own, merged at the end of its turn as a team's branch is (at **Ask before changes**, on a card).
-A project with no git has no branch: the tasks work in the project, agents holding the files they change
-as in any chat. Where the chat's Orchestrator is a CLI that works with its own tools in the project, its
-tasks work in the project too.
+Until 0.2.0 a story's tasks ran on a git branch of the story's own (`koloni/<its name>-<4 characters of
+its id>`), merged when you closed the story. That branch is gone with To-do's runner: **Close story** now
+only closes the story - a change of its state, no check, no merge. Work an earlier version left on a story's
+branch stays in git, untouched: merge it with plain git, or ask the Orchestrator to.

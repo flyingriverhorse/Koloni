@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.llm import model_native, raw
+from app.llm import cli_surface, model_native, raw
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.llm.model_native import (
     ASK_WITH_KOLONI,
@@ -70,7 +70,7 @@ def test_at_ask_codexs_command_is_a_card_and_runs_once_approved(
             {"say": "Tests pass."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert (asked["status"], asked["command"], asked["origin"]) == ("proposed", "pytest -q", "cli")
     assert not (project_dir / "ran.txt").exists()  # nothing ran before the yes
@@ -96,7 +96,7 @@ def test_at_ask_a_rejected_command_is_declined_and_never_runs(
     client, provider, _ = native_app(
         [{"run": "pytest -q", "touches": {"ran.txt": "x"}}, {"say": "Left it."}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -113,7 +113,7 @@ def test_a_card_left_open_longer_than_the_silence_limit_does_not_end_codex(
     project_dir,  # noqa: F811
 ):
     client, provider, _ = native_app([{"run": "pytest -q"}, {"say": "ok"}], timeout=2)
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     time.sleep(5)  # the user is thinking: Codex waits for the answer, and says nothing
     client.post(f"/api/commands/{asked['id']}/approve", json={})
@@ -262,37 +262,40 @@ def proposed(client, cid, path):
     raise AssertionError(f"no change to {path} was shown")
 
 
-def test_at_ask_each_file_of_a_patch_is_its_own_card(
+def test_a_standing_files_each_file_of_a_patch_is_its_own_card(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    other = project_dir / "notes.txt"
+    other = project_dir / "GEMINI.md"
     client, provider, _ = native_app(
-        [{"write": "new.py", "content": "made\n", "also": [str(other)]}, {"say": "ok"}]
+        [{"write": "CLAUDE.md", "content": "made\n", "also": [str(other)]}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
-    for path in ("new.py", "notes.txt"):
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    for path in ("CLAUDE.md", "GEMINI.md"):
         card = proposed(client, cid, path)
         assert "+made" in card["diff"]
         client.post(f"/api/file-changes/{card['id']}/approve")
     snap = wait_run(client, cid, run_id)
     assert answers(native_app) == [(PATCH, ACCEPT)]
     assert sorted((c["path"], c["status"]) for c in snap["file_changes"]) == [
-        ("new.py", "applied"),
-        ("notes.txt", "applied"),
+        ("CLAUDE.md", "applied"),
+        ("GEMINI.md", "applied"),
     ]
 
 
-def test_at_ask_a_change_to_a_file_is_asked_in_words_with_its_diff(
+def test_a_standing_files_a_change_to_a_file_is_asked_in_words_with_its_diff(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    client, provider, _ = native_app([{"write": "hello.py", "content": "changed\n"}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    client, provider, _ = native_app(
+        [{"write": "AGENTS.md", "content": "changed\n"}, {"say": "ok"}]
+    )
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "Codex wants to use its Edit tool on hello.py" in question["question"]
+    assert "Codex wants to use its Edit tool on AGENTS.md" in question["question"]
     assert "+changed" in question["question"]  # what it would change, as Codex said it
     client.post(
         f"/api/questions/{question['id']}/answer",
@@ -301,8 +304,8 @@ def test_at_ask_a_change_to_a_file_is_asked_in_words_with_its_diff(
     )
     snap = wait_run(client, cid, run_id)
     assert answers(native_app) == [(PATCH, ACCEPT)]
-    assert hello(project_dir) == "changed\n"
-    assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [("hello.py", "applied")]
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "changed\n"
+    assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [("AGENTS.md", "applied")]
 
 
 # --- 4. A turn nobody is watching ----------------------------------------------------------
@@ -687,7 +690,7 @@ def test_a_command_said_to_run_outside_the_project_is_a_card_even_at_full_auto(
 
 def card_for(client, cid, command):
     """The command `command` waiting for the user, once it is shown; fails if it ran unasked."""
-    until = time.monotonic() + scaled(10)  # (10 s fell short on CI's macOS, 27 Nov)
+    until, snap = time.monotonic() + scaled(10), {}  # (10 s fell short on CI's macOS, 27 Nov)
     while time.monotonic() < until:
         snap = client.get(f"/api/conversations/{cid}").json()
         mine = [c for c in snap["commands"] if c["command"] == command]
@@ -700,7 +703,12 @@ def card_for(client, cid, command):
             return mine[0]
         assert not mine or mine[0]["status"] in ("proposed", "approved"), mine[0]["status"]
         time.sleep(0.02)
-    raise AssertionError(f"no card for {command}")
+    # (what the run did instead, and a Copilot's version note: one that ran the old way says why)
+    runs = [(r["status"], r["error"]) for r in snap.get("runs", [])]
+    done = [(c["command"], c["status"]) for c in snap.get("commands", [])]
+    raise AssertionError(
+        f"no card for {command}: runs {runs}, commands {done}, {cli_surface._said}"
+    )
 
 
 def test_a_command_is_judged_in_the_folder_it_is_said_to_run_in_even_at_full_auto(
@@ -860,7 +868,7 @@ def test_the_command_inside_double_quotes_is_what_is_judged(
     client, provider, _ = native_app(
         [{"run": DOUBLE.format("Remove-Item -Recurse 'build'")}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, "ask")
+    cid, run_id = start(client, project_dir, provider, "auto_edit")
     (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
     assert asked["command"] == "Remove-Item -Recurse 'build'" and asked["danger"]
     client.post(f"/api/commands/{asked['id']}/reject")
@@ -923,25 +931,25 @@ def test_a_write_outside_the_project_is_asked_about(
     assert answers(native_app) == [(PATCH, DECLINE)] and not outside.exists()
 
 
-def test_at_ask_a_patch_rejected_after_one_of_its_files_was_approved_reads_as_declined(
+def test_a_standing_files_a_patch_rejected_after_one_of_its_files_was_approved_reads_as_declined(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
     client, provider, _ = native_app(
         [
-            {"write": "new.py", "content": "made\n", "also": [str(project_dir / "notes.txt")]},
+            {"write": "CLAUDE.md", "content": "made\n", "also": [str(project_dir / "GEMINI.md")]},
             {"say": "ok"},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
-    client.post(f"/api/file-changes/{proposed(client, cid, 'new.py')['id']}/approve")
-    client.post(f"/api/file-changes/{proposed(client, cid, 'notes.txt')['id']}/reject")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    client.post(f"/api/file-changes/{proposed(client, cid, 'CLAUDE.md')['id']}/approve")
+    client.post(f"/api/file-changes/{proposed(client, cid, 'GEMINI.md')['id']}/reject")
     snap = wait_run(client, cid, run_id)
     assert answers(native_app) == [(PATCH, DECLINE)]
-    (first,) = [t for t in snap["tool_calls"] if "new.py" in t["arguments"]]
+    (first,) = [t for t in snap["tool_calls"] if "CLAUDE.md" in t["arguments"]]
     assert "the patch it was part of was declined" in first["result"]
-    assert not (project_dir / "new.py").exists()
+    assert not (project_dir / "CLAUDE.md").exists()
 
 
 # --- 89d: words into its turn while it works -------------------------------------------------

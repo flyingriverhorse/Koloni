@@ -60,7 +60,8 @@ async def _decide(
     if command is None:
         raise HTTPException(404, "command not found")
     runner = request.app.state.runner
-    if not runner.commands.decide(command_id, decision):
+    # (a card decided on record - closed with its turn - is decided once: no later yes runs it)
+    if command.status != "proposed" or not runner.commands.decide(command_id, decision):
         raise HTTPException(409, "this command is no longer waiting for a decision")
     if decision != "reject":  # (Full auto's judge: its line, not asked again - `line`: here)
         runner._risk_approved(command_id, line)
@@ -159,13 +160,13 @@ async def stop(command_id: str, request: Request, session: Session = Depends(get
     dependencies=[Depends(require_own_origin)],
 )
 async def seen(command_id: str, request: Request, session: Session = Depends(get_session)):
-    """The user's OK on a command the check of their words let run without a card, or
-    did not run, or one run as with Full auto's judge off as every judge was refused for want of
-    room - it leaves Decided for you."""
+    """The user's OK on a command Full auto's judge refused, or one run as with it off as every
+    judge was refused for want of room - it leaves Decided for you. (A record of the check of the
+    user's words, gone in 0.2.0, kept from before: its "run" too.)"""
     command = session.get(Command, command_id)
     judged = command.judged if command is not None else None
     if command is None or not judged or judged.get("verdict") not in ("run", "refuse", "unasked"):
-        raise HTTPException(404, "no command the check of your words let run or refused")
+        raise HTTPException(404, "no command decided for you")
     if judged.get("seen"):
         raise HTTPException(409, "this one is seen already")
     command.judged = {**judged, "seen": True}  # (a new dict: the column sees it changed)

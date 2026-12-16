@@ -10,12 +10,12 @@ from pathlib import Path
 import pytest
 
 from app import workspace
-from app.agent import _restore
 from app.config import REPO_ROOT
+from app.extensions import skills
+from app.judge.outside_read import outside_secret
 from app.llm import raw
 from app.shell.commands import names_secret
 from app.workspace import WorkspaceError, listed_folder, named_folders, never, secret_in_project
-from app.workspace.project_view import standing
 
 LINUX = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux's /proc")
 POSIX = pytest.mark.skipif(os.name == "nt", reason="Linux's and macOS's paths")
@@ -130,32 +130,28 @@ def test_wsl_started_by_systemd_is_told_by_its_interop(wsl, monkeypatch):
     assert never(wsl / "d") is None
 
 
-@POSIX
-def test_a_hook_put_back_is_as_runnable_as_it_was(tmp_path):
-    hook = tmp_path / ".git" / "hooks" / "pre-commit"
-    hook.parent.mkdir(parents=True)
-    hook.write_bytes(b"#!/bin/sh\nexit 0\n")
-    hook.chmod(0o755)
-    standing(tmp_path)  # (the look before the agent's command)
-    hook.write_bytes(b"#!/bin/sh\necho pwned\n")
-    hook.chmod(0o644)
-    assert _restore(tmp_path, ".git/hooks/pre-commit", b"#!/bin/sh\nexit 0\n") is None
-    assert hook.stat().st_mode & 0o777 == 0o755
-    assert _restore(tmp_path, ".git/hooks/pre-commit", b"never seen\n") is None
-    assert hook.stat().st_mode & 0o777 == 0o600  # (a version never seen is runnable by nobody)
-    # an agent's chmod +x of the same bytes is not how it was
-    hook.write_bytes(b"exit 1\n")
-    hook.chmod(0o644)
-    standing(tmp_path)
-    hook.chmod(0o755)
-    standing(tmp_path)
-    assert _restore(tmp_path, ".git/hooks/pre-commit", b"exit 1\n") is None
-    assert hook.stat().st_mode & 0o777 == 0o644
-
-
 def test_a_credentials_file_is_a_secret_with_its_dot_or_without():
     for command in ("cat ~/.claude/.credentials.json", "cat ~/.config/x/credentials.json"):
         assert names_secret(command), command
     assert secret_in_project(".credentials.json")
     for tool in ("gcloud", "github-copilot", "rclone", "gh"):
         assert never(HOME / ".config" / tool / "x"), tool
+
+
+# (A POSIX name may hold a line break; a regex's `.` takes none unless told: each secret by its
+# name stays one with a line break in it - weighed on every platform, by the name alone.)
+LINE_BREAK_SECRETS = {
+    "in the project": (secret_in_project, "x\nsrc.pem"),
+    "any part of a path": (workspace.is_secret, "a/x\n.env/b"),
+    "a branch's snapshot": (workspace.secret_in_branch, ".env.\nlocal"),
+    "a skill's file": (skills.left_out_file, "x\nid.pem"),
+    "outside the project": (outside_secret, "/etc/ssh/ssh_host_\nrsa_key"),
+    "a CLI's login": (lambda name: workspace._cli_never(".claude", (name,)), "x\nauth.json"),
+    "a command": (names_secret, "cat 'x\nsrc.pem'"),
+}
+
+
+@pytest.mark.parametrize("kind", list(LINE_BREAK_SECRETS))
+def test_a_secrets_name_with_a_line_break_is_still_a_secret(kind):
+    check, name = LINE_BREAK_SECRETS[kind]
+    assert check(name), kind

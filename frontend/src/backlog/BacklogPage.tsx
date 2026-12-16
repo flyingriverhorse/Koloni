@@ -2,7 +2,6 @@ import { DotsSixVertical } from '@phosphor-icons/react'
 import { Fragment, useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { type SpawnDecision } from '../agents/SpawnApproval'
 import type {
-  Away,
   BacklogDrafter,
   BacklogDraft,
   BacklogTask,
@@ -14,12 +13,12 @@ import type {
   TodoTreeIn,
 } from '../api/types'
 import { count } from '../board/columns'
+import { type Range, usePastedBox } from '../chat/pastedMarks'
 import { useAsk } from '../memory/useAsk'
 import { paidOf, type Paid } from '../models/cards'
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { usePanel } from '../shell/usePanel'
-import { TodoDock } from './Dock'
 import { DraftTree } from './DraftTree'
 import { NotebookButton } from './Notebook'
 import { StoryPicker } from './StoryPicker'
@@ -65,8 +64,6 @@ interface Props {
   /** Who "Write it with the Hive keeper" asks, or why nobody can; null until read. */
   drafter?: BacklogDrafter | null
   providers: Provider[]
-  /** The project's night while you're away (slice 106): the one that runs, else its last. */
-  away?: Away | null
   /** Each throws ApiError; the backlog is read again after it. */
   onAdd: (task: NewBacklogTask) => Promise<void>
   /** What is typed, written as stories and tasks by a model asked once; nothing is saved. Throws ApiError. */
@@ -75,12 +72,10 @@ interface Props {
   onAddTree?: (tree: TodoTreeIn) => Promise<TodoTreeAdded>
   /** A new chat in the project, with this as its first message, opened. Throws ApiError. */
   /** `typed`: the user's own note within KOLONİ's words - what is theirs of the message (`Message.typed`). */
-  onPlan?: (message: string, typed: string) => Promise<void>
+  onPlan?: (message: string, typed: string, pasted: Range[]) => Promise<void>
   onChange: (taskId: string, change: BacklogTaskChange) => Promise<void>
   onDelete: (taskId: string) => Promise<void>
   onDecide: (taskId: string, decision: SpawnDecision) => Promise<void>
-  /** Do in chat: the ticked tasks wait in this chat's queue (null: a new chat's), which opens. Throws ApiError. */
-  onDoInChat?: (taskIds: string[], conversationId: string | null) => Promise<void>
   onOpen: (conversationId: string) => void
   /** 0.1.8: the project's stories (null until read), its chats' titles by id, and its id (☾ Away's chat is of it). */
   stories?: Story[] | null
@@ -296,7 +291,8 @@ type NoteProps = Pick<Props, 'onDraft' | 'onPlan' | 'onAddTree' | 'providers'> &
  */
 function HiveNote({ onDraft, onPlan, onAddTree, providers, drafter }: NoteProps) {
   const drafting = useAsk()
-  const [note, setNote] = useState('')
+  const box = usePastedBox()
+  const note = box.value
   const [draft, setDraft] = useState<BacklogDraft | null>(null)
   const asked = providers.find(one => one.id === drafter?.provider_id)
   const text = note.trim()
@@ -316,7 +312,9 @@ function HiveNote({ onDraft, onPlan, onAddTree, providers, drafter }: NoteProps)
             placeholder="Write what you have in mind, roughly: “reports as PDF too, and not stuck on a big file”"
             maxLength={4201}
             value={note}
-            onChange={e => setNote(e.target.value)}
+            onChange={box.onChange}
+            onPaste={box.onPaste}
+            onKeyDown={box.onKeyDown}
           />
         </div>
         <div className="memory-actions">
@@ -335,7 +333,7 @@ function HiveNote({ onDraft, onPlan, onAddTree, providers, drafter }: NoteProps)
               type="button"
               className="btn btn-small"
               disabled={!text || drafting.busy}
-              onClick={() => void drafting.ask(() => onPlan(PLAN_ASK + text, text))}
+              onClick={() => void drafting.ask(() => onPlan(PLAN_ASK + text, text, box.sent()))}
             >
               Plan it in a chat
             </button>
@@ -383,29 +381,28 @@ function Said({ task }: { task: Pick<BacklogTask, 'detail' | 'criteria'> }) {
 
 /** Where a task stands in a run of the backlog (K-symphony), in a few words; null: its status says it. */
 function runState(task: BacklogTask, listed: BacklogTask[]): string | null {
-  if (task.status === 'blocked' && task.stuck) return `stuck: ${task.stuck}`
-  if (task.status === 'doing') return task.waiting ? 'waiting for you' : 'running'
+  if (task.status === 'doing') return task.waiting ? 'waiting for you' : null // (a label: nothing runs by it)
   // Its work not in the project yet (B-78): nothing to call done before it is taken in or thrown away.
   if (task.status === 'review' && task.not_in)
     return 'Its work is not in the project yet: take it in or discard it in its chat.'
   if (task.status !== 'todo') return null
   const waits = waitsFor(task, listed)
-  if (waits.length) return `waits for: ${waitWords(waits)}`
-  return task.place != null ? 'queued in its chat' : null
+  return waits.length ? `waits for: ${waitWords(waits)}` : null
 }
 
 /** A task's state at a glance, on the right of its row: its word, and the tag's colour. */
 function stateTag(task: BacklogTask): [string, string] {
   if (task.status === 'review' && task.not_in) return ['needs you · Take in', ' tag-warn']
-  if (task.status === 'doing') return task.waiting ? ['needs you', ' tag-warn'] : ['running', ' tag-accent']
-  if (task.status === 'blocked') return [task.stuck ? 'stuck' : 'blocked', ' tag-del']
+  if (task.status === 'doing') return task.waiting ? ['needs you', ' tag-warn'] : ['doing', ' tag-accent']
+  if (task.status === 'blocked') return ['blocked', ' tag-del']
   if (task.status === 'done') return ['done', ' tag-ok']
-  return [task.status === 'todo' && task.place != null ? 'queued' : STATUS_WORD[task.status], '']
+  return [STATUS_WORD[task.status], '']
 }
 
 // Done, not "done?": work waiting for Take in is not in the project yet.
+// An agent's done is a record, not a release: what waits for it waits for your Done (backlog.waits_for).
 const waitsFor = (task: BacklogTask, listed: BacklogTask[]) =>
-  listed.filter(one => task.after.includes(one.id) && one.status !== 'done')
+  listed.filter(one => task.after.includes(one.id) && (one.status !== 'done' || one.po?.done))
 // B-349: one at "done?" moves on only by your word, so it says so - Done on its row, or first Take in.
 const reviewWaits = (one: BacklogTask) =>
   one.not_in ? 'waiting for you - Take in' : 'done? - its Done under Waiting for your word'
@@ -443,7 +440,7 @@ function waitsOf(tasks: BacklogTask[], onDecide: Props['onDecide'], onChange: Pr
         name: `Proposed task: ${task.title}`,
         // (Who proposed it is known only as "an agent", but for the Scout's at a turn's end, with the words it came from.)
         line: [
-          task.po
+          task.po?.why
             ? `Proposed by the Scout, from: “${task.po.why}”`
             : task.created_by === 'agent' && 'Proposed by an agent',
           // (As a text that read like orders is told everywhere: the rule, never the text - here the task is the text.)
@@ -727,9 +724,7 @@ interface RowProps {
   onChange: Props['onChange']
   onDelete: Props['onDelete']
   onOpen: Props['onOpen']
-  /** 0.1.8: whether it is ticked, and its story to choose. */
-  ticked: boolean
-  onTick: (on: boolean) => void
+  /** Its story to choose. */
   choice: StoryChoice
 }
 
@@ -737,9 +732,64 @@ interface RowProps {
 const dropsOn = (dragged: BacklogTask | null, task: BacklogTask): dragged is BacklogTask =>
   dragged !== null && dragged.id !== task.id && dragged.story_id === task.story_id
 
-/** A task's second line: how it stands, where its tag does not say that already, and that a change to it waits. */
-const subLine = (state: ReturnType<typeof runState>, tag: string, pending: BacklogTask['pending']) =>
-  [state !== tag && state, pending && 'A change to it waits under Waiting for your word'].filter(Boolean).join(' · ')
+/** An agent's done of a task (change_task, 0.2.0) while it stands: who said so, and the evidence it gave. */
+const agentDone = (task: BacklogTask) => (task.status === 'done' ? task.po?.done : null)
+
+/** An agent's done, in one click: Done makes it yours (what waits for it may start), Reopen makes it to do again. */
+function AgentDone({
+  task,
+  busy,
+  onStatus,
+}: {
+  task: BacklogTask
+  busy: boolean
+  onStatus: (s: 'done' | 'todo') => void
+}) {
+  if (!agentDone(task)) return null
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-small"
+        aria-label={`Done · ${task.title}`}
+        disabled={busy}
+        onClick={() => onStatus('done')}
+      >
+        Done
+      </button>
+      <button
+        type="button"
+        className="btn btn-small"
+        aria-label={`Reopen · ${task.title}`}
+        disabled={busy}
+        onClick={() => onStatus('todo')}
+      >
+        Reopen
+      </button>
+    </>
+  )
+}
+
+/** The tasks that wait for an agent's done of `task`: they start only on your Done. */
+const heldBy = (task: BacklogTask, listed: BacklogTask[]) =>
+  agentDone(task) ? listed.filter(one => one.after.includes(task.id) && one.status !== 'done') : []
+
+/** A task's second line: how it stands, where its tag does not say that already, the agent that added it, an agent's done
+ *  with its evidence, and that a change to it waits. */
+const subLine = (task: BacklogTask, state: ReturnType<typeof runState>, tag: string, listed: BacklogTask[]) => {
+  const done = agentDone(task)
+  const held = heldBy(task, listed)
+  return [
+    state !== tag && state,
+    task.po?.added_by && `Added by ${task.po.added_by}`,
+    done && `Done by ${done.by}: ${done.evidence}`,
+    done && task.not_in && 'its work is not in the project yet',
+    held.length > 0 && `${held.map(one => one.title).join(', ')} waits for your Done`,
+    task.pending && 'A change to it waits under Waiting for your word',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 
 function TaskRow({ task, listed, above, below, dragged, onDrag, onChange, onDelete, onOpen, ...tree }: RowProps) {
   const { busy, error, ask } = useAsk()
@@ -753,7 +803,7 @@ function TaskRow({ task, listed, above, below, dragged, onDrag, onChange, onDele
   const state = runState(task, listed)
   const [tag, tone] = stateTag(task)
   // Its second line: what the tag does not say already.
-  const sub = subLine(state, tag, task.pending)
+  const sub = subLine(task, state, tag, listed)
   const [deleting, setDeleting] = useState(false)
   // "Keep it" was pressed: the ⋯ it brings back takes the focus.
   const [kept, setKept] = useState(false)
@@ -797,7 +847,7 @@ function TaskRow({ task, listed, above, below, dragged, onDrag, onChange, onDele
       <StoryFields id={id} task={editing} onTask={setEditing} {...tree.choice} />
       {others.length > 0 && (
         <div className="field">
-          <label htmlFor={`${id}-after`}>Waits for (it starts once these are done)</label>
+          <label htmlFor={`${id}-after`}>Waits for (a note the Orchestrator reads: these first)</label>
           <select
             id={`${id}-after`}
             className="input"
@@ -875,7 +925,7 @@ function TaskRow({ task, listed, above, below, dragged, onDrag, onChange, onDele
         editForm(editing)
       ) : (
         <div className="backlog-row">
-          <TaskMarks task={task} ticked={tree.ticked} onTick={tree.onTick} />
+          <TaskMarks task={task} />
           {/* Only the grip drags (by mouse); from the keyboard, ⋯'s Move up and Move down. */}
           <span
             className="backlog-grip muted"
@@ -902,6 +952,7 @@ function TaskRow({ task, listed, above, below, dragged, onDrag, onChange, onDele
           </div>
           <span className={`tag${tone}`}>{tag}</span>
           <NotebookButton story={{ title: task.title, notes: task.notes ?? [] }} of="task" />
+          <AgentDone task={task} busy={busy} onStatus={status => change({ status })} />
           {task.conversation_id && (
             <button
               type="button"
@@ -1039,28 +1090,19 @@ function useOpened(cards: Card[], read: boolean) {
   return { card, at: opened?.at, open, close }
 }
 
-/** How the ticked tasks run, and what it runs and spends: in sight, never behind an ⓘ. */
+/** How To-do is worked: in sight, never behind an ⓘ. */
 function TodoNotes() {
   return (
     <>
       <div className="muted memory-hint">
-        Open a story, tick its tasks and press Do in chat: they run in that chat, one by one; you decide when each is
-        done.{' '}
+        Nothing on this list starts by itself: tell the Orchestrator in a chat which tasks to work on. It reads this
+        list and changes it, marks what it works on, and you decide when each is done.{' '}
         <Hint doc={GUIDE.todoInChat}>
-          The ticked tasks wait in the chat’s queue, above its message box, and run there one by one - your own message
-          still goes first. Each story goes into a topic of its own, where its tasks go on in one session; a task of no
-          story gets a topic of its own. A task runs at its chat’s level, on its chat’s model, and asks on cards there.
-          A task that waits for others (⋯, Waits for) starts once they are done. When its work ends, the chat asks
-          “Done?”. The Hive keeper and the Scout can propose tasks and changes; they wait under Waiting for your word.
-          Going away? ☾ Away works through the tasks you tick, each in a copy of its own, until you are back.
+          The Orchestrator reads To-do with its tools, adds and changes tasks, and marks a task doing in the chat it
+          works on it in - that starts nothing by itself: it opens agents as for any message. A task that waits for
+          others (⋯, Waits for) says so to it. Going away? Say so in the chat - “do these two, I’m going” - and its
+          agents work on after its answer.
         </Hint>
-      </div>
-      <div id="backlog-rules" className="muted memory-hint">
-        A task not finished gets one fix round; still not, it is stuck and the next goes on. A stop, a restart or the
-        month’s budget stops the chat’s queue and says why there. When a task’s work ends, a fast model, if you have
-        one, writes the Scout’s view of it - what of what makes it done looks met: one more request, and only an
-        opinion. None is written for work that failed, was stopped, only made a plan or went over its turn’s token
-        limit.
       </div>
     </>
   )
@@ -1069,7 +1111,7 @@ function TodoNotes() {
 /**
  * The project's To-do (0.1.10: the Work page's To-do tab), kept like a Hive keeper would: each story a card - a cell for
  * each task - and the tasks of no story one more; a card opens its story's panel, with its tasks and all they can do;
- * ticked ones go to a chat's queue (Do in chat). Under the cards, a rough note the Hive keeper splits into tasks. What
+ * nothing on it starts by itself: the user tells the Orchestrator which tasks to work on. Under the cards, a rough note the Hive keeper splits into tasks. What
  * waits for your word on To-do is on the Ready for you tab, with the rest of it. `pushes`: the tasks whose push the night
  * parked for you.
  */
@@ -1077,7 +1119,6 @@ export function BacklogPage({
   backlog,
   error,
   drafter,
-  away,
   providers,
   onAdd,
   onDraft,
@@ -1086,11 +1127,9 @@ export function BacklogPage({
   onChange,
   onDelete,
   onDecide,
-  onDoInChat,
   onOpen,
   stories,
   chats = {},
-  projectId,
   tree = NO_TREE,
   asked,
   pushes = NO_PUSH,
@@ -1104,10 +1143,7 @@ export function BacklogPage({
   useAsked(asked, backlog ? cards : null, open)
   /** All of a card's tasks, whatever the filter shows. */
   const whole = (one: Card) => wholeOf(one, listed, view.stories)
-  const dock = (
-    <TodoDock listed={listed} selected={view.selected} onSelect={view.select} projectId={projectId} onDo={onDoInChat} />
-  )
-  /** A card's tasks, each with all it can do: its tick, its place, its notebook, its chat and ⋯. */
+  /** A card's tasks, each with all it can do: its place, its notebook, its chat and ⋯. */
   const rows = (one: Card) => (
     <ol className="backlog-rows todo-tree" aria-label="Tasks">
       {one.tasks.map(task => (
@@ -1122,8 +1158,6 @@ export function BacklogPage({
           onChange={onChange}
           onDelete={onDelete}
           onOpen={onOpen}
-          ticked={view.selected.has(task.id)}
-          onTick={on => view.select([task.id], on)}
           choice={view.choice}
         />
       ))}
@@ -1143,7 +1177,7 @@ export function BacklogPage({
           The To-do list could not be read: {error}
         </div>
       )}
-      <TodoBar filter={view.filter} onFilter={view.setFilter} projectId={projectId} />
+      <TodoBar filter={view.filter} onFilter={view.setFilter} />
       <AddTask onAdd={onAdd} {...view.choice} />
       <Cards backlog={backlog} error={error} empty={view.empty}>
         <StoryCards
@@ -1160,7 +1194,6 @@ export function BacklogPage({
       )}
       {cards.length > 0 && <CellLegend />}
       <TodoNotes />
-      {!card && dock}
       {card && (
         <StoryPanel
           key={card.key}
@@ -1169,17 +1202,12 @@ export function BacklogPage({
           at={at}
           listed={listed}
           chats={chats}
-          away={away}
-          projectId={projectId}
           actions={tree}
-          selected={view.selected}
-          onSelect={view.select}
           onOpenChat={onOpen}
           onClose={close}
           covered={covered}
         >
           {rows(card)}
-          {dock}
         </StoryPanel>
       )}
     </section>

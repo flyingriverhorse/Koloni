@@ -1,5 +1,5 @@
 """Slice 38f-2, beside its acceptance set (`test_archive_scenarios`): the migration, the Board's
-word on each conversation's last turn (what the rail's badge, the toasts and the Conversations
+word on each conversation's last turn (what the rail's badge, the bell and the Conversations
 list read), and one turn's own usage."""
 
 import sqlite3
@@ -9,11 +9,13 @@ from alembic import command
 from tests.keyed import NO_ORIGIN
 from tests.test_board_scenarios import ORIGIN, board, on_board
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import write
+from tests.test_claim_scenarios import agent, write
 from tests.test_copy_scenarios import one
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_migration_0002 import _config
 from tests.test_parallel import until
 from tests.test_spawn import step
+from tests.test_take_in_scenarios import LONG
 from tests.test_usage_scenarios import began, turn, usage
 from tests.turn_helpers import setup
 
@@ -86,13 +88,20 @@ def test_one_turns_usage_and_cost(make_client, wait_run, project_dir):
 
 
 def test_changes_that_wait_are_one_thing_on_the_board_with_nobody_asking_besides(
-    make_client, wait_run, project_dir
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
 ):
     # (What the badge counts: an agent that asks, plus each set of changes - never one twice.)
+    # (a git project: the Coder's work waits on its branch's kept card for take_in, 0.2.0)
     client, _model, cid, run_id = one(
-        make_client, project_dir, [step(write("a.txt", "A")), text("A done")], permission_mode="ask"
+        make_client,
+        repo,
+        [step(write("notes.txt", "A")), text("A done")],
+        permission_mode="auto_edit",
     )
-    snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
+    snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     told = on_board(board(client, snap["conversation"]["project_id"]), cid)
     assert told["merges_pending"] == 1
     assert [a["name"] for a in told["agents"] if a["status"] == "waiting_approval"] == []
@@ -110,8 +119,7 @@ def test_only_a_message_from_the_apps_own_page_brings_a_conversation_back(
     sent = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "hi"}, headers=NO_ORIGIN
     )
-    assert sent.status_code == 201, sent.text
-    wait_run(client, cid, sent.json()["run"]["id"])
+    assert sent.status_code == 403, sent.text  # (refused at every level, 0.2.0)
     assert listed(client, pid, cid)["archived_at"] is not None
     client.headers["Origin"] = ORIGIN
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "hi"})

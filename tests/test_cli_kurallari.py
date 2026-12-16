@@ -4,7 +4,6 @@ files Claude Code protects that KOLONİ did not."""
 
 import pytest
 
-from app.agent import _command_names
 from app.checked.proof import may_write
 from app.judge import risk_judge
 from app.shell import commands
@@ -394,7 +393,7 @@ def test_running_the_build_or_reading_its_settings_names_none(line):
     assert commands.names_standing(line) == ""
 
 
-def test_the_write_audit_looks_at_them_and_lets_a_submodule_line_write_gitmodules(tmp_path):
+def test_kolonis_read_of_standing_files_holds_these_names(tmp_path):
     looked = {
         ".cargo/config.toml",
         ".gitmodules",
@@ -405,50 +404,3 @@ def test_the_write_audit_looks_at_them_and_lets_a_submodule_line_write_gitmodule
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text("x", encoding="utf-8")
     assert set(standing(tmp_path)) == looked
-    # An approved `git submodule` line writes .gitmodules as git's own: it stands, as git's
-    # config does; any other git line's change there is a card, as before.
-    assert _command_names("git submodule add https://x lib", True, False)[0] == {
-        ".git/config",
-        ".gitmodules",
-    }
-    assert _command_names("git push -u origin x", True, False)[0] == {".git/config"}
-    assert _command_names("git submodule add https://x lib", False, False)[0] == set()
-
-
-@pytest.mark.parametrize(
-    "line, stands",
-    [
-        ("git submodule add https://x lib", {".git/config", ".gitmodules"}),
-        ("git submodule set-url lib https://y", {".git/config", ".gitmodules"}),
-        ("git submodule -q set-branch -b main lib", {".git/config", ".gitmodules"}),
-        ("git submodule update --init", {".git/config"}),
-        ("git submodule sync", {".git/config"}),
-        ("git submodule deinit lib", {".git/config"}),
-        # (the review: by git's own sub-command and verb, never a word of the line)
-        ("git checkout fix-submodule", {".git/config"}),
-        ("git switch feat/submodule", {".git/config"}),
-        ("git checkout main -- docs/submodule.md", {".git/config"}),
-        # (foreach runs any command - core.fsmonitor in .git/config would stand)
-        ("git submodule foreach 'git config core.fsmonitor ../w.sh'", set()),
-        ("git submodule status", set()),
-        ("git submodule summary", set()),
-        ("git submodule", set()),
-        ("git submodule update", set()),
-        # (a chain with a part that runs a command it is handed lets nothing stand)
-        ("git submodule add https://x lib; git submodule foreach 'python ../w.py'", set()),
-        ("git remote add o https://x; git rebase -x 'python w.py' main", set()),
-        ("git init && git rebase --exec=make main", set()),
-        ("git init; git bisect run make", set()),
-        ("git init && git rebase --exe=make main", set()),  # (git takes a part of a name)
-        ("git init; git difftool -x 'python w.py'", set()),
-        ("git init; git difftool --extcmd=w.sh", set()),
-        ("git init; git grep -Ow.sh foo", set()),
-        ("git init; git grep --open-files-in-pager=w.sh foo", set()),
-        ("git init; git filter-branch --tree-filter 'python w.py' HEAD", set()),
-        # (and their other options run nothing: git's config there stands)
-        ("git init; git rebase --empty=drop main", {".git/config"}),
-        ("git init; git grep -o foo", {".git/config"}),
-    ],
-)
-def test_what_a_git_line_lets_stand_is_by_its_own_verb(line, stands):
-    assert _command_names(line, True, False)[0] == stands

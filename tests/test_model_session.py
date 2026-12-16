@@ -281,12 +281,12 @@ async def test_the_tool_callback_can_end_the_session(cli):
         nonlocal seen
         seen += 1
         if seen > 2:
-            raise SessionStop("step_limit")
+            raise SessionStop("ended by its callback")
         return True, "ok"
 
     script = [{"call": "list_dir"}] * 6 + [{"hang": True}]
     started = time.monotonic()
-    with pytest.raises(SessionStop, match="step_limit") as stopped:
+    with pytest.raises(SessionStop, match="ended by its callback") as stopped:
         await run(make(ClaudeSessionClient, script, said_model="claude-x"), call_tool=limited)
     assert time.monotonic() - started < 15
     assert stopped.value.model == "claude-x"  # (B-410: the model it ran on, on record still)

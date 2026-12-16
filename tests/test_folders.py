@@ -12,9 +12,11 @@ from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outside_folders_scenarios import conversation, project, read
 from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import needs_git
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -453,14 +455,16 @@ def test_a_native_lead_is_refused_a_folder_never_opened_without_a_card(
     assert conversation(client, cid)["read_in"] == []
 
 
+@needs_git
 def test_a_native_agent_in_a_working_copy_is_told_no_folder_can_reach_it(
     claude_app,
     wait_run,
-    project_dir,
+    repo,
     shelf,  # noqa: F811
 ):
     from tests.test_native_copies import LEAD, begin
 
+    project_dir = repo  # (a git project: its working copy is its branch's worktree, 0.2.0)
     client, provider, _ = claude_app(
         [
             {
@@ -480,6 +484,9 @@ def test_a_native_agent_in_a_working_copy_is_told_no_folder_can_reach_it(
     (tool,) = [t for t in snap["tool_calls"] if t["name"] == "ask_folder"]
     assert tool["status"] == "failed" and "working copy" in tool["result"]
     assert tool["outside_folder"] is None
+    assert (
+        next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    )  # (on its branch)
 
 
 def test_a_native_lead_is_not_promised_a_folder_no_cli_is_given(

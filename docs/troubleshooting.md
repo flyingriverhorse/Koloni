@@ -86,7 +86,7 @@ and where the backup is.
 **"Copilot can't use {model} on your account: pick another model"**
 : Or, when Copilot runs as a session and refuses it as it starts: "GitHub Copilot CLI exited with code 1:
   Error: Model "{model}" from --model flag is not available." KOLONİ's list offers a model that your
-  Copilot account or CLI does not take - also one your account's own list names, refused as the turn
+  Copilot account or CLI does not take - also one your account's own list names, refused as an answer
   starts. KOLONİ switches that model off on the Copilot provider's **Models** tab and asks your account
   again; pick another model. See [Copilot on your GitHub account](models/copilot.md#models).
 
@@ -103,15 +103,17 @@ and where the backup is.
   [Set up a CLI](models/setup-cli.md#how-it-runs).
 
 **Tokens show as "–" or "unknown" for a CLI**
-: GitHub Copilot CLI run as a session reports no token counts, and KOLONİ estimates none. The Usage page
-  shows "–" and the agent's window "unknown". Run **Native**, it reports its tokens and AI credits (or
-  premium requests). A CLI on a plan never has a cost either. To see how much of your plan is
+: KOLONİ counts only what a CLI reports, and estimates none: where it said none (a run stopped before
+  it did; Copilot on a model server of your own is not measured) the Usage page shows "–" and the
+  agent's window "unknown". GitHub Copilot CLI reports its
+  tokens and AI credits (or premium requests) run **Native**, and run as a session too - measured
+  with `copilot -p`, not yet seen in a live session ([Set up a CLI](models/setup-cli.md)). A CLI on a plan never has a cost either. To see how much of your plan is
   used, look at the provider's plan meter, which Copilot has on your GitHub account (not on a model
   server of your own). See [Usage and budgets](money/usage.md#plan-meters).
 
-## When a turn fails
+## When an answer fails { #when-a-turn-fails }
 
-A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step under it:
+A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step under it:
 
 | Reason | Next step shown |
 |---|---|
@@ -124,7 +126,7 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 | no model provider is set up | "Add one on the Models page." |
 
 **"the CLI stopped without finishing"**
-: The CLI closed in the middle of its turn. The turn ends within a few seconds, even if a command the
+: The CLI closed in the middle of its answer. The answer ends within a few seconds, even if a command the
   CLI started was still running. The programs it started end with it, as they do when you press
   **Stop**, so none keeps running or spending your plan.
 
@@ -137,54 +139,31 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
   if your model pauses for long.
 
 **"Interrupted by a server restart. Send a message to continue."**
-: KOLONİ stopped while the turn ran. Nothing is run again by itself. Send a message to go on.
+: KOLONİ stopped while the answer ran. Nothing is run again by itself. Send a message to go on.
 
 **"Not sent: KOLONİ restarted"**
 : KOLONİ stopped while your message was queued, so it never reached the Orchestrator. Press **Send**
   under it to send it now, as your newest message.
 
-**"Stopped at its step limit."**
-: An agent used all its steps for this job. A sub-agent's limit is Settings › Limits and money ›
-  More limits › **Steps an agent may take**, with more for a coordinator's recipe. The Orchestrator has none unless
-  you set one on the **Lead** role. Send a message to go on, or split big work into smaller
-  messages. See [Step limits](agents/step-limits.md).
+**`step_limit`** · **"stopped at its role's limit of {limit} steps"** · **"Stopped after the {n} steps it was given"** · **"{name} came to its limit of {taken} steps before its work was done."**
+: An agent of a chat from before 0.2.0 stopped at a step limit - none stops so since: the step limit is gone, and
+  its cards may show in another way, or not at all, and cannot be answered. Send a message to go on with it. What holds an agent now is the
+  tokens and money you set, its loop guard and its clocks: see [What stops an agent](agents/step-limits.md).
 
 **"stopped going round in circles: …"**
 : An agent repeated a call with the same result 10 times in a row, the same call failed the same
   way 5 times, or it wrote the same message 5 times, with nothing moving in between - after it was told once to try
   another way. A sub-agent
-  stopped so fails, and its Orchestrator is told and goes on; for the Orchestrator itself, in a turn you
-  started, a card asked you first: **Go on** or **Stop here**. Read its last calls in the chat, then say
+  stopped so fails, and its Orchestrator is told and goes on; for the Orchestrator itself, in an answer to your own
+  message, a card asked you first: **Go on** or **Stop here**. Read its last calls in the chat, then say
   in a new message what to do differently. See
-  [Step limits](agents/step-limits.md#when-an-agent-goes-round-in-circles).
+  [What stops an agent](agents/step-limits.md#when-an-agent-goes-round-in-circles).
 
 **"stopped: nothing of its work moved for 10 minutes"**
 : A sub-agent changed no file, passed no failing command, opened no agent and got nothing new from a call for 10
-  minutes (in a job while you're away, for Settings' **Stuck after this many minutes with no progress**), twice - it
+  minutes (for an agent that works on after its answer, Settings' **Stuck after this many minutes with no progress**), twice - it
   was told once in between. It fails, and its Orchestrator is told and goes on; no card asks you. See
-  [Step limits](agents/step-limits.md#when-an-agent-moves-nothing).
-
-**"{name} came to its limit of {taken} steps before its work was done."**
-: A sub-agent with nothing kept reached the app's step limit, and its card asks: **Continue (+{n}
-  steps)** or **Stop here**. At Full auto the Orchestrator answers it once for each agent in a turn. See
-  [Step limits](agents/step-limits.md#a-sub-agent-with-nothing-kept).
-
-**"stopped at its role's limit of {limit} steps"**
-: A sub-agent reached the step limit set on its role. While the turn still runs, its kept work's card
-  offers **Continue (+{n} steps)**; {n} is the Project page's **Limits › Continue gives this
-  many more steps** (each project's). Without kept work there is no card. Only you give more past a role's limit: the
-  Orchestrator's go on is refused there, at **Full auto** and while you're away too. The role's limit counts the agent's earlier steps, in
-  later turns too: after the turn, raise **At most this many steps** under **Safety stops for one
-  agent** in the role's form (Agents page), then ask the Orchestrator to go on. A CLI working with its
-  own tools takes no steps KOLONİ can count, so this limit does not hold it.
-
-**"Stopped after the {n} steps it was given"**
-: An agent reached the end of the steps it was given by a Continue, or by the Orchestrator's call at
-  Full auto. {n} is the job's whole count, the steps it had taken plus those given: after a Continue of
-  25 at 25 steps it reads 50. No
-  Continue / Stop here card comes for it again in this turn. If it changed files, its kept work's card
-  has **Continue** while the turn runs; otherwise ask for more in your next message. See
-  [Step limits](agents/step-limits.md#going-on-by-message).
+  [What stops an agent](agents/step-limits.md#when-an-agent-moves-nothing).
 
 **"could not work: Codex kept trying its own tools, which are off when it runs one step at a time (in a discussion, or on a Codex version not measured with KOLONİ)."**
 : Or "could not review: …" for a reviewer. Codex runs one step at a time when it speaks in a discussion,
@@ -192,7 +171,7 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
   "not measured; running the old way"). There its own tools are off, and Codex sometimes tries them.
   KOLONİ tells it to use KOLONİ's tools and tries the step again. A step that asks for any of KOLONİ's
   tools starts the count anew. The third such step in a row (one that tried Codex's own tools and asked
-  for none of KOLONİ's) ends the agent. Each step tried again counts toward its step limit. On a version
+  for none of KOLONİ's) ends the agent. On a version
   not measured, update Codex, or set **How it runs** to **Native** to let it use its own tools. See
   [Set up a CLI](models/setup-cli.md#how-it-runs).
 
@@ -220,9 +199,9 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 : You rejected a command that writes a file or applies a patch. The agent is told "If the change is
   still needed, make it with edit_file / write_file", so it makes the same change as a file change:
 
-    - at **Ask before changes**, it waits on a file-change card with its diff;
-    - at **Auto-edit files**, it is written at once, and **Revert** takes it back;
-    - from a sub-agent, it comes back with its working copy's card (**Take in** or **Discard**).
+    - in the chat's own folder, it is written at once, and **Revert** takes it back (a file that steers
+      agents waits on a file-change card with its diff);
+    - from a sub-agent, it comes back with its branch's card (**Merge** or **Discard**).
 
   If you do not want the change at all, tell the agent so. See
   [Permission levels](use/permissions.md#the-cards).
@@ -230,8 +209,13 @@ A failed turn shows **"Run failed: {Provider}: {reason}."** with a next step und
 ## Taking work in
 
 **"Changed on both sides, and git does not put them together: {files}"**
-: You and an agent changed the same lines. Press **Let an agent resolve the conflicts**, or resolve
-  them yourself.
+: The branch and your project changed the same lines. Ask the Orchestrator to send the agent on: KOLONİ
+  merges your branch into the agent's first, and the agent puts the files together - its next card
+  merges. Or **Discard** it, or merge it yourself with git.
+
+**"Changed in your project since - Take in leaves these: copy what you want by hand from {folder}"**
+: On a kept card: those files changed in your project after the card was made, so **Take in** does not
+  write over them. Copy what you want of them from the folder it names before you **Discard** the card.
 
 **"Your uncommitted changes are in the way (commit, stash or unstage them first): {files}"**
 : Commit, stash or unstage your own changes to those files, then try again.
@@ -279,9 +263,8 @@ requests and tools you allow. See [Data and privacy](security/privacy.md).
 **Can I give a running command some input?**
 No. A command gets no input: what it reads from its input ends at once, so most that ask for some stop there.
 One that waits all the same - for a window it opened, or the network - has no time limit since 0.1.11 unless you
-set one: it runs until you press **Stop** on its row (or on the turn); in a To-do task's turn or a job while
-you're away, the turn ends at **An unattended turn runs at most (hours)** (8 by default) - or a night's stop time -
-and the command with it. Set a **Longest command** (Settings › When you're asked › More) to have such commands
+set one: it runs until you press **Stop** on its row (or on the answer); an agent that works on after its
+answer is stopped at **A background agent runs at most (hours)** where you set it, and the command with it. Set a **Longest command** (Settings › When you're asked › More) to have such commands
 ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs).
 
 **Why can an agent still read `.env` at Full auto?**
@@ -294,27 +277,20 @@ runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks
 **At Full auto, why did a read outside the project still ask me?**
 Since 0.1.12 Full auto's judge decides a plain read outside the project in a chat you watch, and since
 0.1.13 such a read asks nothing there: the judge lets it through, or it is not read - the agent is told why,
-and the read is a line of the turn's [Not done this turn](use/permissions.md#not-done-this-turn), where
+and the read is a line of the answer's [Not done](use/permissions.md#not-done-this-turn), where
 **Allow and go on** lets the agent make it once. That goes too for a read the judge cannot answer, past 20 in
-a turn, a search of your programs' data, a file that holds a key and a folder too wide to judge. The **Read
-outside the project?** card still comes with Full auto's judge switched off, in a turn nobody watches (a
-To-do task's, a chat you went away from, a ☾ Away job), and, at every level, for a store of logins, cookies
+an answer, a search of your programs' data, a file that holds a key and a folder too wide to judge. The **Read
+outside the project?** card still comes with Full auto's judge switched off
+and, at every level, for a store of logins, cookies
 or chats in your programs' data by its name, a secret's name such as `token` or `keys.txt`, ProgramData,
 another user's home and a place KOLONİ keeps (another project's `.koloni/`, its working copies in your
 user-data folder); a CLI's own settings file asks on a card of its own. See [A read outside the
 project](use/permissions.md#a-read-outside-the-project).
 
-**Why did the answer wait for the whole test suite this time?**
-Since 0.1.12, where the last run of the same test command in that folder took 30 seconds or less, the
-answer waits up to 40 seconds for the whole suite, and a failure goes back to be fixed. A longer suite, or
-one with no run on record, still goes on after the answer; if it fails then, KOLONİ says so once under the
-answer. See [How long it waits](use/checked.md#how-long-it-waits).
-
-**The tests failed and no fix round ran, or the rounds ended on "Not a pass": why?**
-Where your message asked that the tests be left alone ("do not touch the tests"), a red test starts no fix
-round: nothing is changed, and you decide. Where a fix round put a file you asked to change back as it was,
-that is no pass and nothing more runs: you decide, and KOLONİ does not take the round's change back for
-you (its own Undo does). See [A stronger model](use/checked.md#a-stronger-model).
+**The tests failed and nothing fixed them: why?**
+Since 0.2.0 no answer sends failing work back by itself: `run_checks` says what failed, and the Orchestrator
+decides - it fixes the work, hands it back to its agent, or tells you. Say "fix the failing tests" to ask. See
+[When the tests fail](use/checked.md#when-the-tests-fail).
 
 **Are canvas positions saved?**
 No. The canvas is drawn from the record each time.

@@ -9,8 +9,7 @@ import threading
 import time
 from dataclasses import replace
 
-from app.agent.words import LISTEN, STILL_AT_WORK
-from app.api import undo
+from app.agent.words import STILL_AT_WORK
 from app.db.models import Message, Run
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate
@@ -94,7 +93,7 @@ def test_door_unit_interleavings(make_client, wait_run, project_dir):
     runner._hearing(lead)
     runner._heard(lead)
     assert runner._door_closes(lead, "completed") is True
-    assert runner.takes_word(cid, topic) == (None, "the turn was ending")
+    assert runner.takes_word(cid, topic) == (None, "the answer was ending")
     # Its answer's or a sub-agent's loop never holds the door.
     assert runner._door_closes(replace(lead, answering=True), "completed")
     gate.release()
@@ -142,7 +141,7 @@ def test_a_word_as_the_turn_ends_enters_it_or_the_queue_once(make_client, wait_r
         ]
         assert heard, (turn, word)  # answered in whichever turn holds it
         # In the open turn (no why), or one of its own: queued as it was ending, or after it.
-        assert why is None if inside else why in (None, "the turn was ending"), (inside, why)
+        assert why is None if inside else why in (None, "the answer was ending"), (inside, why)
 
 
 def test_send_now_from_another_origin_is_403_and_not_the_users_word(
@@ -172,7 +171,7 @@ def test_send_now_from_another_origin_is_403_and_not_the_users_word(
     wait_run(client, cid, run_id)
     runner = client.app.state.runner
     with runner._factory() as session:
-        words = runner._users_words(session, cid, None)
+        words = runner._users_said(session, cid, None)[0]
     assert "mine" in str(words)  # the user's own word, as theirs
     assert "do more" not in str(words)
 
@@ -202,16 +201,12 @@ def test_send_now_queues_with_why(make_client, wait_run, project_dir, monkeypatc
                     setattr(run, key, value)
                 session.commit()
 
-    assert why_with(plan_turn=True) == "this turn takes no message now (a plan turn)"
-    assert why_with(task_id="t1") == "this turn takes no message now (a To-do task's turn)"
-    assert why_with(by_user=False) == "this turn takes no message now (not one you started)"
-    assert why_with(compare_id="x") == "this turn takes no message now (a comparison)"
-    monkeypatch.setattr("app.nights.away.job_turn", lambda _session, _run: True)
-    assert (
-        runner.takes_word(cid, topic)[1]
-        == "this turn takes no message now (a job while you were away)"
-    )
-    monkeypatch.undo()
+    assert why_with(plan_turn=True) == "this answer takes no message now (it writes a plan)"
+    assert why_with(task_id="t1") == "this answer takes no message now (a To-do task's turn)"
+    assert why_with(by_user=False) == "this answer takes no message now (not one you started)"
+    clicked = "this answer takes no message now (your click started it, not a message of yours)"
+    assert why_with(by_user=False, users_click=True) == clicked  # (an approved plan's work)
+    assert why_with(compare_id="x") == "this answer takes no message now (a comparison)"
     # Another topic: queued with why, the open turn untouched.
     other = now(client, cid, "about something else", new_topic=True)
     assert other.status_code == 201
@@ -336,7 +331,9 @@ def test_never_two_lead_steps_at_once(make_client, wait_run, project_dir):
     assert [r["status"] for r in snap["runs"]] == ["completed"]
 
 
-def test_a_listen_step_writes_nothing(make_client, wait_run, project_dir):
+def test_a_step_that_reads_the_word_keeps_its_tools(make_client, wait_run, project_dir):
+    # (G53, the main session's decision: no step of the Orchestrator's is held to reading for
+    # the user's word - what it does about it is its judgement, as for the session here)
     a = Gate()
     client, model, cid, run_id = setup(
         make_client,
@@ -357,9 +354,9 @@ def test_a_listen_step_writes_nothing(make_client, wait_run, project_dir):
     until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
     assert now(client, cid, "also write lead.txt").status_code == 201
     snap = until(client, cid, lambda s: said(s, "I asked Coder"))
-    refused = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "w1")
-    assert refused["result"] == f"error: {LISTEN}"
-    assert not (project_dir / "lead.txt").exists()
+    answering = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "w1")
+    assert answering["status"] == "succeeded", answering["result"]
+    assert (project_dir / "lead.txt").read_text(encoding="utf-8") == "L"
     a.release()
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -441,7 +438,7 @@ def test_send_now_while_a_card_waits_enters_the_turn(make_client, wait_run, proj
             ],
             "Coder": [cmd("pytest -q"), text("ran")],
         },
-        permission_mode="ask",
+        permission_mode="auto_edit",
     )
     until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     until(client, cid, lambda s: statuses(s)["Lead"] == "waiting")
@@ -462,7 +459,6 @@ def test_the_turns_request_stays_its_first_message(make_client, wait_run, projec
     wait_run(client, cid, run_id)
     runner = client.app.state.runner
     with runner._factory() as session:
-        assert undo._asked(session, run_id) == "go"
         first = session.scalar(
             Message.__table__.select()
             .with_only_columns(Message.content)
@@ -483,6 +479,6 @@ def test_the_door_stays_shut_once_the_turn_is_at_its_end(make_client, wait_run, 
     runner = client.app.state.runner
     topic = client.get(f"/api/conversations/{cid}").json()["runs"][0]["topic_id"]
     client.portal.call(runner._shut_door, run_id, None)
-    assert runner.takes_word(cid, topic) == (None, "the turn was ending")
+    assert runner.takes_word(cid, topic) == (None, "the answer was ending")
     gate.release()
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"

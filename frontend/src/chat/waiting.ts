@@ -1,13 +1,10 @@
 import { isReadyCard } from '../agents/teamRun'
 import type {
   Agent,
-  Away,
-  AwayJob,
   BacklogTask,
   Command,
   FileChange,
   Merge,
-  NotesOffer,
   PendingRole,
   PendingSkill,
   Question,
@@ -34,8 +31,6 @@ export type Waiting = { kind: WaitingKind; key: string; agentId: string | null; 
   | { what: 'outside'; item: ToolCall }
   | { what: 'plan'; item: Run }
   | { what: 'merge'; item: Merge }
-  | { what: 'night'; item: { away: Away; job: AwayJob } }
-  | { what: 'notes'; item: NotesOffer }
 )
 
 export const KINDS: WaitingKind[] = ['question', 'decision', 'ready']
@@ -125,28 +120,16 @@ export function waitingOf(conv: ConvState): Waiting[] {
     ...(last?.plan?.status === 'proposed'
       ? [{ ...decision, key: last.id, agentId: null, what: 'plan' as const, item: last }]
       : []),
-    // B-146: a job of Away that waits for your word. (The Orchestrator's offer to go away is no card: its Go away line.)
-    ...conv.away.flatMap(a =>
-      a.status === 'planned'
-        ? []
-        : a.jobs
-            .filter(job => job.state === 'waits')
-            .map(job => ({
-              ...decision,
-              key: `${a.id}:${job.task_id}`,
-              agentId: null,
-              what: 'night' as const,
-              item: { away: a, job },
-            })),
-    ),
-    // K-bilgi 6: what turns found for the Project notes, until your Add or Not now - it holds no turn.
-    ...conv.notesOffers
-      .filter(o => o.status === 'waiting')
-      .map(o => ({ ...decision, key: o.id, agentId: null, what: 'notes' as const, item: o })),
+    // (A card with a file to take in is ready to take in; one whose files are all to copy by hand, or not taken, waits
+    // only for a look and a Discard: a card to answer.)
     ...conv.merges
       .filter(m => m.status === 'pending' || keptToTake(m))
       .map(m => ({
-        kind: m.status === 'pending' ? ('decision' as const) : ('ready' as const),
+        // (G55: a waiting branch's card is ready to merge whatever its files say - git decides)
+        kind:
+          (m.branch && m.taken?.waits) || m.files.some(f => f.state === 'ready')
+            ? ('ready' as const)
+            : ('decision' as const),
         key: m.id,
         agentId: m.agent_id,
         current: true,
@@ -173,14 +156,14 @@ export const decidedTasks = (backlog: BacklogTask[] | null, chat: string): Backl
       (task.po.lead === 'add' ? task.status !== 'proposed' : task.po.lead === 'no' && task.status === 'proposed'),
   )
 
-/** K-yargıç: the commands of this chat Full auto's check of the user's words let run with no card, or did not run - and
- *  those Full auto's judge refused (Refuse and go on) -, not yet OK'd: in the chat's Decided for you, counted by the top
- *  bar's pill and Told you on Work's Ready for you, so that the list can be reached.
+/** The commands of this chat Full auto's judge refused (Refuse and go on), not yet OK'd: in the chat's Decided for you,
+ *  counted by the top bar's pill and Told you on Work's Ready for you, so that the list can be reached. (A record of the
+ *  check of your words, gone in 0.2.0, kept from before is no row.)
  *  shortcut: not in the canvas's count nor Ready's waiting counts; count these there too if one is missed. (Not the
  *  judge's "fine" or "risky": it ran, or the user said on its card. Nor its "unasked", run as with it off: Ready for
  *  you's one row a turn - `unaskedCommands`.) */
 export const judgedCommands = (conv: ConvState): Command[] =>
-  conv.commands.filter(c => (c.judged?.verdict === 'run' || c.judged?.verdict === 'refuse') && !c.judged.seen)
+  conv.commands.filter(c => c.judged?.kind === 'risk' && c.judged.verdict === 'refuse' && !c.judged.seen)
 
 /** The commands of this chat run as with Full auto's judge off, every judge refused for want of room, not yet OK'd: what
  *  Ready for you's Decided for you reads again for (one row a turn there). */
@@ -197,9 +180,7 @@ const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {
   skill: ['skill', 'skills'],
   outside: ['folder outside the project', 'folders outside the project'],
   plan: ['plan', 'plans'],
-  merge: ['Take in to finish', 'Take ins to finish'],
-  night: ['away job waiting', 'away jobs waiting'],
-  notes: ['offer for Project notes', 'offers for Project notes'],
+  merge: ['card to copy from or discard', 'cards to copy from or discard'],
 }
 
 /** What can be answered now, in one line - "1 question · 1 command · 1 copy to take in" - as the canvas says it. */

@@ -1,13 +1,9 @@
-import type { GraphEdge, GraphNode, GroupData, RoundData } from './deriveGraph'
-import { type Box, PORT, ROW_GAP, type Side, SIDES, TEAM_FOOT, route, same, stacked, wallsOf } from './layout'
+import type { GraphEdge, GraphNode, RoundData } from './deriveGraph'
+import { type Box, footOf, PORT, ROW_GAP, type Side, SIDES, route, same, stacked, wallsOf } from './layout'
 
 type Rect = { x: number; y: number; width: number; height: number }
 type Point = { x: number; y: number }
 type Way = { source: string; target: string; points: Point[] }
-
-/** The foot a frame writes its done line in, once its recipe is finished (`wallsOf`). */
-export const footOf = (frame: GraphNode | undefined) =>
-  (frame?.data as GroupData | undefined)?.finished ? TEAM_FOOT : 0
 
 /**
  * The side a card hemmed in by the one beside it leaves by: its foot - or, in an Evolve's frame, its top: under it its line

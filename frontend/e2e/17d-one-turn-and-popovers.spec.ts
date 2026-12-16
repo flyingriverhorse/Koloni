@@ -217,7 +217,7 @@ test('the canvas draws one turn, picked in Recent or from the chat; what a node 
   await expect(requests).toHaveText(['review the port of hello.py'])
   await chat
     .locator('.msg-user', { hasText: 'search fourteen times' })
-    .getByRole('button', { name: /^Copy, restore, show its work/ })
+    .getByRole('button', { name: /^Copy, show its work/ })
     .click()
   await page.getByRole('menuitem', { name: 'Show its work on the canvas' }).click()
   await expect(requests).toHaveText(['search fourteen times'])
@@ -239,14 +239,23 @@ test('in the dark theme Recent and an agent’s node stand out from what they ar
   await expect(work).toContainText('1 agent')
   expect((await work.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   // A turn in which something waits: its row says so.
-  await page.getByLabel('Message', { exact: true }).fill('edit the greeting')
+  // (0.2.0: AGENTS.md steers agents, so its change waits at Auto-edit files.)
+  await page.getByLabel('Message', { exact: true }).fill('edit the greeting: flip the agents file')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const list = page.getByRole('complementary', { name: 'Recent' })
   await openTurns(page)
   await expect(list.locator('.turn-row').getByText('waits for you')).toBeVisible({ timeout: 15_000 })
-  // (The change that waits is brought up in its own window; put away, the canvas is in sight.)
-  await page.getByRole('button', { name: /^Workspace/ }).click()
-  await expect(page.getByRole('region', { name: 'Workspace' })).toHaveCount(0)
+  // (The change that waits is brought up in its own window; put away, the canvas is in sight. This test reads
+  // contrast, not the bring-up: where the window has not come up by itself in time - a race seen once on CI,
+  // 14 Dec, the click then opened it - it is opened by hand first, so that the click below always closes it.)
+  const workspace = page.getByRole('region', { name: 'Workspace' })
+  const workspaceButton = page.getByRole('button', { name: /^Workspace/ })
+  if (!(await workspace.isVisible())) {
+    await workspace.waitFor({ timeout: 10_000 }).catch(() => workspaceButton.click())
+    await expect(workspace).toBeVisible()
+  }
+  await workspaceButton.click()
+  await expect(workspace).toHaveCount(0)
   await openTurns(page)
   await list.locator('.turn-row').filter({ hasText: 'review the greeting' }).click()
   // (The list closes on a turn picked; opened again, it is read, and closed for the panel.)
@@ -272,7 +281,7 @@ test('in the dark theme Recent and an agent’s node stand out from what they ar
   await openTurns(page)
   await list.locator('.turn-row').filter({ hasText: 'edit the greeting' }).click()
   await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
-  await expect(page.getByRole('region', { name: 'Chat' }).getByText('Okay, I left hello.py unchanged.')).toBeVisible({
+  await expect(page.getByRole('region', { name: 'Chat' }).getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible({
     timeout: 15_000,
   })
 })

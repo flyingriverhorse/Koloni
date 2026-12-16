@@ -21,14 +21,13 @@ agent's or model's name - and it answers with a score from 0 to 100, a reason an
 missing for each. No agent opens it: not by naming it in a message, a recipe step or a team. Its
 instructions on its panel are your guidance on what matters when it compares; KOLONİ puts them in its
 own request, and the form of the answer stays KOLONİ's. Since 0.1.12 KOLONİ asks it at a candidates'
-pick that no score, test or flag decides: once below Full auto (its order is KOLONİ's recommendation on
-the card), twice at Full auto (the second in the opposite order; where both put the same candidate
-first, its work can go on with no card - see [Candidates](../use/candidates.md#what-happens) for when).
-It also scores an Evolve's rounds where no measure command is set, and reads the plans of
+pick that no measured fact decides - no score, a tie, or a flagged top score: once, at every level, and
+the one it scores highest goes on with no card ([Candidates](../use/candidates.md#the-judge)). It also
+reads the plans of
 `/candidates` with Plan first on. It is asked on the
 model you give the role here (its models, its own model or a tier), else your Judge model in Settings,
 else the Fast tier's first - never the strongest unless you set it so. Switch the role off and it is
-never asked: the card says "Judge not asked: the Judge role is off". A role already named Judge (in any case) - yours or one an agent
+never asked: the pick's line says "Judge not asked: the Judge role is off". A role already named Judge (in any case) - yours or one an agent
 made - keeps its name; the built-in one is then listed as "Judge (built-in)", and KOLONİ only ever
 asks the built-in one. No role of yours or an agent's can be given a name that ends like that,
 "(built-in)" or "(built-in 2)": that ending is KOLONİ's own.
@@ -36,8 +35,7 @@ asks the built-in one. No role of yours or an agent's can be given a name that e
 Two are named for KOLONİ's hive. The **Hive keeper** keeps the To-do list: it turns a goal into
 tasks, each with what makes it done, and puts them in order. The **Scout** keeps watch on the To-do
 list: it splits vague tasks, asks what is missing, flags duplicates, stale and blocked tasks, and
-checks finished tasks against what makes them done. After each turn KOLONİ also asks a model, in
-the Scout's name, for follow-up tasks (see [To-do](../automation/todo.md#follow-up-tasks)). A role
+checks finished tasks against what makes them done. A role
 of your own that already had one of these names keeps it; the built-in one is then "Hive keeper
 (built-in)" or "Scout (built-in)". A slash command of yours named `scout` would hide behind the
 role's chip in the message box: it is renamed `scout-command`.
@@ -51,7 +49,7 @@ changed: one that names an old role is renamed there, by hand.
 The **Roles** list on the **Teams & roles** tab shows them all. **Filter roles…** searches it, and the
 buttons **All**, **In no team** and **Off** narrow it. Each role has an on / off switch. The
 Orchestrator and the Planner are always on. So are the Coder, Tester, Reviewer, Debugger and Security
-reviewer: KOLONİ's checks and recipes use them, so they have no switch (a chat's teams still decide
+reviewer: KOLONİ's ready recipes use them, so they have no switch (a chat's teams still decide
 whether they are opened there).
 
 In a window narrower than 1280 px the list folds to a **Roles ▸ N** button over the teams, which opens it
@@ -69,8 +67,12 @@ Click a role to open its panel. It has four tabs:
   click switches a tool on or off and saves at once. A role needs at least one tool. The Coder, Tester,
   Reviewer, Debugger and Security reviewer keep the tools their job needs: reading files for all five,
   writing files for the Coder and the Debugger, **Run commands** for the Coder, the Tester and the
-  Debugger. Those tiles stay on, greyed: "Kept: KOLONİ's checks and recipes need it". Their other tools
-  are yours to change, and **Reset to default** still works. A sub-agent never has a tool its opener
+  Debugger. Those tiles stay on, greyed: "Kept: KOLONİ's ready recipes need it". Their other tools
+  are yours to change, and **Reset to default** still works. A Reviewer or Security reviewer an agent opens is also given
+  **Run commands**, held to commands that only read (a read piped into `head` or `Select-Object` too) and
+  the project's test command - your approved one, or one `run_checks` ran in the chat. Give the role a tool
+  that writes a file and it works as any agent that writes: on a branch of its own, its commands asked as
+  the chat's level says ([The review](../use/checked.md#the-review)). A sub-agent never has a tool its opener
   may not hand on: an Orchestrator without **Run commands** gives no Tester one. Tools marked
   "asks" wait for your yes, as the chat's permission level says. Below, the MCP servers and skills the
   role has; you change those on the Tools page.
@@ -89,7 +91,7 @@ Click a role to open its panel. It has four tabs:
 
 | Choice | What it needs | What it means |
 |---|---|---|
-| **Orchestrator** | **From** and **to** | "It picks a tier for each job, inside this range, and says why." |
+| **Orchestrator** | **From** and **to** | "It picks a tier for each job, inside this range, and says why." (Given no why, the agent opens all the same: its **Details** say "no reason given".) |
 | **As the chat** | nothing | "Whatever the chat's model picker says." |
 | **One tier** | **Fast**, **Balanced** or **Strongest** | "Always this tier. The Orchestrator can't change it." |
 | **One model** | a **Provider** and a **Model name** | "Always this model, whatever the job." |
@@ -101,13 +103,13 @@ Click a role to open its panel. It has four tabs:
   Whatever the choice, an agent KOLONİ starts runs on a model you allowed for agents; where a
   provider has no list, on its Default. Where it has a list, that is a row with **Agents may use**
   on, the provider's **Default model** too only where it is such a row. Also when the Orchestrator
-  goes on with an agent in a later turn: it runs on the model it ran on before if that model is
+  goes on with an agent in a later answer: it runs on the model it ran on before if that model is
   still allowed for agents; otherwise on the tier's allowed model, or it is refused and says why.
   **Try first** passes over a model off the list. With no model named, it takes the list's model of
   its tier, else the allowed Default, else the list's first allowed model. Where nothing allowed is
   left for it (a role's **One model** off the list or switched off for agents, or a list with no
   allowed model), the agent does not open, and the Orchestrator is told what you can do about it. Not covered: a
-  role run inside a CLI by the CLI itself (**Run inside the CLI**), a CLI's web search, and a role
+  role run inside a CLI by the CLI itself (**Run inside the CLI**), a CLI's web search or page read, and a role
   set to a provider with no list whose **Agents may use this provider** is off - see
   [Agents may use](../models/tiers.md#agents-may-use).
 
@@ -142,8 +144,8 @@ Click a role to open its panel. It has four tabs:
   **How much it reads** (the context window) says the window found for its model, and where from. Past the
   % set in **Settings › How agents work** ("Summarise a long context at (%)", under More) KOLONİ summarizes the older part, unless its CLI
   keeps its own session: Claude Code compacts its own; Copilot's and Codex's start anew past that % of
-  their bound ([Going on from the last turn](../models/setup-cli.md#going-on-from-the-last-turn)). Where the window is unknown there is no fullness meter and
-  nothing is summarized early - but a CLI lead that starts each turn anew, which is summarized after its turn
+  their bound ([Going on from the last answer](../models/setup-cli.md#going-on-from-the-last-turn)). Where the window is unknown there is no fullness meter and
+  nothing is summarized early - but a CLI lead that starts each answer anew, which is summarized after its answer
   against the catalogue's window for its model where there is one, which only a very long chat reaches
   ([Set up a CLI](../models/setup-cli.md#going-on-from-the-last-turn)). **Set by hand** takes a window of your own.
 
@@ -152,17 +154,19 @@ Click a role to open its panel. It has four tabs:
 
   **Run inside the CLI**: only when the agent that opens it runs in Claude Code or GitHub Copilot CLI run
   **Native** ([experimental](../models/setup-cli.md#experimental-clis)) - Copilot on its newer protocol
-  (1.0.114 on), where its provider is in the team guide. Cheaper, and counts toward
-  no turn or role limit; it is not its own agent on the canvas, stops with the agent that opened it, and
-  is never used while you're away. Not for the Orchestrator or a team's lead. The agent's window and the
+  (1.0.114 on), where its provider is in the team guide. Cheaper, and counts neither as
+  one of the answer's sub-agents nor toward a role limit; it is not its own agent on the canvas, and stops with the agent that opened it.
+  Not for the Orchestrator or a team's lead. The agent's window and the
   canvas show it as an **own sub-agent**, "Checker (inside GitHub Copilot CLI)", with what it did inside
   it. It has its role's own tools only, each asked about as its agent's are (a card where your level
   says so): none of KOLONİ's tools, which are its agent's, and no sub-agent of its own. In Copilot it
   runs on the agent's own model; Copilot is given only these roles, none of its built-in sub-agents, and
   opens one only while it waits for it - one it asks to open in the background, by another name, or
-  with a model, level or anything else of its own choosing, is refused. At **Ask**, a role that can
-  change things is a card before it opens, as opening an agent is.
-- **It may**: **Read and search**, **Write code**, **Run commands**, **Use the web**, or
+  with a model, level or anything else of its own choosing, is refused. Where Settings › How agents
+  work › **Opening a sub-agent** is **Always ask**, Copilot is given none of these roles: each opens as an
+  agent of KOLONİ's, on its card (set while an answer is at work, below Full auto its role is a card first).
+- **It may**: **Read and search**, **Write code**, **Run commands**, **Use the web** (search, requests, read
+  pages), or
   **Pick tools one by one**.
 - **This role will** sums up what the role will do, as you change the form.
 
@@ -177,8 +181,9 @@ Orchestrator or a team lead." Start from:
 - **An expert**: it reads only; an expert changes nothing;
 - **A copy** of another role: it gets that role's servers, skills and knowledge, but not its teams.
 
-Press **Create role**. An agent can also propose a role while it works; you decide on the
-**Create this role?** card. A name is taken where another role's reads the same, whatever its case or a
+Press **Create role**. An agent can also propose a role while it works: below Full auto you decide on
+the **Create this role?** card (a role is instructions later agents run under); at Full auto it is made
+at once. A name is taken where another role's reads the same, whatever its case or a
 look-alike letter - "çevirmen" beside "Çevirmen", "Docſ writer" beside **Docs writer** - for a new role,
 a rename, an agent's proposal and a new team's lead alike: pick another.
 

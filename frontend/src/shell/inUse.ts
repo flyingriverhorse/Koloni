@@ -23,9 +23,9 @@ export interface Known {
   tiers: Tiers | null
 }
 
-/** The tiers a job of the role may be given: any for a Lead that follows the message, a role's range where the Lead picks per job. */
-function tiersOf(role: Role, chat: Conversation | null): Tier[] {
-  if (role.builtin && role.name === 'Lead') return chat?.lead_auto ? TIERS : []
+/** The tiers a job of the role may be given: a role's range where the Lead picks per job (none for the Lead itself). */
+function tiersOf(role: Role): Tier[] {
+  if (role.builtin && role.name === 'Lead') return []
   // ("Never given a tier": a role with a model of its own, or one tier always - its row says where that runs.)
   if (role.tier !== null || role.provider_id) return []
   return TIERS.slice(TIERS.indexOf(role.tier_min ?? 'fast'), TIERS.indexOf(role.tier_max ?? 'strongest') + 1)
@@ -58,10 +58,10 @@ export function inUseBy(chat: Conversation | null, rows: RoleModel[], { roles, t
     roles.filter(role => role.name === row.role && opens(role)).map(role => ({ row, role })),
   )
   const tiered = ({ row, role }: (typeof used)[number]) =>
-    tiersOf(role, chat).map(
+    tiersOf(role).map(
       tier => tiers?.[tier].find(one => one.agents && row.pick_from.includes(one.provider_name))?.provider_name,
     )
-  const names = used.flatMap(one => [one.row.provider_name, one.row.asks_how_hard?.provider_name, ...tiered(one)])
+  const names = used.flatMap(one => [one.row.provider_name, ...tiered(one)])
   // (A provider's name is its own: two are never named alike.)
   const ids = providers.filter(one => names.includes(one.name)).map(one => one.id)
   return {
@@ -73,10 +73,12 @@ export function inUseBy(chat: Conversation | null, rows: RoleModel[], { roles, t
 export const readHealth = (id: string | null) =>
   api.get<Health>(id ? `/health?provider_id=${encodeURIComponent(id)}` : '/health')
 
-/** The top bar's: what /health says of each provider the open chat would run on, and the roles of it that cannot run (`inUseBy`). */
+/** The top bar's: what /health says of each provider the open chat would run on, and the roles of it that cannot run
+ *  (`inUseBy`). Not `fresh` (another chat opened): a provider read before is not asked again. */
 export async function inUseNow(
   get: () => AppStore,
   health: Health | null,
+  fresh = true,
 ): Promise<{ readings: Health[]; cannot: Cannot[] }> {
   const chat = get().conv?.conversation ?? null
   try {
@@ -93,7 +95,8 @@ export async function inUseNow(
     // A reading that fails keeps the last one: one glitch neither quiets the bar nor shows it again after a dismissal.
     // (A provider never read before is left out until it is.)
     const last = (id: string) => get().inUse?.readings.find(one => one.provider_id === id) ?? null
-    const read = (id: string) => (id === health?.provider_id ? health : readHealth(id).catch(() => last(id)))
+    const read = (id: string) =>
+      id === health?.provider_id ? health : (!fresh && last(id)) || readHealth(id).catch(() => last(id))
     return { readings: (await Promise.all(ids.map(read))).filter(one => one !== null), cannot }
   } catch {
     // (No provider at all, or the roles not read: the one reading there is, as before.)

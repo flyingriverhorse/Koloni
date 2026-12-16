@@ -1,36 +1,12 @@
-// Settings' When the work is done, Limits and money, Memory and web and Notifications (0.1.11: This project's sections
-// until then; How agents work and When you’re asked: AppSections.test.tsx).
+// Settings' Limits and money, Memory and web and Notifications (0.1.11: This project's sections until then, When the
+// work is done too - gone in 0.2.0; How agents work and When you’re asked: AppSections.test.tsx).
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { api } from '../api/client'
-import type { Project } from '../api/types'
 import { showExperimental } from '../test-fixtures'
 import { renderApp } from './appHarness'
 
-const project: Project = {
-  id: 'p',
-  name: 'demo',
-  root_path: 'C:/demo',
-  created_at: 't',
-  exec_location: 'host',
-  docker_image: null,
-  docker_network: false,
-  continue_steps: 25,
-  measure_command: null,
-  tests_found: {},
-  test_commands: {},
-  test_runs: [],
-  memory_links: [],
-  finish_way: null,
-  also_in: [],
-  read_in: [],
-  teams_mode: 'none',
-  teams: [],
-  pass_env: null,
-  held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
-}
 // (0.1.11: where commands run, the project map, its tests and git, what a new chat starts with, whose memory recall
 // also looks in, Continue's steps, what runs without asking and the folder's own notes are the Project page's:
 // ProjectPage.test.tsx.)
@@ -47,127 +23,27 @@ async function openMores() {
     await userEvent.click(more)
 }
 
-test('no test command to fill in for added work: what runs is said - the sub-agent’s own tests (0.1.7); the commit of what is taken is set here, sent only when changed', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = renderApp(onSave)
-  await choose(/^When the work is done/)
-  expect(screen.queryByLabelText('Test before adding')).toBeNull()
-  const said = screen.getByText(
-    /^Before its work is added, the tests the sub-agent wrote or changed run in its working copy - only those/,
-  )
-  expect(said).toHaveTextContent(
-    /none written: no test before adding, and the card says so\. KOLONİ’s check at the turn’s end still runs every test\./,
-  )
-  expect(said).toHaveTextContent(
-    /run as every test line is: your command \(set on the map\) and your CI’s approved lines at every level; one the Orchestrator named through Full auto’s judge at Full auto, on its own card below it, and while you are away only where it is ordinary work - where one is held, the card says why\./,
-  )
-  const commit = screen.getByLabelText(/^Save each sub-agent’s work as a git commit/)
-  expect(commit).not.toBeChecked()
-  // (its first sentence stands under the box; the rest of the note is behind ⓘ beside it, closed)
-  const offered = screen.getByText(
-    /^One commit per piece of work\. Offered on the card .* top folder of a git repository\.$/,
-  )
-  expect(within(offered).getByText(/^Always your click: never made by itself\. It commits/)).not.toBeVisible()
-  // The box is named as it was - by all of its note, word for word what the page shows - and not by the
-  // button that opens it. It says so in its own label: a browser leaves a closed hint out of a name.
-  expect(commit).toHaveAccessibleName(
-    /^Save each sub-agent’s work as a git commit One commit per piece of work\. Offered on the card .* top folder of a git repository\. Always your click.* Nothing is pushed\.$/,
-  )
-  // (less the hint's "Learn more →": a link to the guide, no part of the note)
-  const shown = offered.closest('label')!.textContent!.replace('Learn more →', '')
-  expect(commit.getAttribute('aria-label')!.replace(/\s+/g, '')).toBe(shown.replace(/\s+/g, ''))
-  await userEvent.click(commit)
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ git_commit: true })
-  unmount()
-  // What is set is shown; left alone it is not sent.
-  onSave.mockClear()
-  renderApp(onSave, { git_commit: true })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText(/^Save each sub-agent’s work as a git commit/)).toBeChecked()
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-})
-
-test('After a change saves after_change', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  renderApp(onSave, { fix_rounds: 2 })
-  await choose(/^When the work is done/)
-  const box = screen.getByLabelText('After a change')
-  expect(box).toHaveValue('check')
-  expect(
-    within(box)
-      .getAllByRole('option')
-      .map(one => one.textContent),
-  ).toEqual(['Test and review', 'Tests only', 'Nothing'])
-  // (One line, live: what it runs now, when the Reviewer reads, the Fix rounds.)
-  expect(box).toHaveAccessibleDescription(
-    'Runs the test command the Orchestrator names, related tests first, the whole suite in the background; a change over 80 lines or 3 files, or one touching sign-in, secrets or commands, is read by a Reviewer (one more model request). A turn you watch waits for the related tests, and for a whole suite whose last run here took at most 30 seconds (with no related tests, at most 1 minute for the whole suite; in its own working copy, at most 2 minutes for them all). Failing work goes back up to 2 times, then to a stronger model.',
-  )
-  await userEvent.selectOptions(box, 'tests')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ after_change: 'tests' })
-})
-
-test('S11: Then a stronger model is on, and saves off', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  renderApp(onSave, { fix_rounds: 2 })
-  await choose(/^When the work is done/)
-  const box = screen.getByRole('checkbox', { name: /Then a stronger model/ })
-  expect(box).toBeChecked()
-  await userEvent.click(box)
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    expect.stringMatching(/Failing work goes back up to 2 times\.$/),
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ stronger_model: false })
-})
-
-test('the old Finish only when the tests pass switch is gone', async () => {
+test('0.2.0: When the work is done is gone - no such section, no commit box, no note of what runs before work is added; its moved rows are where they went', async () => {
   renderApp(vi.fn())
-  await choose(/^When the work is done/)
-  expect(screen.queryByRole('checkbox', { name: /Finish only when the tests pass/ })).toBeNull()
-})
-
-test('a project moved from the old switch says so once', async () => {
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  renderApp(vi.fn(), { after_change: 'nothing', after_change_from_off: true })
-  await choose(/^When the work is done/)
-  expect(screen.getByTestId('after-change-from-off')).toHaveTextContent(
-    'You had turned off “Finish only when the tests pass”, so this is Nothing: KOLONİ runs no tests after a change.',
-  )
-  expect(screen.getAllByText(/You had turned off/)).toHaveLength(1)
-  // (Chosen otherwise, it says nothing of the old switch.)
-  await userEvent.selectOptions(screen.getByLabelText('After a change'), 'check')
-  expect(screen.queryByTestId('after-change-from-off')).toBeNull()
+  expect(screen.queryByRole('button', { name: /^When the work is done/ })).toBeNull()
+  for (const name of [
+    /^How agents work/,
+    /^When you’re asked/,
+    /^Limits and money/,
+    /^Memory and web/,
+    /^Notifications/,
+  ]) {
+    await choose(name)
+    expect(screen.queryByLabelText(/^Save each sub-agent’s work as a git commit/)).toBeNull()
+    expect(screen.queryByText(/^Before its work is added/)).toBeNull()
+    expect(screen.queryByLabelText('After a change')).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /stronger model|Finish only when the tests pass/ })).toBeNull()
+  }
+  await choose(/^How agents work/)
+  expect(screen.getByRole('group', { name: 'Check by kind of work' })).toBeInTheDocument()
+  await choose(/^Limits and money/)
+  expect(screen.getByLabelText('KOLONİ’s test runs at once')).toBeInTheDocument()
+  expect(screen.getByLabelText('Test processes per run')).toBeInTheDocument()
 })
 
 test('where a search goes is set here, and only what was changed is sent', async () => {
@@ -244,7 +120,8 @@ test('where the system shows no desktop notification the box is off and says so;
   const { unmount } = renderApp(vi.fn(), {}, { desktopAvailable: false })
   await choose(/^Notifications/)
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeDisabled()
-  expect(screen.getByText('A desktop notification is not available on this system.')).toBeInTheDocument()
+  // (said under the box and, since 0.2.0 with no summary sentence after it, as the part's whole line)
+  expect(screen.getAllByText('A desktop notification is not available on this system.')).toHaveLength(2)
   unmount()
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave, { notify_desktop: true }, { desktopAvailable: false })
@@ -298,7 +175,7 @@ test('a successful save keeps the page open, with what another section has not s
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
   await choose(/^Memory/)
-  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
+  await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'cli')
   await choose(/^Limits and money/)
   await userEvent.type(screen.getByLabelText('Stop the work on a message over this many tokens'), '5000')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -306,49 +183,7 @@ test('a successful save keeps the page open, with what another section has not s
   expect(screen.getByRole('form', { name: 'Limits and money' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /^Memory/ })).toHaveTextContent('not saved')
   await choose(/^Memory/)
-  expect(screen.getByLabelText(/^Note what the work found, by itself/)).toBeChecked()
-})
-
-test('noting what a turn found is switched here, says what it costs and that nothing goes into the core by itself; sent only when changed', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = renderApp(onSave)
-  await choose(/^Memory/)
-  const box = screen.getByLabelText(/^Note what the work found, by itself/)
-  expect(box).not.toBeChecked()
-  // what it costs, what it holds up and what it does not do are in sight; how it is made is behind ⓘ, closed
-  const said = screen.getByText(
-    /^After each message’s work, a fast model writes at most three notes of what it found\./,
-  )
-  expect(said.closest('.hint')).toBeNull()
-  expect(said).toHaveTextContent(
-    /one more model request after every message, on your plan or your bill; Usage shows it under that model/,
-  )
-  expect(said).toHaveTextContent(/Nothing goes into the core by itself: that stays your decision\./)
-  expect(said).toHaveTextContent(
-    /While it runs \(at most 90 seconds\) it holds a place like any model step, so the next message may wait for one\./,
-  )
-  const rest = screen.getByText(/^It is the first model you gave the fast tier in the team guide, with no tools\./)
-  expect(rest).not.toBeVisible()
-  expect(rest).not.toHaveTextContent(/90 seconds/)
-  // the box is named by all of its note, and not by the hint's button
-  expect(box).toHaveAccessibleName(
-    /^Note what the work found, by itself After each message’s work, .* The Memory page shows how the last one went\.$/,
-  )
-  expect(box.getAttribute('aria-label')!.replace(/\s+/g, '')).toBe(
-    said.closest('label')!.textContent!.replace('Learn more →', '').replace(/\s+/g, ''),
-  )
-  // Left as it is, nothing is sent: there is nothing to save.
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  expect(onSave).not.toHaveBeenCalled()
-  await userEvent.click(box)
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ auto_notes: true })
-  unmount()
-  renderApp(onSave, { auto_notes: true })
-  await choose(/^Memory/)
-  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ auto_notes: false })
+  expect(screen.getByLabelText('Otherwise search with')).toHaveValue('cli')
 })
 
 // --- slice 35: a page of sections -------------------------------------------------------------
@@ -361,7 +196,6 @@ test('the list is Settings’ sections, in their order - one list, no levels (0.
   expect(rows().map(row => row.textContent)).toEqual([
     'How agents work',
     'When you’re asked',
-    'When the work is done',
     'Limits and money',
     'Memory and web',
     'Notifications',
@@ -376,9 +210,8 @@ test('a chosen section alone is shown, each field under its label as before', as
   renderApp(vi.fn())
   // (How agents work and When you’re asked: AppSections.test.tsx; Continue's steps: the Project page)
   const fields: [RegExp, (string | RegExp)[]][] = [
-    [/^When the work is done/, ['After a change', /^Save each sub-agent’s work as a git commit/]],
-    [/^Memory and web/, [/^Note what the work found, by itself/, 'Search address (SearXNG)', 'Otherwise search with']],
-    [/^Notifications/, [/^Show a desktop notification/, 'Send the day’s summary at']],
+    [/^Memory and web/, ['Search address (SearXNG)', 'Otherwise search with']],
+    [/^Notifications/, [/^Show a desktop notification/]],
     [
       /^Limits and money/,
       [
@@ -412,7 +245,7 @@ test('a section’s Save sends that section alone; a change elsewhere waits wher
   expect(screen.getByRole('button', { name: /^Limits and money/ })).toHaveAccessibleName('Limits and money')
   expect(screen.getByRole('button', { name: /^Limits and money/ })).toHaveAccessibleDescription('not saved')
   expect(screen.getByRole('button', { name: /^Notifications/ })).toHaveTextContent('not saved')
-  expect(screen.getByRole('button', { name: /^When the work is done/ })).not.toHaveTextContent('not saved')
+  expect(screen.getByRole('button', { name: /^Memory and web/ })).not.toHaveTextContent('not saved')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledTimes(1)
   expect(onSave).toHaveBeenCalledWith({ notify_desktop: true })
@@ -433,26 +266,24 @@ test('a value that cannot be sent is marked as not saved, and keeps only its own
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   expect(screen.getByRole('button', { name: /^Limits and money/ })).toHaveTextContent('not saved')
   await choose(/^Memory/)
-  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
+  await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'cli')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ auto_notes: true })
+  expect(onSave).toHaveBeenCalledWith({ search_order: 'cli' })
 })
 
 test('the list and then the fields are reached in turn by the keyboard, each “why” on the way', async () => {
-  renderApp(vi.fn(), {}, { section: 'checks' })
+  renderApp(vi.fn(), {}, { section: 'limits' })
   for (const row of rows()) {
     await userEvent.tab()
     expect(row).toHaveFocus()
   }
-  // (a field's ⓘ is reached before the field)
+  // (the section's first field, its monthly budget, has no ⓘ)
   await userEvent.tab()
-  expect(screen.getAllByRole('button', { name: 'About this' })[0]).toHaveFocus()
-  await userEvent.tab()
-  expect(screen.getByLabelText('After a change')).toHaveFocus()
+  expect(screen.getByLabelText('Monthly budget')).toHaveFocus()
   // A section is chosen from the keyboard too.
-  // (the field's ⓘ, then the last row and back to Notifications)
-  for (let i = 0; i < 4; i++) await userEvent.tab({ shift: true })
-  expect(rows()[5]).toHaveFocus()
+  // (the last row and back to Notifications)
+  for (let i = 0; i < 3; i++) await userEvent.tab({ shift: true })
+  expect(rows()[4]).toHaveFocus()
   await userEvent.keyboard('{Enter}')
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeInTheDocument()
 })
@@ -462,7 +293,7 @@ test('a section whose Save is refused keeps what was said: it is not shown under
   const onSave = vi.fn(() => new Promise<void>((_, reject) => (refuse = reject)))
   renderApp(onSave)
   await choose(/^Memory/)
-  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
+  await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'cli')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await choose(/^Limits and money/)
   refuse({ detail: 'no fast model in the team guide' })
@@ -478,115 +309,24 @@ test('a section saved says so beside its Save, until it is changed again', async
   renderApp(onSave)
   await choose(/^Memory/)
   expect(screen.getByRole('status')).toHaveTextContent('')
-  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
+  await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'cli')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   // (The settings as saved come back: the store holds the PATCH's answer.)
   expect(screen.getByRole('status')).toHaveTextContent('Saved')
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  await userEvent.click(screen.getByLabelText(/^Note what the work found, by itself/))
+  await userEvent.selectOptions(screen.getByLabelText('Otherwise search with'), 'builtin')
   // (Changed again: the status line says what, the bar's Save is back.)
-  expect(screen.getByRole('status')).toHaveTextContent('1 change not saved: Note what the work found, by itself')
+  expect(screen.getByRole('status')).toHaveTextContent('1 change not saved: Otherwise search with')
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
 })
 
-test('the day’s summary is sent at a time set here; emptied, it is not sent any more', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const { unmount } = renderApp(onSave)
+test('Notifications has no day’s summary time any more (0.2.0)', async () => {
+  renderApp(vi.fn(), { notify_desktop: true })
   await choose(/^Notifications/)
-  const at = screen.getByLabelText('Send the day’s summary at')
-  expect(at).toHaveValue('')
-  await userEvent.type(at, '18:30')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ day_note_at: '18:30' })
-  unmount()
-  renderApp(onSave, { day_note_at: '18:30' })
-  await choose(/^Notifications/)
-  await userEvent.clear(screen.getByLabelText('Send the day’s summary at'))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ day_note_at: null })
+  expect(screen.queryByLabelText('Send the day’s summary at')).toBeNull()
 })
 
-// --- 22c: another project's memory --------------------------------------------------------------
-
-const run = (command: string, cwd: string, whose: 'yours' | 'ci' | 'named' | 'kept') => ({
-  command,
-  cwd,
-  yours: whose === 'yours' || whose === 'ci',
-  ci: whose === 'ci',
-  named: whose === 'named',
-})
-
-test('After a change says what the server’s one list runs, and whose each is - never a list of its own', async () => {
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  // (slice 3b: `test_runs` is `proof.test_runs` - a dot folder keeps its dot; kept commands the list leaves out unsaid)
-  const parts: Project = {
-    ...project,
-    test_runs: [
-      run('npm test', 'web', 'yours'),
-      run('make check', '.tools', 'yours'),
-      run('make test', 'api', 'named'),
-      run('python -m pytest -q', '.', 'kept'),
-    ],
-    tests_found: { lib: { command: 'npm run all', from: 'orchestrator', at: '2026-11-22T16:00:00' } },
-  }
-  const { unmount } = renderApp(vi.fn(), {}, { project: parts })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs npm test in web\/, make check in \.tools\/, make test in api\/ \(named by the Orchestrator\), python -m pytest -q in \.\/ \(kept by KOLONİ before 0\.1\.11\), related tests first/,
-  )
-  unmount()
-  const ci = { ...project, test_runs: [run('ruff check .', '.', 'ci'), run('pytest -q', '.', 'ci')] }
-  renderApp(vi.fn(), {}, { project: ci })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs ruff check \. in \.\/ \(from CI\), pytest -q in \.\/ \(from CI\), related tests first/,
-  )
-})
-
-test('After a change names a command the Orchestrator named as its, and its word that there are no tests', async () => {
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  const named = (command: string) => ({ command, from: 'orchestrator', at: '2026-11-29T10:00:00' })
-  const kept = { ...project, tests_found: { '.': named('make test') }, test_runs: [run('make test', '.', 'named')] }
-  const { unmount } = renderApp(vi.fn(), {}, { project: kept })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs make test in \.\/ \(named by the Orchestrator\), related tests first/,
-  )
-  unmount()
-  const none = renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': named('') } } })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs no tests: the Orchestrator says the project has none \(Project page › Tests and git: Forget it takes that back\); a change over/,
-  )
-  expect(screen.getByLabelText('After a change')).not.toHaveAccessibleDescription(/related tests|whole suite|waits/)
-  none.unmount()
-  // (slice 3b: the one it named, turned down on its card - nothing runs)
-  renderApp(vi.fn(), {}, { project: { ...project, tests_found: { '.': { ...named('make test'), refused: true } } } })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    /^Runs no tests: you turned down the command the Orchestrator named \(Project page › Tests and git: Forget it takes that back\); a change over/,
-  )
-})
-
-test('Fix rounds: 1 to 10 beside After a change, saved as fix_rounds', async () => {
+test('Check by kind of work: on by default but Pages; unticking Documents saves check_kinds.docs false (S5a, 0.1.10; no Slides, Diagrams, Data or A test for the change since 0.2.0)', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   vi.spyOn(api, 'get').mockImplementation(
     async path =>
@@ -594,95 +334,28 @@ test('Fix rounds: 1 to 10 beside After a change, saved as fix_rounds', async () 
         ? { compact_at: 75 }
         : path.endsWith('/sites')
           ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  renderApp(onSave, { fix_rounds: 2 })
-  await choose(/^When the work is done/)
-  const box = screen.getByLabelText('Fix rounds')
-  expect(box).toHaveValue('2')
-  expect(
-    within(box)
-      .getAllByRole('option')
-      .map(one => one.textContent),
-  ).toEqual(['Until it passes', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
-  expect(box).toHaveAccessibleDescription(/failing tests or the Reviewer’s blocking findings go back/)
-  await userEvent.selectOptions(box, '10')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ fix_rounds: 10 })
-})
-
-test('k-canli-016: Fix rounds Until it passes - Settings’ null - is chosen and saved as "until"', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
-  )
-  const { unmount } = renderApp(onSave, { fix_rounds: null })
-  await choose(/^When the work is done/)
-  expect(screen.getByLabelText('Fix rounds')).toHaveValue('until')
-  expect(screen.getByLabelText('After a change')).toHaveAccessibleDescription(
-    expect.stringMatching(
-      /Failing work goes back until it passes, while each round makes progress, then to a stronger model\.$/,
-    ),
-  )
-  unmount()
-  renderApp(onSave, { fix_rounds: 2 })
-  await choose(/^When the work is done/)
-  await userEvent.selectOptions(screen.getByLabelText('Fix rounds'), 'until')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ fix_rounds: 'until' })
-})
-
-test('Check by kind of work: on by default but Pages and A test for the change; unticking Slides saves check_kinds.slides false (S5a, 0.1.10)', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
+          : { paths: [], more: 0, partial: false }) as never,
   )
   renderApp(onSave)
-  await choose(/^When the work is done/)
+  await choose(/^How agents work/) // (its More since 0.2.0)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(
     within(group)
       .getAllByRole('checkbox')
       .map(box => (box as HTMLInputElement).checked),
-  ).toEqual([true, true, true, true, false, true, true, true, false])
+  ).toEqual([true, false, true, true, true])
   expect(
     within(group)
       .getAllByRole('checkbox')
       .map(box => box.closest('label')?.textContent?.trim()),
-  ).toEqual([
-    'Documents',
-    'Slides',
-    'Diagrams',
-    'Data',
-    'Pages',
-    'Config',
-    'Scripts',
-    'Code style and types',
-    'A test for the change',
-  ])
+  ).toEqual(['Documents', 'Pages', 'Config', 'Scripts', 'Code style and types'])
   expect(group).toHaveAccessibleDescription(/without a model/)
-  await userEvent.click(within(group).getByRole('checkbox', { name: 'Slides' }))
+  await userEvent.click(within(group).getByRole('checkbox', { name: 'Documents' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { slides: false } })
+  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { docs: false } })
 })
 
-test('Check by kind of work: Pages and A test for the change, off unless ticked, save true; ticked, they show so (S5b, 0.1.10)', async () => {
+test('Check by kind of work: Pages, off unless ticked, saves true; ticked, it shows so - and a saved A test for the change (gone in 0.2.0) shows no box (S5b, 0.1.10)', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   vi.spyOn(api, 'get').mockImplementation(
     async path =>
@@ -690,25 +363,21 @@ test('Check by kind of work: Pages and A test for the change, off unless ticked,
         ? { compact_at: 75 }
         : path.endsWith('/sites')
           ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
+          : { paths: [], more: 0, partial: false }) as never,
   )
   const { unmount } = renderApp(onSave)
-  await choose(/^When the work is done/)
+  await choose(/^How agents work/) // (its More since 0.2.0)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(group).toHaveAccessibleDescription(/375, 768 and 1280 px/)
-  expect(group).toHaveAccessibleDescription(/under Tests only too/)
   await userEvent.click(within(group).getByRole('checkbox', { name: 'Pages' }))
-  await userEvent.click(within(group).getByRole('checkbox', { name: 'A test for the change' }))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { ui: true, test: true } })
+  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { ui: true } })
   unmount()
   renderApp(onSave, { check_kinds: { ui: true, test: true } })
-  await choose(/^When the work is done/)
+  await choose(/^How agents work/) // (its More since 0.2.0)
   const again = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(within(again).getByRole('checkbox', { name: 'Pages' })).toBeChecked()
-  expect(within(again).getByRole('checkbox', { name: 'A test for the change' })).toBeChecked()
+  expect(within(again).queryByRole('checkbox', { name: 'A test for the change' })).toBeNull()
 })
 
 test('Check by kind of work: Config is on, said, and unticking it saves check_kinds.config false (0.1.7)', async () => {
@@ -719,12 +388,10 @@ test('Check by kind of work: Config is on, said, and unticking it saves check_ki
         ? { compact_at: 75 }
         : path.endsWith('/sites')
           ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
+          : { paths: [], more: 0, partial: false }) as never,
   )
   renderApp(onSave)
-  await choose(/^When the work is done/)
+  await choose(/^How agents work/) // (its More since 0.2.0)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(group).toHaveAccessibleDescription(/JSON, YAML and TOML files that parse/)
   expect(within(group).getByRole('checkbox', { name: 'Config' })).toBeChecked()
@@ -741,12 +408,10 @@ test('Check by kind of work: Scripts is on, said, and unticking it saves check_k
         ? { compact_at: 75 }
         : path.endsWith('/sites')
           ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
+          : { paths: [], more: 0, partial: false }) as never,
   )
   renderApp(onSave)
-  await choose(/^When the work is done/)
+  await choose(/^How agents work/) // (its More since 0.2.0)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(group).toHaveAccessibleDescription(
     /shell and PowerShell scripts that parse \(read by their own shell, never run\)/,
@@ -765,12 +430,10 @@ test('Check by kind of work: Code style and types is on, said, and unticking it 
         ? { compact_at: 75 }
         : path.endsWith('/sites')
           ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
+          : { paths: [], more: 0, partial: false }) as never,
   )
   renderApp(onSave)
-  await choose(/^When the work is done/)
+  await choose(/^How agents work/) // (its More since 0.2.0)
   const group = screen.getByRole('group', { name: 'Check by kind of work' })
   expect(group).toHaveAccessibleDescription(/ruff, eslint, tsc and mypy where it has them/)
   expect(within(group).getByRole('checkbox', { name: 'Code style and types' })).toBeChecked()

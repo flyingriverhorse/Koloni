@@ -28,20 +28,6 @@ NET_PATH = re.compile(
 )
 # What sh expands in a word: a wildcard, and a brace (`{a,-}*`).
 _EXPANDS = frozenset("*?[{")
-# git's own commands that rewrite `.git/config` in their ordinary work: a remote, a branch's
-# upstream, a new repository (the write audit lets that stand: `git_writes`).
-_CONFIG_WRITERS = frozenset({"init", "remote", "branch", "checkout", "switch"})
-# `git submodule`'s verbs that rewrite `.git/config` as they work (`update` with `--init`), and
-# of them those that write `.gitmodules` too. Never `foreach` (it runs any command), `status`,
-# `summary` nor a bare `git submodule`.
-_SUBMODULE_CONFIG = frozenset({"add", "init", "sync", "set-url", "set-branch", "deinit"})
-_SUBMODULE_GITMODULES = frozenset({"add", "set-url", "set-branch"})
-# git commands that run a command they are handed with an option: its long name and its letter.
-_HANDS_ON = {
-    "rebase": ("--exec", "x"),
-    "difftool": ("--extcmd", "x"),
-    "grep": ("--open-files-in-pager", "O"),
-}
 
 
 def globs_an_option(line: str) -> bool:
@@ -118,6 +104,29 @@ def split(at: re.Pattern, line: str, whole: Callable[[str], bool]) -> list[str]:
 # A value set, as PowerShell writes one at a command's start - a cast, `${x}`, a member or an
 # index, `+=` too: what follows runs as a line does (`$x = rg KEY ..`, `[string]$h.k += rg x`).
 # (Only at a command's start: tried from every place, a run of `[a]` took half a second.)
+def seen_in(found: re.Match) -> str:
+    """`commands._QUOTED_VALUE`'s match as the scope reader reads it: what leads to the pattern,
+    then the pattern as `pattern_seen` gives it."""
+    return found[1] + pattern_seen(found)
+
+
+def pattern_seen(found: re.Match) -> str:
+    """A search's quoted pattern (`commands._QUOTED_VALUE`'s second group) as the scope reader
+    sees it. Surely a pattern - after `-Pattern`, or right after a searcher's or a filter's name -:
+    one placeholder word in its quotes, never a path nor a wildcard (F640, live: `git diff a b |
+    Select-String -Pattern '^[+-].*x'` read as a wildcard, "searches the whole folder"). Else
+    (`-e`, which another program takes for its code - `perl -e` -, or past options, one of which
+    may take it for its value - `rg -g '*.env'`): its words kept, only what chains (`|;&<>`) out.
+    Past options that take no value it is sure too: findstr's (`/r`), a lone grep's (`-E`, `-v`)."""
+    sure = (
+        r"(?i)\s*(?:(?:rg|grep|egrep|fgrep|sls|select-string)\s+|findstr(?:\s+/[ilnrvxbemop]+)*\s+"
+        r"|grep(?:\s+(?-i:-[iwxFEncvo]+))*\s+(?-i:-e\s+)?)?(?:-pattern\s+)?"
+    )
+    if re.fullmatch(sure, found[1]):
+        return found[2][0] + "p" + found[2][-1]
+    return re.sub(r"[|;&<>]", " ", found[2])
+
+
 VALUE_SET = re.compile(
     r"(?:(?<=[;&|(){}\n])|^)[ \t]*(?:\[[\w.]+\][ \t]*)*"
     r"\$\{?[\w:]+\}?(?:\.\w+|\[[^\]\n]*\])*[ \t]*[-+*/%]?=(?!=)",
@@ -186,6 +195,22 @@ def grouped(line: str) -> str:
     text = "\n".join([*held, line[start:] if depth else ""])
     unset = re.sub(rf"{VALUE_SET.pattern}|\$[\w:]+\s+in\b", " ", text, flags=re.M)
     return re.sub(r"[\"']", " ", unset)
+
+
+def path_splits(word: str, sh: bool) -> list[list[str]]:
+    """A word's path parts as each shell may read them (`commands._path_parts`): as written, split
+    at `\\` and `/`; with `sh`, its escapes resolved (`unescaped`) and split at `/` - each with
+    its short option's stuck values too (`tails`)."""
+    forms = [(word, r"[\\/]"), *([(unescaped(word), "/")] if sh and "\\" in word else [])]
+    return [re.split(at, one) for spelt, at in forms for one in [spelt, *tails(spelt)]]
+
+
+def tails(word: str) -> list[str]:
+    """A short option's value stuck to it, after each of its leading letters (`-o.git/x`,
+    `-xzvpf.koloni/x`: a bundle) - at most 32 letters in, a bounded look; none for a long option
+    or a word that is no option."""
+    letters = re.match(r"-[A-Za-z]{1,32}", word)
+    return [word[at:] for at in range(2, letters.end() + 1)] if letters else []
 
 
 def unescaped(word: str) -> str:
@@ -283,60 +308,3 @@ def looks_bare(root: Path) -> bool:
     whose config an agent could have written (no `.git` name to ask of). Blocking: a look at
     the disk."""
     return not os.path.lexists(root / ".git") and os.path.lexists(root / "HEAD")
-
-
-def git_writes(parts: list[tuple[str | None, list[str]]]) -> frozenset[str]:
-    """What of git's own files a chain of git's own commands (each part's command and its words,
-    `commands._git_alone`) rewrites as it works, for the write audit to let stand: `.git/config`
-    (`git init`, `git remote add`, `git push -u`, `git checkout --track`, `git config` not
-    `--global`, a `git submodule` verb's), `.gitmodules` too (`git submodule add`). Nothing where
-    a part runs a command it is handed (`_runs_one`): what that wrote there is not git's."""
-    if any(_runs_one(sub, rest) for sub, rest in parts):
-        return frozenset()
-    written: set[str] = set()
-    for sub, rest in parts:
-        if sub == "submodule":
-            written |= _submodule_writes(rest)
-        elif (
-            sub in _CONFIG_WRITERS
-            or sub == "push"
-            and bool({"-u", "--set-upstream"} & set(rest))
-            or sub == "config"
-            and not {"--global", "--system"} & set(rest)
-        ):
-            written.add(".git/config")
-    return frozenset(written)
-
-
-def _runs_one(sub: str | None, rest: list[str]) -> bool:
-    """Whether a git command runs a command it is handed: `submodule foreach`, `bisect run`,
-    `filter-branch` (its `--*-filter`s: all of it), and one with its option for that
-    (`_HANDS_ON`: `rebase -x`, `difftool --extcmd`, `grep -O`) - by the option's long name or a
-    part of it, as git takes one (`--exe=`), or its letter in a bundle of short ones (over-read,
-    never under)."""
-    verb = next((word for word in rest if not word.startswith("-")), None)
-    if sub == "filter-branch":
-        return True
-    if sub in ("submodule", "bisect"):
-        return verb == ("foreach" if sub == "submodule" else "run")
-    long, short = _HANDS_ON.get(sub or "", ("", ""))
-    return bool(long) and any(
-        long.startswith(word.partition("=")[0])
-        and len(word.partition("=")[0]) > 2
-        or word.startswith("-")
-        and not word.startswith("--")
-        and short in word
-        for word in rest
-    )
-
-
-def _submodule_writes(rest: list[str]) -> frozenset[str]:
-    """What of git's own files a `git submodule` line (its words past `submodule`) rewrites as it
-    works: `.git/config`, and `.gitmodules` for `add`, `set-url`, `set-branch`; nothing for
-    `foreach`, `status`, `summary` or a bare one."""
-    verb = next((word for word in rest if not word.startswith("-")), None)
-    if verb in _SUBMODULE_GITMODULES:
-        return frozenset({".git/config", ".gitmodules"})
-    if verb in _SUBMODULE_CONFIG or verb == "update" and "--init" in rest:
-        return frozenset({".git/config"})
-    return frozenset()

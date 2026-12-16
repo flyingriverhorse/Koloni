@@ -48,7 +48,7 @@ export function when(iso: string, now = new Date()): string {
     : `${at.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${time}`
 }
 
-/** How much of the message a row shows (and Undo's card, of each turn's request). */
+/** How much of the message a row shows. */
 export const TEXT_CHARS = 60
 
 export const ENDED: Record<Run['status'], TurnEnded> = {

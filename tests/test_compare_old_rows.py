@@ -255,7 +255,7 @@ def test_a_sides_card_is_refused_outside_its_comparison(make_client, project_dir
     client, _model = make_client([])
     _compare_id, cid, (alpha, _beta) = seeded(client, project_dir)
     card = merges_of(client, cid)[alpha]
-    for decision, body in (("approve", {"choices": {}}), ("reject", None)):
+    for decision, body in (("approve", {}), ("reject", None)):
         refused = client.post(f"/api/merges/{card['id']}/{decision}", json=body, headers=ORIGIN)
         assert refused.status_code == 409, (decision, refused.text)
         assert "one side of a comparison" in refused.json()["detail"]
@@ -267,7 +267,7 @@ def test_a_sides_card_is_refused_outside_its_comparison(make_client, project_dir
         client, project_dir, status="chosen", chosen=0, cards=("applied", "kept")
     )
     loser = merges_of(client, cid)[beta]
-    taken = client.post(f"/api/merges/{loser['id']}/approve", json={"choices": {}}, headers=ORIGIN)
+    taken = client.post(f"/api/merges/{loser['id']}/approve", json={}, headers=ORIGIN)
     assert taken.status_code == 409 and "one side of a comparison" in taken.json()["detail"]
     thrown = client.post(f"/api/merges/{loser['id']}/reject", headers=ORIGIN)
     assert thrown.status_code == 200, thrown.text
@@ -307,23 +307,6 @@ def test_a_chat_with_an_open_comparison_is_not_moved_and_one_with_its_copies_is_
     assert delete().json()["deleted"] == [cid]
 
 
-def test_undo_waits_for_an_open_comparisons_choice(make_client, project_dir):
-    client, _model = make_client([])
-    compare_id, _cid, (alpha, _beta) = seeded(client, project_dir)
-    for method in (client.get, client.post):
-        early = method(f"/api/runs/{alpha}/undo", headers=ORIGIN)
-        assert early.status_code == 409, early.text
-        assert "waits for your choice" in early.json()["detail"]
-    chosen = client.post(
-        f"/api/compares/{compare_id}/choose", json={"run_id": alpha}, headers=ORIGIN
-    )
-    assert chosen.status_code == 200, chosen.text
-    assert (project_dir / "greeting.txt").read_bytes() == b"alpha\n"
-    undone = client.post(f"/api/runs/{alpha}/undo", headers=ORIGIN)
-    assert undone.status_code == 200 and undone.json()["revert"] == ["greeting.txt"], undone.text
-    assert not (project_dir / "greeting.txt").exists()
-
-
 def test_the_record_counts_old_comparisons_chosen(make_client, project_dir):
     client, _model = make_client([])
     _id, cid, _runs = seeded(
@@ -341,8 +324,8 @@ NOTE = '[{"text": "The greeting is spelled merhaba.", "about": "greeting"}]'
 
 @pytest.fixture
 def beta_notes(settings_env):
-    """An app whose provider "Beta" (the chosen side's) is its fast model too: the one asked for
-    notes. Returns the client and Beta's model."""
+    """An app whose provider "Beta" (the chosen side's) is its fast model too: the one 0.1.13 asked
+    for notes. Returns the client and Beta's model."""
     beta = ScriptedModel([text(NOTE)], model_id="beta-1")
     app = create_app(load_settings(settings_env), model=ScriptedModel([]), clients={"Beta": beta})
     with TestClient(app, base_url="http://127.0.0.1:8790", headers=ORIGIN) as client:
@@ -360,22 +343,22 @@ def beta_notes(settings_env):
         yield client, beta
 
 
-def test_the_chosen_side_of_an_old_comparison_is_noted_at_the_choice(beta_notes, project_dir):
+def test_the_chosen_side_of_an_old_comparison_asks_no_model_at_the_choice(beta_notes, project_dir):
+    """Until 0.2.0 the chosen side's findings were noted at the choice, by the fast model, where
+    automatic notes were on (the setting a database may still hold): now nothing is asked."""
+    from sqlalchemy import text as sql
+
     client, beta = beta_notes
     compare_id, _cid, (_alpha, chosen) = seeded(client, project_dir)
     pid = client.get("/api/projects").json()[0]["id"]
-    assert client.patch(f"/api/projects/{pid}", json={"auto_notes": True}).status_code == 200
-    assert client.get(f"/api/projects/{pid}/memory").json()["journal"] == []
+    with client.app.state.session_factory() as session:
+        session.execute(sql("UPDATE app_settings SET auto_notes = 1"))
+        session.commit()
     picked = client.post(f"/api/compares/{compare_id}/choose", json={"run_id": chosen})
     assert picked.status_code == 200, picked.text
-    deadline = time.monotonic() + scaled(5)
-    while not (journal := client.get(f"/api/projects/{pid}/memory").json()["journal"]):
-        assert time.monotonic() < deadline, client.get(f"/api/projects/{pid}").json()
-        time.sleep(0.02)
-    assert [note["text"] for note in journal] == ["The greeting is spelled merhaba."]
-    asked = "\n".join(str(m.get("content")) for m in beta.calls[-1])
-    assert "Beta made it." in asked and "Alpha made it." not in asked
-    assert 'Files changed in the turn: "greeting.txt"' in asked  # taken in before it is asked
+    time.sleep(scaled(0.5))  # (0.1.13 asked Beta by then)
+    assert beta.calls == []
+    assert client.get(f"/api/projects/{pid}/memory").json()["journal"] == []
 
 
 def test_a_clash_at_the_choice_of_an_old_comparison_leaves_the_chosen_card_kept(
@@ -397,14 +380,14 @@ def test_a_clash_at_the_choice_of_an_old_comparison_leaves_the_chosen_card_kept(
     assert after[beta]["status"] == "rejected"
     left = after[alpha]
     assert left["status"] == "kept" and left["files"][0]["state"] == "conflict", left
-    # ...decided on its own card, as any kept copy's.
+    # ...decided on its own card, as any kept copy's: its clash is copied by hand (K3b-2), and
+    # its Discard leaves the user's file as it is.
     taken = client.post(
-        f"/api/merges/{left['id']}/approve",
-        json={"choices": {"greeting.txt": "agent"}, "shown": seen(left)},
-        headers=ORIGIN,
+        f"/api/merges/{left['id']}/approve", json={"shown": seen(left)}, headers=ORIGIN
     )
-    assert taken.status_code == 200, taken.text
-    assert (project_dir / "greeting.txt").read_bytes() == b"alpha\n"
+    assert taken.status_code == 409, taken.text
+    assert client.post(f"/api/merges/{left['id']}/reject", headers=ORIGIN).status_code == 200
+    assert (project_dir / "greeting.txt").read_bytes() == b"mine\n"
 
 
 def test_an_old_comparison_is_not_chosen_while_a_side_still_runs(make_client, project_dir):

@@ -40,12 +40,10 @@ def lead_row(client, cid):
 # --- the root cause: an Anthropic provider with no model ----------------------------------
 
 
-@pytest.mark.parametrize("lead_auto", [True, False])
 def test_an_anthropic_provider_with_no_model_is_refused_before_the_turn_with_why(
     team,
     wait_run,
-    project_dir,
-    lead_auto,  # noqa: F811
+    project_dir,  # noqa: F811
 ):
     client, default, fast = team([])
     # As the Models page sends it with the Default model field left empty.
@@ -54,10 +52,7 @@ def test_an_anthropic_provider_with_no_model_is_refused_before_the_turn_with_why
     # Its own client, as the app builds it, not the stand-in every other provider has here
     # (with no model it asks nothing of the network).
     client.app.state.providers.override = None
-    # No tier is given a model: the automatic Lead has nobody to ask, and changes nothing.
-    cid, run_id = begin(
-        client, project_dir, provider_id=provider["id"], model_id=None, lead_auto=lead_auto
-    )
+    cid, run_id = begin(client, project_dir, provider_id=provider["id"], model_id=None)
     run = wait_run(client, cid, run_id)["runs"][0]
     assert run["status"] == "failed"
     error = run["error"]
@@ -71,19 +66,19 @@ def test_an_anthropic_provider_with_no_model_is_refused_before_the_turn_with_why
     assert NAME in row["cannot_run"]
 
 
-def test_with_a_default_model_the_lead_and_its_automatic_choice_have_a_model(
+def test_with_a_default_model_the_lead_has_a_model(
     team,
     project_dir,  # noqa: F811
 ):
-    # (The other places a model could come from - the automatic Lead, a tier, a sub-agent's
-    # tier - give a model's name or nothing at all: it is the provider's default that was empty.)
+    # (The other places a model could come from - a tier, a sub-agent's tier - give a model's
+    # name or nothing at all: it is the provider's default that was empty.)
     client, _default, _fast = team([])
     provider = anthropic(client, default_model="claude-sonnet-5-5")
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"provider_id": provider["id"], "model_id": None, "lead_auto": True},
+        json={"provider_id": provider["id"], "model_id": None},
         headers=OWN,
     )
     row = lead_row(client, cid)

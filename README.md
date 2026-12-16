@@ -23,8 +23,9 @@
 
 KOLONİ runs Claude Code, Codex, GitHub Copilot CLI and agy, plus a local llama.cpp server or
 any OpenAI-compatible API, side by side in one chat with a canvas. The Orchestrator hands parts of the job to
-roles; each sub-agent works in its own copy of your project; what it changed comes back on a card
-with the diff and your tests, and you take it in or discard it. Stop never loses half-done work.
+roles; each sub-agent works on a git branch of its own (in a folder that is no repository, in the
+project itself); what it changed comes back on a card with the diff and the agent's report; the
+Orchestrator takes it in with `take_in`, or you **Merge** or **Discard** it. Stop never loses half-done work.
 Secrets go only into the command that needs them.
 
 It runs on your machine, listens on `127.0.0.1` only, and sends no telemetry. Each CLI still sends
@@ -35,108 +36,115 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/team-canvas.png" alt="A team on the canvas: the Orchestrator, a Web app team frame with its Coder, and the Ready for you card"><br><sub><b>The canvas.</b> Every agent is a box with its model, state and what it did; a team is a frame with its steps and tokens.</sub></td>
-<td width="50%"><img src="docs/images/take-in.png" alt="The Ready for you panel asks: take the work into the project?"><br><sub><b>The card.</b> A team's work stays in its copy until you say Take in, or Ask for changes in your own words.</sub></td>
+<td width="50%"><img src="docs/images/team-canvas.png" alt="A team on the canvas: the Orchestrator and a Web app team frame with its recipe's steps, its lead and its Coder"><br><sub><b>The canvas.</b> Every agent is a box with its model, state and what it did; a team is a frame with its steps and tokens.</sub></td>
+<td width="50%"><img src="docs/images/take-in.png" alt="An older version's Ready for you panel asks: take the work into the project?"><br><sub><b>The card.</b> Work waits on a card until it is taken in - by the Orchestrator with <code>take_in</code>, or by you. (The picture shows an older card, <b>Teams' work is ready</b>; today an agent's branch waits on <b>Merge koloni/… into main?</b>, with <b>Merge</b> and <b>Discard</b>.)</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/ready-morning.png" alt="Work the morning after a night while you were away, on its Ready for you tab beside To-do: the night&#39;s report with a row per job, and what waits for your word"><br><sub><b>The morning.</b> ☾ Away works your To-do through while you are away; Work's Ready for you says what was done and what waits for your word, your To-do on the tab beside it.</sub></td>
+<td width="50%"><img src="docs/images/ready-decided.png" alt="Work, on its Ready for you tab beside To-do: what waits for your word, and Decided for you - one decision of the Orchestrator&#39;s with its reason, OK and Change"><br><sub><b>Ready for you.</b> What waits for your word in one list, and what was decided for you while you were not looking - each with why, OK and Change; your To-do on the tab beside it.</sub></td>
 <td width="50%"><img src="docs/images/usage.png" alt="The Usage page for all projects: what the month cost in a sentence, the budget of all of KOLONİ as ten cells, the last 30 days in a strip, and the table by provider and model"><br><sub><b>Usage.</b> What the month cost and how much of its budget is used, day by day; tokens, AI credits and plan windows as the CLIs reported them; nothing invented.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/checked-review.png" alt="The Checked section under an answer: Tests passed: python check.py - 2 passed; Review: Reviewer - MERGE, no findings; Not checked: a test for the change switched off in Settings"><br><sub><b>Checked.</b> Under the answer, what KOLONİ itself ran and found - from its records, never the model's word.</sub></td>
-<td width="50%"><img src="docs/images/checks-loop.png" alt="The canvas: right of the Orchestrator's three Coders, the Checks · KOLONİ loop - Reviewer ×3, Security reviewer ×3 and Coder · fix ×2, 3 looks, 2 fix rounds, on hold - and its panel listing each round"><br><sub><b>The Checks loop.</b> KOLONİ's looks and the fixes it sent back, one box on the canvas; click it for each round.</sub></td>
+<td width="50%"><img src="docs/images/talk-while-agents-work.png" alt="The chat while its Coder works in the background: the line &quot;1 agent at work&quot; over the chat, opened to At work in this chat with the Coder, since when, and its Stop and Message; the Orchestrator's answer to &quot;how is it going?&quot; while the Coder works on; and the message box with your next words"><br><sub><b>Talk while agents work.</b> The Orchestrator's answer ends while its agents work; you go on writing, and each agent's report wakes its next answer.</sub></td>
+<td width="50%"><img src="docs/images/checked-section.png" alt="The Checked section under an answer: Tests passed: python check.py - 2 passed, and under it No review: run_checks runs none"><br><sub><b>Checked.</b> Under each answer, what ran, what passed and what did not, from KOLONİ's own record - never from the model's words.</sub></td>
 </tr>
 </table>
 
-<sub>The recording above is a real run (Claude Code, haiku), sped up five times. The screenshots are from the app with a scripted test model, so their model names read "fake-qwen".</sub>
+<sub>The recording above is a real run of an older version (Claude Code, haiku), sped up five times: today's card is a branch's <b>Merge</b>, and the rail has no Ready, Board or Triggers. The screenshots are from the app with a scripted test model, so their model names read "fake-qwen".</sub>
 
 ## How it works
 
 1. **Add a provider** on the Models page: a CLI you are signed in to, your llama.cpp server, or an
    API key. Each role can run on a different one; a role on Copilot can take `fusion`.
-2. **Open a folder** and write what you want, at one of three levels: **Ask before changes**,
-   **Auto-edit files** or **Full auto**. **Plan first** adds a plan to approve before anything moves.
+2. **Open a folder** and write what you want, at one of two levels: **Auto-edit files** or
+   **Full auto**. **Plan first** adds a plan to approve before anything moves.
 3. **The Orchestrator works or delegates.** 32 built-in roles (Coder, Reviewer, Tester, Researcher,
    UI designer, Security reviewer, …) and your own; teams with stages; recipes you draw.
-4. **Take it in.** Before an answer ends a turn that changed code, KOLONİ tests the work itself and
-   says under it what was checked. A sub-agent's changes come back as a card with the diff; the tests it
-   wrote run in its copy first, before the card - with your own test command at every level, and with
-   one the Orchestrator named on its own card below Full auto. Take in, discard, or ask for changes. At Auto-edit and Full auto, clean work lands by
-   itself; a git branch merges by itself only at Full auto.
+4. **Agents work on; the work waits on its card.** Each agent works on a git branch of its own, and the
+   Orchestrator's answer can end while it works: you go on writing, and its report wakes the Orchestrator.
+   The work waits on a card, **Merge koloni/coder-3f2a91 into main?**, with the diff; the agent's report
+   says which tests it ran. The Orchestrator takes it in (`take_in`) when it judges it ready, at every level - unless you said
+   you want to look first - and runs your tests with `run_checks` where it judges them worth running (say
+   "run the tests" to have them run); **Merge** and **Discard** on the card are yours. **Checked** under
+   the answer says what passed, what failed and what did not run.
 
 ## What is in the box
 
 - **Agents and teams**: roles, teams with stages (Plan → Build → Check → Write & keep up) - three ready
   ones, Web app, Quality and Docs, and the Orchestrator opens any built-in role the work needs beside
-  them -, recipes (draw, copy, or describe in a sentence), discussions, Candidates from the chat
-  (`/candidates`: the Orchestrator has a role try your message several ways, each in its own copy, and the
-  best goes on; where no score tells them apart, or an Evolve has no measure command, the built-in Judge
-  reads their changes; with Plan first on, each writes a plan and you pick one); a sub-agent that goes round in circles, or moves nothing for 10 minutes in a
-  turn you can be asked in, is told, then stopped. [Roles](docs/agents/roles.md) · [Teams](docs/agents/teams.md) · [Recipes](docs/agents/recipes.md) · [Step limits](docs/agents/step-limits.md)
-- **Talk while agents work**: **Send now** puts your message into the turn at work and the
-  Orchestrator answers it there; it can open agents in the background and stop one; **Stop** on one
-  agent stops it alone, its work kept for Take in. A line over the chat says who is at work, the
-  Orchestrator's step, what waits and what the turn cost; the Orchestrator can ask a second model for
+  them -, recipes (draw, copy, or describe in a sentence; a team's lead runs one on its own git branch, and
+  its work waits on the lead's card for the Orchestrator's `take_in` or your **Merge**), discussions, Candidates from the chat
+  (`/candidates`: the Orchestrator has a role try your message several ways, each on a branch of its own;
+  KOLONİ measures each and tells their order, and the Orchestrator takes in the one it judges best and says
+  why; with Plan first on, each writes a plan and the Orchestrator proposes one for you to approve); a sub-agent that goes round in circles, or moves nothing for 10 minutes under
+  an answer still at work, is told, then stopped. [Roles](docs/agents/roles.md) · [Teams](docs/agents/teams.md) · [Recipes](docs/agents/recipes.md) · [What stops an agent](docs/agents/step-limits.md)
+- **Talk while agents work**: the Orchestrator's answer ends while its agents work, and each agent's
+  report wakes its next answer; **Send now** puts your message into the answer at work and the
+  Orchestrator answers it there; it can stop an agent; **Stop** on one agent stops it alone, its work
+  committed on its branch, on its card. A line over the chat says who is at work, the
+  Orchestrator's step, what waits and what the answer cost; the Orchestrator can ask a second model for
   advice, note a decision for you and read a pull request's reviews. **Stop** on a running command's row
-  ends that command alone (a CLI's own: that CLI's turn), and a command has no time limit unless you or its agent set one. [Talking while agents work](docs/use/talk-while-agents-work.md)
+  ends that command alone (a CLI's own: that CLI's current answer), and a command has no time limit unless you or its agent set one. [Talking while agents work](docs/use/talk-while-agents-work.md)
 - **Evidence**: the canvas and each agent's window show the tools, commands and real diffs as
   recorded; a link to a project file in an answer opens it in the Workspace, with **Show in folder** and
-  **Open** for a document or a picture. Undo a turn; Stop or Stop everything keeps half-done work behind a card.
-  [Chat and canvas](docs/use/chat-and-canvas.md) · [Working copies](docs/use/workspace.md)
+  **Open** for a document or a picture. Say "take that back" and the Orchestrator reverts the commit with git; Stop or Stop everything keeps half-done work behind a card.
+  [Chat and canvas](docs/use/chat-and-canvas.md) · [Branches and Take in](docs/use/workspace.md)
 - **Source Control**: your repository in a bar at the right - what is staged and what is not, each
   file's diff wide in the Workspace, stage, commit as yourself, sync, fetch, pull and push, stashes, the
   branch's graph, and a discard KOLONİ keeps to bring back; a secret is never shown and never staged
   without your word, and a push to main asks once more. [Source Control](docs/use/source-control.md)
-- **Proven finish**: after a turn that changed the project, KOLONİ tests and checks the work itself;
-  **Checked** under the answer says what passed and what did not. It runs your own test command, your CI's
+- **Proof on record**: KOLONİ does not decide when the work is done - it shows what was checked and what
+  was not. In a chat you start, each agent runs the tests of its own change and the Orchestrator runs your
+  project's main check with `run_checks` once the work is together (it measures; a review is a Reviewer the
+  Orchestrator opens for a big or security-touching change), a recipe's work too, once its lead's branch
+  is in. **Checked** under the answer says what
+  passed, what did not, and "Not checked" where nothing ran. It runs your own test command, your CI's
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
-  needs a count of tests that ran, unless the command is yours or an approved CI line. A fix round that
-  undoes the change you asked for is no pass, and "leave the tests alone" in your message starts none. [What KOLONİ checked](docs/use/checked.md)
+  needs a count of tests that ran, unless the command is yours or an approved CI line. Fewer tests than at the last passing run is said by KOLONİ as a fact, whatever the agent says. [What KOLONİ checked](docs/use/checked.md)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
-  delete out of the project or of all of it ask at every level (a send unless at Full auto **Check what I
-  said first** finds a line of yours that allows it; in a chat you watch at Full auto the judge decides a plain push of
-  your feature branch, and a force push of it where its model was measured for it); below Full auto a delete asks too, unless you let
+  delete out of the project or of all of it ask at every level (at Full auto a push goes only on your word: a sentence
+  you typed asking for it, read by a judge model measured for that question, beside the judge's "fine"); below Full auto a delete asks too, unless you let
   agents delete what KOLONİ checks is disposable (a build folder git ignores, a merged branch); at Full
   auto, **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the
   project and git work thrown away too - and refuses one it finds risky, the agent going on another way
   (**Refuse and go on**, a new KOLONİ's default) - or, with **Ask me**, puts it on a card; in a chat you
   watch it also decides a plain read outside the project - your programs' data too, where a login store
   stays a card -: one it lets through is listed under Decided for you, one it does not is not read, and
-  the turn's **Not done this turn** lets you allow it once after the turn; where no judge's provider has
+  the answer's **Not done** lets you allow it once after the answer; where no judge's provider has
   room, the commands it would look at run as with it off, listed once; secret files open only on your word; a key an agent needs comes through `ask_secret` on a hidden card and
   reaches only that command. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
-- **Agents side by side**: each sub-agent in its own copy; a command that reaches another agent's copy,
+- **Agents side by side**: each sub-agent on a branch of its own; a command that reaches another agent's worktree,
   your linked `node_modules` or `.venv`, or stops programs by name asks at every level.
-  [Working copies](docs/use/workspace.md#working-copies)
+  [Branches and Take in](docs/use/workspace.md#working-copies)
 - **Knowledge and memory**: experts learn from docs, a public GitHub repository or a folder on
   this machine (code kept as text, a free symbol map, answers with file:line); notes agents keep
   and you approve - one Memory page, with what the project knows and its sources, and one tool,
   Recall, that looks in both; the Orchestrator keeps a wish you state, from your own words only - for
   every project in your preferences, for this project in its rules on your click. [Memory](docs/memory.md) · [Sources](docs/knowledge.md)
-- **Work**: one page of two tabs - **Ready for you**, what was done (the last ☾ Away's report), one list
+- **Work**: one page of two tabs - **Ready for you**, one list
   of what waits for your word and what was decided for you; and your **To-do**; the Chats, Memory, Tools, Usage and
-  Settings pages say how each thing stands in the same honeycomb cells. [Ready for you](docs/use/ready.md)
+  Settings pages say how each thing stands in the same honeycomb cells, and the bell in the top bar lists what
+  happened out of sight. [Ready for you](docs/use/ready.md)
 - **Project page**: what belongs to one project - where its commands run, its map and tests, what runs
   without asking, its rules - in a window over the chat (⚙ beside the folder button); everything else is
   one Settings list for every project. [The Project page](docs/use/project-page.md) · [Settings](docs/settings.md)
 - **Work over time**: a To-do list of stories and their tasks and bugs - a rough note written
-  as one by the Hive keeper - ticked tasks done in a chat one by one, at its level and on its model
-  (each story, and each task of no story, with a short notebook its turns go on from; each story in a
-  topic of its own, on a git branch of its own that is checked, then merged or sent as a pull request
-  when you close the story), with suggested tasks, and
-  **☾ Away**: your To-do tasks worked through one at a time, each in its own copy - in a git repository
-  on a branch of its own, its push waiting for your Run, or made by KOLONİ as the job ends where the job
-  asked for it and its judge finds your own words do too - until you are back, then one summary of what
-  is done, decided and waiting.
-  [To-do](docs/automation/todo.md) · [☾ Away](docs/automation/overnight.md)
-- **Git and GitHub**: a branch per team, started from your folder as it is (uncommitted work too), its
+  as one by the Hive keeper - that you and the Orchestrator both edit: tell it which tasks to work
+  on, nothing starts by itself (each story, and each task of no story, with a short notebook); the
+  Orchestrator adds what is left itself. Going away? Say so - "do these two, I'm going": the agents work on in the background,
+  each report wakes the Orchestrator's next answer, and a card holds only its own agent; one rule set
+  holds whether you are there or not, and the token limit for one message bounds the whole chain.
+  [To-do](docs/automation/todo.md) · [Leaving work running](docs/automation/overnight.md)
+- **Git and GitHub**: a branch per agent, started from your folder as it is (uncommitted work too), its
   worktree in your project's `.koloni/worktrees/`, and merged or sent as a pull request from the card,
-  carrying the agent's work alone; a push or a pull request you asked for in your message is one click on
-  a card that quotes you, and at Full auto, with the judge on, a plain push of your feature branch runs
-  on the judge's "fine"; a chat started from
+  carrying the agent's work alone; "take that back" and the Orchestrator's git tool reverts the commit; a
+  push or a pull request is a card, and at Full auto a push you typed for goes with no card where your
+  judge model was measured for that question; a chat started from
   a GitHub issue with your own `gh`. [Branches](docs/use/workspace.md#branches)
 - **Money**: tokens and credits per run, plan meters for each CLI, and one monthly budget for all of KOLONİ.
   [Usage and budgets](docs/money/usage.md)
+- **The web**: a search asks a CLI first (after your own SearXNG, where you set one), then KOLONİ's own
+  search; **Read pages** has a CLI read one page for a question and hands back what it made of it, as data.
+  [Settings › Memory and web](docs/settings.md#memory-and-web) · [Reading a page](docs/tools/built-in.md#reading-a-page)
 - **More tools**: MCP servers (each asks before it runs unless you say otherwise) and skills from a
   folder or a GitHub repository. [MCP servers](docs/tools/mcp.md) · [Skills](docs/tools/skills.md)
 
@@ -205,10 +213,11 @@ The Docker image was built and run once. macOS: not yet. Details: [Install](docs
   `.mcp.json`, …) and commands that reach out of the project or off the machine ask at every level,
   with a few exceptions for CLIs run with their own tools ([Known
   limits](docs/reference/known-limits.md#secrets)); below Full auto every harmful or shell-wrapped
-  command asks too, and at Full auto Full auto's judge decides a plain delete in the project and a plain
-  push of your feature branch to its origin (a push it finds risky waits on its card).
+  command asks too, and at Full auto Full auto's judge decides a plain delete in the project; a push goes
+  without a card only on a sentence you typed asking for it, read by a judge model measured for that
+  question.
 - A secret given on a card goes only into that command's environment, never into the chat, the
-  record or the model. A branch holding that turn's secret is deleted, not merged.
+  record or the model. A branch holding a secret given for that work is deleted, not merged.
 - An agent's git on its branch runs none of your repository's hooks, and a pull request never pushes
   commits of yours that origin does not have.
 - Keys are stored in plain text in `runtime/data/koloni.db`; keep `runtime/` private. What leaves

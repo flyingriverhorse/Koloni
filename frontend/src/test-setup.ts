@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeAll } from 'vitest'
+import { resetLookingForTests } from './api/looking'
 import { useScm } from './git/scm'
 import { useSettings } from './state/settings'
 import { resetStoreForTests } from './state/store'
@@ -12,6 +13,7 @@ beforeAll(() => {
   // (And the browser storage a new page has: an earlier file's closed chat panel hid the tabs of a later one.)
   if (typeof window !== 'undefined') localStorage.clear()
   resetStoreForTests()
+  resetLookingForTests() // (the page's words to the server: none of an earlier file's still on its way)
   useVoice.setState(useVoice.getInitialState(), true)
   // (the Source Control bar's own store: closed, no git read yet)
   useScm.setState(useScm.getInitialState(), true)

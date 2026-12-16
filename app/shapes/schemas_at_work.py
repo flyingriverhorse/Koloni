@@ -1,11 +1,13 @@
 """What the user says to a turn and its agents while they work: a message (`MessageIn`, with
 what is asked of its spoken answer) and a word to one agent (`TellIn`)."""
 
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
 from app.shapes.schemas import MessageOut, PermissionMode, RunOut
+
+INT = {"type": "integer"}
 
 
 class SpokenIn(BaseModel):
@@ -57,8 +59,15 @@ class MessageIn(BaseModel):
     # The app's own page only (it fans out agent runs): the turn's Orchestrator opens candidates.
     candidates: CandidatesWish | None = None
     # Where the page wrote `content` around the user's words (Fix it): those words alone, "" for
-    # none - the request the fix ladder reads (`Message.typed`); from no page, read as none.
+    # none - the request the fix rounds read (`Message.typed`); from no page, read as none.
     typed: str | None = Field(None, max_length=20_000)
+    # What of the user's words was pasted, dropped or put in by the page, as the page marked it:
+    # [start, end] code-point offsets into `typed` where it is sent, else into `content`. Read by
+    # hand (`push_ask.ranges`): a value it cannot take makes the whole message pasted, never a 422
+    # that loses the message; with none, the message is not marked - also all pasted for a push.
+    pasted: Annotated[
+        Any, WithJsonSchema({"type": "array", "items": {"type": "array", "items": INT}})
+    ] = None
 
 
 class PostMessageOut(BaseModel):

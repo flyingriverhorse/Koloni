@@ -1,7 +1,8 @@
 """Kanıtlı bitiş S7 (plan decisions 14b, 19): a failing test that passes alone once is flaky (noted
 in the project's memory, not sent back); one that fails on the code as it was before the turn too
 was failing before (said, not sent back); a whole suite that passed is held to the project's last
-green state; a bug fix's new test must fail on the old code. A fake model and a scripted executor."""
+green state. A fake model and a scripted executor; every check is the Orchestrator's run_checks
+(0.2.0: no answer's end runs one) - "sent back" below is its red answer."""
 
 import json
 from pathlib import Path
@@ -10,7 +11,7 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import before_mixin
-from app.checked import proof, proof_before
+from app.checked import proof_before
 from app.db.models import Memory
 from app.llm.model_client import StepResult, ToolCallRequest
 from app.workspace import copies
@@ -19,12 +20,15 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_ci_commands import write as write_flow
+from tests.test_claim_scenarios import git_project
 from tests.test_claim_scenarios import write as write_call
-from tests.test_proof_end_scenarios import PASS, begin, checked, run, texts
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_proof_end_scenarios import PASS, asked, begin, checked, run, texts
 from tests.test_spawn import step
 from tests.test_try_together_scenarios import kept_two, stops, tried
 
 pytestmark = pytest.mark.no_po
+
 
 PYTEST = "python -m pytest -q"
 ONE = "tests/test_a.py::test_x"
@@ -63,8 +67,10 @@ def lines(executor):
     return [command for command, _cwd in executor.started]
 
 
-def told(model, at):
-    return json.dumps(model.calls[at], ensure_ascii=False)
+def told(model, at=-1):
+    """What the Lead was sent at its last step: run_checks' answers among it (0.2.0: nothing is
+    sent back by an end check - `at` is kept for the callers, read from the last request)."""
+    return json.dumps(model.calls[-1], ensure_ascii=False)
 
 
 def throwaways(client) -> list[Path]:
@@ -91,12 +97,14 @@ def test_a_test_that_passes_alone_is_flaky_noted_and_not_sent_back(
     make_client, wait_run, project_dir
 ):
     executor = ScriptedExecutor([failing(ONE), passing(1)])
-    client, model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    client, model = make_client(
+        [write("a.py", "x = 1\n"), asked("k1"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
     assert lines(executor) == [PYTEST, proof_before.alone(PYTEST, [ONE])]
     assert before_mixin.FLAKY.format(id=ONE) in rows, rows
-    assert len(model.calls) == 2  # (nothing sent back)
+    assert len(model.calls) == 3  # (nothing sent back)
     (said,) = notes(client, ONE)
     assert said.endswith("seen 1 times"), said
 
@@ -104,7 +112,14 @@ def test_a_test_that_passes_alone_is_flaky_noted_and_not_sent_back(
 def test_a_flaky_note_counts_its_times(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([failing(ONE), passing(1), failing(ONE), passing(1)])
     client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("again")],
+        [
+            write("a.py", "x = 1\n"),
+            asked("k2"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            asked("k101"),
+            text("again"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
@@ -119,11 +134,13 @@ def test_failures_already_there_before_send_nothing_back(make_client, wait_run, 
     (project_dir / ".venv").mkdir()
     (project_dir / ".venv" / "kept.txt").write_text("the project's own\n", encoding="utf-8")
     executor = ScriptedExecutor([failing(ONE), failing(ONE), failing(ONE)])
-    client, model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    client, model = make_client(
+        [write("a.py", "x = 1\n"), asked("k3"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
-    assert before_mixin.BEFORE.format(n=1, m=0) in rows, rows
-    assert len(model.calls) == 2  # (nothing sent back: not this turn's)
+    assert before_mixin.BEFORE.format(n=1, were="was", m=0) in rows, rows
+    assert len(model.calls) == 3  # (nothing sent back: not this turn's)
     # (The old code's run was in a throwaway copy - gone after; the project and its linked
     # .venv untouched.)
     assert executor.started[2][1] != str(project_dir)
@@ -163,12 +180,19 @@ def test_the_old_codes_run_never_stands_for_the_work(make_client, wait_run, proj
 def test_a_new_failure_beside_an_old_one_names_only_the_new(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([failing(ONE, TWO), failing(ONE, TWO), failing(ONE), passing()])
     client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("fixed")],
+        [
+            write("a.py", "x = 1\n"),
+            asked("k4"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            asked("k102"),
+            text("fixed"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
-    assert before_mixin.BEFORE.format(n=1, m=1) in rows, rows
+    assert before_mixin.BEFORE.format(n=1, were="was", m=1) in rows, rows
     nudge = told(model, 2)
     assert before_mixin.NOT_YOURS.format(ids=ONE).strip() in nudge
 
@@ -176,61 +200,56 @@ def test_a_new_failure_beside_an_old_one_names_only_the_new(make_client, wait_ru
 def test_last_turns_failures_fixed_now_are_said(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([failing(ONE), failing(ONE), failing(ONE), passing()])
     client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("fixed")],
+        [
+            write("a.py", "x = 1\n"),
+            asked("k5"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            asked("k103"),
+            text("fixed"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     wait_run(client, cid, run_id)
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "fix it"}).json()
     rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
-    assert any(one.startswith("1 were failing at the last run (") for one in rows), rows
+    assert any(one.startswith("1 was failing at the last run (") for one in rows), rows
 
 
-def test_a_run_aside_is_no_last_run_of_kolonis(make_client, wait_run, project_dir):
+def test_a_run_aside_is_no_last_run_of_kolonis(make_client, wait_run, project_dir, monkeypatch):
     """try_changes_together's run on agents' work, failing, in a turn before: no "last run" of the
-    project's tests - the work's tests passing now are not said to have been failing then."""
+    project's tests - the work's tests passing now are not said to have been failing then. (A git
+    project: each Coder's work waits on its branch's kept card - what the tool tries, 0.2.0.)"""
+    git_project(project_dir, monkeypatch)
     client, _model, cid, run_id = kept_two(
         make_client,
         project_dir,
         stops(write_call("a.txt", "A")),
         stops(write_call("b.txt", "B")),
-        [step(tried()), text("they clash"), step(write_call("a.py", "x = 2\n", "w2")), text("ok")],
+        [
+            step(tried()),
+            text("they clash"),
+            step(write_call("a.py", "x = 2\n", "w2")),
+            asked(),
+            text("ok"),
+        ],
         parts={"./": PYTEST},
         executor=ScriptedExecutor([failing(ONE), passing()]),
         lead_hands_code=False,
     )
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert snap["runs"][0]["status"] == "completed"
+    assert [m["status"] for m in snap["merges"]] == ["kept", "kept"]
+    assert [t["status"] for t in snap["tool_calls"] if t["name"] == "try_changes_together"] == [
+        "succeeded"
+    ]
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()
     snap = wait_run(client, cid, posted["run"]["id"])
     assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
     rows = rows_of(snap, posted["run"]["id"])
     assert any(one.startswith(f"Tests passed: {PYTEST}") for one in rows), rows
-    assert not any("were failing at the last run" in one for one in rows), rows
-
-
-@pytest.mark.parametrize(
-    ("old", "said", "state"),
-    [
-        (failing("tests/test_bug.py::test_calc"), before_mixin.CAUGHT, "passed"),
-        (passing(1), before_mixin.NOT_CAUGHT, "failed"),
-    ],
-)
-def test_a_bugfix_test_on_the_old_code(make_client, wait_run, project_dir, old, said, state):
-    # (its related tests first, S6: the new test's file - then the whole suite, then the old code)
-    executor = ScriptedExecutor([passing(1), passing(), old])
-    client, _model = make_client(
-        [
-            write("calc.py", "x = 1\n"),
-            write("tests/test_bug.py", "def test_calc(): pass\n", "w2"),
-            text("fixed"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, content="fix the crash in calc")
-    rows = checked(wait_run(client, cid, run_id))
-    assert (said, state) in [(r["text"], r["state"]) for r in rows], rows
-    assert executor.started[2][0] == proof_before.alone(PYTEST, ["tests/test_bug.py"])
-    assert executor.started[2][1] != str(project_dir) and throwaways(client) == []
+    assert not any("failing at the last run" in one for one in rows), rows
 
 
 def test_a_command_that_changed_the_project_means_no_before_run(make_client, wait_run, project_dir):
@@ -239,8 +258,10 @@ def test_a_command_that_changed_the_project_means_no_before_run(make_client, wai
         [
             write("a.py", "x = 1\n"),
             run("python gen.py"),
+            asked("k6"),
             text("done"),
             write("a.py", "x = 2\n", "w2"),
+            asked("k7"),
             text("fixed"),
         ],
         executor=executor,
@@ -248,19 +269,23 @@ def test_a_command_that_changed_the_project_means_no_before_run(make_client, wai
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
     assert before_mixin.NO_BEFORE.format(why=before_mixin.CHANGED_BY_COMMAND) in rows, rows
-    assert len(executor.started) == 4  # (the agent's, the suite, alone, the suite again: no old)
+    assert len(executor.started) == 3  # (the agent's, the suite, alone: no run on the old code)
 
 
-def test_the_last_green_state_holds_a_drop_in_tests_and_a_rise_in_skipped(
+def test_a_drop_in_tests_and_a_rise_in_skipped_are_facts_and_the_count_moves(
     make_client, wait_run, project_dir
 ):
+    # (16 Dec 2026, the owner: whatever the answer says, a drop is said as a fact - a note, the
+    # answer green - and that run is the last passing one from then on)
     executor = ScriptedExecutor([passing(4), passing(3, skipped=2)])
     client, model = make_client(
         [
             write("a.py", "x = 1\n"),
+            asked("k8"),
             text("done"),
             write("pytest.ini", "[pytest]\n", "w2"),
-            text("done"),
+            asked("k9"),
+            text("I removed the obsolete test of the old parser"),
             text("I left it so"),
         ],
         executor=executor,
@@ -268,9 +293,20 @@ def test_the_last_green_state_holds_a_drop_in_tests_and_a_rise_in_skipped(
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     wait_run(client, cid, run_id)
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
-    rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
-    assert "Tests went from 4 to 3 (1 removed)" in rows and "Skipped rose from 0 to 2" in rows
-    assert "Tests went from 4 to 3 (1 removed)" in told(model, 4)
+    snap = wait_run(client, cid, posted["run"]["id"])
+    rows = [
+        (r["kind"], r["state"], r["text"])
+        for m in snap["messages"]
+        if m["role"] == "checked" and m["run_id"] == posted["run"]["id"]
+        for r in m["checked"]
+    ]
+    fewer = "4 → 3: 1 fewer tests ran than at the last passing run"
+    skipped = "2 more skipped than at the last passing run"
+    assert ("count", "note", fewer) in rows and ("count", "note", skipped) in rows, rows
+    assert not any(state == "failed" for _kind, state, _text in rows), rows
+    said = told(model, 4)
+    assert "CHECKS: green" in said and fewer in said and "Put back" not in said, said
+    assert green_ran(client) == 3
 
 
 def green_ran(client):
@@ -281,85 +317,6 @@ def green_ran(client):
     return next(iter(green.values()))["ran"]
 
 
-def test_a_drop_the_answer_says_why_is_the_new_green_state(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([passing(4), passing(3)])
-    client, model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            text("done"),
-            write("pytest.ini", "[pytest]\n", "w2"),
-            text("I removed the obsolete test of the old parser"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST)
-    wait_run(client, cid, run_id)
-    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
-    snap = wait_run(client, cid, posted["run"]["id"])
-    rows = [
-        (r["text"], r["state"])
-        for m in snap["messages"]
-        if m["role"] == "checked" and m["run_id"] == posted["run"]["id"]
-        for r in m["checked"]
-    ]
-    # (excused, still shown: a note quoting the answer - review of S7 - and nothing sent back)
-    assert (
-        before_mixin.EXCUSED.format(
-            said="Tests went from 4 to 3 (1 removed)",
-            why="I removed the obsolete test of the old parser",
-        ),
-        "note",
-    ) in rows, rows
-    assert not any(state == "failed" for _text, state in rows), rows
-    assert len(model.calls) == 4 and green_ran(client) == 3
-
-
-def test_an_excuse_that_names_no_test_hides_nothing(make_client, wait_run, project_dir):
-    # (Review of S7's probe: 4 green, then 1 passed and 3 skipped - "Removed a stray debug
-    # print." is no reason for either: both said, sent back, the green state kept.)
-    executor = ScriptedExecutor([passing(4), passing(1, skipped=3), passing(1, skipped=3)])
-    client, model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            text("done"),
-            write("pytest.ini", "[pytest]\n", "w2"),
-            text("Removed a stray debug print."),
-            text("left as it is"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
-    wait_run(client, cid, run_id)
-    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
-    rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
-    assert "Tests went from 4 to 1 (3 removed)" in rows and "Skipped rose from 0 to 3" in rows, rows
-    assert "in a sentence that names the tests" in told(model, 4)
-    # (R: no test fails - fewer ran, more skipped: said so at the end, not "Still failing")
-    assert proof.STILL_FEWER.format(most=1) in rows, rows
-    assert green_ran(client) == 4
-
-
-def test_a_rise_in_skipped_needs_skip_named(make_client, wait_run, project_dir):
-    # (One removed and one skipped: the answer says why the one went - not why one is skipped.)
-    executor = ScriptedExecutor([passing(4), passing(3, skipped=1), passing(3, skipped=1)])
-    client, model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            text("done"),
-            write("pytest.ini", "[pytest]\n", "w2"),
-            text("I removed the obsolete test of the old parser"),
-            text("left as it is"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
-    wait_run(client, cid, run_id)
-    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
-    rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
-    assert "Skipped rose from 0 to 1" in rows, rows
-    assert "Skipped rose from 0 to 1" in told(model, 4)
-
-
 def test_a_test_that_passed_at_the_last_green_run_and_fails_now_is_a_regression(
     make_client, wait_run, project_dir
 ):
@@ -367,10 +324,13 @@ def test_a_test_that_passed_at_the_last_green_run_and_fails_now_is_a_regression(
     client, model = make_client(
         [
             write("a.py", "x = 1\n"),
+            asked("k16"),
             text("done"),
             write("a.py", "x = 2\n", "w2"),
+            asked("k17"),
             text("done"),
             write("a.py", "x = 3\n", "w3"),
+            asked("k18"),
             text("fixed"),
         ],
         executor=executor,
@@ -406,15 +366,18 @@ def test_only_a_test_that_passed_at_the_green_run_is_a_regression(
     client, _model = make_client(
         [
             write("a.py", "x = 1\n"),
+            asked("k19"),
             text("done"),
             write("a.py", "x = 2\n", "w2"),
+            asked("k20"),
             text("done"),
             write("a.py", "x = 3\n", "w3"),
+            asked("k21"),
             text("fixed"),
         ],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
     wait_run(client, cid, run_id)
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
@@ -436,7 +399,9 @@ def test_the_throwaway_copy_is_gone_after_stop_and_the_project_untouched(
     (project_dir / ".venv" / "kept.txt").write_text("the project's own\n", encoding="utf-8")
     old = Script(["running\n"], hold=gate)
     executor = ScriptedExecutor([failing(ONE), failing(ONE), old])
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), asked("k22"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     deadline = time.monotonic() + scaled(10)
     while len(executor.started) < 3:
@@ -462,38 +427,45 @@ def test_at_ask_with_a_named_line_no_second_card_is_raised(make_client, wait_run
 
     executor = ScriptedExecutor([failing(ONE), passing()])
     client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("fixed")],
+        [
+            write("a.py", "x = 1\n"),
+            asked("k23"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            asked("k104"),
+            text("fixed"),
+        ],
         executor=executor,
     )
     named(client, project_dir, PYTEST)
     cid, run_id = begin(client, project_dir, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
+    (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     assert (
         client.post(
-            f"/api/commands/{asked['id']}/approve", json={"remember": False}, headers=OWN
+            f"/api/commands/{card['id']}/approve", json={"remember": False}, headers=OWN
         ).status_code
         == 200
     )
     snap = wait_run(client, cid, run_id)
-    assert lines(executor) == [PYTEST, PYTEST]  # (no run alone, none on the old code)
+    assert lines(executor) == [PYTEST]  # (no run alone, none on the old code)
     assert before_mixin.NO_BEFORE.format(why=before_mixin.ASKS_AGAIN) in texts(snap)
     assert len([c for c in snap["commands"] if c["status"] in ("proposed", "rejected")]) == 0
 
 
-@pytest.mark.parametrize(
-    ("answer", "said"), [("done", True), ("I removed the obsolete test of the old parser", False)]
-)
-def test_a_removed_test_file_is_said_unless_the_answer_says_why(
-    make_client, wait_run, project_dir, answer, said
+@pytest.mark.parametrize("answer", ["done", "I removed the obsolete test of the old parser"])
+def test_a_removed_test_file_is_said_whatever_the_answer_says(
+    make_client, wait_run, project_dir, answer
 ):
     executor = ScriptedExecutor([passing(4), PASS, passing(3)])
     client, model = make_client(
         [
             write("a.py", "x = 1\n"),
+            asked("k24"),
             text("done"),
             run("git rm tests/test_old.py"),
             write("a.py", "x = 2\n", "w2"),
+            asked("k25"),
             text(answer),
             text("left as it is"),
         ],
@@ -503,10 +475,30 @@ def test_a_removed_test_file_is_said_unless_the_answer_says_why(
     wait_run(client, cid, run_id)
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
-    assert ("Tests went from 4 to 3 (1 removed)" in rows) is said, rows
-    assert (
-        before_mixin.EXCUSED.format(said="Tests went from 4 to 3 (1 removed)", why=answer) in rows
-    ) is not said, rows
+    assert "4 → 3: 1 fewer tests ran than at the last passing run" in rows, rows
+    assert not any("the answer says why" in one for one in rows), rows
+
+
+def test_a_new_failure_the_agent_calls_unrelated_is_still_its_own(
+    make_client, wait_run, project_dir
+):
+    # (A test that fails now, fails alone and passes on the old code is this turn's: what the
+    # agent says of it - "unrelated", "was already failing" - is no measurement. Only the old
+    # code's run says "were failing before" - `test_failures_already_there_before_send_nothing_back`.)
+    unrelated = "The failure of test_x is unrelated to my change; it was already failing."
+    executor = ScriptedExecutor([failing(ONE), failing(ONE), passing()] * 2)
+    client, model = make_client(
+        [write("a.py", "x = 1\n"), asked("k26"), text(unrelated), text(unrelated)],
+        executor=executor,
+    )
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
+    snap = wait_run(client, cid, run_id)
+    rows = [(r["text"], r["state"]) for r in checked(snap)]
+    assert any(t.startswith("Tests failed") and s == "failed" for t, s in rows), rows
+    assert not any(
+        t.startswith("Tests passed") or "failing before this turn" in t for t, _s in rows
+    ), rows
+    assert "FAILED" in told(model, 2)  # (sent back)
 
 
 def test_an_unusual_test_name_a_run_printed_is_never_run_again(make_client, wait_run, project_dir):
@@ -523,12 +515,19 @@ def test_an_unusual_test_name_a_run_printed_is_never_run_again(make_client, wait
         ]
     )
     client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("fixed")],
+        [
+            write("a.py", "x = 1\n"),
+            asked("k27"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            asked("k105"),
+            text("fixed"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     snap = wait_run(client, cid, run_id)
-    assert lines(executor) == [PYTEST, PYTEST], lines(executor)  # (no run alone, none on old code)
+    assert lines(executor) == [PYTEST], lines(executor)  # (no run alone, none on old code)
     assert before_mixin.UNUSUAL.format(ids=f"{crafted}, --co") in texts(snap), texts(snap)
     assert "FAILED" in told(model, 2)  # (sent back: not known to be anyone else's)
     assert notes(client, crafted) == [] and throwaways(client) == []
@@ -541,7 +540,14 @@ def test_a_run_alone_that_ran_no_tests_is_no_verdict(make_client, wait_run, proj
         [failing(ONE), Script([f"{ONE}\n\n1 test collected in 0.01s\n"]), passing(1), passing()]
     )
     client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("fixed")],
+        [
+            write("a.py", "x = 1\n"),
+            asked("k28"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            asked("k106"),
+            text("fixed"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
@@ -571,6 +577,7 @@ def test_the_old_code_in_the_throwaway_copy_is_its_bytes(make_client, wait_run, 
         [
             write("crlf.py", "x = 3\r\n"),
             write("lf.py", "x = 3\n", "w2"),
+            asked("k29"),
             text("done"),
             text("left as it is"),
         ],
@@ -590,25 +597,6 @@ def test_the_old_code_in_the_throwaway_copy_is_its_bytes(make_client, wait_run, 
         compile(data, "m.py", "exec")
 
 
-def test_a_bugfix_test_with_an_unusual_name_is_not_run_on_the_old_code(
-    make_client, wait_run, project_dir
-):
-    executor = ScriptedExecutor([passing(), passing()])
-    client, _model = make_client(
-        [
-            write("calc.py", "x = 1\n"),
-            write("tests/test_bug$(whoami).py", "def test_calc(): pass\n", "w2"),
-            text("fixed"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, content="fix the crash in calc")
-    rows = texts(wait_run(client, cid, run_id))
-    assert before_mixin.UNUSUAL.format(ids="tests/test_bug$(whoami).py") in rows, rows
-    assert not any("$(" in one for one in lines(executor)), lines(executor)
-    assert before_mixin.CAUGHT not in rows and before_mixin.NOT_CAUGHT not in rows
-
-
 def test_the_green_state_keeps_the_passes_of_a_run_with_coverage_flags(
     make_client, wait_run, project_dir
 ):
@@ -624,7 +612,9 @@ def test_the_green_state_keeps_the_passes_of_a_run_with_coverage_flags(
         ]
     )
     executor = Measuring([green], {"a.py": ([1], [])})
-    client, _model = make_client([write("a.py", "x = 1\n"), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("a.py", "x = 1\n"), asked("k30"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
     wait_run(client, cid, run_id)
     assert "--cov" in executor.started[0][0], executor.started
@@ -673,10 +663,13 @@ def test_a_ci_check_failing_only_where_the_turn_did_not_change_is_no_round(
     client, model = make_client(
         [
             write(mine, "x = 1\n"),
+            asked("k31"),
             text("done"),
             write(mine, "x = 2\n", "w2"),
+            asked("k32"),
             text("done"),
             write(mine, "x = 3\n", "w3"),
+            asked("k33"),
             text("fixed"),
         ],
         executor=executor,
@@ -690,7 +683,7 @@ def test_a_ci_check_failing_only_where_the_turn_did_not_change_is_no_round(
         before_mixin.LINT_BEFORE.format(files="old.py", command="from CI: ruff format --check ."),
     )
     if case == "old file":
-        assert note in rows and len(model.calls) == 4, rows  # (no round: nothing sent back)
+        assert note in rows and len(model.calls) == 6, rows  # (nothing sent back)
         assert [one for one, _cwd in executor.started] == [
             "ruff format --check .",
             "python -m pytest -q",
@@ -698,20 +691,26 @@ def test_a_ci_check_failing_only_where_the_turn_did_not_change_is_no_round(
         ]
         assert executor.started[2][1] != str(project_dir)  # (on the old code: a copy)
     else:
-        assert note not in rows and len(model.calls) == 6, rows  # (one round)
+        assert note not in rows and len(model.calls) == 6, rows  # (said: the turn's own)
 
 
-def test_tests_deleted_outside_koloni_are_no_turns_drop(make_client, wait_run, project_dir):
+def test_tests_deleted_outside_koloni_are_the_same_fact(make_client, wait_run, project_dir):
     # (R, CL-345: 4 green; a test file deleted by hand before the next turn, which changes app
-    # code only - 3 run: not its change. Said, nothing sent back, the green state moves to 3.
-    # Before: "Tests went from 48 to 45" sent back twice, the work not taken in. Third round: by
-    # test id - the one missing lives in a file the turn did not touch.)
+    # code only - 3 run. Said as a fact like any drop (16 Dec 2026: who took them is not KOLONİ's
+    # to tell), nothing sent back, the last passing run moves to 3.)
     (project_dir / "tests").mkdir()
     (project_dir / "tests" / "test_old.py").write_text("def test_old(): pass\n", encoding="utf-8")
     four = ["tests/test_old.py::test_old", *(f"tests/test_a.py::test_{n}" for n in range(3))]
     executor = ScriptedExecutor([listing(four), listing(four[1:])])
     client, model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("done")],
+        [
+            write("a.py", "x = 1\n"),
+            asked("k34"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            asked("k107"),
+            text("done"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, check_command=PYTEST)
@@ -725,9 +724,9 @@ def test_tests_deleted_outside_koloni_are_no_turns_drop(make_client, wait_run, p
         if m["role"] == "checked" and m["run_id"] == posted["run"]["id"]
         for r in m["checked"]
     ]
-    said = before_mixin.NOT_OURS.format(said="Tests went from 4 to 3 (1 removed)")
+    said = "4 → 3: 1 fewer tests ran than at the last passing run"
     assert (said, "note") in rows and not any(state == "failed" for _t, state in rows), rows
-    assert len(model.calls) == 4 and green_ran(client) == 3  # (nothing sent back)
+    assert len(model.calls) == 6 and green_ran(client) == 3  # (nothing sent back)
 
 
 CALC_TESTS = "def test_one():\n    pass\n\n\ndef test_two():\n    pass\n"
@@ -752,13 +751,9 @@ def second_turn(
     total=None,
 ):
     """Green at a first turn's run (48); `by_hand` done to the project between the turns; then a
-    turn by a recipe at Full auto - its one step, Fix it (Coder), writes tests/test_calc.py as
-    `edited` (it was CALC_TESTS) and fixes calc.py; KOLONİ's checks run in its copy, `counts`
-    passing. Its Checked rows, whether the work went in, and the scripted model."""
-    from tests.test_chat_teams_scenarios import OWN, teams_of
-    from tests.test_recipe_run_scenarios import made
-    from tests.test_recipes_scenarios import graph
-    from tests.test_recipes_scenarios import step as part
+    turn at Full auto whose Coder writes tests/test_calc.py as `edited` (it was CALC_TESTS) and
+    fixes calc.py; the Orchestrator's run_checks runs on its work, `counts` passing. Its Checked rows, whether the work went in, and the scripted model."""
+    from tests.test_chat_teams_scenarios import OWN
     from tests.test_spawn import spawn
 
     (project_dir / "tests").mkdir(exist_ok=True)
@@ -768,8 +763,10 @@ def second_turn(
         {
             "Lead": [
                 write("a.py", "x = 1\n"),  # (no related test: the whole suite now - green)
+                asked("k35"),
                 text("done"),
                 spawn("Coder", "fix it", "c1"),
+                asked("k36"),  # (once the Coder's work is in)
                 *[text(f"done {i}") for i in range(4)],
             ],
             "Coder": [
@@ -785,27 +782,12 @@ def second_turn(
             else [passing(48), *[passing(*counts)] * 8]
         ),
     )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST, fix_rounds=1)
+    cid, run_id = begin(client, project_dir, check_command=PYTEST)
     wait_run(client, cid, run_id)
     if by_hand:
         by_hand()
-    recipe = made(
-        client,
-        "Just fix it",
-        {
-            **graph([part("fix", "Fix it", {"role": "Coder"})], [("start", "fix"), ("fix", "end")]),
-            "checks": {"tests": True, "review": False},
-        },
-    )
-    web = teams_of(client)["Web app"]
     patched = client.patch(
-        f"/api/conversations/{cid}",
-        json={
-            "spawn_approval": "never",
-            "teams_mode": "manual",
-            "teams": [{"team_id": web["id"], "recipe_id": recipe["id"]}],
-        },
-        headers=OWN,
+        f"/api/conversations/{cid}", json={"spawn_approval": "never"}, headers=OWN
     )
     assert patched.status_code == 200, patched.text
     second = client.post(
@@ -822,14 +804,13 @@ def second_turn(
     return rows, taken.exists() and taken.read_text(encoding="utf-8") == "x = 2\n", model
 
 
-def test_a_turn_that_adds_a_test_to_a_file_takes_on_tests_deleted_by_hand_in_0_1_7(
+def test_a_turn_that_adds_a_test_beside_tests_deleted_by_hand_says_the_drop_as_a_fact(
     make_client, wait_run, project_dir
 ):
     # (R, the live shape: 48 green, test_old.py's 3 tests deleted by hand, the turn adds a test to
-    # test_calc.py and fixes the code - 46 run. Every test missing lives in a file it did not
-    # touch - but it touched a test file: conservative in 0.1.7, the drop is its own (the ids
-    # collected at the turn's start tell the two apart in 0.1.8))
-    rows, taken, _model = second_turn(
+    # test_calc.py and fixes the code - 46 run. 16 Dec 2026: a fact, never a failure - whose the
+    # drop is, the Orchestrator and the user judge)
+    rows, _taken, _model = second_turn(
         make_client,
         wait_run,
         project_dir,
@@ -838,28 +819,28 @@ def test_a_turn_that_adds_a_test_to_a_file_takes_on_tests_deleted_by_hand_in_0_1
         by_hand=lambda: (project_dir / "tests" / "test_old.py").unlink(),
         ids=[one for one in GREEN if "test_old" not in one] + ["tests/test_calc.py::test_three"],
     )
-    assert ("Tests went from 48 to 46 (2 removed)", "failed") in rows and not taken, rows
-    assert before_mixin.NOT_OURS.format(said="Tests went from 48 to 46 (2 removed)") not in [
-        text for text, _state in rows
-    ], rows
+    said = "48 → 46: 2 fewer tests ran than at the last passing run"
+    assert (said, "note") in rows and not any(state == "failed" for _t, state in rows), rows
 
 
 @pytest.mark.parametrize(
     ("edited", "counts", "said"),
     [
-        ("def test_one():\n    pass\n", (47,), "Tests went from 48 to 47 (1 removed)"),
+        (
+            "def test_one():\n    pass\n",
+            (47,),
+            "48 → 47: 1 fewer tests ran than at the last passing run",
+        ),
         (
             CALC_TESTS.replace("def test_two", "@pytest.mark.skip\ndef test_two"),
             (48, 1),
-            "Skipped rose from 0 to 1",
+            "1 more skipped than at the last passing run",
         ),
     ],
     ids=["a_test_removed", "a_skip_added"],
 )
-def test_a_turn_that_takes_a_test_away_or_skips_one_is_still_sent_back(
+def test_a_turn_that_takes_a_test_away_or_skips_one_says_it_as_a_fact(
     make_client, wait_run, project_dir, edited, counts, said
 ):
-    rows, taken, _model = second_turn(make_client, wait_run, project_dir, edited, counts)
-    assert (said, "failed") in rows, rows
-    assert any(text.startswith("Sent back to fix") for text, _st in rows), rows
-    assert not taken, rows
+    rows, _taken, _model = second_turn(make_client, wait_run, project_dir, edited, counts)
+    assert (said, "note") in rows and not any(state == "failed" for _t, state in rows), rows

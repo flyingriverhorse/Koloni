@@ -1,37 +1,40 @@
-"""K-buyuk-proje, third slice: the copy of an agent that works in one part of a project holds only
-that part, the project root's own files and the usual links. The rest is read in the project, by
-full path, and never changed from the copy; Take in, behind and refresh see only what the copy
-holds - a part left out of it is never a deletion."""
+"""An agent that works in one part of a project (spawn_agent's `folder`, or a chat set to a part).
+
+K2 (15 Dec 2026): in a git project it works on a branch of the WHOLE project, as any agent the
+Orchestrator opens does - its commands run in its part's folder of that worktree, it is told its
+part's AGENTS.md and test command as before, and what it changes anywhere in the project is on its
+branch's one card. Where git holds no branch it works in the project itself. No part copy is made
+any more.
+
+What stays from K-buyuk-proje's third slice: the copy of ONE part an older KOLONİ made (its part,
+the root's own files, the links) - still read for an old card after the upgrade (`copies.load` /
+`kept` with the records' part; `tests/test_old_kept_cards.py` takes and discards one). The first
+tests here pin that layout with `copies.make(part=...)`, which nothing but them makes now."""
 
 import json
+import os
 import shutil
 import subprocess
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from sqlalchemy import select
 
-from app.config import load_settings
+from app.agent.take_in_mixin import NO_PLACE_TOLD
+from app.agent.take_in_texts import MERGED
 from app.db.models import Agent
-from app.db.session import make_engine, make_session_factory
-from app.main import create_app
 from app.workspace import copies
 from tests.conftest import Gate
-from tests.fakes import Script, ScriptedExecutor, ScriptedModel
-from tests.keyed import TestClient
+from tests.fakes import Script, ScriptedExecutor
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN, calls, write
-from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
-from tests.test_copy_later_scenarios import again
-from tests.test_copy_runner import card_of, here, kept_folders
-from tests.test_native_copies import begin
-from tests.test_parallel import until
 from tests.test_project_map import _link, _put
 from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import needs_git, repository
+from tests.test_take_in_tool import result_of, take
 
 SECRET = "TOKEN=sk-web-secret-123"
-VENV = "..\\.venv\\Scripts\\python.exe -m pytest"
+LONG = 20.0
 
 
 def mono(root: Path) -> Path:
@@ -70,6 +73,9 @@ def held(copy: copies.Copy) -> list[str]:
         for p in copy.root.rglob("*")
         if p.is_file() and ".venv" not in p.parts
     )
+
+
+# --- an older KOLONİ's copy of one part, as an old card reads it -----------------------------
 
 
 def test_a_part_copy_holds_only_its_part_the_root_files_and_the_links(project, runtime):
@@ -113,25 +119,6 @@ def test_a_root_file_the_project_turned_into_a_folder_is_no_change_of_the_copy(p
     copy = copies.make(project, runtime, "a1", part="core/")
     (project / "conftest.py").unlink()
     _put(project, {"conftest.py/x.py": ""})  # (the user's, since: not the part copy's)
-    assert copy.changes() == []
-
-
-def test_behind_and_refresh_ignore_the_other_parts(project, runtime):
-    copy = copies.make(project, runtime, "a1", part="core/")
-    _put(
-        project,
-        {
-            "core/pkg/a.py": "A = 3\n",
-            "web/notes.txt": "new",
-            "web/new.txt": "n",
-            "docs/more.md": "m",
-            "README.md": "root",
-        },
-    )
-    assert sorted(copy.behind()) == ["README.md", "core/pkg/a.py"]
-    assert not copy.refresh("web/notes.txt") and not copy.refresh("web/new.txt")
-    assert not (copy.root / "web").exists()
-    assert copy.refresh("core/pkg/a.py") and copy.refresh("README.md")
     assert copy.changes() == []
 
 
@@ -203,509 +190,212 @@ def test_a_restart_keeps_the_part_and_a_forged_note_changes_nothing(project, run
     assert kept.two_way and kept.part == "core/" and kept.changes() == []
 
 
-# --- in a turn ------------------------------------------------------------------------------
-
-
-def started(make_client, root, scripts, executor):
-    client, model = make_client(scripts, executor=executor)
-    client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={
-                "permission_mode": "full_auto",
-                "spawn_approval": "never",
-                "spawn_max_parallel": 2,
-            },
-        ).status_code
-        == 200
-    )
-    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
-    return client, model, cid, run["id"]
-
-
-def spawn(folder, id="s", task="do it"):
-    return call("spawn_agent", {"role": "Coder", "task": task, "folder": folder}, id)
-
-
-def test_a_sub_agent_in_a_part_works_reads_the_rest_and_takes_in_only_its_part(
-    make_client, wait_run, project
-):
-    p = project.as_posix()
-    executor = ScriptedExecutor([Script(["ok\n"], writes={"../web/made.py": "x"})])
-    client, _model, cid, run_id = started(
-        make_client,
-        project,
-        {
-            "Lead": [step(spawn("core")), text("done")],
-            "Coder": [
-                step(write("core/pkg/a.py", "A = 2\n")),
-                step(call("run_command", {"command": VENV}, "c")),
-                step(call("read_file", {"path": f"{p}/web/notes.txt"}, "r1")),
-                step(call("read_file", {"path": f"{p}/web/.env"}, "r2")),
-                step(call("read_file", {"path": "web/notes.txt"}, "r3")),
-                step(call("list_dir", {"path": f"{p}/web"}, "l1")),
-                step(call("search", {"pattern": "notes", "path": f"{p}/web"}, "f1")),
-                step(call("search", {"pattern": "sk-web", "path": f"{p}/web"}, "f2")),
-                step(write("web/x.txt", "x", "w2")),
-                step(write(f"{p}/web/notes.txt", "x", "w3")),
-                text("did it"),
-            ],
-        },
-        executor,
-    )
-    snap = wait_run(client, cid, run_id, timeout=15)
-    assert snap["runs"][0]["status"] == "completed"
-    (made, notice), (other, why), (direct, refused) = calls(snap, "Coder", "write_file")
-    assert made == "succeeded" and 'holds only your part "core/"' in notice
-    assert "(docs/, web/)" in notice and "read_file, list_dir or search" in notice
-    assert other == "failed" and 'not in this copy: it holds only "core/"' in why
-    assert direct == "failed" and "is a file of the project itself" in refused
-    # The root's .venv, from the part, in the copy.
-    ((command, cwd),) = executor.started
-    assert command == VENV and Path(cwd).resolve() == (here(client, snap) / "core").resolve()
-    (read, secret, relative) = calls(snap, "Coder", "read_file")
-    assert read == ("succeeded", read[1]) and "web notes" in read[1]
-    assert secret[0] == "failed" and "secret" in secret[1] and SECRET not in secret[1]
-    assert relative[0] == "failed" and 'it holds only "core/"' in relative[1]
-    assert f"full path, under {project}" in relative[1]
-    ((listed, names),) = calls(snap, "Coder", "list_dir")
-    (searched, found), (_status, keyed) = calls(snap, "Coder", "search")
-    assert SECRET not in keyed and "sk-web-secret" not in keyed, keyed
-    assert listed == "succeeded" and "notes.txt" in names
-    assert searched == "succeeded" and "notes.txt" in found
-    # Taken in: its part's change alone - the command's file in another part is shown, not
-    # taken, and keeps the copy for the user; nothing the copy left out is a deletion.
-    (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and merge["kept_in"]
-    assert {f["path"]: (f["state"], f["note"]) for f in merge["files"]} == {
-        "core/pkg/a.py": ("applied", None),
-        "web/made.py": ("left_out", copies.NOT_IN_PART),
-    }
-    ((_status, told),) = calls(snap, "Lead", "spawn_agent")
-    assert f"web/made.py ({copies.NOT_IN_PART})" in told
-    assert (project / "core" / "pkg" / "a.py").read_text(encoding="utf-8") == "A = 2\n"
-    assert not (project / "web" / "made.py").exists() and not (project / "web" / "x.txt").exists()
-    assert (project / "web" / "notes.txt").read_text(encoding="utf-8") == "web notes"
-    assert (project / "docs" / "guide.md").exists()
-
-
-def test_another_parts_take_in_brings_nothing_into_a_part_copy(make_client, wait_run, project):
-    # (Which Coder gets which part is a race: each makes a file in its own part's folder.)
-    gate, made = Gate(), Script(["ok\n"], writes={"made.txt": "x"})
-    client, _model, cid, run_id = started(
-        make_client,
-        project,
-        {
-            "Lead": [step(spawn("core", "s1"), spawn("web", "s2")), text("done")],
-            "Coder": [step(call("run_command", {"command": "make"}, "c")), gate.step(text("done"))],
-            "Coder 2": [step(call("run_command", {"command": "make"}, "c")), text("done")],
-        },
-        ScriptedExecutor([made, made]),
-    )
-    gate.wait_partial()
-    snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["applied"])
-    (theirs,) = [part for part in ("core", "web") if (project / part / "made.txt").exists()]
-    (mine,) = {"core", "web"} - {theirs}
-    held = here(client, snap, "Coder")
-    assert (held / mine / "made.txt").exists() and not (held / theirs).exists()
-    gate.release()
-    snap = wait_run(client, cid, run_id, timeout=15)
-    assert sorted(f["path"] for m in snap["merges"] for f in m["files"]) == [
-        "core/made.txt",
-        "web/made.txt",
-    ]
-
-
-def test_after_a_restart_a_forged_note_offers_no_other_parts_file_as_deleted(settings_env, project):
-    gate = Gate()  # (closed while its Coder is at work: its copy is kept)
-    app_ = create_app(
-        load_settings(settings_env),
-        model=ScriptedModel(
-            {
-                "Lead": [step(spawn("core")), text("done")],
-                "Coder": [step(write("core/pkg/a.py", "A = 2\n")), gate.step(text("done"))],
-            }
-        ),
-    )
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        client.headers["Origin"] = ORIGIN
-        pid = client.post("/api/projects", json={"root_path": str(project)}).json()["id"]
-        cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        assert (
-            client.patch(
-                f"/api/conversations/{cid}",
-                json={"permission_mode": "full_auto", "spawn_approval": "never"},
-            ).status_code
-            == 200
-        )
-        client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
-        gate.wait_partial()
-    gate.release()
-    (folder,) = kept_folders(settings_env)
-    with make_session_factory(make_engine(load_settings(settings_env).db_path))() as s:
-        assert [a.copy.get("parts") for a in s.scalars(select(Agent)) if a.copy] == [
-            {str(folder / copies.TREE): "core/"}
-        ]
-    # The agent's command rewrote the note: another part's file as held.
-    note = folder / copies.BASE_FILE
-    found = json.loads(note.read_text(encoding="utf-8"))
-    found["files"]["web/notes.txt"] = copies.digest(project / "web" / "notes.txt")
-    note.write_text(json.dumps(found), encoding="utf-8")
-    with again(settings_env) as client:
-        card = card_of(client, cid)
-        assert {f["path"]: f["state"] for f in card["files"]} == {"core/pkg/a.py": "ready"}
-
-
-def test_a_part_agent_that_goes_on_after_it_stopped_gets_its_part_copy_back(
-    make_client, wait_run, project
-):
-    """B-322 with a part: stopped at the step limit, its part copy is kept; told to go on, it is
-    in that same copy again - its own change there, still only its part."""
-    from tests.test_claim_scenarios import setup
-    from tests.test_copy_scenarios import looping
-
-    client, _model, cid, run_id = setup(
-        make_client,
-        project,
-        {
-            "Lead": [
-                step(spawn("core")),
-                step(call("message_agent", {"to": "Coder", "message": "go on"}, "m")),
-                text("done"),
-            ],
-            "Coder": [
-                step(write("core/pkg/a.py", "A = 2\n")),
-                *looping("a")[:24],
-                step(call("read_file", {"path": "core/pkg/a.py"}, "r1")),
-                step(call("read_file", {"path": "web/notes.txt"}, "r2")),
-                step(
-                    call(
-                        "edit_file",
-                        {"path": "core/pkg/a.py", "old_string": "A = 2", "new_string": "A = 3"},
-                        "e",
-                    )
-                ),
-                text("done"),
-            ],
-        },
-        permission_mode="ask",
-    )
-    snap = until(client, cid, lambda s: "pending" in [m["status"] for m in s["merges"]], timeout=20)
-    (own, other) = calls(snap, "Coder", "read_file")
-    assert own[0] == "succeeded" and "A = 2" in own[1]  # (its kept copy, not a new one)
-    assert other[0] == "failed" and 'it holds only "core/"' in other[1]
-    assert sorted(m["status"] for m in snap["merges"]) == ["discarded", "pending"]
-    card = next(m for m in snap["merges"] if m["status"] == "pending")
-    assert [f["path"] for f in card["files"]] == ["core/pkg/a.py"]
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
-    wait_run(client, cid, run_id)
-    assert (project / "core" / "pkg" / "a.py").read_text(encoding="utf-8") == "A = 3\n"
-    assert (project / "web" / "notes.txt").read_text(encoding="utf-8") == "web notes"
-
-
-# --- security review round --------------------------------------------------------------------
-
-
-def test_a_kept_part_card_keeps_its_part_when_the_agent_goes_on_in_another_copy(
-    settings_env, project
-):
-    """The part is on the agent's record by tree: a later copy of the same agent - here of
-    another part, as one gone on with in a later turn may be - does not change the kept
-    card's, and a restart keeps the folder with its work."""
-    from tests.test_copy_scenarios import looping
-
-    gate = Gate()
-    app_ = create_app(
-        load_settings(settings_env),
-        model=ScriptedModel(
-            {
-                "Lead": [
-                    step(spawn("core")),
-                    gate.step(
-                        step(call("message_agent", {"to": "Coder", "message": "go on"}, "m"))
-                    ),
-                    text("done"),
-                ],
-                "Coder": [
-                    step(write("core/pkg/a.py", "A = 2\n")),
-                    *looping("a")[:24],
-                    step(write("web/notes.txt", "W", "w2")),
-                    text("done"),
-                ],
-            }
-        ),
-    )
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        client.headers["Origin"] = ORIGIN
-        pid = client.post("/api/projects", json={"root_path": str(project)}).json()["id"]
-        cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        assert (
-            client.patch(
-                f"/api/conversations/{cid}",
-                json={"permission_mode": "ask", "spawn_approval": "never"},
-            ).status_code
-            == 200
-        )
-        client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
-        gate.wait_partial()
-        runner = client.app.state.runner
-        runner._kept_live.clear()  # (lost, as at a restart: it goes on in a new copy)
-        coder = next(a for a, c in runner._ctxs.items() if c.name == "Coder")
-        runner._ctxs[coder] = replace(runner._ctxs[coder], part="web/")
-        gate.release()
-        snap = until(
-            client, cid, lambda s: "pending" in [m["status"] for m in s["merges"]], timeout=20
-        )
-        new = next(m for m in snap["merges"] if m["status"] == "pending")
-        assert [f["path"] for f in new["files"]] == ["web/notes.txt"]
-        assert client.post(f"/api/merges/{new['id']}/reject").status_code == 200
-        kept = next(
-            m
-            for m in client.get(f"/api/conversations/{cid}").json()["merges"]
-            if m["status"] == "kept"
-        )
-        assert [f["path"] for f in kept["files"]] == ["core/pkg/a.py"]
-    with again(settings_env) as client:
-        card = next(
-            m
-            for m in client.get(f"/api/conversations/{cid}").json()["merges"]
-            if m["status"] == "kept"
-        )
-        assert {f["path"]: f["state"] for f in card["files"]} == {"core/pkg/a.py": "ready"}
-        assert Path(card["kept_in"]).is_dir()
-
-
-# 0.1.7: Take in's check runs the tests a Coder wrote - here core/'s own, its part's test command
-# narrowed to it, in core/ (`CORE_CHECKED`).
-CORE_TEST = "python -m pytest -q"
-CORE_CHECKED = f"{CORE_TEST} tests/test_b.py"
-OWN_TEST = step(write("core/tests/test_b.py", "def test_b():\n    pass\n", "wt"))
-
-
-def core_test(client, pid):
-    """core/'s test command, set on the project map."""
-    put = client.put(f"/api/projects/{pid}/map/test", json={"path": "core/", "command": CORE_TEST})
-    assert put.status_code == 200, put.text
-
-
-def check_turn(make_client, root, coder, ran):
-    """A Coder in core/ at Full auto, in a project whose check passes (scripted)."""
-    client, model = make_client(
-        {"Lead": [step(spawn("core")), text("done")], "Coder": coder},
-        executor=ScriptedExecutor([Script(["ok\n"])] * ran),
-    )
-    client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
-    core_test(client, pid)
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(
-        f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "spawn_approval": "never"},
-    )
-    client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
-    return client, cid
-
-
-def test_a_passing_check_does_not_take_a_root_file_in_unasked_from_a_part_copy(
-    make_client, project
-):
-    client, cid = check_turn(
-        make_client,
-        project,
-        [step(write("pyproject.toml", "[tool.ruff]\n")), OWN_TEST, text("done")],
-        ran=1,
-    )
-    snap = until(
-        client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"], timeout=15
-    )
-    (card,) = snap["merges"]
-    assert card["check"]["state"] == "passed" and 'a copy of "core/" alone' in card["check"]["note"]
-    assert card["check"]["command"] == CORE_CHECKED
-    assert {f["path"]: f["state"] for f in card["files"]} == {
-        "core/tests/test_b.py": "ready",
-        "pyproject.toml": "ready",
-    }
-    assert (project / "pyproject.toml").read_text(encoding="utf-8").startswith("[tool.pytest")
-
-
-def test_a_root_lockfile_from_a_part_copy_waits_for_the_user_and_installs_are_warned(
-    make_client, project
-):
-    client, _model, cid, _run_id = started(
-        make_client,
-        project,
-        {
-            "Lead": [step(spawn("core")), text("done")],
-            "Coder": [
-                step(write("core/pkg/a.py", "A = 2\n")),
-                step(write("uv.lock", "x", "w2")),
-                text("done"),
-            ],
-        },
-        None,
-    )
-    snap = until(
-        client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"], timeout=15
-    )
-    found = {f["path"]: f for f in snap["merges"][0]["files"]}
-    assert found["core/pkg/a.py"]["state"] == "applied" and found["uv.lock"]["state"] == "ready"
-    assert "a lockfile at the project root" in found["uv.lock"]["note"]
-    assert not (project / "uv.lock").exists()
-    ((_made, notice), _lock) = calls(snap, "Coder", "write_file")
-    assert "Do not run installs at the project root" in notice
-
-
-def test_a_root_lockfile_from_a_whole_copy_waits_for_the_user_too(make_client, project):
-    # K-lead-folder (R115): a Coder opened without folder ran npm install at the root of its
-    # whole copy, and the root lockfile went in at Full auto. A lockfile in a part does not wait.
-    client, _model, cid, _run_id = started(
-        make_client,
-        project,
-        {
-            "Lead": [step(spawn(None)), text("done")],
-            "Coder": [
-                step(write("core/uv.lock", "x")),
-                step(write("package-lock.json", "{}", "w2")),
-                text("done"),
-            ],
-        },
-        None,
-    )
-    snap = until(
-        client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"], timeout=15
-    )
-    found = {f["path"]: f["state"] for f in snap["merges"][0]["files"]}
-    assert found == {"core/uv.lock": "applied", "package-lock.json": "ready"}
-    assert "from a working copy" in snap["merges"][0]["files"][1]["note"]
-    assert (project / "core" / "uv.lock").exists() and not (project / "package-lock.json").exists()
-
-
 def test_a_submodule_part_in_gits_list_is_held(project):
     listed = ["core", "web", "pyproject.toml", "web/x.py", "core/x.py"]
     assert copies._held(project, "core/", listed) == ["core", "pyproject.toml", "core/x.py"]
 
 
-def test_a_write_refused_for_another_part_holds_no_file(make_client, project):
-    gate = Gate()
-    client, _model, cid, _run_id = started(
-        make_client,
-        project,
+# --- K2: in a turn, an agent of one part works on a branch of the whole project ---------------
+
+CORE_TEST = "python -m pytest -q"
+PART_SECRET = "sk-part-k2-made-up-4471"
+# What a part's agent never reads, whatever its worktree holds: a secret by its name (git-ignored:
+# read in the project, refused), git's own folder, KOLONİ's, and a path outside the project.
+NEVER = [".env", ".git/config", ".koloni/worktrees", "../outside.txt"]
+
+
+def started(make_client, root, scripts, executor=None, test=None):
+    """A turn in the project `root` at Full auto (two agents at once); `test`: core/'s test
+    command, set on the project map. The client, the model, the chat's and the turn's ids."""
+    client, model = make_client(scripts, executor=executor)
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
+    if test:
+        put = client.put(f"/api/projects/{pid}/map/test", json={"path": "core/", "command": test})
+        assert put.status_code == 200, put.text
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    settings = {"permission_mode": "full_auto", "spawn_approval": "never", "spawn_max_parallel": 2}
+    assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"]
+    return client, model, cid, run["id"]
+
+
+def spawn(folder, id="s", task="do it", **more):
+    return call("spawn_agent", {"role": "Coder", "task": task, "folder": folder, **more}, id)
+
+
+def coders(client):
+    """Each Coder's record of its working copy, by its name."""
+    with client.app.state.session_factory() as session:
+        return {a.name: a.copy for a in session.scalars(select(Agent).where(Agent.depth == 1))}
+
+
+def same(a, b) -> bool:
+    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
+
+
+def parts_repo(root: Path) -> Path:
+    """Two parts (core, web) and a root file, a git repository with its first commit (and a
+    secret git ignores: never in a worktree)."""
+    _put(
+        root,
         {
-            "Lead": [step(spawn("core")), text("done")],
-            # (Its first write, before its copy is made: refused before the file is held.)
+            ".gitignore": ".env\n",
+            ".env": f"TOKEN={PART_SECRET}\n",
+            "pyproject.toml": "",
+            "README.md": "readme\n",
+            "core/pyproject.toml": "",
+            "core/pkg/a.py": "A = 1\n",
+            "web/package.json": json.dumps({"scripts": {"test": "vitest run"}}),
+            "web/notes.txt": "web notes\n",
+        },
+    )
+    repository(root)
+    return root
+
+
+def read(root: Path, path: str) -> str:
+    return (root / path).read_text(
+        encoding="utf-8"
+    )  # (any line ends: `_put` writes the platform's)
+
+
+@needs_git
+def test_a_part_agent_works_on_a_branch_in_its_folder(make_client, wait_run, project_dir):
+    root = parts_repo(project_dir)
+    (root.parent / "outside.txt").write_text("OUTSIDE-K2-4471\n", encoding="utf-8")
+    executor = ScriptedExecutor([Script(["ok\n"])])
+    client, model, cid, run_id = started(
+        make_client,
+        root,
+        {
+            "Lead": [step(spawn("core")), take(said="take it in"), text("in")],
             "Coder": [
-                step(write("web/x.txt", "x")),
-                step(write("core/pkg/a.py", "A = 2\n", "w2")),
-                gate.step(text("done")),
+                step(write("core/pkg/a.py", "A = 2\n")),
+                step(call("read_file", {"path": "core/pkg/a.py"}, "r")),
+                *(step(call("read_file", {"path": path}, f"r{n}")) for n, path in enumerate(NEVER)),
+                step(call("run_command", {"command": CORE_TEST}, "c")),
+                text("done"),
             ],
         },
-        None,
+        executor,
+        test=CORE_TEST,
     )
-    gate.wait_partial()
-    snap = until(client, cid, lambda s: len(calls(s, "Coder", "write_file")) == 2)
-    assert calls(snap, "Coder", "write_file")[0][0] == "failed"
-    assert [c["path"] for c in snap["claims"]] == ["core/pkg/a.py"]
-    gate.release()
-
-
-def test_a_native_cli_reading_another_part_in_its_copy_is_told_why(
-    claude_app, wait_run, project_dir
-):  # noqa: F811
-    mono(project_dir)
-    lead = [
-        step(call("spawn_agent", {"role": "Coder", "task": "do it", "folder": "core"}, "s")),
-        text("done"),
-    ]
-    client, provider, _ = claude_app(
-        [
-            {
-                "tool": "Write",
-                "result": "ok",
-                "input": {"file_path": "CWD/core/pkg/a.py", "content": "A = 2\n"},
-                "write": ["core/pkg/a.py", "A = 2\n"],
-            },
-            {"tool": "Read", "input": {"file_path": "CWD/web/notes.txt"}},
-            {
-                "tool": "Write",
-                "input": {"file_path": "CWD/web/x.txt", "content": "x"},
-                "write": ["web/x.txt", "x"],
-            },
-            {"say": "Done."},
-        ],
-        default_steps=lead,
-    )
-    cid, run_id = begin(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id, timeout=20)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    wrote, read, other = claude_app.record()["asked"]
-    assert wrote["behavior"] == "allow"
-    assert read["behavior"] == "deny" and 'it holds only "core/"' in read["message"]
-    assert other["behavior"] == "deny" and 'it holds only "core/"' in other["message"]
+    # Paths from the project root, read in its own branch's worktree; its command in core/ there.
+    ((status, body), *never) = calls(snap, "Coder", "read_file")
+    assert status == "succeeded" and "A = 2" in body, body
+    # The whole worktree is its own - never what no agent opens, nor anything outside it.
+    assert [one[0] for one in never] == ["failed"] * len(NEVER), never
+    assert not [one for one in never if PART_SECRET in one[1] or "OUTSIDE-K2" in one[1]], never
+    record = coders(client)["Coder"]
+    assert record["state"] == "own" and record["on_branch"].startswith("koloni/coder-"), record
+    ((command, cwd),) = executor.started
+    assert command == CORE_TEST and same(cwd, Path(record["tree"]) / "core"), (cwd, record)
+    assert not same(record["tree"], root)
+    # Told its part, its AGENTS.md's place and its test command as before.
+    told = model.calls_of["Coder"][0][0]["content"]
+    assert f'You work in the project\'s part "core/"; its test command is "{CORE_TEST}"' in told
+    # One branch card; take_in merges it.
+    (merge,) = snap["merges"]
+    assert merge["branch"]["name"] == record["on_branch"] and merge["status"] == "applied"
+    assert result_of(model, "t").startswith(MERGED.split("{")[0]), result_of(model, "t")
+    assert read(root, "core/pkg/a.py") == "A = 2\n"
 
 
-def test_a_whole_copy_after_a_part_copy_at_the_same_place_is_compared_whole(settings_env, project):
-    """Its part copy taken in and gone, the agent goes on in a whole copy at the same folder:
-    kept at a restart, that one's card offers its work outside core/ - no part of before."""
-    lead_gate, coder_gate = Gate(), Gate()
-    app_ = create_app(
-        load_settings(settings_env),
-        model=ScriptedModel(
-            {
-                "Lead": [
-                    step(spawn("core")),
-                    lead_gate.step(
-                        step(call("message_agent", {"to": "Coder", "message": "go on"}, "m"))
-                    ),
-                    text("done"),
-                ],
-                "Coder": [
-                    step(write("core/pkg/a.py", "A = 2\n")),
-                    text("core done"),
-                    step(write("web/notes.txt", "W", "w2")),
-                    coder_gate.step(text("done")),
-                ],
-            }
-        ),
+@needs_git
+def test_a_part_agents_change_outside_its_folder_is_on_its_card(make_client, wait_run, project_dir):
+    root = parts_repo(project_dir)
+    client, _model, cid, run_id = started(
+        make_client,
+        root,
+        {
+            "Lead": [step(spawn("core")), text("it waits")],
+            "Coder": [
+                step(write("core/pkg/a.py", "A = 2\n")),
+                step(write("web/notes.txt", "from core\n", "w2")),
+                step(write("README.md", "both\n", "w3")),
+                text("done"),
+            ],
+        },
     )
-    with TestClient(app_, base_url="http://127.0.0.1:8790") as client:
-        client.headers["Origin"] = ORIGIN
-        pid = client.post("/api/projects", json={"root_path": str(project)}).json()["id"]
-        cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        assert (
-            client.patch(
-                f"/api/conversations/{cid}",
-                json={"permission_mode": "full_auto", "spawn_approval": "never"},
-            ).status_code
-            == 200
-        )
-        client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
-        lead_gate.wait_partial()
-        assert (project / "core" / "pkg" / "a.py").read_text(encoding="utf-8") == "A = 2\n"
-        runner = client.app.state.runner
-        coder = next(a for a, c in runner._ctxs.items() if c.name == "Coder")
-        runner._ctxs[coder] = replace(runner._ctxs[coder], part=None)  # (as in a later turn)
-        lead_gate.release()
-        coder_gate.wait_partial()
-    coder_gate.release()
-    with again(settings_env) as client:
-        card = next(
-            m
-            for m in client.get(f"/api/conversations/{cid}").json()["merges"]
-            if m["status"] == "kept"
-        )
-        assert {f["path"]: f["state"] for f in card["files"]} == {"web/notes.txt": "ready"}
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert [status for status, _said in calls(snap, "Coder", "write_file")] == ["succeeded"] * 3
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["branch"]["name"].startswith("koloni/coder-")
+    assert sorted(f["path"] for f in merge["files"]) == [
+        "README.md",
+        "core/pkg/a.py",
+        "web/notes.txt",
+    ]
+    assert read(root, "web/notes.txt") == "web notes\n"  # (nothing in the project yet)
+    done = client.post(f"/api/merges/{merge['id']}/approve")
+    assert done.status_code == 200 and done.json()["status"] == "applied", done.text
+    assert (read(root, "web/notes.txt"), read(root, "README.md")) == ("from core\n", "both\n")
 
 
-@pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
-def test_what_git_ignores_made_outside_the_part_does_not_keep_the_copy(
+@needs_git
+def test_on_branch_with_folder_is_accepted(make_client, wait_run, project_dir):
+    root = parts_repo(project_dir)
+    client, _model, cid, run_id = started(
+        make_client,
+        root,
+        {
+            "Lead": [step(spawn("core", on_branch="core-work")), text("it waits")],
+            "Coder": [step(write("core/pkg/a.py", "A = 2\n")), text("done")],
+        },
+    )
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    ((status, said),) = [
+        (t["status"], t["result"]) for t in snap["tool_calls"] if t["name"] == "spawn_agent"
+    ]
+    assert status == "succeeded", said
+    (merge,) = snap["merges"]
+    assert merge["branch"]["name"] == "koloni/core-work" and merge["status"] == "kept"
+    assert [f["path"] for f in merge["files"]] == ["core/pkg/a.py"]
+
+
+@needs_git
+def test_two_part_agents_do_not_wait_for_each_other(make_client, wait_run, project_dir):
+    # (Both write the same root file, each on its own branch, and hold on after it - their work,
+    # and so their files, not over: one that waited for the other would never reach its hold.
+    # Which Coder gets which part is a race.)
+    root = parts_repo(project_dir)
+    one, other = Gate(), Gate()
+    client, _model, cid, run_id = started(
+        make_client,
+        root,
+        {
+            "Lead": [step(spawn("core", "s1"), spawn("web", "s2")), text("they wait")],
+            "Coder": [step(write("README.md", "one\n")), one.step(text("done"))],
+            "Coder 2": [step(write("README.md", "two\n")), other.step(text("done"))],
+        },
+    )
+    try:
+        one.wait_partial()
+        other.wait_partial()
+        snap = client.get(f"/api/conversations/{cid}").json()
+        assert [status for status, _ in calls(snap, "Coder", "write_file")] == ["succeeded"]
+        assert [status for status, _ in calls(snap, "Coder 2", "write_file")] == ["succeeded"]
+        assert all(a["status"] != "blocked" for a in snap["agents"]), snap["agents"]
+    finally:
+        one.release()
+        other.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    records = coders(client)
+    assert records["Coder"]["tree"] != records["Coder 2"]["tree"]
+    assert sorted(m["branch"]["name"] for m in snap["merges"]) == sorted(
+        r["on_branch"] for r in records.values()
+    )
+
+
+def test_a_part_agent_in_a_folder_with_no_repository_works_in_the_project(
     make_client, wait_run, project
 ):
-    _put(project, {".gitignore": "htmlcov/\n"})
-    subprocess.run(["git", "init", "-q"], cwd=project, check=True)
-    made = Script(["ok\n"], writes={"../htmlcov/index.html": "report"})  # (a coverage run's)
+    # (As any agent there: git holds no branch, so it writes in the project itself - another
+    # part's file too - its commands in its part's folder, and its opener hears why.)
+    executor = ScriptedExecutor([Script(["ok\n"])])
     client, _model, cid, run_id = started(
         make_client,
         project,
@@ -713,13 +403,20 @@ def test_what_git_ignores_made_outside_the_part_does_not_keep_the_copy(
             "Lead": [step(spawn("core")), text("done")],
             "Coder": [
                 step(write("core/pkg/a.py", "A = 2\n")),
-                step(call("run_command", {"command": "cov"}, "c")),
+                step(write("web/x.txt", "x\n", "w2")),
+                step(call("run_command", {"command": CORE_TEST}, "c")),
                 text("done"),
             ],
         },
-        ScriptedExecutor([made]),
+        executor,
     )
-    snap = wait_run(client, cid, run_id, timeout=15)
-    (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and not merge["kept_in"]
-    assert {f["path"]: f["note"] for f in merge["files"]}["htmlcov/index.html"] == copies.IGNORED
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert read(project, "core/pkg/a.py") == "A = 2\n" and read(project, "web/x.txt") == "x\n"
+    ((_command, cwd),) = executor.started
+    assert same(cwd, project / "core"), cwd
+    assert snap["merges"] == [] and coders(client)["Coder"]["state"] == "no_branch"
+    ((spawned,),) = [[t["result"] for t in snap["tool_calls"] if t["name"] == "spawn_agent"]]
+    assert NO_PLACE_TOLD.split("{why}")[0] in spawned and "works in the project itself" in spawned
+    places = copies.folders(client.app.state.settings.runtime_root)
+    assert not [one for place in places if place.is_dir() for one in place.iterdir()]

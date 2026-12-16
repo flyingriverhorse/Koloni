@@ -23,9 +23,6 @@ const project = {
   turn_token_limit: null,
   max_agents: null,
   monthly_budget: null,
-  git_commit: false,
-  auto_notes: false,
-  day_note_at: null,
   also_in: [],
   read_in: [],
   hide_secrets: true,
@@ -67,7 +64,6 @@ const role = (id: string, name: string) => ({
   enabled: true,
   teams: [],
   pick_from: null,
-  max_steps: null,
   max_tokens: null,
   mcp: [],
   locked_tools: [],
@@ -148,8 +144,6 @@ beforeEach(() => {
       held: false,
       since: null,
       running: 0,
-      backlogs: [],
-      nights: [],
       stopped: [],
       stopping: 0,
     },
@@ -157,7 +151,6 @@ beforeEach(() => {
     '/api/projects/p/others-instructions': { paths: [], more: 0, partial: false },
     // (the Project page's, 0.1.11)
     '/api/projects/p/map': { parts: [], git: true, partial: false, not_copied: [], big: false },
-    '/api/projects/p/pull-request': { why_not: null },
     '/api/projects/p/decisions': { rows: [], judge_fine: 0, more: false },
   }
   asked = []
@@ -326,14 +319,12 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
       .map(one => one.textContent)
   }
   for (const [old, now] of [
-    // (0.1.11: The app's Agents - most of its rows are How agents work's; Continue's steps, the Project page's)
+    // (0.1.11: The app's Agents - most of its rows are How agents work's)
     ['agents', 'How agents work'],
-    ['continue gives', 'Project › Limits'],
     ['runs without asking', 'Project › Runs without asking'],
     ['commands and secrets', 'Project › Commands and secrets'],
     ['commands and secrets', 'When you’re asked › Commands and secrets'],
     ['asking and away', 'When you’re asked'],
-    ['checks and git', 'When the work is done'],
     ['slash commands', 'How agents work'],
     ['new chats start with', 'Project › New chats start with'],
     ['this folder', 'Project'],
@@ -344,9 +335,14 @@ test('0.1.10: a section is found by its new name, and by a name it had before - 
     ).toBe(true)
     await keys('{Escape}')
   }
-  await find('when the work')
-  await keys('{Enter}')
-  expect(screen.getByRole('heading', { name: 'When the work is done' })).toBeInTheDocument()
+  // (0.2.0: When the work is done is gone - neither its name nor its old one finds it)
+  for (const gone of ['when the work', 'checks and git']) {
+    expect(
+      (await find(gone)).some(one => one?.includes('When the work is done')),
+      gone,
+    ).toBe(false)
+    await keys('{Escape}')
+  }
 })
 
 test('0.1.10: a section folded into another is found by its old name, and opened where it is now - its More, or the rules', async ({

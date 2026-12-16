@@ -64,7 +64,6 @@ const role: Role = {
   enabled: true,
   teams: [],
   pick_from: null,
-  max_steps: null,
   max_tokens: null,
   effort: null,
   max_effort: null,

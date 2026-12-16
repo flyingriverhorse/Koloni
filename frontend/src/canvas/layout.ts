@@ -37,6 +37,11 @@ export const TALL: ReadonlySet<string> = new Set(['discussion'])
 export const TEAM_HEAD = 76
 export const TEAM_PAD = 16
 export const TEAM_FOOT = 30
+/** Whether a team frame writes its foot line (`TeamNode`): folded, at its end, not at work, or saying why it stopped. */
+export const showsFoot = (data: TeamData) => !data.open || data.finished || data.stands !== 'running' || !!data.why
+/** The room a frame's foot line takes, where it writes one (`showsFoot`; `wallsOf`). */
+export const footOf = (frame: GraphNode | undefined) =>
+  frame?.kind === 'team' && showsFoot(frame.data as TeamData) ? TEAM_FOOT : 0
 export const TEAM_W = 2 * NODE_W + COL_GAP
 export const TEAM_SHUT_H = 96
 // K-canvas-dili (W): in a frame, room left of its first column for the fork from its door; above and under its rows
@@ -79,12 +84,9 @@ export const BLOCK_ROW = 20
 export const BLOCK_PAD = 6
 const CARD_EDGE = 1
 export const CARD_GAP = 24
-/** Where a frame's line to Ready for you leaves it - its dot's middle - over its foot (canvas.css .team-out), and room over that for its handle. */
+/** Where a member's line out of a frame leaves it - its dot's middle - over its foot (canvas.css .team-out), and room over that for its handle. */
 export const TEAM_OUT = 18
 const OUT_ROOM = 12
-/** Where the lines come into Ready for you, under its top (canvas.css .ready-door); the discussions' lane starts under that. */
-const READY_DOOR = 24
-const LANE_UNDER = 2 * ROW_GAP
 /** Where a member's line comes into a discussion in the lane: at its left dot, half way down (21 Nov: it came in by its
  * header, 20 px over an empty dot). */
 const MEMBER_IN = NODE_H / 2
@@ -142,7 +144,7 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
     edges.some(
       e => e.findings !== undefined && [e.source, e.target].includes(a.id) && [e.source, e.target].includes(b.id),
     )
-  // batch-26: a frame as tall as its card at its top-right and the line to Ready for you under it (`TEAM_OUT`).
+  // batch-26: a frame as tall as its card at its top-right and the line out of it under that (`TEAM_OUT`).
   const cardRoom = (frame: GraphNode) => {
     const card = nodes.find(n => n.id === `shared:${frame.runId}:${frame.id}`)
     return card ? blockSize(card.data as SharedData).height + TEAM_OUT + OUT_ROOM : 0
@@ -307,7 +309,6 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
 
     let used = 0
     for (const root of roots) used += place(root, NODE_W + COL_GAP, top + used) + ROW_GAP
-    used += checksInFrame(own, positions, sizes)
     // An agent opened by one of a frame laid out by its work line, not in that frame (one the user declined): under the rest.
     for (const agent of agents.filter(a => !positions[a.id]))
       used += place(agent, NODE_W + COL_GAP, top + used) + ROW_GAP
@@ -328,7 +329,7 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
         Math.min(...members.map(n => positions[n.id].y)) - head(frame.id),
       ]
       positions[frame.id] = { x, y }
-      const done = (frame.data as GroupData).finished ? TEAM_FOOT : 0
+      const done = footOf(frame)
       sizes[frame.id] = {
         width: Math.max(TEAM_W, Math.max(...members.map(right)) + TEAM_PAD + arcOf(frame.id) - x),
         height: Math.max(Math.max(...members.map(bottom)) + TEAM_PAD + done + arcOf(frame.id) - y, cardRoom(frame)),
@@ -343,7 +344,6 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout
     used = sharedCards({ own, edges, positions, sizes, lines, byId, top }, everyone, used)
     used = besideTurn(own, talks, lane, top, used, positions, sizes)
     used += checksUnder(own, top + used, positions, sizes)
-    used += poUnder(own, top + used, positions)
     const under = filesUnder(own, runId, top, positions, box)
     top += Math.max(under - top, used)
   }
@@ -526,7 +526,7 @@ function armCards({ edges, positions, byId, top, boxesBut, put, lineOf, rectOf, 
   }
 }
 
-/** What stands right of a turn's boxes and cards: `talks` not placed yet, the discussions' `lane`, Ready for you, a night's jobs; returns the height the turn uses, from `used`. */
+/** What stands right of a turn's boxes and cards: `talks` not placed yet, the discussions' `lane`; returns the height the turn uses, from `used`. */
 function besideTurn(
   own: GraphNode[],
   talks: GraphNode[],
@@ -543,32 +543,13 @@ function besideTurn(
     const x = Math.max(...placed.map(n => positions[n.id].x + (sizes[n.id]?.width ?? NODE_W))) + COL_GAP
     unplaced.forEach((talk, i) => (positions[talk.id] = { x, y: top + i * (NODE_H + ROW_GAP) }))
   }
-  // The discussions' lane: one column right of the frames and their cards, left of Ready for you (the user, 4 Nov), one
-  // under the other in the order they began (deriveGraph's); their members' lines and Ready's come down the gap left of
-  // it (`memberLine`, CanvasView). Under the height the lines come into Ready at, so that they pass over it.
+  // The discussions' lane: one column right of the frames and their cards (the user, 4 Nov), one under the other in the
+  // order they began (deriveGraph's); their members' lines come down the gap left of it (`memberLine`, CanvasView).
   if (lane.length > 0) {
     const placed = own.filter(n => positions[n.id] && !n.parent)
     const x = Math.max(...placed.map(n => positions[n.id].x + (sizes[n.id]?.width ?? NODE_W))) + COL_GAP
-    const first = own.some(n => n.kind === 'ready') ? READY_DOOR + LANE_UNDER : 0
-    lane.forEach((talk, i) => (positions[talk.id] = { x, y: top + first + i * (NODE_H + ROW_GAP) }))
-    used = Math.max(used, first + lane.length * (NODE_H + ROW_GAP))
-  }
-  for (const ready of own.filter(n => n.kind === 'ready')) {
-    const placed = own.filter(n => positions[n.id] && !n.parent)
-    // (Right of the cards too: the frames' lines to it leave their frames low, under their cards - canvas.css.)
-    positions[ready.id] = {
-      x: Math.max(...placed.map(n => positions[n.id].x + (sizes[n.id]?.width ?? NODE_W))) + COL_GAP,
-      y: top,
-    }
-  }
-  // A night while you were away (slice 106): its jobs one under the other right of the turn, its report right of them.
-  const jobs = own.filter(n => n.kind === 'awayjob')
-  if (jobs.length > 0) {
-    const placed = own.filter(n => positions[n.id] && !n.parent)
-    const x = Math.max(...placed.map(n => positions[n.id].x + (sizes[n.id]?.width ?? NODE_W))) + COL_GAP
-    jobs.forEach((job, i) => (positions[job.id] = { x, y: top + i * (NODE_H + ROW_GAP) }))
-    for (const report of own.filter(n => n.kind === 'away')) positions[report.id] = { x: x + NODE_W + COL_GAP, y: top }
-    used = Math.max(used, jobs.length * (NODE_H + ROW_GAP))
+    lane.forEach((talk, i) => (positions[talk.id] = { x, y: top + i * (NODE_H + ROW_GAP) }))
+    used = Math.max(used, lane.length * (NODE_H + ROW_GAP))
   }
   return used
 }
@@ -600,23 +581,10 @@ function planAbove(own: GraphNode[], top: number, positions: Record<string, Poin
 }
 
 /**
- * The Scout asked once the turn ended (`po:`): under all of the turn, in its Lead's column - its line straight down
- * from the Lead; returns the room it takes.
- * shortcut: another agent with no opener stands under the Lead in that column and the line runs over it; route it round if
- * such a turn is seen with a Scout.
- */
-function poUnder(own: GraphNode[], top: number, positions: Record<string, Point>): number {
-  const po = own.find(n => n.kind === 'po')
-  if (!po) return 0
-  positions[po.id] = { x: NODE_W + COL_GAP, y: top }
-  return NODE_H + ROW_GAP
-}
-
-/**
- * KOLONİ's Checks node (`checks:`), before the Scout; returns the room it adds under the turn. Its box of agents
+ * KOLONİ's Checks node (`checks:`); returns the room it adds under the turn. Its box of agents
  * (`checksBeside`) right of the Orchestrator's work. Its node of lines alone under all of the turn: under the Orchestrator
  * in its column, its line straight down from it; where the Orchestrator's own agents stand right of it, in their column under
- * them, with no line. (In a recipe's turn it is in the frame: `checksInFrame`.)
+ * them, with no line.
  */
 function checksUnder(
   own: GraphNode[],
@@ -685,23 +653,6 @@ function sized(checks: GraphNode, sizes: Record<string, Size>): Size {
 }
 
 /**
- * S5c, tuval-kontrol-dongusu (the recipe case): in a recipe's turn its Checks node - the box of KOLONİ's looks and fixes, or its
- * lines - is the frame's last part: right of the recipe's own steps, inside the frame (drawn round it after), its middle level
- * with theirs where it is not taller; returns the room it adds under them.
- */
-function checksInFrame(own: GraphNode[], positions: Record<string, Point>, sizes: Record<string, Size>): number {
-  const checks = own.find(n => n.kind === 'checks' && n.team)
-  const members = checks ? own.filter(n => n.team === checks.team && n.id !== checks.id && positions[n.id]) : []
-  if (!checks || !members.length) return 0
-  const size = sized(checks, sizes)
-  const boxes = members.map(n => ({ ...positions[n.id], ...(sizes[n.id] ?? { width: NODE_W, height: NODE_H }) }))
-  const [high, low] = [Math.min(...boxes.map(b => b.y)), Math.max(...boxes.map(b => b.y + b.height))]
-  const y = Math.max(high, high + (low - high - size.height) / 2)
-  positions[checks.id] = { x: Math.max(...boxes.map(b => b.x + b.width)) + COL_GAP, y }
-  return Math.max(0, y + size.height - low)
-}
-
-/**
  * The gap under a row of a frame's column, by its first node: a round's line close over its cards - in an Evolve (`evolve`) a
  * row's gap, room for the line into Checks out of the top of a pick hemmed in by the card beside it (the owner's, 11 Dec) -;
  * under an Evolve's Judge, JUDGE_GAP; else a row's gap.
@@ -751,7 +702,7 @@ export const requestFrom = (e: GraphEdge, edges: GraphEdge[]) =>
 
 /**
  * A member's line to a discussion in the lane (the user, 4 Nov: joined by lines, none through a frame): out of its frame's
- * right edge low, under its card, where its line to Ready leaves - or, an agent with no frame, out of its right side
+ * right edge low, under its card - or, an agent with no frame, out of its right side
  * near its top and up beside it over the turn at `over` (21 Nov: up from its top it ran through an approved plan over the
  * Orchestrator; near the top, clear of the Everyone card's line) - across to a bus in the gap left of the lane, down (or
  * up) it and in at the discussion's left dot.
@@ -768,53 +719,6 @@ export function memberLine(from: Point & Size, framed: boolean, to: Point, over:
       ]
   const [bus, y] = [to.x - DOOR_PAD, to.y + MEMBER_IN]
   return [...start, { x: bus, y: start[start.length - 1].y }, { x: bus, y }, { x: to.x, y }]
-}
-
-/**
- * A recipe's Checks box's line to Ready for you, where straight across from its middle it would cross its frame's card (opened to
- * all its rows): out of its right to the gap past the frame, down it to where the frame's own line leaves (`TEAM_OUT`, under the
- * card), across to the bus left of Ready and in at its door. Null where the straight line is clear.
- */
-export function checksOutLine(
-  box: Point & Size,
-  frame: Point & Size,
-  card: (Point & Size) | null,
-  ready: Point,
-  bus = ready.x - DOOR_PAD / 2,
-): Point[] | null {
-  const [side, y, door] = [box.x + box.width, box.y + box.height / 2, ready.y + READY_DOOR]
-  if (!card || !crosses({ x1: side, y1: y, x2: bus, y2: y }, [card])) return null
-  const [gap, low] = [frame.x + frame.width + CARD_GAP / 2, frame.y + frame.height - TEAM_OUT]
-  return [
-    { x: side, y },
-    { x: gap, y },
-    { x: gap, y: low },
-    { x: bus, y: low },
-    { x: bus, y: door },
-    { x: ready.x, y: door },
-  ]
-}
-
-/**
- * The Checks boxes' lines to Ready for you that go round their frame's card (`checksOutLine`), by where `rect` has each end -
- * moved, where it was dragged -, on the bus left of the discussions' lane where there is one.
- */
-export function checksOutWays(
-  nodes: GraphNode[],
-  edges: GraphEdge[],
-  rect: (id: string) => Point & Size,
-  placed: (id: string) => boolean,
-) {
-  const byId = new Map(nodes.map(n => [n.id, n]))
-  const lane = Math.min(...edges.filter(e => e.member).map(e => rect(e.target).x))
-  const bus = lane < Infinity ? lane - DOOR_PAD / 2 : undefined
-  return edges.flatMap(e => {
-    const box = byId.get(e.source)
-    if (box?.kind !== 'checks' || !box.team || byId.get(e.target)?.kind !== 'ready' || !placed(box.team)) return []
-    const card = `shared:${box.runId}:${box.team}`
-    const points = checksOutLine(rect(e.source), rect(box.team), placed(card) ? rect(card) : null, rect(e.target), bus)
-    return points ? [{ id: e.id, source: e.source, target: e.target, points }] : []
-  })
 }
 
 /**
@@ -924,10 +828,7 @@ export function arcWay(
     .filter(f => !column(f, true) === over)
     .sort((a, b) => (rect(b.source).y - rect(a.source).y) * (over ? -1 : 1))
     .findIndex(f => f.id === e.id)
-  const [room, foot] = [
-    ARC_ROOM + (arcs.length - 1) * ARC_STEP,
-    (nodes.find(n => n.id === frame)?.data as GroupData | undefined)?.finished ? TEAM_FOOT : 0,
-  ]
+  const [room, foot] = [ARC_ROOM + (arcs.length - 1) * ARC_STEP, footOf(nodes.find(n => n.id === frame))]
   const band = over
     ? box.y + TEAM_HEAD + room - (ARC_ROOM * 3) / 4 - ring * ARC_STEP
     : box.y + box.height - TEAM_PAD - foot - room + ARC_ROOM / 2 + ring * ARC_STEP
@@ -942,15 +843,15 @@ export function arcWay(
 }
 
 /**
- * Where a line across bends (edges.tsx `LaneEdge`): on its bus (a line to Ready for you), else just left of the column it
+ * Where a line across bends (edges.tsx `LaneEdge`): just left of the column it
  * goes to. The Orchestrator's dot stands about 21 px from an open frame's door, so React Flow's 20 px stubs crossed there
  * and stepped back (21 Nov): a line that close goes straight to the door, bent half way - and two or three teams' lines
  * share that trunk. (Only rightward: a line drawn leftward keeps its bend, never under the cards.)
  */
-export function bendOf(sourceX: number, targetX: number, bus?: number): { centerX: number; offset?: number } {
+export function bendOf(sourceX: number, targetX: number): { centerX: number; offset?: number } {
   const gap = targetX - sourceX
-  if (bus === undefined && gap > 0 && gap < DOOR_PAD) return { centerX: sourceX + gap / 2, offset: 0 }
-  return { centerX: bus ?? targetX - DOOR_PAD / 2 }
+  if (gap > 0 && gap < DOOR_PAD) return { centerX: sourceX + gap / 2, offset: 0 }
+  return { centerX: targetX - DOOR_PAD / 2 }
 }
 
 /**

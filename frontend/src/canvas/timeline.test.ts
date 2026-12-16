@@ -182,6 +182,37 @@ test('waits: each from its own record’s time to its decision; one still undeci
   expect(pea.waits).toEqual([{ from: ms(70), to: ms(90), who: 'you', what: 'to start', open: true, key: 'p' }])
 })
 
+test('0.2.0: a kept card waits for you while it is undecided - to now, leading to its card - and ends when it is taken in or discarded', () => {
+  // (kept: on record as decided when it was kept - at once)
+  const kept = { id: 'mk', run_id: 'r', agent_id: 'b', created_at: T(40), decided_at: T(40), kept_in: 'C:/copy' }
+  const state = (merge: Partial<Merge>) =>
+    convState({
+      runs: [run('r', 'completed', { started_at: T(0), ended_at: T(41) })],
+      agents: [
+        agent('r', 'completed', { id: 'lead', started_at: T(0), ended_at: T(41) }),
+        agent('r', 'completed', {
+          id: 'b',
+          name: 'Bee',
+          parent_agent_id: 'lead',
+          created_at: T(1),
+          started_at: T(1),
+          ended_at: T(40),
+        }),
+      ],
+      merges: [{ ...kept, ...merge } as Merge],
+    })
+  const waits = (merge: Partial<Merge>) => timeline(state(merge), 'r', ms(90))!.lanes[1].waits
+  expect(waits({ status: 'kept' })).toEqual([
+    { from: ms(40), to: ms(90), who: 'you', what: 'changes to take in', open: true, key: 'mk' },
+  ])
+  // (taken in - by the Orchestrator's take_in or your click - or discarded: decided, its length said)
+  for (const status of ['applied', 'discarded'] as const)
+    expect(waits({ status, kept_in: null, decided_at: T(52) })).toEqual([
+      { from: ms(40), to: ms(52), who: 'you', what: 'changes to take in', open: false },
+    ])
+  expect(timeline(state({ status: 'kept' }), 'r', ms(90))!.atWork).toBe(true)
+})
+
 test('a wait that never happened is not drawn: a change the CLI made, one approved at once, an answer within a second; one asked and left without an end is said with no length', () => {
   const merge = {
     id: 'mg',
@@ -336,7 +367,11 @@ test('B-316: at Full auto a command that ran on no card waited for its start, no
   ])
   expect(dbg.status[0]).toBe('waits for you')
   // Below Full auto a command is asked unless a rule or a read lets it through: taken as asked.
-  const asks = timeline({ ...state, conversation: { ...state.conversation, permission_mode: 'ask' } }, 'r', ms(90))!
+  const asks = timeline(
+    { ...state, conversation: { ...state.conversation, permission_mode: 'auto_edit' } },
+    'r',
+    ms(90),
+  )!
   expect(asks.lanes[0].waits[0].who).toBe('you')
 })
 
@@ -391,7 +426,7 @@ test('B-316: an agent waiting on the agents it opened says whom it waits for; on
   ])
 })
 
-test('the timeline calls the Lead the Orchestrator and a team’s lead its coordinator, as the canvas does', () => {
+test('the timeline calls the Lead the Orchestrator and a team’s lead “<Team> lead”, as the canvas does', () => {
   const docs = { id: 'docs', name: 'Docs', roles: [], lead: { name: 'Docs lead' }, lead_on: true } as unknown as Team
   const state = convState({
     runs: [run('r', 'running', { started_at: T(0) })],
@@ -417,10 +452,6 @@ test('the timeline calls the Lead the Orchestrator and a team’s lead its coord
     ],
   })
   const [lead, dl, co] = timeline(state, 'r', ms(90), [docs])!.lanes
-  expect([lead.name, dl.name, lead.status[0]]).toEqual([
-    'Orchestrator',
-    'Docs coordinator',
-    'waits for Docs coordinator, Coder',
-  ])
+  expect([lead.name, dl.name, lead.status[0]]).toEqual(['Orchestrator', 'Docs lead', 'waits for Docs lead, Coder'])
   expect(co.waits.map(w => w.who)).toContain('Orchestrator')
 })

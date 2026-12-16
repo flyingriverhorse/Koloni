@@ -3,16 +3,18 @@ import { api } from '../api/client'
 import type { Agent, ProjectMemory, Provider } from '../api/types'
 import { AgentMemory } from '../memory/AgentMemory'
 import { useAsk } from '../memory/useAsk'
-import { autoModel, autoNothing, autoPicked } from '../shell/modelName'
+import { autoPicked } from '../shell/modelName'
 import { cached, percentFull, spent } from '../shell/tokens'
 import type { AgentLive, ConvState } from '../state/applyEvent'
-import { useApp } from '../state/store'
 import { AT_WORK, titleOf } from './agentStatus'
 import { AgentSteps, stepsOf } from './AgentSteps'
 import { Fold, many } from './agentParts'
 import { CopyRaw } from './CopyRaw'
 import { LET_THROUGH, letThrough } from './ownWork'
 import { ToolChips } from './SpawnApproval'
+
+/** What a reason on record is said as: a sub-agent's tier, else its model's. */
+const whyLabel = (depth: number) => (depth > 0 ? 'why this tier' : 'why this model')
 
 /** A time on record, as the user's clock reads it; "—" where there is none. */
 export function when(iso: string | null): string {
@@ -144,21 +146,17 @@ function ChosenBy({ state, agent }: { state: ConvState; agent: Agent }) {
   return (
     <>
       {agent.chosen && ` · chosen by ${titleOf(opener?.name ?? '') || 'the agent that opened it'}`}
-      {/* A lead whose model followed the message: nobody chose it, and the reason is a model's guess; a
-          sub-agent the Lead gave a tier: why (B-76). */}
-      {!agent.chosen && agent.chosen_why && ` · ${agent.depth > 0 ? 'why this tier' : autoModel(agent.asked_how_hard)}`}
+      {/* Why: a sub-agent the Lead gave a tier (B-76); a Lead whose tier's first model was passed over, or a plan
+          turn's stepped down. */}
+      {!agent.chosen && agent.chosen_why && ` · ${whyLabel(agent.depth)}`}
       {/* Why, in that agent's own words. */}
       {agent.chosen_why && `: “${agent.chosen_why}”`}
-      {/* Somebody was asked and nothing came of it. */}
-      {!agent.chosen && !agent.chosen_why && agent.asked_how_hard && ` · ${autoNothing(agent.asked_how_hard)}`}
     </>
   )
 }
 
-/** How full its context is, and its model steps against its limit. */
+/** How full its context is. */
 function Usage({ state, agent }: { state: ConvState; agent: Agent }) {
-  // (Its role's step limit as it stands now; the app's 25 holds each job in any case.)
-  const roleSteps = useApp(s => s.roles.find(r => r.name === agent.role_name)?.max_steps)
   // What its last step sent, of its model's window, where both are known - or what its CLI says it holds while it works (89j).
   const said = state.live[agent.id]?.context ?? null
   const tokensKnown = agent.input_tokens !== null || agent.output_tokens !== null
@@ -168,17 +166,6 @@ function Usage({ state, agent }: { state: ConvState; agent: Agent }) {
         <>
           <dt>Context</dt>
           <ContextLine agent={agent} said={said} tokensKnown={tokensKnown} />
-        </>
-      )}
-      {agent.steps_given > 0 && (
-        // K-devam-butce: its model steps so far, over the limit it had and what it was given on top. The app's limit
-        // is in no payload: 25, its default, here.
-        // shortcut: a limit changed in Settings › Limits and money, or a coordinator's extra steps, is not shown; send it if missed.
-        // shortcut: a go on after a stop at the app's 25 (no role limit) runs on a fresh 25 that is not counted in
-        // steps_given (B-83's rule); put it on the record if the sum is seen to mislead.
-        <>
-          <dt>Steps</dt>
-          <dd>{`${state.messages.filter(m => m.agent_id === agent.id && m.role === 'assistant' && !m.discussion_id).length} / ${Math.min(25, roleSteps ?? 25)} + ${agent.steps_given}`}</dd>
         </>
       )}
     </>

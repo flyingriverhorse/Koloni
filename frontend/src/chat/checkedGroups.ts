@@ -24,10 +24,10 @@ const RAN = new Set<Row['state']>(['passed', 'failed', 'running', 'timed_out'])
 const WAITS = new Set(['ci_offer', 'changed_during', 'waiting'])
 /**
  * Rows kept in sight whatever their state: a look's findings beside their Review row (a "Blocking: …" holds the work), the
- * carried failing lines' head, KOLONİ's pick of a step's candidates made with no card (`candidates`) - and a test run that
- * did not run (`not_run`: whether the tests ran is the first question).
+ * carried failing lines' head, the facts of a suite that passed (fewer tests or more skipped than at the last passing run, a
+ * test file removed) - and a test run that did not run (`not_run`: whether the tests ran is the first question).
  */
-const IN_SIGHT = new Set(['finding', 'unchanged', 'candidates', ...WAITS])
+const IN_SIGHT = new Set(['finding', 'unchanged', 'count', 'test_removed', ...WAITS])
 const inSight = (row: Row) =>
   RAN.has(row.state) || IN_SIGHT.has(row.kind) || (row.kind === 'tests' && row.state === 'not_run')
 /** A note's group by its kind. */

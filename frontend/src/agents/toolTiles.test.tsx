@@ -25,7 +25,6 @@ const coder: Role = {
   enabled: true,
   teams: [],
   pick_from: null,
-  max_steps: null,
   max_tokens: null,
   effort: null,
   max_effort: null,
@@ -53,11 +52,11 @@ const tile = (name: string) => screen.getByRole('button', { name })
 test('the tiles show what the role may use, and the summary and each group count it', async () => {
   await open(coder)
   // (assess_task is the role's, but no tile's: it is not counted)
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 34 tools · 1 MCP server · 1 skill')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 35 tools · 1 MCP server · 1 skill')
   expect(screen.getByRole('heading', { name: /^To-do/ })).toHaveTextContent('To-do0 of 3')
   expect(screen.getByRole('heading', { name: /^Files/ })).toHaveTextContent('Files3 of 9')
   expect(screen.getByRole('heading', { name: /^Commands/ })).toHaveTextContent('Commands1 of 1')
-  expect(screen.getByRole('heading', { name: /^Web/ })).toHaveTextContent('Web0 of 2')
+  expect(screen.getByRole('heading', { name: /^Web/ })).toHaveTextContent('Web0 of 3')
   expect(tile('Read files')).toHaveAttribute('aria-pressed', 'true')
   expect(tile('Read files')).toHaveAccessibleDescription('open and read')
   expect(tile('Write files')).toHaveAttribute('aria-pressed', 'false')
@@ -75,12 +74,11 @@ test('"asks" is on the tools that wait for your yes at the permission level, whe
     'run_command',
     'web_search',
     'http_request',
+    'read_page',
     'browser_open',
     'create_role',
     'add_skill',
     'ask_folder',
-    'add_task',
-    'change_task',
   ])
   await open({ ...coder, tools: ['read_file', 'write_file', 'run_command'] })
   expect(tile('Write files')).toHaveTextContent('asks')
@@ -110,7 +108,7 @@ test('a save that fails puts the tile back as saved and says why', async () => {
   await userEvent.click(tile('Write files'))
   expect(await screen.findByRole('alert')).toHaveTextContent('unknown tool: write_file')
   expect(tile('Write files')).toHaveAttribute('aria-pressed', 'false')
-  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 34')
+  expect(screen.getByText(/^May use/)).toHaveTextContent('May use 4 of 35')
 })
 
 test('a tile is toggled from the keyboard', async () => {
@@ -141,7 +139,7 @@ test("a locked tool's tile is ticked, disabled and says why", async () => {
   const onPatch = await open(core)
   expect(tile('Run commands')).toHaveAttribute('aria-pressed', 'true')
   expect(tile('Run commands')).toBeDisabled()
-  expect(tile('Run commands')).toHaveAttribute('title', "Kept: KOLONİ's checks and recipes need it")
+  expect(tile('Run commands')).toHaveAttribute('title', "Kept: KOLONİ's ready recipes need it")
   await userEvent.click(tile('Run commands'))
   expect(onPatch).not.toHaveBeenCalled()
   // Its other tools are the user's.

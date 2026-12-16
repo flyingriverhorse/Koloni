@@ -5,7 +5,18 @@
 
 from datetime import timedelta
 
-from app.db.models import Agent, Merge, Message, Question, Run, now
+from app.db.models import (
+    Agent,
+    Command,
+    FileChange,
+    Merge,
+    Message,
+    Question,
+    Run,
+    ToolCall,
+    WebRequest,
+    now,
+)
 
 ORIGIN = "http://127.0.0.1:8790"
 
@@ -104,3 +115,119 @@ def test_an_old_turn_that_still_waits_comes_with_the_first_page(client, project_
     assert [m["status"] for m in page["merges"]] == ["interrupted"]
     assert len(page["questions"]) == 1
     assert (page["older"], page["older_from"]) == (7, ids[7])
+
+
+def test_another_chat_read_by_its_newest_turn_alone_has_every_card_ready_for_you_draws(
+    client, project_dir
+):
+    """Ready for you reads each other chat where something waits as `?turns=1` (the opening read
+    25 such chats 40 turns each: megabytes a chat). Every card of an older turn comes with it as
+    with the whole chat - each kind, its agents (who asks) and the calls it names (`why_asked`)."""
+    cid, ids = chat_of(client, project_dir, 12)
+    with client.app.state.session_factory() as session:
+        sub = [
+            Agent(run_id=ids[n], role_name="Coder", name="Coder", tools=[], depth=1)
+            for n in range(1, 7)
+        ]
+        session.add_all(sub)
+        session.flush()
+        said = Message(conversation_id=cid, run_id=ids[2], agent_id=sub[1].id, role="assistant")
+        session.add(said)
+        session.flush()
+        calls = [
+            ToolCall(
+                run_id=ids[n],
+                agent_id=sub[n - 1].id,
+                message_id=said.id,
+                seq=n,
+                provider_call_id=f"c{n}",
+                name=name,
+                arguments="{}",
+                status="pending",
+                why_asked="a secret file" if name == "run_command" else None,
+                started_at=now() if name == "read_file" else None,
+            )
+            for n, name in ((2, "run_command"), (3, "web_search"), (6, "read_file"))
+        ]
+        session.add_all(calls)
+        session.flush()
+        session.add_all(
+            [
+                Question(run_id=ids[1], agent_id=sub[0].id, question="which?", options=["a", "b"]),
+                Command(
+                    run_id=ids[2],
+                    agent_id=sub[1].id,
+                    tool_call_id=calls[0].id,
+                    command="python check.py",
+                    location="host",
+                    timeout_seconds=60,
+                ),
+                WebRequest(
+                    run_id=ids[3],
+                    agent_id=sub[2].id,
+                    tool_call_id=calls[1].id,
+                    kind="search",
+                    target="made-up words",
+                ),
+                FileChange(
+                    run_id=ids[4],
+                    agent_id=sub[3].id,
+                    tool_call_id=None,
+                    path="a.py",
+                    kind="modify",
+                    before_content="a\n",
+                    after_content="b\n",
+                    after_sha="1" * 64,
+                ),
+                Merge(
+                    run_id=ids[5],
+                    agent_id=sub[4].id,
+                    status="interrupted",
+                    kept_in=str(project_dir),
+                    files=[{"path": "b.py", "kind": "changed", "state": "ready"}],
+                ),
+                Agent(
+                    run_id=ids[6],
+                    role_name="Tester",
+                    tools=[],
+                    depth=1,
+                    parent_agent_id=sub[5].id,
+                    status="proposed",
+                ),
+            ]
+        )
+        last = session.get_one(Run, ids[-1])
+        last.plan = {"text": "1. go", "status": "proposed", "model_id": None, "strongest": False}
+        session.commit()
+    light = client.get(f"/api/conversations/{cid}", params={"turns": 1}).json()
+    whole = client.get(f"/api/conversations/{cid}").json()
+    assert [run["id"] for run in light["runs"]] == [*ids[1:7], ids[-1]]
+    assert light["runs"][-1]["plan"]["status"] == "proposed"
+    for kind in ("questions", "commands", "web_requests", "file_changes", "merges", "agents"):
+        assert light[kind] == [one for one in whole[kind] if one["run_id"] in ids[1:7] + ids[-1:]]
+    assert {(one["run_id"], one["status"]) for one in light["agents"]} >= {(ids[6], "proposed")}
+    assert {call["id"] for call in light["tool_calls"]} == {call.id for call in calls}
+    assert len(light["messages"]) < len(whole["messages"])
+
+
+def test_an_old_record_of_the_words_check_waits_for_nothing(client, project_dir):
+    """A record of the check of the user's words (gone in 0.2.0), never OK'd, has no row left to OK
+    it: its old turn does not come with the first page as one that waits. A refusal of the judge's
+    not said on yet does - its "Not done this turn" waits for Allow or Leave."""
+    cid, ids = chat_of(client, project_dir, 12)
+    with client.app.state.session_factory() as session:
+        for at, judged in (
+            (1, {"kind": "words", "verdict": "run", "quote": "Delete build/.", "source": "rules"}),
+            (2, {"kind": "", "verdict": "refuse", "quote": "Never push.", "source": "message"}),
+            (
+                3,
+                {"kind": "risk", "verdict": "refuse", "why": "It sends .env away.", "looked": True},
+            ),
+        ):
+            row = Command(run_id=ids[at], agent_id=lead_of(client, ids[at]), command="git push")
+            session.add(row)
+            row.location, row.status, row.judged = "host", "refused", judged
+            row.timeout_seconds = 60
+        session.commit()
+    page = client.get(f"/api/conversations/{cid}", params={"turns": 5}).json()
+    assert [run["id"] for run in page["runs"]] == [ids[3], *ids[7:]]

@@ -105,7 +105,7 @@ test('B-140: a file another chat holds names that chat, and says when your answe
   expect(waitLine(there.agents[2], there.conversation.id)).toBe('waits for Orchestrator in «median» · calc.py')
 })
 
-test('a wait for the Lead names the Orchestrator - and one for a team’s lead its coordinator - on the box and in the side panel', () => {
+test('a wait for the Lead names the Orchestrator - and one for a team’s lead “<Team> lead” - on the box and in the side panel', () => {
   const forLead = { agent_id: 'lead', agent_name: 'Lead', path: 'a.py' }
   const s = {
     ...state,
@@ -123,13 +123,13 @@ test('a wait for the Lead names the Orchestrator - and one for a team’s lead i
     ...s,
     agents: s.agents.map(a => (a.id === 'coder2' ? { ...a, waiting_for: { ...forLead, agent_name: 'Docs lead' } } : a)),
   }
-  expect(agentData(deriveGraph(forDocs, [docs]), 'agent:coder2').activity).toBe('waits for Docs coordinator · a.py')
+  expect(agentData(deriveGraph(forDocs, [docs]), 'agent:coder2').activity).toBe('waits for Docs lead · a.py')
   // (The store is reset for each file, not each test: its teams put back.)
   const before = useApp.getState().teams
   useApp.setState({ teams: [docs] })
   try {
     rerender(<Inspector state={forDocs} selectedId="agent:coder2" onClose={() => {}} />)
-    expect(screen.getByRole('note')).toHaveTextContent('Waits for Docs coordinator to finish with a.py.')
+    expect(screen.getByRole('note')).toHaveTextContent('Waits for Docs lead to finish with a.py.')
   } finally {
     useApp.setState({ teams: before })
   }

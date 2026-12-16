@@ -2,6 +2,7 @@ import type { Agent, Run } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
 import { money } from '../usage/cost'
 import { waitingCards } from './chatLine'
+import { reportsWaiting } from './woken'
 
 /** What a turn cost so far (`GET /api/runs/{id}/spent`): null where nothing of it is priced. */
 export interface Spent {
@@ -17,9 +18,18 @@ const WORKING: ReadonlySet<Agent['status']> = new Set(['queued', 'running', 'wai
 /** The turn at work in the chat - also while it waits for your answer on a card: its agents work on. */
 export const runningTurn = (conv: ConvState): Run | null => activeRun(conv)
 
-/** The agents of the turn at work below its Orchestrator, oldest first. */
-export const agentsAtWork = (conv: ConvState, run: Run): Agent[] =>
-  conv.agents.filter(one => one.run_id === run.id && one.depth > 0 && WORKING.has(one.status))
+/** A turn that ended: its answer is over, an agent of it may work on (0.2.0). */
+const ENDED: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
+
+/** The agents below the Orchestrator at work, oldest first: the turn's at work (`run`), and those that work on after their
+ *  answer ended - what the user can stop from here. */
+export const agentsAtWork = (conv: ConvState, run: Run | null): Agent[] =>
+  conv.agents.filter(
+    one =>
+      one.depth > 0 &&
+      WORKING.has(one.status) &&
+      (one.run_id === run?.id || conv.runs.some(r => r.id === one.run_id && ENDED.has(r.status))),
+  )
 
 /** The plan its Orchestrator shows (update_plan, or its CLI's own), as it says it. */
 export const leadPlan = (conv: ConvState, run: Run) => {
@@ -38,26 +48,34 @@ const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 /**
  * Task 6 (0.1.11): the line over the chat while its turn runs - "3 agents at work · step 3 of 6 · 1 waits for you ·
  * ≈ 0.40 USD": its agents at work, its Orchestrator's step, what waits for you, what it cost so far (where priced).
- * Null where the turn runs with none of the first three, or no turn runs.
+ * With no turn running, the agents that work on after their answer (0.2.0). Null where none of the first three is.
  */
 export function atWorkLine(conv: ConvState, spent: Spent | null): string | null {
   const run = runningTurn(conv)
-  if (!run) return null
   const agents = agentsAtWork(conv, run).length
-  const plan = leadPlan(conv, run)
+  if (!run && !agents) return waitLine(reportsWaiting(conv))
+  const plan = run && leadPlan(conv, run)
   const waits = waitingCards(conv)
   if (!agents && !plan?.length && !waits) return null
   return [
     agents > 0 && counted(agents, 'agent at work', 'agents at work'),
     plan?.length && stepOf(plan),
     waits > 0 && `${waits} ${waits === 1 ? 'waits' : 'wait'} for you`,
-    spent?.spent != null &&
-      spent.currency &&
-      money({ amount: spent.spent, currency: spent.currency, at_least: spent.at_least }),
+    costOf(spent),
   ]
     .filter(Boolean)
     .join(' · ')
 }
+
+/** With nothing at work: the reports that wait for your next message's answer - none woke one (0.2.0). */
+const waitLine = (reports: number) =>
+  reports ? `${counted(reports, 'report waits', 'reports wait')} for your next message` : null
+
+/** What it cost so far, where priced: "≈ 0.40 USD". */
+const costOf = (spent: Spent | null) =>
+  spent?.spent != null &&
+  spent.currency &&
+  money({ amount: spent.spent, currency: spent.currency, at_least: spent.at_least })
 
 /** "09:41": when an agent started, as this machine's clock says it. */
 export const sinceOf = (agent: Agent) =>
@@ -104,7 +122,7 @@ function waitsOther(conv: ConvState, agent: Agent): string | null {
   if (agent.status === 'queued')
     return agent.queued_on
       ? `a place at ${agent.queued_on.provider} (${agent.queued_on.at_work} of ${agent.queued_on.most} at work there)`
-      : 'a place among the turn’s agents at work'
+      : 'a place among the agents at work'
   if (agent.status === 'proposed') return 'your yes to open it'
   if (agent.status === 'waiting') {
     const own = conv.agents.filter(one => one.parent_agent_id === agent.id && WORKING.has(one.status))

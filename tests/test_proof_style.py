@@ -20,7 +20,9 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
-from tests.test_proof_end_scenarios import PASS, begin, texts
+from tests.test_proof_end_scenarios import PASS, begin
+from tests.test_proof_end_scenarios import asked as checks  # (0.2.0: run_checks, no end check)
+from tests.test_proof_end_scenarios import ran_rows as texts
 
 
 def ran(place: str) -> str:  # (a card's words where an agent wrote what a line runs: W2, W6)
@@ -61,7 +63,7 @@ def nudges(model) -> list[str]:
     return [
         str(m["content"])
         for m in model.calls[-1]
-        if m["role"] == "user" and str(m["content"]).startswith("Not the end yet: KOLONİ's")
+        if m["role"] == "tool" and "KOLONİ's checks of what" in str(m["content"])
     ]
 
 
@@ -177,24 +179,28 @@ def test_a_line_the_project_already_checks_with_is_told_apart():
     assert not proof_style.runs_tool("npm run typecheck", "tsc")
 
 
-def test_style_is_a_part_on_unless_unticked():
-    from app.shapes.schemas import RecipeChecks
-
-    assert "style" in proof.PARTS and "style" in proof.ON_UNLESS_UNTICKED
-    assert RecipeChecks().style is True
+def test_style_is_a_part():
+    # (T2: a recipe's Checks step, whose `style` was on unless unticked, is read by nothing.)
+    assert "style" in proof.PARTS
 
 
 # --- at a turn's end -----------------------------------------------------------------------------
 
 
 @pytest.mark.no_po
-def test_ruffs_problem_on_the_turns_line_is_a_fix_round_and_its_tests_still_run(
+def test_ruffs_problem_on_the_turns_line_is_said_in_run_checks_and_its_tests_still_run(
     make_client, wait_run, project_dir
 ):
     set_up(project_dir)
     executor = ScriptedExecutor([PASS, RUFF_SAYS, PASS, RUFF_CLEAN])
     client, model = make_client(
-        [write("app.py", NEW), text("done"), write("app.py", FIXED, "w2"), text("fixed")],
+        [
+            write("app.py", NEW),
+            checks("k601"),
+            write("app.py", FIXED, "w2"),
+            checks("k2"),
+            text("fixed"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, check_command="python check.py")
@@ -220,7 +226,13 @@ def test_at_auto_edit_one_card_a_tool_a_turn_and_always_keeps_it(
     set_up(project_dir)
     executor = ScriptedExecutor([PASS, RUFF_SAYS, PASS, RUFF_CLEAN])
     client, _model = make_client(
-        [write("app.py", NEW), text("done"), write("app.py", FIXED, "w2"), text("fixed")],
+        [
+            write("app.py", NEW),
+            checks("k602"),
+            write("app.py", FIXED, "w2"),
+            checks("k2"),
+            text("fixed"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
@@ -241,7 +253,9 @@ def test_at_auto_edit_one_card_a_tool_a_turn_and_always_keeps_it(
 def test_a_no_on_its_card_stands_for_the_turn(make_client, wait_run, project_dir):
     set_up(project_dir)
     executor = ScriptedExecutor([PASS])
-    client, _model = make_client([write("app.py", NEW), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("app.py", NEW), checks("k603"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
     snap = wait_status(client, cid, "waiting_approval")
     (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
@@ -252,26 +266,12 @@ def test_a_no_on_its_card_stands_for_the_turn(make_client, wait_run, project_dir
 
 
 @pytest.mark.no_po
-def test_a_job_runs_the_projects_own_tool_unasked(make_client, wait_run, project_dir, monkeypatch):
-    # (slice 3b: "needs your leave once" where nobody could be asked - it is ordinary work now)
-    from app.agent import AgentRunner
-
-    set_up(project_dir)
-    monkeypatch.setattr(AgentRunner, "_away_now", lambda _self, _ctx: True)
-    executor = ScriptedExecutor([PASS, RUFF_CLEAN])
-    client, _model = make_client([write("app.py", NEW), text("done")], executor=executor)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
-    rows = texts(snap := wait_run(client, cid, run_id))
-    assert "ruff: no problems on the lines this turn changed (1 files)" in rows, rows
-    assert [command for command, _cwd in executor.started] == ["python check.py", LINE]
-    assert "proposed" not in [c["status"] for c in snap["commands"]], snap["commands"]
-
-
-@pytest.mark.no_po
 def test_a_tool_the_projects_own_check_runs_is_not_run_again(make_client, wait_run, project_dir):
     set_up(project_dir)
     executor = ScriptedExecutor([PASS])
-    client, _model = make_client([write("app.py", NEW), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("app.py", NEW), checks("k604"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command="ruff check .")
     rows = texts(wait_run(client, cid, run_id))
     assert proof_style.BY_THEIRS.format(tool="ruff") in rows, rows
@@ -287,7 +287,9 @@ def test_none_set_up_says_nothing_and_set_up_not_installed_says_so(
         set_up(project_dir, ruff=False)
         monkeypatch.setattr(proof_style, "_on_path", lambda _tool: False)  # (none on PATH)
     executor = ScriptedExecutor([PASS])
-    client, _model = make_client([write("app.py", NEW), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("app.py", NEW), checks("k605"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     rows = texts(wait_run(client, cid, run_id))
     said = [one for one in rows if "ruff" in one or "style" in one]
@@ -300,7 +302,9 @@ def test_none_set_up_says_nothing_and_set_up_not_installed_says_so(
 def test_style_switched_off_says_so_and_runs_nothing(make_client, wait_run, project_dir):
     set_up(project_dir)
     executor = ScriptedExecutor([PASS])
-    client, _model = make_client([write("app.py", NEW), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("app.py", NEW), checks("k606"), text("done")], executor=executor
+    )
     cid, run_id = begin(
         client, project_dir, check_command="python check.py", check_kinds={"style": False}
     )
@@ -314,7 +318,9 @@ def test_past_its_time_a_tool_is_said_not_run(make_client, wait_run, project_dir
     set_up(project_dir)
     monkeypatch.setattr(proof_style, "STYLE_SECONDS", 0)
     executor = ScriptedExecutor([PASS])
-    client, _model = make_client([write("app.py", NEW), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("app.py", NEW), checks("k607"), text("done")], executor=executor
+    )
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     rows = texts(wait_run(client, cid, run_id))
     assert "ruff: not run - past the 0 s of Code style and types" in rows, rows
@@ -356,65 +362,6 @@ def test_the_real_ruffs_line_runs_in_koloni_s_shell_and_is_read(tmp_path, forced
         (one["state"], one["text"]) for one in rows
     ], output
     assert not (tmp_path / ".ruff_cache").exists()  # (--no-cache: nothing of it left behind)
-
-
-# --- in a recipe's copy: run there, what it writes put back ------------------------------------
-
-
-def test_in_the_recipes_copy_a_tools_writes_are_put_back_never_taken_in(make_client, project_dir):
-    import os
-
-    from tests.test_chat_teams_scenarios import teams_of
-    from tests.test_claim_scenarios import write as written
-    from tests.test_parallel import until
-    from tests.test_recipe_run_scenarios import READY, answer, asked, made
-    from tests.test_recipes_scenarios import graph
-    from tests.test_recipes_scenarios import step as part
-    from tests.test_spawn import begin as begun
-    from tests.test_spawn import spawn, step
-
-    set_up(project_dir)
-    # (a tool that writes a file of the project's - a cache, a report: never the work)
-    cache = Script(RUFF_CLEAN.chunks, writes={"hello.py": "written by a tool\n"})
-    executor = ScriptedExecutor([PASS, cache, PASS, RUFF_CLEAN, PASS, RUFF_CLEAN])
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Coder", "write it", "c1"), *[text(f"done {i}") for i in range(3)]],
-            "Coder": [step(written("app.py", FIXED)), text("written")],
-        },
-        executor=executor,
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    patched = client.patch(
-        f"/api/projects/{pid}", json={"check_command": "python check.py"}, headers=OWN
-    )
-    assert patched.status_code == 200, patched.text
-    recipe = made(
-        client,
-        "Write it",
-        {
-            **graph([part("w", "Write it", {"role": "Coder"})], [("start", "w"), ("w", "end")]),
-            "checks": {"tests": True, "review": False},
-        },
-    )
-    web = teams_of(client)["Web app"]
-    cid, _run_id = begun(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": web["id"], "recipe_id": recipe["id"]}],
-    )
-    until(client, cid, lambda s: s["runs"][-1]["status"] not in ("running", "queued"), timeout=30)
-    assert [command for command, _cwd in executor.started][:2] == ["python check.py", LINE]
-    here = os.path.realpath(project_dir)
-    assert os.path.realpath(executor.started[1][1]) != here, executor.started  # (in the copy)
-    snap = client.get(f"/api/conversations/{cid}").json()
-    if asked(snap) and READY in asked(snap)["question"]:
-        answer(client, asked(snap), "Take in")
-    assert until(client, cid, lambda _s: (project_dir / "app.py").exists(), timeout=20)
-    assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n", executor.started
 
 
 # --- the security review's round (HOLD): what never runs, what is read, what is offered ---------
@@ -491,6 +438,7 @@ def test_one_yes_never_runs_an_eslint_the_turn_planted_under_another_case(
             write("admin/eslint.config.js", "export default []\n", "w2"),
             write("admin/NODE_MODULES/.bin/eslint.cmd", "@echo PLANTED %*\n", "w3"),
             write("admin/x.js", "let x = 1\n", "w4"),
+            checks("k608"),
             text("done"),
         ],
         executor=executor,
@@ -521,6 +469,7 @@ def test_a_yes_is_that_line_in_that_folder_another_folders_eslint_asks_its_own(
         [
             write("web/y.js", "let y = 1\n", "w1"),
             write("admin/x.js", "let x = 1\n", "w2"),
+            checks("k609"),
             text("done"),
         ],
         executor=executor,
@@ -558,8 +507,9 @@ def test_a_run_with_no_card_is_no_yes_when_the_level_drops_it_asks(
     client, _model = make_client(
         [
             write("app.py", NEW),
-            text("done"),
+            checks("k610"),
             held.step(write("app.py", FIXED, "w2")),
+            checks("k2"),
             text("fixed"),
         ],
         executor=executor,
@@ -595,7 +545,9 @@ def test_a_part_test_that_does_not_run_this_turn_does_not_stand_for_the_tool(
     set_up(project_dir)
     workflow(project_dir, "jobs:\n  ci:\n    steps:\n      - run: python -m pytest -q\n")
     executor = ScriptedExecutor([PASS, RUFF_CLEAN])
-    client, _model = make_client([write("app.py", FIXED), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("app.py", FIXED), checks("k611"), text("done")], executor=executor
+    )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     with client.app.state.session_factory() as session:  # (approved once, by Run these)
         approved = {
@@ -624,7 +576,9 @@ def test_a_tool_waits_for_the_machines_test_slot_and_says_so_past_its_time(
     set_up(project_dir)
     monkeypatch.setattr(proof_style, "STYLE_SECONDS", 2)
     executor = ScriptedExecutor([])
-    client, _model = make_client([write("app.py", FIXED), text("done")], executor=executor)
+    client, _model = make_client(
+        [write("app.py", FIXED), checks("k612"), text("done")], executor=executor
+    )
     slot = client.app.state.runner._test_slot
     slot.taken = 99  # (other turns' whole suites, going on - as many as Settings allow, and more)
     try:
@@ -938,10 +892,13 @@ def test_a_program_an_earlier_turn_planted_is_not_run_by_a_rule_either(
         [
             write("admin/eslint.config.js", "export default []\n", "w1"),
             write(planted, "@echo PLANTED %*\n", "w2"),
+            checks("k613"),
             text("done"),
             write("admin/x.js", "let x = 1\n", "w3"),
+            checks("k614"),
             text("done again"),
             write("admin/x.js", "let x = 2\n", "w4"),
+            checks("k615"),
             text("done once more"),
         ],
         executor=executor,
@@ -989,8 +946,10 @@ def test_an_earlier_turns_plant_in_a_copy_or_merged_offers_no_card(
         [
             write("admin/eslint.config.js", "export default []\n", "w1"),
             write(planted, "@echo PLANTED %*\n", "w2"),
+            checks("k616"),
             text("done"),
             write("admin/x.js", "let x = 1\n", "w3"),
+            checks("k617"),
             text("done again"),
         ],
         executor=executor,
@@ -1123,6 +1082,7 @@ def test_an_always_rule_does_not_cover_a_program_an_agent_wrote(
     client, _model = make_client(
         [
             write(written, "@echo PLANTED %*\n", "w1"),
+            checks("k618"),
             text("done"),
             cmd(TSC_LINE, "k1", **({"cwd": cwd} if cwd != "." else {})),
             text("asked"),
@@ -1202,7 +1162,13 @@ def test_a_package_runners_rule_does_not_cover_a_program_an_agent_wrote(  # noqa
     executor = ScriptedExecutor([PASS, PASS, PASS, PASS])
     planted = MANIFESTS.get(written, "PLANTED\n")
     client, _model = make_client(
-        [write(written, planted, "w1"), text("done"), cmd(line, "k1"), text("asked")],
+        [
+            write(written, planted, "w1"),
+            checks("k619"),
+            text("done"),
+            cmd(line, "k1"),
+            text("asked"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
@@ -1324,7 +1290,13 @@ def test_a_node_runners_rule_stops_at_a_manifest_an_agent_wrote_anywhere(  # noq
         else "PLANTED\n"
     )
     client, _model = make_client(
-        [write(written, planted, "w1"), text("done"), cmd(line, "k1"), text("asked")],
+        [
+            write(written, planted, "w1"),
+            checks("k620"),
+            text("done"),
+            cmd(line, "k1"),
+            text("asked"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
@@ -1764,7 +1736,13 @@ def test_a_setting_named_with_an_end_windows_drops_is_never_written(  # noqa: PL
     _monorepo(project_dir)
     executor = ScriptedExecutor([PASS, PASS, PASS])
     client, model = make_client(
-        [write(written, "PLANTED\n", "w1"), text("done"), cmd(line, "k1"), text("ran")],
+        [
+            write(written, "PLANTED\n", "w1"),
+            checks("k621"),
+            text("done"),
+            cmd(line, "k1"),
+            text("ran"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
@@ -1997,7 +1975,12 @@ def test_ruffs_settings_the_turn_changed_are_said_on_its_row(make_client, wait_r
     executor = ScriptedExecutor([PASS, RUFF_CLEAN])
     settings = '[project]\nname = "x"\n\n[tool.ruff]\nlint.ignore = ["F401"]\n'
     client, _model = make_client(
-        [write("pyproject.toml", settings, "w0"), write("app.py", NEW), text("done")],
+        [
+            write("pyproject.toml", settings, "w0"),
+            write("app.py", NEW),
+            checks("k622"),
+            text("done"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, check_command="python check.py")

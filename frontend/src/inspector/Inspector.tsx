@@ -1,17 +1,6 @@
-import {
-  ChatsCircle,
-  FileText,
-  Lightbulb,
-  ListChecks,
-  Robot,
-  TerminalWindow,
-  User,
-  Wrench,
-  X,
-} from '@phosphor-icons/react'
+import { ChatsCircle, FileText, ListChecks, Robot, TerminalWindow, User, Wrench, X } from '@phosphor-icons/react'
 import { loopOf } from '../canvas/checksLoop'
 import { checksNode, stripOf } from '../canvas/checksNode'
-import { poSaid, poTokens, SCOUT_DOES } from '../canvas/deriveGraph'
 import { ChecksPanel } from './ChecksPanel'
 import { discussionLine, nameIn } from '../discussion/discussionText'
 import { type ReactNode, useEffect, useRef } from 'react'
@@ -100,39 +89,6 @@ function Header({
         <X size={15} />
       </button>
     </div>
-  )
-}
-
-/** The Scout's node (`po:<turn>`): what came of its request, and why each one dropped was dropped - never its answer. */
-function poPanel(
-  state: ConvState | null,
-  kind: string | undefined,
-  refId: string | undefined,
-  onClose: () => void,
-): ReactNode {
-  const po = kind === 'po' ? state?.runs.find(r => r.id === refId)?.po : null
-  if (!po) return null
-  return (
-    <>
-      <Header
-        icon={<Lightbulb size={16} />}
-        title="Scout"
-        sub={[po.provider_name, po.model_id ?? 'model not known', poTokens(po)].filter(Boolean).join(' · ')}
-        onClose={onClose}
-      />
-      <div className="insp-body">
-        <p className="muted">{SCOUT_DOES}</p>
-        <p>{[poSaid(po), po.note].filter(Boolean).join(': ')}</p>
-        <div className="kicker">Dropped, and why</div>
-        {po.dropped.length === 0 && <p className="muted">None.</p>}
-        {po.dropped.map((one, i) => (
-          <p key={i}>
-            <span className="mono">{one.title || '(no title)'}:</span> {one.why}
-          </p>
-        ))}
-        {po.dropped_more > 0 && <p className="muted">and {po.dropped_more} more, not listed</p>}
-      </div>
-    </>
   )
 }
 
@@ -697,7 +653,7 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
-  // (Each agent called as its node calls it: the Lead the Orchestrator, a team's lead its coordinator.)
+  // (Each agent called as its node calls it: the Lead the Orchestrator, a team's lead "<Team> lead".)
   const roleOf = (agentId: string) => titleOf(state?.agents.find(a => a.id === agentId)?.name || 'unknown', teams)
   // The approved plan over a work turn's Lead (`planned:<plan's turn>`) opens as the plan turn's own node does.
   const [kind, refId] = selectedId ? selectedId.replace(/^planned:/, 'plan:').split(/:(.*)/s) : []
@@ -715,9 +671,7 @@ export function Inspector({ state, selectedId, onClose: close, onOpenAgent, ...g
   const filesOf = (messageId: string | undefined) =>
     state?.attachments.filter(a => messageId && a.message_id === messageId && !a.frame_of) ?? []
 
-  // (onClose is only handed on, to the panel's close button: no ref is read while it draws.)
-  // oxlint-disable-next-line react/refs
-  let content: ReactNode = poPanel(state, kind, refId, onClose)
+  let content: ReactNode = null
   if (state) {
     const shown = {
       ...given,

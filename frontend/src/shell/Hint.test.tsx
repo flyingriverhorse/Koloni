@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { expect, onTestFinished, test, vi } from 'vitest'
 import type { Merge, Project, Provider, WebRequest } from '../api/types'
 import { LimitsTab } from '../models/LimitsTab'
-import { ModelPicker } from '../models/ModelPicker'
 import { BacklogPage } from '../backlog/BacklogPage'
 import { TodayView } from '../usage/TodayView'
 import { OutsideApproval } from '../commands/OutsideApproval'
@@ -71,13 +70,11 @@ const project: Project = {
   exec_location: 'host',
   docker_image: null,
   docker_network: false,
-  continue_steps: 25,
   measure_command: null,
   tests_found: {},
   test_commands: {},
   test_runs: [],
   memory_links: [],
-  finish_way: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
@@ -91,7 +88,7 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   renderApp(vi.fn(), {}, { project })
   // (The settings are a page of sections, one shown at a time: the section is chosen first - This project's four, the
   // app's since 0.1.11.)
-  const sections = ['When the work is done', 'Limits and money', 'Memory and web', 'Notifications'].map(name =>
+  const sections = ['Limits and money', 'Memory and web', 'Notifications'].map(name =>
     screen.getByRole('button', { name: new RegExp(`^${name}`) }),
   )
   await userEvent.click(screen.getByRole('button', { name: /^Limits and money/ }))
@@ -111,18 +108,16 @@ test('a note with a hint loses nothing: its first sentence stands, the rest is b
   // every hint on this page, section by section: none of them open, each with something in it;
   // and what warns of what a setting runs, spends or does not hold is never behind one: it is read before the field is set
   const warnings = [
-    /run as every test line is: your command \(set on the map\) and your CI’s approved lines at every level/,
-    /the tests the sub-agent wrote or changed run in its working copy - only those/,
-    /a search with it uses your plan/,
+    // (0.2.0: When the work is done's note of the sub-agent's own tests is gone with its section)
+    /A search or a page read through a CLI is a model run on your plan each/,
     /a CLI that reports no tokens is not limited by this/,
-    /at most 90 seconds\) it holds a place like any model step, so the next message may wait for one/,
     // tek-ev: what every chat's sub-agents and discussions spend
     /Agents on a CLI that work at the same time spend your subscription at the same time/,
     /Sent and written by its speakers, together; a model that reports no tokens is not limited/,
   ]
   const warned = new Set<RegExp>()
   let hinted = 0
-  expect(sections).toHaveLength(4)
+  expect(sections).toHaveLength(3)
   for (const section of sections) {
     await userEvent.click(section)
     const hints = Array.from(document.querySelectorAll('.hint-bubble'))
@@ -251,10 +246,7 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
         />,
       )
     },
-    [
-      /A task not finished gets one fix round; still not, it is stuck and the next goes on\. A stop, a restart or the month’s budget stops the chat’s queue and says why there\./,
-      /a fast model, if you have one, writes the Scout’s view of it - what of what makes it done looks met: one more request, and only an opinion\. None is written for work that failed, was stopped, only made a plan or went over its turn’s token limit\./,
-    ],
+    [/Nothing on this list starts by itself: tell the Orchestrator in a chat which tasks to work on\./],
   ],
   [
     'Today',
@@ -273,21 +265,13 @@ const elsewhere: [string, () => Promise<void>, RegExp[]][] = [
           { conversation_id: 'c1', title: 'Docs', turns: 1, changed_files: 0, failed: 0, files: [], failed_runs: [] },
         ],
       }
-      render(<TodayView currentId="c1" noteAt={null} onLoad={vi.fn(async () => day)} onWords={vi.fn()} />)
+      render(<TodayView currentId="c1" onLoad={vi.fn(async () => day)} onWords={vi.fn()} />)
       await screen.findByRole('button', { name: 'Say it in words' })
     },
     [
       /a request you pay for, on the Usage page as KOLONİ itself\. It is sent the numbers above, the conversations’ titles, the changed files’ paths \(the first 20\) and the agents’ names\./,
       /With no fast model, the Orchestrator’s own model writes it, in the open conversation\./,
     ],
-  ],
-  [
-    'The chat’s model picker',
-    async () => {
-      render(<ModelPicker providers={[local]} providerId={null} modelId={null} onSave={vi.fn()} />)
-      await userEvent.click(screen.getByRole('button', { name: /Model: Local/ }))
-    },
-    [/One more request for each message you send: .* It overrides the Orchestrator role’s own model and tier\./],
   ],
   [
     'Models, Limits',

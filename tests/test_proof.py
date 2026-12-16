@@ -22,7 +22,6 @@ from app.db.models import (
     now,
 )
 from app.db.session import make_engine, make_session_factory
-from app.db.settings_models import app_settings
 from tests.conftest import migrated_copy
 
 
@@ -379,27 +378,7 @@ def made(path, deleted=False, in_project=True, existed=True):
     return proof.Change(path, proof.kind_of(path), 1, 0, deleted, "lead", in_project, existed)
 
 
-@pytest.mark.parametrize(
-    ("paths", "untested"),
-    [
-        (["app/a.py"], ["app/a.py"]),
-        (["app/a.py", "tests/test_a.py"], []),
-        (["README.md"], []),
-        (["src/x.ts", "src/x.test.ts"], []),  # (a .test. file is a test)
-        (["src/App.tsx", "src/App.css"], ["src/App.tsx"]),  # (a screen's script, not its style)
-        (["pkg/calc.go", "pkg/calc_test.go"], []),
-        (["logo.png", ".gitignore", "LICENSE", "pyproject.toml"], []),  # (no source of a language)
-    ],
-)
-def test_untested_names_source_changed_without_a_test(paths, untested):
-    assert proof.untested([made(path) for path in paths]) == untested
-
-
-def test_untested_skips_what_is_gone_or_not_in_the_project_and_a_waiting_test_counts():
-    assert proof.untested([made("app/a.py", deleted=True)]) == []
-    assert proof.untested([made("app/a.py", in_project=False)]) == []
-    # (a test a sub-agent wrote that still waits in Ready for you: written for the change)
-    assert proof.untested([made("app/a.py"), made("tests/test_a.py", in_project=False)]) == []
+def test_a_deleted_test_is_no_new_test():
     assert [one.path for one in proof.new_tests([made("tests/test_a.py", deleted=True)])] == []
 
 
@@ -675,6 +654,22 @@ def test_unrecorded_leaves_out_what_the_git_tool_did_that_wrote_no_file(factory,
         assert proof.unrecorded(s, "r", {"lead"}, str(project)) == (
             "python gen.py (+4 more commands)",
             gen,
+        )
+
+
+def test_unrecorded_tells_the_git_tools_own_writes_from_a_models_command(factory, tmp_path):
+    # G22 (seen live): after the git tool's revert, Checked said "A command of this turn may have
+    # changed files KOLONİ did not record: ... - git revert --no-edit 032bfa9a9b50" - KOLONİ's own
+    # act, on record in git. It still opens the end check (`own` True); its row is not said.
+    at, project = now(), tmp_path / "project"
+    with factory() as s:
+        agent_ran(s, "git revert --no-edit 032bfa9a9b50", at - timedelta(seconds=20), 0, tool="git")
+        assert proof.unrecorded(s, "r", {"lead"}, str(project)) is not None
+        assert proof.unrecorded(s, "r", {"lead"}, str(project), own=False) is None
+        agent_ran(s, "sed -i s/1/2/ a.py", at - timedelta(seconds=10), 1)  # (a model's own)
+        assert proof.unrecorded(s, "r", {"lead"}, str(project), own=False) == (
+            "sed -i s/1/2/ a.py",
+            at - timedelta(seconds=11),
         )
 
 
@@ -969,126 +964,11 @@ def test_a_recipe_agents_run_where_the_lead_works_stands_across_its_take_in(fact
         assert proof.fresh(s, "r", "lead", RUN, proof.last_change(s, "r")) is None
 
 
-# --- S10: Check after a change for one chat -------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("project", "chat", "said"),
-    [
-        ("check", None, "check"),
-        ("tests", None, "tests"),
-        ("nothing", None, "nothing"),
-        ("check", "off", "off"),
-        ("nothing", "off", "off"),
-        ("nothing", "on", "check"),
-        ("tests", "on", "tests"),
-        ("check", "on", "check"),
-    ],
-)
-def test_after_change_of_a_chat(factory, project, chat, said):
-    with factory() as s:
-        app_settings(s).after_change = project
-        conversation = s.get_one(Conversation, "c")
-        conversation.after_change = chat
-        assert proof.after_change_of(s, conversation, s.get_one(Run, "r")) == said
-
-
-def test_a_recipe_turn_follows_the_recipe_not_the_chats_switch(factory):
-    # (Today the recipe's is the project's: S5c gives a recipe a Checks step of its own.)
-    with factory() as s:
-        conversation = s.get_one(Conversation, "c")
-        run = s.get_one(Run, "r")
-        run.teams = [{"team_id": "t", "name": "Backend / API"}]
-        conversation.after_change = "off"
-        assert proof.after_change_of(s, conversation, run) == "check"
-        app_settings(s).after_change = "nothing"
-        conversation.after_change = "on"
-        assert proof.after_change_of(s, conversation, run) == "nothing"
-
-
 # --- S3: what is looked over ----------------------------------------------------------------
 
 
 def _change(path, added, kind=None):
     return proof.Change(path, kind or proof.kind_of(path), added, 0, False, "lead", True)
-
-
-def test_review_reasons_big_by_lines_and_files_of_code_only():
-    assert proof.review_reasons([_change("a.py", 81)], "").big
-    assert not proof.review_reasons([_change("a.py", 80)], "").big
-    # (Documents are not counted: 4 .md files are not big; 4 .py are.)
-    assert not proof.review_reasons([_change(f"d{i}.md", 30) for i in range(4)], "").big
-    assert proof.review_reasons([_change(f"m{i}.py", 1) for i in range(4)], "").big
-    said = proof.review_reasons([_change("a.py", 3), _change("b.md", 100)], "")
-    assert (said.lines, said.files) == (3, 1)
-
-
-def test_security_by_path_word_and_added_line_only():
-    diff = (
-        "--- a/app/utils.py\n+++ b/app/utils.py\n+import subprocess\n"
-        "+subprocess.run(x, shell=True)\n-eval(old)\n"
-    )
-    said = proof.review_reasons([_change("app/utils.py", 2)], diff)
-    assert "shell=True (added in app/utils.py)" in said.security
-    assert not any(one.startswith("eval(") for one in said.security)  # (a removed line)
-    assert proof.review_reasons([_change("app/auth/session.py", 1)], "").security == [
-        "app/auth/session.py (path)"
-    ]
-    assert proof.review_reasons([_change(".env.local", 1)], "").security
-    assert not proof.review_reasons([_change("app/main.py", 1)], "+x = 1\n").security
-
-
-def test_turn_diff_is_cut_names_what_is_left_out_and_shows_no_secret(factory):
-    with factory() as s:
-        change(s, "a.py", None, "".join(f"a{i} = {i}\n" for i in range(50)))
-        change(s, "b.py", None, "".join(f"b{i} = {i}\n" for i in range(50)))
-        change(s, ".env", None, "KEY=very-secret\n")
-        shown, whole, left = proof.turn_diff(s, "r", "lead", 600)
-    assert "+++ b/a.py" in shown and "a49 = 49" in shown and left == ["b.py"]
-    assert len(whole) > len(shown) and "b49 = 49" in whole and "very-secret" not in whole
-    with factory() as s:
-        whole, _total, left = proof.turn_diff(s, "r", "lead", 100_000)
-    assert left == [] and ".env: a secret file - changed, not shown" in whole
-    assert "very-secret" not in whole
-
-
-@pytest.mark.parametrize(
-    ("path", "touches"),
-    [
-        ("app/auth.py", True),
-        ("app/authentication.py", True),
-        ("src/oauth2.py", True),
-        ("app/tokens.py", True),
-        ("app/sessions.py", True),
-        ("app/auth/session.py", True),
-        ("AUTHORS.md", False),
-        ("docs/authors.md", False),
-        ("src/author.py", False),
-        ("styles/tokens.css", True),
-        ("nlp/tokenizer.py", False),
-        ("aclocal.m4", False),
-        ("cookiecutter.json", False),
-        ("src/sessionize.py", False),
-        # (Words of a name split on "_" and camelCase: a missed look is worse than one too many.)
-        ("app/user_auth.py", True),
-        ("app/api_tokens.py", True),
-        ("web/userAuth.ts", True),
-        ("app/policy_net.py", True),
-    ],
-)
-def test_security_path_words_are_whole_words(path, touches):
-    # (Review of S3: "author", "tokenizer", "aclocal" are no sign-in, token or ACL code.)
-    assert bool(proof.review_reasons([_change(path, 1)], "").security) is touches
-
-
-def test_settings_say_the_reviewers_size_as_the_gate_reads_it():
-    from app.shapes.schemas_settings import AppSettingsOut
-
-    fields = AppSettingsOut.model_fields
-    assert (fields["review_lines"].default, fields["review_files"].default) == (
-        proof.BIG_LINES,
-        proof.BIG_FILES,
-    )
 
 
 @pytest.mark.parametrize(
@@ -1185,83 +1065,3 @@ def test_kolonis_own_flagged_run_is_known_by_the_command_it_built_it_from(
         )
         s.commit()
         assert (proof.fresh(s, "r", "lead", run, at - timedelta(seconds=30)) is not None) is known
-
-
-def test_a_kolonis_fixers_commands_count_as_a_change_its_reviewers_do_not(factory):
-    # (S11 x k-kucuk: `changed_since` leaves out agents KOLONİ opened only where they only read)
-    at = now()
-    with factory() as s:
-        said = Message(
-            conversation_id="c", run_id="r", agent_id="lead", role="assistant", content="done"
-        )
-        s.add(said)
-        s.flush()
-        calls = {
-            kind: ToolCall(
-                run_id="r",
-                agent_id="lead",
-                message_id=said.id,
-                seq=n,
-                provider_call_id=f"{proof.PROOF_CALL}{kind}_1",
-                name="spawn_agent",
-                arguments="{}",
-            )
-            for n, kind in enumerate(("fix", "review"))
-        }
-        s.add_all(calls.values())
-        s.flush()
-        s.add_all(
-            [
-                Agent(
-                    id=kind, run_id="r", role_name="Coder", tools=[], depth=1, tool_call_id=call.id
-                )
-                for kind, call in calls.items()
-            ]
-        )
-        ran = Command(
-            run_id="r",
-            agent_id="lead",
-            command="pytest -q",
-            cwd=".",
-            location="host",
-            status="exited",
-            exit_code=0,
-            output="",
-            timeout_seconds=60,
-            started_at=at,
-            ended_at=at + timedelta(seconds=1),
-        )
-        s.add(ran)
-        s.flush()
-        s.add(
-            Command(
-                run_id="r",
-                agent_id="review",
-                command="python fix.py",
-                cwd=".",
-                location="host",
-                status="exited",
-                exit_code=0,
-                output="",
-                timeout_seconds=60,
-                started_at=at + timedelta(seconds=2),
-            )
-        )
-        s.commit()
-        assert not proof.changed_since(s, "p", at - timedelta(seconds=5), ran)
-        s.add(
-            Command(
-                run_id="r",
-                agent_id="fix",
-                command="python fix.py",
-                cwd=".",
-                location="host",
-                status="exited",
-                exit_code=0,
-                output="",
-                timeout_seconds=60,
-                started_at=at + timedelta(seconds=3),
-            )
-        )
-        s.commit()
-        assert proof.changed_since(s, "p", at - timedelta(seconds=5), ran)

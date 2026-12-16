@@ -9,7 +9,7 @@ model is one row, `fusion` (see [One routed row](#one-routed-row-fusion)).
 
 ## What KOLONİ asks, and when
 
-KOLONİ asks Copilot two things in one start, with no model turn: which models and Auto tiers your account
+KOLONİ asks Copilot two things in one start, with no model request: which models and Auto tiers your account
 offers (`models.list`), and what is left of your plan (`account.getQuota`). It starts Copilot the way the
 plan meter does, in an empty home of KOLONİ's own, signed in with your `gh` login or the provider's token.
 
@@ -45,7 +45,7 @@ Switch it on yourself once you think it works.
   account. **Fill tiers** asks it too; a Copilot whose account does not answer is left as it is.
 - The model names the chat's model panel offers are your account's too.
 - An agent picked by tier never gets a model that is switched off. A model Copilot refuses at its first
-  turn is switched off the same way, and your account is asked again at once.
+  request is switched off the same way, and your account is asked again at once.
 
 ## One routed row: `fusion`
 
@@ -97,7 +97,7 @@ The provider's card, the top bar and **Plan limits** on the Usage page show Copi
 and **premium requests** apart, for example "0% of chat requests used (200 of 200 left) · premium
 requests: none on your plan". A plan with no premium requests says "none", never "100% used".
 
-Before a turn, KOLONİ checks whether the account has room:
+Before it runs Copilot, KOLONİ checks whether the account has room:
 
 - A named model is held back when either counter is used up.
 - `fusion`, and an `auto` you type by hand, run while chat requests are left, even with premium requests

@@ -28,8 +28,9 @@ The cell's word is its name for a screen reader, and **Fresh:** says it too: nev
 
 *Memory's sources, with this project's code and KOLONİ's own guide offered as cards of their own.*
 
-Click the topic to open the card: it goes across the row. Its tabs are **Guide**, **Pages**, **Not known
-yet**, **Settings** and **Copy**. **Try it** opens across the row too.
+Click the topic to open the card: it goes across the row. Its tabs are **Guide**, **Pages**,
+**Settings** and **Copy** (once it has a guide, where you have another project to copy it to; this project's
+code has no Copy). **Try it** opens across the row too.
 
 ## Adding knowledge
 
@@ -214,8 +215,7 @@ guide (**Add** / **Not now**); it is added the next time the knowledge learns.
 ## Project notes
 
 Since 0.1.10 the Project notes are part of the project's [Memory](memory.md#project-notes): the lines
-you keep from the **Add to Project notes?** card, under the project's rules, given to the Orchestrator
-every turn. They are no longer a knowledge, and this page no longer lists them; the folder
+you keep in their box under the project's rules, given to the Orchestrator in every answer. They are no longer a knowledge, and this page no longer lists them; the folder
 `.koloni/knowledge/project-notes/` an earlier version wrote is left as it was.
 
 Knowledge is not the project's [Memory](memory.md).

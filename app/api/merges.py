@@ -1,24 +1,20 @@
 """Routes for an agent's changes waiting to be taken into the project (a Take in card): the
-user's approve, reject, resolve, continue and commit. Taking changes in is the user's to decide,
-on the app's own page: a request that does not say where it is from is not taken for the user."""
-
-import asyncio
+user's approve and reject. Taking changes in is the user's to decide, on the app's own page: a
+request that does not say where it is from is not taken for the user. (0.2.0: no side choice, no
+Take in of some files, no resolve, no commit step - a card is Take in all or Discard.)"""
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app import git
-from app.agent import as_shown, not_as_seen, unchosen, writes_nothing
-from app.agent.words import OPEN, SOME_NOT_HERE
+from app.agent import as_shown, not_as_seen
 from app.api.deps import get_session, require_own_origin
 from app.db.models import Compare, Merge, Run
-from app.shapes.schemas import MergeChoices, MergeCommitIn, MergeOut
+from app.shapes.schemas import MergeChoices, MergeOut
 from app.shapes.serialize import merge_out
 
 # Taking an agent's changes into the project is the user's to decide, on the app's own
-# page: a request that does not say where it is from is not taken for the user. And so
-# is whose side is taken where two clash, and the commit (it writes into the user's
-# repository).
+# page: a request that does not say where it is from is not taken for the user.
 router = APIRouter(
     prefix="/api/merges", tags=["merges"], dependencies=[Depends(require_own_origin)]
 )
@@ -28,20 +24,6 @@ NOT_AS_SEEN = "{files} changed since you looked: nothing was taken in. Check the
 PARTLY_AS_SEEN = (
     "{taken} taken in; {files} changed since you looked and {was} not. Check the card again"
 )
-OLD_CARD = "Reload the page: this card is from before an update"
-
-
-def _some(merge: Merge, decision: str, only: list[str], card: dict[str, dict]) -> list[str]:
-    """A Take in of some of a card's files - the open ones of it alone, never none, not of
-    a branch (merged whole): 409 says why. The card's other open files, which stay on it."""
-    open_ = [path for path, one in card.items() if one["state"] in OPEN]
-    if decision != "approve" or merge.branch:
-        raise HTTPException(409, SOME_NOT_HERE)
-    if not only:
-        raise HTTPException(409, "choose at least one file to take in")
-    if other := sorted(set(only) - set(open_)):
-        raise HTTPException(409, f"not on this card to take: {', '.join(other[:20])}")
-    return [path for path in open_ if path not in only]
 
 
 def _to_decide(session: Session, merge_id: str, decision: str) -> Merge:
@@ -64,35 +46,19 @@ def _to_decide(session: Session, merge_id: str, decision: str) -> Merge:
 
 
 async def _decide_kept(
-    merge: Merge,
-    decision: str,
-    choices: dict[str, str],
-    request: Request,
-    session: Session,
-    only: list[str] | None = None,
+    merge: Merge, decision: str, request: Request, session: Session, said: dict | None = None
 ) -> None:
-    # A copy kept over a restart: no agent task waits, the decision is carried out here.
-    """Carry out a decision on a copy kept over a restart: no agent task waits, so it is
-    carried out here; 409 where nothing of it can be decided so."""
+    """Carry out a decision on a kept card: no agent task waits, so it is carried out here; 409
+    where nothing of it can be decided so."""
     try:
-        done = await request.app.state.runner.decide_kept(merge.id, decision, choices, only)
-    except git.Refused as exc:  # (some files of a branch's copy: its card does not say so)
+        done = await request.app.state.runner.decide_kept(
+            merge.id, decision, {**(said or {}), "click": True}
+        )
+    except git.Refused as exc:  # (a waiting branch not merged, and why)
         raise HTTPException(409, str(exc)) from None
     if not done:
         raise HTTPException(409, "nothing of these changes can be decided like this")
     session.refresh(merge)
-
-
-async def _acted(session: Session, merge: Merge, decided) -> None:
-    # The agent task acts on the decision; answer once it has. (It may still be pending:
-    # a file that changed since the card was shown is shown again, and nothing is taken.)
-    """Wait until the agent task has acted on the decision (`decided_at` moves) or 5 s pass."""
-    deadline = asyncio.get_running_loop().time() + DECISION_TIMEOUT
-    while True:
-        await asyncio.sleep(0.01)
-        session.refresh(merge)
-        if merge.decided_at != decided or asyncio.get_running_loop().time() > deadline:
-            return
 
 
 async def _decide(
@@ -102,35 +68,23 @@ async def _decide(
     session: Session,
     body: MergeChoices | None = None,
 ) -> dict:
-    """Pass the user's decision on a Take in card on. 409 for choices sent from a page that did
-    not say what its card showed (an old card: reload), for a file that is not as the card showed
-    it (nothing is taken in and it is shown again), for a decision with a clashing file whose
-    side is not chosen, for resolving where no agent can, while the card's check is still
-    running, and where the card is no longer waiting for a decision. Where the card was a
-    comparison's side, 409: choose there."""
+    """Pass the user's decision on a Take in card on - a kept card's, carried out here. 409 for a
+    file that is not as the card showed it (nothing is taken in and it is shown again), and where
+    the card is no longer waiting for a decision. Where the card was a comparison's side, 409:
+    choose there. A card from before 0.2.0 that is still "pending" is no longer waited for: 409."""
     merge = _to_decide(session, merge_id, decision)
-    choices: dict[str, str] = dict(body.choices) if body else {}
-    if decision == "approve" and choices and body and body.shown is None:
-        # Choices from a page that does not say what its card showed: they may be of
-        # another file than the one there now.
-        raise HTTPException(409, OLD_CARD)
     card = {one["path"]: one for one in merge.files}
     # What the card the user said yes to showed; of a Take in that shows no files, what
     # the card was last shown with.
     seen = body.shown if body and body.shown is not None else as_shown(card)
     before, taken_before = as_shown(card, how=True), _taken(merge.files)
-    keep = [path for path, one in card.items() if writes_nothing(one, choices)]
-    if (only := body.files if body else None) is not None:
-        keep += _some(merge, decision, only, card)  # (what stays on the card is not asked about)
 
     def as_seen(after: bool = False) -> None:
         # (A file not as it was seen: nothing of the card is taken, and it is shown again.)
-        if decision != "approve" or merge.status not in ("pending", "interrupted"):
+        if decision != "approve" or merge.status != "interrupted":
             return
         moved = (
-            not_as_seen(merge.files, before, keep, how=True)
-            if after
-            else (not_as_seen(merge.files, seen, keep))
+            not_as_seen(merge.files, before, how=True) if after else not_as_seen(merge.files, seen)
         )
         if not moved:
             return
@@ -146,31 +100,11 @@ async def _decide(
             else NOT_AS_SEEN.format(files=files),
         )
 
-    as_seen()
-    left = [
-        path
-        for path in (unchosen(merge.files, choices) if decision != "reject" else [])
-        if only is None or path in only
-    ]
-    if left:
-        # Nothing is chosen for the user, and nothing is taken (or checked) without it.
-        raise HTTPException(409, f"say whose side is taken of: {', '.join(left[:20])}")
-    if decision == "resolve" and not (
-        merge.status == "pending" and (merge.branch or {}).get("resolve")
-    ):
-        raise HTTPException(409, "no agent can resolve conflicts on these changes")
-    decided = merge.decided_at
-    if merge.status == "interrupted":
-        await _decide_kept(merge, decision, choices, request, session, only)
-        as_seen(after=True)
-        return merge_out(merge)
-    said = {"keep_branch": body.keep_branch, "way": body.way, "only": only} if body else None
-    if not request.app.state.runner.decide_merge(merge_id, decision, choices, said):
-        if merge.status == "pending" and (merge.check or {}).get("state") == "running":
-            # Nothing is asked while its check runs: the card asks again with the result.
-            raise HTTPException(409, "the check is still running: decide when it is over")
+    if merge.status != "interrupted":
         raise HTTPException(409, "these changes are no longer waiting for a decision")
-    await _acted(session, merge, decided)
+    as_seen()
+    said = {"keep_branch": body.keep_branch, "way": body.way} if body else None
+    await _decide_kept(merge, decision, request, session, said)
     as_seen(after=True)
     return merge_out(merge)
 
@@ -187,7 +121,7 @@ async def approve(
     body: MergeChoices | None = None,
     session: Session = Depends(get_session),
 ):
-    """Take the card's changes in, with the user's choices where files clash."""
+    """Take the card's changes in: each file still as the card showed it (Take in)."""
     return await _decide(merge_id, "approve", request, session, body)
 
 
@@ -195,40 +129,3 @@ async def approve(
 async def reject(merge_id: str, request: Request, session: Session = Depends(get_session)):
     """Throw the card's changes away."""
     return await _decide(merge_id, "reject", request, session)
-
-
-@router.post("/{merge_id}/continue", status_code=202)
-async def go_on(merge_id: str, request: Request, session: Session = Depends(get_session)):
-    """Continue on the kept card of an agent that stopped at a step limit - it
-    gets the project's `continue_steps` more and goes on in its kept copy; the card is
-    withdrawn as it does (events say so). 409 with why it cannot."""
-    if session.get(Merge, merge_id) is None:
-        raise HTTPException(404, "merge not found")
-    if why := await request.app.state.runner.continue_kept(merge_id):
-        raise HTTPException(409, why)
-
-
-@router.post("/{merge_id}/resolve", response_model=MergeOut)
-async def resolve(merge_id: str, request: Request, session: Session = Depends(get_session)):
-    """An agent puts the files a branch clashes on together, in the branch's
-    worktree; the card asks again with what came of it."""
-    return await _decide(merge_id, "resolve", request, session)
-
-
-@router.post("/{merge_id}/commit", response_model=MergeOut)
-async def commit(
-    merge_id: str,
-    body: MergeCommitIn,
-    request: Request,
-    session: Session = Depends(get_session),
-):
-    """Commit the files that were taken, they alone, with this message: once."""
-    merge = session.get(Merge, merge_id)
-    if merge is None:
-        raise HTTPException(404, "merge not found")
-    try:
-        await request.app.state.runner.commit_taken(merge_id, body.message, body.hooks)
-    except git.Refused as exc:
-        raise HTTPException(409, f"not committed: {exc}") from None
-    session.refresh(merge)
-    return merge_out(merge)

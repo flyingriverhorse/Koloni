@@ -8,8 +8,7 @@ A tier is how strong you say a model is: **fast**, **balanced** or **strongest**
 Tiers let KOLONİ pick a model for a job instead of one fixed name:
 
 - a role can ask for a tier instead of one model;
-- an agent can call a job easy or hard, to go one tier down or up;
-- a chat's Orchestrator can follow how hard your message is.
+- an agent can call a job easy or hard, to go one tier down or up.
 
 **A model with no tier is only ever picked by name.**
 
@@ -41,7 +40,7 @@ goes the next way.
 An agent KOLONİ starts runs on a model you allowed for agents; where a provider has no list, on its
 Default. Where a provider has a list, an allowed model is a row of that list with **Agents may use**
 on; the provider's **Default model** counts only where it is such a row itself. That holds for every
-agent KOLONİ starts: one the Orchestrator opens, one it goes on with in a later turn, a candidate, a
+agent KOLONİ starts: one the Orchestrator opens, one it goes on with in a later answer, a candidate, a
 recipe's helper, KOLONİ's own reviewers and testers, a discussion's new member, and a move to the
 next model after a failure. An agent gone on with runs on the model it ran on before, if that model
 is still allowed for agents; otherwise on the tier's allowed model, or it is refused and says why.
@@ -58,9 +57,10 @@ to this.
 **Not covered:** a role run inside a CLI by the CLI itself (**Run inside the CLI**, for example
 Claude Code's own sub-agents): its own model is not held to **Agents may use** (only to a model
 switched off or outside **Never run a model that is not on this list**), and with no model of its
-own it runs on the chat's model unless that one is off for agents. And a CLI's web search, which
-starts on that provider's **Default model** whether or not **Agents may use** is on for it (on its
-own default where it has none, unless **Never run a model that is not on this list** is on). And a
+own it runs on the chat's model unless that one is off for agents. And a CLI's web search or page
+read, which starts on that provider's first **Fast** model (since 0.2.0), else its **Default model**,
+whether or not **Agents may use** is on for it (on its own default where it has none, unless **Never run
+a model that is not on this list** is on). And a
 provider with no list of models whose **Agents may use this provider** is off: a role set to that
 provider still opens on it, on its own default model.
 
@@ -72,9 +72,10 @@ agents read when they choose.
 On the Agents page each role chooses who picks its model: **Orchestrator**, **As the chat**, **One tier**
 (Fast, Balanced or Strongest) or **One model**. See [Roles](../agents/roles.md).
 
-## Orchestrator model: automatic
+## The Orchestrator's model
 
-In the chat's model picker, **Orchestrator model: automatic** sends each message to a fast model,
-which judges it easy, normal or hard. The Orchestrator then runs on a fast, balanced or strongest
-model. That is one more request for each message you send. It overrides the Orchestrator role's own
-model and tier.
+The Orchestrator runs on the model chosen in the chat's model picker - or on the Orchestrator role's
+own model where you gave it one (see [Which model a chat uses](providers.md#which-model-a-chat-uses)).
+It chooses a tier for each sub-agent it opens. Until 0.2.0 the picker also had **Orchestrator model:
+automatic**, which asked a fast model how hard each message was; it is gone, and a chat that had it on
+runs on its picked model.

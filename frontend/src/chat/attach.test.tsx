@@ -18,7 +18,7 @@ afterEach(() => {
 
 const props = {
   running: false,
-  permissionMode: 'ask' as const,
+  permissionMode: 'auto_edit' as const,
   onSend: vi.fn().mockResolvedValue(undefined),
   onStop: vi.fn(),
   onPermissionMode: vi.fn(),

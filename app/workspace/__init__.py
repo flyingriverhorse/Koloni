@@ -18,6 +18,8 @@ import time
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
+from app.workspace.browser_profile import BROWSER_OWN, browser_own
+
 MAX_READ_BYTES = 256 * 1024
 MAX_READ_LINES = 2000
 READ_CHUNK = 64 * 1024
@@ -36,8 +38,8 @@ SKIP_DIRS = frozenset({".git", "node_modules", ".venv", "__pycache__"})
 # writes one only on the user's word, at every level.
 # A command that names one is asked the same way (`commands.names_standing`).
 # shortcut: a command by the names written in it - a wildcard, a variable or a script that
-# writes one is not seen; what it writes is put back after it
-# (`project_view.standing`).
+# writes one is not seen; what it writes stays, a change like any other (since 0.2.0 no look
+# after a command puts one back: the user, 18 Dec 2026).
 NOT_WRITTEN_UNATTENDED = {
     ".claude": "Claude Code's settings, hooks, agents and commands: what it may do unasked",
     ".codex": "Codex's settings: what it may run without asking",
@@ -50,7 +52,7 @@ NOT_WRITTEN_UNATTENDED = {
     ".git": "git's hooks and config: programs that run by themselves at the next git command",
     ".github": "workflows and actions: they run by themselves once pushed",
     ".vscode": "the editor's tasks and settings: they can run when the folder is opened",
-    # (A write or a command naming it asks; the write audit does not look into it: the IDE
+    # (A write or a command naming it asks; `project_view.standing` does not walk it: the IDE
     # rewrites `.idea/workspace.xml` itself - `project_view.UNLOOKED`.)
     ".idea": "a JetBrains IDE's run configurations and settings: they can run in the folder",
     **dict.fromkeys(
@@ -63,9 +65,9 @@ NOT_WRITTEN_UNATTENDED = {
     # a project's own script, run by its name - `./gradlew test` would ask at every level; nor
     # `.ripgreprc`, which rg reads only where RIPGREP_CONFIG_PATH names it, nor
     # `pyrightconfig.json`: paths and rule levels, no program it runs.)
-    # shortcut: a `.cargo` that is cargo's home (CARGO_HOME in the project) is looked at whole
-    # (`project_view.standing`), and what cargo downloads or installs there is put back; leave
-    # its registry/, git/ and bin/ out of the look if that is met.
+    # shortcut: a `.cargo` that is cargo's home (CARGO_HOME in the project) is read whole at a
+    # turn's start (`project_view.standing`); leave its registry/, git/ and bin/ out if that is
+    # met.
     ".cargo": "cargo's settings: a runner or a compiler wrapper it runs at the next build",
     ".mvn": "Maven's extensions and wrapper: code it loads, and the Maven it downloads and runs",
     **dict.fromkeys(
@@ -198,7 +200,7 @@ CLI_NEVER = {
     },  # (brain, cli.log: the note, agy's)
 }
 # Any other login, token or account file, or a session's or history's record, by its name.
-CLI_LOGIN = re.compile(r".*(auth|cred|token|account|login|cookie|session|histor).*")
+CLI_LOGIN = re.compile(r".*(auth|cred|token|account|login|cookie|session|histor).*", re.DOTALL)
 CLI_NEVER_WHY = "it is a CLI's login or a record of its past conversations"
 
 
@@ -741,7 +743,10 @@ class Workspace:
 
     def koloni_s(self, path: Path) -> str | None:
         """Why a resolved path in the project is never opened all the same: it is in
-        KOLONİ's own code or record (`_koloni_inside`) - or None."""
+        KOLONİ's own code or record (`_koloni_inside`), or its browser's profile
+        (`BROWSER_OWN`) - or None."""
+        if self.is_own(path) and browser_own([_name(p) for p in path.relative_to(self.root).parts]):
+            return BROWSER_OWN
         cased = _cased(path)
         return next(
             (why for place, why, _rel in self._koloni_inside if cased.is_relative_to(place)), None
@@ -994,8 +999,13 @@ class Workspace:
 
     def _walk(self, folder: Path, trees: bool = False) -> Iterator[Path]:
         """Every file below `folder` - not KOLONİ's worktrees and copies in `.koloni/` (`TREES`:
-        whole checkouts) but where `trees` (a look for secret files)."""
+        whole checkouts) but where `trees` (a look for secret files), nor its browser's profile
+        (`BROWSER_OWN`): there that folder itself."""
         for child in sorted(folder.iterdir(), key=lambda p: p.name.lower()):
+            own = self.koloni_s(child)
+            if trees and own == BROWSER_OWN:  # (a secret folder to that look: never walked)
+                yield child
+                continue
             # Links and junctions are not followed: they may lead out of the project. Out
             # of it, a place KOLONİ never opens is not walked into either, nor another
             # project's `.koloni` (its working copies and worktrees: whole checkouts).
@@ -1009,7 +1019,7 @@ class Workspace:
                         _kept_out(child) or is_secret(str(child)) or _name(child.name) == ".koloni"
                     )
                 )
-                or self.koloni_s(child)
+                or own
                 or self.is_own(child)
                 and (
                     is_kept_code(parts := child.relative_to(self.root).parts)
@@ -1116,11 +1126,14 @@ def write_bytes(target: Path, data: bytes) -> None:
     """Write a file - never one with another name (`HARD_LINK`): OSError says so. Every
     write KOLONİ makes into a project, or into a working copy, goes through here. The
     file is opened without being emptied and its names are counted on that very handle,
-    so that a link made between a look and the write is not written through either."""
-    flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0)
+    so that a link made between a look and the write is not written through either. Never a FIFO:
+    none waited on."""
+    flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
     # A new file is 0o666 less the umask (0644), not 0o777's runnable; one there keeps its mode.
     with os.fdopen(os.open(target, flags, 0o666), "wb") as file:
-        if os.fstat(file.fileno()).st_nlink > 1:
+        if not stat.S_ISREG((held := os.fstat(file.fileno())).st_mode):  # (a FIFO: O_NONBLOCK)
+            raise OSError("it is no plain file (a FIFO, a device): nothing is written into it")
+        if held.st_nlink > 1:
             raise OSError(HARD_LINK)
         file.truncate(0)
         file.write(data)
@@ -1128,8 +1141,9 @@ def write_bytes(target: Path, data: bytes) -> None:
 
 def _name(part: str) -> str:
     """One part of a path as Windows would open it: any case, with the dots and spaces
-    at its end dropped, and without a stream's name after a colon."""
-    return part.split(":")[0].rstrip(" .").casefold()
+    at its end dropped, and without a stream's name after a colon - and a POSIX name's line
+    breaks at its end (`.env\\n`, read as a line, is `.env` to every rule here)."""
+    return part.split(":")[0].rstrip(" .\r\n").casefold()
 
 
 # shortcut: secrets known by their name only - with `skills.py`'s and those
@@ -1149,7 +1163,8 @@ SECRET_NAMES = re.compile(
     # the providers' own sign-in folders (`limits.cli_home`): a command naming one is asked
     # at every level. shortcut: by the name, as every secret here; a wildcard or a short name
     # (`CLI-HO~1`) is not seen - KOLONİ's file tools never open the runtime at all.
-    r"|cli-homes"
+    r"|cli-homes",
+    re.DOTALL,  # (`.` takes a line break too: `x\nsrc.pem` - a POSIX name may hold one - is a key)
 )
 # Why reading one in the project waits on the user's word, every time.
 SECRET_CARD = (
@@ -1164,7 +1179,8 @@ def is_secret(rel: str) -> bool:
     """Whether any part of a path is named like a secret (`.env`, a key file), read as Windows does.
     `.env.` and `.env::$DATA` are `.env`. A repo's `.git/config` counts too, whose remotes can
     hold `https://user:token@...`. A short name (`ENV~1`) is not seen: ask with the path resolved
-    too."""
+    too. (Not KOLONİ's browser profile: KOLONİ's own code reaches it by this rule - the profile
+    is the agents' to never read, `Workspace.koloni_s`, `secret_in_project`.)"""
     parts = [_name(part) for part in re.split(r"[\\/]", rel)]
     return parts[-2:] in SECRET_PAIRS or any(SECRET_NAMES.fullmatch(p) for p in parts)
 
@@ -1184,7 +1200,7 @@ NOT_SECRET_IN_PROJECT = re.compile(
 # credentials or secrets, all but source and docs (`SOURCE`: a config, data or text file is no
 # code there).
 BRANCH_SECRET_NAMES = re.compile(
-    r"(credentials|api[-_]?keys?|token)\.(txt|json|ya?ml|toml)|\.env\..+"
+    r"(credentials|api[-_]?keys?|token)\.(txt|json|ya?ml|toml)|\.env\..+", re.DOTALL
 )
 BRANCH_SECRET_FOLDERS = frozenset({"credentials", ".credentials", "secrets", ".secrets"})
 SOURCE = (
@@ -1198,13 +1214,14 @@ INSTALLED = frozenset({".venv", "venv", "node_modules", "site-packages"})
 
 def secret_in_project(rel: str) -> bool:
     """Whether a path in the project (relative to it) is a secret.
-    By the file's own name, a secret folder (.ssh) or a pair (.git/config); not an example of one
+    By the file's own name, a secret folder (.ssh), a pair (.git/config) or KOLONİ's browser
+    profile (`browser_own`); not an example of one
     (.env.example), a source or text file named credentials, api_keys or token, nor anything
     installed (`INSTALLED`). Out of the project `is_secret` judges every part."""
     parts = [_name(part) for part in re.split(r"[\\/]", rel)]
     if INSTALLED.intersection(parts[:-1]):
         return False
-    if parts[-2:] in SECRET_PAIRS or SECRET_FOLDERS.intersection(parts[:-1]):
+    if parts[-2:] in SECRET_PAIRS or SECRET_FOLDERS.intersection(parts[:-1]) or browser_own(parts):
         return True
     return not NOT_SECRET_IN_PROJECT.fullmatch(parts[-1]) and bool(
         SECRET_NAMES.fullmatch(parts[-1])

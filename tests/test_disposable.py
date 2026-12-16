@@ -32,6 +32,7 @@ from tests.test_claim_scenarios import write
 from tests.test_codex_app_server_scenarios import ACCEPT, DECLINE, RUN, answers
 from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_copilot_agent import start as start_copilot
+from tests.test_copilot_headless_scenarios import P4
 from tests.test_copy_scenarios import run
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native
@@ -303,13 +304,8 @@ def test_a_disposable_delete_goes_without_its_levels_card_only_where_the_project
     assert asked("t4") == (False, True, None)
     # (a turn nobody watches runs it by its trigger's leave, not as disposable)
     assert asked("t5", ask=False, disposable=BUILD) == (True, False, {**unasked, "unasked": False})
-    # Read again as it is decided: at Ask, or with the app's switch off, the card stays.
+    # Read again as it is decided: with the app's switch off, the card stays.
     with factory() as s:
-        s.get_one(Conversation, "c").permission_mode = "ask"
-        s.commit()
-    assert asked("t6", disposable=BUILD)[1]
-    with factory() as s:
-        s.get_one(Conversation, "c").permission_mode = "auto_edit"
         app_settings(s).disposable_deletes = False
         s.commit()
     assert asked("t7", disposable=BUILD) == (False, True, {**unasked, "unasked": False})
@@ -569,17 +565,6 @@ def test_where_the_user_allowed_it_a_merged_branch_and_a_build_folder_go_without
 
 
 @needs_git
-def test_at_ask_a_disposable_delete_still_asks(make_client, wait_run, at_git):
-    client, _ = make_client([cmd("git branch -D old"), text("done")], executor=ScriptedExecutor([]))
-    allowing(client, at_git, True)
-    cid, run_id = start_in_mode(client, at_git, "ask")
-    card = proposed(client, cid, "git branch -D old")
-    assert card["disposable"] == {"what": "branch old", "unasked": False}
-    assert client.post(f"/api/commands/{card['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
-
-
-@needs_git
 def test_allow_such_deletes_on_its_card_turns_the_switch_on_and_runs_it_and_koloni_s_branch_asks(
     make_client, wait_run, at_git
 ):
@@ -747,11 +732,6 @@ def test_only_a_watched_turn_of_its_own_at_auto_edit_or_full_auto_gets_it_unaske
         return found["allowed"]
 
     assert allowed() is True and allowed("auto_edit") is True
-    assert allowed("ask") is False
-    # Not a job while the user is away (a To-do task's turn is its chat's, 0.1.8).
-    runner._away_jobs["r"] = "a"
-    assert allowed() is False
-    del runner._away_jobs["r"]
     set_settings(client, disposable_deletes=False)
     assert allowed() is False
 
@@ -779,15 +759,15 @@ def test_a_delete_whose_folder_changed_while_the_turn_waited_is_asked(
 ):
     client, _ = make_client([cmd(OWN_DELETE), text("done")], executor=ScriptedExecutor([]))
     runner = client.app.state.runner
-    looked = runner._keeps_answered
+    looked = runner._looked_again
     (tmp_path / "elsewhere").mkdir()
 
-    async def meanwhile(ctx, own=False):
-        # (a card of the turn waited for: another agent's link in the folder meanwhile)
+    async def meanwhile(*args, **kwargs):
+        # (while the turn waited: another agent's link in the folder meanwhile)
         junction(at_git / "build" / "in", tmp_path / "elsewhere")
-        await looked(ctx, own)
+        return await looked(*args, **kwargs)
 
-    runner._keeps_answered = meanwhile
+    runner._looked_again = meanwhile
     allowing(client, at_git, True)
     cid, run_id = start_in_mode(client, at_git, "full_auto")
     card = proposed(client, cid, OWN_DELETE)
@@ -799,18 +779,20 @@ def test_a_delete_whose_folder_changed_while_the_turn_waited_is_asked(
 
 
 @needs_git
-def test_copilots_delete_from_a_new_shell_is_never_disposable(copilot_native, wait_run, at_git):  # noqa: F811
-    # (as a delete in the scratch: 1.0.67 has no sandbox, and a link a script makes after the
-    # look is followed by the delete - `commands.scratch_delete_only`)
-    client, provider = copilot_native(
-        [{"shell": "git branch -D old"}, {"say": "ok"}], version="1.0.105"
-    )
+@pytest.mark.parametrize(
+    "told", [{"version": "1.0.105"}, P4], ids=["its-new-shell", "kolonis-prefix"]
+)
+def test_copilots_delete_where_kolonis_own_word_put_it_is_disposable_as_codexs(
+    copilot_native, wait_run, at_git, told
+):  # noqa: F811
+    # (A git delete reads no link a script made after the look; a folder delete is read in no
+    # shell of Copilot's, as of Codex's: `cli_shell`.)
+    client, provider = copilot_native([{"shell": "git branch -D old"}, {"say": "ok"}], **told)
     allowing(client, at_git, True)
     cid, run_id = start_copilot(client, at_git, provider)
-    card = proposed(client, cid, "git branch -D old")
-    assert (card["cwd"], card["disposable"]) == (".", None)
-    assert client.post(f"/api/commands/{card['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert (ran["cwd"], ran["status"]) == (".", "exited")
+    assert ran["disposable"] == {"what": "branch old", "unasked": True}
 
 
 # --- the adversarial review's round: what git and the file system read past the checks ----------

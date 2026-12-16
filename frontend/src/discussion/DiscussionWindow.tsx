@@ -23,7 +23,7 @@ export function DiscussionWindow({ state, discussionId, onClose, onSay, onEnd }:
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // A team's lead is its coordinator here too, as on the discussion's card.
+  // A team's lead is "<Team> lead" here too, as on the discussion's card.
   const teams = useApp(s => s.teams)
   useEffect(() => {
     const el = feed.current

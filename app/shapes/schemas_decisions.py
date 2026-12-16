@@ -1,7 +1,6 @@
-"""The decision log (`app.nights.decisions`) as the API gives it. A night's job carries its rows
-(`AwayJobOut.decisions`). Read only: nothing here adds, changes or deletes a row of it (the
-Orchestrator's note_decision only adds one of its own; the user's OK and Change are
-`api.decisions`')."""
+"""The decision log (`app.nights.decisions`) as the API gives it. Read only: nothing here adds,
+changes or deletes a row of it (the Orchestrator's note_decision only adds one of its own; the
+user's OK and Change are `api.decisions`')."""
 
 from datetime import datetime
 from typing import Literal
@@ -39,13 +38,15 @@ class DecisionLine(BaseModel):
 
 class Decision(BaseModel):
     """One thing decided for the user. `what` is KOLONİ's own sentence; `quote`, `answer` and `why`
-    are agents' and models' words (and, of Check what I said first, the user's own line): every
+    are agents' and models' words: every
     secret KOLONİ knows masked, on one line, cut, and after `injection.NOTE` where they read like
     orders."""
 
     id: str  # "<kind>:<record id>"
     at: datetime
-    kind: Literal["answer", "command", "task", "spawn", "noted", "read", "unasked", "not_done"]
+    kind: Literal[
+        "answer", "command", "task", "spawn", "noted", "read", "unasked", "not_done", "take_in"
+    ]
     who: Literal["orchestrator", "judge", "your_words"]
     what: str
     # The question, the command or the task's title.
@@ -55,12 +56,12 @@ class Decision(BaseModel):
     answer: str | None = None
     # An answer's row: the other answers Change can give, each as it is kept; None on the others.
     options: list[str] | None = None
-    # The model's reason - of Check what I said first, the line of yours it rested on; None: none.
+    # The model's reason; None: none.
     why: str | None
     conversation_id: str | None
     chat: str | None = None  # (its chat's title, as `quote` is shown; None for a To-do task's)
-    # A rule of yours (`who` "your_words"): where its line is - your preferences, the project's
-    # rules or your message; None on the others, and on a record from before 0.1.9 that says not.
+    # A push let go on your word (`who` "your_words"): "message", where its sentence is; None on the
+    # others.
     source: Literal["preferences", "rules", "message"] | None = None
     link: DecisionLink
     # "change": today's Change still works (an answer while its agent works; a To-do choice).
@@ -68,10 +69,6 @@ class Decision(BaseModel):
     # the user's answer in its place and a new turn of its chat (`app.nights.redo`).
     undo: Literal["change", "change_and_redo", "none"]
     undo_reason: str | None  # (where it is "none": why, in plain words)
-    # What Change and redo would add to, where it says more than "a new turn": the branch of a job
-    # you pushed ("adds to the branch koloni/… that you pushed" - or "that KOLONİ pushed as the job
-    # ended"). None: nothing more.
-    undo_note: str | None = None
     # Whether the user said OK to it: a card's answer, a sub-agent opened or not, a command run or
     # not run on their words or refused by the judge, a To-do choice; None for one with no OK (a
     # command the judge asked about on its card).

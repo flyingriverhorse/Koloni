@@ -3,7 +3,8 @@ Orchestrator ended on `step_limit` after the work was in the project): it had th
 B-398's 8 for each led team - 49 - and spent them on its own work no count per team covers, with
 no Continue card at depth 0. The Orchestrator now counts no steps of its own, anywhere: its loop
 guard stops it (the same failure `signs.STOP_AT` times, `signs.IDLE_STOP` calls in a row that
-bring nothing new), and a limit the user set - its role's, a trigger's - still holds. In a turn
+bring nothing new), and the tokens and money the user set still hold (no agent counts steps
+since 0.2.0). In a turn
 the user started the guard asks on a card; elsewhere it ends with why, and a To-do run goes on."""
 
 import asyncio
@@ -23,6 +24,7 @@ from app.toolbox import signs
 from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
+from tests.test_backlog import night_task
 from tests.test_backlog import setup as backlog_setup
 from tests.test_backlog_auto import auto, tasks, worked
 from tests.test_backlog_auto import until as task_until
@@ -32,7 +34,7 @@ from tests.test_claim_scenarios import write
 from tests.test_lead_decides import fire, lead_timers
 from tests.test_parallel import SPAWN_BOTH, until
 from tests.test_recipe_run_scenarios import answer, asked
-from tests.test_spawn import begin, call, role_id, spawn, step
+from tests.test_spawn import begin, call, spawn, step
 from tests.test_team_requests_scenarios import agent
 from tests.turn_helpers import HeldClock
 
@@ -47,7 +49,7 @@ NUDGE = (
 )
 
 
-def three_teams(client, project_dir, mode="ask"):
+def three_teams(client, project_dir, mode="auto_edit"):
     teams = former(client, *THREE)  # (Backend / API: a ready team until 0.1.10)
     return begin(
         client,
@@ -122,21 +124,6 @@ def test_a_session_orchestrator_of_three_led_teams_takes_60_steps_and_ends(
     assert (snap["runs"][0]["status"], cli.looked) == ("completed", 60), snap["runs"][0]["error"]
 
 
-def test_a_limit_the_user_set_on_the_lead_role_still_holds(make_client, wait_run, project_dir):
-    client, model = make_client([*looks(10), text("never said")])
-    client.headers["Origin"] = OWN["Origin"]
-    assert (
-        client.patch(f"/api/roles/{role_id(client, 'Lead')}", json={"max_steps": 6}).status_code
-        == 200
-    )
-    cid, run_id = begin(client, project_dir)
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert (snap["runs"][0]["error"], len(model.calls)) == (
-        "stopped at its role's limit of 6 steps",
-        6,
-    )
-
-
 # --- going round in circles ----------------------------------------------------------------------
 
 
@@ -207,7 +194,7 @@ def test_nobody_answering_ends_the_turn_with_its_work_and_a_report_and_the_next_
     )
     said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
     assert (
-        "No answer in 10 minutes: the Orchestrator's turn ended here, its work kept. It had "
+        "No answer in 10 minutes: the Orchestrator's answer ended here, its work kept. It had "
         "opened 0 agents and changed 1 file in the project; it got stuck repeating "
         "list_dir."
     ) in said
@@ -235,7 +222,7 @@ def test_the_card_that_it_seems_stuck_is_told_on_the_desktop(
     until(client, cid, lambda _s: shown, timeout=20)
     assert shown == [
         "The Orchestrator seems stuck: it repeated list_dir with the same result. "
-        "Go on or Stop here in the chat; with no answer in 10 minutes its turn "
+        "Go on or Stop here in the chat; with no answer in 10 minutes its answer "
         "ends, its work kept."
     ]
     answer(client, card, "Stop here")
@@ -254,7 +241,7 @@ def test_stopped_after_the_turns_work_is_in_the_project_the_turn_is_completed(
     assert (project_dir / "notes.txt").read_text() == "done"
     assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("completed", None)
     assert [m["content"] for m in snap["messages"] if m["role"] == "koloni"] == [
-        f"The Orchestrator ended after this turn's work was in the project: {CIRCLES}"
+        f"The Orchestrator ended after this answer's work was in the project: {CIRCLES}"
     ]
 
 
@@ -272,35 +259,6 @@ def test_the_same_failure_five_times_stops_it_too(make_client, wait_run, project
 
 
 # --- a To-do run: the task is blocked with why, and the next one runs -----------------------------
-
-
-def test_stopped_after_a_copy_was_taken_in_the_turn_is_completed(
-    make_client, wait_run, project_dir
-):
-    # (the live B-413's own path: a Coder's copy, its Take in, then the Orchestrator went round)
-    from tests.test_claim_scenarios import write
-    from tests.test_copy_scenarios import one
-
-    opened = step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s"))
-    client, _model, cid, run_id = one(
-        make_client,
-        project_dir,
-        [step(write("a.txt", "A")), text("A done")],
-        lead=[opened, *circles(LOOP), *circles(LOOP, LOOP), text("never said")],
-        permission_mode="ask",
-    )
-    card = until(
-        client, cid, lambda s: [m for m in s["merges"] if m["status"] == "pending"], timeout=20
-    )["merges"][0]
-    assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200  # (Take in)
-    answer(client, asked(until(client, cid, asked, timeout=20)), "Stop here")
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-    assert [m["status"] for m in snap["merges"]] == ["applied"]  # (by the copy's Take in)
-    assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("completed", None)
-    assert f"The Orchestrator ended after this turn's work was in the project: {CIRCLES}" in [
-        m["content"] for m in snap["messages"] if m["role"] == "koloni"
-    ]
 
 
 def test_what_counts_as_a_repeat():
@@ -486,7 +444,9 @@ def test_an_unattended_turns_sub_agent_is_stopped_the_same_way_and_the_turn_goes
     pid, _ = backlog_setup(client, project_dir, "one")
     assert client.patch("/api/settings", json={"spawn_approval": "never"}).status_code == 200
     auto(client, pid, True)
-    assert worked(client, wait_run, pid, "one")["status"] == "review"
+    assert (
+        worked(client, wait_run, pid, "one")["status"] == "review"
+    )  # (a Try again's turn ended: its task waits at done?)
     cid, _run_id = first_run(client, pid)
     snap = client.get(f"/api/conversations/{cid}").json()
     assert agent(snap, "Coder")["error"].startswith(f"{signs.CIRCLING}read_file failed 5 times")
@@ -689,10 +649,13 @@ def test_the_unattended_limits_are_settings_of_the_app(client):
 
 
 def todo_held(make_client, project_dir, monkeypatch, *script):
-    """A To-do run of two tasks, its clock held: (client, clock, pid)."""
+    """A turn on a task's words outside its night (☾ Away's Try again: `night_task`) - of two
+    tasks, its clock held: (client, clock, pid)."""
     client, _model = make_client(list(script))
     clock = client.app.state.runner.call_later = HeldClock()
-    pid, _ = backlog_setup(client, project_dir, "one", "two")
+    pid, ids = backlog_setup(client, project_dir, "one", "two")
+    for task_id in ids:
+        night_task(client, pid, task_id)
     return client, clock, pid
 
 
@@ -721,7 +684,7 @@ def test_a_todo_task_that_keeps_changing_files_has_no_hour_its_clock_starts_agai
     # its 30 minutes start again at each file it changed; no hour holds it, only the ceiling
     assert len([t for t in stuck if t.cancelled]) >= 4
     assert not [t for t in clock.set if t.delay == 60 * 60]
-    assert [t.delay for t in clock.set if t.delay > 30 * 60] == [8 * 3600] * 2  # (one a task)
+    assert [t.delay for t in clock.set if t.delay > 30 * 60] == [8 * 3600]  # (its turn's ceiling)
 
 
 class Silent(ScriptedModel):
@@ -756,7 +719,7 @@ class Silent(ScriptedModel):
 
 @pytest.fixture
 def silent_todo(settings_env, project_dir, monkeypatch):
-    """A To-do run of two tasks on a Silent Lead, its clock held: (client, clock, pid)."""
+    """Turns on two tasks' words on a Silent Lead, its clock held: (client, clock, pid)."""
     opened = []
 
     def make(hangs):
@@ -798,29 +761,19 @@ def idle_run(client, clock, pid, ended=()):
     return cid, run_id
 
 
-def test_nothing_moving_for_its_minutes_blocks_the_task_and_the_next_one_runs(
-    silent_todo, wait_run
-):
+def test_nothing_moving_for_its_minutes_ends_the_turn_with_why(silent_todo, wait_run):
     from app.agent.limits_mixin import NO_PROGRESS
 
     client, clock, pid = silent_todo(hangs=2)
     auto(client, pid, True)
     ended: list[str] = []
-    for _ in range(2):  # (its turn, then its fix round: nothing moves in either)
-        cid, run_id = idle_run(client, clock, pid, ended)
-        fire(client, lead_timers(clock, 30 * 60.0)[-1])
-        run = next(
-            r for r in wait_run(client, cid, run_id, timeout=20)["runs"] if r["id"] == run_id
-        )
-        ended.append(run_id)
-        assert (run["status"], run["error"]) == (
-            "failed",
-            NO_PROGRESS.format(minutes=30),
-        )  # (never cancelled: the run goes on)
-    one = task_until(lambda: (t := tasks(client, pid)["one"])["status"] == "blocked" and t)
-    assert one["stuck"] == NO_PROGRESS.format(minutes=30)
-    task_until(lambda: tasks(client, pid)["two"]["conversation_id"])
-    assert worked(client, wait_run, pid, "two")["status"] == "review"
+    cid, run_id = idle_run(client, clock, pid, ended)
+    fire(client, lead_timers(clock, 30 * 60.0)[-1])
+    run = next(r for r in wait_run(client, cid, run_id, timeout=20)["runs"] if r["id"] == run_id)
+    assert (run["status"], run["error"]) == (
+        "failed",
+        NO_PROGRESS.format(minutes=30),
+    )  # (never cancelled: its work kept)
 
 
 @pytest.mark.parametrize("what", ["command", "file", "agent"])
@@ -990,8 +943,7 @@ def test_the_ceiling_the_user_set_stops_a_turn_that_keeps_making_moves(
         "failed",
         "stopped after 2 hours, the longest a To-do task's turn works: what it did is kept",
     )
-    task_until(lambda: tasks(client, pid)["one"]["status"] == "review")  # (its fix round)
-    assert worked(client, wait_run, pid, "two")["status"] == "review"
+    task_until(lambda: tasks(client, pid)["one"]["status"] == "todo")  # (its work kept, for you)
 
 
 def test_with_no_ceiling_a_todo_tasks_turn_has_none(

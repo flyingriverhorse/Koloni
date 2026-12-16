@@ -35,7 +35,7 @@ interface Props {
   runs?: Run[]
   /** Stop one team's agents (slice 84b-2); the others go on. */
   onStop: (teamId: string) => Promise<void>
-  /** Finish now on a team's looped recipe (batch-17): its work to Ready for you with what was found so far. */
+  /** Finish now on a team's looped recipe (batch-17): its work to its end with what was found so far. */
   onFinish: (teamId: string) => Promise<void>
   /** Every team there is. */
   teams: Team[]
@@ -58,13 +58,16 @@ const MODES: [mode: TeamsMode, label: string, note: string][] = [
   [
     'lead',
     'Orchestrator decides',
-    'It picks the teams and a recipe for each, and says why. A small change (a few lines in one or two files) needs no team: it makes it with one agent (or itself, where the project lets it write), and KOLONİ checks it all the same.',
+    'It picks the teams and a recipe for each, and says why. A small change (a few lines in one or two files) needs no team: it makes it with one agent (or itself, where the project lets it write).',
   ],
   ['manual', 'Manual', 'You pick the teams it may use; it opens only those a message needs.'],
   ['none', 'No teams', 'As before: it calls any role itself.'],
 ]
 
 const LABEL: Record<TeamsMode, string> = { lead: 'Orchestrator decides', manual: 'Manual', none: 'No teams' }
+
+/** A row's state as the window says it: an older chat's "ready" is a recipe at its end (0.2.0: no Ready for you card). */
+const standsAs = (status: string) => (status === 'ready' ? 'at its end' : status)
 
 const rowsIn = (rows: ChatTeam[]): ChatTeamIn[] =>
   rows.map(({ team_id, recipe_id, no_recipe }) => ({ team_id, recipe_id, no_recipe }))
@@ -183,7 +186,7 @@ export function ChatTeams({
   const ran = (row: ChatTeam) =>
     row.state && (
       <div className="muted chat-team-by">
-        {row.state.recipe || 'no recipe'}: {row.state.status}
+        {row.state.recipe || 'no recipe'}: {standsAs(row.state.status)}
         {row.state.why && ` (${row.state.why})`} · {tokensLine(rowTokens(agents, row.state.agents))}{' '}
         {row.state.status === 'running' && (
           <button
@@ -382,7 +385,7 @@ export function ChatTeams({
   /** That these teams are the folder's default for new chats, or the button that makes them so. */
   const folderDefault = () => (
     <>
-      {/* Said where it is so: a new chat - one Do in chat opens too - starts from it (B-78). */}
+      {/* Said where it is so: a new chat starts from it (B-78). */}
       {project &&
         project.teams_mode !== 'none' &&
         project.teams_mode === mode &&

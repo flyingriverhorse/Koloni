@@ -246,8 +246,8 @@ def local_folder(text: str, root: str | None = None) -> str:
     return str(real)
 
 
-# Notes KOLONİ writes from what the user accepts at a turn's end (`project_notes`) -
-# its knowledge's only source; nothing to learn.
+# The Project notes of 0.1.9 (Memory's since 0.1.10, `project_notes`) - that knowledge's only
+# source; nothing to learn.
 NOTES = "notes:"
 
 
@@ -312,7 +312,7 @@ def _checked_source(source: str, root: str | None) -> str:
             raise ValueError("this copy of KOLONİ has no guide (docs/) to read")
         source = KOLONI_GUIDE
     elif source.casefold() == NOTES:
-        raise ValueError("notes: is written by KOLONİ, from what you accept at a turn's end")
+        raise ValueError("notes: is no source: Project notes are kept in Memory")
     elif source.casefold().startswith(REPO):
         source = f"{REPO} {repo_address(source[len(REPO) :])}"
     elif source.casefold().startswith(LOCAL):
@@ -2746,144 +2746,17 @@ def looked_up(root: str, knowledge: dict, question: str) -> str:
     )
 
 
-def asked_of(root: str, knowledge: dict, question: str, about: str | None = None) -> list[dict]:
-    """A question as an expert in it is asked with no tools (Try it, the measure): its guide and
-    the parts `lookup` finds for `about` (else the question's own words)."""
+def asked_of(root: str, knowledge: dict, question: str) -> list[dict]:
+    """A question as an expert in it is asked with no tools (Try it): its guide and the parts
+    `lookup` finds for the question's words."""
     return [
         {
             "role": "system",
             "content": brief(root, {**knowledge, "search_answering": False})
-            + looked_up(root, knowledge, about or question),
+            + looked_up(root, knowledge, question),
         },
         {"role": "user", "content": question},
     ]
-
-
-# --- what it does not know yet ---------------------------------------------------------
-
-MEASURED = 5  # questions asked of a guide as a click's learning ends
-MEASURE_ASKED = "What do your documents say about {title}?"
-# The parts GUIDE_ASKED has every guide write: no topic of its own to ask about.
-FIXED_PARTS = frozenset(
-    {
-        "what it offers",
-        "ready functions",
-        "short examples",
-        "pitfalls",
-        "sections",
-        "found while answering",
-        "how the code works",
-        "what the project does",
-        "main flow",
-        "modules",
-        "key types and functions",
-        "where to start reading",
-    }
-)
-HEADING = re.compile(r"^#{1,3}[ \t]+(.+?)[ \t#]*$", re.MULTILINE)
-CITED = re.compile(r"\b\d{4}\.md:\d+")
-NOT_KNOWN = re.compile(
-    r"not in (?:my|the|your|these) (?:documents|guide|pages|parts)|no information"
-    r"|(?:do not|don't|does not|doesn't|cannot|can't) (?:know|find|say|mention)"
-    # A guide written in Turkish is answered in it too.
-    r"|(?:belgelerde|belgelerimde|rehberde) (?:yok|geçmiyor|bulunmuyor)|bilgi (?:yok|bulunmuyor)",
-    re.IGNORECASE,
-)
-
-
-def _plain_title(text: str) -> str:
-    return " ".join(re.sub(r"[*_`#\[\]]", "", text).split())[:120]
-
-
-def questions(text: str) -> list[str]:
-    """What a guide is asked: its own headings, past the parts every guide has - with fewer than
-    `MEASURED` of them, its entries' words too - a few spaced through it, not its first ones."""
-    body = text.split(LISTED)[0]
-    titles = [
-        one for one in map(_plain_title, HEADING.findall(body)) if one.casefold() not in FIXED_PARTS
-    ]
-    if len(titles) < MEASURED:
-        titles += [
-            _plain_title(line.strip()[2:].split(SEP)[0])
-            for line in body.splitlines()
-            if line.strip().startswith(("- ", "* "))
-        ]
-    titles = list(dict.fromkeys(one for one in titles if len(one) >= 3))
-    return (
-        [titles[at * len(titles) // MEASURED] for at in range(MEASURED)]
-        if (len(titles) > MEASURED)
-        else titles
-    )
-
-
-def answered(said: str) -> bool:
-    """Whether an answer counts as known: only where it names a page and line and does not say
-    the documents lack it - no second model judges it.
-    shortcut: English and a few Turkish phrases; widen `NOT_KNOWN` if a model's other wording
-    is seen to pass."""
-    return bool(CITED.search(said)) and not NOT_KNOWN.search(said)
-
-
-async def measure(
-    root: str, knowledge: dict, record: dict, ask: Ask, price, requests_made: int
-) -> dict:
-    """Ask a guide what it does not know yet, as a learning the user clicked for ends.
-    It is asked its `questions` as Try it asks (`asked_of`: no tool); those it cannot answer go
-    into learned.json as `unknown`. What it spends is the learning's: in its money limit and its
-    cost. Nothing is asked where the price is not known and the learning made its `CLICKED`
-    requests, or where the price is known but what the learning spent is not, or where its money
-    limit is spent; a question `lookup` finds nothing for is not known, unasked. Where the money
-    runs out before the last question, `unknown` is not written (a part would read as the whole) -
-    what was spent still is. Returns the record as written (as it was, where nothing was).
-    shortcut: a learning nobody clicked for writes a record with no `unknown` - the row says "Not
-    measured yet" again; carry it over if that is missed."""
-    titles = questions(guide(root, knowledge) or "")
-    cost = record.get("cost")
-    if (
-        not titles
-        or (price is None and requests_made >= CLICKED)
-        or (price is not None and not cost)
-    ):
-        return record
-    left = knowledge["max_usd"] - (cost["amount"] if cost else 0)
-    if price is not None and left <= 0:
-        return record
-    spent, exact, unknown, measured, asked = 0.0, True, [], 0, 0
-    for title in titles:
-        # (Off the event loop, as Try it reads them: a big knowledge's pages are read once here.)
-        if not await asyncio.to_thread(lookup, root, knowledge, title):
-            unknown.append(title)
-        else:
-            messages = await asyncio.to_thread(
-                asked_of, root, knowledge, MEASURE_ASKED.format(title=title), title
-            )
-            chars = sum(len(one["content"]) for one in messages)
-            # (Its money - or, on an unknown price, its requests - before each question asked.)
-            if (
-                price is not None
-                and spent + _call(chars, price) > left
-                or (price is None and requests_made + asked >= CLICKED)
-            ):
-                break
-            said, answer = await ask(messages)
-            asked += 1
-            one, known = _spent(answer, price, chars)
-            spent, exact = spent + one, exact and known
-            if not answered(said):
-                unknown.append(title)
-        measured += 1
-    whole = measured == len(titles)
-    if not whole and not asked:
-        return record
-    record = {**record, **({"unknown": unknown} if whole else {})}
-    if price is not None and cost and asked:
-        record["cost"] = (
-            {"amount": round(cost["amount"] + spent, 6), "currency": "USD"} if exact else None
-        )
-    koloni.write(
-        root, f"{folder_of(knowledge)}/{LEARNED}", json.dumps(record, indent=2, ensure_ascii=False)
-    )
-    return record
 
 
 def copy_to(root: str, to: str, knowledge: dict) -> bool:

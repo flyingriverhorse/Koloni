@@ -75,7 +75,7 @@ def _clean(text: str) -> str:
 def _split(text: str) -> list[tuple[str, bool]]:
     """A message's sentences of the user's own prose, as written, each with whether it begins a
     sentence of theirs: only its lines that are not code, a quote or an indented block
-    (`judge._prose`), list marks taken off, split as the check of the user's words splits them -
+    (`judge._prose`), list marks taken off, split as `judge.SENTENCE` splits them -
     never inside a code span - and none with a backtick outside one. A piece does not begin one
     (False): after a `;`, or the first of a line that goes on from the prose line right above it
     (no end mark there, no blank between)."""
@@ -124,7 +124,7 @@ def sentence_of(messages: list[str], quote: str) -> tuple[str, str] | None:
 
 
 def users_own(session: Session, run_id: str) -> list[str]:
-    """The user's own words of a turn, newest first, as `words_of_the_turn` reads its messages -
+    """The user's own words of a turn, newest first - its messages of role "user" with no agent -
     but of a message the page wrote around a model's words (Fix it: `Message.typed`), only what
     the user typed ("": nothing of it is theirs)."""
     return list(
@@ -145,11 +145,9 @@ QUOTING = '"“”«»„'  # (within a sentence too: the marks that quote, not 
 NAMES_GIT = "it names a push, a pull request or a merge, which is the user's word each time"
 SHOWN = "it is under a heading or in quotes: words they showed, not said"
 PIECE = "it is a piece of a sentence of theirs (after a ';', or a line going on from the one above)"
-ASKED_BACK = "it is a question"
 CODE = "it names a command or code: their word on a card"
 LONGER = "their message is more than one short paragraph"
-AWAY = "the user is away from this chat"
-NOT_OWN = (SHOWN, PIECE, ASKED_BACK)  # (never a project's rule by a click: `by_click`)
+NOT_OWN = (SHOWN, PIECE)  # (never a project's rule by a click: `by_click`)
 # A card's note where its line is the Orchestrator's wording - its quote no one sentence of the
 # user's (`sentence_of`): its `Memory.checked_how`, shown under the line on the card, the Memory
 # page and Ready for you; on a wish for this project it is a rule by the user's click (`by_click`).
@@ -158,8 +156,8 @@ WORDED = "Worded by the Orchestrator, not a sentence you typed"
 
 def not_own(message: str, sentence: str) -> str | None:
     """Why `sentence` is not the user's own whole statement of a wish - words shown (quoted, under
-    a heading), a piece of a sentence, a question -, checked first, whatever else holds it back;
-    None where it is."""
+    a heading), a piece of a sentence -, checked first, whatever else holds it back; None where it
+    is. (Whether it asks or wishes - a "?" at its end too - is the Orchestrator's `standing`.)"""
     said = _clean(sentence)
     if (
         said.lstrip()[:1] in QUOTE_MARKS
@@ -167,9 +165,7 @@ def not_own(message: str, sentence: str) -> str | None:
         or any(head and said in line for line, _p, head in judge._headed(_clean(message)))
     ):
         return SHOWN
-    if any(one == sentence and not whole for one, whole in _split(message)):
-        return PIECE
-    return ASKED_BACK if sentence.rstrip().endswith("?") else None
+    return PIECE if any(one == sentence and not whole for one, whole in _split(message)) else None
 
 
 def adds_alone(message: str, sentence: str) -> str | None:
@@ -305,11 +301,26 @@ def unconfirmed(session: Session) -> list[str]:
     ]
 
 
+# Where the lines added by themselves stand in what a model is given (`given`): never under
+# `kept.PREFERENCES_HEAD`, which says the user wrote them.
+NOTED_HEAD = "Noted by KOLONİ from the chat, not yet confirmed by the user:"
+
+
+def given(session: Session) -> list[str]:
+    """Your preferences as every agent is given them (`kept.briefing`): the user's own lines under
+    `kept.PREFERENCES_HEAD`, the lines added by themselves apart under `NOTED_HEAD`."""
+    noted = "\n".join(unconfirmed(session))
+    return [
+        kept.rules_block(confirmed(session), kept.PREFERENCES_HEAD),
+        kept.rules_block(noted, NOTED_HEAD),
+    ]
+
+
 def confirmed(session: Session) -> str | None:
     """Your preferences as what may LOOSEN or speak for the user reads them (Full auto's judge, the
     outside-read judge, the Orchestrator answering for the user): without the lines added by
-    themselves, until the user's Keep as mine - those still reach every agent as wishes, and the
-    check of the user's words, which can only refuse, reads them all. shortcut: a line typed into
+    themselves, until the user's Keep as mine - those still reach every agent as wishes.
+    shortcut: a line typed into
     the box in the same words as one marked stays marked; tell them apart if that is seen."""
     marks = _marks(session)
     lines = [

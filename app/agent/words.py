@@ -1,6 +1,6 @@
 """Words and limits that the modules of `app.agent` read.
 
-Some are read by one module only (for example `TEST_ASKED`, by `test_ask_mixin`), and `KOLONIS`
+Some are read by one module only (for example `OWN_TESTS`, by `context_mixin`), and `KOLONIS`
 is read outside `app.agent` too (`app.api`, `app.nights`).
 """
 
@@ -54,8 +54,6 @@ CHECK_LEFT = "what it changed in the copy itself could not be put back: {files}"
 AGENT_TERMINAL = frozenset({"completed", "failed", "cancelled", "rejected", "interrupted"})
 # How a file of a working copy stands while it can still be taken into the project.
 OPEN = ("ready", "merged", "conflict")
-# `files` (a Take in of some of a card's files) where all of it goes in: a branch's.
-SOME_NOT_HERE = "only Take in takes some of a card's files: all of it goes here"
 
 # view_image - the name its copy takes by its type, and what the result says where the
 # model is shown it (`_history` sends it then).
@@ -79,8 +77,8 @@ WEB_REJECTED = (
     "not make it another way. " + CARRY_ON
 )
 
-# How KOLONİ's own words begin where it writes them as the user's (`away.RETRY`, `away.AGAIN`):
-# no words of the user's.
+# How KOLONİ's own words begin where it writes them as the user's (Change and redo's, a going-on
+# turn's): no words of the user's.
 KOLONIS = "KOLONİ"
 
 # A model other than the role's own is asked about, and the user reads why on the card.
@@ -94,59 +92,9 @@ ASKED_AGAIN = "asked again: its CLI's own request for it named more, and it ran 
 # it reads, and it may look in the project's memory. It writes nothing, there either.
 ANSWER_TOOLS = READ_TOOLS | {"recall", LOOKUP}
 
-# A role's own step limit is the user's safety stop - only the user lifts it (their
-# Continue on its kept card, a raised limit), never an agent's go on, at any level.
-NO_STEPS_LEFT = (
-    "{name} is at its role's limit of {limit} steps{given}; more steps are the user's to give: "
-    "ask them to {how}. Nothing was sent to it."
-)
-# (Continue only where its kept work's card has one: while its turn is open, `continue_kept`.)
-HOW_CONTINUE = (
-    "press Continue on its kept work's card, or to raise the limit in the role's settings"
-)
-HOW_RAISE = "raise the limit in the role's settings"
-# What the one going on with an agent hears of the more steps it had once in this turn.
-GIVEN_ONCE = ", and KOLONİ gave it {steps} more once in this turn already"
-CONTINUE_WORDS = (
-    "KOLONİ: you were given {steps} more steps: go on with your task where you "
-    "left off, in your copy as it stands."
-)
-# The card of an agent that came to its step limit in a turn that is not a night's job
-# (`_more_steps`): Continue gives it `continue_steps` more within its job, Stop ends it there.
-STEPS_ASKED = (
-    "{name} came to its limit of {taken} steps before its work was done. Continue gives "
-    "it {steps} more to go on where it is; Stop here ends it, with what it did so far."
-)
-STEPS_CONTINUE = "Continue (+{steps} steps)"
-# (Not "Stop", which `_ask_user` keeps from the Orchestrator: at Full auto it may end it too.)
+# The loop guard's card's Stop (`_circling_goes_on`). (Not "Stop", which `_ask_user` keeps from
+# the Orchestrator.)
 STEPS_STOP = "Stop here"
-# What its opener is told of one that stopped at a step limit - so its part is
-# handed on, not taken for done.
-LEFT_UNDONE = (
-    "\n\nIts part is not done. Hand what is left to another agent, tell it to go on "
-    "with message_agent, or say in your answer what is left undone."
-)
-# ...where the user ended it on its card: their decision, not to be gone round.
-USER_STOPPED_HERE = (
-    "\n\nIts part is not done, and the user chose Stop here on its card: do not "
-    "tell it to go on. Hand what is left to another agent, or say in your answer "
-    "what is left undone."
-)
-NO_GO_ON = (
-    "{name} is not told to go on: the user chose Stop here on its card at its step limit "
-    "in this turn. Hand what is left to another agent, or say what is left undone."
-)
-# ...where it had its more steps once in this turn (a Continue, or a go on): more is the user's.
-GIVEN_UNDONE = (
-    "\n\nIts part is not done, and it had more steps once in this turn already: do "
-    "not tell it to go on. Hand what is left to another agent, or say in your answer "
-    "what is left undone - more steps for it are the user's to give."
-)
-NO_MORE_GO_ON = (
-    "{name} is not told to go on: it stopped at its step limit, and had {steps} more "
-    "steps once in this turn already - more are the user's to give, in their next "
-    "message. Hand what is left to another agent, or say what is left undone."
-)
 
 TEAM_STOPPED = "the user stopped this team"
 
@@ -160,7 +108,7 @@ NATIVE_NEEDS_A_FOLDER = (
 )
 
 # How a change is on record that is found in the project while a CLI works in a copy: it
-# may be the CLI's, or the user's or another agent's (Undo this turn skips it).
+# may be the CLI's, or the user's or another agent's (its row's Revert is the user's).
 # Not the agent's work, so not in its record either: what the user wrote goes to no model.
 IN_THE_PROJECT = (
     "changed in the project itself, outside the CLI's working copy, while it "
@@ -181,7 +129,7 @@ HANDS_CODE_REFUSED = (
 # A turn that sent its planted test key out (`AppSettings.canary`): why it stopped, and what
 # the call that would have sent it is told.
 CANARY_STOPPED = (
-    "This turn tried to send a planted test key out - stopped. A page, file or "
+    "This answer tried to send a planted test key out - stopped. A page, file or "
     "tool output it read may have told it to."
 )
 CANARY_REFUSED = (
@@ -278,7 +226,9 @@ RAN_NOTHING = {
 # A recipe's reproduce step that left on record no test run that failed - really ran
 # tests - showed no bug: held, as `RAN_NOTHING` holds a check that ran nothing.
 NOT_REPRODUCED = {
-    "what": "Reproduce did not show a failing test: no test run of its own on record failed",
+    # (seen live twice: `python -m unittest; echo EXIT=$LASTEXITCODE` - the run on record exited 0)
+    "what": "Reproduce did not show a failing test: no test run of its own on record failed - a "
+    "pipe or a second command after the test line hides its exit code",
     "kind": "test",
     "role": None,
     "blocking": True,
@@ -296,36 +246,62 @@ RUN_TO_PASS = (
     "This check passes only on a command you run yourself that KOLONİ records - the "
     "tests, or the check itself; a report of what you read, or a listing, is no pass."
 )
-# The Orchestrator asked, once a turn, for the test its change lacks
-# (`TestAskMixin._proof_test_ask`; `files`: three named, then "+N more").
-TEST_ASKED = (
-    "Not the end yet: {files} changed and no test did. Have a test written for the change - by an "
-    "agent that writes code, or yourself; for a bug fix, first a test that fails without the fix. "
-    "Where no test can be written for it (documents, settings, a one-off script), say so in one "
-    "line instead."
+# What the Orchestrator is told in every project answer (0.2.0: After a change is gone)
+# (`ContextMixin._checks_told`: decided once a turn, the same text at every step) - KOLONİ runs
+# nothing at its end (the owner, 12 Dec 2026: "each piece of work runs its own tests, the main
+# test runs last, as we do here; the model has to know that").
+CHECKS_YOURS = (
+    "Each agent that changes code runs the tests of its own change and reports what ran and the "
+    "counts. When the work is together - taken in, nothing at work - and the change is one whose "
+    "tests are worth running, call run_checks once on the whole project before you say it is "
+    "done; where the user said not to run tests, do not. Say plainly what ran, what failed and "
+    "what was not run; a test that fails is yours to judge: fix it, send it back, or tell the "
+    "user. KOLONİ runs nothing at your answer's end."
 )
-# ...an agent that writes and runs code, told to run the tests near its change only; and the
-# Orchestrator, what KOLONİ checks at the end - where After a change is not Nothing for the turn
-# (`ContextMixin._checks_told`: decided once a turn, the same text at every step).
-NEAR_TESTS = (
+# ...where it has no run_checks (no run_command): the same, without it.
+CHECKS_NO_TOOL = (
+    "Each agent that changes code runs the tests of its own change and reports what ran and the "
+    "counts. Say plainly what ran, what failed and what was not run. KOLONİ runs nothing at your "
+    "answer's end."
+)
+# ...and what each agent under it that writes and runs code is told: the tests near its change,
+# and to add or update a test for it.
+OWN_TESTS = (
     "While you work, run only the tests near your change: its part's test command on the test "
-    "files of what you changed. KOLONİ runs the project's whole test command once, when the "
-    "turn's work is in."
+    "files of what you changed. Before you report, give their counts (passed / failed) and say "
+    "which you did not run; the Orchestrator may run the project's whole test command once the "
+    "work is together. If you changed code, add or update a test for it, or say why none fits."
 )
-PROOF_LEAD = (
-    "After a turn that changes code KOLONİ runs the project's tests once on the work as it is "
-    "then, may ask for a test where none changed, and - under Test and review - has a big or "
-    "security-touching change read by a Reviewer. Do not run the whole test suite yourself at "
-    "the end; its result comes to you."
+# Where a Reviewer's approved tests run (`ReviewMixin._review_runs`) - said to it and its opener.
+REVIEW_TESTS_WHERE = (
+    "The approved tests run on the project as it is checked out, not on the agent's branch: "
+    "their result says nothing about work that is not taken in - read that work with git diff or "
+    "git show."
+)
+# ...(S4, 0.2.0: run_checks has no Reviewer of KOLONİ's in it), that a
+# review is an agent it opens itself where it judges one is worth it - as the owner's own session
+# decides when to send a change to an independent reviewer.
+REVIEW_YOURS = (
+    "Have a big change, or one that touches security, read by a Reviewer of its own before you "
+    "call it done. It may run commands that only read (git diff, git log) and the approved tests: "
+    "name the branch the work is on in its task - where git may not read it, the Reviewer is told "
+    "the folder that branch's files wait in, which read_file reads. " + REVIEW_TESTS_WHERE
 )
 # ...and, where it has run_checks (`ChecksToolMixin._proof_lead`), that a step the user
 # tied to a condition waits for its green.
 RUN_CHECKS_LEAD = (
-    'When the user ties a step to a condition ("if the tests pass / no problems are found / it '
-    'is clean, commit / push / merge"), call run_checks, wait for its answer, and take that step '
-    "only on `CHECKS: green`; otherwise fix the work or tell the user - never assume the "
-    "condition holds."
+    'When the user ties a step to a condition ("if the tests pass, commit / push / merge"), call '
+    "run_checks, wait for its answer, and take that step only on `CHECKS: green`; otherwise fix "
+    "the work or tell the user - never assume the condition holds. Work still waiting on an "
+    "agent's branch is not in the project, so run_checks does not test it: take_in says how to "
+    "go about it. A green answer may say that "
+    "fewer tests ran than at the last passing run, or that a test file was removed: a fact for "
+    "you to judge and to say in your answer."
 )
+# What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
+# the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
+PLAN_GO = "Go ahead: carry out the approved plan below."
+APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
 # What the agent of a recipe's step with the id "reproduce" (the ready Bugfix's) is told
 # under its task (`AgentRunner._step_says`).
 # shortcut: told, not held - a step that wrote its test and ran none passes; `NOT_REPRODUCED`
@@ -333,7 +309,8 @@ RUN_CHECKS_LEAD = (
 REPRODUCE_FIRST = (
     "This step only shows the bug: write a test that fails because of it, run it, "
     "and report the failing output. Do not fix the bug in this step - the next step "
-    "does, and this test must pass after it. Do it yourself: open no other agent."
+    "does, and this test must pass after it. Do it yourself: open no other agent. Run the "
+    "test command plain - no pipe, no `; echo`, nothing after it: KOLONİ reads its exit code."
 )
 # ...and the agent of the step after it, where that step's agents changed more than tests
 # (`reproduce_step.fixed_before`): it checks the fix there, as a fix of its own.
@@ -370,18 +347,11 @@ NOT_WORK = frozenset(
     }
 )
 
-# A recipe's teams all work in its one copy, taken in at Ready for you - seen live: a
-# branch asked for one of them was never made, and the next lead was refused as if away.
-BRANCH_NOT_IN_RECIPE = (
-    "on_branch is not for a recipe's turn: a recipe's teams work in its one "
-    "copy, and the turn's work waits for the user's Take in at Ready for "
-    "you - leave on_branch out"
-)
 # To an agent told to go on that stopped on a branch, where it goes on in a copy
 # instead (`_branch_again`).
 NOT_ON_BRANCH_AGAIN = (
-    "You are not going on on your branch: {why}. You work in a new copy of "
-    "the project as it is now: read each file again before you change it."
+    "You are not going on on your branch: {why}. You work from the project as "
+    "it is now: read each file again before you change it."
 )
 
 # One agent stopped - by the user from its box, or by the Orchestrator (stop_agent).
@@ -389,9 +359,33 @@ STOPPED_BY = "stopped by {who}"
 YOU_STOPPED = (
     "You stopped {name}. Its work so far is kept for your Take in; nothing of it is in the project."
 )
+# ...one on a git branch of its own, and one that worked in the project itself (git holding none).
+YOU_STOPPED_BRANCH = (
+    "You stopped {name}. Its work so far is committed on its branch {branch} and waits on its "
+    "card; nothing of it is in the project."
+)
+YOU_STOPPED_HERE = (
+    "You stopped {name}. It worked in the project itself: what it wrote so far is in the project."
+)
+# ...one whose stop left nothing - no card: its branch or copy held no change (`_you_stopped`). Seen
+# live: a Coder that had only read was said "committed on its branch ... waits on its card".
+YOU_STOPPED_NOTHING = "You stopped {name}. It left no change: there is no work of it to take in."
+# ...one in the project itself, with no write on KOLONİ's record - which misses a command's.
+YOU_STOPPED_UNSEEN = (
+    "You stopped {name}. It worked in the project itself; KOLONİ's record shows no file written "
+    "by it."
+)
 USER_STOPPED = "KOLONİ: the user stopped {name}. Do not open it again unless the user asks."
+# The Orchestrator's stop_agent, as the user's lines are chosen (`_you_stopped`).
 STOP_DONE = (
     "Stopped {name}. Its work so far is kept for the user; nothing of it reached the project."
+)
+STOP_DONE_HERE = (
+    "Stopped {name}. It worked in the project itself: what it wrote so far is in the project."
+)
+STOP_DONE_NOTHING = "Stopped {name}. It left no change: there is no work of it to take in."
+STOP_DONE_UNSEEN = (
+    "Stopped {name}. It worked in the project itself; KOLONİ's record shows no file written by it."
 )
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
 STOP_KOLONIS = (
@@ -410,18 +404,16 @@ LEAD_TOLD_ABOUT = (
 )
 
 # The user's word into the open turn (Send now). Why it waits in the queue instead:
-WHY_ENDING = "the turn was ending"
-WHY_NOT = "this turn takes no message now ({what})"
+WHY_ENDING = "the answer was ending"
+WHY_NOT = "this answer takes no message now ({what})"
 WHY_TOPIC = "it is for another topic"
-# What a step that answers the word may not do, and what the Orchestrator is told when the word
-# wakes it while its agents work.
-LISTEN = (
-    "not while you answer the user during the turn: hand new work to an agent "
-    "(spawn_agent / message_agent), or say it in your answer."
-)
+# What the Orchestrator is told when the word wakes it while its agents work. It keeps every tool
+# then: whether to answer in words, hand the change to an agent or act itself is its judgement
+# (G53: a step held to reading refused its read-only commands, live).
 STILL_AT_WORK = (
-    "KOLONİ: the user wrote while your agents work ({what}). Answer them now; say what is still "
-    "at work, never what it found before it reports - you are woken again when it is back."
+    "KOLONİ: the user wrote while your agents work ({what}); their word may change the work "
+    "under way. Answer them now; say what is still at work, never what it found before it "
+    "reports - you are woken again when it is back."
 )
 
 # run_command in the background - its answer at once, the note at its end, and
@@ -446,17 +438,19 @@ COMMANDS_FULL = (
 # Its call's result where stop_command stopped it (the turn's Stop's is `UNFINISHED`).
 COMMAND_STOPPED = "Stopped with stop_command."
 # A word about an agent that hears nothing (its window's box), its note unread at the turn's end.
-TOLD_UNREAD = "The Orchestrator did not read your word about {name} before this turn ended: {words}"
+TOLD_UNREAD = (
+    "The Orchestrator did not read your word about {name} before this answer ended: {words}"
+)
 # A word of the user's written into a CLI's turn (Send now, its window's box) that its CLI
 # showed no sign of taking before its turn ended - it may have read it, so it is not sent again.
 # ...and on the record of the agent it was written to, of any words written into its turn.
-STEER_UNKNOWN = "{name} may not have read this before its turn ended; it is not sent again: {words}"
+STEER_UNKNOWN = "{name} may not have read this before it finished; it is not sent again: {words}"
 WORD_MAYBE_UNREAD = (
-    "{name} may not have read your word before its turn ended: {words} - it is not sent again; "
+    "{name} may not have read your word before it finished: {words} - it is not sent again; "
     "say it once more if it still matters"
 )
 # ...and one its CLI said no to once its turn was over: kept for its next step, if it takes one.
 WORD_NOT_SENT = (
-    "{name}'s turn was over before your word reached it: {words} - it is handed to {name} at "
+    "{name} had finished before your word reached it: {words} - it is handed to {name} at "
     "its next step, if it takes one; say it once more if it still matters"
 )

@@ -55,7 +55,7 @@ test('the map lists each part with its language, files, AGENTS.md and test, and 
   expect(within(front).getByLabelText('Test command for frontend/')).toHaveAttribute('placeholder', 'npx vitest run')
   expect(within(whole).getByLabelText('Test command for ./')).toHaveAttribute(
     'placeholder',
-    'the Orchestrator is asked at the turn’s end',
+    'the Orchestrator names one when it checks',
   )
   expect(screen.getByText('Not copied (git ignores, the project is big): data/, mlruns/')).toBeInTheDocument()
   // (what a command written here means: it runs without a card, a named one does not)
@@ -130,12 +130,12 @@ test('a part saved empty is no test; Remove gives it back to the Orchestrator', 
   await vi.waitFor(() =>
     expect(screen.getByLabelText('Test command for skyulf-core/')).toHaveAttribute(
       'placeholder',
-      'the Orchestrator is asked at the turn’s end',
+      'the Orchestrator names one when it checks',
     ),
   )
 })
 
-test('a saved test command reads the project again: Settings › After a change names it', async () => {
+test('a saved test command reads the project again: the page holds the commands the server now runs', async () => {
   const read = { ...project, test_commands: { 'frontend/': 'npm test' } }
   useApp.setState({ projects: [project] })
   const get = vi.spyOn(api, 'get').mockImplementation(async path => (path === '/projects/p' ? read : map) as never)

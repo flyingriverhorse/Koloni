@@ -114,6 +114,7 @@ def test_built_in_roles_match_the_design():
     assert tools["Researcher"] == READ + [
         "web_search",
         "http_request",
+        "read_page",
         *BROWSER,
         "ask_user",
         "message_agent",
@@ -394,7 +395,7 @@ def test_a_core_roles_locked_tool_cannot_be_taken_away(client):
     refused = client.patch(f"/api/roles/{tester['id']}", json={"tools": kept}, headers=OWN)
     assert refused.status_code == 422, refused.text
     assert refused.json()["detail"] == (
-        "the Tester keeps run_command: KOLONİ's checks and recipes need them"
+        "the Tester keeps run_command: KOLONİ's ready recipes need them"
     )
     assert roles(client)["Tester"]["tools"] == tester["tools"]
     # Its other tools are the user's: one taken away, one given.
@@ -406,7 +407,7 @@ def test_a_core_roles_locked_tool_cannot_be_taken_away(client):
     refused = client.patch(f"/api/roles/{coder['id']}", json={"tools": ["read_file"]}, headers=OWN)
     assert refused.json()["detail"] == (
         "the Coder keeps list_dir, search, view_image, write_file, edit_file, run_command: "
-        "KOLONİ's checks and recipes need them"
+        "KOLONİ's ready recipes need them"
     )
 
 
@@ -419,7 +420,7 @@ def test_a_core_role_cannot_be_switched_off(client):
         off = client.patch(f"/api/roles/{role['id']}", json={"enabled": False}, headers=OWN)
         assert off.status_code == 422, off.text
         assert off.json()["detail"] == (
-            f"the {name} role is always on: KOLONİ's checks and recipes use it"
+            f"the {name} role is always on: KOLONİ's ready recipes use it"
         )
         assert roles(client)[name]["enabled"] is True
     # (On, as it is: no change, no refusal - the page's form sends it unchanged.)
@@ -502,7 +503,7 @@ def test_where_the_lead_decides_its_picks_are_no_fence_for_a_built_in_role():
 
     picked, unpicked, manual = Door([web], lead=True), Door([], lead=True), Door([web])
     only = "is only in teams the Orchestrator may not pick"
-    outside = "is in none of this chat's teams"
+    outside = "is neither in nor the lead of any of this chat's teams"
     cases = [  # (picked, before the pick, Manual)
         (role("Coder", True, web, quality), [None, None, None]),
         (role("Architect", True), [None, None, outside]),
@@ -517,12 +518,17 @@ def test_where_the_lead_decides_its_picks_are_no_fence_for_a_built_in_role():
         assert [why(one, door) for door in (picked, unpicked, manual)] == wanted, one.name
     # Named in the user's message, any role opens - whatever its teams.
     assert closed(role("Scribe", False, docs), picked, frozenset({"scribe"})) is None
+    # A team's lead is no member of its team, but its own (G27, live: "the Backend / API lead role
+    # is in none of this chat's teams (Web app, Backend / API)").
+    lead = Role(id="r-web-lead", name="Web app lead", builtin=False, enabled=True, teams=[])
+    web.lead_role_id = lead.id
+    assert [why(lead, door) for door in (picked, manual)] == [None, None]
 
 
 def test_title_of_names_the_lead_and_a_teams_lead_for_people_only():
     # K-isimler: the role's own name stays "Lead"; a team's lead reads by its team.
     assert title_of("Lead") == "Orchestrator"
-    assert title_of("Docs lead", "Docs") == "Docs coordinator"
+    assert title_of("Docs lead", "Docs") == "Docs lead"
     assert title_of("Docs lead") == "Docs lead"
     assert title_of("Coder 2") == "Coder 2"
-    assert title_of("Lead", "Web app") == "Web app coordinator"
+    assert title_of("Lead", "Web app") == "Web app lead"

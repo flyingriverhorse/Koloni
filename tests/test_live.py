@@ -1,4 +1,4 @@
-"""Checks against a real local model server; run with `pytest -m live`."""
+"""Checks against a real local model server; run with KOLONI_LIVE=1 and `pytest -m live` (`tests/live_lock.py`)."""
 
 import json
 import time
@@ -1477,10 +1477,10 @@ def _agy_turn(tmp_path, content):
         models = client.get(f"/api/providers/{provider['id']}/models").json()
         pid = client.post("/api/projects", json={"root_path": str(project)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        # the Ask level: in this mode nothing has to be asked, the CLI changes nothing
+        # Auto-edit files, the lowest level: nothing has to be asked, the CLI changes nothing
         client.patch(
             f"/api/conversations/{cid}",
-            json={"permission_mode": "ask", "provider_id": provider["id"]},
+            json={"permission_mode": "auto_edit", "provider_id": provider["id"]},
         )
         client.post(f"/api/conversations/{cid}/messages", json={"content": content})
         deadline = time.monotonic() + 300

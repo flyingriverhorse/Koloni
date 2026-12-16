@@ -8,7 +8,7 @@ import { isCli, stateOf } from './ModelsPage'
 
 /** What switching a provider off does, on its switch (its card's and its window's). */
 export const OFF_MEANS =
-  'Off: nothing new starts on it - no chat, no agent, no learning; its key and settings stay. A turn already running goes on until it ends; Stop ends it now.'
+  'Off: nothing new starts on it - no chat, no agent, no learning; its key and settings stay. An answer already running goes on until it ends; Stop ends it now.'
 
 /** How a provider is paid for, under its name on its card. */
 export type Paid = 'subscription' | 'API key' | 'this machine'

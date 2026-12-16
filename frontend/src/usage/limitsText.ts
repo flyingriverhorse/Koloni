@@ -29,7 +29,7 @@ export const stepsDown = (w: Window) =>
 export const stepWords = (used: number, at: number) =>
   used >= at ? `Past ${at}%: a model picked by tier on it is one tier lower` : `One tier lower from ${at}%`
 
-/** What the toast and Usage say of a window near its limit. */
+/** What the bell's note and Usage say of a window near its limit. */
 export const nearWords = (provider: string, w: Window) =>
   `${provider} is near its limit: ${Math.round(w.used_percent!)}% of ${windowName(w)} used${w.resets_at ? `, resets ${dayAndTime(w.resets_at)}` : ''}`
 

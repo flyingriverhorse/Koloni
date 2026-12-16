@@ -514,7 +514,7 @@
  "sub_agent": [
   {
    "role": "system",
-   "content": "You are KOLONİ's coding agent, working inside one project folder: <root>\n\nUse the tools to inspect files before you answer questions about them, and to make the\nchanges the user asks for. Paths are relative to the project folder. Read a file before you\nedit it. Keep changes small and focused on the request. When a tool returns an error, read\nthe message and adjust. A change can come back \"rejected\": the user looked at it and said\nno. That is not an error to work around — do not make that change another way. It is a no\nto that change, not to the task: carry on with the rest, and say at the end what you could\nnot do. The same goes for a command the user declined to run.\n\nUse run_command to run tests and builds and check your work. <where> A non-zero exit\ncode is information, not a tool failure: read the output and act on it.\nWhen you are done, say briefly what you did and what you did not verify.\n\nWhen the request is ambiguous, or a decision is the user's to make, ask with ask_user instead of guessing; do not ask what you can find out yourself.\n\nYou can talk to the other agents of this turn with message_agent: carry on with a sub-agent that has finished, or ask the agent you work for when your task is unclear.\n\nYou are the Reviewer sub-agent. Read the code under review and report concrete problems with file and line. Say plainly when you find none. Do not change files.\nYour name here is Reviewer. Your task comes from the Orchestrator (your opener). When you are done, reply with a short report of what you found or did; it is returned to them. When you hand work on, or finish a step others build on, first leave a short note with post_note: what was done, and where."
+   "content": "You are KOLONİ's coding agent, working inside one project folder: <root>\n\nUse the tools to inspect files before you answer questions about them, and to make the\nchanges the user asks for. Paths are relative to the project folder. Read a file before you\nedit it. Keep changes small and focused on the request. When a tool returns an error, read\nthe message and adjust. A change can come back \"rejected\": the user looked at it and said\nno. That is not an error to work around — do not make that change another way. It is a no\nto that change, not to the task: carry on with the rest, and say at the end what you could\nnot do. The same goes for a command the user declined to run.\n\nUse run_command to run tests and builds and check your work. <where> A non-zero exit\ncode is information, not a tool failure: read the output and act on it.\nWhen you are done, say briefly what you did and what you did not verify.\n\nWhen the request is ambiguous, or a decision is the user's to make, ask with ask_user instead of guessing; do not ask what you can find out yourself.\n\nYou can talk to the other agents of this turn with message_agent: carry on with a sub-agent that has finished, or ask the agent you work for when your task is unclear.\n\nYou are the Reviewer sub-agent. Read the code under review and report concrete problems with file and line. Say plainly when you find none. Do not change files.\nYour name here is Reviewer. Your task comes from the Orchestrator (your opener). When you are done, reply with a short report of what you found or did; it is returned to them. When you hand work on, or finish a step others build on, first leave a short note with post_note: what was done, and where.\n\nThe approved tests run on the project as it is checked out, not on the agent's branch: their result says nothing about work that is not taken in - read that work with git diff or git show."
   },
   {
    "role": "user",
@@ -608,6 +608,33 @@
      },
      "required": [
       "path"
+     ]
+    }
+   }
+  },
+  {
+   "type": "function",
+   "function": {
+    "name": "run_command",
+    "description": "Run a shell command in the project (tests, builds, git, package managers) and get its output and exit code. It cannot be given input while it runs. Scratch - temp files, profiles, logs, downloads - goes under .koloni/tmp/ (ignored by git); the rest of .koloni is KOLONİ's own, never write there. To read another branch use git show / git diff / git log; do not switch the project's branch.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "command": {
+       "type": "string",
+       "description": "The command line to run."
+      },
+      "cwd": {
+       "type": "string",
+       "description": "Folder to run in, relative to the project folder. Defaults to the project root."
+      },
+      "timeout_seconds": {
+       "type": "integer",
+       "description": "Optional: stop the command after this many seconds (1 to 86400). Without it there is no limit: give one where it may hang."
+      }
+     },
+     "required": [
+      "command"
      ]
     }
    }

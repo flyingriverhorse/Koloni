@@ -97,7 +97,14 @@ def test_a_sub_agent_a_room_a_discussion_its_talk_and_a_compare_go_with_it(
     factory = client.app.state.session_factory
     with factory() as session:  # each as the record keeps it; no model is run
         lead = session.scalars(select(m.Agent).where(m.Agent.run_id == run_id)).one()
-        sub = m.Agent(run_id=run_id, role_name="Coder", tools=[], parent_agent_id=lead.id, depth=1)
+        sub = m.Agent(  # (ended with its turn: one still at work keeps the chat - `busy_runs`)
+            run_id=run_id,
+            role_name="Coder",
+            tools=[],
+            parent_agent_id=lead.id,
+            depth=1,
+            status="completed",
+        )
         session.add(sub)
         session.flush()
         message = session.scalars(select(m.Message).where(m.Message.run_id == run_id)).first()

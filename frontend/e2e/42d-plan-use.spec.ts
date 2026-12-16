@@ -46,7 +46,8 @@ test('at 700 px the top bar shows the plans used beside a turn, all on the scree
     )
   }
   await openFreshConversation(page)
-  await page.getByLabel('Message', { exact: true }).fill('say hello instead of hi')
+  // (0.2.0: an ordinary file is written at once at Auto-edit files - AGENTS.md steers agents, so its change waits.)
+  await page.getByLabel('Message', { exact: true }).fill('flip the agents file, 42d')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const bar = page.getByRole('banner')
   const use = bar.getByRole('button', {
@@ -63,7 +64,7 @@ test('at 700 px the top bar shows the plans used beside a turn, all on the scree
 
   // (The file is left as it was.)
   await page.getByRole('region', { name: 'Chat' }).getByRole('button', { name: 'Reject' }).click()
-  await expect(page.getByText('Okay, I left hello.py unchanged.')).toBeVisible()
+  await expect(page.getByText('Okay, I left AGENTS.md unchanged.')).toBeVisible()
 
   await use.click()
   await expect(page.getByRole('region', { name: 'Plan limits' })).toContainText('Claude Code 42d')

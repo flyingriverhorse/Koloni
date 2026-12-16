@@ -14,10 +14,10 @@ import pytest
 from sqlalchemy import select
 
 from app.agent import together
+from app.agent.check_runs_mixin import YOU_STOPPED
 from app.agent.merge import _as_branch
-from app.agent.proof_later_mixin import YOU_STOPPED
 from app.agent.together import NO_RUN, WHERE
-from app.agent.together_mixin import AGENTS, NOT_HERE, NOTHING, ON_A_BRANCH, UNKNOWN
+from app.agent.together_mixin import AGENTS, NOT_HERE, NOTHING, UNKNOWN
 from app.checked import failures, ledger, proof
 from app.db.models import Agent, Project
 from app.llm.model_client import StepResult, ToolCallRequest, provider_call_id
@@ -28,13 +28,13 @@ from tests.conftest import Gate, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import two, write
+from tests.test_claim_scenarios import git_project, two, write
 from tests.test_copy_scenarios import copies_left
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run as git
 from tests.test_parallel import until
-from tests.test_proof_end_scenarios import begin
-from tests.test_spawn import call, role_id, step
+from tests.test_proof_end_scenarios import asked, begin
+from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
 
 ORIGIN = "http://127.0.0.1:8790"
@@ -42,6 +42,14 @@ TOOL = "try_changes_together"
 COMMAND = f"{sys.executable} check.py"
 BASE = "a = 1\nb = 2\nc = 3\nd = 4\ne = 5\n"
 PASSED = Script(["===== 1 passed in 0.01s =====\n"])
+
+
+@pytest.fixture
+def project_dir(project_dir, monkeypatch):
+    """K3a, as the app runs: the project a git repository of one commit - each Coder the
+    Orchestrator opens works on a branch of its own, in a worktree, and its work waits on its card
+    for a take_in or the user's Merge: the work try_changes_together brings."""
+    return git_project(project_dir, monkeypatch)
 
 
 def check(wanted=None):
@@ -89,6 +97,9 @@ def kept_two(
     kept for the user's Take in; then the Lead's `lead_after`. The project has `check.py` and the
     user's test command for its root (`parts`) - and `ci`, its CI lines, where given."""
     (project_dir / "check.py").write_text(check(wanted), encoding="utf-8")
+    if (project_dir / ".git").exists() and git(project_dir, "status", "--porcelain", "check.py"):
+        git(project_dir, "add", "check.py")  # (the project's own, committed: no work of the user's)
+        git(project_dir, "commit", "-qm", "the check")
     client, model = make_client(
         {
             "Lead": [lead_first or two(), *lead_after],
@@ -99,10 +110,6 @@ def kept_two(
         executor=executor,
     )
     client.headers["Origin"] = ORIGIN
-    assert (
-        client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"max_steps": 2}).status_code
-        == 200
-    )
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     for path, command in ({"./": COMMAND} if parts is None else parts).items():
         put = client.put(f"/api/projects/{pid}/map/test", json={"path": path, "command": command})
@@ -143,12 +150,14 @@ def temporary(settings_env):
 
 
 def kept(snap):
-    return sorted(f["path"] for m in snap["merges"] if m["status"] == "kept" for f in m["files"])
+    held = [m for m in snap["merges"] if m["status"] == "kept"]
+    assert all(m["branch"] for m in held), held  # (K3a: each agent's on a branch of its own)
+    return sorted(f["path"] for m in held for f in m["files"])
 
 
-def started(executor):
+def started(executor, seconds=10):
     """The folder the scripted executor's first command runs in, once it has started."""
-    deadline = time.monotonic() + scaled(10)
+    deadline = time.monotonic() + scaled(seconds)
     while not executor.started:
         assert time.monotonic() < deadline, "the test command never started"
         time.sleep(0.02)
@@ -181,6 +190,9 @@ def test_two_agents_changed_different_files_green_and_nothing_else_changes(
     # The project as it was; each agent's work still kept for its Take in; the copy gone.
     assert not (project_dir / "a.py").exists() and not (project_dir / "b.py").exists()
     assert kept(snap) == ["a.py", "b.py"]
+    # (each on its branch's worktree, its work on its kept branch card)
+    assert [a["copy"]["state"] for a in snap["agents"] if a["depth"] == 1] == ["own", "own"]
+    assert all(m["branch"] for m in snap["merges"]), snap["merges"]
     assert temporary(settings_env) == []
     taken = next(m for m in snap["merges"] if m["files"][0]["path"] == "a.py")
     assert client.post(f"/api/merges/{taken['id']}/approve").status_code == 200
@@ -238,6 +250,7 @@ def same_file(make_client, project_dir, first, second, lead_after, **more):
     """Both Coders change shared.py: Coder 2 reads it and writes its own once the Coder's work is
     kept (KOLONİ holds a file one agent changes from another until then)."""
     (project_dir / "shared.py").write_text(BASE, encoding="utf-8")
+    git(project_dir, "add", "shared.py")  # (the project's own: kept_two commits it with its check)
     gate = Gate()
     made = kept_two(
         make_client,
@@ -484,7 +497,7 @@ def test_stop_while_the_tests_run_removes_the_copy(
         [step(tried()), text("never")],
         executor=executor,
     )
-    where = started(executor)
+    where = started(executor, 60)  # (each Coder's worktree first: git's own time)
     # (it runs where both agents' work is: the temporary copy)
     assert "together-" in where
     assert all((Path(where) / name).is_file() for name in ("a.txt", "b.txt"))
@@ -505,17 +518,19 @@ def test_stop_while_the_tests_run_removes_the_copy(
 def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
     make_client, wait_run, project_dir, settings_env
 ):
-    """At Ask, two agents opened in the background each end with their Take in card waiting: the
-    Orchestrator, at work meanwhile, tries the two together, and the cards wait on for the user.
-    Below Full auto the user's own test command, run where agents wrote programs, waits on its card
-    as any command of KOLONİ's would there (the command gate's). (An agent's note comes once its
-    card is decided: the Orchestrator meets the two cards at work - here a step held open.)"""
+    """Two agents opened in the background each end with their Take in card waiting - each wrote a
+    file that steers agents (AGENTS.md, CLAUDE.md: at Auto-edit the card's), beside a program of
+    its own, taken in by itself: the Orchestrator, at work meanwhile, tries the two together, and
+    the cards wait on for the user. Below Full auto the user's own test command, run where agents
+    wrote programs Python imports (`_planted`), waits on its card as any command of KOLONİ's would
+    there (the command gate's). (An agent's note comes once its card is decided: the Orchestrator
+    meets the two cards at work - here a step held open.)"""
     lead = Gate()
     client, model, cid, run_id = kept_two(
         make_client,
         project_dir,
-        [step(write("a.py", "A = 1\n")), text("A done")],
-        [step(write("b.py", "B = 2\n")), text("B done")],
+        [step(write("a.py", "A = 1\n")), step(write("AGENTS.md", "A", "w2")), text("A done")],
+        [step(write("b.py", "B = 2\n")), step(write("CLAUDE.md", "B", "w2")), text("B done")],
         [
             lead.step(step(call("list_dir", {}, "l"))),
             step(tried()),
@@ -523,10 +538,11 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
             text("one read"),  # (a step for each agent's note, once its card is decided)
             text("two read"),
         ],
-        mode="ask",
+        mode="auto_edit",
         lead_first=step(bg("Coder", "do A", "s1"), bg("Coder", "do B", "s2")),
     )
-    until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"] * 2, timeout=10)
+    # (0.2.0: each on a branch of its own, its work kept on its card for take_in)
+    until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"] * 2, timeout=60)
     lead.release()
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     (card,) = snap["commands"]
@@ -536,20 +552,21 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
     assert status == "succeeded" and said.startswith("TOGETHER: green\n"), said
     # (offered at the step after both cards came - not before)
     assert offered(model)[:3] == [False, False, True]
-    assert [m["status"] for m in snap["merges"]] == ["pending"] * 2
-    assert not (project_dir / "a.py").exists() and temporary(settings_env) == []
+    assert [m["status"] for m in snap["merges"]] == ["kept"] * 2
+    assert all(m["branch"] for m in snap["merges"]), snap["merges"]
+    assert not (project_dir / "AGENTS.md").exists() and temporary(settings_env) == []
     for merge in snap["merges"]:
         assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
 
 
 @pytest.mark.parametrize("together", ["green", "red"])
-def test_the_turns_end_still_runs_its_own_tests_in_the_project(
+def test_run_checks_after_a_together_run_runs_its_own_tests_in_the_project(
     make_client, wait_run, project_dir, together
 ):
-    """The end gate never takes a together run for the work in the project: the Lead changed a
-    file, two agents' work waits, they are tried together, and the turn's end runs the tests again
-    - in the project. A red together run is never the end's "tests failed" (no fix round)."""
+    """run_checks never takes a together run for the work in the project: the Lead changed a file,
+    two agents' work waits, they are tried together, then run_checks runs the tests again - in the
+    project."""
     first = PASSED if together == "green" else Script(["FAILED t.py::t\n1 failed\n"], exit_code=1)
     executor = ScriptedExecutor([first, PASSED])
     client, _model, cid, run_id = kept_two(
@@ -557,7 +574,7 @@ def test_the_turns_end_still_runs_its_own_tests_in_the_project(
         project_dir,
         stops(write("a.txt", "A")),
         stops(write("b.txt", "B")),
-        [step(write("lead.py", "L = 1\n", "w9")), step(tried()), text("done")],
+        [step(write("lead.py", "L = 1\n", "w9")), step(tried()), asked(), text("done")],
         executor=executor,
         lead_hands_code=False,
     )
@@ -568,43 +585,6 @@ def test_the_turns_end_still_runs_its_own_tests_in_the_project(
 
 
 # --- branches, and Stop this check --------------------------------------------------------------
-
-
-@needs_git
-def test_an_agent_whose_branch_waits_on_its_merge_card_is_refused(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-):
-    """A branch goes in by its merge, not file by file: an agent whose Merge into card waits is
-    refused with why, by name."""
-    lead = Gate()
-    on_branch = {"role": "Coder", "task": "do A", "background": True, "on_branch": "fix"}
-    client, _model, cid, run_id = kept_two(
-        make_client,
-        repo,
-        [step(write("a.py", "A = 1\n")), text("A done")],
-        [step(write("b.py", "B = 2\n")), text("B done")],
-        [
-            lead.step(step(call("list_dir", {}, "l"))),
-            step(tried()),
-            text("refused"),
-            text("one read"),
-            text("two read"),
-        ],
-        mode="ask",
-        lead_first=step(call("spawn_agent", on_branch, "s1"), bg("Coder", "do B", "s2")),
-        executor=ScriptedExecutor([]),
-    )
-    until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"] * 2, timeout=20)
-    lead.release()
-    snap = until(client, cid, lambda s: any(result for _s, result in answers(s)), timeout=20)
-    ((status, said),) = answers(snap)
-    assert status == "failed"
-    assert ON_A_BRANCH.format(name="Coder", branch="koloni/fix") in said, said
-    for merge in snap["merges"]:
-        assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
-    wait_run(client, cid, run_id)
 
 
 @needs_git
@@ -650,7 +630,7 @@ def test_stop_this_check_starts_no_further_command_of_the_tool(
         executor=executor,
         saved={"core": {"command": "python core_check.py"}},
     )
-    started(executor)
+    started(executor, 60)  # (each Coder's worktree first: git's own time)
     assert client.post(f"/api/runs/{run_id}/check/stop").status_code == 200
     snap = wait_run(client, cid, run_id)
     held.release()
@@ -696,12 +676,12 @@ def test_a_red_run_aside_is_on_no_record_of_the_turns_work(make_client, wait_run
         assert "last command" not in handoff.block(session, str(project_dir), lead, "go")
 
 
-def test_the_end_takes_the_orchestrators_own_run_not_one_aside_after_it(
+def test_run_checks_takes_the_orchestrators_own_run_not_one_aside_after_it(
     make_client, wait_run, project_dir
 ):
     """The Orchestrator ran the tests on its change and they passed; a together run of them failed
-    after, aside. The turn's end takes the Orchestrator's run (`proof.fresh`): the run aside
-    neither stands for the work nor makes it run again (`_rewritten_after`)."""
+    after, aside. run_checks takes the Orchestrator's run (`proof.fresh`): the run aside neither
+    stands for the work nor makes it run again (`_rewritten_after`)."""
     executor = ScriptedExecutor([PASSING, FAILING, PASSING])
     client, _model, cid, run_id = kept_two(
         make_client,
@@ -712,6 +692,7 @@ def test_the_end_takes_the_orchestrators_own_run_not_one_aside_after_it(
             step(write("lead.py", "L = 1\n", "w9")),
             step(call("run_command", {"command": PYTEST}, "r9")),
             step(tried()),
+            asked(),
             text("done"),
         ],
         parts={"./": PYTEST},
@@ -722,7 +703,7 @@ def test_the_end_takes_the_orchestrators_own_run_not_one_aside_after_it(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     ((_status, said),) = answers(snap)
     assert said.startswith("TOGETHER: red\n"), said
-    assert len(executor.started) == 2, executor.started  # (no run again at the end)
+    assert len(executor.started) == 2, executor.started  # (no run again for run_checks)
     rows = [r["text"] for m in snap["messages"] if m["role"] == "checked" for r in m["checked"]]
     assert any(one.startswith(f"Tests passed: {PYTEST}") for one in rows), rows
 
@@ -742,8 +723,8 @@ def test_a_write_under_a_call_id_like_an_aside_one_is_still_a_change(
     make_client, wait_run, project_dir
 ):
     """The Orchestrator's tests passed, then a command of its - under an id a model gave that reads
-    like one of KOLONİ's own made aside - rewrote a file: the turn's end runs the tests again,
-    never "Tests passed" on the run before it."""
+    like one of KOLONİ's own made aside - rewrote a file: run_checks runs the tests again, never
+    "Tests passed" on the run before it."""
     write_a = "python -c \"open('a.py', 'w').write('y = 2')\""
     executor = ScriptedExecutor([PASSING, Script([""]), PASSING])
     client, _model = make_client(
@@ -751,6 +732,7 @@ def test_a_write_under_a_call_id_like_an_aside_one_is_still_a_change(
             step(write("a.py", "x = 1\n")),
             step(call("run_command", {"command": PYTEST}, "r1")),
             step(call("run_command", {"command": write_a}, "koloni-proof-aside-1")),
+            asked(),
             text("done"),
         ],
         executor=executor,
@@ -763,9 +745,9 @@ def test_a_write_under_a_call_id_like_an_aside_one_is_still_a_change(
     assert [line for line, _cwd in executor.started] == [PYTEST, write_a, PYTEST]
 
 
-def test_stopping_a_together_run_leaves_the_turns_end_its_tests(make_client, wait_run, project_dir):
+def test_stopping_a_together_run_leaves_run_checks_its_tests(make_client, wait_run, project_dir):
     """run_checks ran earlier in the turn; a together run is then stopped by the user: its Stop is
-    that run's alone - the turn's end still runs, or takes, its own tests."""
+    that run's alone - run_checks' own row stays."""
     held = Gate()
     executor = ScriptedExecutor([PASSING, Script(["running\n"], hold=held), PASSING])
     client, _model, cid, run_id = kept_two(
@@ -783,7 +765,7 @@ def test_stopping_a_together_run_leaves_the_turns_end_its_tests(make_client, wai
         executor=executor,
         lead_hands_code=False,
     )
-    deadline = time.monotonic() + scaled(10)
+    deadline = time.monotonic() + scaled(60)  # (each Coder's worktree first: git's own time)
     while len(executor.started) < 2:
         assert time.monotonic() < deadline, executor.started
         time.sleep(0.02)

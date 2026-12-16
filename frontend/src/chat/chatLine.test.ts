@@ -13,16 +13,16 @@ import {
 } from './chatLine'
 
 test('the closed chat’s line is the Lead’s answer, not KOLONİ’s line said after it', () => {
-  // R178: "Tester was not opened this turn." took the summary's place.
+  // R178: "Tester was not opened." took the summary's place.
   const note = {
-    ...assistantMessage('k', 'r', 'Tester was not opened this turn.'),
+    ...assistantMessage('k', 'r', 'Tester was not opened.'),
     role: 'koloni' as const,
     agent_id: null,
   }
   const said = [userMessage('r', 'do it'), assistantMessage('m', 'r', 'All done.\nDetails'), note]
   expect(latestOf(convState({ runs: [run('r', 'completed')] }), said)).toBe('All done.')
   // (KOLONİ's line with no answer before it is still the newest.)
-  expect(latestOf(convState({ runs: [run('r', 'failed')] }), [said[0], note])).toBe('Tester was not opened this turn.')
+  expect(latestOf(convState({ runs: [run('r', 'failed')] }), [said[0], note])).toBe('Tester was not opened.')
   // (B-205: nor KOLONİ's line under it on where the work is.)
   const landed = {
     ...assistantMessage('l', 'r', 'In the project: a.py (+1 −0).'),
@@ -40,7 +40,7 @@ test('KOLONİ’s line on full tests that failed after the answer stays under it
     agent_id: null,
   })
   const late = koloni('k2', `${LATE_FAILED}\`pytest -q\` - 65 passed, 17 failed. Nothing was sent back to fix.`)
-  const before = koloni('k1', 'Tester was not opened this turn.')
+  const before = koloni('k1', 'Tester was not opened.')
   expect(answerLast([answer, before, late]).map(m => m.id)).toEqual(['k1', 'm', 'k2'])
 })
 
@@ -86,9 +86,9 @@ const held = {
   deletions: null,
   note: null,
 } as ConvState['merges'][number]['files'][number]
-// (Only what the count reads of each record: its status.)
+// (Only what the count reads of each record: its status, and a merge's files.)
 const records = <T>(...statuses: string[]) =>
-  statuses.map((status, i) => ({ id: `x${i}`, run_id: 'r', agent_id: 'r', status }) as T)
+  statuses.map((status, i) => ({ id: `x${i}`, run_id: 'r', agent_id: 'r', status, files: [] }) as T)
 
 test('every card that waits for the user is counted, of every kind, and nothing that does not wait', () => {
   const none = convState({ runs: [at], agents: [agent('r', 'waiting')] })

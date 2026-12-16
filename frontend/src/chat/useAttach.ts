@@ -42,10 +42,8 @@ export function useAttach({
     if (scope) return scope
     const written = draft
     const made = await boxChat()
-    if (written) {
-      useApp.getState().setDraft(made, written)
-      useApp.getState().setDraft(draftKey, '')
-    }
+    // (the words written meanwhile go too: what of them was pasted goes with them)
+    if (written) useApp.getState().moveDraft(draftKey, made)
     return made
   }
 

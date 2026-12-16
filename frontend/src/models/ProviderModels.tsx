@@ -82,7 +82,7 @@ export function ProviderModels({
     if (!used || !provider) return null
     const one = used.find(row => row.provider_id === provider.id && row.model_id === model)
     if (!one) return 'not used'
-    const turns = `${one.runs} message${one.runs === 1 ? '' : 's'}`
+    const turns = `${one.runs} answer${one.runs === 1 ? '' : 's'}`
     if (one.input_tokens === null && one.output_tokens === null) return turns
     return `${turns}, ${((one.input_tokens ?? 0) + (one.output_tokens ?? 0)).toLocaleString('en-US')} tokens`
   }

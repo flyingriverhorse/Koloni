@@ -320,10 +320,17 @@ def test_git_writing_a_file_or_running_a_program_is_no_read(command):
     assert not only_reads(command)
 
 
-# (git's diff options are taken by whole name only: probed, `git diff --outp=x` is refused)
-@pytest.mark.parametrize("command", ["git diff --text", "git diff --ext", "git diff --no-ext-diff"])
+# (git's diff options are taken by whole name only: probed, `git diff --outp=x` is refused - and
+# git 2.53 refuses `--ext`, `--textc`, `--no-ind` as well. A part of a refused option's name is no
+# read all the same (review of 3bfe0828: `git grep` takes such parts): only a line git refuses.)
+@pytest.mark.parametrize("command", ["git diff --text", "git diff --no-ext-diff"])
 def test_git_diff_options_that_only_read_are_reads(command):
     assert only_reads(command)
+
+
+@pytest.mark.parametrize("command", ["git diff --ext", "git diff --outp=x", "git log --textc"])
+def test_a_part_of_a_refused_git_options_name_is_no_read(command):
+    assert not only_reads(command)
 
 
 @pytest.mark.parametrize(

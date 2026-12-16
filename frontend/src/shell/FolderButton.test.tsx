@@ -18,6 +18,7 @@ const chat = (id: string, project_id: string | null, updated_at: string): Listed
   project_id,
   updated_at,
   kept: false,
+  reports: 0,
   backlog_task: null,
   wrote: false,
   archived_at: null,

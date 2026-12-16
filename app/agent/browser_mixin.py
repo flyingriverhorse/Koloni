@@ -10,8 +10,6 @@ import time
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
-
 from app.agent.cards import _who
 from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
 from app.agent.words import (
@@ -22,7 +20,7 @@ from app.agent.words import (
     NETWORK_OFF,
     WEB_REJECTED,
 )
-from app.db.models import AllowedWeb, BacklogTask, Conversation, ShownFile, WebRequest
+from app.db.models import AllowedWeb, Conversation, ShownFile, WebRequest
 from app.shell.commands import web_rules_here
 from app.toolbox import browser
 from app.toolbox.tools import ToolError
@@ -53,11 +51,6 @@ SITE_UNWATCHED = (
     "watches. "
     "That is the user's standing decision, not a tool error: do not try it another way. Go on "
     "with this machine's previews, and say in your report what you would have opened."
-)
-
-# KOLONİ's Tester at its live try opens this machine's preview alone.
-TRY_ONLY_HERE = (
-    "browser_open is not available here: KOLONİ's Tester opens the preview it tries alone, {url}"
 )
 
 KEY_HELD = (
@@ -130,8 +123,6 @@ class BrowserMixin:
                     raise
             # (A provider added since: its port is closed from this call on.)
             one.closed = self._closed_ports() | {one.port or 0}
-            if (tried := self._try_agents.get(ctx.agent_id)) is not None:
-                one.only = browser.origin(tried)  # (what its pages load, too)
             if one.away:
                 # A yes held for this browser (`_site`) lets its pages go on within the site.
                 # A site on the list taken off it is out from this call; one marked Ask first
@@ -149,21 +140,11 @@ class BrowserMixin:
             raise ToolError(str(exc) + (one.refused() if one else "")) from None
 
     def _site_named(self: "AgentRunner", ctx: Ctx, name: str, args: dict) -> str | None:
-        """The site out on the internet a browser_open names; None for this machine's page.
-        KOLONİ's Tester at its live try is refused one - no card, nothing out there - and any
-        address but its preview's own (`TRY_ONLY_HERE`)."""
+        """The site out on the internet a browser_open names; None for this machine's page."""
         try:
-            site = browser.site_of(args.get("url")) if name == "browser_open" else None
+            return browser.site_of(args.get("url")) if name == "browser_open" else None
         except browser.BrowserError as exc:
             raise ToolError(str(exc)) from None
-        tried = self._try_agents.get(ctx.agent_id)
-        if (
-            tried is not None
-            and name == "browser_open"
-            and (site is not None or browser.origin(args.get("url")) != browser.origin(tried))
-        ):
-            raise ToolError(TRY_ONLY_HERE.format(url=tried))
-        return site
 
     async def _browser_does(
         self: "AgentRunner",
@@ -246,9 +227,9 @@ class BrowserMixin:
         too, and not put on the list; a site marked Ask first on the web card at every level,
         Full auto too; any other below Full auto on the card.
         True: it is held for this browser alone (`Browser.once`) - This time, any yes for a
-        marked site, or Full auto's. Never in a turn nobody watches - a night's job, a backlog
-        task's: refused there, not asked. A project that runs in Docker with no network is
-        refused too (`NETWORK_OFF`). A no on the card is refused as the user's decision."""
+        marked site, or Full auto's. Never in a backlog task's turn: refused there, not asked. A
+        project that runs in Docker with no network is refused too (`NETWORK_OFF`). A no on the
+        card is refused as the user's decision."""
         with self._factory() as session:
             project = self._project(session, ctx.cid)
         # (As `_web`: the user took the network from this project - no tool is a way round.)
@@ -299,19 +280,9 @@ class BrowserMixin:
             one.posting = time.monotonic() + browser.LOAD_WAIT
 
     def _site_unwatched(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether nobody watches this turn as far as sites go: a night's job's, or a backlog
-        task's chat.
-        shortcut: a backlog task's chat is told by its task, so a turn the user starts there
-        by hand counts too; mark the turns the backlog starts if that is missed."""
-        if ctx.run_id in self._away_jobs:
-            return True
-        with self._factory() as session:
-            return (
-                session.scalar(
-                    select(BacklogTask.id).where(BacklogTask.conversation_id == ctx.cid).limit(1)
-                )
-                is not None
-            )
+        """Whether nobody watches this turn as far as sites go: a backlog task's turn
+        (`_todo_turns`)."""
+        return ctx.run_id in self._todo_turns
 
     def _page_rules(self: "AgentRunner", cid: str) -> dict[str, bool]:
         """The sites the project's agents open, each with its Ask first mark, as they stand

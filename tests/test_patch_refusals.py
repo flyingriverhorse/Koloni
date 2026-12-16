@@ -6,7 +6,7 @@ import pytest
 
 import app.git
 import app.toolbox.web
-from app.shapes.schemas_settings import NOT_OWN
+from app.shapes.schemas_settings import CHECKS_GONE_SAID, GONE_SAID, NOT_OWN, WAY_GONE_SAID
 
 OWN = {"Origin": "http://127.0.0.1:8790"}  # as the app's own page says where it is from
 NO_ORIGIN = (403, "origin not allowed")
@@ -17,7 +17,6 @@ NATIVE = (
 )
 NO_PARTS = (422, "a chat with no folder has no parts")
 DOCKER = (422, "choose a Docker image first")
-NO_PR = (422, "a pull request cannot be opened: gh is not here")
 LINKS = (422, "a project to look in is another project of this KOLONİ")
 
 
@@ -60,7 +59,6 @@ def test_a_chat_takes_each_group_of_fields(client, plain, tmp_path):
     sent = {
         "title": "  a   new \n name ",
         "permission_mode": "auto_edit",
-        "lead_auto": True,
         "plan_first": True,
         "page_scripts": True,
         "teams_mode": "none",
@@ -95,8 +93,6 @@ def test_a_chat_takes_each_group_of_fields(client, plain, tmp_path):
         {"part": None},
         {"archived": True},
         {"archived": False},
-        {"after_change": "off"},
-        {"after_change": None},
     ],
 )
 def test_a_chat_takes_these_only_from_the_apps_own_page(client, plain, body):
@@ -112,7 +108,7 @@ def test_a_chat_takes_these_from_anybody(client, plain, tmp_path):
     assert answer(client, plain, {"read_in": [str(tmp_path / "other")]})[0] == 200
     for body in (
         {"title": "named"},
-        {"permission_mode": "ask"},
+        {"permission_mode": "auto_edit"},
         {"plan_first": True},
         {"page_scripts": False},
         {"also_in": []},
@@ -122,8 +118,7 @@ def test_a_chat_takes_these_from_anybody(client, plain, tmp_path):
     # leads, its choice too - 0.1.11: where its words go.)
     assert answer(client, plain, {"plan_first": False}, own=False) == NO_ORIGIN
     assert answer(client, plain, {"read_in": []}, own=False) == NO_ORIGIN
-    for body in ({"lead_auto": True}, {"provider_id": None}):
-        assert answer(client, plain, body, own=False) == NO_ORIGIN, body
+    assert answer(client, plain, {"provider_id": None}, own=False) == NO_ORIGIN
 
 
 @pytest.mark.parametrize("name", sorted(NOT_OWN["chat"]))
@@ -141,7 +136,11 @@ def test_a_chat_is_refused_for_the_first_rule_it_breaks(
 ):
     folder, not_there = missing
     monkeypatch.setattr(app.state.runner, "native_active", lambda cid: True)
-    empty, moved, lowered = {"title": " \n "}, {"project_id": "nope"}, {"permission_mode": "ask"}
+    empty, moved, lowered = (
+        {"title": " \n "},
+        {"project_id": "nope"},
+        {"permission_mode": "auto_edit"},
+    )
     teams = {"teams_mode": "manual", "teams": [{"team_id": "nope"}]}
     folders, part, choice = {"also_in": [folder]}, {"part": "core/"}, {"provider_id": "nope"}
     # Each alone, as it is refused; then each with the next one: the first one's refusal.
@@ -173,15 +172,12 @@ def test_a_chat_is_refused_for_the_first_rule_it_breaks(
 
 def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch):
     monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
-    monkeypatch.setattr(app.git, "pr_ready", lambda root: ("owner/repo", None))
     (tmp_path / "other").mkdir()
     sent = {
         "docker_image": " python:3.12 ",
         "docker_network": True,
         "exec_location": "docker",
-        "continue_steps": 4,
         "measure_command": " score ",
-        "finish_way": "pull_request",
         "memory_links": [],
         "also_in": [str(tmp_path / "other")],
         "read_in": [],
@@ -221,9 +217,7 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
     "body",
     [
         {"measure_command": ""},
-        {"finish_way": "merge"},
         {"pass_env": ""},
-        {"continue_steps": 5},
         {"memory_links": []},
         {"teams_mode": "none"},
         {"teams": []},
@@ -237,38 +231,69 @@ def test_a_project_takes_these_only_from_the_apps_own_page(client, pid, body):
     assert answer(client, f"/api/projects/{pid}", body)[0] == 200
 
 
-def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing, monkeypatch):
+def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing):
     folder, not_there = missing
-    monkeypatch.setattr(app.git, "pr_ready", lambda root: (None, "gh is not here"))
     url = f"/api/projects/{pid}"
     docker, teams = (
         {"exec_location": "docker"},
         {"teams_mode": "manual", "teams": [{"team_id": "nope"}]},
     )
-    pull, links = {"finish_way": "pull_request"}, {"memory_links": [pid]}
+    links = {"memory_links": [pid]}
     # An app setting is no project's, whoever sends it: refused before anything else is looked at.
     for app_wide in (
         {"notify_desktop": True},
         {"search_url": "ftp://x/"},
-        {"day_note_at": "09:00"},
     ):
         name = next(iter(app_wide))
         assert answer(client, url, {**docker, **app_wide}, own=False) == NO_ORIGIN  # (0.1.11)
-        assert not_own(answer(client, url, {**pull, **app_wide}), name)
+        assert not_own(answer(client, url, {**links, **app_wide}), name)
     # Where its commands run is the user's to say too (0.1.11): asked before anything is looked at.
     assert answer(client, url, {"docker_image": "", "docker_network": True}, own=False) == NO_ORIGIN
     assert answer(client, url, {**docker, "measure_command": "x"}, own=False) == NO_ORIGIN
     assert answer(client, url, {**docker, **teams}) == DOCKER
     # Where each of the rest is from is asked before it is looked at: what would be refused
     # from the app's own page is, from anywhere else, refused for that.
-    for later in (pull, links):
+    for later in (links,):
         assert answer(client, url, later, own=False) == NO_ORIGIN, later
         assert answer(client, url, {"measure_command": "x", **later}, own=False) == NO_ORIGIN, later
     assert answer(client, url, teams) == (422, "unknown team")
     assert answer(client, url, {**teams, "also_in": [folder]}) == (422, "unknown team")
     assert answer(client, url, {"also_in": [folder], "read_in": ["not absolute"]}) == not_there
-    assert answer(client, url, {"read_in": [folder], **pull}) == not_there
-    assert answer(client, url, pull) == NO_PR
-    assert answer(client, url, {**pull, **links}) == NO_PR
+    assert answer(client, url, {"read_in": [folder], **links}) == not_there
     assert answer(client, url, links) == LINKS
     assert answer(client, "/api/projects/nope", docker) == (404, "project not found")
+
+
+@pytest.mark.parametrize("body", [{"judge_words": True}, {"full_auto_check": "judge"}])
+def test_a_setting_gone_in_0_2_0_is_refused_by_name_never_dropped(client, chat, pid, body):
+    # (Check what I said first is gone: as Settings refuses its box, so do a project and a chat -
+    # a 422 naming it, never a 200 that wrote nothing; the page never sent it here)
+    (name,) = body
+    for url in (chat, f"/api/projects/{pid}"):
+        status, detail = answer(client, url, {**body, "title": "Kept?"})
+        assert status == 422 and f"{name}: {GONE_SAID}" in str(detail), detail
+    assert client.get(chat).json()["conversation"]["title"] != "Kept?"
+
+
+@pytest.mark.parametrize("value", ["off", "on", None])
+def test_a_chat_after_change_patch_is_refused(client, chat, pid, value):
+    # (0.2.0: a chat's own Test and review changes is gone - whether to run the checks is the
+    # Orchestrator's. A page left open from before sends it: a 422 naming it, never a 200 that
+    # wrote nothing, and nothing else of that PATCH is saved.)
+    for url in (chat, f"/api/projects/{pid}"):
+        status, detail = answer(client, url, {"after_change": value, "title": "Kept?"})
+        assert status == 422 and f"after_change: {CHECKS_GONE_SAID}" in str(detail), detail
+    conversation = client.get(chat).json()["conversation"]
+    assert conversation["title"] != "Kept?" and "after_change" not in conversation
+
+
+@pytest.mark.parametrize("value", ["pull_request", "merge", None])
+def test_finish_way_patch_is_refused_with_why(client, chat, pid, value):
+    # (0.2.0: the Project page's "How a team's finished branch reaches yours" is gone - the
+    # Orchestrator merges, a card's Open pull request opens one. A page left open from before sends
+    # it: a 422 naming it, and nothing else of that PATCH is saved.)
+    for url in (f"/api/projects/{pid}", chat):
+        status, detail = answer(client, url, {"finish_way": value, "measure_command": "kept?"})
+        assert status == 422 and f"finish_way: {WAY_GONE_SAID}" in str(detail), detail
+    project = next(p for p in client.get("/api/projects").json() if p["id"] == pid)
+    assert project["measure_command"] != "kept?" and "finish_way" not in project

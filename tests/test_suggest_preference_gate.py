@@ -6,7 +6,9 @@ what loosens reads only the confirmed ones."""
 
 import pytest
 
+from app import memory as kept
 from app.agent.judge_mixin import JudgeMixin
+from app.db.models import Project
 from app.memory import preference_words
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
@@ -98,14 +100,36 @@ def added_alone(make_client, wait_run, project_dir, said, quote):
     return client, pid, cid
 
 
-def test_what_refuses_reads_every_line_what_loosens_only_the_confirmed(
-    make_client, wait_run, project_dir
-):
+def test_a_line_added_by_itself_is_read_by_no_judge(make_client, wait_run, project_dir):
+    """(0.2.0: the check of the user's words, which read every line, is gone - a judge reads
+    the preferences the user confirmed only.)"""
     no = "Never delete the data folder."
     client, _pid, cid = added_alone(make_client, wait_run, project_dir, no, "never delete the data")
     with client.app.state.session_factory() as session:
-        assert JudgeMixin._users_said(session, cid, None)[0]["preferences"] == [no]
-        assert JudgeMixin._users_said(session, cid, None, gate=True)[0]["preferences"] == []
+        assert JudgeMixin._users_said(session, cid, None)[0]["preferences"] == []
+
+
+def test_a_line_added_by_itself_is_never_given_to_a_model_as_written_by_the_user(
+    make_client, wait_run, project_dir
+):
+    # (the review of 11 Dec 2026: every agent's instructions listed it under "The user's own
+    # preferences, written by the user:" - it stands apart, under what it is, until Keep as mine)
+    said = "Always answer in short sentences."
+    client, pid, _cid = added_alone(make_client, wait_run, project_dir, said, "answer in short")
+    assert preference_words.NOTED_HEAD == (
+        "Noted by KOLONİ from the chat, not yet confirmed by the user:"
+    )
+    assert client.put("/api/preferences", json={"text": f"Sign every commit.\n{said}"}).is_success
+
+    def given() -> str:
+        with client.app.state.session_factory() as session:
+            return kept.briefing(session, session.get_one(Project, pid), "anything")[0]
+
+    assert given() == (
+        f"{kept.PREFERENCES_HEAD}\nSign every commit.\n\n{preference_words.NOTED_HEAD}\n{said}"
+    )
+    assert client.post("/api/preferences/keep-as-mine", json={"line": said}).status_code == 204
+    assert given() == f"{kept.PREFERENCES_HEAD}\nSign every commit.\n{said}"
 
 
 def test_the_mark_lives_with_the_line_and_keep_as_mine_alone_takes_it_off(

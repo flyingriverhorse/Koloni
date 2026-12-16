@@ -14,7 +14,9 @@ from app.checked.proof_kinds import MOST_DEPTH, _json, check_config
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
-from tests.test_proof_end_scenarios import PASS, begin, texts
+from tests.test_proof_end_scenarios import PASS, begin
+from tests.test_proof_end_scenarios import asked as checks  # (0.2.0: run_checks)
+from tests.test_proof_end_scenarios import ran_rows as texts
 
 WORKFLOW = ".github/workflows/ci.yml"
 
@@ -537,12 +539,15 @@ FIXED = '{\n  "name": "app",\n  "scripts": {"test": "vitest"}\n}\n'
 
 
 @pytest.mark.no_po
-def test_a_broken_package_json_is_a_fix_round_then_passes(make_client, wait_run, project_dir):
+def test_a_broken_package_json_is_said_in_run_checks_then_passes(
+    make_client, wait_run, project_dir
+):
     client, model = make_client(
         [
             write("package.json", BROKEN),
-            text("done"),
+            checks("k701"),
             write("package.json", FIXED, "w2"),
+            checks("k702"),
             text("fixed"),
         ],
         executor=ScriptedExecutor([PASS, PASS]),
@@ -552,18 +557,18 @@ def test_a_broken_package_json_is_a_fix_round_then_passes(make_client, wait_run,
     nudged = [
         str(m["content"])
         for m in model.calls[-1]
-        if m["role"] == "user" and str(m["content"]).startswith("Not the end yet: KOLONİ's")
+        if m["role"] == "tool" and "KOLONİ's checks of what" in str(m["content"])
     ]
     assert len(nudged) == 1 and "package.json:3: does not parse" in nudged[0], nudged
     rows = texts(snap)
     assert "package.json: parses, as a package.json should" in rows, rows
-    assert "Sent back to fix: 1 of 2 rounds (1 problem in what it wrote)" in rows, rows
 
 
 @pytest.mark.no_po
 def test_config_switched_off_checks_none_and_says_so(make_client, wait_run, project_dir):
     client, _model = make_client(
-        [write("package.json", BROKEN), text("done")], executor=ScriptedExecutor([PASS])
+        [write("package.json", BROKEN), checks("k703"), text("done")],
+        executor=ScriptedExecutor([PASS]),
     )
     cid, run_id = begin(
         client, project_dir, check_command="python check.py", check_kinds={"config": False}
@@ -571,53 +576,3 @@ def test_config_switched_off_checks_none_and_says_so(make_client, wait_run, proj
     rows = texts(wait_run(client, cid, run_id))
     assert "Not checked: config files switched off in Settings" in rows, rows
     assert not any(one.startswith("package.json") for one in rows), rows
-
-
-def config_recipe(client, **checks):
-    """One step, the Coder's - its Checks step set for the recipe: the tests, and `checks`."""
-    from tests.test_recipe_run_scenarios import made
-    from tests.test_recipes_scenarios import graph
-    from tests.test_recipes_scenarios import step as part
-
-    return made(
-        client,
-        "Build it",
-        {
-            **graph(
-                [part("build", "Build it", {"role": "Coder"})],
-                [("start", "build"), ("build", "end")],
-            ),
-            "checks": {"tests": True, "review": False, "fix_rounds": 0, **checks},
-        },
-    )
-
-
-@pytest.mark.no_po
-@pytest.mark.parametrize("unticked", [False, True])
-def test_a_recipes_checks_step_has_config_on_unless_unticked(
-    make_client, wait_run, project_dir, unticked
-):
-    # (A recipe set for itself before 0.1.7 has no Config: it reads as on - model-free and cheap.)
-    from tests.test_recipe_end_checks_scenarios import run_it
-    from tests.test_recipe_run_scenarios import own_test
-    from tests.test_spawn import spawn
-
-    client, _model = make_client(
-        {
-            "Lead": [spawn("Coder", "write the package", "c1"), text("done")],
-            "Coder": [write("package.json", BROKEN), text("written")],
-        },
-        executor=ScriptedExecutor([PASS]),
-    )
-    recipe = config_recipe(client, **({"config": False} if unticked else {}))
-    assert recipe["graph"]["checks"]["config"] is not unticked
-    own_test(client, project_dir)
-    cid, run_id = run_it(client, project_dir, recipe)
-    rows = texts(wait_run(client, cid, run_id))
-    off = "Not checked: config files off in this recipe's Checks step"
-    if unticked:
-        assert off in rows and not any(one.startswith("package.json") for one in rows), rows
-    else:
-        assert off not in rows and any(
-            one.startswith("package.json:3: does not parse") for one in rows
-        ), rows

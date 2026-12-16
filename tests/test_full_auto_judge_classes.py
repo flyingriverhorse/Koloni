@@ -32,7 +32,7 @@ from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, card, go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_push_judge import commit, git, pushed  # noqa: F401  (a fixture)
+from tests.test_push_judge import commit, git, pushed, sent_on_word  # noqa: F401  (a fixture)
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 
@@ -262,7 +262,7 @@ NAMES = {"claude_cli": "Claude", "codex_cli": "Codex"}
 @pytest.fixture
 def measured(settings_env, monkeypatch):
     """`judging`, its judge a model K1 measured (Claude Code's haiku; or `kind` / `model`), the
-    Fast tier's first - a scripted model stands in for it (`test_away_push_night.judge_on`)."""
+    Fast tier's first - a scripted model stands in for it."""
     for name in judge.ELSEWHERE:
         monkeypatch.delenv(name, raising=False)
     opened = []
@@ -306,48 +306,74 @@ def card_says(client, cid, asked):
     return next(one["why_asked"] for one in calls if one["id"] == asked["tool_call_id"])
 
 
+FORCE_IT = "Force push it."
+
+
+def your_push_it():
+    """The day's question answered: "Force push it." asks for this force push, by name
+    (`push_ask.says`)."""
+    fields = {"negated": False, "taken_back": False, "condition": "none", "standing": False}
+    said_ = {"asks": "yes", "quote": FORCE_IT, **fields, "named": ["force"], "why": "Asked."}
+    return text(json.dumps(said_), i=30, o=10)
+
+
 def judge_asked(model):
     return [one for one in model.calls if JUDGE_ASKED in one[0]["content"]]
 
 
 @pytest.mark.parametrize("by", [("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")])
 def test_a_force_push_of_the_feature_branch_runs_on_the_measured_judges_fine(
-    measured, wait_run, pushed, by
+    measured, wait_run, pushed, by, monkeypatch
 ):
+    # (and, since 0.2.0, on your sentence too: the day's question, its model measured for it)
+    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({by}))
     client, _lead, judged, executor = measured(
-        [cmd(FORCE), text("pushed")], [said("fine", "The user asked for it.")], [Script([])], *by
+        [cmd(FORCE), text("pushed")],
+        [said("fine", "The user asked for it."), your_push_it()],
+        [Script([])],
+        *by,
     )
-    _, cid, run_id = go(client, pushed)
+    _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
+    assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
     record = looked(client, ran["id"])
     assert (record["verdict"], record["looked"]) == ("fine", True)
     assert record["push"]["branch"] == BRANCH and len(judge_asked(judged)) == 1
 
 
-def test_a_force_push_over_what_the_branch_pushed_itself_runs_on_a_fine(measured, wait_run, pushed):
+def test_a_force_push_over_what_the_branch_pushed_itself_runs_on_a_fine(
+    measured, wait_run, pushed, monkeypatch
+):
+    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
     git(pushed, "push", "-q", "origin", BRANCH)
     git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
     client, _lead, judged, executor = measured(
-        [cmd(FORCE), text("pushed")], [said("fine", "The user asked for it.")], [Script([])]
+        [cmd(FORCE), text("pushed")],
+        [said("fine", "The user asked for it."), your_push_it()],
+        [Script([])],
     )
-    _, cid, run_id = go(client, pushed)
+    _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "exited" and executor.started[0][0] == FORCE, ran
+    assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
     assert len(judge_asked(judged)) == 1
 
 
 @pytest.mark.parametrize("fetch", [False, True], ids=["not fetched", "fetched"])
-def test_a_force_push_over_a_teammates_commit_is_the_lists_card_unjudged(
-    measured, wait_run, pushed, fetch
+def test_a_force_push_over_a_teammates_commit_is_the_lists_card(
+    measured, wait_run, pushed, fetch, monkeypatch
 ):
+    # (origin is asked only once both keys hold - then its branch's commit this branch never held
+    # keeps the card)
+    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
     teammate_pushes(pushed, fetch)
-    client, _lead, judged, executor = measured([cmd(FORCE), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed)
+    client, _lead, judged, executor = measured(
+        [cmd(FORCE), text("left")], [said("fine"), your_push_it()], []
+    )
+    _, cid, run_id = go(client, pushed, FORCE_IT)
     asked = card(client, cid, seconds=30)
     wait_run(client, cid, run_id, 30)
     assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None
-    assert judge_asked(judged) == [] and executor.started == []
+    assert len(judge_asked(judged)) == 1 and executor.started == []
 
 
 def test_a_force_push_the_judge_calls_risky_is_its_card(measured, wait_run, pushed):
@@ -437,24 +463,23 @@ def test_k3_s_own_lines_and_a_plain_push_need_no_measured_model(judging, wait_ru
     _, cid, run_id = go(client, project_dir)
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "exited" and len(judge_asked(judged)) == 1
-    assert risk_judge_mixin._lock("rm -rf src", False) is None
-    assert risk_judge_mixin._lock("git push origin feature/x", True) is None
-    assert risk_judge_mixin._lock(FORCE, True) == risk_judge.MEASURED_FOR["force_push"]
+    assert risk_judge_mixin._lock(None) is None
+    assert risk_judge_mixin._lock({"force": False, "main": False}) is None
+    assert risk_judge_mixin._lock({"force": True}) == risk_judge.MEASURED_FOR["force_push"]
+    assert risk_judge_mixin._lock({"main": True}) is None  # (main: the day's set alone)
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
-def test_ask_and_auto_edit_never_call_the_judge(measured, wait_run, pushed, mode):
+def test_auto_edit_never_calls_the_judge(measured, wait_run, pushed):
     client, _lead, judged, executor = measured([cmd(FORCE), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed, mode=mode)
+    _, cid, run_id = go(client, pushed, mode="auto_edit")
     asked = card(client, cid, seconds=30)
     wait_run(client, cid, run_id, 30)
-    assert asked["danger"] == harms(FORCE, mode == "ask") and asked["judged"] is None
+    assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None
     assert judged.calls == [] and executor.started == []
 
 
-@pytest.mark.parametrize("where", ["a job while away", "the chat they went away from"])
 def test_a_force_push_is_never_the_judges_where_the_turn_is_not_watched_here(
-    judging, monkeypatch, pushed, where
+    judging, monkeypatch, pushed
 ):
     from app.agent.ctx import Ctx
 
@@ -468,10 +493,7 @@ def test_a_force_push_is_never_the_judges_where_the_turn_is_not_watched_here(
     ctx = Ctx(run_id="r", cid=cid, root=str(pushed), agent_id="a", role="Lead", tools=(), depth=0)
     found = (harms(FORCE, False), None)
     assert runner._risk_takes(ctx, FORCE, ".", pushed, found, True, push=True)
-    if where == "a job while away":
-        monkeypatch.setattr(runner, "_away_jobs", {**runner._away_jobs, "r": "a"})
-    else:
-        monkeypatch.setattr("app.agent.risk_judge_mixin.away.gone_from", lambda *_: object())
+    monkeypatch.setattr(runner, "_todo_turns", {"r"})  # (a To-do task's turn: nobody watches)
     assert not runner._risk_takes(ctx, FORCE, ".", pushed, found, True, push=True)
 
 

@@ -1,8 +1,8 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { Board, Limits, Provider } from '../api/types'
-import { Toasts } from '../shell/Toasts'
+import { NotificationBell } from '../shell/NotificationBell'
 import type { Near } from './limitsText'
 import { PlanUse } from './PlanUse'
 
@@ -143,27 +143,36 @@ test('a window at 90% or more is told as near its limit; a stale one, or one of 
   )
 })
 
-test('near its limit is said in a toast once for each time its window resets, and Open goes to Usage', async () => {
+test('near its limit is said on the bell once for each time its window resets, and Open goes to Usage', async () => {
   const board: Board = { backlog_waiting: 0, limit: null, running: 0, conversations: [], conflicts: [] }
   const onUsage = vi.fn()
   const near = (resets_at: string | null): Near[] => [
     { key: 'k five_hour', resets_at, text: `Claude Code is near its limit (${resets_at})` },
   ]
-  const toasts = (shown: Near[]) => (
-    <Toasts board={board} near={shown} shownId={null} onOpen={vi.fn()} onUsage={onUsage} />
+  const bellIn = document.body.appendChild(document.createElement('span'))
+  const bell = (shown: Near[]) => (
+    <NotificationBell board={board} near={shown} shownId={null} onOpen={vi.fn()} onUsage={onUsage} bellIn={bellIn} />
   )
-  const { rerender, container } = render(toasts([]))
-  rerender(toasts(near('2026-10-25T18:10:00Z')))
-  expect(container.querySelectorAll('.toast')).toHaveLength(1)
+  const { rerender, container } = render(bell([]))
+  rerender(bell(near('2026-10-25T18:10:00Z')))
+  expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent(
+    'Claude Code is near its limit (2026-10-25T18:10:00Z)',
+  )
+  const button = screen.getByRole('button', { name: 'Notifications, 1 new' })
+  await userEvent.click(button)
   await userEvent.click(screen.getByRole('button', { name: 'Open' }))
   expect(onUsage).toHaveBeenCalled()
   // read again, the same window - or its reset said a few minutes apart - is not said again
-  rerender(toasts(near('2026-10-25T18:10:00Z')))
-  rerender(toasts(near('2026-10-25T18:14:00Z')))
-  expect(container.querySelectorAll('.toast')).toHaveLength(0)
+  rerender(bell(near('2026-10-25T18:10:00Z')))
+  rerender(bell(near('2026-10-25T18:14:00Z')))
+  expect(button).toHaveAccessibleName('Notifications')
   // the next window, near again, is
-  rerender(toasts(near('2026-10-25T23:10:00Z')))
-  expect(container.querySelector('.toast')).toHaveTextContent('Claude Code is near its limit (2026-10-25T23:10:00Z)')
+  rerender(bell(near('2026-10-25T23:10:00Z')))
+  expect(button).toHaveAccessibleName('Notifications, 1 new')
+  await userEvent.click(button)
+  expect(
+    within(screen.getByRole('dialog', { name: 'Recent notifications' })).getAllByRole('listitem')[0],
+  ).toHaveTextContent('Claude Code is near its limit (2026-10-25T23:10:00Z)')
 })
 
 test('K-claude-hesap: two Claude Code accounts side by side each say their own name, the whole of it in its title', async () => {

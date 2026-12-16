@@ -13,23 +13,22 @@ from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write
-from tests.test_parallel import until
-from tests.test_recipe_checks_scenarios import run_of
 from tests.test_recipe_run_scenarios import (
     FOUND,
     NONE,
-    answer,
-    asked,
     by_call,
     checked,
     own_test,
     recipe_named,
     row,
+    run_of,
     strip,
 )
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, spawn, step
+from tests.test_spawn import begin, call, opens, spawn, step
+
+LEAD = "Quality lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 TEST = part("test", "Run the tests", {"role": "Tester"}, done_when="no_findings")
 FIX = part("fix", "Fix it", {"role": "Debugger"}, when="problem")
@@ -88,9 +87,10 @@ def test_a_failing_test_runs_the_fix_then_the_tests_again_then_the_review():
     assert state["status"] == "running"
 
 
-@pytest.mark.parametrize(("failing", "status"), [(False, "done"), (True, "ready")])
-def test_a_report_end_asks_to_take_in_a_fix_and_only_a_fix(failing, status):
-    """B-178: at a "report" end (Quality check's) the Debugger's fix is the user's Take in."""
+@pytest.mark.parametrize("failing", [False, True])
+def test_a_report_end_is_done_with_a_fix_and_with_none(failing):
+    """B-178: at a "report" end (Quality check's) the Debugger's fix waits on the lead's branch
+    card, as any step's work (T2: no Take in of the user's at Ready for you)."""
     state = run_of(
         graph(
             [TEST, FIX],
@@ -100,15 +100,14 @@ def test_a_report_end_asks_to_take_in_a_fix_and_only_a_fix(failing, status):
         )
     )
     done(state, "Tester", found=failing)
-    recipe_run.advance(state)
+    said = recipe_run.advance(state)
     if failing:
         done(state, "Debugger")
         recipe_run.advance(state)
         done(state, "Tester")
-        assert recipe_run.advance(state) == (
-            "The recipe is at its end: the user is asked to take the work in."
-        )
-    assert state["status"] == status
+        said = recipe_run.advance(state)
+    assert said.startswith(f"The recipe is at its end. {recipe_run.AT_END}"), said
+    assert state["status"] == "done"
 
 
 def test_a_problem_with_no_findings_to_hand_on_is_given_in_the_task():
@@ -154,7 +153,7 @@ def test_tests_that_keep_failing_stop_at_the_loops_round_limit():
     done(state, "Tester", found=True)
     said = recipe_run.advance(state)
     # G1.2's end: the user's - the last fix was tested, no third Debugger opened.
-    assert (state["status"], state["at"]) == ("ready", "test")
+    assert (state["status"], state["at"]) == ("done", "test")
     assert state["why"] == "findings are left after 2 rounds of Fix it"
     assert said.startswith("The recipe stops here: findings are left after 2 rounds of Fix it.")
     assert len(state["agents"]) == 5  # (Tester, Debugger, Tester, Debugger, Tester)
@@ -309,9 +308,9 @@ def reviews(at):
 
 
 def opened(snap):
-    """The Lead's agents in the order they were opened - the reviewers, opened at once, in
+    """The team's lead's agents in the order they were opened - the reviewers, opened at once, in
     either order (under load the second one was at times on record first)."""
-    roles = [a["role_name"] for a in snap["agents"] if a["depth"] == 1]
+    roles = [a["role_name"] for a in snap["agents"] if a["depth"] == 2]
     return roles[: -len(REVIEWERS)] + sorted(roles[-len(REVIEWERS) :])
 
 
@@ -323,7 +322,8 @@ def test_quality_check_whose_tester_finds_a_problem_debugs_and_tests_again(
 ):
     client, model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 spawn("Tester", "run the tests", "t1"),
                 step(
                     call(
@@ -343,10 +343,7 @@ def test_quality_check_whose_tester_finds_a_problem_debugs_and_tests_again(
         }
     )
     cid, run_id = quality_run(client, project_dir)
-    # B-178: the fix is the user's Take in, at Ready for you - not a kept copy's card.
-    snap = until(client, cid, lambda s: asked(s) and "Ready for you" in asked(s)["question"])
-    assert not (project_dir / "calc.py").exists()
-    answer(client, asked(snap), "Take in")
+    # B-178: the fix is the work: it waits on the lead's card as any step's (T2), not a kept copy's.
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "calc.py").read_text() == "x = 1\n"
     assert not [c for c in by_call(snap) if c[0] == "failed"], by_call(snap)
@@ -358,13 +355,13 @@ def test_quality_check_whose_tester_finds_a_problem_debugs_and_tests_again(
         ("reviews", "done", 0),
         ("end", "done", 0),
     ]
-    told = [said for _, said in by_call(snap)]
+    told = [said for _, said in by_call(snap)[1:]]  # (the lead's: the Orchestrator's opened it)
     assert (
         "Next: Find and fix the cause, as Run the tests found a problem. Hand its findings"
         in told[0]
     )
     assert "Fixed: back to Run the tests, round 1 of 2" in told[1]
-    assert row(snap)["status"] == "in"
+    assert row(snap)["status"] == "done"
     # Before a fix, the Tester is told a failing test is a finding, failing before or not.
     assert (
         "Here every test or command that fails is a finding"
@@ -402,7 +399,8 @@ def test_a_tester_report_that_is_no_pass_runs_the_debugger(
     fix = {"role": "Debugger", "task": "fix it", **({"findings_from": "Tester"} if hand else {})}
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 spawn("Tester", "run the tests", "t1"),
                 step(call("spawn_agent", fix, "d1")),
                 spawn("Tester", "run the tests again", "t2"),
@@ -416,11 +414,10 @@ def test_a_tester_report_that_is_no_pass_runs_the_debugger(
         }
     )
     cid, run_id = quality_run(client, project_dir)
-    answer(client, asked(until(client, cid, asked)), "Take in")  # (B-178: the fix's)
     snap = wait_run(client, cid, run_id)
     assert not [c for c in by_call(snap) if c[0] == "failed"], by_call(snap)
     assert opened(snap) == ["Tester", "Debugger", "Tester", *REVIEWERS]
-    told = by_call(snap)[0][1]
+    told = by_call(snap)[1][1]  # (the lead's first: the Orchestrator's opened it)
     assert ("Hand its findings to Debugger with findings_from" in told) is hand
     assert ("Its report has no findings to hand on" in told) is not hand
     if report == FAILING:  # (handed on as a finding: the Debugger's to fix)
@@ -435,7 +432,8 @@ def test_a_failing_test_run_runs_the_debugger_whatever_the_tester_reports(
     executor = ScriptedExecutor([Script(["2 failed, 3 passed\n"], exit_code=1), Script([])])
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 spawn("Tester", "run the tests", "t1"),
                 step(
                     call(
@@ -474,7 +472,8 @@ def test_a_key_in_a_failing_test_runs_command_is_hidden_in_its_finding(
     executor = ScriptedExecutor([Script(["1 failed\n"], exit_code=1)])
     client, _model = make_client(
         {
-            "Lead": [
+            "Lead": opens(LEAD),
+            LEAD: [
                 spawn("Tester", "run the tests", "t1"),
                 step(
                     call(
@@ -509,7 +508,8 @@ def test_a_command_that_exits_1_and_is_no_test_run_is_no_problem(
     executor = ScriptedExecutor([Script([], exit_code=1), Script(["git version 2.47\n"])])
     client, _model = make_client(
         {
-            "Lead": [spawn("Tester", "run the tests", "t1"), reviews(1), text("all checked")],
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Tester", "run the tests", "t1"), reviews(1), text("all checked")],
             "Tester": [cmd("grep -rn TODO ."), *checked()],
             **{role: [text(NONE)] for role in REVIEWERS},
         },
@@ -530,7 +530,8 @@ def test_a_test_run_whose_exit_code_was_not_reported_and_passed_is_no_problem(
     executor = ScriptedExecutor([Script(["3 passed\n"], exit_code=None)])
     client, _model = make_client(
         {
-            "Lead": [spawn("Tester", "run the tests", "t1"), reviews(1), text("all checked")],
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Tester", "run the tests", "t1"), reviews(1), text("all checked")],
             "Tester": [cmd("python -m pytest -q"), text(NONE)],
             **{role: [text(NONE)] for role in REVIEWERS},
         },
@@ -550,7 +551,8 @@ def test_suggestions_alone_send_no_work_back_and_the_card_says_them(
     # B-192 (live): every small note looped the recipe; a suggestion is the user's, on the card.
     client, _model = make_client(
         {
-            "Lead": [spawn("Tester", "run the tests", "t1"), reviews(1), text("all checked")],
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Tester", "run the tests", "t1"), reviews(1), text("all checked")],
             "Tester": checked(SUGGESTS),
             **{role: [text(NONE)] for role in REVIEWERS},
         }

@@ -23,7 +23,7 @@ const cut = (text: string, most: number) => {
   return chars.length > most ? `${chars.slice(0, most - 1).join('')}…` : text
 }
 
-/** Whose word a pick was, as the agent's card says it: the Judge never picks - KOLONİ does, on its word (its two orders). */
+/** Whose word a pick was, as the agent's card says it: the Judge never picks - KOLONİ does, on its word (its one reading). */
 const BY: Record<Pick['by'], string> = {
   user: 'you',
   orchestrator: 'the Orchestrator',
@@ -103,7 +103,9 @@ function judgeNode(run: Run, frame: string, judged: JudgeRound, nodes: GraphNode
 function picked(state: ChatTeamState, pick: Pick, nodes: GraphNode[], edges: GraphEdge[]) {
   const card = nodes.find(n => n.id === `agent:${pick.agent}`)
   const kept = pick.goes_on === pick.agent ? '' : ` · ${KEPT_WENT_ON}`
-  if (card) (card.data as AgentData).picked = `picked by ${BY[pick.by]}${kept}`
+  // (Since 0.2.0 KOLONİ's own why - "because it has the highest score" -, the pick's record.)
+  const why = pick.said ? ` - ${pick.said}` : ''
+  if (card) (card.data as AgentData).picked = `picked by ${BY[pick.by]}${why}${kept}`
   const pass = state.passes.find(one => one.agents.includes(pick.agent))
   if (!pass || !nodes.some(n => n.id === `agent:${pick.goes_on}`)) return
   const ours = new Set(pass.agents.map(one => `agent:${one}`))

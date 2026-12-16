@@ -7,7 +7,6 @@ MAX_TOPIC_CHARS = 4000
 MAX_INVITED = 5
 MAX_ROUNDS = 20
 DEFAULT_ROUNDS = 3
-SPEECH_STEPS = 6  # a speaker may look a few things up before it speaks
 # Everything said is read again by every later speaker and kept by every member, so one
 # speech has to stay short. (Twenty full rounds of six speakers still come to 180 000
 # characters: what ends a talk that long sooner is the conversation's discussion budget,
@@ -17,7 +16,7 @@ CUT = " [the rest was cut]"
 # Who brings teams together.
 NOT_BETWEEN = (
     "its members come from different teams ({teams}): a discussion between teams is opened "
-    "by the Orchestrator or a team's coordinator. Ask your team's coordinator, or talk within "
+    "by the Orchestrator or a team's lead. Ask your team's lead, or talk within "
     "your team"
 )
 

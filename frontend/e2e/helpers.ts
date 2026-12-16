@@ -1,8 +1,10 @@
 // What several specs share. Not a spec itself: Playwright runs only *.spec.ts.
-import { mkdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { type APIRequestContext, expect, type Locator, type Page } from '@playwright/test'
-import { APP_URL, PAGE_KEY, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
+import { APP_PORT, APP_URL, PAGE_KEY, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 
 /** What only the user may change is taken only from the app's own page, which says where it is from. */
 export const OWN = { Origin: APP_URL }
@@ -11,10 +13,61 @@ export const OWN = { Origin: APP_URL }
 export const LINK = `/#key=${PAGE_KEY}`
 
 /** The e2e's project, made one as the folder button makes it (slice 86a: there is no setup page); one that is already is answered with. */
-export async function e2eProject(page: Page): Promise<string> {
-  const made = await page.request.post('/api/projects', { data: { root_path: PROJECT_DIR }, headers: OWN })
+export async function e2eProject(page: Page, root = PROJECT_DIR): Promise<string> {
+  const made = await page.request.post('/api/projects', { data: { root_path: root }, headers: OWN })
   expect(made.ok()).toBe(true)
   return (await made.json()).id
+}
+
+/**
+ * A project that is a git repository of its own, made anew: the e2e project's files committed on `main`, in a folder
+ * outside the checkout (0.2.0: every agent the Orchestrator opens works on a git branch of its own, which git holds
+ * only at a repository's top folder - the e2e project is a folder inside the checkout's, where each agent works in the
+ * project itself). For a spec whose agents' work waits on a branch card; `files`: more of its own, committed too.
+ */
+export function repoProject(name: string, files: Record<string, string> = {}): string {
+  const stem = `koloni-e2e-${name}-${APP_PORT}-`
+  // (A folder of an earlier test may still be held by the backend's watch: each call has a folder of its own, and
+  // what is left of earlier runs goes where it can.)
+  for (const old of readdirSync(os.tmpdir()).filter(one => one.startsWith(stem)))
+    try {
+      rmSync(path.join(os.tmpdir(), old), { recursive: true, force: true })
+    } catch {
+      // (still held: the next run's)
+    }
+  const root = path.join(os.tmpdir(), `${stem}${Date.now()}`)
+  cpSync(PROJECT_DIR, root, { recursive: true, filter: from => path.basename(from) !== '.koloni' })
+  for (const [name, text] of Object.entries(files)) writeFileSync(path.join(root, name), text)
+  // (Nothing of this machine's own git settings - a signing key, a hook - in its commits; KOLONİ commits as it.)
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, stdio: 'pipe' })
+  git('init', '-q', '-b', 'main')
+  for (const [key, value] of [
+    ['user.email', 'e2e@example.com'],
+    ['user.name', 'e2e'],
+    ['commit.gpgsign', 'false'],
+    ['core.autocrlf', 'false'], // (a merge writes the bytes it was given)
+    ['core.hooksPath', path.join(root, '.git', 'no-hooks')],
+  ])
+    git('config', key, value)
+  git('add', '-A')
+  git('commit', '-q', '-m', 'first')
+  return root
+}
+
+/** The git branch an agent of the chat `cid` works on (`koloni/coder-3f2a91`), once it has one. */
+export async function branchOf(page: Page, cid: string, name: string): Promise<string> {
+  let branch = ''
+  await expect
+    .poll(
+      async () => {
+        const { agents } = await (await page.request.get(`/api/conversations/${cid}`)).json()
+        branch = agents.find((one: { name: string }) => one.name === name)?.copy?.on_branch ?? ''
+        return branch
+      },
+      { timeout: 15_000 },
+    )
+    .toMatch(/^koloni\//)
+  return branch
 }
 
 /** K-bilgi: a knowledge of the e2e's project taken off its Knowledge page (and its roles), by its topic. */
@@ -33,10 +86,7 @@ export async function dropKnowledge(request: APIRequestContext, topic: string) {
 /** The app's settings (0.1.11, every project's and chat's): `PATCH /api/settings` - a project's PATCH refuses them. */
 const APP = new Set([
   'lead_work',
-  'suggest_tasks',
-  'suggest_tier',
   'full_auto_judge',
-  'judge_words',
   'judge_risky',
   'when_away',
   'away_minutes',
@@ -45,10 +95,6 @@ const APP = new Set([
   'longest_command',
   'hide_secrets',
   'canary',
-  'after_change',
-  'fix_rounds',
-  'stronger_model',
-  'git_commit',
   'check_kinds',
   'monthly_budget',
   'turn_token_limit',
@@ -59,23 +105,20 @@ const APP = new Set([
   'discussion_budget',
   'candidates_most',
   'evolve_rounds',
-  'auto_notes',
   'search_url',
   'search_order',
   'search_agy',
   'notify_desktop',
-  'day_note_at',
   'new_chat_mode',
   'new_chat_plan_first',
   'new_chat_provider_id',
   'new_chat_model_id',
-  'new_chat_lead_auto',
 ])
 
 /** The e2e project's settings, as Settings saves them: the app's to The app's PATCH (0.1.11), the rest to the project's
  *  (tek-ev: a chat follows them, and is refused them). */
-export async function setProject(page: Page, data: Record<string, unknown>) {
-  const id = await e2eProject(page)
+export async function setProject(page: Page, data: Record<string, unknown>, root = PROJECT_DIR) {
+  const id = await e2eProject(page, root)
   // (0.1.7: Test before adding is gone - an old `check_command` is the root part's own test command, as the map sets it)
   const { check_command: check, ...rest } = data
   if (typeof check === 'string') {
@@ -100,9 +143,6 @@ export async function setProject(page: Page, data: Record<string, unknown>) {
  *  `putAppBack`). Every one the app has (`AppSettings`; `lead_work` is given by the two that put them back), each as a
  *  new KOLONİ has it unless said why not. The sub-agent settings as a new project had them before 0158 (0147). */
 const APP_DEFAULTS = {
-  suggest_tasks: true,
-  suggest_tier: 'fast',
-  judge_words: false,
   disposable_deletes: false,
   longest_command: 0,
   canary: true,
@@ -119,29 +159,17 @@ const APP_DEFAULTS = {
   monthly_budget: null,
   max_agents: null,
   turn_token_limit: null,
-  fix_rounds: null,
-  stronger_model: true,
-  git_commit: false,
   check_kinds: {
     docs: true,
-    slides: true,
-    diagram: true,
-    data: true,
     config: true,
     scripts: true,
     style: true,
     ui: false,
-    test: false,
   },
-  auto_notes: false,
   search_url: '',
   search_order: 'builtin',
   search_agy: false,
-  // (the summary's time first: with the desktop off it has nowhere to go)
-  day_note_at: null,
   notify_desktop: false,
-  // (Kanıtlı bitiş: the specs written before it count the commands and cards of turns that change files; its own sets it.)
-  after_change: 'nothing',
   // (Full auto's judge, 0.1.9: the e2e app has no Fast-tier model, so at Full auto each command it looks at would wait on
   // a card - it fails closed since 0.1.10 - and the chat say so; the specs written before it count those cards and read
   // those chats; its own turns it on.)
@@ -152,21 +180,20 @@ const APP_DEFAULTS = {
   hide_secrets: true,
   // (slice 4: what a new chat starts with - as a new KOLONİ has it; `openFreshConversation` makes its chat after putting
   // them back)
-  new_chat_mode: 'ask',
+  new_chat_mode: 'auto_edit',
   new_chat_plan_first: false,
   new_chat_provider_id: null,
   new_chat_model_id: null,
-  new_chat_lead_auto: false,
 }
 
 /**
- * A new conversation in the e2e's project, opened: KOLONİ opens on the chat with the latest activity, which this one is made.
+ * A new conversation in the e2e's project - or the project at `root` (`repoProject`) -, opened: KOLONİ opens on the chat with the latest activity, which this one is made.
  * `leadWrites`: the fake Lead writes files itself in most specs, so slice 48's default (the Lead hands code to sub-agents) is switched off unless a spec asks for it.
  */
-export async function openFreshConversation(page: Page, { leadWrites = true } = {}) {
-  const pid = await e2eProject(page)
+export async function openFreshConversation(page: Page, { leadWrites = true, root = PROJECT_DIR } = {}) {
+  const pid = await e2eProject(page, root)
   // Every chat follows the app's settings: an earlier spec's are put back to the defaults.
-  await setProject(page, { ...APP_DEFAULTS, lead_work: leadWrites ? 'itself' : 'delegates' })
+  await setProject(page, { ...APP_DEFAULTS, lead_work: leadWrites ? 'itself' : 'delegates' }, root)
   const made = await page.request.post('/api/conversations', { data: { project_id: pid }, headers: OWN })
   expect(made.ok()).toBe(true)
   const id: string = (await made.json()).id
@@ -234,10 +261,14 @@ export async function say(page: Page, message: string, answer: string | RegExp) 
   await expect(page.getByRole('region', { name: 'Chat' }).getByText(answer).last()).toBeVisible({ timeout: 20_000 })
 }
 
+/** Each sub-agent asked about before it opens (Settings › When you're asked › Opening a sub-agent: Always ask), as
+ *  the specs that wait on an agent's card rely on; the next `openFreshConversation` puts it back. */
+export const askBeforeOpening = (page: Page, root = PROJECT_DIR) => setProject(page, { spawn_approval: 'always' }, root)
+
 /** The chat's permission level, chosen in its menu by the comb's button under the message box (0.1.5). */
-export async function level(page: Page, mode: 'ask' | 'auto_edit' | 'full_auto') {
+export async function level(page: Page, mode: 'auto_edit' | 'full_auto') {
   const chat = page.getByRole('region', { name: 'Chat' })
-  const name = { ask: 'Ask before changes', auto_edit: 'Auto-edit files', full_auto: 'Full auto' }[mode]
+  const name = { auto_edit: 'Auto-edit files', full_auto: 'Full auto' }[mode]
   await chat.getByRole('button', { name: /^Permission level:/ }).click()
   // (It is checked once the server has the level, as the button then says.)
   await chat.getByRole('dialog', { name: 'Permission level' }).getByRole('menuitemradio', { name }).click()
@@ -273,7 +304,6 @@ export async function voiceSettings(page: Page) {
 export type Section =
   | 'How agents work'
   | 'When you’re asked'
-  | 'When the work is done'
   | 'Limits and money'
   | 'Memory and web'
   | 'Notifications'

@@ -3,10 +3,8 @@ import { type FormEvent, useState } from 'react'
 import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { useApp } from '../state/store'
-import { PlanTabs } from './PlanTabs'
-import { usePlanCard } from './planCard'
 import { titleOf } from './agentStatus'
-import { READY_FOR_YOU, TEAMS_READY, shownOption, shownQuestion } from './teamRun'
+import { PARKED_ENDED, READY_FOR_YOU, TEAMS_READY, shownOption, shownQuestion } from './teamRun'
 
 interface Props {
   question: Question
@@ -24,17 +22,10 @@ const CHANGES = 'Ask for changes'
  */
 const TITLES: [(option: string) => boolean, string][] = [
   [option => option === 'Allow', 'Allow this?'],
-  [option => option.startsWith('Continue (+'), 'Go on past its step limit?'],
   [option => option === 'Go on', 'Go on with the recipe?'],
   [option => option === 'Try again' || option === 'Skip', 'A recipe step did not finish'],
   [option => option === 'Take it in and go on', 'Go on from the kept work?'],
   [option => option === 'Start it', 'Start this MCP server?'],
-  [option => option === 'Keep waiting', 'The model is slow to answer'],
-  // (Plan first with /candidates: a plan's option, or the one with none written - app/agent/candidates_plans.py.)
-  [
-    option => option.endsWith('’s plan') || option.endsWith("'s plan") || option === 'End with no plan',
-    'Which plan goes on?',
-  ],
 ]
 
 /**
@@ -121,8 +112,6 @@ export function QuestionCard({ question, onAnswer, line }: Props) {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // (The plans' card of Plan first with /candidates: its plans as tabs, its other options as ever.)
-  const plans = usePlanCard(question)
 
   async function answer(text: string) {
     setBusy(true)
@@ -145,10 +134,9 @@ export function QuestionCard({ question, onAnswer, line }: Props) {
   return (
     <form className={`cmd-approval${line ? ' question-line' : ''}`} onSubmit={submit}>
       <QuestionHead question={question} line={line} />
-      {plans && <PlanTabs plans={plans.plans} busy={busy} onPick={option => void answer(option)} />}
       <QuestionOptions
         question={question}
-        options={plans?.rest ?? question.options}
+        options={question.options}
         busy={busy}
         line={line}
         onPick={option => (option === CHANGES ? setAsking(true) : void answer(option))}
@@ -206,8 +194,7 @@ const ENDED: Record<Exclude<Question['status'], 'pending' | 'answered'>, string>
   interrupted: 'not answered',
   // (G5.4: its files changed after your answer - the card was asked again.)
   superseded: 'asked again: its files changed since',
-  // (☾ Away: a job's question parked for you while you were away)
-  parked: 'Parked for you: answer it under Waiting for you',
+  parked: PARKED_ENDED,
 }
 
 /**

@@ -3,15 +3,15 @@ One rule decides everything here: rather remember nothing than remember wrong. W
 is uncertain - a source that cannot be read, a block that may or may not be the one that
 was meant, a note nobody approved - is not given to an agent.
 
-Two tiers. The journal holds notes (`tier == "note"`): agents write them with `remember`
-- and, where the user switched that on, a fast model notes what a finished turn found
-(`note_by_itself`), signed as that model's and never in the place of an agent's own -
-and they are only ever found with `recall`. The core holds facts (`tier == "fact"`): what
-the user approved or wrote. A fact is given to an agent when it starts only if its work
-names the fact's subject (`briefing`); the rest of the core is found with `recall`. A third tier,
-"preference", holds lines suggested for the user's preferences (`suggest_preference`, by the
-summariser or the Orchestrator's suggest_preference tool): no such record is given to an agent,
-but a line added from one is in the user's preferences, which every agent is given (`briefing`).
+Two tiers. The journal holds notes (`tier == "note"`): agents write them with `remember` -
+and KOLONİ notes a flaky test itself; until 0.2.0 a fast model could note what a finished turn
+found, signed as that model's (`origin` "auto") - and they are only ever found with `recall`.
+The core holds facts (`tier == "fact"`): what the user approved or wrote. A fact is given to an
+agent when it starts only if its work names the fact's subject (`briefing`); the rest of the
+core is found with `recall`. A third tier, "preference", holds lines suggested for the user's
+preferences (`suggest_preference`, by the Orchestrator's suggest_preference tool; until 0.2.0
+also by the summariser): no such record is given to an agent, but a line added from one is in
+the user's preferences, which every agent is given (`briefing`).
 
 An agent says only the words, the subject and the file lines they rest on. Who noted it,
 in which turn, when, and the digest of those lines are written by KOLONİ. Whether a
@@ -22,7 +22,6 @@ one line (`app.teams.team.quoted`), with who wrote it, when, and where it comes 
 """
 
 import hashlib
-import json
 import os
 import re
 import unicodedata
@@ -71,9 +70,6 @@ MOVE_MAX_FILE_LINES = 20_000
 READ_HERE = "read by the agent in the turn it was noted"
 NOT_SEEN = "not seen by KOLONİ"
 CHANGED_HERE = "changed by an agent in the turn it was noted"
-# A note made by itself: the summariser was given what was said in the turn and has no
-# tools - the lines it names are ones it never read. KOLONİ read them, for the digest.
-NAMED_UNREAD = "named by KOLONİ's summariser, which read no file"
 # A fact put forward from an agent's working state (`propose_lasting`): it rests on no file,
 # and only the user's yes lets it into the core.
 FROM_WORKING_STATE = (
@@ -83,22 +79,12 @@ MAX_LASTING = 3  # of a working state's lasting facts, only the first three are 
 # What such a fact rests on once the user let it in, as agents and the export say it.
 APPROVED_FROM_STATE = "approved by the user from an agent's working state, no file behind it"
 
-# --- notes made by themselves (`note_by_itself`) ---------------------------------------
-MAX_AUTO = 3  # of what the summariser answers, only the first three are looked at
+# --- notes made by themselves (`origin` "auto": KOLONİ's own; the summariser's until 0.2.0) ---
 # Whose words such a note is, as an agent reads it (`model`: provider · model, in quotes).
 AUTO_BY = "noted by KOLONİ's summariser, the model {model}, from what was said in a turn"
 ALREADY_NOTED = (
     "somebody's own note or fact is on record on this subject: a note made by itself "
     "does not take its place"
-)
-# Why nothing was noted after a turn, as the Memory page says it.
-NOT_THE_LIST = (
-    "the summariser's answer was not the list of notes it was asked for: nothing was noted"
-)
-NOTHING_TO_NOTE = "the summariser gave no note for this turn"
-NONE_KEPT = (
-    "none of the summariser's notes was kept: each was already noted, on a subject "
-    "somebody else's note holds, or not a plain statement"
 )
 
 SOURCE_SAYS = {
@@ -889,8 +875,8 @@ def keep_note(
     `unattended`: written in a turn nobody is watching. The note says so, and such a turn
     puts nothing before the user: neither forward for the core, nor against a fact of it.
 
-    `noted_by`: the note is not an agent's but one made by itself - the model that made
-    it (`note_by_itself`). Such a note takes nobody's place but an earlier one of its own
+    `noted_by`: the note is not an agent's but one made by itself - who made it (KOLONİ, of a
+    flaky test). Such a note takes nobody's place but an earlier one of its own
     kind: on a subject the core has a fact on, or an agent a note, it is refused - and so
     it never waits for the user either."""
     for attempt in (1, 2):
@@ -969,114 +955,6 @@ def keep_note(
     raise AssertionError("unreachable")
 
 
-def read_notes(answer: str) -> list | None:
-    """What the summariser answered, as the list it was asked for: one JSON array, alone
-    or in a code fence. None for anything else - it is not searched for a list."""
-    try:
-        notes = json.loads(_fenced(answer.strip()) or answer)
-    except (ValueError, RecursionError):
-        return None
-    return notes if isinstance(notes, list) else None
-
-
-def _fenced(text: str) -> str | None:
-    """What a code fence holds - the whole of `text` from ``` to ``` - past an optional `json`
-    word and the space around it; None where `text` is no fence. One pass, no regex: a regex took
-    time square in a run of space before the closing fence (100 000 spaces, a minute)."""
-    if len(text) < 6 or not (text.startswith("```") and text.endswith("```")):
-        return None
-    inside = text[3:-3]
-    return inside.removeprefix("json").strip()
-
-
-def note_by_itself(
-    session: Session,
-    project: Project,
-    answer: str,
-    *,
-    run_id: str,
-    conversation_id: str,
-    noted_by: dict,
-    unattended: bool = False,
-) -> dict:
-    """Keep what a fast model noted of a turn (`AgentRunner._note_what_it_found`).
-    Returns {"noted", "skipped", "note"}: how many notes went into the journal, how many were not
-    kept, and, when none was, why. Of its answer only the first MAX_AUTO entries are looked at,
-    and of each only the words, the subject and the file lines: nothing else in it is read, but
-    an entry with a "preference" is kept as a suggestion for the user's preferences instead
-    (`suggest_preference`: not scanned for orders, never added by itself) and counted as noted.
-    Each note is held to what an agent's `remember` is held to (`plan_remember`) and is never put
-    forward for the core. The lines it names are read here, now, for their digest; the model never
-    read them, and the note says so. Lines that cannot be read - no such file, a path out of the
-    project, no such lines, a file without its lines - leave the note without a source: none is
-    made up, and the note is the model's word all the same."""
-    notes = read_notes(answer)
-    if notes is None:
-        return {"noted": 0, "skipped": 0, "note": NOT_THE_LIST}
-    noted = skipped = 0
-    subjects: set[str] = set()  # of two notes of one answer on a subject, the first stands
-    for said in notes[:MAX_AUTO]:
-        try:
-            if not isinstance(said, dict):
-                raise Refused("not a note")
-            if "preference" in said:
-                # A line for the user's preferences, waiting; never added by itself.
-                suggest_preference(
-                    session,
-                    project.id,
-                    said["preference"],
-                    run_id=run_id,
-                    conversation_id=conversation_id,
-                    noted_by=noted_by,
-                    about=said.get("about"),
-                )
-                noted += 1
-                continue
-            words_ = {key: said.get(key) for key in ("text", "about")}
-            asked = plan_remember(words_)
-            if asked.about_key in subjects:
-                raise Refused(ALREADY_NOTED)
-            source = None
-            try:
-                where = plan_remember(
-                    {**words_, **{key: said.get(key) for key in ("file", "start_line", "end_line")}}
-                )
-                if where.file is not None:
-                    source = read_source(
-                        project.root_path, where.file, where.start or 1, where.end or 1
-                    )
-            except Refused:
-                pass
-            checked = (
-                None
-                if source is None
-                else (
-                    CHANGED_HERE
-                    if changed_in_turn(session, project.root_path, run_id, source.path)
-                    else NAMED_UNREAD
-                )
-            )
-            keep_note(
-                session,
-                project.id,
-                asked,
-                agent_id=None,
-                run_id=run_id,
-                conversation_id=conversation_id,
-                source=source,
-                checked_how=checked,
-                unattended=unattended,
-                noted_by=noted_by,
-            )
-            noted += 1
-            if asked.about_key is not None:
-                subjects.add(asked.about_key)
-        except Refused:
-            skipped += 1
-    why = None if noted else NONE_KEPT if skipped else NOTHING_TO_NOTE
-    return {"noted": noted, "skipped": skipped, "note": why}
-
-
 def suggest_preference(
     session: Session,
     project_id: str,
@@ -1088,9 +966,9 @@ def suggest_preference(
     about: object = None,
 ) -> Memory:
     """Keep a line suggested for the user's preferences as a record that waits ("proposed", tier
-    "preference"): the user adds it or says not now. It comes from the summariser, or from the
-    Orchestrator's suggest_preference tool, which marks it as its own and adds or sets it aside as
-    `preference_words.decided` says. Refused when the same
+    "preference"): the user adds it or says not now. It comes from the Orchestrator's
+    suggest_preference tool (until 0.2.0 also from the summariser), which marks it as its own
+    and adds or sets it aside as `preference_words.decided` says. Refused when the same
     words wait already, or are in the preferences. Not scanned for orders like a note: a preference
     is an instruction by nature, and only the user, or their "add" setting, lets it in. One on a
     subject (`about`) takes the place of a suggestion on it that still waits: the newer word, a
@@ -1300,8 +1178,8 @@ def approve(session: Session, root: str, record: Memory, text: object = None) ->
         )
     if record.checked_how == CHANGED_HERE:
         raise Refused(
-            "the file this note rests on was changed by an agent in the turn it was "
-            "noted, so it cannot enter the core. If it is true, write it yourself."
+            "the file this note rests on was changed by an agent in the answer it was "
+            "noted in, so it cannot enter the core. If it is true, write it yourself."
         )
     state = None if vouched else source_state(root, record)
     if state is not None and state.state != "unchanged":
@@ -1503,10 +1381,9 @@ def briefing(
     subject the work names (`work`: for the Orchestrator the user's message of the turn, for a
     sub-agent its task) - and of those only the ones whose source still reads the same, the user's
     own words with no file behind them, and those the user approved from an agent's working state
-    (`_given_as`). Whatever of the core is not given is spoken of in one line - how many, and that
-    `recall` looks them up - instead of the block when nothing is given, at its end when some is. An
-    agent that is not offered `recall` (`can_recall`) is not told so. Returns the text ("" when
-    there is nothing) and the ids of the facts in it."""
+    (`_given_as`). The rest of the core is spoken of in one line - how many, `recall` looks them up
+    - in place of the block, or at its end; not to an agent without `recall` (`can_recall`).
+    Returns the text ("" when there is nothing) and the ids of the facts in it."""
     facts = list(
         session.scalars(
             select(Memory)
@@ -1532,9 +1409,10 @@ def briefing(
     core = core_block(lines) or (look_up_line(rest) if rest else "")
     rules = rules_in_effect(project)
     mine = rules == project.rules
-    # The user's preferences first - theirs in every project - then this project's rules.
+    from app.memory import preference_words  # (preferences, then rules; it imports this module)
+
     parts = [
-        rules_block(preferences(session), PREFERENCES_HEAD),
+        *preference_words.given(session),
         rules_block(
             rules if mine or not rules else quoted(rules), RULES_HEAD if mine else FOLDER_RULES_HEAD
         ),
@@ -2008,5 +1886,4 @@ def overview(session: Session, project: Project) -> dict:
         "decisions": decisions(session, project),
         "core_chars": sum(len(r.text) for r in core),
         "core_limit": MAX_CORE,
-        "last_auto": project.last_auto,
     }

@@ -168,8 +168,7 @@ def test_the_real_stream_of_a_refused_command_is_a_denied_step_and_no_words():
     assert words(told) == ""
     assert [item["type"] for item in items(told)] == ["mcp_tool_call"] * 2 + ["agent_message"]
     assert items(told)[-1]["text"] == (
-        "KOLONİ: agy ended its turn without an answer, after it was refused `run_command: "
-        "refused by agy`."
+        "KOLONİ: agy ended without an answer, after it was refused `run_command: refused by agy`."
     )  # (not its words: they hold the command line)
     assert told[-1] == {
         "type": "turn.completed",
@@ -822,20 +821,21 @@ def agy_app(settings_env, tmp_path):
 
 
 def start(
-    client, project_dir, provider, mode="ask", content="what does it print?", lead_work="itself"
+    client,
+    project_dir,
+    provider,
+    mode="auto_edit",
+    content="what does it print?",
+    lead_work="itself",
 ):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     # (B-310: a Lead on agy that delegates is refused its own writes, as on Codex: "itself" here)
+    json = {"permission_mode": mode, "lead_work": lead_work}
+    json["provider_id"] = provider and provider["id"]
     client.patch(
-        f"/api/conversations/{cid}",
-        json={
-            "permission_mode": mode,
-            "provider_id": provider["id"] if provider else None,
-            "lead_work": lead_work,
-        },
-        headers={"Origin": "http://127.0.0.1:8790"},
-    )  # a level is raised from the app's own page
+        f"/api/conversations/{cid}", json=json, headers={"Origin": "http://localhost:8790"}
+    )
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": content}).json()["run"]
     return cid, run["id"]
 
@@ -855,7 +855,7 @@ def test_a_reads_turn_is_on_record_as_the_clis_own_work(agy_app, wait_run, proje
         model="gemini-as-run",
     )
     assert provider["mode"] == "reads"
-    cid, run_id = start(client, project_dir, provider)  # at the "ask" level
+    cid, run_id = start(client, project_dir, provider)  # at Auto-edit files
     snap = wait_run(client, cid, run_id)
 
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -971,7 +971,7 @@ def test_reads_works_for_a_role_that_only_reads_at_any_level(agy_app, wait_run, 
         default_steps=[spawn("Reviewer", "Review hello.py"), text("The reviewer is content.")],
     )
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
-    for level in ("ask", "auto_edit", "full_auto"):
+    for level in ("auto_edit", "full_auto"):
         default.steps = [spawn("Reviewer", "Review hello.py"), text("The reviewer is content.")]
         cid, run_id = start(client, project_dir, None, mode=level)
         snap = wait_run(client, cid, run_id)
@@ -1000,7 +1000,7 @@ def test_the_level_can_be_lowered_while_a_reads_agent_works(agy_app, wait_run, p
             break
         time.sleep(0.02)
     # it changes nothing, so nothing depends on the level staying where it is
-    lowered = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "ask"})
+    lowered = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "auto_edit"})
     assert lowered.status_code == 200, lowered.text
     client.post(f"/api/runs/{run_id}/cancel")
     wait_run(client, cid, run_id)
@@ -1012,10 +1012,9 @@ def test_native_asks_first_so_it_runs_at_every_level_and_for_a_role_that_only_re
     # (slice 89e: its hook asks KOLONİ before each tool - tests/test_agy_hook_scenarios.py)
     client, provider, default = agy_app([{"say": "hello"}], mode="native")
     assert provider["mode"] == "native"
-    for level in ("ask", "auto_edit"):
-        cid, run_id = start(client, project_dir, provider, mode=level)
-        run = wait_run(client, cid, run_id)["runs"][0]
-        assert run["status"] == "completed", (level, run["error"])
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")  # (below Full auto)
+    run = wait_run(client, cid, run_id)["runs"][0]
+    assert run["status"] == "completed", run["error"]
     # a role that may not write: its write is refused through the hook, whatever the level
     agy_app.rescript(
         [
@@ -1125,7 +1124,7 @@ def test_an_agent_can_pick_native_agy_at_ask_now_that_it_asks_first(agy_app, wai
         default_steps=[pick, text("It is done.")],
         provider={"for_agents": True},
     )
-    cid, run_id = start(client, project_dir, None, mode="ask")
+    cid, run_id = start(client, project_dir, None, mode="auto_edit")
     # (the user approves a model the agent chose; native agy no longer needs Full auto for it)
     proposed = wait_status(client, cid, "waiting_approval")["agents"][1]
     assert (proposed["provider_name"], proposed["status"]) == ("agy", "proposed")
@@ -1233,7 +1232,7 @@ def test_an_agent_can_pick_reads_agy_at_any_level(agy_app, wait_run, project_dir
     client, provider, default = agy_app(
         [{"say": "It is fine."}], default_steps=[pick, text("Good.")], provider={"for_agents": True}
     )
-    cid, run_id = start(client, project_dir, None, mode="ask")
+    cid, run_id = start(client, project_dir, None, mode="auto_edit")
     for _ in range(300):
         snap = client.get(f"/api/conversations/{cid}").json()
         if len(snap["agents"]) == 2 and snap["agents"][1]["status"] == "proposed":
@@ -1589,7 +1588,7 @@ def test_reading_only_a_command_agy_says_is_done_but_refused_is_denied_and_said(
     ]
     assert snap["commands"] == []
     (said,) = [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
-    assert said.startswith("KOLONİ: agy ended its turn without an answer"), said
+    assert said.startswith("KOLONİ: agy ended without an answer"), said
 
 
 def test_a_turn_that_ends_without_a_word_after_a_refusal_says_what_was_refused(
@@ -1606,7 +1605,7 @@ def test_a_turn_that_ends_without_a_word_after_a_refusal_says_what_was_refused(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (said,) = [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
     assert (
-        said.startswith("KOLONİ: agy ended its turn without an answer")
+        said.startswith("KOLONİ: agy ended without an answer")
         and ("`run_command: refused by agy`" in said)
         and "dir mcp" not in said
     ), said
@@ -1754,8 +1753,7 @@ def test_the_real_stream_of_a_refused_command_as_a_turn(agy_app, wait_run, proje
     # in its own name what was refused before that (B-317)
     (said,) = [m["content"] for m in snap["messages"] if m["role"] == "assistant" and m["content"]]
     assert said == (
-        "KOLONİ: agy ended its turn without an answer, after it was refused "
-        "`run_command: refused by agy`."
+        "KOLONİ: agy ended without an answer, after it was refused `run_command: refused by agy`."
     )
     lead = snap["agents"][0]
     assert (lead["status"], lead["report"], lead["error"]) == ("completed", None, None), lead
@@ -1909,7 +1907,7 @@ def test_reading_only_what_the_users_own_agy_settings_let_through_is_on_record_a
             {"say": "Done."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider)  # reading only, at the "ask" level
+    cid, run_id = start(client, project_dir, provider)  # reading only, at Auto-edit files
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert SKIP not in agy_app.record()["argv"]

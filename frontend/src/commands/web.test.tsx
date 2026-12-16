@@ -462,3 +462,26 @@ test('K-bilgi: a role is an expert only where its knowledge is - this project or
   render(<MessageList {...handlers} state={state} roles={roles} />)
   expect(screen.getByRole('button', { name: 'Always allow searching in this conversation' })).toBeInTheDocument()
 })
+
+test('a page read is asked as a GET, with its question and who reads it', () => {
+  const get = asked({ kind: 'http', method: 'GET', target: 'https://docs.example.com/x', host: 'docs.example.com' })
+  const read = toolCall('t', 'r', 'read_page', 'running', JSON.stringify({ url: get.target, question: 'install?' }))
+  render(<WebApproval request={get} call={read} onDecide={vi.fn()} />)
+  expect(screen.getByText('GET https://docs.example.com/x')).toBeInTheDocument()
+  expect(screen.getByLabelText('The question it asks')).toHaveTextContent('install?')
+  // (Copilot reads too, last - and a read of its is a premium request: said, as it costs.)
+  expect(
+    screen.getByText(
+      'Read by a CLI you set up - Claude Code, Codex or GitHub Copilot CLI - on your plan: the address and this ' +
+        'question go to it (where it is Copilot, the read is one premium request). Where none can read it, ' +
+        'KOLONİ fetches the page itself.',
+    ),
+  ).toBeInTheDocument()
+})
+
+test('a plain request shows no question', () => {
+  const get = asked({ kind: 'http', method: 'GET', target: 'https://docs.example.com/x', host: 'docs.example.com' })
+  const plain = toolCall('t', 'r', 'http_request', 'running', JSON.stringify({ question: 'x' }))
+  render(<WebApproval request={get} call={plain} onDecide={vi.fn()} />)
+  expect(screen.queryByLabelText('The question it asks')).toBeNull()
+})

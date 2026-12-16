@@ -12,6 +12,17 @@ opens on the Canvas - a file's diff, ⋯'s **Open the Workspace**, **Take in…*
 first, so that what it opens is in sight. What these open is on the Canvas page: from another page they take
 you there.
 
+A folder you open that is in no git repository is made one, with a first commit by KOLONİ - no hook,
+template or signing of yours - of what it holds: not a secret by its name, a file holding one KOLONİ knows
+or shaped like a key or a token, a link, a repository inside, `.koloni/`, a file over 50 MB, nor, where the
+folder has no `.gitignore`, its `node_modules`, `.venv`, `dist`, `build` and the like (kept out by the
+repository's own `.git/info/exclude`, never your files); data such as a `dump.sql` goes in - the first
+commit is local, nothing is pushed - and what was done, or why not, shows as you open the folder and on
+the Project page's **Tests and git**. A project you opened before 0.2.0 gets nothing by itself: its
+Project page offers **Make this a git repository**, which does the same; a folder inside a bigger
+repository, one KOLONİ never opens, one too big (over 20,000 files or 500 MB), one owned by another user
+than the one KOLONİ runs as, and a repository with no commit yet (yours to commit first) are never made one.
+
 Everything in the bar is your own click on your own repository; nothing in it is an agent's doing.
 Only **Sync Changes**, **Publish branch**, **Fetch**, **Pull** and **Push** reach a remote, and only when you
 press them.
@@ -56,7 +67,7 @@ has the window: **Show files** at its left edge brings them back. It opens on on
 "calc.py (Changes)" - which the next file you click takes over, titled with the file's path, the side, the branch
 and, where the row says so, the last agent on record of it: "calc.py · Staged · feat/halve · Coder · 22:16". The
 row is marked as the one open. The diff follows what moves your repository, the bar open or not: it is read again
-after each click in the bar, when a turn ends, when a change is applied or undone or work is taken in, and when the
+after each click in the bar, when an answer ends, when a change is applied or undone or work is taken in, and when the
 branch is switched - so what you stage and commit is what you saw - and closed once its file has nothing left on
 that side (staged, unstaged, committed or discarded). Its **✕**, the tab's own, or closing the Workspace (**Esc**)
 closes it; the keyboard's focus goes back to the file's row while the bar is open. A Workspace made anew without it
@@ -68,7 +79,7 @@ row or the row holds the keyboard's focus (Tab from the file's name reaches them
 cannot hover or is coarse - a touch screen, a laptop with one too - so that a finger never taps one it cannot see;
 the letter and the list's own buttons always show.
 
-The bar reads git again when you open it, after each click, when a turn ends, and when you come back to
+The bar reads git again when you open it, after each click, when an answer ends, and when you come back to
 the page; **↻** reads it now.
 
 ### Every command, in ⋯
@@ -117,7 +128,7 @@ The arrow keys move through the rows, **Enter** picks one, **Esc** or a click el
 What you type that fits no row says "No branch matches." KOLONİ reads the 50 branches committed to most
 recently, local and remote together; in a repository with more, the picker says "Only the 50 most recent are
 listed."
-While a turn works in the project, a Take in waits, or files are not committed, the picker says "Can't
+While an answer or an agent works in the project, a Take in waits, or files are not committed, the picker says "Can't
 switch branches now" and why, and its rows are off. A branch that is open in a worktree of its own says
 "open in its own folder": git switches to it only there. A remote's branches are not in the picker; they
 are under **Branches** below, with **Look**.
@@ -134,7 +145,7 @@ but the branch you switch to.
   commit, with **Look** and **Switch to**. While you can't switch, it says why.
 - **Said, not seen in git**, right after them: what an agent said it made, but git does not show.
 
-**Show git**, on KOLONİ's line in the chat about a turn's git, opens the bar, the keyboard's focus on its
+**Show git**, on KOLONİ's line in the chat about what an answer did to git, opens the bar, the keyboard's focus on its
 heading. More on copies and branches
 in [the Workspace](workspace.md#branches).
 
@@ -273,8 +284,15 @@ reached through a link out of the project is not staged at all.
 
 ## While agents work
 
+Every agent the Orchestrator opens in a chat you write to works on a `koloni/…` branch of its own, in a
+worktree; its work waits on a card until it is merged ([Working copies](workspace.md#working-copies)).
+To take back work that was merged, revert its commit: ask the Orchestrator, whose git tool's
+`revert` does it, or run `git revert` yourself. Where git can hold no branch
+(no repository, no commit yet, a detached HEAD, a subfolder, a merge under way) the agent works in the
+project itself, and its changes are in your folder as it writes them.
+
 - **Stage** and **unstage** always work: the index is yours.
-- **Discard**, **Bring back** and **Undo the last commit** wait while an agent works in a turn of the project
+- **Discard**, **Bring back** and **Undo the last commit** wait while an agent works in the project
   or a finished copy waits for your **Take in**: the bar says who ("Coder is at work"), and the buttons
   are shut.
 - **Commit** asks first - "A commit now may take half-done files. Commit anyway?".
@@ -282,7 +300,8 @@ reached through a link out of the project is not staged at all.
 ## The Orchestrator's git tool
 
 In a project that is a git repository the Orchestrator has one tool, **git**, for the same repository -
-one action a call: `status`, `log` (the branch's last commits), `stage`, `unstage`, `commit`, `branch`
+one action a call: `status`, `log` (the branch's last commits), `stage`, `unstage`, `commit`, `revert`
+(one new commit that takes a commit of the branch's history out again), `branch`
 (switch to a branch, or make one
 where the project stands - what is not committed comes along), `fetch`, `pull`, `push`, `pull_request`,
 `stash` (save, list, apply, pop, drop)
@@ -295,27 +314,40 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 
 | Level | What happens |
 |---|---|
-| **Ask** | Each action that changes something is a card with its line: **Run** or **Reject**. **Always run** on the card works as for a command. |
-| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - with none of your repository's hooks and none of its filters; `commit` (it runs your hooks), `branch`, `stash`, `fetch`, `pull`, `push` and `pull_request` are cards. |
-| **Full auto** | What KOLONİ has no reason to ask about is done; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
+| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - with none of your repository's hooks and none of its filters; `commit` (it runs your hooks), `revert`, `branch`, `stash`, `fetch`, `pull`, `push` and `pull_request` are cards with their line: **Run** or **Reject**. **Always run** on the card works as for a command. |
+| **Full auto** | What KOLONİ has no reason to ask about is done; with Full auto's judge on, a `revert`, unlike a `commit`, goes to the judge, which may let it run, give it a card or refuse it; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
 
-A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` is a card at every level that says which filter it would run; approved, it stages with that filter alone. A `commit`, a `stash` set aside and a new `branch` are cards at every level, saying so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index. A switch to a branch that is there, a `stash` brought back and a `pull` are cards so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
+A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` is a card at every level that says which filter it would run; approved, it stages with that filter alone. A `commit`, a `revert`, a `stash` set aside and a new `branch` are cards at every level, saying so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index; a `revert` is such a card too where a file the commit touches is named for one, and wherever the commit touches a `.gitattributes` or one in the folder is changed, as long as your settings have any such driver. A switch to a branch that is there, a `stash` brought back and a `pull` are cards so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
+
+`revert` (since 0.2.0, when the Undo buttons went) is `git revert --no-edit <commit>`: one new commit,
+as you, that takes the commit's changes out - with none of your hooks, no signing and no merge driver.
+It is refused, saying why, for a commit that is not in the branch's history (or a merge commit),
+while something is staged, while a merge, a rebase or a revert is under way, where you have
+uncommitted changes in a file the commit touches, and where something of yours that git does not track
+stands where the revert would write - a file (new or ignored) at a path it brings back, or a file, a link
+or a junction where it needs a folder. KOLONİ looks just before git runs. Where the
+commit does not revert cleanly, KOLONİ takes its own revert back at once (`git revert --abort`) and the
+Orchestrator is told "does not revert cleanly: form.py"; nothing is left half done (should the abort
+itself fail, it says the revert is still under way, for you to end with `git revert --abort`).
 
 `status`, `log`, `stash list` and `pr_comments` only read and are never asked about (what a commit
 says of itself is its author's words: the Orchestrator is told so where it reads like an instruction). Each action shows in the chat as a
 command does, with what git said - each secret KOLONİ knows masked. A branch the tool switched the
-project to is said at the turn's end - "… switched the project to branch feat/halve during this turn
+project to is said when the answer ends - "… switched the project to branch feat/halve during this answer
 (it was on main)." - and its call is the report: "Not reported." follows only a switch made past the
-tool, by a command (`git switch` in a shell) that no agent reported. What a commit's hooks, a pull or a
+tool, by a command (`git switch` in a shell) that no agent reported. What KOLONİ did itself is on its
+record and never "Not reported" nor "said, not seen in git": the worktree it opens for an agent's work is
+not said, and a branch an agent reported that KOLONİ merged during the answer (`take_in`, or your
+**Merge**) - so it is gone when the answer ends - is "Coder said branch koloni/coder-3f2a91: seen: merged
+(1a2b3c4d5e6f).". What a commit's hooks, a pull or a
 push run is given the environment a command gets: none of the secret variables you did not pass - but
 a fetch, a pull and a push keep what they sign in with (an ssh agent's socket, an askpass program); a
 token in the environment is not theirs, and where a sign-in fails for it the Orchestrator is told you
 push yourself, here in the bar. A pull request is opened with your whole environment: `gh` runs no
 program of the repository's. With a
 web tool switched off on the Tools page, `fetch`, `pull`, `push` and `pull_request` are cards at every
-level, as a command that reaches the internet is. After an action, a file that steers agents which it
-wrote (a pull that brings a `.claude/settings.json`) is put back until you say whether to keep it, as
-after a command.
+level, as a command that reaches the internet is. What an action writes stays, a file that steers
+agents too (a pull that brings a `.claude/settings.json`): `git status` and the commit show it.
 
 Its `stash` runs none of your repository's hooks - `save`, `apply`, `pop` and `drop` alike (a drop
 writes a ref: a `reference-transaction` hook would run) - and never sets aside or brings back anything
@@ -327,8 +359,8 @@ Orchestrator is told who is at work, that its work is in the project's folder, a
 once that agent has finished or to stop it first. A `drop` is done all the same: it takes no file out
 of the folder.
 
-The tool works on the project's own repository. In a turn whose work is done in a copy - a To-do
-task on its branch, a night's job, a recipe's copy - it is not available: that work reaches the
+The tool works on the project's own repository. In work done in a copy - a To-do
+task on its branch, a recipe's copy - it is not available: that work reaches the
 project by your **Take in**.
 
 What no level and no word of yours opens for the tool:
@@ -337,21 +369,17 @@ What no level and no word of yours opens for the tool:
   Orchestrator is told you stage that yourself, here in the bar.
 - It does not commit while such a file is staged.
 - It does not push commits that bring one in.
-- A push to `main`, `master` or the remote's default branch, and one that goes elsewhere than a plain
-  `git push` would, is a card at every level, Full auto too. So is dropping a stash.
+- A push that goes elsewhere than a plain `git push` would is a card at every level, Full auto too. So
+  is dropping a stash. A push to `main`, `master` or the remote's default branch is a card at
+  Auto-edit, whatever rule you keep; at Full auto it goes the door a typed push goes since 0.2.0 - your
+  sentence naming main, read by a judge model measured for that question (Codex's `gpt-6.2-astra`,
+  Claude Code's `sonnet`; with any other, a card)
+  ([two keys](permissions.md#two-keys-for-a-push)).
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
   publish it. A push sends nothing where the branch, its commits or its target changed while its card
   waited, and a branch or remote whose name is not a plain name is yours to push.
-- In a turn that works in a copy of the project (a To-do task's, a recipe's, a ☾ Away job's) the tool
-  does nothing to your repository: "git is not available in a turn that works in a copy …". One
-  exception, since 0.1.11: in a ☾ Away job on its own branch `push` and `pull_request` are taken as an
-  ask - nothing is done then, no card - and KOLONİ pushes the job's branch itself as the turn ends,
-  where KOLONİ's judge finds your own words (your word for tonight, the task you wrote, or what you said in the half hour
-  before you went away) ask for it and its checks are green; otherwise - the judge off or not to
-  be asked, or a preference or rule of yours that names a push or a pull request - its push waits
-  for you. The title, body, `into` and
-  `publish` given there are not used
-  ([While you're away](../automation/overnight.md#in-a-git-repository-each-job-on-its-own-branch)).
+- In work done in a copy of the project (a To-do task's, a recipe's) the tool
+  does nothing to your repository: "git is not available in a turn that works in a copy …".
 - A pull request is opened only of a branch that is on the remote as it stands here: the push is its
   own action, asked about as one. Its line on the card is `gh pr create --head … --base … --title=…`
   and, where there is a description, `--body=(N characters, not shown here)`: the description itself is

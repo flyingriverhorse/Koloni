@@ -16,18 +16,20 @@ class AppSettings(Base):
 
     __tablename__ = "app_settings"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # How agents work: who changes the files - "delegates", "decides",
-    # "itself" - and the Scout's follow-up tasks after a turn, from which tier.
+    # How agents work: who changes the files - "delegates", "decides", "itself".
     lead_work: Mapped[str] = mapped_column(
         String(9), default="delegates", server_default="delegates"
     )
+    # The Scout's follow-up tasks after a turn, and from which tier: no longer read or written
+    # since 0.2.0 (the Orchestrator proposes what is left with add_task; no migration).
     suggest_tasks: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     suggest_tier: Mapped[str] = mapped_column(String(10), default="fast", server_default="fast")
-    # When you're asked: Full auto's judge, its box for your words and its "risky"; the old
-    # choice "ask" / "judge", a carrier only (`judge.words_on`): nothing writes it.
+    # Check what I said first (its old choice "ask" / "judge", and its box under the judge), gone in
+    # 0.2.0: kept for old databases, never read - no migration; the fields left the API.
     full_auto_check: Mapped[str] = mapped_column(String(5), default="ask", server_default="ask")
-    full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     judge_words: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # When you're asked: Full auto's judge, and its "risky".
+    full_auto_judge: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     judge_risky: Mapped[str] = mapped_column(String(6), default="refuse", server_default="refuse")
     # Who answers while the user is away ("lead", "waits"), after how many minutes;
     # and when opening a sub-agent asks ("auto", "always", "never").
@@ -43,25 +45,22 @@ class AppSettings(Base):
     # Commands see secret files as denied or empty; a planted test key.
     hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     canary: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # When the work is done: after a turn that changed code, "check" (Test and
-    # review: the tests, and a look at a big or security-touching change), "tests" (Tests only) or
-    # "nothing" (`proof`); a chat may say its own (`Conversation.after_change`).
+    # After a change ("check", "tests", "nothing"; gone in 0.2.0 - whether to run the checks is the
+    # Orchestrator's): kept for old databases, never read - no migration; the field left the API.
     after_change: Mapped[str] = mapped_column(String(7), default="check", server_default="check")
-    # How often the end check sends work back - failing tests and a Reviewer's blocking
-    # findings, one count a turn - 1 to 10; None (the default): until it passes, while each round
-    # makes progress (`proof.UNTIL_CEILING`).
+    # Fix rounds (the end check's, gone in 0.2.0): kept for old databases, never read.
     fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
-    # Then a stronger model - the fix rounds spent with a test still failing, the next
-    # stronger tier tries; off: the work waits after the first model's rounds.
+    # Then a stronger model (the fix ladder, gone in 0.2.0): kept for old databases, never read -
+    # no migration; the field left the API.
     stronger_model: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-    # Whether what was taken from a sub-agent is offered to the user for a commit of those files,
-    # where the project folder is the top of a git repository.
+    # Save each sub-agent's work as a git commit (gone in 0.2.0: taking a branch in is a commit):
+    # kept for old databases, never read - no migration; the field left the API.
     git_commit: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Which kinds of work KOLONİ checks after a turn wrote them - {kind: on}; a kind left out
-    # is on, but `proof.OFF_UNLESS_TICKED` ("ui", "test"), off.
+    # is on, but `proof.OFF_UNLESS_TICKED` ("ui"), off.
     check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # "Finish only when the tests pass" as it was last set (0162's carrier; None: never
-    # said), read only for `after_change_from_off`.
+    # said): never read since 0.2.0.
     finish_tests: Mapped[bool | None] = mapped_column(Boolean, default=None)
     # Limits and money: what this calendar month's turns may cost at the user's prices, in their
     # currency - in every project and in chats with no folder (`app.api.usage.month_spend`); None:
@@ -85,42 +84,38 @@ class AppSettings(Base):
     # candidates is held to the first, and its Evolve runs the second (`candidates_chat`).
     candidates_most: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     evolve_rounds: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
-    # Memory and web: whether a fast model is asked, after each turn that completed, what it found
-    # (a request KOLONİ makes itself, `AgentRunner._note_what_it_found`); the user's own SearXNG,
-    # asked first by `web_search`, and what is tried after it ("builtin" or "cli"); whether a
-    # search may be handed to agy too (`app.llm.model_agy.AgySearch`: not held to its search tool).
+    # Memory and web: until 0.2.0, whether a fast model was asked after each turn what it found
+    # (automatic notes) - no longer read nor shown since 0.2.0; the user's own SearXNG,
+    # asked first by `web_search`, and what is tried after it ("cli" or "builtin": a CLI first since
+    # 0.2.0, migration 0225); whether a search may be handed to agy too
+    # (`app.llm.model_agy.AgySearch`: not held to its search tool).
     auto_notes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     search_url: Mapped[str | None] = mapped_column(Text, default=None)
-    search_order: Mapped[str] = mapped_column(
-        String(8), default="builtin", server_default="builtin"
-    )
+    search_order: Mapped[str] = mapped_column(String(8), default="cli", server_default="cli")
     search_agy: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Notifications: whether `notify` shows on the user's desktop; the local time ("HH:MM") each
-    # project's day summary is sent at (`Clock.day_notes`; the day it went is the project's).
+    # Notifications: whether `notify` shows on the user's desktop.
     notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # The local time ("HH:MM") each project's day summary was sent at: no longer read or written
+    # since 0.2.0 (the summary is gone; the column stays, no migration).
     day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
-    # A new chat starts with (`app.db.models.new_chat`): its permission level ("ask",
-    # "auto_edit", "full_auto" - only where the user opened it from the app's own page), Plan
-    # first (a plain chat plans once moved into a folder), its model (None: the Models page's
-    # first; one that cannot be used now is none) and "Orchestrator model: automatic". A chat then
-    # keeps its own.
-    new_chat_mode: Mapped[str] = mapped_column(String(12), default="ask", server_default="ask")
+    # A new chat starts with (`app.db.models.new_chat`): its permission level ("auto_edit",
+    # "full_auto" - only where the user opened it from the app's own page), Plan first (a plain
+    # chat plans once moved into a folder), its model (None: the Models page's first; one that
+    # cannot be used now is none). A chat then keeps its own.
+    new_chat_mode: Mapped[str] = mapped_column(
+        String(12), default="auto_edit", server_default="auto_edit"
+    )
     new_chat_plan_first: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false()
     )
     new_chat_provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     new_chat_model_id: Mapped[str | None] = mapped_column(String(200), default=None)
+    # (A new chat's "Orchestrator model: automatic": no longer read or written since 0.2.0.)
     new_chat_lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Where the projects had different values: {setting: {"kept", "why", "projects": {id: value
     # before}}} - read only by going back (0200's to 0199, 0202's to 0201), which gives each
     # project its own.
     merged: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-
-    @property
-    def after_change_from_off(self) -> bool:
-        """Whether `after_change` is "nothing" only because the user had turned "Finish only when
-        the tests pass" off - said in Settings, never silently."""
-        return self.finish_tests is False and self.after_change == "nothing"
 
 
 def app_settings(session) -> AppSettings:

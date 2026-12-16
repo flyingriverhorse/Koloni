@@ -9,11 +9,9 @@ export const GUIDE = {
   newChat: 'settings/#a-new-chat-starts-with',
   settingsAsking: 'settings/#while-youre-away',
   settingsLimits: 'settings/#limits-and-money',
-  settingsChecks: 'settings/#checks-and-git',
-  settingsTestRuns: 'settings/#when-the-work-is-done-more',
+  settingsTestRuns: 'settings/#test-runs',
   settingsCommands: 'settings/#commands-and-secrets',
   settingsMemoryWeb: 'settings/#memory-and-web',
-  settingsNotifications: 'settings/#notifications',
   projectCommands: 'use/project-page/#commands',
   projectTests: 'use/project-page/#tests-and-git',
   answeringForYou: 'automation/answering-for-you/#switching-it-on',
@@ -25,7 +23,6 @@ export const GUIDE = {
   copilot: 'models/setup-cli/#github-copilot-cli',
   limits: 'models/limits/',
   tiers: 'models/tiers/#the-tier-lists',
-  autoModel: 'models/tiers/#orchestrator-model-automatic',
   roleModel: 'models/tiers/#a-roles-model',
   editingRole: 'agents/roles/#editing-a-role',
   rolePanel: 'agents/roles/#a-roles-panel',
@@ -37,8 +34,7 @@ export const GUIDE = {
   memoryKinds: 'memory/#the-kinds-of-memory',
   memoryWho: 'memory/#who-writes-what',
   memorySearch: 'memory/#searching-memory',
-  todoInChat: 'automation/todo/#doing-tasks-in-a-chat',
-  todoProposals: 'automation/todo/#follow-up-tasks',
+  todoInChat: 'automation/todo/#working-through-to-do',
   todoStories: 'automation/todo/#goals-and-stories',
   todoNotebook: 'automation/todo/#the-storys-notebook',
   knowledge: 'knowledge/#the-knowledge-page',
@@ -47,7 +43,6 @@ export const GUIDE = {
   prices: 'money/usage/#where-the-money-comes-from',
   checked: 'use/checked/',
   fullAutoJudge: 'use/permissions/#full-autos-judge',
-  checkWhatISaid: 'use/permissions/#check-what-i-said-first',
 } as const
 
 export type GuidePlace = (typeof GUIDE)[keyof typeof GUIDE]

@@ -310,7 +310,7 @@ def test_koloni_judges_its_own_venv_line_by_the_line_named_not_its_coverage_flag
     monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", judged)
     monkeypatch.setattr(type(runner), "_own_shell", lambda *_args: "sh")
     made(tmp_path, ".venv/bin/python", "tools/python")
-    ctx, flags = SimpleNamespace(cid="c", run_id="r", root=str(tmp_path)), " --cov=."
+    ctx, flags = SimpleNamespace(cid="c", run_id="r", root=str(tmp_path), depth=1), " --cov=."
     for line in (".venv/bin/python -m pytest -q", "tools/python -m pytest -q"):
         client.portal.call(
             runner._tests_judged, ctx, TestRun(line, ".", False), line + flags, tmp_path

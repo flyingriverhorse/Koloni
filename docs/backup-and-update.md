@@ -37,11 +37,9 @@ logs, and the CLIs' own sign-ins.
 2. Nothing changes yet. Close KOLONİ and start it again; the restore happens at that start. Until then
    you can **Cancel** it.
 3. Your data as it was is set aside in `runtime/before-restore/`, not deleted.
-4. "What starts by itself waits until you press Resume. To-do tasks that waited in a chat's queue are back on To-do."
-   KOLONİ starts held (**Held · Resume** in the top bar), and as at any start, nothing left in a chat's
-   To-do queue starts by itself: give the tasks to a chat again.
+4. "What starts by itself waits until you press Resume." KOLONİ starts held (**Held · Resume** in the top bar).
 
-If the file had no keys, the page lists what needs its key again. A restore is refused while a turn is at
+If the file had no keys, the page lists what needs its key again. A restore is refused while an answer or an agent is at
 work, or if the file is not a KOLONİ export, comes from a newer KOLONİ, or is damaged. If a restore fails
 at the start, your old data is put back, and the page says so. A file from an older KOLONİ is migrated at
 that start like any database: one from before 0.1.11 comes back with **When the judge finds a command

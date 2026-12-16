@@ -14,12 +14,9 @@ waits and the project has a test command of its own: unlike run_checks it comes 
 a turn, and the tools a step is sent change with it (the prompt cache's prefix too). A CLI's
 tools are fixed at its start: none is offered it.
 
-shortcut: a branch agent's work on its "Merge into" card goes in by the branch's merge, not file by
-file, and a branch opened again is checked out at its tip - what it committed before is not in its
-files: such an agent is refused, plainly. A branch agent's copy kept for the user is taken in file
-by file, and is meant to be tried so (loaded as its Take in loads it - not tried by a test yet).
-Work left on a branch alone, with no copy, is no work waiting here. Try a branch by its merge if
-that is asked for.
+shortcut: a branch agent's worktree kept on its card is tried file by file (loaded as its Take in
+loads it - not tried by a test yet). Work left on a branch alone, with no worktree, is no work
+waiting here. Try a branch by its merge if that is asked for.
 """
 
 import asyncio
@@ -45,10 +42,9 @@ from app.workspace import copies
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-# An agent's work waiting for Take in: on its card, or kept in its copy (as `status_now._kept`).
-WAITING = or_(
-    Merge.status == "pending", and_(Merge.status == "interrupted", Merge.kept_in.is_not(None))
-)
+# An agent's work waiting for Take in: kept on its card (as `status_now._kept`; no card is waited on
+# since K3b-2).
+WAITING = and_(Merge.status == "interrupted", Merge.kept_in.is_not(None))
 NOT_HERE = (
     "try_changes_together is the Orchestrator's, at its own work in a project with a test command "
     "of its own, while the work of two or more of its agents waits for Take in"
@@ -59,10 +55,6 @@ AGENTS = (
 UNKNOWN = "{name} is not an agent of this turn: name one you opened, as spawn_agent's answer did"
 AT_WORK = "{name} is still at work: try its work once it has ended"
 NOTHING = "{name} has no work waiting for Take in: none on its card, nor kept in its copy"
-ON_A_BRANCH = (
-    "{name}'s work is on its branch {branch}, which goes in by the branch's merge, not file by "
-    "file: it is not tried here"
-)
 UNREAD = "{name}'s kept copy could not be read: {why}"
 TWO_WAY = "{name}'s kept copy does not say what it was made from: none of it can be merged"
 CHECKS_GOING = (
@@ -94,7 +86,7 @@ class TogetherMixin:
         """The try_changes_together tool: the named agents' work tried together, and its answer.
         Refused with why (`ToolError`, what the model is told): where it is not offered, for
         fewer than two agents or one named twice, one not of this turn, still at work, with no
-        work waiting, on a branch's card, or with a kept copy that cannot be read or does not say
+        work waiting, or with a kept copy that cannot be read or does not say
         what it was made from - and while KOLONİ's checks of the turn run (none starts inside
         this one)."""
         if not self._together_offered(ctx):
@@ -118,8 +110,8 @@ class TogetherMixin:
         self: "AgentRunner", ctx: Ctx, named: list[str]
     ) -> list[tuple[str, copies.Copy]]:
         """Each named agent of this turn, by its name or id, with the copy its waiting work is in:
-        the live one on its Take in card (`_copies`), or the one kept for the user, loaded as Take
-        in loads it (`_decide_kept`) - in the order given. ToolError: as `_try_together` says."""
+        the one kept for the user, loaded as Take in loads it (`_decide_kept`) - in the order given.
+        ToolError: as `_try_together` says."""
         runtime, found, seen = self.settings.runtime_root, [], set()
         with self._factory() as session:
             for name in named:
@@ -148,9 +140,6 @@ class TogetherMixin:
                 )
                 if merge is None:
                     raise ToolError(NOTHING.format(name=shown))
-                if merge.status == "pending":
-                    found.append((shown, self._copies.get(agent.id), None))
-                    continue
                 try:
                     held = copies.named(runtime, merge.kept_in or "")
                     place = copies.place(runtime, held)
@@ -158,14 +147,10 @@ class TogetherMixin:
                     raise ToolError(NOTHING.format(name=shown)) from None
                 tree, recorded, part = _kept_as(session, agent.id, place)
                 branch = _kept_branch(session, agent.id, place)
-                found.append((shown, None, (held, tree, recorded, part, branch)))
+                found.append((shown, (held, tree, recorded, part, branch)))
         line = []
-        for shown, live, kept in found:
-            copy = live if kept is None else await self._together_kept(ctx, shown, kept)
-            if copy is None:
-                raise ToolError(NOTHING.format(name=shown))
-            if live is not None and live.branch:
-                raise ToolError(ON_A_BRANCH.format(name=shown, branch=live.branch))
+        for shown, kept in found:
+            copy = await self._together_kept(ctx, shown, kept)
             if copy.two_way:
                 raise ToolError(TWO_WAY.format(name=shown))
             line.append((shown, copy))
@@ -219,12 +204,10 @@ class TogetherMixin:
             rows, failed = await self._together_checks(ctx, made)
             if not rows:
                 return together.answer(checks_now.NOT_COMPLETE, said, [], note=together.NO_TESTS)
-            verdict = checks_now.verdict(
-                rows, None, review=None, gone_tests=[], loosened=[], halted=None
-            )
+            verdict = checks_now.verdict(rows, None, review=None)
             if verdict != checks_now.RED:
                 return together.answer(verdict, said, rows)
-            # (as the end gate sends a failure back: what KOLONİ read of it, then its output's end)
+            # (as run_checks says a failure: what KOLONİ read of it, then its output's end)
             tail = "\n\n".join(
                 "\n".join(output.rstrip().splitlines()[-TESTS_TAIL_LINES:]) for _c, output in failed
             ).replace("```", "'''")[-TESTS_TAIL_CHARS:]

@@ -384,25 +384,6 @@ def test_put_makes_the_projects_file_what_the_copys_is(project, runtime):
 # --- refreshing ---------------------------------------------------------------------------
 
 
-def test_a_file_taken_into_the_project_is_refreshed_where_the_copy_left_it_alone(project, runtime):
-    copy = copies.make(project, runtime, "a1")
-    (copy.root / "src" / "app.py").write_text("mine", encoding="utf-8")
-    (project / "hello.py").write_text("print('new')\n", encoding="utf-8")
-    (project / "src" / "app.py").write_text("theirs", encoding="utf-8")
-    (project / "added.txt").write_text("added", encoding="utf-8")
-    assert copy.refresh("hello.py") and copy.refresh("added.txt")
-    assert not copy.refresh("src/app.py")  # its own change stays
-    assert (copy.root / "hello.py").read_text(encoding="utf-8") == "print('new')\n"
-    assert (copy.root / "added.txt").read_text(encoding="utf-8") == "added"
-    assert (copy.root / "src" / "app.py").read_text(encoding="utf-8") == "mine"
-    # what was refreshed is what the copy was made from: only its own change is one
-    assert copy.changes() == [("src/app.py", "changed", "conflict")]
-    (project / "hello.py").unlink()
-    assert copy.refresh("hello.py") and not (copy.root / "hello.py").exists()
-    assert copy.changes() == [("src/app.py", "changed", "conflict")]
-    assert not copy.refresh("node_modules/pkg/index.js")
-
-
 # --- file access confined to the copy -------------------------------------------------------
 
 
@@ -477,9 +458,7 @@ def test_a_file_the_copy_deleted_is_not_deleted_through_a_link_of_the_projects(
     assert (elsewhere / "app.py").read_bytes() == b"x = 1\n"
 
 
-def test_what_is_behind_a_link_a_command_made_in_the_copy_is_not_taken_nor_refreshed(
-    project, runtime, elsewhere
-):
+def test_what_is_behind_a_link_a_command_made_in_the_copy_is_not_taken(project, runtime, elsewhere):
     copy = copies.make(project, runtime, "a1")
     (elsewhere / "app.py").write_bytes(b"from outside\n")
     swap(copy.root / "src", elsewhere)
@@ -488,19 +467,7 @@ def test_what_is_behind_a_link_a_command_made_in_the_copy_is_not_taken_nor_refre
     with pytest.raises(OSError):
         copy.put("src/app.py")
     assert (project / "src" / "app.py").read_bytes() == b"x = 1\n"
-    # and what another agent put into the project is not written through it
-    (project / "src" / "x.py").write_text("new", encoding="utf-8")
-    assert not copy.refresh("src/x.py")
     assert tree(elsewhere) == {"app.py": b"from outside\n", "keep.txt": b"keep"}
-
-
-def test_what_is_left_out_of_a_copy_is_not_refreshed_into_it(project, runtime):
-    copy = copies.make(project, runtime, "a1")
-    for path in (".git/config", "build/out.js", "src/__PYCACHE__/x.pyc", "web/Node_Modules/x.js"):
-        (project / path).parent.mkdir(parents=True, exist_ok=True)
-        (project / path).write_text("x", encoding="utf-8")
-        assert not copy.refresh(path)
-        assert not (copy.root / path).exists()
 
 
 def test_deleting_what_became_a_link_removes_the_link_only(project, runtime, elsewhere):
@@ -574,16 +541,6 @@ def test_a_copy_whose_base_cannot_be_read_is_not_given_one(project, runtime, hel
     with pytest.raises(OSError):
         copies.load(project, runtime, "a1")
     assert copy.root.is_dir()
-
-
-def test_changes_are_found_against_what_the_copy_was_made_from_as_handed_in(project, runtime):
-    """The scan runs in a thread while another copy's taking in may refresh this one."""
-    copy = copies.make(project, runtime, "a1")
-    base, names = dict(copy.base), dict(copy.names)
-    (project / "hello.py").write_text("print('new')\n", encoding="utf-8")
-    assert copy.refresh("hello.py")
-    assert copy.changes() == []
-    assert copy.changes(base, names) == [("hello.py", "changed", "ready")]
 
 
 # --- a kept copy with nothing to say what it was made from: against the project alone ------

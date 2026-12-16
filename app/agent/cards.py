@@ -1,5 +1,5 @@
 """Card and permission helpers: what an agent on a model may do where (`needs_full_auto`,
-`outside_a_copy`, `sandbox_denied`, `_changes_nothing`), which folders a card covers
+`sandbox_denied`, `_changes_nothing`), which folders a card covers
 (`folders_of`, `within`), and the words of a few cards (`_cant_card`, `lead_pick`).
 """
 
@@ -8,16 +8,14 @@ import fnmatch
 import json
 import re
 import tempfile
-from collections.abc import Collection, Iterable
+from collections.abc import Collection
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
-
 from app.agent.ctx import Ctx
 from app.agent.words import GO_ON_AT, RECONNECT, RUN_THERE
-from app.db.models import Agent, Conversation, Message, Project, Provider
+from app.db.models import Conversation, Project, Provider
 from app.judge import whole
 from app.judge.masking import masked
 from app.judge.strict import whole_object
@@ -25,7 +23,7 @@ from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import ClaudeNativeClient
 from app.shell.commands import holds_a_key, secret_files
 from app.teams.roles import can_change_things, shown_name
-from app.teams.team import only_in_project, reads_only
+from app.teams.team import reads_only
 from app.toolbox.tools import MAX_LINE_CHARS
 from app.workspace import Workspace, WorkspaceError, copies, far_or_device, never
 from app.workspace.claims import place
@@ -188,17 +186,6 @@ def needs_full_auto(model: object, level: str) -> str | None:
     return NATIVE_OR_READS if getattr(model, "can_read_only", False) else NATIVE_NEEDS_FULL_AUTO
 
 
-def outside_a_copy(model: object) -> bool:
-    """Whether an agent on this model could change the project while it works in a copy: a
-    CLI with tools of its own that is not started in one, or whose commands' writes are not
-    kept to it - one that only reads changes nothing. No job while the user is away runs on it."""
-    return (
-        bool(getattr(model, "native", False))
-        and not getattr(model, "reads", False)
-        and (only_in_project(model) or not _sandboxed(model))
-    )
-
-
 def _links_in_copy(model: object) -> bool:
     """Whether an agent on this model may work in a copy with the project's dependency
     folders linked in: not one that writes there unasked and unwatched (native agy)."""
@@ -280,43 +267,6 @@ def _role_asked(request: ToolCallRequest) -> str:
     return " ".join(role.split()).casefold() if isinstance(role, str) else ""
 
 
-def _at_a_step_limit(error: str | None) -> bool:
-    """Whether an agent's error is a step limit's: the app's, its role's (ROLE_STEPS), or
-    the end of a budget it was given (GIVEN_LIMIT)."""
-    return error == "step_limit" or bool(
-        error
-        and error.startswith("stopped at its role's limit of")
-        and "step" in error
-        or error
-        and error.startswith("stopped after the ")
-    )
-
-
-def _steps_of_chain(session, agent_id: str | None) -> int:
-    """The model steps an agent and the earlier ones it goes on from (`continues_id`)
-    took, as their records have them - one assistant message a step, a CLI session's
-    messages too. What its role's limit counts across turns (`_role_before`).
-    shortcut: a step cut short (a 429, a Stop) leaves a message too, and so does a turn an
-    agent took to answer another (`message_agent` "answer"), and both are counted here,
-    where `_steps_used` within a turn counted neither - a message says nothing of the turn
-    it was written in; keep each agent's count on its record if that is ever felt."""
-    steps, seen = 0, set()
-    while agent_id and agent_id not in seen:
-        seen.add(agent_id)
-        steps += (
-            session.scalar(
-                select(func.count(Message.id)).where(
-                    Message.agent_id == agent_id,
-                    Message.role == "assistant",
-                    Message.discussion_id.is_(None),
-                )
-            )
-            or 0
-        )
-        agent_id = session.scalar(select(Agent.continues_id).where(Agent.id == agent_id))
-    return steps
-
-
 def _goes_on(ctx: Ctx) -> bool:
     """Whether an agent's loop is one it may be told to go on in, from the steps it took
     (`_loop`) - its own work, not an answer's or a discussion's beside it."""
@@ -349,12 +299,3 @@ def _sandboxed(model: object) -> bool:
 def _who(ctx: Ctx) -> str:
     """The model an agent runs on, as a file's card names it."""
     return " on ".join(filter(None, [ctx.model_name, ctx.provider])) or "its model"
-
-
-def _asked_about(approval: str, mode: str, tools: Iterable[str]) -> bool:
-    """Whether opening an agent with these tools is asked about at this approval setting and
-    permission level - before any pick of a model (`_propose`; a role run inside Copilot too,
-    `_inside_asks`)."""
-    return approval == "always" or (
-        approval == "auto" and mode == "ask" and can_change_things(tools)
-    )

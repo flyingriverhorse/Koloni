@@ -12,16 +12,14 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
 from app.db.models import (
     AwayRun,
     Conversation,
     ConversationTeam,
-    Project,
     Recipe,
-    Run,
     Team,
 )
 from app.teams.recipes import KEPT, READY
@@ -62,14 +60,33 @@ def _with(db, make) -> None:
     engine.dispose()
 
 
-def _chat(session) -> tuple[Project, Conversation]:
-    project = Project(name="p", root_path="/p")
-    session.add(project)
-    session.flush()
-    chat = Conversation(project_id=project.id, title="c")
+def _chat(session, teams: list | None = None) -> tuple[str, Conversation]:
+    """A project - by SQL, as `test_migration_0200` writes one: its model has columns added after
+    0209 (0218's `git_start`) this database has not - and a chat of it; the project's id."""
+    session.execute(
+        text(
+            "INSERT INTO projects (id, name, root_path, created_at, teams)"
+            " VALUES ('p', 'p', '/p', CURRENT_TIMESTAMP, :teams)"
+        ),
+        {"teams": json.dumps(teams or [])},
+    )
+    project_id = "p"
+    chat = Conversation(project_id=project_id, title="c")
     session.add(chat)
     session.flush()
-    return project, chat
+    return project_id, chat
+
+
+def _turn(session, chat: Conversation, teams: list) -> None:
+    """A turn's record - by SQL, as `_chat` writes its project: its model has columns added after
+    0209 (0222's `woken`) this database has not."""
+    session.execute(
+        text(
+            "INSERT INTO runs (id, conversation_id, status, created_at, teams)"
+            " VALUES (:id, :chat, 'completed', CURRENT_TIMESTAMP, :teams)"
+        ),
+        {"id": f"r-{chat.id}", "chat": chat.id, "teams": json.dumps(teams)},
+    )
 
 
 def _team(session) -> Team:
@@ -100,13 +117,13 @@ def test_untouched_and_unnamed_go_the_five_stay_and_going_back_changes_nothing(t
 
 def _every_kind(session, _ids):
     # (A row of each kind that names no recipe: with each readable, the nine go.)
-    project, chat = _chat(session)
+    project_id, chat = _chat(session)
     team = _team(session)
     session.add(
         ConversationTeam(conversation_id=chat.id, team_id=team.id, picked_by="lead", position=0)
     )
-    session.add(Run(conversation_id=chat.id, teams=[]))
-    session.add(AwayRun(project_id=project.id, conversation_id=chat.id, run_id="r", jobs=[]))
+    _turn(session, chat, [])
+    session.add(AwayRun(project_id=project_id, conversation_id=chat.id, run_id="r", jobs=[]))
 
 
 # Values the app never writes, each in a cell 0209 reads to decide.
@@ -207,25 +224,24 @@ def _chat_row_ran_by_name(session, _ids):
 def _turns_record(session, ids):
     _project, chat = _chat(session)
     row = {"team_id": "t", "recipe_id": ids["Review only"], "picked_by": "user", "why": None}
-    session.add(Run(conversation_id=chat.id, teams=[row]))
+    _turn(session, chat, [row])
 
 
 def _turns_record_by_name(session, _ids):
     _project, chat = _chat(session)
     row = {"team_id": "t", "recipe_id": None, "state": {"recipe": "Review only"}}
-    session.add(Run(conversation_id=chat.id, teams=[row]))
+    _turn(session, chat, [row])
 
 
 def _new_chats(session, ids):
-    project, _chat_ = _chat(session)
-    project.teams = [{"team_id": "t", "recipe_id": ids["Review only"], "no_recipe": False}]
+    _chat(session, teams=[{"team_id": "t", "recipe_id": ids["Review only"], "no_recipe": False}])
 
 
 def _away_job(session, _ids):
-    project, chat = _chat(session)
+    project_id, chat = _chat(session)
     # (By name, as a job names it; in another case than the recipe's.)
     job = {"title": "Look", "line": "look it over", "team": "Web app", "recipe": "review ONLY"}
-    session.add(AwayRun(project_id=project.id, conversation_id=chat.id, run_id="r", jobs=[job]))
+    session.add(AwayRun(project_id=project_id, conversation_id=chat.id, run_id="r", jobs=[job]))
 
 
 def _changed(session, ids):

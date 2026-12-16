@@ -15,8 +15,12 @@ from app.db.models import Agent, BoardPost, FileChange, Recipe
 from app.teams import evolve
 from app.teams.board import FOR_TEAM
 from tests.conftest import Gate
-from tests.test_backlog import setup
+from tests.test_backlog import setup, task_turn
 from tests.test_backlog_auto import worked
+from tests.test_candidates_evidence import (  # noqa: F401  (autouse: as the app runs)
+    no_users_git,
+    taken_in,
+)
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -24,21 +28,25 @@ from tests.test_handoff import brief_of
 from tests.test_notebook_teams_scenarios import two_teams
 from tests.test_parallel import until
 from tests.test_recipe_branches import spawns
-from tests.test_recipe_evolve_scenarios import MEASURE, ONE, SCRIPT, TWO, scripts, started
+from tests.test_recipe_evolve_scenarios import MEASURE, ONE, SCRIPT, scripts, started
 from tests.test_recipe_run_scenarios import made, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import spawn, step
-from tests.test_take_in_scenarios import needs_git, repository
+from tests.test_spawn import led_by, spawn, step
+from tests.test_take_in_scenarios import repository
 from tests.test_topic_scenarios import turn
 from tests.test_topics import db
 
+LEAD_OF_WEB = "Web app lead"
+
+
+@pytest.fixture
+def make_client(make_client):
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
+    return led_by(make_client, LEAD_OF_WEB)
+
+
 OWN = {"Origin": "http://127.0.0.1:8790"}
-# What a candidates step is refused with where nobody watches (`CANDIDATES_WATCHED`), as said.
-REFUSED = (
-    "Build it: candidates need the user watching and the recipe's own copy - not in a job while "
-    "the user is away or a turn on a branch of its own"
-)
 
 
 # --- a To-do task's turn ------------------------------------------------------------------------
@@ -65,12 +73,7 @@ def todo_turn(client, folder, measure=None):
         headers=OWN,
     )
     assert changed.status_code == 200, changed.text
-    done = client.post(
-        f"/api/projects/{pid}/backlog/do-in-chat",
-        json={"task_ids": [task], "conversation_id": cid},
-        headers=OWN,
-    )
-    assert done.status_code == 200, done.text
+    task_turn(client, cid, task)
     return cid, pid
 
 
@@ -91,28 +94,12 @@ def git_folder(project_dir, monkeypatch):
     return project_dir
 
 
-@needs_git
-def test_a_candidates_step_is_refused_on_a_branch_turn(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    """A To-do task's turn in a git project works on a branch of its own (`_turn_on_branch`):
-    candidates each need a copy seeded from the recipe's, so the step is refused there, with why -
-    no Coder opened, nothing written."""
-    client, _model = make_client({"Lead": [TWO, text("could not")], **scripts("x\n", "ab\n")})
-    cid, pid = todo_turn(client, git_folder(project_dir, monkeypatch))
-    todo_ended(client, wait_run, pid)
-    snap = client.get(f"/api/conversations/{cid}").json()
-    said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
-    assert said and all(REFUSED in one for one in said), said
-    assert not [a for a in snap["agents"] if a["name"].startswith("Coder")]
-    assert not (project_dir / "a.py").exists()
-
-
 def test_a_candidates_step_in_a_todo_task_s_turn_with_no_git_runs_as_in_a_chat(
     make_client, wait_run, project_dir
 ):
     """Off git a To-do task's turn is on no branch: its candidates run as a chat's do - each
-    scored in its own copy, the best picked at Full auto and its work taken in."""
+    scored in its own copy, the best picked at Full auto, and (K3b-1) its work left on disk in its
+    folder: a project with no git branch takes no candidate's work in by itself."""
     client, _model = make_client(scripts("x\n", "a longer one\n"))
     cid, pid = todo_turn(client, project_dir, measure=MEASURE)
     todo_ended(client, wait_run, pid)
@@ -120,9 +107,11 @@ def test_a_candidates_step_in_a_todo_task_s_turn_with_no_git_runs_as_in_a_chat(
     said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     assert not any("candidates need the user watching" in one for one in said), said
     state = row(snap)
-    assert state["status"] == "in", state
+    assert state["status"] == "done", state
     assert state["steps"][0]["best"] == 13.0 and state["steps"][0]["draws"] == {"Coder": 2}
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "a longer one\n"
+    from tests.test_candidates_gate import picked
+
+    assert picked(client, "Coder 2") == "a longer one\n" and not (project_dir / "a.py").exists()
 
 
 # --- a recipe of candidates, kept as it was written ---------------------------------------------
@@ -298,13 +287,15 @@ def done(snap, *ids) -> bool:
 
 
 def test_a_measured_pick_goes_in_without_writing_over_the_recipes_copy(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, monkeypatch
 ):
     """Through the real pick (`_pick`): a group of a Candidates step and a Docs writer's step, at
     Full auto. The Docs writer works in the recipe's copy and changes a.py there after the
     candidates were seeded and before the pick; the winner changed a.py and b.py. Its b.py goes
     in, the recipe copy's a.py stays, the Orchestrator is told so, and the winner's a.py is on
-    record as thrown away."""
+    record as thrown away. (K3a: in a git project - the recipe's copy is its lead's worktree - and
+    the Orchestrator takes the lead's branch in once it reports.)"""
+    git_folder(project_dir, monkeypatch)
     drawn = graph(
         [
             part("build", "Build it", {"candidates": "Coder", "most": 2}, group="g"),
@@ -315,16 +306,21 @@ def test_a_measured_pick_goes_in_without_writing_over_the_recipes_copy(
     )
     loser, docs = Gate(), Gate()
     client, _model = make_client(
-        {
-            "Lead": [spawns("Coder", "Coder", "Docs writer"), text("done")],
-            "Coder": [step(write("a.py", "x\n")), loser.step(text("built"))],
-            "Coder 2": [
-                step(write("a.py", "a longer one\n", id="w2")),
-                step(write("b.py", "b\n", id="w3")),
-                text("built"),
-            ],
-            "Docs writer": [docs.step(step(write("a.py", "the docs\n", id="wd"))), text("done")],
-        }
+        taken_in(
+            {
+                "Lead": [spawns("Coder", "Coder", "Docs writer"), text("done")],
+                "Coder": [step(write("a.py", "x\n")), loser.step(text("built"))],
+                "Coder 2": [
+                    step(write("a.py", "a longer one\n", id="w2")),
+                    step(write("b.py", "b\n", id="w3")),
+                    text("built"),
+                ],
+                "Docs writer": [
+                    docs.step(step(write("a.py", "the docs\n", id="wd"))),
+                    text("done"),
+                ],
+            }
+        )
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=drawn)
     # Both candidates seeded and at work (the loser held at its end), then the recipe's copy
@@ -334,7 +330,7 @@ def test_a_measured_pick_goes_in_without_writing_over_the_recipes_copy(
     until(client, cid, lambda s: done(s, "wd"), timeout=30)
     loser.release()
     snap = wait_run(client, cid, run_id, timeout=60)
-    assert row(snap)["status"] == "in", row(snap)
+    assert row(snap)["status"] == "done", row(snap)
     said = [t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
     assert sum(NOT_BROUGHT in one for one in said) == 1, said
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "the docs\n"
@@ -347,8 +343,9 @@ def test_a_measured_pick_goes_in_without_writing_over_the_recipes_copy(
                 )
             ).tuples()
         )
+    # (the lead's branch went in by its merge: its files are on record as merged)
     assert {
         ("Coder 2", "a.py", "discarded"),
-        ("Coder 2", "b.py", "applied"),
-        ("Docs writer", "a.py", "applied"),
+        ("Coder 2", "b.py", "merged"),
+        ("Docs writer", "a.py", "merged"),
     } <= records, records

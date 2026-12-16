@@ -5,27 +5,14 @@ import type { Hold } from '../api/types'
 import { usePanel } from './usePanel'
 
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
-/** 0.1.8: the projects whose To-do tasks wait in a chat’s queue. */
-const queues = (n: number) => (n === 1 ? '1 project’s To-do queue' : `${n} projects’ To-do queues`)
 const OWN = 'Your own messages still run: only what starts by itself is held.'
 /** The answer as the server gives it, or null: anything else is taken for not held, and nothing is shown. */
 const shaped = (found: unknown) =>
-  found &&
-  typeof found === 'object' &&
-  ['stopped', 'backlogs', 'nights'].every(key => Array.isArray((found as Record<string, unknown>)[key]))
+  found && typeof found === 'object' && Array.isArray((found as Record<string, unknown>).stopped)
     ? (found as Hold)
     : null
-/** What Stop everything would hold: the chats’ To-do queues (by project), the nights. */
-function heldNow(hold: Hold): string {
-  const counts: [number, string][] = [
-    [hold.backlogs.length, queues(hold.backlogs.length)],
-    [hold.nights.length, `${many(hold.nights.length, 'project')} working while you’re away`],
-  ]
-  const parts = counts.filter(([n]) => n > 0).map(([, said]) => said)
-  if (parts.length === 0) return 'To-do queues are held until you resume.'
-  const named = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]
-  return `${named} ${counts.reduce((sum, [n]) => sum + n, 0) === 1 ? 'is' : 'are'} held until you resume.`
-}
+/** What Stop everything holds. */
+const HELD_NOW = 'What starts by itself is held until you resume.'
 
 /** One line for each chat, however many of its turns stopped. */
 function chatsOf(stopped: Hold['stopped']) {
@@ -100,7 +87,7 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
         <div className="kicker">Everything is held{since && ` since ${since}`}</div>
         <section aria-label="Stopped">
           <div className="kicker">Stopped</div>
-          {hold.stopping > 0 && <p className="muted">{many(hold.stopping, 'turn')} still stopping…</p>}
+          {hold.stopping > 0 && <p className="muted">{many(hold.stopping, 'answer')} still stopping…</p>}
           {chats.size === 0 ? (
             hold.stopping === 0 && <p className="muted">Nothing was running.</p>
           ) : (
@@ -118,7 +105,7 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
                     {chat.title}
                   </button>
                   {told.get(cid) && <span className="muted"> · {told.get(cid)}</span>}
-                  {chat.turns > 1 && <span className="muted"> · {chat.turns} turns</span>}
+                  {chat.turns > 1 && <span className="muted"> · {chat.turns} answers</span>}
                 </li>
               ))}
             </ul>
@@ -127,13 +114,7 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
         <section aria-label="Held">
           <div className="kicker">Held</div>
           <ul className="hold-list">
-            {hold.backlogs.map(name => (
-              <li key={name}>To-do queue of {name}: its next task waits</li>
-            ))}
-            {hold.nights.map(name => (
-              <li key={`night ${name}`}>While you’re away · {name}: its next job waits</li>
-            ))}
-            <li>New work while you’re away</li>
+            <li>A report that would wake an answer</li>
           </ul>
         </section>
         <p className="muted">{OWN}</p>
@@ -160,9 +141,9 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
       <div className="kicker">Stop everything?</div>
       <p>
         {hold.running === 0
-          ? 'No turn is running now.'
-          : `${many(hold.running, 'turn')} running in your chats will stop.`}{' '}
-        {heldNow(hold)}
+          ? 'Nothing is running now.'
+          : `${many(hold.running, 'answer')} running in your chats will stop.`}{' '}
+        {HELD_NOW}
       </p>
       <p className="muted">{OWN} Previews left serving keep running.</p>
       <div className="change-actions">
@@ -189,7 +170,7 @@ export function HoldStatus({ every, onOpen }: { every: number; onOpen: (conversa
         title={
           hold.held
             ? 'Held: what was stopped and what is held, and Resume'
-            : 'Stop every turn in every chat, and hold To-do queues'
+            : 'Stop every answer and agent in every chat, and hold what starts by itself'
         }
         onClick={() => (open ? close() : setOpen(true))}
       >

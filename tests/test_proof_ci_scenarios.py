@@ -12,6 +12,7 @@ from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_ci_commands import write as workflow
 from tests.test_proof_end_scenarios import OWN, PASS, begin, checked
+from tests.test_proof_end_scenarios import asked as checks  # (0.2.0: run_checks)
 
 pytestmark = pytest.mark.no_po
 
@@ -77,7 +78,14 @@ def test_found_ci_lines_are_offered_once_and_not_run_before_run_these(
     workflow(project_dir, FLOW)
     executor = ScriptedExecutor([PASS, PASS])
     client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("done")],
+        [
+            write("a.py", "x = 1\n"),
+            checks("k701"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            checks("k702"),
+            text("done"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir)  # (Full auto: still not run before it is approved)
@@ -95,7 +103,14 @@ def test_found_ci_lines_are_offered_once_and_not_run_before_run_these(
 def test_a_change_to_a_workflow_asks_again(make_client, wait_run, project_dir):
     workflow(project_dir, FLOW)
     client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("done")],
+        [
+            write("a.py", "x = 1\n"),
+            checks("k703"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            checks("k704"),
+            text("done"),
+        ],
         executor=ScriptedExecutor([PASS, PASS]),
     )
     cid, run_id = begin(client, project_dir)
@@ -113,7 +128,7 @@ def test_a_change_to_a_workflow_asks_again(make_client, wait_run, project_dir):
 def test_run_these_after_the_files_changed_is_refused(make_client, wait_run, project_dir):
     workflow(project_dir, FLOW)
     client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([])
+        [write("a.py", "x = 1\n"), checks("k705"), text("done")], executor=ScriptedExecutor([])
     )
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
@@ -135,8 +150,10 @@ def test_a_workflow_changed_this_turn_is_not_used(make_client, wait_run, project
     client, _model = make_client(
         [
             write("a.py", "x = 1\n"),
+            checks("k706"),
             text("done"),
             write(".github/workflows/ci.yml", FLOW + "\n# mine\n", "w2"),
+            checks("k707"),
             text("done"),
         ],
         executor=executor,
@@ -163,7 +180,14 @@ def test_approved_ci_lines_win_over_the_root_parts_test_command(make_client, wai
     workflow(project_dir, FLOW)
     executor = ScriptedExecutor([PASS, PASS, PASS])
     client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), write("a.py", "x = 2\n", "w2"), text("done")],
+        [
+            write("a.py", "x = 1\n"),
+            checks("k708"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            checks("k709"),
+            text("done"),
+        ],
         executor=executor,
     )
     cid, run_id = begin(client, project_dir, check_command="python check.py")
@@ -184,7 +208,14 @@ def test_run_these_approves_only_what_its_row_showed(make_client, wait_run, proj
     # - no FileChange - and a turn in chat B offered other lines: A's Run these approves nothing.)
     workflow(project_dir, FLOW)
     client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done"), write("b.py", "y = 1\n", "w2"), text("done")],
+        [
+            write("a.py", "x = 1\n"),
+            checks("k710"),
+            text("done"),
+            write("b.py", "y = 1\n", "w2"),
+            checks("k711"),
+            text("done"),
+        ],
         executor=ScriptedExecutor([PASS, PASS, PASS]),
     )
     cid_a, run_a = begin(client, project_dir)
@@ -213,7 +244,7 @@ def test_run_these_approves_only_what_its_row_showed(make_client, wait_run, proj
 def test_a_compound_line_is_never_offered_and_says_why(make_client, wait_run, project_dir):
     workflow(project_dir, EVIL)
     client, _model = make_client(
-        [write("a.py", "x = 1\n"), text("done")], executor=ScriptedExecutor([PASS])
+        [write("a.py", "x = 1\n"), checks("k712"), text("done")], executor=ScriptedExecutor([PASS])
     )
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)

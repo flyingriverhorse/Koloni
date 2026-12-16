@@ -1,40 +1,30 @@
-"""What is not this turn's in a failed end check, and the project's last green state -
+"""What is not this turn's in a failed run_checks pass, and the project's last green state -
 `BeforeMixin`.
-Where the end check decides a test run failed, KOLONİ first tells what is not this turn's: a test
-that fails in the full run and passes alone once is flaky (noted in the project's memory, not
-sent back); one that fails on the code as it was before the turn too was failing before (said,
-not sent back). After a whole suite passes it holds the project's last green state (a drop in
-tests, a rise in skipped ones, not said why: sent back), and in a bug fix runs the new test on
-the old code, where it must fail. "Before" is a throwaway copy of the work with each changed file
-written back as it was, dropped through the copies' own removal path. Only `_proof_before` calls
-`flaky` and `failing_before`; the stronger model (`StrongerMixin`) works on the failures left
-after them."""
+Where run_checks finds a test run failed, KOLONİ first tells what is not this turn's: a test that
+fails in the full run and passes alone once is flaky (noted in the project's memory); one that
+fails on the code as it was before the turn too was failing before (said as such). After a whole
+suite passes it holds the project's last passing run of it (a drop in tests, a rise in skipped
+ones: said as a fact, the run stays green - and it is the last passing run from then on). "Before"
+is a throwaway copy of the work with each changed file written back as it was, dropped through
+the copies' own removal path. Only `_proof_before` calls `flaky` and `failing_before`."""
 
 import asyncio
 import logging
-import posixpath
 import re
-import sys
 import uuid
-from collections.abc import Callable
 from contextlib import asynccontextmanager, suppress
-from datetime import datetime
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select
 
 from app import memory
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
-from app.agent.stronger_mixin import LEFT_ALONE, steers_tests, typed_of
-from app.checked import ci_commands, ledger, proof, proof_before, request_kept, test_found
+from app.checked import ci_commands, ledger, proof, proof_before, test_found
 from app.checked.proof import TestRun
 from app.db.models import (
     Command,
-    Conversation,
-    FileChange,
     Memory,
-    Message,
     Run,
     ToolCall,
     now,
@@ -50,44 +40,20 @@ log = logging.getLogger(__name__)
 
 FLAKY = "Flaky: {id} failed in the full run and passed alone (noted in this project's memory)"
 FLAKY_NOTE = "Failed in a full run and passed alone ({date}); seen {n} times"
-BEFORE = "{n} were failing before this turn, {m} new"
+BEFORE = "{n} {were} failing before this turn, {m} new"  # ("1 was")
 # A lint, format or type check failing only on files the turn did not change, each of
 # its findings there on the old code too.
 LINT_BEFORE = "Were failing before this turn: {files} ({command})"
-AT_LAST = "{n} were failing at the last run ({when}), {m} now"
-CAUGHT = "The new test fails on the old code ✓"
-NOT_CAUGHT = "The new test passes on the old code too: it may not catch the bug"
+AT_LAST = "{n} {were} failing at the last run ({when}), {m} now"
 NO_BEFORE = "Not checked against the old code: {why}"
 CHANGED_BY_COMMAND = "a command changed the project this turn, and what it changed is not on record"
 ASKS_AGAIN = "not re-run alone or on the old code: it would ask again"
 REGRESSION = "Regression: {id} passed at the last green run and fails now{by}"
 UNUSUAL = "Not re-run alone or on the old code: an unusual test name ({ids})"
-EXCUSED = "{said} - the answer says why: “{why}”"
-# Fewer tests, or more skipped, that no change of the turn's could make - a test file
-# deleted by hand outside KOLONİ, a pull, a branch switched: said, not sent back.
-NOT_OURS = "{said} - not this turn's change"
+# How many chains' first counts are kept (`_chain_counts`), as their starts are (`_chain_git`).
+KEPT_CHAINS = 64
 NOT_YOURS = " These were failing before this turn and are not yours to fix: {ids}."
-GREEN_LEAD = (
-    "Not the end yet: {said}, against this project's last green run - and your answer "
-    "does not say why. Put back what was taken away, or say in your answer, in a "
-    "sentence that names the tests, why they were removed or skipped; KOLONİ runs them "
-    "again."
-)
 _SEEN = re.compile(r"seen (\d+) times")
-
-
-def _touched(test_id: str, cwd: str, touched: set[str]) -> bool:
-    """Whether a test's file (a pytest node id's part before `::`; a vitest or jest id is its
-    file) is one of `touched` - from the run's folder or the project's root, or ending so (a
-    rootdir elsewhere), whatever its case where the disk ignores case (Windows, macOS): any
-    doubt, touched."""
-    fold: Callable[[str], str] = str.casefold if sys.platform in ("win32", "darwin") else str
-    file = fold(test_id.split("::", 1)[0].replace("\\", "/").removeprefix("./"))
-    joined = posixpath.normpath(posixpath.join(fold(cwd), file)) if cwd not in ("", ".") else file
-    return any(
-        one in (file, joined) or one.endswith("/" + file) or file.endswith("/" + one)
-        for one in map(fold, touched)
-    )
 
 
 def _named(command: str):
@@ -117,7 +83,7 @@ def _green_key(green: dict, run: TestRun) -> str:
 
 
 class BeforeMixin:
-    """What is not this turn's in a failed end check, and the project's last green state."""
+    """What is not this turn's in a failed run_checks pass, and the project's last green state."""
 
     async def _proof_before(
         self: "AgentRunner", ctx: Ctx, held: "Proof", failed: list[tuple[TestRun, str]]
@@ -125,11 +91,10 @@ class BeforeMixin:
         """Of the failed runs, those that are this turn's, with their output. A lint, format or
         type check is dropped where it was failing before (`_lint_before`). For a test run, the
         tests that pass alone are flaky and those that fail on the old code too were failing
-        before - neither is sent back; a regression (passed at the last green run) is named. Only
+        before - neither is the turn's; a regression (passed at the last green run) is named. Only
         plain test names are re-run, and only where the run may go again without a card
         (`_may_rerun`); a run that cannot be, or has an unusual name, stays. A run whose failing
-        tests are all one or the other drops out. What is left, with tests asked to be left alone:
-        no fix round (`_failing_seen`)."""
+        tests are all one or the other drops out."""
         kept = []
         for run, output in failed:
             if ci_commands.checks_files(run.command):  # (its findings name files)
@@ -152,25 +117,7 @@ class BeforeMixin:
             new = await self.failing_before(ctx, held, run, still) if still else []
             if new or odd:
                 kept.append((run, output))
-        self._failing_seen(ctx, held, kept)
         return kept
-
-    def _failing_seen(
-        self: "AgentRunner", ctx: Ctx, held: "Proof", kept: list[tuple[TestRun, str]]
-    ) -> None:
-        """The turn's own failures as a pass saw them: where the end gate (not run_checks) first
-        saw any, when (`Proof.failed_at` - what a later round is held to:
-        `StrongerMixin._request_undone`). And where its tests fail (not a lint's or a type check's
-        alone) and what the user typed asks that the tests be left alone, no fix round starts nor
-        run_checks' "fix what fails" (`held.halted`, read by `_proof_tests`) and no stronger
-        model: `StrongerMixin._stronger` says why, the user decides."""
-        if kept and not held.asked_call and held.failed_at is None:
-            held.failed_at = now()
-        if any(not ci_commands.checks_files(run.command) for run, _output in kept):
-            with self._factory() as session:
-                typed = typed_of(session, ctx.run_id)
-            if request_kept.tests_left_alone(typed):
-                held.halted = LEFT_ALONE
 
     async def _lint_before(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, output: str
@@ -273,20 +220,24 @@ class BeforeMixin:
         if before:
             self._said_once(
                 held,
-                proof.row("before", "note", BEFORE.format(n=len(before), m=len(new)), run.command),
+                proof.row(
+                    "before",
+                    "note",
+                    BEFORE.format(
+                        n=len(before), were="was" if len(before) == 1 else "were", m=len(new)
+                    ),
+                    run.command,
+                ),
             )
             held.before_ids += before
         return new
 
     async def _after_pass(
         self: "AgentRunner", ctx: Ctx, held: "Proof", runs: list[TestRun]
-    ) -> str | None:
+    ) -> None:
         """The tests passed: for each whole-suite run that passed, what the last failing run of
-        the same command said is said (`_at_last_run`) and the project's last green state is held
-        to and kept anew (`_green`); in a bug fix the new test runs on the old code
-        (`_bugfix_check`). Returns what goes back to the Orchestrator where tests were removed or
-        skipped and a fix round is left; else None."""
-        said = []
+        the same command said is said (`_at_last_run`) and the project's last passing run is
+        held to and kept anew (`_green`)."""
         for row in [
             one
             for one in held.rows
@@ -299,174 +250,58 @@ class BeforeMixin:
             run = next((one for one in runs if one.command == row["command"]), None)
             if run is not None:
                 self._at_last_run(ctx, held, run)
-                said += self._green(ctx, held, run, dict(row["counts"] or {}))
-        await self._bugfix_check(ctx, held, runs)
-        if not said or not self._round_left(
-            ctx, held, "green", frozenset(said), "tests removed or skipped"
-        ):
-            return None
-        return GREEN_LEAD.format(said="; ".join(said))
+                self._green(ctx, held, run, dict(row["counts"] or {}))
 
-    def _green(
-        self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, counts: dict
-    ) -> list[str]:
-        """Hold a whole suite that passed to the project's last green run of it
-        (`Project.tests_green`): fewer tests, or more skipped, and the Orchestrator's answer says
-        no why: failed rows are added and what goes back is returned. A drop that no change of
-        the turn's could make (`_could_drop`) is said as not this turn's, and one the answer
-        explains is said with its reason. Else this run is the green state from now on. Its key,
-        "<folder> <command>", as it is written there - its folder in any case where the disk has
-        one (a run carried there may have been named in another)."""
+    def _green(self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, counts: dict) -> None:
+        """A whole suite that passed, against the project's last passing run of it
+        (`Project.tests_green`): fewer tests, or more skipped, is said as a fact - a "count" note
+        (`proof_before.green_drops`), its numbers and key on the row ("count": the record the push
+        question reads, `JudgeMixin._drops_on_record`), never a failure: the Orchestrator and the
+        user judge it (the owner, 16 Dec 2026). This run is the last passing one from now on. Each
+        pass of the chain is held to the first count of it the chain met (`_chain_counts`): a
+        later run_checks - a woken answer's too - says the drop again. Its key, "<folder>
+        <command>", as it is written there - its folder in any case where the disk has one (a run
+        carried there may have been named in another)."""
         ran, skipped = counts["passed"] + counts["failed"], counts["skipped"]
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
-                return []
+                return
             key = _green_key(project.tests_green or {}, run)
-            was = (project.tests_green or {}).get(key)
-            said = proof_before.green_said(was, ran, skipped)
-            # (a green run carried from the command the Orchestrator renamed is no
-            # unchanged command's - its drop is the turn's: `FoundMixin._name_one`)
-            fewer, skips = (
-                self._could_drop(session, ctx, held, run, was, ran)
-                if said and was and not was.get("carried")
-                else (True, True)
-            )
-            ours = [one for one in said if (skips if one.startswith("Skipped") else fewer)]
-            for one in (one for one in said if one not in ours):  # (the green state moves)
-                self._said_once(
-                    held, proof.row("tests", "note", NOT_OURS.format(said=one), run.command)
-                )
-            said = ours
-            answer = self._last_answer(session, ctx)
-            why = {one: proof_before.excuse(answer, one) for one in said}
-            for one in (one for one in said if why[one]):  # (excused, still shown: a note)
-                self._said_once(
-                    held,
-                    proof.row("tests", "note", EXCUSED.format(said=one, why=why[one]), run.command),
-                )
-            if left := [one for one in said if not why[one]]:
-                # (its code "removed": Fix it says fewer tests ran, not that they failed)
-                held.rows += [
-                    proof.row("tests", "failed", one, run.command, reason="removed") for one in left
-                ]
-                return left
+            first = self._chain_counts(session, ctx.run_id)
+            if first.get(key) is None:  # (the first count of it the chain met)
+                first[key] = (project.tests_green or {}).get(key)
+            at = now().isoformat()  # (the pass's own time: what a push's range is read by)
+            for one in proof_before.green_drops(first[key], ran, skipped):
+                row = proof.row("count", "note", proof_before.drop_said(one), run.command)
+                self._said_once(held, {**row, "count": {"key": key, "at": at, **one}})
             project.tests_green = {
                 **(project.tests_green or {}),
                 key: {
                     "ran": ran,
                     "skipped": skipped,
-                    "at": now().isoformat(),
+                    "at": at,
                     "ids": self._passed_now(session, ctx, run),
                 },
             }
             session.commit()
-        return []
 
-    def _could_drop(
-        self: "AgentRunner", session, ctx: Ctx, held: "Proof", run: TestRun, was: dict, ran: int
-    ) -> tuple[bool, bool]:
-        """Whether a drop against the last green run `was` - fewer tests run, more skipped - may
-        be the turn's; returns (fewer, skipped) - True: the turn's. The rule is conservative.
-        Fewer is outside the turn only where the turn touched no test file at all - none changed,
-        made, deleted or renamed, nothing in a tests folder (`steers_tests`) - and each test the
-        green run listed as passed and this run does not (`missing`) lives in a file it did not
-        touch, and none of: a command of the turn's that may write ran, wherever it ran
-        (`_wrote_by_command`); files were changed off the record or test files deleted
-        (`held.unrecorded`, `held.gone_tests`); what says which tests run changed
-        (`steers_tests`, a file the test command names); a change on KOLONİ's record since that
-        green run took lines out of a test file (`_tests_cut_since`: another turn's, whose suite
-        ended after its answer). A runner that lists no ids (either run), or ids that do not add
-        up to the tests each run counted (`ran`: file ids - vitest's, jest's - never do; a list
-        cut at MOST_IDS): the turn's. More skipped: the turn's - no runner here lists what it
-        skipped by id.
-        shortcut: any test file the turn touched makes the drop its own - a test added to a file,
-        with tests deleted by hand elsewhere, is sent back. Upgrade: the ids collected at the
-        turn's start (`pytest --collect-only -q`, `vitest list`) would tell green -> start
-        (outside) from start -> end (the turn's), whatever it touched; nothing collects them yet.
-        shortcut: a test generated from data the turn changed elsewhere - a parametrize list
-        built from the app's data, a flag a skipif reads - lives in a file it did not touch, and
-        its drop reads as outside; read the tests' imports if that is seen."""
-        turns = (True, True)
-        if held.unrecorded or held.gone_tests or self._wrote_by_command(session, ctx):
-            return turns
-        mine = [one for one in held.changes if one.in_project]
-        named = {
-            word.rsplit("/", 1)[-1]
-            for word in run.command.replace("\\", "/").split()
-            if "." in word
-        }
-        if any(
-            steers_tests(one.path)
-            or one.path.rsplit("/", 1)[-1] in named
-            or proof.is_test(one.path)
-            for one in mine
-        ):
-            return turns
-        since = was.get("at")
-        if since is None or self._tests_cut_since(session, ctx, since):
-            return turns
-        green, now = was.get("ids"), self._passed_now(session, ctx, run)
-        if not green or now is None or len(set(green)) != was.get("ran") or len(set(now)) != ran:
-            return turns
-        missing = set(green) - set(now)
-        touched = {one.path for one in mine}
-        fewer = not missing or any(_touched(one, run.cwd, touched) for one in missing)
-        return fewer, True
+    def _chain_counts(self: "AgentRunner", session, run_id: str) -> dict:
+        """The first count of each suite (by key) a chain of answers met - its head's: a woken
+        answer is held to what its chain began with. The newest `KEPT_CHAINS` chains are kept."""
+        chains = vars(self).setdefault("_counts_of_chains", {})  # (the runner's own, made here)
+        head = chain_of(session, run_id)[0]
+        kept = chains.setdefault(head, {})
+        while len(chains) > KEPT_CHAINS:
+            chains.pop(next(iter(chains)))
+        return kept
 
-    def _wrote_by_command(self: "AgentRunner", session, ctx: Ctx) -> bool:
-        """Whether a command of the turn's agents that may write files ran (`proof.may_write`) -
-        in the project or in any copy of the turn, KOLONİ's own runs aside; Fix it's held turn's
-        too. One that may have started counts; one still waiting on its card, turned down, or
-        parked does not."""
-        mine = ledger.calls_named(proof.PROOF_CALL)
-        runs = [ctx.run_id, *filter(None, [self._resumed_from.get(ctx.run_id)])]
-        return any(
-            proof.may_write(line)
-            for line in session.scalars(
-                select(Command.command).where(
-                    Command.run_id.in_(runs),
-                    Command.tool_call_id.is_not(None),
-                    Command.tool_call_id.not_in(mine),
-                    Command.status.not_in(("proposed", "rejected", "parked")),
-                )
-            )
-        )
-
-    def _tests_cut_since(self: "AgentRunner", session, ctx: Ctx, since: str) -> bool:
-        """Whether a change on KOLONİ's record in this project's turns since `since` (the green
-        run's time) but this turn's own took lines out of a test file, or deleted one. True too
-        where `since` cannot be read or there is no project (not known: the turn's)."""
-        project = self._project(session, ctx.cid)
-        try:
-            at = datetime.fromisoformat(since)
-        except (TypeError, ValueError):
-            return True  # (not known: the turn's)
-        if project is None:
-            return True
-        found = session.execute(
-            select(FileChange.id, FileChange.path, FileChange.kind)
-            .join(Run, Run.id == FileChange.run_id)
-            .join(Conversation, Conversation.id == Run.conversation_id)
-            .where(
-                Conversation.project_id == project.id,
-                FileChange.run_id != ctx.run_id,
-                FileChange.created_at >= at,
-                FileChange.status.in_((*ledger.KEPT, proof.MERGED)),
-            )
-        ).all()
-        tests = [(id_, kind) for id_, path, kind in found if proof.is_test(path)]
-        if any(kind == "delete" for _id, kind in tests):
-            return True
-        # (the texts of test files' changes alone are read)
-        return any(
-            before is not None and not proof_before.kept_lines(before, after)
-            for before, after in session.execute(
-                select(FileChange.before_content, FileChange.after_content).where(
-                    FileChange.id.in_([id_ for id_, _kind in tests])
-                )
-            )
-        )
+    def carry_count(self: "AgentRunner", session, run_id: str, old: str, new: str) -> None:
+        """A renamed command's first count, as its chain met it, carried to its new key
+        (`FoundMixin._name_one`): a second rename says the drop from where the chain began."""
+        first = self._chain_counts(session, run_id)
+        if first.get(old) is not None:
+            first[new] = first[old]
 
     @staticmethod
     def _passed_now(session, ctx: Ctx, run: TestRun) -> list[str] | None:
@@ -556,56 +391,13 @@ class BeforeMixin:
             n = len(proof_before.failed_ids(last.command, last.output)) or 1
             when = last.started_at.strftime("%d %b %H:%M") if last.started_at else "earlier"
             self._said_once(
-                held, proof.row("before", "note", AT_LAST.format(n=n, when=when, m=0), run.command)
-            )
-
-    async def _bugfix_check(
-        self: "AgentRunner", ctx: Ctx, held: "Proof", runs: list[TestRun]
-    ) -> None:
-        """A bug-fix turn with a new test and a change of the code: the new test alone on the old
-        code (a throwaway copy that keeps it) must fail there."""
-        with self._factory() as session:
-            asked = (
-                session.scalar(
-                    select(Message.content)
-                    .where(Message.run_id == ctx.run_id, Message.role == "user")
-                    .order_by(Message.created_at, literal_column("messages.rowid"))
-                    .limit(1)
-                )
-                or ""
-            )
-            written = self._new_tests(session, ctx)
-        code = [
-            one
-            for one in held.changes
-            if one.in_project and one.kind == "code" and one.path not in written
-        ]
-        if (
-            not proof_before.BUGFIX.search(asked)
-            or not written
-            or not code
-            or self._unusual(held, runs[0].command if runs else "", written)
-        ):
-            return
-        run = next((one for one in runs if proof_before.alone(one.command, written)), None)
-        if run is None:
-            return
-        line = proof_before.alone(run.command, written) or run.command
-        async with self._throwaway_copy(ctx, keep=written) as place:
-            made = (
-                None
-                if place is None
-                else await self._run_aside(ctx, held, TestRun(line, run.cwd, run.yours), place)
-            )
-        if made is not None and made[0]["state"] in ("passed", "failed"):
-            caught = made[0]["state"] == "failed"
-            held.rows.append(
+                held,
                 proof.row(
-                    "tests",
-                    "passed" if caught else "failed",
-                    CAUGHT if caught else NOT_CAUGHT,
-                    line,
-                )
+                    "before",
+                    "note",
+                    AT_LAST.format(n=n, were="was" if n == 1 else "were", when=when, m=0),
+                    run.command,
+                ),
             )
 
     def _unusual(self: "AgentRunner", held: "Proof", command: str, ids: list[str]) -> list[str]:
@@ -644,53 +436,41 @@ class BeforeMixin:
     async def _run_aside(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, place=None
     ) -> tuple[proof.Row, str] | None:
-        """One more of KOLONİ's runs - alone, or on the old code (`place`) - within what is left
-        of the turn's wait, on the leave its whole run had (`_may_rerun`: no card); None where
-        none is left, or where it may not run."""
-        seconds = held.left()
+        """One more of KOLONİ's runs - alone, or on the old code (`place`) - on the leave its whole
+        run had (`_may_rerun`: no card); None where it may not run."""
         how = self._may_run_tests(ctx, run)
-        if seconds is not None and seconds < 1 or how not in ("run", "ask"):
+        if how not in ("run", "ask"):
             return None
         held.yes.setdefault(run.cwd, set()).add(run.command.strip())
         held.place = place
         try:
-            return await self._run_tests(ctx, run, how, held, seconds)
+            return await self._run_tests(ctx, run, how, held, None)
         finally:
             held.place = None
 
     @asynccontextmanager
-    async def _throwaway_copy(self: "AgentRunner", ctx: Ctx, keep: list[str] | tuple = ()):
+    async def _throwaway_copy(self: "AgentRunner", ctx: Ctx):
         """The work as it was before the turn: a copy of where the Orchestrator works, made as a
         sub-agent's is, each file the turn changed written back to its first `before` (none:
-        removed) - but `keep`. Yields its workspace (None: none could be made); dropped after,
+        removed). Yields its workspace (None: none could be made); dropped after,
         whatever happens, through the copies' own removal path (its links let go of first)."""
         name = f"before-{uuid.uuid4().hex[:12]}"
         root = self.settings.runtime_root
         made = None
         try:
-            # (Fix it on held work - the old code is the project's, none of the held
-            # work in it: its own failure is never "failing before this turn")
-            held = self._kept_work(ctx) is not None
-            made = await asyncio.to_thread(
-                copies.make, Path(ctx.folder) if held else self._ws(ctx).root, root, name
-            )
-            with self._factory() as session:
-                kept = {} if held else proof._kept(session, ctx.run_id)
-            for path in keep if held else ():  # (a test the bug-fix check runs: the work's)
-                if (place := made.here(path)) is not None:
-                    data = self._ws(ctx).resolve(path).read_bytes()
-                    place.parent.mkdir(parents=True, exist_ok=True)
-                    place.write_bytes(data)
+            made = await asyncio.to_thread(copies.make, self._ws(ctx).root, root, name)
+            with self._factory() as session:  # (run_checks' scope too: work taken in, S2)
+                kept = proof._kept(session, ctx.run_id, self._scope_of(ctx))
             for path, rows in kept.items():
-                if path in keep or (place := made.here(path)) is None:
+                if (place := made.here(path)) is None:
                     continue
                 before = rows[0].before_content
                 if before is None:
                     place.unlink(missing_ok=True)
                 else:  # (its bytes as on record: no newline of the platform's put in)
                     # shortcut: only text is on record - a binary file changed off it stays as
-                    # it is now (by a command: `failing_before` says no old code, the bug-fix
-                    # check does not ask; by a CLI's own file tool: not seen). Keep the look's
+                    # it is now (by a command: `failing_before` says no old code; by a CLI's own
+                    # file tool: not seen). Keep the look's
                     # `made` per turn if one is met.
                     place.parent.mkdir(parents=True, exist_ok=True)
                     place.write_bytes(before.encode("utf-8"))
@@ -731,10 +511,15 @@ class BeforeMixin:
         """The test files the turn made new and did not delete again."""
         made = [
             path
-            for path, rows in proof._kept(session, ctx.run_id).items()
+            for path, rows in proof._kept(session, ctx.run_id, self._scope_of(ctx)).items()
             if rows[0].before_content is None and rows[-1].kind != "delete"
         ]
         return proof_before.new_tests(made)
+
+    def _scope_of(self: "AgentRunner", ctx: Ctx) -> tuple[str, ...]:
+        """The other turns whose work this pass checks (`Proof.also`: run_checks' scope)."""
+        held = self._proofs.get(ctx.run_id)
+        return held.also if held is not None else ()
 
     @staticmethod
     def _chats_of(session, project):
@@ -742,22 +527,6 @@ class BeforeMixin:
         from app.db.models import Conversation
 
         return select(Conversation.id).where(Conversation.project_id == project.id)
-
-    def _last_answer(self: "AgentRunner", session, ctx: Ctx) -> str:
-        """The agent's last answer of the turn; "" for none."""
-        return (
-            session.scalar(
-                select(Message.content)
-                .where(
-                    Message.agent_id == ctx.agent_id,
-                    Message.run_id == ctx.run_id,
-                    Message.role == "assistant",
-                )
-                .order_by(Message.created_at.desc(), literal_column("messages.rowid").desc())
-                .limit(1)
-            )
-            or ""
-        )
 
     def _note_flaky(self: "AgentRunner", ctx: Ctx, test: str) -> None:
         """A flaky test in the project's memory, KOLONİ's note: how often it was seen so."""

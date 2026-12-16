@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { contrasts, level, LINK, OWN, putAppBack } from './helpers'
+import { contrasts, LINK, OWN, putAppBack } from './helpers'
 import { APP_PORT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: it opens no fresh chat, so it starts from the defaults too, not from
@@ -68,7 +68,14 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   const conversation = await page.request.post('/api/conversations', { data: { project_id: pid }, headers: OWN })
   const cid = (await conversation.json()).id
   // (The Lead writes itself: the project's, every chat's - tek-ev. A touch makes this chat the one opened.)
-  expect((await page.request.patch('/api/settings', { data: { lead_work: 'itself' }, headers: OWN })).ok()).toBe(true)
+  expect(
+    (
+      await page.request.patch('/api/settings', {
+        data: { lead_work: 'itself', spawn_approval: 'always' },
+        headers: OWN,
+      })
+    ).ok(),
+  ).toBe(true)
   expect(
     (await page.request.patch(`/api/conversations/${cid}`, { data: { plan_first: false }, headers: OWN })).ok(),
   ).toBe(true)
@@ -84,13 +91,14 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   const status = page.getByRole('button', { name: '⑂ main · 1 changed' })
   await expect(status).toBeVisible(READ)
 
-  await level(page, 'ask')
   await page.getByLabel('Message', { exact: true }).fill('two coders in their own copies, in git')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
   for (const _ of [1, 2]) await chat.getByRole('button', { name: 'Open agent' }).first().click()
-  // Coder 2 is done and asks; Coder is still at work in its copy.
-  await expect(chat.getByText("Take in Coder 2's work? · 1 file")).toBeVisible({ timeout: 15_000 })
+  // Coder 2 is done and its card waits; Coder is still at work on its branch (0.2.0: each on a branch of its own).
+  await expect(chat.getByText(/^Merge koloni\/coder-2-[0-9a-f]{6} into main\? · 1 file$/)).toBeVisible({
+    timeout: 15_000,
+  })
 
   // Where the work is, in the Source Control bar (0.1.11; it was the top bar's map): the agents' copies of this chat
   // and the other branches, each a section folded until asked for - with its count and a line - and in words once opened.
@@ -102,17 +110,22 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await expect(map).toBeVisible()
   const copies = map.getByRole('group', { name: 'Agents’ copies' })
   const others = map.getByRole('group', { name: 'Branches' })
-  await expect(copies.locator('summary')).toHaveText(/^Agents’ copies2Coder · working · Coder 2 · finished/, READ)
+  // (0.2.0: a finished agent's copy is kept on its card at once - "kept", with Look to its card.)
+  await expect(copies.locator('summary')).toHaveText(/^Agents’ copies2Coder · working · Coder 2 · kept/, READ)
   // (either order: the two branches' commits may share a second, and then their order is not the test's to say)
-  await expect(others.locator('summary')).toHaveText(/^Branches2(docs · spike|spike · docs)$/)
+  // (and the two Coders' own, koloni/… - 0.2.0: each works on a branch of its own)
+  await expect(others.locator('summary')).toHaveText(/^Branches4/)
+  for (const one of ['docs', 'spike', 'koloni/coder-2-', 'koloni/coder-'])
+    await expect(others.locator('summary')).toContainText(one)
   await expect(map.locator('.git-row').first()).toBeHidden()
   await copies.locator('summary').click()
   await others.locator('summary').click()
   const row = (what: string | RegExp) => map.locator('.git-row', { hasText: what })
   await expect(row(/^Coder · working/)).toContainText('1 file so far')
-  await expect(row(/^Coder · /)).toContainText('goes into main when you take it in')
-  await expect(row(/^Coder 2 · /)).toContainText('finished, waits for you')
-  await expect(row(/^Coder 2 · /).getByRole('button', { name: 'Take in…' })).toBeVisible()
+  await expect(row(/^Coder · /)).toContainText('waits on its card when it finishes')
+  await expect(row(/^Coder 2 · /)).toContainText('kept')
+  await expect(row(/^Coder 2 · /)).toContainText('goes in only once it is taken in')
+  await expect(row(/^Coder 2 · /).getByRole('button', { name: 'Look' })).toBeVisible()
   await expect(row('Branch spike')).toContainText('not joined')
   await expect(row('Branch spike')).toContainText('1 commit ahead of main')
   await expect(row('Branch spike')).toContainText('nobody said where it goes')
@@ -120,7 +133,7 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await expect(map.getByRole('region', { name: 'Changes' }).getByRole('listitem')).toHaveText(['hello.pyM'])
   // K-dallar: each branch with its last commit; no switch while a coder works in the project.
   await expect(row('Branch spike')).toContainText(/[0-9a-f]{7} spike · /)
-  await expect(others).toContainText("Can't switch branches now: Coder is at work — wait for the turn to end.", READ)
+  await expect(others).toContainText("Can't switch branches now: Coder is at work — wait for the answer to end.", READ)
   await expect(row('Branch spike').getByRole('button', { name: 'Switch to' })).toBeDisabled()
   await both(page, map, 'map')
   // Every word of it stands out from what it is on, light and dark (contrast 4.5 or more).
@@ -141,20 +154,25 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   const DOCS = /^docs[0-9a-f]{7} · .* ago$/
   const SPIKE = /^spike1 ahead · [0-9a-f]{7} · .* ago$/
   const either = new RegExp(`${DOCS.source}|${SPIKE.source}`)
+  // (and the two Coders' own koloni/… branches, 0.2.0)
+  const KOLONI = /^koloni\/coder-/
   await expect(picker.getByRole('option')).toHaveText([
     '+ New branch…',
     /^main[0-9a-f]{7} · .* ago · 1 changed$/,
-    either,
-    either,
+    new RegExp(`${either.source}|${KOLONI.source}`),
+    new RegExp(`${either.source}|${KOLONI.source}`),
+    new RegExp(`${either.source}|${KOLONI.source}`),
+    new RegExp(`${either.source}|${KOLONI.source}`),
   ])
+  await expect(picker.getByRole('option').filter({ hasText: KOLONI })).toHaveCount(2)
   for (const one of [DOCS, SPIKE]) await expect(picker.getByRole('option').filter({ hasText: one })).toHaveCount(1)
   await expect(picker.getByRole('option', { name: /^main/ })).toHaveAttribute('aria-current', 'true')
-  await expect(picker).toContainText("Can't switch branches now: Coder is at work — wait for the turn to end.", READ)
+  await expect(picker).toContainText("Can't switch branches now: Coder is at work — wait for the answer to end.", READ)
   for (const name of [/New branch/, /^spike/]) {
     await expect(picker.getByRole('option', { name })).toHaveAttribute('aria-disabled', 'true')
     await expect(picker.getByRole('option', { name })).toHaveAttribute(
       'title',
-      'Coder is at work — wait for the turn to end',
+      'Coder is at work — wait for the answer to end',
     )
   }
   await expect(picker.getByRole('button')).toHaveCount(0)
@@ -174,11 +192,11 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await page.keyboard.press('Escape')
   await expect(picker).toBeHidden()
   await expect(status).toBeFocused()
-  // In a narrow window the bar lies over the page: Take in… in it closes it first - the inspector it opens is in sight.
+  // In a narrow window the bar lies over the page: Look in it closes it first - the inspector it opens is in sight.
   const inspector = page.getByRole('complementary', { name: 'Inspector' })
   await page.setViewportSize({ width: 1100, height: 900 })
   await row(/^Coder 2 · /)
-    .getByRole('button', { name: 'Take in…' })
+    .getByRole('button', { name: 'Look' })
     .click()
   await expect(map).toBeHidden()
   await expect(inspector).toBeVisible()
@@ -233,14 +251,15 @@ test('the project’s git in the top bar, its branch picker, where the work is i
 
   // A branch switched while the turn works is said in the chat at its end, with the way to the map.
   git('switch', '-q', '-c', 'fix-login')
-  await chat.getByRole('button', { name: 'Take in', exact: true }).click()
-  await expect(chat.getByText("Take in Coder's work? · 1 file")).toBeVisible({ timeout: 40_000 })
-  // (its copy was made on main: what it takes in goes onto fix-login now)
-  await expect(chat.getByText('made on main, the project is now on fix-login')).toBeVisible()
+  // (Each Coder's branch was made from main, and its card merges into main: both are discarded here.)
+  await chat.getByRole('button', { name: 'Discard' }).click()
+  await expect(chat.getByText(/^Merge koloni\/coder-[0-9a-f]{6} into main\? · 1 file$/)).toBeVisible({
+    timeout: 40_000,
+  })
   await chat.getByRole('button', { name: 'Discard' }).click()
   const said = chat.locator('.git-said')
   await expect(said).toContainText(
-    'The project was switched to branch fix-login during this turn (it was on main). Not reported.',
+    'The project was switched to branch fix-login during this answer (it was on main). Not reported.',
     { timeout: 15_000 },
   )
   await both(page, said, 'chat-warning')

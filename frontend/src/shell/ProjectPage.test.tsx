@@ -14,13 +14,11 @@ const project: Project = {
   exec_location: 'host',
   docker_image: null,
   docker_network: false,
-  continue_steps: 25,
   measure_command: null,
   tests_found: {},
   test_commands: {},
   test_runs: [],
   memory_links: [],
-  finish_way: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
@@ -31,12 +29,11 @@ const project: Project = {
 }
 const base = { project, dockerAvailable: true, dockerError: null, onClose: () => {} }
 
-/** The server, by what is asked: no map, no rules, no other project's instructions; a pull request may be opened. */
+/** The server, by what is asked: no map, no rules, no other project's instructions. */
 function server(over: (path: string) => unknown = () => undefined) {
   return vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
     const said = over(path)
     if (said !== undefined) return said as never
-    if (path.endsWith('/pull-request')) return { why_not: null } as never
     if (path.endsWith('/sites') || path.endsWith('/allowed')) return [] as never
     if (path.endsWith('/map')) throw new ApiError(404, 'no map')
     return { paths: [], more: 0, partial: false } as never
@@ -55,7 +52,7 @@ test('the page is the project’s: its name and folder, what its .koloni/ keeps,
     within(screen.getByRole('form', { name: 'Project page' }))
       .getAllByRole('heading', { level: 3 })
       .map(one => one.textContent),
-  ).toEqual(['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Limits', 'Runs without asking'])
+  ).toEqual(['Commands', 'Tests and git', 'New chats here start with', 'Memory', 'Runs without asking'])
   // (The rules' own headings come under Runs without asking, not under Memory.)
   await userEvent.click(screen.getByRole('button', { name: 'Show the rules' }))
   const outline = within(screen.getByRole('form', { name: 'Project page' }))
@@ -249,34 +246,6 @@ test('the first save that puts settings into the folder’s .koloni/ says so, on
   expect(status).toHaveTextContent(/^Saved$/)
 })
 
-test('K-devam-butce: how many more steps Continue gives is the project’s, under Limits: a whole number from 1 to 200 (0.1.11)', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  render(<ProjectPage {...base} onSave={onSave} />)
-  const field = screen.getByLabelText('Continue gives this many more steps')
-  expect(field).toHaveValue('25')
-  expect(
-    screen.getByText(/What Continue gives an agent stopped at a step limit.*a fresh app step limit instead/),
-  ).toBeInTheDocument()
-  // (the step limit itself is Settings': named, a link to it - Limits and money, its More open)
-  expect(field.closest('.set-row')).toHaveTextContent(
-    'The step limit itself is in Settings › Limits and money (Steps an agent may take).',
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Settings › Limits and money' }))
-  expect(useApp.getState().settingsAsked?.section).toBe('more-limits')
-  // (left as it is, there is nothing to save: no Save)
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  for (const bad of ['', '0', '201', '2.5']) {
-    await userEvent.clear(field)
-    if (bad) await userEvent.type(field, bad)
-    expect(field).toBeInvalid()
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-  }
-  await userEvent.clear(field)
-  await userEvent.type(field, '40')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ continue_steps: 40 })
-})
-
 test('the measure command is set beside the test command, saying its last line is the score; sent only when changed', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   const { unmount } = render(<ProjectPage {...base} onSave={onSave} />)
@@ -295,29 +264,6 @@ test('the measure command is set beside the test command, saying its last line i
   await userEvent.clear(screen.getByLabelText('Measure command'))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ measure_command: '' })
-})
-
-test('K-dal-takim D2: how a finished branch reaches yours - a pull request greyed out with why, sent only when changed', async () => {
-  let whyNot: string | null = 'gh is not logged in: run gh auth login'
-  server(path => (path.endsWith('/pull-request') ? { why_not: whyNot } : undefined))
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const view = render(<ProjectPage {...base} onSave={onSave} />)
-  const pr = await screen.findByRole('radio', { name: /Open a pull request/ })
-  await act(async () => {})
-  expect(pr).toBeDisabled()
-  expect(screen.getByText(/Not now: gh is not logged in: run gh auth login/)).toBeInTheDocument()
-  expect(screen.getByText(/Not chosen yet: the first finished branch on a GitHub project asks/)).toBeInTheDocument()
-  expect(screen.getByText(/A pushed branch runs the repository’s own CI/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('radio', { name: /Merge here/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ finish_way: 'merge' })
-  view.unmount()
-  whyNot = null
-  render(<ProjectPage {...base} project={{ ...project, finish_way: 'merge' }} onSave={onSave} />)
-  await act(async () => {})
-  await userEvent.click(screen.getByRole('radio', { name: /Open a pull request/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ finish_way: 'pull_request' })
 })
 
 test('a test command the Orchestrator named is listed, its word that there are none too, with Forget it; with none, nothing of it is shown', async () => {
@@ -604,4 +550,38 @@ test('a chat’s “Keep for this project” while the page is open: what was no
   expect(screen.getAllByRole('status').at(-1)).toHaveTextContent(/not saved: .*Other folders/)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ also_in: [], read_in: [] })
+})
+
+test('a folder that is no git repository yet (added before 0.2.0) is offered “Make this a git repository”: what KOLONİ did is said, and the button goes', async () => {
+  let offered = true
+  server(path => (path.endsWith('/git-start') ? { offered, why_not: null } : undefined))
+  const said = 'KOLONİ made this folder a git repository and committed 2 files as its first commit (abc1234).'
+  const post = vi.spyOn(api, 'post').mockImplementation(async () => {
+    offered = false
+    return { ...project, git_start: said } as never
+  })
+  render(<ProjectPage {...base} onSave={vi.fn()} />)
+  const group = await screen.findByRole('region', { name: 'Git repository' })
+  await userEvent.click(within(group).getByRole('button', { name: 'Make this a git repository' }))
+  expect(post).toHaveBeenCalledWith('/projects/p/git-start')
+  expect(await within(group).findByText(said)).toBeInTheDocument()
+  await vi.waitFor(() => expect(within(group).queryByRole('button')).toBeNull())
+})
+
+test('what KOLONİ said when the project was added stays on the page; a repository with a commit is offered nothing', async () => {
+  const said = 'KOLONİ did not make this folder a git repository: git was not found on this machine.'
+  server(path => (path.endsWith('/git-start') ? { offered: false, why_not: null } : undefined))
+  render(<ProjectPage {...base} project={{ ...project, git_start: said }} onSave={vi.fn()} />)
+  const group = screen.getByRole('region', { name: 'Git repository' })
+  expect(group).toHaveTextContent(said)
+  expect(within(group).queryByRole('button')).toBeNull()
+})
+
+test('where no first commit is made, the page says why and offers no button', async () => {
+  const why = 'this repository has changes staged and no commit yet: make its first commit yourself'
+  server(path => (path.endsWith('/git-start') ? { offered: false, why_not: why } : undefined))
+  render(<ProjectPage {...base} onSave={vi.fn()} />)
+  const group = await screen.findByRole('region', { name: 'Git repository' })
+  expect(group).toHaveTextContent(`No first commit is made here: ${why}.`)
+  expect(within(group).queryByRole('button')).toBeNull()
 })

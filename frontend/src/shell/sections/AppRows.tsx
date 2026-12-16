@@ -6,8 +6,7 @@ import { GUIDE, type GuidePlace } from '../guide'
 import { LANGUAGES } from '../ProjectSettings'
 import { fromOf, Marked, type Other, Row } from './part'
 
-type WholeKey =
-  'compact_at' | 'max_steps' | 'max_files' | 'max_mb' | 'stuck_minutes' | 'turn_hours' | 'runs_at_once' | 'workers'
+type WholeKey = 'compact_at' | 'max_files' | 'max_mb' | 'stuck_minutes' | 'turn_hours' | 'runs_at_once' | 'workers'
 
 /** One whole-number setting of the app's own, kept at `path` (a flag), as a row of the section that holds it. */
 interface Whole {
@@ -32,7 +31,7 @@ const TREE_HINT =
 
 /**
  * The app's whole-number rows (0.1.11: each in the section it belongs to, saved by that section's Save; The app's
- * Agents section before). The ranges: app/config.py max_steps, app/nights/away.py STUCK_RANGE and CEILING_RANGE,
+ * Agents section before). The ranges: app/agent/limits_mixin.py STUCK_RANGE and CEILING_RANGE,
  * app/memory/knowledge.py FILES_RANGE and MB_RANGE, app/checked/proof.py TEST_RUNS_RANGE and TEST_WORKERS_RANGE - the
  * source of truth.
  */
@@ -49,18 +48,6 @@ const WHOLES = {
     why: 'For every project: once an agent’s context passes this much of its model’s window, the older part is summarised before its next step.',
     doc: GUIDE.settingsAgentsMore,
   },
-  steps: {
-    path: '/steps',
-    key: 'max_steps',
-    low: 5,
-    high: 200,
-    usual: 25,
-    id: 'max-steps',
-    label: 'Steps an agent may take',
-    short: 'Steps an agent may take',
-    why: 'For every project: the most model steps one sub-agent takes on a job before it stops. A team’s coordinator gets more for its recipe’s steps; a role’s own limit, where lower, still holds. The Orchestrator counts no steps: it stops when it goes round in circles, or at the Lead role’s own limit if you set one.',
-    doc: GUIDE.settingsLimits,
-  },
   stuck: {
     path: '/unattended',
     key: 'stuck_minutes',
@@ -70,7 +57,7 @@ const WHOLES = {
     id: 'stuck-minutes',
     label: 'Stuck after this many minutes with no progress',
     short: 'Stuck after (minutes)',
-    why: 'For every project, in a To-do task’s turn and in a job while you’re away: the Orchestrator’s turn ends, its work kept, once nothing has moved for this long - no file of the turn changed, no agent finished its work, no failing command passed. A card waiting for you, a command or a model step under way, or an agent below it at work is not nothing.',
+    why: 'For every project: an agent that works on after the Orchestrator’s answer - one it opened in the background - is told, then stopped, its work kept, once nothing of its work has moved for this long: no file of it changed, no agent it opened finished, no failing command passed. A card waiting for you, a command or a model step under way is not nothing. (An agent below an answer that is still at work: 10 minutes.)',
     doc: GUIDE.settingsLimits,
   },
   ceiling: {
@@ -80,9 +67,9 @@ const WHOLES = {
     high: 72,
     usual: 8,
     id: 'turn-hours',
-    label: 'An unattended turn runs at most (hours)',
-    short: 'An unattended turn at most (hours)',
-    why: 'For every project: a To-do task’s turn or a job while you’re away ends after this many hours however it goes, its work kept - a last resort. Empty: no limit - a turn that keeps working (changes, agents at work, messages between agents) can then run without end.',
+    label: 'A background agent runs at most (hours)',
+    short: 'Background agent at most (hours)',
+    why: 'For every project: an agent that works on after the Orchestrator’s answer is stopped after this many hours however it goes, its work kept - a last resort, and the only clock of a CLI’s agent (it has no idle one); not while a card of it waits for you. Empty: no limit - such an agent then runs until it ends, Stop everything or your provider’s limit stops it.',
     doc: GUIDE.settingsLimits,
     empty: true,
   },
@@ -119,7 +106,7 @@ const WHOLES = {
     id: 'test-runs',
     label: 'KOLONİ’s test runs at once',
     short: 'Test runs at once',
-    why: 'For every project: how many of the test runs KOLONİ makes at a turn’s end go at the same time; the rest wait their turn. More finishes sooner and loads the machine more. Agents’ own commands are not counted.',
+    why: 'For every project: how many of the test runs KOLONİ makes for run_checks go at the same time; the rest wait. More finishes sooner and loads the machine more. Agents’ own commands are not counted.',
     doc: GUIDE.settingsTestRuns,
   },
   testWorkers: {
@@ -225,14 +212,13 @@ export function useAppRows() {
   const [error, setError] = useState<string | null>(null)
   const answerIn = useAnswerIn(setError)
   const compaction = useWhole(WHOLES.compaction, setError)
-  const steps = useWhole(WHOLES.steps, setError)
   const stuck = useWhole(WHOLES.stuck, setError)
   const ceiling = useWhole(WHOLES.ceiling, setError)
   const treeFiles = useWhole(WHOLES.treeFiles, setError)
   const treeMb = useWhole(WHOLES.treeMb, setError)
   const testRuns = useWhole(WHOLES.testRuns, setError)
   const testWorkers = useWhole(WHOLES.testWorkers, setError)
-  return { error, answerIn, compaction, steps, stuck, ceiling, treeFiles, treeMb, testRuns, testWorkers }
+  return { error, answerIn, compaction, stuck, ceiling, treeFiles, treeMb, testRuns, testWorkers }
 }
 
 export type AppRows = ReturnType<typeof useAppRows>

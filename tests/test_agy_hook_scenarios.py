@@ -129,7 +129,7 @@ def test_at_ask_agys_command_is_a_card_and_runs_once_approved(hooked_app, wait_r
             {"say": "Done."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert (asked["status"], asked["command"], asked["origin"]) == (
         "proposed",
@@ -151,7 +151,7 @@ def test_at_ask_a_rejected_command_is_denied_and_never_runs(hooked_app, wait_run
     client, provider = hooked_app(
         [run_command("python made.py", touches={"made.txt": "x"}), {"say": "Left it."}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -230,7 +230,7 @@ def test_a_card_left_open_longer_than_the_silence_limit_does_not_end_agy(
     hooked_app, wait_run, project_dir
 ):
     client, provider = hooked_app([run_command("python made.py"), {"say": "ok"}], timeout=2)
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     time.sleep(5)  # the user is thinking: agy waits on its hook, and says nothing
     client.post(f"/api/commands/{asked['id']}/approve", json={})
@@ -255,7 +255,7 @@ def test_at_ask_reading_in_the_project_is_not_asked_and_a_listing_outside_is(
             {"say": "Looked."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="ask")
+    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
     snap = wait_status(client, cid, "waiting_approval")
     (pending,) = [t for t in snap["tool_calls"] if t["status"] == "pending"]
     assert json.loads(pending["arguments"]) == {"path": str(elsewhere)}

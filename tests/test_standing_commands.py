@@ -676,7 +676,7 @@ def test_at_full_auto_an_ordinary_command_is_not_asked(make_client, wait_run, pr
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
 
 
-@pytest.mark.parametrize("mode", ["ask", "auto_edit"])
+@pytest.mark.parametrize("mode", ["auto_edit"])
 def test_below_full_auto_a_read_of_agents_md_runs_unasked_as_any_read(
     make_client, wait_run, project_dir, mode
 ):
@@ -708,7 +708,7 @@ def rule_from_before(monkeypatch):
 
 # B-336 (live): a delete in the scratch had "Deletes files or disks." at Full auto. `danger` stays
 # strict - no rule is offered for a delete, nor covers one -; the card is left out where it is
-# decided (`scratch_delete_only`, `AgentRunner._night_asks`).
+# decided (`scratch_delete_only`, `AgentRunner._harm_asks`).
 SCRATCH_DELETES = [
     "Remove-Item .koloni/tmp/not.txt",
     "rm .koloni/tmp/x",
@@ -1003,7 +1003,7 @@ def test_a_git_that_only_reads_beside_a_scratch_path_is_no_card(line):
         "git apply .koloni/tmp/a.patch",
         "git commit -m x .koloni/tmp/a",
         "git show HEAD:.koloni/rules.md > .koloni/tmp/r.md",
-        "git branch; ls .koloni/tmp",
+        "git branch x; ls .koloni/tmp",  # (a branch made: `git branch` alone only lists)
     ],
 )
 def test_any_other_git_beside_a_scratch_path_still_asks(line):

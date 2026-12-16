@@ -13,7 +13,7 @@ def test_a_queued_message_is_handed_to_the_agent_in_place_of_its_question(
     make_client, wait_run, project_dir, gate
 ):
     client, _ = make_client([gate.step(ASK), text("blue it is"), text("done again")])
-    cid, run_id = start_in_mode(client, project_dir, "ask")
+    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
     gate.wait_partial()
     queued = client.post(f"/api/conversations/{cid}/messages", json={"content": "make it blue"})
     assert queued.json()["run"]["status"] == "queued"
@@ -31,7 +31,7 @@ def test_with_no_message_waiting_the_question_is_a_card_as_before(
     make_client, wait_run, project_dir
 ):
     client, _ = make_client([ASK, text("done")])
-    cid, run_id = start_in_mode(client, project_dir, "ask")
+    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
     (question,) = wait_status(client, cid, "waiting_approval")["questions"]
     assert question["question"] == "Which colour?"
     client.post(
