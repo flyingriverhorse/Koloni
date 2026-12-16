@@ -6,7 +6,6 @@
 # app/, frontend/src/, scripts/
 9121 app/agent/__init__.py
 2234 app/agent/context_mixin.py
-1598 app/agent/merge.py
 2929 app/agent/spawn_mixin.py
 6548 app/shell/commands.py
 1695 app/db/models.py
