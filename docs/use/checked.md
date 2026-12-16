@@ -23,6 +23,11 @@ way a session in Claude Code checks it:
   commit it". The Orchestrator is told to call `run_checks` first for a step tied to a condition, and
   to take that step only on a green answer.
 
+[![Checked: your message, each agent running the tests of its own change on its branch, its card waiting for take_in or your Merge, the Orchestrator taking the work in and calling run_checks, which only measures - green, red or not complete - and the Checked section under the answer; a review is a Reviewer the Orchestrator opens; when run_checks answers red, what failed is said as data, flaky and failing-before tests are said apart, and the Orchestrator judges; where you set the test command, the checks by kind of work, KOLONİ's test runs and the longest command](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
+
+*What runs, and who decides: nothing by itself at an answer's end; the agents' own tests, the
+Orchestrator's `run_checks`, and the Checked section from KOLONİ's record.*
+
 Under the answer, a **Checked** section says what ran and how it went, written from KOLONİ's own
 records, never from the model's words. Where no check ran after the answer's change it says so in one
 line: "Not checked: no check ran after this answer's change (run_checks was not called)". It works
