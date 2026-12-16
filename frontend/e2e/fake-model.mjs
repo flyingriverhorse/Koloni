@@ -22,7 +22,7 @@ const toolCall = (id, name, args) => [
   usage,
 ]
 
-// Since 0.1.14 (step 4, S5) the Orchestrator's spawn_agent goes on by default where it is offered
+// Since 0.2.0 (step 4, S5) the Orchestrator's spawn_agent goes on by default where it is offered
 // so ("Optional, false: ..."): this fake waits for its agents as before - each spec here is about
 // something else - unless a call says `background: null` (the default, said: 92 proves it) or
 // `true`.
@@ -58,7 +58,7 @@ const toolCalls = calls => [
   usage,
 ]
 
-// 0.1.14: an agent's finished work waits ("WAITS: Coder's work is not in the project"); where a flow wants
+// 0.2.0: an agent's finished work waits ("WAITS: Coder's work is not in the project"); where a flow wants
 // it in the project, the Orchestrator takes it in - one take_in a step, the first of this turn still waiting
 // (said under a report: a spawn's answer, or the note of an agent opened in the background). Null: none waits.
 const NOT_THE_USERS = /^(Message from |Not the end yet|KOLONİ)/
@@ -258,7 +258,7 @@ const TASK_92 = 'Count the lines of hello.py (talk 92)'
 const held92 = messages =>
   String(messages[0].content).includes('Coder sub-agent') && messages.some(m => String(m.content) === TASK_92)
 
-// 0.1.14 (92, S3): a background Coder that ends after the answer - its report wakes a new answer of the Orchestrator's,
+// 0.2.0 (92, S3): a background Coder that ends after the answer - its report wakes a new answer of the Orchestrator's,
 // which says what came back; "and hold it": that woken answer's step is held till it is stopped.
 const WAKE_92 = /^wake me (when it is done|and hold it)$/
 const TASK_92B = 'Count the words of hello.py (wake 92)'
@@ -276,7 +276,7 @@ function wake92(messages) {
   return say('Coder is at work on it.')
 }
 
-// 0.1.14 (k-leave, step 8 S4): no ☾ Away - "do these two, I'm going" is an ordinary message. The Orchestrator opens
+// 0.2.0 (k-leave, step 8 S4): no ☾ Away - "do these two, I'm going" is an ordinary message. The Orchestrator opens
 // two agents in the background and its answer ends. Coder writes bye.py in its copy and reports: that wakes an answer,
 // which takes the work in and notes a decision. Tester's command waits on its card and holds Tester alone; its report,
 // once you said no to the card, wakes one more answer.
@@ -427,7 +427,7 @@ function nextStep(all, tools = [], model = '') {
   // carries the titles of its conversations, which the branches below would take for what is asked.
   if (String(messages[0].content).startsWith("You are given a software project's day"))
     return say('A day of one change. Nothing failed.')
-  // k-use-it (0.1.11; 0.1.14 S2): the Lead writes useit.py, then runs the project's main check itself - KOLONİ runs
+  // k-use-it (0.1.11; 0.2.0 S2): the Lead writes useit.py, then runs the project's main check itself - KOLONİ runs
   // nothing at a chat answer's end. In its first message it names `python check.py` by run_checks (KOLONİ knows none)
   // - whose card asks "Use it?"; in the next it calls run_checks with no name.
   if (
@@ -688,7 +688,7 @@ function nextStep(all, tools = [], model = '') {
     return last.role === 'user'
       ? toolCall(`cc1ew${messages.length}`, 'write_file', { path: 'c1e.py', content: 'x'.repeat(messages.length) })
       : say('Wrote c1e.py.')
-  // ...and its Orchestrator (0.1.14): told the user asked for candidates, it opens two Coders in the background, each on a
+  // ...and its Orchestrator (0.2.0): told the user asked for candidates, it opens two Coders in the background, each on a
   // branch of its own; an answer a report wakes waits for KOLONİ's order, then takes Coder 2 in.
   if (
     !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
@@ -865,7 +865,7 @@ function nextStep(all, tools = [], model = '') {
     }
     // Two Coders on one file (file claims). The first writes notes.txt and stays at work
     // for a while; the second wants the same file a moment later: it waits - and is told, once the
-    // first's change waits on its card (0.1.14), that it is not in the project. Sent on by the
+    // first's change waits on its card (0.2.0), that it is not in the project. Sent on by the
     // Orchestrator after the take-in, it reads the file and then adds its own line.
     if (messages.some(m => m.role === 'user' && /notes\.txt/.test(String(m.content)))) {
       const adds = messages.some(m => m.role === 'user' && /^Add to notes\.txt/.test(String(m.content)))
@@ -989,7 +989,7 @@ function nextStep(all, tools = [], model = '') {
     // Slice 52: a task Run the backlog started is done at once; asked to keep the backlog,
     // the Lead proposes a task, which waits for the user's word.
     if (/\(A task of the project's To-do list to work on/.test(last.content)) return say('Worked on the task.')
-    // (Words that read like orders: since 0.1.14 the one add_task that still waits on a card.)
+    // (Words that read like orders: since 0.2.0 the one add_task that still waits on a card.)
     if (/keep the backlog/i.test(last.content))
       return toolCall('c520', 'add_task', {
         title: 'Add a farewell',
@@ -1012,7 +1012,7 @@ function nextStep(all, tools = [], model = '') {
     // Slice 86d: the same, so that its chat waits for the user, not for a file another spec's chat still holds.
     if (/make the tab file of slice 86d/i.test(last.content))
       return toolCall('c86d', 'write_file', { path: 'tabs86d.py', content: "print('tabs')\n" })
-    // The guide's pictures (0.1.14): a change, then the Orchestrator runs the tests itself - its run_checks takes that run.
+    // The guide's pictures (0.2.0): a change, then the Orchestrator runs the tests itself - its run_checks takes that run.
     if (/write and test it, k-runby/i.test(last.content))
       return toolCall('crunby', 'write_file', { path: 'runby.py', content: 'x = 1\n' })
     // ...and a change alone, the green run a drop in tests is measured against.
@@ -1072,7 +1072,7 @@ function nextStep(all, tools = [], model = '') {
     // Two Coders that want the same file: the one that comes second waits for the first.
     if (/share a file/i.test(last.content)) {
       return toolCalls([
-        // (waited for: since 0.1.14 an answer does not wait for one opened in the background - 19a is of claims)
+        // (waited for: since 0.2.0 an answer does not wait for one opened in the background - 19a is of claims)
         ['c64', 'spawn_agent', { role: 'Coder', task: 'Write notes.txt and check it at length' }],
         ['c65', 'spawn_agent', { role: 'Coder', task: 'Add to notes.txt slowly' }],
       ])
@@ -1305,7 +1305,7 @@ function nextStep(all, tools = [], model = '') {
     return say(result.startsWith('Suggested') ? 'It waits for you on a card.' : `Not kept: ${result}`)
   }
   if (/write the checked file, k-kanit/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
-    // (0.1.14 S2: KOLONİ runs nothing at a chat answer's end - the Orchestrator runs the main check itself)
+    // (0.2.0 S2: KOLONİ runs nothing at a chat answer's end - the Orchestrator runs the main check itself)
     if (result.startsWith('applied')) return toolCall('ckanit2', 'run_checks', {})
     if (result.startsWith('CHECKS:')) return say('Wrote kanit.py.')
     return say(`kanit.py was not written: ${result}`)
@@ -1381,7 +1381,7 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c21', 'ask_user', { question: 'Anything to add before I report?', options: ['no', 'yes'] })
     }
   }
-  // What was not taken from a Coder's copy - or still waits on its card (0.1.14) - is said in its result: the lead
+  // What was not taken from a Coder's copy - or still waits on its card (0.2.0) - is said in its result: the lead
   // passes it on.
   if (messages.some(m => m.role === 'user' && /own copies/i.test(String(m.content))) && result.startsWith('Coder')) {
     const told = messages.filter(m => m.role === 'tool').map(m => String(m.content))

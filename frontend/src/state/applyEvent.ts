@@ -203,7 +203,7 @@ function resent(runs: Run[], run: Run): Run[] {
 const AT_WORK: ReadonlySet<string> = new Set(['queued', 'running', 'waiting', 'blocked'])
 
 /** A turn ended: its Orchestrator and its agents no longer at work stop thinking - not one that works on past its
- *  answer (0.1.14), nor another turn's. */
+ *  answer (0.2.0), nor another turn's. */
 function finished(state: ConvState, run: Run): ConvState {
   const ends = (id: string) => {
     const one = state.agents.find(agent => agent.id === id)

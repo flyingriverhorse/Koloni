@@ -167,7 +167,7 @@ def add(session: Session, project_id: str, fields: dict, created_by: str) -> Bac
 
 
 def declined(task: BacklogTask) -> bool:
-    """Whether the Scout proposed it and the Lead turned it down at Full auto (before 0.1.14, kept
+    """Whether the Scout proposed it and the Lead turned it down at Full auto (before 0.2.0, kept
     in a database): under "Decided for you" for the user's OK or Change, not waiting for their
     word."""
     return task.status == "proposed" and (task.po or {}).get("lead") == "no"
@@ -265,7 +265,7 @@ def last_word(session: Session, run: Run) -> str:
 
 
 def turn_ended(session: Session, run: Run, status: str) -> list[str]:
-    """An earlier ☾ Away job's turn ended (`Run.task_id` of a task of a night - since 0.1.14 only
+    """An earlier ☾ Away job's turn ended (`Run.task_id` of a task of a night - since 0.2.0 only
     an old one's, cut at a restart): its task waits for the user's review where it completed, else
     it is todo again - only a task still "doing". A task or a run
     deleted since moves nothing. Returns the tasks moved; not committed. A side of a comparison is
@@ -442,7 +442,7 @@ def add_tree(session: Session, project_id: str, tree: dict, created_by: str) -> 
 
 
 def unseen(task: BacklogTask) -> bool:
-    """Whether the Lead added it at Full auto from the Scout's proposal (before 0.1.14, kept in a
+    """Whether the Lead added it at Full auto from the Scout's proposal (before 0.2.0, kept in a
     database) and the user has not OK'd it yet: it starts by nobody's word but theirs
     (`queue_in_chat` refuses it)."""
     po = task.po or {}
@@ -671,7 +671,7 @@ def add_task(
         {**fields, "proposed_in": chat, "story_id": story and story.id},
         "agent",
     )
-    if orders:  # (as before 0.1.14: the user reads it first)
+    if orders:  # (as before 0.2.0: the user reads it first)
         task.po = {"chat": chat, "injection": orders, "run": run_id}
     else:
         task.status, task.po = "todo", {"added_by": by, "run": run_id}

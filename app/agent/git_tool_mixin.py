@@ -13,7 +13,7 @@ nobody was asked about.
 What no level and no word opens: a secret by its name (or a hard link) is not staged, nothing is
 committed while one is staged, and nothing is pushed whose commits bring one in - the user does
 those themselves in Source Control. A push to main, master or the remote's default branch is asked
-about at every level but Full auto, where it goes the door a typed push goes (0.1.14: your sentence
+about at every level but Full auto, where it goes the door a typed push goes (0.2.0: your sentence
 naming main, read by a judge model measured for that question). Sub-agents are not given the tool
 (`LeadToolsMixin._at_work_open`).
 """
@@ -739,7 +739,7 @@ class GitToolMixin:
         Refused where the branch or the remote is not a plain name, where a branch not on the
         remote yet is pushed without `publish`, and where its commits bring in a secret by its
         name. Asked about at every level where the push goes elsewhere than a plain `git push`
-        would; one of main, master or the default branch goes the door a typed push goes (0.1.14:
+        would; one of main, master or the default branch goes the door a typed push goes (0.2.0:
         at Full auto, on Full auto's judge and the user's sentence asking for it by name -
         `RiskJudgeMixin._push_goes`; a card at any other level, and wherever either key is
         missing). As it is done, nothing is sent where

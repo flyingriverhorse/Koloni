@@ -516,7 +516,7 @@ def test_a_cli_session_at_its_own_work_is_offered_show(settings_env, wait_run, p
 
 
 def limited_session(session_app, wait_run, project_dir, script):  # noqa: F811
-    """A turn on a CLI session (no count of its steps since 0.1.14)."""
+    """A turn on a CLI session (no count of its steps since 0.2.0)."""
     client, provider, _ = session_app(script)
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=30)

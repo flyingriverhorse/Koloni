@@ -156,7 +156,7 @@ def test_three_spawns_of_one_reply_on_a_provider_of_two_open_together_and_the_th
     make_client, wait_run, project_dir
 ):
     # (The wait is for the others to be opened, never for a place: none is taken before.)
-    # (0.1.14, take_in on: each is "proposed" a moment while its place is decided, so which two
+    # (0.2.0, take_in on: each is "proposed" a moment while its place is decided, so which two
     # take the provider's places first is not the call order - each is held at its step, and the
     # one that waits is whichever is third)
     gates = {name: Gate() for name in ("Coder", "Tester", "Reviewer")}

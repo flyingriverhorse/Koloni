@@ -1,6 +1,6 @@
 """Kanıtlı bitiş S5a, what needs no model: the documents' checks on files written to a folder
 (`app.checked.proof_kinds`). Only what is sure and fixable fails; what a tool may read otherwise is a
-note; what the file had before the turn is a note. Since 0.1.14 a Word file, a deck, a diagram or a
+note; what the file had before the turn is a note. Since 0.2.0 a Word file, a deck, a diagram or a
 data file is no file KOLONİ reads: said not checked, as any other."""
 
 import time
@@ -109,7 +109,7 @@ def test_a_file_gives_at_most_a_dozen_lines(tmp_path):
 
 
 def test_word_slides_diagrams_and_data_are_said_not_checked(tmp_path):
-    # (0.1.14: KOLONİ's own readers of these went - a broken one is no fix round)
+    # (0.2.0: KOLONİ's own readers of these went - a broken one is no fix round)
     names = ["a.docx", "b.pptx", "c.drawio", "d.svg", "e.csv", "f.ipynb"]
     for name in names:
         put(tmp_path, name, b"not what its name says")

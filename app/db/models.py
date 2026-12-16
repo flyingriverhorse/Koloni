@@ -77,7 +77,7 @@ class Project(Base):
     rules_changed_at: Mapped[datetime | None] = mapped_column(default=None)
     # The Project notes, the rules' second box (`project_notes`): not the user's rules.
     project_notes: Mapped[str | None] = mapped_column(Text, default=None)
-    # Read by nothing since 0.1.14 (the step limit is gone; no migration): the steps a stopped
+    # Read by nothing since 0.2.0 (the step limit is gone; no migration): the steps a stopped
     # agent got on top from Continue.
     continue_steps: Mapped[int] = mapped_column(Integer, default=25, server_default="25")
     # The command that scores a candidate's work - the last line of its output, a
@@ -88,10 +88,10 @@ class Project(Base):
     # Orchestrator `take_in_texts.PR_WAY_TOLD` where it is "pull_request".
     finish_way: Mapped[str | None] = mapped_column(String(20), default=None)
     git_start: Mapped[str | None] = mapped_column(Text, default=None)  # what first_commit said
-    # The Scout's proposals turned down, and how notes went by themselves: unused since 0.1.14.
+    # The Scout's proposals turned down, and how notes went by themselves: unused since 0.2.0.
     po_rejected: Mapped[list | None] = mapped_column(JSON, default=None)
     last_auto: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Unused since 0.1.14's "sadeleştir": no list of approved push addresses (migration 0221 stays).
+    # Unused since 0.2.0's "sadeleştir": no list of approved push addresses (migration 0221 stays).
     push_remotes: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     # The other projects of this KOLONİ whose memory and earlier turns `recall` also
     # looks in, read only (`memory.linked`); ids. Nothing of theirs is given at a start.
@@ -112,7 +112,7 @@ class Project(Base):
     # The user's test command for a part of the project, by the part's path in the project map
     # (`project_map`): it stands over the Orchestrator's. Kept here, never in the user's folder.
     test_commands: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
-    # The local day the day summary last went: unused since 0.1.14 (the column stays, no migration).
+    # The local day the day summary last went: unused since 0.2.0 (the column stays, no migration).
     day_note_sent: Mapped[date | None] = mapped_column(Date, default=None)
     # The secret variables its commands are given all the same, by name, comma-separated
     # (every other one is held back). None: none.
@@ -148,7 +148,7 @@ class Conversation(Base):
     provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     model_id: Mapped[str | None] = mapped_column(String(200), default=None)
     # "Orchestrator model: automatic" (a fast model asked how hard each message was): no longer
-    # read or written since 0.1.14 - a chat with it on runs as any other (no migration).
+    # read or written since 0.2.0 - a chat with it on runs as any other (no migration).
     lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Each new message of the user's starts a plan turn first: the Lead only reads,
     # and what it answers is a plan the user approves, edits or turns down.
@@ -278,7 +278,7 @@ class Run(Base):
     # Each chat team's row as this turn left it (`ChatTeamOut`), so a later change of
     # the chat's teams, or the row run again, does not redraw the turn. None: no team ran.
     teams: Mapped[list | None] = mapped_column(JSON, default=None)
-    # The Scout's request after the turn: no longer read or written since 0.1.14 (no migration).
+    # The Scout's request after the turn: no longer read or written since 0.2.0 (no migration).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The To-do task this turn works on (None: any other); not a key, as a task's chat is not.
     task_id: Mapped[str | None] = mapped_column(String(32), index=True, default=None)
@@ -606,7 +606,7 @@ class Agent(Base):
     # The tier the user gave the model it was opened on ("fast" | "balanced" | "strongest");
     # None where that model has none, and for an agent from before this was kept.
     tier: Mapped[str | None] = mapped_column(String(10), default=None)
-    # Before 0.1.14, a lead whose model followed the message: the model asked how hard it was.
+    # Before 0.2.0, a lead whose model followed the message: the model asked how hard it was.
     # No longer read or written (no migration).
     asked_how_hard: Mapped[dict | None] = mapped_column(JSON, default=None)
     # Copied from the role when the agent starts; editing the role later changes nothing here.
@@ -621,7 +621,7 @@ class Agent(Base):
     status: Mapped[str] = mapped_column(String(12), default="running")
     report: Mapped[str | None] = mapped_column(Text, default=None)
     error: Mapped[str | None] = mapped_column(Text, default=None)
-    # Read by nothing since 0.1.14 (the step limit is gone; no migration): the steps it was given
+    # Read by nothing since 0.2.0 (the step limit is gone; no migration): the steps it was given
     # on top of its limits, added up.
     steps_given: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Why its model failed, from what the provider itself said (`app.llm.limits.FAILURES`),
@@ -753,7 +753,7 @@ class Agent(Base):
 
 
 class OwnRequest(Base):
-    """A request KOLONİ itself made of a model, outside any agent's steps (before 0.1.14 also
+    """A request KOLONİ itself made of a model, outside any agent's steps (before 0.2.0 also
     the "how hard" question an automatic Orchestrator was opened with), such as
     what a fast model is asked after a turn (`AgentRunner._assess`; made for the turn's lead). On
     record apart from the agent it was made for, under the provider and model that were
@@ -1050,14 +1050,14 @@ class Memory(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
     # "note" | "fact" | "preference": a line suggested for the user's preferences (the
-    # Orchestrator's; until 0.1.14 also the summariser's), waiting ("proposed") until the user
+    # Orchestrator's; until 0.2.0 also the summariser's), waiting ("proposed") until the user
     # adds it or says not now.
     tier: Mapped[str] = mapped_column(String(12))
     text: Mapped[str] = mapped_column(Text)
     # The subject, as written, and as it is compared (case and spacing evened out).
     about: Mapped[str | None] = mapped_column(String(80), default=None)
     about_key: Mapped[str | None] = mapped_column(String(80), default=None)
-    # Whose words: "user" | "agent" | "auto" - KOLONİ's own (`noted_by`); until 0.1.14 also its
+    # Whose words: "user" | "agent" | "auto" - KOLONİ's own (`noted_by`); until 0.2.0 also its
     # summariser's, a fast model given what was said in a turn - read and decided as before.
     origin: Mapped[str] = mapped_column(String(8))
     # For an "auto" note: the model that made it, as it was asked for
@@ -1238,7 +1238,7 @@ class Role(Base):
     # The providers (their ids) an agent may pick for a sub-agent of this role, out of the team
     # guide. None: every one in the guide; empty: none - the role runs on its own model.
     pick_from: Mapped[list | None] = mapped_column(JSON, default=None)
-    # Read by nothing since 0.1.14 (the step limit is gone; no migration): its model steps' limit.
+    # Read by nothing since 0.2.0 (the step limit is gone; no migration): its model steps' limit.
     max_steps: Mapped[int | None] = mapped_column(Integer, default=None)
     # How far one agent of this role may go in tokens (all it sent and wrote). None: no role limit.
     max_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
@@ -1314,8 +1314,8 @@ class ProjectKnowledge(Base):
 
 
 class NotesOffer(Base):
-    """What turns found for a project's Project notes, until 0.1.14 offered on a card under a turn
-    ("Add to Project notes?"). No longer written nor read since 0.1.14: the rows stay, and a
+    """What turns found for a project's Project notes, until 0.2.0 offered on a card under a turn
+    ("Add to Project notes?"). No longer written nor read since 0.2.0: the rows stay, and a
     chat's or project's delete still reaches them (`conversations._delete_for_good`)."""
 
     __tablename__ = "notes_offers"
@@ -1563,7 +1563,7 @@ class Event(Base):
 
 
 class BacklogTask(Base):
-    """One task of a project's backlog. What an agent adds or changes is so at once (0.1.14, kept
+    """One task of a project's backlog. What an agent adds or changes is so at once (0.2.0, kept
     in `po`); "proposed", and a change in `pending`, wait for the user's word (words that read like
     orders, and those from before). Its `assessment` is an agent's opinion."""
 
@@ -1596,11 +1596,11 @@ class BacklogTask(Base):
     # {"after": the ids of the tasks it waits for (the user's)}. Replaced whole
     # (`backlog.set_flow`): a JSON field changed in place is not seen.
     flow: Mapped[dict | None] = mapped_column(JSON, default=None)
-    # Proposed by the Scout at a turn's end (before 0.1.14; add_task's words that read like orders
+    # Proposed by the Scout at a turn's end (before 0.2.0; add_task's words that read like orders
     # write {"chat", "injection"}): {"chat": the conversation, "why": the words of the turn's
     # record it came from, "lead": "add" | "no" - the Lead's word at Full auto - or None,
     # "lead_why", "seen": the user's OK of that word}. Still read: shown, OK'd, decided. Replaced
-    # whole, as `flow` is. 0.1.14, an agent's add_task / change_task: "added_by", "done"
+    # whole, as `flow` is. 0.2.0, an agent's add_task / change_task: "added_by", "done"
     # ({"evidence", "by"}: dropped by the user's status change) and "log" (`backlog._logged`).
     po: Mapped[dict | None] = mapped_column(JSON, default=None)
     # The story it is of (`Story`), None for one of no story - not a key, as
@@ -1651,7 +1651,7 @@ class Story(Base):
 
 class AwayRun(Base):
     """While the user is away: the jobs the Lead put on its card, the places kept
-    out and the limits - "planned" (an offer of a version before 0.1.14), "running" all night, then
+    out and the limits - "planned" (an offer of a version before 0.2.0), "running" all night, then
     "ended" (`why`: what stopped it, None when every job was looked at) - or "dismissed"."""
 
     __tablename__ = "away_runs"
@@ -1673,7 +1673,7 @@ class AwayRun(Base):
     # Its report first on the user's screen (KOLONİ opened goes to it until then, not again).
     seen_at: Mapped[datetime | None] = mapped_column(default=None)
     tried: Mapped[list] = mapped_column(JSON, default=list)  # kept out, refused: {task_id, what}
-    # What its chat had spent at Go away: not counted to its money (before 0.1.14).
+    # What its chat had spent at Go away: not counted to its money (before 0.2.0).
     spent_before: Mapped[float | None] = mapped_column(Float, default=None)
     # Go away's "Your word for tonight", stripped; None: the box was empty, or an old offer.
     word: Mapped[str | None] = mapped_column(Text, default=None)

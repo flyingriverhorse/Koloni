@@ -230,7 +230,7 @@ def test_the_project_named_by_the_user_is_not_one_of_its_own_folders(
     "Allow changes in this folder: <the project>". It is asked as one that names the
     project from a copy (`copy_reason`): a command's card, no folder's - also where a
     chat's list holds the project from before. (A git project: the copy is the Coder's
-    branch's worktree, 0.1.14.)"""
+    branch's worktree, 0.2.0.)"""
     project_dir = repo
     (project_dir / "src").mkdir()
     named = f"type {project_dir / 'hello.py'}"

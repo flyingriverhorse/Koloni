@@ -21,7 +21,7 @@ export async function e2eProject(page: Page, root = PROJECT_DIR): Promise<string
 
 /**
  * A project that is a git repository of its own, made anew: the e2e project's files committed on `main`, in a folder
- * outside the checkout (0.1.14: every agent the Orchestrator opens works on a git branch of its own, which git holds
+ * outside the checkout (0.2.0: every agent the Orchestrator opens works on a git branch of its own, which git holds
  * only at a repository's top folder - the e2e project is a folder inside the checkout's, where each agent works in the
  * project itself). For a spec whose agents' work waits on a branch card; `files`: more of its own, committed too.
  */

@@ -1,4 +1,4 @@
-// Kanıtlı bitiş (S1; 0.1.14 S2): after a change the Orchestrator runs the project's tests with run_checks, and Checked says under the answer what
+// Kanıtlı bitiş (S1; 0.2.0 S2): after a change the Orchestrator runs the project's tests with run_checks, and Checked says under the answer what
 // was checked. The backend is shared with the other specs: what is set and written here is put back.
 import { rmSync } from 'node:fs'
 import path from 'node:path'

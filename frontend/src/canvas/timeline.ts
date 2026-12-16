@@ -309,7 +309,7 @@ function askedWaits({ state, here, laneOf, callOf }: Turn, wait: AddWait) {
 }
 
 /** What waited for your leave: changes to take in, the web, a call outside the folder or to a secret file.
- * 0.1.14: a finished agent's work is kept on its card at once - undecided, it waits for you as a pending card did. */
+ * 0.2.0: a finished agent's work is kept on its card at once - undecided, it waits for you as a pending card did. */
 function leaveWaits({ state, calls, here, laneOf }: Turn, wait: AddWait) {
   for (const m of here(state.merges)) {
     // (A kept card's decided_at is when it was kept; it is taken in or discarded later.)

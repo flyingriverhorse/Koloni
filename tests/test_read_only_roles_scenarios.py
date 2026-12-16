@@ -171,7 +171,7 @@ LEAD = led(
 
 def taken_in(client, project_dir, wait_run):
     """The Product team's recipe run by its lead - no git here, so under take_in the lead and its
-    steps' agents work in the project itself and the spec is there as it is written (0.1.14). The
+    steps' agents work in the project itself and the spec is there as it is written (0.2.0). The
     lead's spawn results."""
     cid, run_id = manual(
         client, project_dir, (former(client, "Product")["Product"], product_recipe(client))

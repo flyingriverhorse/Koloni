@@ -99,7 +99,7 @@ def interrupted(settings_env, project_dir, branch=None):
     file that steers agents, asked about at Auto-edit; returns the conversation's id. `branch`: a
     test's monkeypatch, in a module run as the app runs (take_in on) - the project is made a git
     repository first, the Coder works on a branch of its own, and its finished work waits on its
-    card as kept, for a take_in or the user's Merge (0.1.14)."""
+    card as kept, for a take_in or the user's Merge (0.2.0)."""
     if branch is not None:
         git_project(project_dir, branch)
     app_ = create_app(

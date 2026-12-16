@@ -1,6 +1,6 @@
 # What stops an agent
 
-An agent works in steps, and no count of them stops it: since 0.1.14 KOLONİ sets no step limit, as
+An agent works in steps, and no count of them stops it: since 0.2.0 KOLONİ sets no step limit, as
 Claude Code sets none. A count of steps never protected your money - an answer that came to a role's
 step limit having done nothing had still sent 399 thousand tokens. What holds an agent now is what is
 measured: the tokens and money you set, the loop guard that stops an agent going round in circles,
@@ -30,7 +30,7 @@ a command, open a sub-agent. The tools run, and the next step reads what they ga
 | Settings › Limits and money › **Stuck after this many minutes with no progress** and **A background agent runs at most (hours)** | Each agent that works on after the Orchestrator's answer (below). See [Leaving work running](../automation/overnight.md#what-stops-it). |
 | The loop guard and the clocks | Below. |
 
-Settings › Limits and money (and the role's form) had a step limit before 0.1.14 - **Steps an agent
+Settings › Limits and money (and the role's form) had a step limit before 0.2.0 - **Steps an agent
 may take**, **At most this many steps**, and the Project page's **Continue gives this many more
 steps**. They are gone; a value you had set stays in the database and is read by nothing.
 
@@ -270,7 +270,7 @@ stopped and what it said last, and goes on: it may hand what is left to another 
 on with `message_agent`, or say in its answer what is left undone. After the answer, ask the
 Orchestrator in your next message to go on with it.
 
-## A chat from before 0.1.14
+## A chat from before 0.2.0
 
 A chat from before may show its step-limit cards and stops in another way, or not at all, and
 none of them can be answered: send a message to go on.

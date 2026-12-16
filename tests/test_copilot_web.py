@@ -1,4 +1,4 @@
-"""GitHub Copilot and the web (k-copilot-web, 0.1.14).
+"""GitHub Copilot and the web (k-copilot-web, 0.2.0).
 
 A: Copilot reads a page for read_page (`CopilotRead`), after Claude Code and Codex - each read is a
 premium request of the user's plan; it never searches (measured 13 Dec 2026: it has no search tool).

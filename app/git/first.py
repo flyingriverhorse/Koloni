@@ -1,4 +1,4 @@
-"""A folder made a git repository, with its first commit, by KOLONİ (0.1.14): every agent works on
+"""A folder made a git repository, with its first commit, by KOLONİ (0.2.0): every agent works on
 a branch of its own, and a branch starts from a commit. Done where a project is added that is in no
 repository - and from the Project page's button for one added before. Never in a place KOLONİ does
 not open, a folder inside a bigger repository, one that has a `.git` already (a repository with no

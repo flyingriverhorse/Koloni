@@ -101,7 +101,7 @@ def test_a_flag_said_with_the_models_is_kept_and_fill_all_keeps_its_own(team):  
 def test_kolonis_own_request_goes_to_the_first_fast_model_in_the_users_order(
     team, wait_run, project_dir
 ):  # noqa: F811
-    # (0.1.14: the day said in words - "how hard is it", which asked it before, is gone)
+    # (0.2.0: the day said in words - "how hard is it", which asked it before, is gone)
     client, _default, fast = team(
         [text("the lead answers")], [text("A quiet day."), text("unused")]
     )

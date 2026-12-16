@@ -91,7 +91,7 @@ def start(
 ):
     """A lead that opens one Coder, in a project with `lines.txt` and `check.py` in it - with
     `repo`, a git repository of them and whatever else the test put there (each agent of a plain
-    chat's Orchestrator works on a git branch of its own: 0.1.14); returns the client, the
+    chat's Orchestrator works on a git branch of its own: 0.2.0); returns the client, the
     project's and the conversation's ids, and the run's."""
     (project_dir / "lines.txt").write_bytes(LINES.encode())
     (project_dir / "check.py").write_bytes(CHECK.encode())
@@ -173,7 +173,7 @@ def repository(folder):
 
 def ready(project_dir):
     """The project as `start` writes it, its first commit made: every agent the Orchestrator opens
-    works on a git branch of its own (0.1.14), and git holds one only in a repository."""
+    works on a git branch of its own (0.2.0), and git holds one only in a repository."""
     (project_dir / "lines.txt").write_bytes(LINES.encode())
     (project_dir / "check.py").write_bytes(CHECK.encode())
     repository(project_dir)

@@ -1,4 +1,4 @@
-"""Pushes KOLONİ does not read as one it knows (0.1.14, `app.shell.push_forms`): git's plumbing,
+"""Pushes KOLONİ does not read as one it knows (0.2.0, `app.shell.push_forms`): git's plumbing,
 git told an alias on its line, `git subtree push`, `git lfs push`, `git svn dcommit`, `hub push`,
 glab's `--push`. Each is asked at every level - Ask, Auto-edit and Full auto, never put to a judge,
 neither Full auto's nor the check of your words (`push_judge.pushes` reads each as a push).
@@ -104,7 +104,7 @@ def test_one_your_words_name_is_its_card_and_no_judge_is_asked(
     assert judge_model.calls == []
 
 
-# What `pushes` reads as a push (moved with it from ☾ Away's tests in 0.1.14).
+# What `pushes` reads as a push (moved with it from ☾ Away's tests in 0.2.0).
 @pytest.mark.parametrize(
     "line",
     [

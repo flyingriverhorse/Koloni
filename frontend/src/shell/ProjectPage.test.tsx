@@ -552,7 +552,7 @@ test('a chat’s “Keep for this project” while the page is open: what was no
   expect(onSave).toHaveBeenLastCalledWith({ also_in: [], read_in: [] })
 })
 
-test('a folder that is no git repository yet (added before 0.1.14) is offered “Make this a git repository”: what KOLONİ did is said, and the button goes', async () => {
+test('a folder that is no git repository yet (added before 0.2.0) is offered “Make this a git repository”: what KOLONİ did is said, and the button goes', async () => {
   let offered = true
   server(path => (path.endsWith('/git-start') ? { offered, why_not: null } : undefined))
   const said = 'KOLONİ made this folder a git repository and committed 2 files as its first commit (abc1234).'

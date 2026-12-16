@@ -19,7 +19,7 @@ way, and where that ends.
   project, git work thrown away and a stop by name too, which the list asked of before, and since
   0.1.11 [a plain push of your feature branch](../use/permissions.md#a-push-of-your-feature-branch) to
   its origin (a force push of it only where the judge's model was measured for it -
-  [which](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured); since 0.1.14 a
+  [which](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured); since 0.2.0 a
   push also needs a sentence you typed asking for it - by name for a force push or one to `main` -, a
   question open only with a judge model measured for it (Codex's `gpt-6.2-astra`, Claude Code's
   `sonnet`; any other: every push at Full auto waits on its card) -
@@ -234,7 +234,7 @@ once. KOLONİ's own write of such a file - a change taken in, a branch merged, y
 taken for a command's: a command that ends while KOLONİ writes one neither puts it back nor asks **Keep
 it?** about it.
 
-An agent's finished work holding such a file waits on its card for your click. Since 0.1.14 one
+An agent's finished work holding such a file waits on its card for your click. Since 0.2.0 one
 exception: an instruction file or a file under `.github/` that your own message asked for may be taken
 in by the Orchestrator with your words quoted (`take_in`'s `said`), as a plain Claude Code session writes
 the `AGENTS.md` you asked for - only where that is the work's one hold, and only where the file is
@@ -354,7 +354,7 @@ What is not framed:
   yours that origin does not have, in any worktree of yours
   ([Branches](../use/workspace.md#branches)).
 - **Commands in Docker** (the [Project page](../use/project-page.md#commands) › **Run commands on**): a fresh container for each command, with only
-  the folder mounted and the network off unless you allow it. Since 0.1.14 KOLONİ's own git in an
+  the folder mounted and the network off unless you allow it. Since 0.2.0 KOLONİ's own git in an
   agent's worktree (its commit at the end of the agent's line, a merge of your branch into it, a look
   at what is not committed) runs only where the worktree's `.git` file still leads into your
   repository's own git folder, and each such git is told that folder, so a later rewrite of the file is

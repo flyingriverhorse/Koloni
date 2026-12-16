@@ -1,7 +1,7 @@
 """K-yavas (the user, 20 Nov 2026): a turn the user watches sat for minutes with nothing happening -
 a free model queued 7 min for the Orchestrator, Codex at its 5-hour limit answering every
 7-10 min - and Stop was the only way out. Now its Orchestrator's model, silent for
-WATCHED_SLOW_MINUTES, is said in the chat on one line of KOLONİ's own (0.1.14: a card before, Keep
+WATCHED_SLOW_MINUTES, is said in the chat on one line of KOLONİ's own (0.2.0: a card before, Keep
 waiting or Stop and pick another model). Nothing is stopped for it; a sub-agent and a turn nobody
 watches are as before."""
 

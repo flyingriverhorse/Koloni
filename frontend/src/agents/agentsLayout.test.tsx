@@ -861,7 +861,7 @@ test('a lead that is on says when it steps in, and its row is marked once it is 
   expect(name).toHaveAttribute('aria-current', 'true')
 })
 
-test('the built-in Scout’s card says what an opened Scout does, and nothing of a request after each turn (gone in 0.1.14)', async () => {
+test('the built-in Scout’s card says what an opened Scout does, and nothing of a request after each turn (gone in 0.2.0)', async () => {
   const scout = role({
     id: 'sc',
     name: 'Scout (built-in)',

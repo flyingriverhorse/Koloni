@@ -560,8 +560,8 @@ test('talk between agents of no team is a bubble too, and a pick shows what was 
 
 // 30 Nov (the user's picture): a turn's Checks node of four lines was laid out as a node of two - and drawn over the Scout under
 // it. The record of a real turn is handed its Checked section (four lines, no agents of KOLONİ's: the node of lines) and the
-// Scout's record of before 0.1.14, as a server of then gave them - no model plays a turn like that. No Scout is drawn now.
-test('the Checks node of four lines is joined to what it checked, and a Scout of before 0.1.14 is not drawn', async ({
+// Scout's record of before 0.2.0, as a server of then gave them - no model plays a turn like that. No Scout is drawn now.
+test('the Checks node of four lines is joined to what it checked, and a Scout of before 0.2.0 is not drawn', async ({
   page,
 }) => {
   test.setTimeout(60_000)

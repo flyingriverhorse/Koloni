@@ -44,7 +44,7 @@ def test_where_origin_does_not_answer_the_card_says_so(make_client, repo, github
         repo,
         [step(edit("two", "TWO-agent")), text("A done")],
     )
-    # (0.1.14: the branch waits on its kept card; origin is asked at the user's first click, which
+    # (0.2.0: the branch waits on its kept card; origin is asked at the user's first click, which
     # is held with what the card then says - nothing goes up)
     assert card(client, cid, "kept")["branch"]["note"] is None and asked == []
     merge = held_at_first_click(

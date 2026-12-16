@@ -51,7 +51,7 @@ test('the day is read from this midnight here: what failed and the files changed
   // No list of files, nor of chats: each chat's Workspace has its files, Ready what waits.
   expect(screen.queryByRole('table')).toBeNull()
   expect(screen.queryByText('src/a.ts')).toBeNull()
-  // (0.1.14: nothing sends it at a set time any more; the line says no such thing)
+  // (0.2.0: nothing sends it at a set time any more; the line says no such thing)
   expect(screen.getByText(/^Since midnight, counted from the record/)).toHaveTextContent(
     /^Since midnight, counted from the record: no model is asked\.$/,
   )

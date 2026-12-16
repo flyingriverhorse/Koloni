@@ -84,7 +84,7 @@ sentence) and **Not now**. It is not kept until you press one.
 Each line kept from a suggestion is listed under the box it went into - Your preferences or This
 project's rules - with where it came from ("from the chat "…"", the day) and two buttons: **Move to this
 project** / **Move to every project**, and **Remove**, which takes exactly that line out. A line a model
-worded (one at **Ask me first**, or KOLONİ's summariser's from before 0.1.14) moves only into Your preferences.
+worded (one at **Ask me first**, or KOLONİ's summariser's from before 0.2.0) moves only into Your preferences.
 
 ### Project notes
 
@@ -94,7 +94,7 @@ Project notes**. The Orchestrator is given them in every answer, each line in qu
 your instructions. They are not written to `.koloni/rules.md`, and Full auto's judge does
 not read them. They hold at most 4 000 characters.
 
-Until 0.1.14 a card at the end of the work on a message, **Add to Project notes?**, offered the findings it fixed
+Until 0.2.0 a card at the end of the work on a message, **Add to Project notes?**, offered the findings it fixed
 and its changes to `docs/`. It is gone; the lines you added from it stay in the box. To keep something the
 work found, write it in the box, or ask the Orchestrator to remember it (its **remember** tool keeps a
 note in the journal).
@@ -279,7 +279,7 @@ not fit in your preferences is refused and leaves nothing behind. A sub-agent
 cannot do it. Your words it came from are kept with it, with the Orchestrator's call (standing, this
 project or every project), what KOLONİ did and your answer.
 
-Until 0.1.14 a setting, **Note what the work found, by itself**, had a fast model write at most three
+Until 0.2.0 a setting, **Note what the work found, by itself**, had a fast model write at most three
 notes after each message's work - one more model request after every message - and suggest preferences
 from it. It is gone: notes are written by the agents that did the work, when they decide to, and you
 correct what is kept. The notes and suggestions it wrote before stay on the page, signed "noted by

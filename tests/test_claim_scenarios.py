@@ -24,7 +24,7 @@ ORIGIN = "http://127.0.0.1:8790"
 def git_project(project_dir, monkeypatch, ignore=""):
     """`project_dir` as a git repository of one commit of what it holds - `ignore` its .gitignore -,
     none of the user's own git settings in it: every agent the Orchestrator opens there works on a
-    branch of its own, in a worktree (0.1.14)."""
+    branch of its own, in a worktree (0.2.0)."""
     from tests.test_take_in_scenarios import repository
 
     empty = project_dir.parent / "gitconfig"

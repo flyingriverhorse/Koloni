@@ -102,7 +102,7 @@ def begin(
     )
     if origin is None:  # (0.1.11: a chat above Ask takes a message from no page but the app's)
         return pid, cid, not_the_users(client, cid, content)
-    # (as the app's page sends it since 0.1.14: what of it was pasted - here nothing)
+    # (as the app's page sends it since 0.2.0: what of it was pasted - here nothing)
     run = client.post(
         f"/api/conversations/{cid}/messages",
         json={"content": content, "pasted": []},

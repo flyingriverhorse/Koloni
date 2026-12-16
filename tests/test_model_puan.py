@@ -1,7 +1,7 @@
 """K-model-puan: the scorecard per role, provider and model - jobs taken in, turned down,
 their middle cost - and the lead's "lately" line, data with its numbers. (One tier up after a check
 failed twice at Full auto was told by KOLONİ's own merge of a copy, `_checked_first`: no answer
-takes an agent's work in by itself since 0.1.14.)"""
+takes an agent's work in by itself since 0.2.0.)"""
 
 from datetime import timedelta
 

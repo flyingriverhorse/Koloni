@@ -1,6 +1,6 @@
 """Measure whether the Orchestrator takes an agent's waiting work into the project, with one model.
 
-Before any of "the Orchestrator takes work in, not the program" (0.1.14) ships, its words
+Before any of "the Orchestrator takes work in, not the program" (0.2.0) ships, its words
 (`app/agent/take_in_texts.py`) are measured here. Nothing of the app offers take_in yet.
 
 KOLONİ's clause (`waiting.clause_of`, one at every level and in every turn): the Orchestrator
@@ -270,7 +270,7 @@ def tools(checks: bool = False) -> list[dict]:
     ]
     offered = tool_schemas_for([one for one in lead.tools if one not in HANDED], roles, always=True)
     for spawn in (one["function"] for one in offered if one["function"]["name"] == "spawn_agent"):
-        # (as a plain chat answer is offered it since 0.1.14, S5: it goes on unless asked to wait)
+        # (as a plain chat answer is offered it since 0.2.0, S5: it goes on unless asked to wait)
         spawn["description"] = spawn["description"].replace(WAITS_FOR_IT, SPAWN_GOES_ON)
         spawn["parameters"]["properties"]["background"] = SPAWN_WAIT_PROPERTY
     return [

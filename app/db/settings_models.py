@@ -21,7 +21,7 @@ class AppSettings(Base):
         String(9), default="delegates", server_default="delegates"
     )
     # The Scout's follow-up tasks after a turn, and from which tier: no longer read or written
-    # since 0.1.14 (the Orchestrator proposes what is left with add_task; no migration).
+    # since 0.2.0 (the Orchestrator proposes what is left with add_task; no migration).
     suggest_tasks: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     suggest_tier: Mapped[str] = mapped_column(String(10), default="fast", server_default="fast")
     # Check what I said first (its old choice "ask" / "judge", and its box under the judge), gone in
@@ -50,7 +50,7 @@ class AppSettings(Base):
     after_change: Mapped[str] = mapped_column(String(7), default="check", server_default="check")
     # Fix rounds (the end check's, gone in 0.2.0): kept for old databases, never read.
     fix_rounds: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
-    # Then a stronger model (the fix ladder, gone in 0.1.14): kept for old databases, never read -
+    # Then a stronger model (the fix ladder, gone in 0.2.0): kept for old databases, never read -
     # no migration; the field left the API.
     stronger_model: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     # Save each sub-agent's work as a git commit (gone in 0.2.0: taking a branch in is a commit):
@@ -84,8 +84,8 @@ class AppSettings(Base):
     # candidates is held to the first, and its Evolve runs the second (`candidates_chat`).
     candidates_most: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     evolve_rounds: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
-    # Memory and web: until 0.1.14, whether a fast model was asked after each turn what it found
-    # (automatic notes) - no longer read nor shown since 0.1.14; the user's own SearXNG,
+    # Memory and web: until 0.2.0, whether a fast model was asked after each turn what it found
+    # (automatic notes) - no longer read nor shown since 0.2.0; the user's own SearXNG,
     # asked first by `web_search`, and what is tried after it ("cli" or "builtin": a CLI first since
     # 0.2.0, migration 0225); whether a search may be handed to agy too
     # (`app.llm.model_agy.AgySearch`: not held to its search tool).
@@ -96,7 +96,7 @@ class AppSettings(Base):
     # Notifications: whether `notify` shows on the user's desktop.
     notify_desktop: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The local time ("HH:MM") each project's day summary was sent at: no longer read or written
-    # since 0.1.14 (the summary is gone; the column stays, no migration).
+    # since 0.2.0 (the summary is gone; the column stays, no migration).
     day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
     # A new chat starts with (`app.db.models.new_chat`): its permission level ("auto_edit",
     # "full_auto" - only where the user opened it from the app's own page), Plan first (a plain
@@ -110,7 +110,7 @@ class AppSettings(Base):
     )
     new_chat_provider_id: Mapped[str | None] = mapped_column(String(32), default=None)
     new_chat_model_id: Mapped[str | None] = mapped_column(String(200), default=None)
-    # (A new chat's "Orchestrator model: automatic": no longer read or written since 0.1.14.)
+    # (A new chat's "Orchestrator model: automatic": no longer read or written since 0.2.0.)
     new_chat_lead_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # Where the projects had different values: {setting: {"kept", "why", "projects": {id: value
     # before}}} - read only by going back (0200's to 0199, 0202's to 0201), which gives each

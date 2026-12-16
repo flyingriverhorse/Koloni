@@ -1,6 +1,6 @@
-"""the Hive keeper and the Scout are told what they add or change is on To-do at once (0.1.14)
+"""the Hive keeper and the Scout are told what they add or change is on To-do at once (0.2.0)
 
-Since 0.1.14 add_task and change_task act at once, with no card, and a task is marked done only
+Since 0.2.0 add_task and change_task act at once, with no card, and a task is marked done only
 with its evidence. The two built-in roles' instructions - each found by its own name, also as
 "Scout (built-in)" where a role of the user's took the name (0174) - are rewritten only where they
 are still word for word as KOLONİ gave them in 0.1.13; instructions the user changed, and any

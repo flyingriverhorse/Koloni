@@ -3,7 +3,7 @@ import type { AppSettings } from '../../api/types'
 import { GUIDE } from '../guide'
 import { Row } from './part'
 
-/** S5a: the kinds of work run_checks checks where they changed, as Settings names them; S5b's Pages ("ui"); 0.1.7's Config, Scripts and Code style and types (0.1.14: Slides, Diagrams and Data gone - such files are said not checked, with the documents). */
+/** S5a: the kinds of work run_checks checks where they changed, as Settings names them; S5b's Pages ("ui"); 0.1.7's Config, Scripts and Code style and types (0.2.0: Slides, Diagrams and Data gone - such files are said not checked, with the documents). */
 export const CHECK_KINDS: [kind: string, label: string][] = [
   ['docs', 'Documents'],
   ['ui', 'Pages'],
@@ -11,7 +11,7 @@ export const CHECK_KINDS: [kind: string, label: string][] = [
   ['scripts', 'Scripts'],
   ['style', 'Code style and types'],
 ]
-/** 0.1.10 (checked/proof.py OFF_UNLESS_TICKED): off unless ticked - a project that never changed it has it off (0.1.14: A test for the change, the other, gone). */
+/** 0.1.10 (checked/proof.py OFF_UNLESS_TICKED): off unless ticked - a project that never changed it has it off (0.2.0: A test for the change, the other, gone). */
 const OFF_UNLESS_TICKED = ['ui']
 /** None switched. */
 const NONE: Record<string, boolean> = {}

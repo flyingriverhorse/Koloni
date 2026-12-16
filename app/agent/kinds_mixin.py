@@ -78,7 +78,7 @@ def _written(changes: list[Change], made: Sequence[str] = ()) -> dict[str, list[
         # (scripts: code still - its tests and review stand - read here by their ending.)
         if kind == "code" and path.casefold().endswith(proof_kinds.SCRIPT_FILES):
             kind = "scripts"
-        # (slides, diagrams and data: no reader of KOLONİ's since 0.1.14 - said with the
+        # (slides, diagrams and data: no reader of KOLONİ's since 0.2.0 - said with the
         # documents, as any file `check_docs` does not read is: not checked.)
         if kind in proof.NO_TESTS:
             kind = "docs"

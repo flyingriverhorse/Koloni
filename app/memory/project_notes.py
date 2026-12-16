@@ -1,7 +1,7 @@
 """A project's "Project notes": short lines the user keeps in a box of Memory's Your words, under
 the project's rules (`Project.project_notes`, a line each, at most MOST_KEPT characters), given to
 the Orchestrator every turn (`told`); they are not a knowledge of their own. Lines once kept as
-pages in `.koloni/knowledge/project-notes/` were copied in by migration 0196. Until 0.1.14 a card
+pages in `.koloni/knowledge/project-notes/` were copied in by migration 0196. Until 0.2.0 a card
 under a turn offered its fixed findings and docs/ changes for them ("Add to Project notes?", a
 `NotesOffer`): no longer made, read or shown; the lines the user added from one stay.
 

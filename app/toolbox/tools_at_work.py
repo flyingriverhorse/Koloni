@@ -16,7 +16,7 @@ SPAWN_BACKGROUND_PROPERTY = {
     "has finished work again.",
 }
 
-# Where an agent the Orchestrator opens goes on by default (`AtWorkMixin._goes_on`, 0.1.14): in
+# Where an agent the Orchestrator opens goes on by default (`AtWorkMixin._goes_on`, 0.2.0): in
 # spawn_agent's description in place of "You wait while it works.", and its `background` input.
 WAITS_FOR_IT = "You wait while it works."  # (spawn_schema's, `tools.spawn_schema`)
 SPAWN_GOES_ON = (

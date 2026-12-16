@@ -99,7 +99,7 @@ def test_a_session_that_only_writes_is_not_quiet(
     project_dir,  # noqa: F811
 ):
     # (its second half - a session stopped at its role's step limit counted as KOLONİ's stop - went
-    # with the step limit in 0.1.14)
+    # with the step limit in 0.2.0)
     client, provider, _ = session_app([{"say": "Let me think."}])
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id)
@@ -109,7 +109,7 @@ def test_a_session_that_only_writes_is_not_quiet(
 def test_an_agent_koloni_stopped_at_its_roles_limit_is_koloni_s_stop_in_the_record(
     make_client, wait_run, project_dir
 ):
-    # (the second half of the test above until 0.1.14, there with a role's step limit)
+    # (the second half of the test above until 0.2.0, there with a role's step limit)
     from tests.test_model_choice import ORIGIN, looks
     from tests.test_spawn import role_id
 

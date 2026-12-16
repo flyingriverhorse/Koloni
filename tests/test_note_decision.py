@@ -153,7 +153,7 @@ def test_change_after_its_turn_starts_a_turn_of_kolonis(make_client, wait_run, p
 
 def test_read_status_names_a_noted_decision(make_client, wait_run, project_dir):
     # (read_status, the Orchestrator's look at its project, names it as the log does - kept from
-    # the old night job's test, 0.1.14)
+    # the old night job's test, 0.2.0)
     client, _model, cid, run_id = setup(
         make_client, project_dir, {"Lead": [step(note("n1", what="Use SQLite")), text("done")]}
     )

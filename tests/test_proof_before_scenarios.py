@@ -220,7 +220,7 @@ def test_last_turns_failures_fixed_now_are_said(make_client, wait_run, project_d
 def test_a_run_aside_is_no_last_run_of_kolonis(make_client, wait_run, project_dir, monkeypatch):
     """try_changes_together's run on agents' work, failing, in a turn before: no "last run" of the
     project's tests - the work's tests passing now are not said to have been failing then. (A git
-    project: each Coder's work waits on its branch's kept card - what the tool tries, 0.1.14.)"""
+    project: each Coder's work waits on its branch's kept card - what the tool tries, 0.2.0.)"""
     git_project(project_dir, monkeypatch)
     client, _model, cid, run_id = kept_two(
         make_client,

@@ -166,7 +166,7 @@ test('slice 107: a message that waits for you further back than the last five is
   expect(screen.queryByRole('region', { name: 'Older, waits for you' })).toBeNull()
 })
 
-test('0.1.14: no row has Restore to before it - taking work back is git’s revert, through the Orchestrator', () => {
+test('0.2.0: no row has Restore to before it - taking work back is git’s revert, through the Orchestrator', () => {
   show(list([row('a'), nightly('b'), row('c', { ended: 'working' })], 'a'))
   expect(within(panel()).queryByRole('button', { name: /Restore/ })).toBeNull()
 })

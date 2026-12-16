@@ -1,4 +1,4 @@
-"""Step 4, S3 (0.1.14): a report of an agent that outlived its answer wakes a new Orchestrator
+"""Step 4, S3 (0.2.0): a report of an agent that outlived its answer wakes a new Orchestrator
 answer (`Run.woken`, `woken_by`) where no answer of its chat runs - as a finished background agent
 of a Claude Code session re-invokes its main loop. The report is no message of the user's: a woken
 answer may read it, take reviewed work in, send the agent on, start the next agent, write a note -
@@ -622,7 +622,7 @@ def koloni_lines(client, cid):
 def test_a_woken_answer_naming_its_chains_coder_gets_no_not_opened_line(
     make_client, wait_run, project_dir
 ):
-    # (live, 0.1.14: every woken answer got "Coder was not opened this turn." - the Coder was
+    # (live, 0.2.0: every woken answer got "Coder was not opened this turn." - the Coder was
     # opened in the chain's first answer, and the woken one rightly says what it did)
     lead = [
         step(bg("Coder", "do A", "s1")),
@@ -652,7 +652,7 @@ def test_a_woken_answer_naming_a_role_opened_nowhere_in_its_chain_gets_the_line(
 def test_a_typed_answer_telling_an_earlier_messages_coders_report_gets_no_not_opened_line(
     make_client, wait_run, project_dir
 ):
-    # G45 (live, 0.1.14): "How is the work going?" was told the earlier message's background
+    # G45 (live, 0.2.0): "How is the work going?" was told the earlier message's background
     # Coder's report ("The coder reported 154 checks passed") and got "Coder was not opened."
     hold = Gate()
     lead = [

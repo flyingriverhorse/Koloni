@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "koloni-agent"
-version = "0.1.13"
+version = "0.2.0"
 description = "Local-first agent workspace"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
@@ -49,7 +49,7 @@ packages = ["app"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["live: needs a running local model; excluded from verify",
-           "no_po: (no-op since 0.1.14, the Scout's request after a turn is gone) counted model calls it once added to",
+           "no_po: (no-op since 0.2.0, the Scout's request after a turn is gone) counted model calls it once added to",
            "judge: Full auto's judge is asked (off in every other test: tests/conftest.py)",
            "rehearsal: starts two app processes and a stand-in model; CI's upgrade job (-m rehearsal)"]
 addopts = "-m 'not live and not rehearsal' -p no:cacheprovider"

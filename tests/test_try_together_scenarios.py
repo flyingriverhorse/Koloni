@@ -541,7 +541,7 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
         mode="auto_edit",
         lead_first=step(bg("Coder", "do A", "s1"), bg("Coder", "do B", "s2")),
     )
-    # (0.1.14: each on a branch of its own, its work kept on its card for take_in)
+    # (0.2.0: each on a branch of its own, its work kept on its card for take_in)
     until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"] * 2, timeout=60)
     lead.release()
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])

@@ -1,7 +1,7 @@
 """A turn nobody watched - a trigger's, before 0.1.10 - may have left a kept copy that outlives the
 upgrade: its run says so (`runs.unattended`), and Take in still holds it to what such a turn never
 writes. The run is marked so in the database, as an
-old trigger turn's is. (Since 0.1.14 its copy is a branch's worktree: its Apply is the branch's
+old trigger turn's is. (Since 0.2.0 its copy is a branch's worktree: its Apply is the branch's
 merge commit; no commit of its own is offered.)"""
 
 import sqlite3
@@ -36,7 +36,7 @@ def nobody_watched(settings_env, cid):
 def test_after_a_restart_a_turn_nobody_watched_still_does_not_get_its_protected_paths(
     settings_env, repo
 ):
-    # (a git project: the Coder's copy is its branch's worktree, its kept card's `kept_in`, 0.1.14)
+    # (a git project: the Coder's copy is its branch's worktree, its kept card's `kept_in`, 0.2.0)
     project_dir = repo
     cid = at_work(settings_env, project_dir, [step(write("notes.txt", "seen"))])
     nobody_watched(settings_env, cid)
@@ -60,7 +60,7 @@ def test_after_a_restart_a_turn_nobody_watched_still_does_not_get_its_protected_
 @needs_git
 def test_a_copy_a_turn_nobody_watched_kept_is_taken_with_no_commit_offered(settings_env, own_git):
     """A copy kept by a turn nobody watched (a trigger's, before 0.1.10) is the user's own Apply. On
-    a branch (0.1.14) the take-in IS a merge commit, by nature; what is not offered since 0.2.0 is a
+    a branch (0.2.0) the take-in IS a merge commit, by nature; what is not offered since 0.2.0 is a
     commit of its own - no card nor step for one (an old row with `git_commit` on too)."""
     project_dir = own_git
     (project_dir / "lines.txt").write_bytes(LINES.encode())

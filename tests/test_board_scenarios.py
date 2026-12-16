@@ -164,7 +164,7 @@ def test_a_conversation_whose_sub_agents_changes_wait_for_the_user_says_so_on_th
     # no longer an agent at work - the board says what waits all the same.)
     from tests.test_copy_scenarios import one
 
-    # (a git project: its work waits on its branch's kept card for take_in, 0.1.14)
+    # (a git project: its work waits on its branch's kept card for take_in, 0.2.0)
     client, model, cid, run_id = one(
         make_client,
         repo,
@@ -188,7 +188,7 @@ def test_a_copy_kept_unfinished_waits_on_the_board_until_it_is_discarded(
 ):
     # (live, 20 Nov 2026: a Coder's copy kept at its step limit showed under Ready to take in in
     # its chat, but the board counted only a pending card - Ready said nothing waits, no toast;
-    # a git project: its copy is its branch's worktree, 0.1.14)
+    # a git project: its copy is its branch's worktree, 0.2.0)
     from tests.test_copy_scenarios import looping, one
 
     client, _model, cid, run_id = one(

@@ -87,7 +87,7 @@ def list_projects(session: Session = Depends(get_session)):
     return session.scalars(select(Project).order_by(Project.created_at)).all()
 
 
-# Whether adding a project makes its folder a git repository by itself (0.1.14). The suite turns it
+# Whether adding a project makes its folder a git repository by itself (0.2.0). The suite turns it
 # off but in the tests of it (`tests/conftest.py`); the page's button does it all the same.
 FIRST_ON_ADD = True
 
@@ -186,7 +186,7 @@ def git_start_offered(project_id: str, session: Session = Depends(get_session)) 
     "/{project_id}/git-start", response_model=ProjectOut, dependencies=[Depends(require_own_origin)]
 )
 def make_git_start(project_id: str, request: Request, session: Session = Depends(get_session)):
-    """“Make this a git repository”: what adding a project does now, for one added before 0.1.14
+    """“Make this a git repository”: what adding a project does now, for one added before 0.2.0
     or whose first commit failed - the user's click, from the app's own page. 409 while a turn of
     the project runs - its agents may be writing in the folder -, or another click makes it. A
     finished agent's work that waits (a Take in, a kept copy) is no reason: it is in its copy, and

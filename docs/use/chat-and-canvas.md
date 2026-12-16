@@ -178,7 +178,7 @@ unread and how many things wait for you.
 
 ### Taking work back
 
-KOLONİ has no Undo button of its own for an answer (since 0.1.14 there is no **Undo these changes** and no
+KOLONİ has no Undo button of its own for an answer (since 0.2.0 there is no **Undo these changes** and no
 **Restore to before this message**). Taking work back is git's, as it is when you work with a coding agent
 in a terminal:
 
@@ -271,7 +271,7 @@ light the agents in it.
 
 In an answer with teams, each team has a frame. Under its cards a frame writes one line once it is no
 longer at work - done ("done · 1 file · 312 tokens"), stopped, failed or waiting, with why - and
-keeps room for it: no card covers it (since 0.1.14 a stopped, failed or waiting frame too).
+keeps room for it: no card covers it (since 0.2.0 a stopped, failed or waiting frame too).
 Discussions between teams stand in a lane of their
 own, outside every frame. A member's dotted line
 runs from its team's frame to the lane; the legend calls it "A member's line to its discussion:

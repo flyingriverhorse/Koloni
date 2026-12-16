@@ -1,4 +1,4 @@
-"""What KOLONİ said when it made a project's folder a git repository (0.1.14)
+"""What KOLONİ said when it made a project's folder a git repository (0.2.0)
 
 `projects` gets `git_start`: where a project is added that is in no git repository, KOLONİ runs
 `git init` and makes its first commit, and keeps what it told the user - or why it did not. A

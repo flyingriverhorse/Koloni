@@ -87,7 +87,7 @@ def test_a_piece_of_a_sentence_is_never_added_alone(
 def test_a_sentence_ending_in_a_question_mark_is_the_orchestrators_call(
     make_client, wait_run, project_dir
 ):
-    # (0.1.14: no card for the "?" alone - the Orchestrator said standing, for every project, so
+    # (0.2.0: no card for the "?" alone - the Orchestrator said standing, for every project, so
     # the user's own short sentence is added with Undo, and is theirs for This project on a Move)
     said = "Always ask me before deleting anything, ok?"
     client, pid, told = asked(make_client, wait_run, project_dir, said, "ask me before deleting")

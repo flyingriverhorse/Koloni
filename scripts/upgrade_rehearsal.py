@@ -41,7 +41,7 @@ DONE = {"completed", "failed", "cancelled", "interrupted"}
 # project's until 0202) keeps spawn_agent offered. suggest_tasks (off kept the PO from proposing
 # tasks) is GONE.
 SETTINGS = {"suggest_tasks": False, "away_minutes": 15, "spawn_max_agents": 3}
-# ...of which a version since removed on purpose: set on the old one, not looked for after (0.1.14:
+# ...of which a version since removed on purpose: set on the old one, not looked for after (0.2.0:
 # the Scout's request after a turn is gone, and its switch with it).
 GONE = frozenset({"suggest_tasks"})
 # fake-model.mjs's two branches the rehearsal leans on: one sentence and no tool; note_decision.
@@ -320,7 +320,7 @@ def start_app(label: str, tree: Path, root: Path, model: int, seconds: float, ru
             "KOLONI_MCP_HOME": str(root / "mcp-home"),
             "KOLONI_LOCAL_SERVER": str(root / "no-llama-server"),
             "KOLONI_NVIDIA_SMI": str(root / "no-nvidia-smi"),
-            # (0.1.14: the project it adds is made a git repository - by git reading no setting of
+            # (0.2.0: the project it adds is made a git repository - by git reading no setting of
             # this machine's.)
             "GIT_CONFIG_GLOBAL": str(root / "gitconfig"),
             "GIT_CONFIG_NOSYSTEM": "1",

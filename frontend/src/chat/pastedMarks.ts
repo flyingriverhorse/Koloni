@@ -1,5 +1,5 @@
 /**
- * Which characters of a message box were pasted (0.1.14): `[start, end)` ranges in code points over its value, kept
+ * Which characters of a message box were pasted (0.2.0): `[start, end)` ranges in code points over its value, kept
  * through every change of it. Which characters were pasted is a fact only the page knows - no pattern can tell a pasted
  * "push it" from a typed one. Sent with the message (`MessageIn.pasted`); the day's push question never quotes them.
  *

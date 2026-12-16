@@ -1,6 +1,6 @@
 """A branch's work kept unmerged, and a branch's end: what its opener is told, its worktree and
 branch dropped in git, its commit's message (`_merge_waiting`, the cards that keep or discard a
-branch). (Until 0.1.14 this file held a To-do story's branch and Close the story's turn
+branch). (Until 0.2.0 this file held a To-do story's branch and Close the story's turn
 too, whence its name: the story's branch went, its helpers here stay for the agents' branches.)"""
 
 import asyncio

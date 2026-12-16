@@ -278,7 +278,7 @@ REVIEW_TESTS_WHERE = (
     "their result says nothing about work that is not taken in - read that work with git diff or "
     "git show."
 )
-# ...(S4, 0.1.14: run_checks has no Reviewer of KOLONİ's in it), that a
+# ...(S4, 0.2.0: run_checks has no Reviewer of KOLONİ's in it), that a
 # review is an agent it opens itself where it judges one is worth it - as the owner's own session
 # decides when to send a change to an independent reviewer.
 REVIEW_YOURS = (

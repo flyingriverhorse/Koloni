@@ -1,4 +1,4 @@
-"""A chat's Candidates entry on its turn (`Run.teams`), as 0.1.11 to 0.1.14 wrote it for the user's
+"""A chat's Candidates entry on its turn (`Run.teams`), as 0.1.11 to 0.2.0 wrote it for the user's
 `/candidates` and `/evolve` - with Plan first on, the plans' pick card's too. None is written since
 0.2.0 (`app.agent.chat_candidates`: ordinary agents); an older turn's is still read and drawn."""
 

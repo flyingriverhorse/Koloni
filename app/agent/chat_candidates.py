@@ -1,4 +1,4 @@
-"""The user's `/candidates` and `/evolve` in a chat (0.1.14): no row and no step of their own. The
+"""The user's `/candidates` and `/evolve` in a chat (0.2.0): no row and no step of their own. The
 Orchestrator opens the candidates as ordinary agents - each on a git branch of its own, as every
 agent it opens is (`_gets_branch`) - and KOLONİ measures each as it ends, on its branch, as a
 recipe's candidate is measured (`CandidatesMixin._measure`, `_evidence`): its score and KOLONİ's

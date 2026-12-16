@@ -464,7 +464,7 @@ def test_a_native_agent_in_a_working_copy_is_told_no_folder_can_reach_it(
 ):
     from tests.test_native_copies import LEAD, begin
 
-    project_dir = repo  # (a git project: its working copy is its branch's worktree, 0.1.14)
+    project_dir = repo  # (a git project: its working copy is its branch's worktree, 0.2.0)
     client, provider, _ = claude_app(
         [
             {

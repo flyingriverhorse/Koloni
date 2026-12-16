@@ -66,7 +66,7 @@ def test_a_background_agents_end_is_told_where_its_chat_is_open_but_not_looked_a
     make_client, wait_run, repo, shown, looking
 ):
     # (a git project: on a branch of its own the Coder works on in the background - one in the
-    # project itself is waited for, 0.1.14)
+    # project itself is waited for, 0.2.0)
     project_dir = repo
     gate = Gate()
     client, _model = make_client(

@@ -146,7 +146,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
   under it to send it now, as your newest message.
 
 **`step_limit`** · **"stopped at its role's limit of {limit} steps"** · **"Stopped after the {n} steps it was given"** · **"{name} came to its limit of {taken} steps before its work was done."**
-: An agent of a chat from before 0.1.14 stopped at a step limit - none stops so since: the step limit is gone, and
+: An agent of a chat from before 0.2.0 stopped at a step limit - none stops so since: the step limit is gone, and
   its cards may show in another way, or not at all, and cannot be answered. Send a message to go on with it. What holds an agent now is the
   tokens and money you set, its loop guard and its clocks: see [What stops an agent](agents/step-limits.md).
 

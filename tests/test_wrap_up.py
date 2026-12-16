@@ -1,5 +1,5 @@
 """K-toparla: an agent near its limit of tokens is told so before its step, so that it can end its
-work and write its report rather than be cut off in the middle. (Its limit of steps went in 0.1.14.)"""
+work and write its report rather than be cut off in the middle. (Its limit of steps went in 0.2.0.)"""
 
 from tests.test_model_choice import ORIGIN, looks
 from tests.test_spawn import begin, role_id, spawn

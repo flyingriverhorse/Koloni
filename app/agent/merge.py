@@ -1135,7 +1135,7 @@ def recover_interrupted(session_factory) -> int:
         for run in runs:
             run.status, run.ended_at = "interrupted", now()
             backlog.turn_ended(session, run, "interrupted")
-        # (a night an older KOLONİ left "running" stays as it is: a record nobody reads - 0.1.14)
+        # (a night an older KOLONİ left "running" stays as it is: a record nobody reads - 0.2.0)
         cut_short = []
         # Every open call, whatever its run says (20 Nov: a CLI's discuss call, given up
         # on before 0.1.3, stayed "running" after its turn completed): none is running any more.

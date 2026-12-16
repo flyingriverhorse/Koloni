@@ -204,7 +204,7 @@ def test_a_copy_says_the_branch_it_was_made_on(make_client, wait_run, repo):
     coder = next(
         a for a in client.get(f"/api/conversations/{cid}").json()["agents"] if a["name"] == "Coder"
     )
-    # (and the branch of its own it works on: 0.1.14)
+    # (and the branch of its own it works on: 0.2.0)
     on_branch = BRANCH_PREFIX + own_branch("Coder", coder["id"])
     assert coder["copy"] == {"state": "own", "branch": "main", "on_branch": on_branch}
 

@@ -98,7 +98,7 @@ def test_a_goal_and_a_story_are_added_listed_and_linked(client, project_dir):
 
 
 def test_close_the_story_only_closes_it(client, project_dir):
-    """0.1.14: no story branch, no Close turn - a story an earlier version left on its branch (on
+    """0.2.0: no story branch, no Close turn - a story an earlier version left on its branch (on
     its Orchestrator's record) closes at once, no turn started; the branch stays in git, untouched."""
     pid, (one,) = setup(client, project_dir, "one")
     story_id = client.post(f"/api/projects/{pid}/stories", json={"title": "s"}).json()["id"]

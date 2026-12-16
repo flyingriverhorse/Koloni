@@ -1,5 +1,5 @@
 """R175 (live, Copilot luna as a session Lead): B-381 - after its summary a late report woke it for
-an empty last word. (B-382's case - the Lead cut at its step limit - went with the limit in 0.1.14.)"""
+an empty last word. (B-382's case - the Lead cut at its step limit - went with the limit in 0.2.0.)"""
 
 import asyncio
 import json
