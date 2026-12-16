@@ -2848,13 +2848,12 @@ class AgentRunner(
             ended()  # it worked in the project - or nowhere: `_no_place_told`
             return self._no_place_told(ctx, owner)
         if owner.agent_id in self._candidates:
-            # A candidate's copy stays for its step's pick (`_pick`); one that did not
-            # finish is out of it, left on disk as a loser is (the switch off: kept, as any).
-            ended()
+            ended()  # (finished: its copy stays for the pick; else out of it, left on disk)
             if status == "completed":
                 return ""
-            if self._takes_in(owner.run_id):
-                return candidates_pick.left(self, {owner.agent_id: owner.name}).strip()
+            if self._takes_in(owner.run_id):  # (the switch off: kept, as any agent's that stopped)
+                said = {owner.agent_id: shown_name(owner.name, 0)}
+                return candidates_pick.left(self, said).strip()
             changed = await self._through_any_stop(
                 owner.run_id, self._keep_stopped(owner.agent_id, copy)
             )

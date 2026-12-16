@@ -111,7 +111,9 @@ def test_a_branch_made_anew_under_the_gone_ones_name_is_said_so(tmp_path, monkey
     monkeypatch.setattr(
         living_mixin.copies, "make_branch", lambda *_a, **_k: SimpleNamespace(branch=new)
     )
-    lead = SimpleNamespace(name="Web app lead", role="Web app lead", folder=str(tmp_path))
+    lead = SimpleNamespace(
+        agent_id="a1b2c3d4", name="Web app lead", role="Web app lead", folder=str(tmp_path)
+    )
     runner = SimpleNamespace(
         _branch_only={"a1b2c3d4"},
         _ctxs={"a1b2c3d4": lead},
@@ -119,6 +121,7 @@ def test_a_branch_made_anew_under_the_gone_ones_name_is_said_so(tmp_path, monkey
         _nudges={},
         settings=SimpleNamespace(runtime_root=tmp_path),
     )
+    runner._told_anew = lambda *args: LivingMixin._told_anew(runner, *args)  # (K3b-1's helper)
     why = f"there is no branch {old} any more: merged or deleted"
     left = {"branch": old, "at": None}
     LivingMixin._branch_refused(runner, lead, "a1b2c3d4", "c", False, left, why)
