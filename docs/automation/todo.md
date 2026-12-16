@@ -185,7 +185,7 @@ answers go on from. Each note is one line - a **decision**, a **file**, a **resu
   of the agents' an answer (a team's note to its own team stays the answer's). The agent is told whether it
   went in.
 
-![A chat working through a story: the strip over it reads "Story · Two-step sign-in · 2 / 3 · next: Turn it on in Settings · notes", and its notebook is open - the Hive keeper's decision and KOLONİ's result line for the first task](../images/story-notebook.png)
+![A chat working through a story: the Orchestrator read To-do and marked its first task doing (read_backlog, change_task); the strip over the chat reads "Story · Two-step sign-in · 1 / 3 · notes", and its notebook is open - the Hive keeper's decision](../images/story-notebook.png)
 
 *The strip over a chat a story works in, and its notebook opened from it.*
 

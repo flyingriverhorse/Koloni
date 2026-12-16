@@ -33,7 +33,7 @@ records, never from the model's words. Where no check ran after the answer's cha
 line: "Not checked: no check ran after this answer's change (run_checks was not called)". It works
 the same for every model and CLI.
 
-![The Checked section under an answer: Tests passed: python check.py - 2 passed, and under it a folded line of notes](../images/checked-section.png)
+![The Checked section under an answer: Tests passed: python check.py - 2 passed, and under it No review: run_checks runs none](../images/checked-section.png)
 
 How the section reads:
 
