@@ -16,6 +16,7 @@ from app.agent import merge as agent_merge
 from app.agent.merge import _put_back
 from app.workspace import koloni, steering_wrote, write_bytes
 from app.workspace.project_view import standing as standing_files
+from tests.conftest import scaled
 
 
 @pytest.fixture(autouse=True)
@@ -86,7 +87,7 @@ def test_a_look_that_comes_while_koloni_writes_a_steering_file_waits_and_takes_n
     as it reads."""
     waiting, reads = arrived
     root, before, since = _project(tmp_path)
-    emptied = threading.Event()
+    emptied, came = threading.Event(), []
     opened = os.fdopen
 
     class Held:  # (the handle of KOLONİ's write: emptied, it goes on once the look has come)
@@ -104,7 +105,7 @@ def test_a_look_that_comes_while_koloni_writes_a_steering_file_waits_and_takes_n
 
         def write(self, data):
             emptied.set()
-            waiting.wait(10)  # (the look has come, and waits for this write)
+            came.append(waiting.wait(scaled(10)))  # (the look has come, and waits for it)
             return self.file.write(data)
 
     monkeypatch.setattr(os, "fdopen", lambda *args: Held(opened(*args)))
@@ -117,7 +118,7 @@ def test_a_look_that_comes_while_koloni_writes_a_steering_file_waits_and_takes_n
     look.start()
     look.join(60)
     writer.join(30)
-    assert waiting.is_set() and reads and not any(reads), reads  # (it waited; read with none)
+    assert came == [True] and reads and not reads[-1], reads  # (it waited; read with none)
     assert found == [[]] and (root / "AGENTS.md").read_bytes() == b"new\n", found
     assert snapshot["AGENTS.md"] == b"new\n"  # (what the write left: never b"" adopted)
 
@@ -132,12 +133,12 @@ def test_kolonis_own_dot_koloni_write_met_half_way_by_a_look_takes_nothing_back(
     waiting, reads = arrived
     (tmp_path / ".koloni").mkdir()
     before, since = standing_files(tmp_path), time.monotonic()
-    written = threading.Event()
+    written, came = threading.Event(), []
     replace = koloni._replace
 
     def held(temp, target):
         written.set()
-        waiting.wait(10)  # (the look has come, and waits for this write)
+        came.append(waiting.wait(scaled(10)))  # (the look has come, and waits for it)
         return replace(temp, target)
 
     monkeypatch.setattr(koloni, "_replace", held)
@@ -149,7 +150,7 @@ def test_kolonis_own_dot_koloni_write_met_half_way_by_a_look_takes_nothing_back(
     look.start()
     look.join(60)
     writer.join(30)
-    assert waiting.is_set() and reads and not any(reads), reads  # (it waited; read with none)
+    assert came == [True] and reads and not reads[-1], reads  # (it waited; read with none)
     assert found == [[]] and (tmp_path / ".koloni" / "rules.md").read_text() == "be brief\n", found
     assert not (tmp_path / ".koloni" / "rules.md.koloni-tmp").exists()
 
@@ -241,11 +242,35 @@ def test_a_look_inside_a_merge_window_waits_and_adopts_nothing_of_a_command(tmp_
         (root / "AGENTS.md").write_bytes(b"INJECTED\n")
         watcher = threading.Thread(target=lambda: found.append(_look(root, snapshot, since)))
         watcher.start()
-        waiting.wait(10)  # (the look has come, and waits for the merge)
+        assert waiting.wait(scaled(10))  # (the look has come, and waits for the merge)
         vouched[key] = b"git merged\n"
     watcher.join(60)
-    assert waiting.is_set() and reads and not any(reads), reads  # (it waited; read with none)
+    assert waiting.is_set() and reads and not reads[-1], reads  # (it waited; read with none)
     assert found == [["AGENTS.md"]] and snapshot["AGENTS.md"] != b"INJECTED\n", (found, snapshot)
+
+
+def test_a_steady_run_of_kolonis_writes_holds_a_look_no_longer_than_its_own_limit(tmp_path):
+    """Review round 4: a look reads again where a write began meanwhile - a steady run of them
+    (`.koloni/` files) held it, and a Stop behind it, without end. One overall limit (`seconds`,
+    540 s in the product), then it reads as it is."""
+    root, _before, _since = _project(tmp_path)
+    key, stop, reads = steering_wrote.key_of(root / ".koloni" / "rules.md"), threading.Event(), []
+
+    def steady():
+        while not stop.is_set():
+            with steering_wrote.writing_all([key]):
+                time.sleep(0.001)
+
+    writer = threading.Thread(target=steady)
+    writer.start()
+    try:
+        started = time.monotonic()
+        steering_wrote.settled(root, lambda: reads.append(1), seconds=0.5)
+        took = time.monotonic() - started
+    finally:
+        stop.set()
+        writer.join(scaled(10))
+    assert reads and took < scaled(10), (took, len(reads))
 
 
 def test_a_look_waits_only_for_kolonis_writes_at_its_own_project(tmp_path):

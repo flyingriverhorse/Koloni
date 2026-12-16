@@ -19,6 +19,7 @@ import app.git
 from app.agent import merge as agent_merge
 from app.agent import observe_mixin, take_in_gates
 from app.workspace import steering_wrote
+from tests.conftest import scaled
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
@@ -101,7 +102,7 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
     agents = project_dir / "AGENTS.md"
     agents.write_text("old\n")
     key = steering_wrote.key_of(agents)
-    emptied, waiting, reads = threading.Event(), threading.Event(), []
+    emptied, waiting, reads, came = threading.Event(), threading.Event(), [], []
     writing, put_back = steering_wrote.writing, observe_mixin._put_back
     read = agent_merge.standing_files
 
@@ -116,7 +117,7 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
             if at == key and not emptied.is_set():
                 agents.write_bytes(b"")  # (as `write_bytes` empties it, before it writes)
                 emptied.set()
-                waiting.wait(10)  # (the look has come, and waits for this write)
+                came.append(waiting.wait(scaled(10)))  # (the look has come, and waits for it)
             yield
 
     def held_look(root, before, *more):
@@ -141,7 +142,7 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
     written = _landed(client, writing_chat, agents, "old\n")
     wait_run(client, writing_chat, second)
     asked = _asked_or_over(client, commanding)
-    assert waiting.is_set() and reads and not any(reads), reads  # (it waited; read with none)
+    assert came == [True] and reads and not reads[-1], reads  # (it waited; read with none)
     assert asked == [], (asked, _now(agents), written)
     wait_run(client, commanding, first)
     assert _now(agents) == written
