@@ -296,25 +296,21 @@ function doing(box: Box, asking: ReadonlySet<string>): string {
         : 'checking…'
 }
 
-/** A drop against the last green run, short: "Tests went from 48 to 45 (3 removed)" is "48 → 45 (3 removed)". */
-const DROP = /^Tests went from (\d+) to (\d+) (\(.*?\))/
-
 /**
  * Where nothing looked and work went back for the tests alone, the loop's left end is the tests (the approved sketch's case 3):
- * "48 → 45 (3 removed)" where fewer ran, else a test run's line - the failing one - as the node says it; never another kind of
- * row (the section's last line may be the rounds').
+ * a test run's line - the failing one - as the node says it; never another kind of row (the section's last line may be the
+ * rounds'). Fewer tests than at the last passing run is a fact of its own row (kind "count"), never a bad end here.
  */
 function testsCard(rows: Row[], data: ChecksData): LoopCard {
-  const drop = rows.map(row => DROP.exec(row.text)).find(Boolean)
   const tests = linesOf(rows.filter(row => row.kind === 'tests')).filter(line => line.state !== 'note')
   const failing = tests.find(line => line.state === 'failed')
-  const said = drop ? `${drop[1]} → ${drop[2]} ${drop[3]}` : ((failing ?? tests[0])?.text ?? 'tests')
+  const said = (failing ?? tests[0])?.text ?? 'tests'
   return {
     agentId: `tests:${data.runId}`,
     name: 'Tests',
     count: 1,
     said,
-    tone: drop || failing ? 'bad' : tests.length ? 'ok' : 'note',
+    tone: failing ? 'bad' : tests.length ? 'ok' : 'note',
   }
 }
 

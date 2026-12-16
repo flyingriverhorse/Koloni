@@ -251,7 +251,8 @@ class JudgeMixin:
     def _tests_fact(self: "AgentRunner", session, ctx: Ctx, sends: str) -> str:
         """The project's tests as the day's question states them (`push_ask.tests_fact`): this
         turn's newest run_checks answer as it gave it (`Proof.answered`; in a woken answer, that
-        answer's, over its chain's work) - its verdict, all its rows, tests deleted,
+        answer's, over its chain's work) - its verdict, all its rows (a drop in the count among
+        them, `push_ask._work_said`), the test files deleted,
         and git's state as its pass's first run of KOLONİ's began (its
         look: unknown where none was taken - in a copy, or on runs of an agent's) -, the commit
         the push sends (`sends`), and whether a change was recorded after its pass began

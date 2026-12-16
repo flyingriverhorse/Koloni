@@ -839,9 +839,21 @@ MOST_COMMAND = 120  # characters of such a command said
 MOST_TOUCHED = 5  # files it changed named, then "+N more"
 # A file's time against a command's start: what a file system rounds down (FAT: 2 s).
 MTIME_SLACK = 2.0
-# The tests a turn added or changed; a test it removed.
+# The tests a turn added or changed; the test files it removed - a fact, never a failure (the
+# owner, 16 Dec 2026): a note of kind "test_removed", as the count's facts are of kind "count"
+# (`proof_before.green_said`).
 NEW_TESTS = "New tests: {files}"
-TEST_REMOVED = "Test removed: {path}"
+TEST_REMOVED = "Test file removed: {files}"
+
+
+def removed_row(paths: list[str]) -> list[Row]:
+    """The note that names the test files removed, the first MOST_TOUCHED of them, then "+N
+    more"; [] where none was."""
+    if not paths:
+        return []
+    more = f" +{len(paths) - MOST_TOUCHED} more" if len(paths) > MOST_TOUCHED else ""
+    files = ", ".join(paths[:MOST_TOUCHED]) + more
+    return [row("test_removed", "note", TEST_REMOVED.format(files=files))]
 
 
 def row(

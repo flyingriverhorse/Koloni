@@ -243,11 +243,13 @@ They take whatever any judged line takes: a card where there is no judge model, 
 token limit or the judge gives no verdict, and a refusal without asking past the answer's refusal limit
 ([Full auto's judge](../use/permissions.md#full-autos-judge)).
 
-**A drop in tests is no longer forgiven on the agent's word.** A whole suite that passes with fewer tests, or
-more skipped, than the last green run now fails whatever the agent's answer says ("I removed the obsolete
-test" was enough before). Where your agents used to remove tests with such a sentence, you will see a failed
-row, "Tests went from 214 to 210 (4 removed)", in `run_checks`' red answer: where the tests were meant to go,
-press **Keep 210 as the count** on that row ([The last green state](../use/checked.md#the-last-green-state)).
+**A drop in tests is a fact, never a failure.** A whole suite that passes with fewer tests, or more skipped,
+than at the last passing run stays green and says so - "214 → 210: 4 fewer tests ran than at the last passing
+run" - in **Checked** and in `run_checks`' answer; a test file the work deleted is said the same way, "Test
+file removed: …". In 0.1.13 such a drop failed unless the agent's answer named the tests; now nothing fails
+and nothing is sent back - the Orchestrator and you judge it - and that run is the last passing one from then
+on. The push question's "tests passed" fact carries the drop
+([The last passing run](../use/checked.md#the-last-passing-run)).
 
 **A knowledge card has no Not known yet tab.** A learning you click no longer ends by asking its guide
 questions made from its own headings: it ends with its guide, and spends nothing more. What a guide listed

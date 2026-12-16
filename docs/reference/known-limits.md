@@ -380,7 +380,7 @@ messages.
       by its line alone, as an agent's: a test run executes the project's test code, which an agent
       may have written, and an ordinary line (`python -m pytest -q`) runs it with no judge.
       A test command the Orchestrator named is what it read in the project: it may be wrong, or
-      narrower than the project's tests - its count is held to the last green run, not to what the
+      narrower than the project's tests - its count is held to the last passing run, not to what the
       project holds.
     - Three refusals in a row ask you; any command of the answer that starts ends a row - an agent
       that runs something harmless between refusals is asked only at 20 refusals in the answer.

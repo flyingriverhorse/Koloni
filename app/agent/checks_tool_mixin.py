@@ -203,22 +203,18 @@ class ChecksToolMixin(StatusToolMixin):
 
     async def _checks_answer(self: "AgentRunner", ctx: Ctx, held: Proof, said: str | None) -> str:
         """run_checks' answer from the pass's rows (`checks_now.answer`) - a copy: a review's rows
-        are no part of it, and each test file the work deleted - on record
-        (`proof.removed_tests`) or by a command (`Proof.gone_tests`) - is a failed "Test removed"
-        row. The turn's own rows stay as they are (its Checked).
+        are no part of it, and the test files the work deleted - on record
+        (`proof.removed_tests`) or by a command (`Proof.gone_tests`) - are a note that names them
+        (`proof.removed_row`): a fact, never red. The turn's own rows stay as they are (its
+        Checked).
         It ends with where the checked work stands in git: in the agent's working copy where it
         works in one, else in its folder; git is asked off the event loop."""
         gone = [*held.gone_tests]
         gone += [path for path in proof.removed_tests(held.changes) if path not in gone]
         rows = [one for one in held.rows if one["kind"] not in ("review", "finding")]
-        rows += [proof.row("test", "failed", proof.TEST_REMOVED.format(path=one)) for one in gone]
-        verdict = checks_now.verdict(
-            rows,
-            said,
-            review=None,  # (S4: run_checks has no review)
-            gone_tests=gone,
-        )
-        held.answered = (verdict, list(rows), len(gone), held.look)
+        rows += proof.removed_row(gone)
+        verdict = checks_now.verdict(rows, said, review=None)  # (S4: run_checks has no review)
+        held.answered = (verdict, list(rows), gone, held.look)
         copy = self._copies.get(self._works_in(ctx) or "")
         folder = copy.root if copy is not None else Path(ctx.folder)
         where = await asyncio.to_thread(checks_now.git_line, folder)

@@ -546,10 +546,22 @@ def tests_said(fact: str) -> str:
 
 
 def _work_said(ran: dict) -> tuple[str, ...]:
-    """`tests_fact`'s line of what else the pass's verdict held: tests deleted in this work -
-    none where there was none."""
-    gone = ran.get("gone") or 0
-    return (f"- in this work: {gone} test{'s' if gone != 1 else ''} deleted",) if gone else ()
+    """`tests_fact`'s lines of what else the pass said beside its verdict - facts that leave the
+    machine with the push, so its judge sees them (the owner, 16 Dec 2026): a whole suite that
+    passed with fewer tests, or more skipped, than at the last passing run (its "count" notes:
+    KOLONİ's sentences, numbers only), and the test files this work deleted - how many in
+    KOLONİ's words, their names as data, masked and cut as the commands are. None where there
+    was none."""
+    counted = [str(one["text"]) for one in ran["rows"] if one.get("kind") == "count"]
+    gone = [str(one) for one in ran.get("gone") or ()]
+    said = [f"- the tests passed, but: {'; '.join(counted)}"] if counted else []
+    if gone:
+        files = [" ".join(raw.hidden(one).split())[:COMMAND_CHARS] for one in gone[:MOST_TEST_ROWS]]
+        said.append(
+            f"- in this work: {len(gone)} test file{'s' if len(gone) != 1 else ''} removed "
+            f"(data): {json.dumps(files, ensure_ascii=False)}"
+        )
+    return tuple(said)
 
 
 def _ran_on(head: str | None, dirty: bool | None) -> str:
