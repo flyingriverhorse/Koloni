@@ -3,7 +3,7 @@ every write waited, is gone - AGENTS.md, CLAUDE.md, `.github/` still ask): claim
 work waits, Copilot's PowerShell patch, a change approved while its agent's turn is held, a steering
 write beside a command's card. Kept here from their first files, past those files' size. (K3a: no
 git in `project_dir` - each agent works in the project itself; a copy's card, the bytes it was
-made from and a check's result of an earlier state: `test_steering_cards_old_order`,
+made from and a check's result of an earlier state: the parked old-order tests (deleted, K3b-2),
 `test_old_kept_cards`.)"""
 
 import asyncio

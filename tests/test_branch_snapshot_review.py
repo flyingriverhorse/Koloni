@@ -1388,7 +1388,7 @@ def test_at_full_auto_a_write_into_your_shared_git_by_a_built_path_waits_and_the
 @needs_merge_base
 def test_the_kept_card_says_what_of_yours_is_not_in_the_branch(make_client, wait_run, repo):
     # (0.1.14, before any Merge: the card says it. What the merged card keeps of it waits for the
-    # fix of `_as_branch` - test_branch_snapshot_review_old_order.)
+    # fix of `_as_branch` - the parked old-order tests (deleted, K3b-2).)
     client, cid, run_id = on_branch(
         make_client,
         repo,

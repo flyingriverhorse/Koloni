@@ -495,7 +495,7 @@ def test_an_old_cards_take_in_all_with_a_file_that_cannot_be_written_takes_the_r
 def test_git_files_planted_in_a_project_run_nothing_when_an_old_cards_work_is_taken(
     settings, project_dir, monkeypatch, tmp_path
 ):
-    """(Re-homed from test_take_in_old_order's `test_git_files_an_agent_plants_in_a_project_run_
+    """(Re-homed from the parked old-order tests (deleted, K3b-2)'s `test_git_files_an_agent_plants_in_a_project_run_
     nothing_when_its_work_is_taken`, K3b-2: the plain take-in that went with it is gone; an old
     card's Take in all writes each file with no git, whatever a folder with no repository holds.)"""
     from tests.test_take_in import PLANTED_RAN, planted
@@ -515,7 +515,7 @@ def test_git_files_planted_in_a_project_run_nothing_when_an_old_cards_work_is_ta
 def test_where_git_is_a_batch_file_an_old_cards_take_in_all_runs_nothing_of_it(
     settings, project_dir, monkeypatch, tmp_path
 ):
-    """(Re-homed from test_take_in_old_order's `test_where_git_is_a_batch_file_a_file_is_asked_
+    """(Re-homed from the parked old-order tests (deleted, K3b-2)'s `test_where_git_is_a_batch_file_a_file_is_asked_
     about_whole_and_no_commit_is_offered`, K3b-2: `git.cmd` first on PATH is not git - an old
     card's Take in all goes on as where there is no git, and nothing is made in the project.)"""
     from tests.test_take_in_scenarios import git, repository

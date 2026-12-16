@@ -24,7 +24,7 @@ TWO = [step(write("a.txt", "A")), step(write("b.txt", "B", "w2"))]
 STEERS = [step(write("AGENTS.md", "A")), step(write("CLAUDE.md", "B", "w2"))]
 
 
-# (K3a: as the app runs; the plain card's partial Take in is in `test_take_in_some_old_order`)
+# (K3a: as the app runs; the plain card's partial Take in is in the parked old-order tests (deleted, K3b-2))
 
 
 def some(client, merge, *paths, **more):

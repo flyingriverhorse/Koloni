@@ -17,7 +17,7 @@ import pytest
 
 import app.git
 from app.agent import merge as agent_merge
-from app.agent import observe_mixin, take_in_gates
+from app.agent import observe_mixin
 from app.workspace import steering_wrote
 from tests.conftest import scaled
 from tests.test_agent_commands import cmd
@@ -231,7 +231,6 @@ def _merged_while_looking(make_client, wait_run, repo, monkeypatch, over: bytes 
     """A command of one chat looks while another chat's Coder's AGENTS.md is merged by git
     (`over`: what a command writes over it right after git): (client, its chat, its run, what the
     merge wrote)."""
-    monkeypatch.setattr(take_in_gates, "ON", True)
     merged, looked, looking = threading.Event(), threading.Event(), threading.Event()
     merge, put_back = app.git.merge_branch, observe_mixin._put_back
 

@@ -371,7 +371,7 @@ def test_left_candidate_copies_stay_on_disk_after_a_restart_with_no_card(
 def test_an_asked_about_first_command_makes_the_architects_branch_only_once_it_may_run(
     make_client, wait_run, project_dir
 ):
-    """Moved from test_steering_cards_old_order (K3b-1) onto the Architect line's lazy branch: a
+    """Moved from the parked old-order tests (deleted, K3b-2) (K3b-1) onto the Architect line's lazy branch: a
     first command that waits on its card makes nothing; refused, nothing either; let run, it makes
     the Architect's branch there, and the work waits on the Architect's card."""
     from tests.test_copy_runner import commands, python
