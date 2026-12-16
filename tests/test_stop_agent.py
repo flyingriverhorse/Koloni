@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agent import take_in_gates
 from app.agent.words import (
     STOP_DONE,
     STOP_DONE_HERE,
@@ -23,12 +24,19 @@ from tests.conftest import Gate
 from tests.test_agent_commands import cmd
 from tests.test_background_spawn import bg, said_in, tool_result
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import agent, setup, write
+from tests.test_claim_scenarios import agent, git_project, setup, write
+from tests.test_copy_runner import began
 from tests.test_parallel import statuses, until
 from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import needs_git, ready
+from tests.test_take_in_scenarios import LONG, needs_git, ready
+from tests.test_wake_scenarios import settled, woken_one
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def stop(client, agent_id, headers=ORIGIN):
@@ -40,8 +48,9 @@ def lines(snap):
 
 
 def test_the_users_stop_ends_one_background_child_and_keeps_its_copy(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, monkeypatch
 ):
+    git_project(project_dir, monkeypatch)  # (the Coder works on a branch of its own)
     a, b = Gate(), Gate()
     client, model, cid, run_id = setup(
         make_client,
@@ -52,31 +61,45 @@ def test_the_users_stop_ends_one_background_child_and_keeps_its_copy(
                 text("asked"),
                 text("Coder stopped"),
                 text("all read"),
+                text("all read"),
             ],
             "Coder": [step(write("a.txt", "A")), a.step(text("A done"))],
             "Tester": [b.step(text("B done"))],
         },
     )
+    # (each worktree is made before its agent starts: git's own time, past the gates' 5 s)
+    began(client, cid, "write_file")
+    until(client, cid, lambda s: statuses(s).get("Tester") == "running", timeout=LONG)
     a.wait_partial()
     b.wait_partial()
-    snap = until(client, cid, lambda s: statuses(s)["Lead"] == "waiting")
+    # (on a branch each works on past its Lead's answer, which is over: a report wakes another)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)
     assert stop(client, agent(snap, "Coder")["id"]).status_code == 204
-    snap = until(client, cid, lambda s: statuses(s)["Coder"] == "cancelled")
+    # (its stop commits its half work on its branch: git's own time)
+    snap = until(client, cid, lambda s: statuses(s)["Coder"] == "cancelled", timeout=LONG)
     assert statuses(snap)["Tester"] == "running"  # the other goes on
     assert not (project_dir / "a.txt").exists()  # nothing reached the project
     assert agent(snap, "Coder")["error"] == "stopped by the user"
-    # Its opener wakes for it and reads KOLONİ's word.
-    until(client, cid, lambda s: len(model.calls_of["Lead"]) >= 3)
-    assert said_in(model.calls_of["Lead"][2], USER_STOPPED.format(name="Coder")) == 1
     b.release()
     a.release()
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # (the stopped Coder wakes nothing: the one woken answer is the Tester's report's - waited for
+    # whole, as `settled` alone can fall between the Tester's end and that answer's start)
+    woken_one(client, cid, LONG)
+    snap = settled(client, cid, LONG)
+    # Its opener's answer was over: KOLONİ's word is a note its next answer reads - the one the
+    # Tester's report wakes (`stop_agent`'s `_adopt_notes`).
+    assert said_in(model.calls_of["Lead"][2], USER_STOPPED.format(name="Coder")) == 1
+    assert [r["status"] for r in snap["runs"]] == ["completed"] * len(snap["runs"]), snap["runs"]
     assert statuses(snap)["Tester"] == "completed"
-    (kept,) = snap["merges"]  # kept for Take in
+    (kept,) = snap["merges"]  # kept for its Merge: its branch's card
     assert kept["status"] == "kept" and kept["kept_in"]
+    assert kept["branch"]["name"].startswith("koloni/coder")
     assert [f["path"] for f in kept["files"]] == ["a.txt"]
-    assert YOU_STOPPED.format(name="Coder") in lines(snap)
+    branch = YOU_STOPPED_BRANCH.format(name="Coder", branch=kept["branch"]["name"])
+    assert branch in lines(snap), lines(snap)
+    assert not (project_dir / "a.txt").exists()
     assert len(model.calls_of["Coder"]) == 2  # no step after its Stop
     slots = client.app.state.runner._slots.get(run_id)
     assert slots is None or slots._value == 2
@@ -207,7 +230,10 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
     assert results["x6"] == "error: Earlier is not one you opened in this turn"
 
 
-def test_the_orchestrators_stop_agent_stops_its_own(make_client, wait_run, project_dir):
+def test_the_orchestrators_stop_agent_stops_its_own(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    git_project(project_dir, monkeypatch)  # (the Coder works on a branch of its own)
     a, then = Gate(), Gate()
     client, model, cid, run_id = setup(
         make_client,
@@ -221,9 +247,10 @@ def test_the_orchestrators_stop_agent_stops_its_own(make_client, wait_run, proje
             "Coder": [step(write("a.txt", "A")), a.step(text("A done"))],
         },
     )
-    a.wait_partial()  # (it wrote a.txt in its copy)
+    began(client, cid, "write_file")  # (its worktree is made before it starts: git's own time)
+    a.wait_partial()  # (it wrote a.txt in its worktree)
     then.release()
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
     a.release()
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert statuses(snap)["Coder"] == "cancelled"
@@ -232,7 +259,8 @@ def test_the_orchestrators_stop_agent_stops_its_own(make_client, wait_run, proje
     assert stopped["result"] == STOP_DONE.format(name="Coder")
     assert not (project_dir / "a.txt").exists()
     (kept,) = snap["merges"]
-    assert kept["status"] == "kept"
+    assert kept["status"] == "kept" and kept["branch"]["name"].startswith("koloni/coder")
+    assert [f["path"] for f in kept["files"]] == ["a.txt"]
     # Not the user's: neither the chat's line nor KOLONİ's word to it.
     assert YOU_STOPPED.format(name="Coder") not in lines(snap)
     assert not any(USER_STOPPED.format(name="Coder") in m["content"] for m in snap["messages"])
@@ -258,9 +286,6 @@ def test_a_branch_agent_you_stopped_is_said_as_its_work_stands(
     its branch ... waits on its card" - no branch held work of it, and no card came. The line
     goes by what its stop left on its branch - its card -, never by KOLONİ's record of writes,
     which misses a command's."""
-    from app.agent import take_in_gates
-
-    monkeypatch.setattr(take_in_gates, "ON", True)  # (0.1.14's way: an agent on a branch)
     # (`python` in the shell: the one running these tests, which has pytest - not a CI runner's)
     monkeypatch.setenv(
         "PATH", os.pathsep.join([str(Path(sys.executable).parent), os.environ["PATH"]])
@@ -281,8 +306,10 @@ def test_a_branch_agent_you_stopped_is_said_as_its_work_stands(
     snap = wait_run(client, cid, run_id)  # (its answer over: the Coder works on past it)
     assert stop(client, agent(snap, "Coder")["id"]).status_code == 204
     a.release()
-    # (said once its stop is through: its work on its card, or let go)
-    snap = until(client, cid, lambda s: any("stopped Coder" in one for one in lines(s)))
+    # (said once its stop is through: its work committed on its card, or let go - git's own time)
+    snap = until(
+        client, cid, lambda s: any("stopped Coder" in one for one in lines(s)), timeout=LONG
+    )
     said = lines(snap)
     branch = YOU_STOPPED_BRANCH.split("{branch}")[0].format(name="Coder")
     if did != "only read":
@@ -296,10 +323,11 @@ def test_a_branch_agent_you_stopped_is_said_as_its_work_stands(
 
 
 def test_the_orchestrators_stop_of_one_that_wrote_nothing_says_so(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, monkeypatch
 ):
     a, then = Gate(), Gate()
     (project_dir / "lines.txt").write_text("one\n", encoding="utf-8")
+    git_project(project_dir, monkeypatch)  # (the Coder works on a branch of its own)
     client, _model, cid, run_id = setup(
         make_client,
         project_dir,
@@ -312,10 +340,12 @@ def test_the_orchestrators_stop_of_one_that_wrote_nothing_says_so(
             "Coder": [READ, a.step(text("A done"))],
         },
     )
+    began(client, cid, "read_file")  # (its worktree is made before it starts: git's own time)
     a.wait_partial()
     then.release()
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
     a.release()
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (it had its worktree)
     stopped = next(c for c in snap["tool_calls"] if c["provider_call_id"] == "x1")
     assert stopped["result"] == STOP_DONE_NOTHING.format(name="Coder")
     assert snap["merges"] == []
@@ -323,13 +353,10 @@ def test_the_orchestrators_stop_of_one_that_wrote_nothing_says_so(
 
 @pytest.mark.parametrize("wrote", [True, False], ids=["wrote", "only read"])
 def test_the_orchestrators_stop_of_one_in_the_project_itself_says_so(
-    make_client, wait_run, project_dir, wrote, monkeypatch
+    make_client, wait_run, project_dir, wrote
 ):
     """With no repository an agent of 0.1.14 has no branch and works in the project itself: what
     it wrote is there; where KOLONİ's record holds no write of it, the line says only that."""
-    from app.agent import take_in_gates
-
-    monkeypatch.setattr(take_in_gates, "ON", True)
     a, then = Gate(), Gate()
     (project_dir / "lines.txt").write_text("one\n", encoding="utf-8")
     client, _model, cid, run_id = setup(
@@ -354,14 +381,23 @@ def test_the_orchestrators_stop_of_one_in_the_project_itself_says_so(
     assert (project_dir / "a.txt").exists() is wrote and snap["merges"] == []
 
 
-def test_the_turns_stop_still_stops_everything_after_one_stop(make_client, wait_run, project_dir):
+def test_the_turns_stop_still_stops_everything_after_one_stop(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    git_project(project_dir, monkeypatch)  # (each Coder works on a branch of its own)
     a, b = Gate(), Gate()
+    # (waited for: on a branch a spawn goes on past its Lead's answer by default - here the Lead
+    # holds the turn while they work, as the background ones' did in the project itself)
+    waited = [
+        call("spawn_agent", {"role": "Coder", "task": task, "background": False}, id)
+        for task, id in (("do A", "s1"), ("do B", "s2"))
+    ]
     client, model, cid, run_id = setup(
         make_client,
         project_dir,
         {
             "Lead": [
-                step(bg("Coder", "do A", "s1"), bg("Coder", "do B", "s2")),
+                step(*waited),
                 text("asked"),
                 text("never"),
             ],
@@ -369,18 +405,24 @@ def test_the_turns_stop_still_stops_everything_after_one_stop(make_client, wait_
             "Coder 2": [step(write("b.txt", "B")), b.step(text("B done"))],
         },
     )
+    # (each worktree is made before its agent starts: git's own time, past the gates' 5 s)
+    began(client, cid, "write_file")
+    began(client, cid, "write_file", "Coder 2")
     a.wait_partial()
     b.wait_partial()
     snap = until(client, cid, lambda s: statuses(s)["Lead"] == "waiting")
     assert stop(client, agent(snap, "Coder")["id"]).status_code == 204
     assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
     a.release()
     b.release()
     assert snap["runs"][0]["status"] == "cancelled"
     assert statuses(snap) == {"Lead": "cancelled", "Coder": "cancelled", "Coder 2": "cancelled"}
     assert not (project_dir / "a.txt").exists() and not (project_dir / "b.txt").exists()
-    # Each one's half work kept once, for Take in.
+    # Each one's half work kept once, on its branch's card, for its Merge.
+    snap = until(client, cid, lambda s: len(s["merges"]) == 2, timeout=LONG)
+    assert sorted(m["status"] for m in snap["merges"]) == ["kept", "kept"], snap["merges"]
+    assert all(m["branch"] for m in snap["merges"]), snap["merges"]
     kept = sorted(f["path"] for m in snap["merges"] for f in m["files"])
     assert kept == ["a.txt", "b.txt"], snap["merges"]
 

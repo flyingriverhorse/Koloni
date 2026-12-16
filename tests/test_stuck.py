@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.agent import take_in_gates
 from app.agent.limits_mixin import AGENT_IDLE, AGENT_IDLE_NUDGE, AGENT_NUDGE
 from app.agent.words import STOP_FINISHED
 from app.config import load_settings
@@ -29,6 +30,11 @@ from tests.test_questions import OWN
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_team_requests_scenarios import agent
 from tests.turn_helpers import HeldClock
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def test_a_stalled_turn_says_who_stands_where_and_what_it_waits_on(
@@ -49,14 +55,17 @@ def test_a_stalled_turn_says_who_stands_where_and_what_it_waits_on(
         lambda s: any(m["status"] == "streaming" and m["content"] for m in s["messages"]),
     )
     said = _stuck(snap)
+    assert agent(snap, "Coder")["copy"] == {"state": "no_branch"}  # (in the project itself)
     a.release()
     wait_run(client, cid, run_id)
     lines = said.splitlines()
     assert lines[0] == "the run did not finish in time. Turn: running."
     assert lines[1:4] == [
         "Agents:",
+        # (0.1.14: a spawn goes on by default; one in the project itself - no git here - is
+        # waited for, and its call says so)
         "- Lead (Lead role, Local · fake-model): waiting; last tool call: spawn_agent "
-        '{"role": "Coder", "task": "do A"} - running',
+        '{"role": "Coder", "task": "do A", "background": false} - running',
         "- Coder (Coder role, Local · fake-model): running; last tool call: list_dir {} - "
         "succeeded",
     ]

@@ -2,25 +2,31 @@
 
 import time
 
-from app.agent import native_mixin
+import pytest
+
+from app.agent import native_mixin, take_in_gates
 from app.llm import model_native
 from app.shell import command_runner
 from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
-from tests.keyed import root_test
 from tests.test_agent_commands import approve, cmd
 from tests.test_agent_talk import message
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
-from tests.test_claim_scenarios import write
+from tests.test_claim_scenarios import git_project, write
 from tests.test_native_agent import _roles_on, native_app, start  # noqa: F401  (a fixture)
-from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import manual, one_step
-from tests.test_spawn import begin, call, spawn, step, under
-from tests.test_take_in_scenarios import RUNS, own_test
+from tests.test_spawn import begin, call, spawn, step
+from tests.test_take_in_scenarios import LONG
+from tests.test_take_in_tool import take
 
 LEAD = "Web app lead"
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def test_a_command_approved_in_a_continued_turn_runs(make_client, wait_run, project_dir):
@@ -251,82 +257,31 @@ def test_an_agent_of_a_stopped_team_is_not_reachable_by_a_note(
 def test_codex_in_a_copy_gets_the_scratch_and_nothing_more_to_take_in(
     native_app,
     wait_run,
-    project_dir,  # noqa: F811
+    project_dir,
+    monkeypatch,  # noqa: F811
 ):
+    # (a git project: the Codex Coder works on a branch of its own, the Lead waits for it and takes
+    # its work in - 0.1.14)
+    git_project(project_dir, monkeypatch)
+    waited = call("spawn_agent", {"role": "Coder", "task": "make", "background": False}, "s")
     client, provider, _default = native_app(
         [{"write": "made.txt", "content": "new\n"}, {"say": "Made it."}],
-        default_steps={
-            "Lead": [
-                step(call("spawn_agent", {"role": "Coder", "task": "make"}, "s")),
-                text("done"),
-            ]
-        },
+        default_steps={"Lead": [step(waited), take("Coder"), text("done")]},
     )
     _roles_on(client, provider, "Coder")
     cid, run_id = start(client, project_dir, None)
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert next(a for a in snap["agents"] if a["name"] == "Coder")["copy"]["state"] == "own"
+    taken = next(t for t in snap["tool_calls"] if t["name"] == "take_in")
+    assert taken["status"] == "succeeded" and taken["result"].startswith("MERGED"), taken
     assert (project_dir / "made.txt").exists()
     # B-358: neither the copy's scratch nor an ignore file of it came in (the project's `.koloni/`
     # may hold KOLONİ's copies: K-koloni-alan).
     assert not (project_dir / ".koloni" / "tmp").exists()
     assert not (project_dir / ".koloni" / ".gitignore").exists()
-    assert [c["path"] for c in snap["file_changes"]] == ["made.txt"]
-    assert [m["status"] for m in snap["merges"]] in ([], ["applied"])
-
-
-# --- B-355: the project's check runs before Take in at every level -------------------------
-
-
-def test_a_recipes_work_at_auto_edit_runs_the_check_first_and_a_failing_one_is_a_card(
-    make_client, wait_run, project_dir
-):
-    # PLAN-E2E-07: "Take in" on Ready for you at Auto-edit took a red suite in, check "not_run".
-    # (T2: no Ready for you - the lead's work is its one card, checked before it goes in as any
-    # agent's where KOLONİ takes work in itself - take_in is off in this module.)
-    client, _model = make_client(
-        {
-            **under(LEAD, {"Lead": [spawn("Coder", "build a.py", "c"), text("all done")]}),
-            # (0.1.7: Take in's check is the tests it wrote - here one that fails)
-            "Coder": [step(write("a.py", "a\n")), own_test(body="assert False"), text("built")],
-        }
-    )
-    teams = teams_of(client)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}, headers=OWN).json()[
-        "id"
-    ]
-    # (0.1.7: the root part's test command, which Take in's check narrows to the Coder's test - set
-    # before the turn starts: set after it, as `manual`'s own was replaced, the lead's check could
-    # run first, on `manual`'s `git version` - "not run", the work applied, no card. Seen on macOS
-    # CI; on Windows under load about once in 50 runs, before T2's review round too.)
-    root_test(client, pid, RUNS)
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="auto_edit",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[
-            {
-                "team_id": teams["Web app"]["id"],
-                "recipe_id": one_step(client, "Just build", "Coder")["id"],
-            }
-        ],
-    )
-    snap = until(
-        client,
-        cid,
-        lambda s: (
-            [m["status"] for m in s["merges"]] == ["pending"]
-            and s["merges"][0]["check"]["state"] == "failed"
-        ),
-        timeout=20,
-    )
-    assert not (project_dir / "a.py").exists()
-    merge = snap["merges"][0]
-    assert client.post(f"/api/merges/{merge['id']}/reject", headers=OWN).status_code == 200
-    wait_run(client, cid, run_id)
-    assert not (project_dir / "a.py").exists()
+    assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [("made.txt", "merged")]
+    assert [m["status"] for m in snap["merges"]] == ["applied"]  # (its branch, merged)
 
 
 def test_with_no_limit_a_command_of_codexs_has_no_bound_and_a_patch_keeps_its_own():

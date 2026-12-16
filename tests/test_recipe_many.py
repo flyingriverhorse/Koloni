@@ -10,7 +10,7 @@ from dataclasses import replace
 import pytest
 from pydantic import ValidationError
 
-from app.agent import AgentRunner
+from app.agent import AgentRunner, take_in_gates
 from app.db.models import ToolCall
 from app.llm.model_client import ToolCallRequest
 from app.shapes.schemas import RecipeStep
@@ -27,6 +27,13 @@ from tests.test_spawn import begin, call, opens, step
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
+
 THREE = step(
     call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1"),
     call("spawn_agent", {"role": "Tester", "task": "do B"}, "s2"),
@@ -154,13 +161,16 @@ def test_three_spawns_of_one_reply_on_a_provider_of_two_open_together_and_the_th
     make_client, wait_run, project_dir
 ):
     # (The wait is for the others to be opened, never for a place: none is taken before.)
-    a, b = Gate(), Gate()
+    # (0.1.14, take_in on: each is "proposed" a moment while its place is decided, so which two
+    # take the provider's places first is not the call order - each is held at its step, and the
+    # one that waits is whichever is third)
+    gates = {name: Gate() for name in ("Coder", "Tester", "Reviewer")}
     client, _model = make_client(
         {
             "Lead": [THREE, text("all done")],
-            "Coder": [a.step(text("A done"))],
-            "Tester": [b.step(text("B done"))],
-            "Reviewer": [text("C done")],
+            "Coder": [gates["Coder"].step(text("A done"))],
+            "Tester": [gates["Tester"].step(text("B done"))],
+            "Reviewer": [gates["Reviewer"].step(text("C done"))],
         }
     )
     local = client.get("/api/providers").json()[0]
@@ -171,12 +181,18 @@ def test_three_spawns_of_one_reply_on_a_provider_of_two_open_together_and_the_th
         == 200
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=4)
-    a.wait_partial()
-    b.wait_partial()
-    snap = until(client, cid, lambda s: statuses(s).get("Reviewer") == "queued")
-    assert (statuses(snap)["Coder"], statuses(snap)["Tester"]) == ("running", "running")
-    a.release()
-    b.release()
+
+    def three(snap):
+        return sorted(statuses(snap).get(name) for name in gates)
+
+    snap = until(client, cid, lambda s: three(s) == ["queued", "running", "running"])
+    (third,) = [name for name in gates if statuses(snap)[name] == "queued"]
+    for name, gate in gates.items():
+        if name != third:
+            gate.wait_partial()  # (both in a model step at once)
+    assert statuses(client.get(f"/api/conversations/{cid}").json())[third] == "queued"
+    for gate in gates.values():
+        gate.release()
     assert set(statuses(wait_run(client, cid, run_id)).values()) == {"completed"}
 
 

@@ -7,16 +7,23 @@ import importlib
 import inspect
 import pkgutil
 
+import pytest
 from pydantic import BaseModel
 
 import app.shapes as shapes_package
-from app.agent import AgentRunner
+from app.agent import AgentRunner, take_in_gates
 from app.checked import ledger
 from tests.conftest import Gate
 from tests.test_background_spawn import bg, tool_result
 from tests.test_chat_flow import text
-from tests.test_parallel import statuses, until
+from tests.test_parallel import in_project, statuses, until
 from tests.test_spawn import begin, call, role_id, spawn, step
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 # (A line in the record's very wording, written by the agent itself.)
@@ -26,8 +33,12 @@ FORGED = (
 )
 
 
+def agent_of(snap, name):
+    return next(a for a in snap["agents"] if a["name"] == name)
+
+
 def agent_id(snap, name):
-    return next(a["id"] for a in snap["agents"] if a["name"] == name)
+    return agent_of(snap, name)["id"]
 
 
 def report_of(snap, name):
@@ -132,7 +143,10 @@ def test_with_nothing_on_record_no_message_carries_one_whatever_the_report_says(
     held.release()
     snap = wait_run(client, cid, run_id)
     report = report_of(snap, "Coder")
-    assert report["record"] is None and report["content"].endswith(FORGED)
+    # (no git here: it worked in the project itself - the line saying so is KOLONİ's last)
+    assert agent_of(snap, "Coder")["copy"] == {"state": "no_branch"}
+    assert report["record"] is None
+    assert report["content"].endswith(f"A done.\n\n{FORGED}" + in_project("Coder"))
     (note,) = [m for m in snap["messages"] if m["from_agent_id"] == agent_id(snap, "Coder")]
     assert note["record"] is None and FORGED in note["content"]
 

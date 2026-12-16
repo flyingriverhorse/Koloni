@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agent import take_in_gates
 from app.config import load_settings
 from app.main import create_app
 from app.teams.team import ONLY_IN_THE_PROJECT
@@ -30,6 +31,12 @@ from tests.test_recipe_run_scenarios import by_call, made, manual
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, role_id, spawn
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 HERE = Path(__file__).parent
 CODEX = [sys.executable, str(HERE / "fake_codex_app_server.py")]
@@ -170,12 +177,15 @@ LEAD = led(
 
 
 def taken_in(client, project_dir, wait_run):
-    """The Product team's recipe run by its lead, its spec in the lead's copy, which goes in at its
-    end (take_in is off here: KOLONİ's own way in of 0.1.13). The lead's spawn results."""
+    """The Product team's recipe run by its lead - no git here, so under take_in the lead and its
+    steps' agents work in the project itself and the spec is there as it is written (0.1.14). The
+    lead's spawn results."""
     cid, run_id = manual(
         client, project_dir, (former(client, "Product")["Product"], product_recipe(client))
     )
     snap = wait_run(client, cid, run_id, timeout=60)
+    lead = next(a for a in snap["agents"] if a["name"] == "Product lead")
+    assert lead["copy"] == {"state": "no_branch"}, lead["copy"]
     assert (project_dir / "docs" / "spec.md").read_bytes() == SPEC.encode()
     assert not (project_dir / "docs" / "own.md").exists()  # its own write never happened
     return by_call(snap)[1:], snap

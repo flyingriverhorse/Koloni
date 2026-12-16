@@ -4,11 +4,14 @@ superseded (no longer answered) and asked again, naming the files."""
 
 import hashlib
 
-from app.agent import CHANGED_SINCE, Ctx
+import pytest
+
+from app.agent import CHANGED_SINCE, Ctx, take_in_gates
 from app.db.models import Agent, Conversation, FileChange, Run
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_questions import answer
 from tests.test_recipe_run_scenarios import answer as say
@@ -16,8 +19,15 @@ from tests.test_recipe_run_scenarios import asked, made, manual, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import opens, spawn, step
+from tests.test_take_in_scenarios import LONG
+from tests.test_take_in_tool import take
 
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def lead_copy(runner):
@@ -27,11 +37,16 @@ def lead_copy(runner):
 
 
 def test_a_spec_approval_is_asked_again_when_its_file_changed_since(
-    make_client, wait_run, project_dir
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
 ):
+    # (a git project: the lead works on its branch - its worktree the recipe's copy - and the
+    # Orchestrator takes its work in once it reports)
+    project_dir = repo
     client, _ = make_client(
         {
-            "Lead": opens(LEAD),
+            "Lead": [spawn(LEAD, "the user's message", "l1"), take(LEAD), text("in")],
             LEAD: [
                 spawn("Spec writer", "write the spec", "s1"),
                 spawn("Coder", "build it", "c1"),
@@ -56,10 +71,11 @@ def test_a_spec_approval_is_asked_again_when_its_file_changed_since(
         ),
     )
     cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], recipe))
-    card = asked(until(client, cid, asked))
+    card = asked(until(client, cid, asked, timeout=LONG))
     assert "Write the spec" in card["question"]
-    # The spec changes in the lead's copy while the card waits.
+    # The spec changes in the lead's copy - its branch's worktree - while the card waits.
     copy = lead_copy(client.app.state.runner)
+    assert copy.branch and not (project_dir / "spec.md").exists()
     (copy.root / "spec.md").write_text("v2\n")
     say(client, card, "Go on")
 
@@ -72,7 +88,10 @@ def test_a_spec_approval_is_asked_again_when_its_file_changed_since(
     assert answer(client, card["id"], "Go on").status_code == 409
     say(client, again, "Go on")  # (unchanged since this card: the recipe goes on)
 
-    wait_run(client, cid, run_id)  # (its lead's work goes in as any agent's: no Ready for you)
+    # (its lead's work goes in as any agent's: by the Orchestrator's take_in, no Ready for you)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    taken = next(t for t in snap["tool_calls"] if t["name"] == "take_in")
+    assert taken["status"] == "succeeded" and taken["result"].startswith("MERGED"), taken
     assert (project_dir / "spec.md").read_text() == "v2\n"
 
 
@@ -151,10 +170,13 @@ def test_the_digest_binds_what_the_steps_line_changed_in_the_project_bytes_too(
 
 
 def test_a_spec_approval_is_asked_again_when_a_command_wrote_a_file_in_the_copy(
-    make_client, wait_run, project_dir
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
 ):
     # B-143 (live): the Coder wrote the file with PowerShell's AppendAllText - no change on record of
-    # it - and the card was not asked again.
+    # it - and the card was not asked again. (A git project: the lead's copy is its worktree.)
+    project_dir = repo
     client, _ = make_client(
         {
             "Lead": opens(LEAD),
@@ -182,14 +204,15 @@ def test_a_spec_approval_is_asked_again_when_a_command_wrote_a_file_in_the_copy(
         ),
     )
     cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], recipe))
-    card = asked(until(client, cid, asked))
+    card = asked(until(client, cid, asked, timeout=LONG))
     copy = lead_copy(client.app.state.runner)
+    assert copy.branch  # (its branch's worktree)
     (copy.root / "spec.md").write_text("as a command wrote it\n")  # (no FileChange row)
     say(client, card, "Go on")
     again = asked(until(client, cid, lambda s: (a := asked(s)) and a["id"] != card["id"]))
     assert again["question"] == CHANGED_SINCE.format(files="spec.md") + card["question"]
     say(client, again, "Stop")
-    wait_run(client, cid, run_id)
+    wait_run(client, cid, run_id, timeout=LONG)
 
 
 def test_in_the_leads_copy_the_digest_leaves_out_what_another_agents_wrote(

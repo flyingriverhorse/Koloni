@@ -10,10 +10,14 @@ Contract:
   project."), after the Lead's answer. The Lead is told what Take in put in the project.
 """
 
+import pytest
+
+from app.agent import take_in_gates
 from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import (
     answer,
@@ -25,9 +29,16 @@ from tests.test_recipe_run_scenarios import (
 )
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import call, opens, spawn, step
+from tests.test_spawn import call, spawn, step
+from tests.test_take_in_scenarios import LONG
+from tests.test_take_in_tool import take
 
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def landed(snap):
@@ -48,10 +59,17 @@ def build_and_review(client):
     )
 
 
-def test_try_again_goes_on_from_what_the_failed_agent_wrote(make_client, wait_run, project_dir):
+def test_try_again_goes_on_from_what_the_failed_agent_wrote(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (a git project: the recipe's lead works on a branch, its steps' agents in its worktree; the
+    # Orchestrator takes the lead's work in once it reports)
+    project_dir = repo
     client, _model = make_client(
         {
-            "Lead": opens(LEAD),
+            "Lead": [spawn(LEAD, "the user's message", "l1"), take(LEAD), text("in")],
             LEAD: [
                 spawn("Coder", "build", "c1"),
                 spawn("Coder", "build again", "c2"),
@@ -64,29 +82,37 @@ def test_try_again_goes_on_from_what_the_failed_agent_wrote(make_client, wait_ru
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
     )
-    answer(client, asked(until(client, cid, asked)), "Try again")
-    snap = until(client, cid, over)
+    answer(client, asked(until(client, cid, asked, timeout=LONG)), "Try again")
+    snap = until(client, cid, over, timeout=LONG)
     # The new agent read the failed one's file: the copy is the recipe's, not the agent's.
     read = next(t for t in snap["tool_calls"] if t["name"] == "read_file")
     assert "a = 1" in read["result"]
+    lead = next(a for a in snap["agents"] if a["name"] == LEAD)
+    assert lead["copy"]["state"] == "own"  # (the recipe's copy: its lead's branch's worktree)
     # Its opener is told from the record what the failed one wrote (K-kanit's line).
     assert 'wrote 1 ("a.py")' in by_call(snap)[1][1]  # (the lead's: the Orchestrator's opened it)
-    snap = wait_run(client, cid, run_id)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    taken = next(t for t in snap["tool_calls"] if t["name"] == "take_in")
+    assert taken["status"] == "succeeded" and taken["result"].startswith("MERGED"), taken
     assert (project_dir / "a.py").read_bytes() == b"a = 1\n"
     assert landed(snap) == ["In the project: a.py (+1 −0)."]
 
 
-def test_a_rejected_card_says_nothing_reached_the_project(make_client, wait_run, project_dir):
+def test_a_rejected_card_says_nothing_reached_the_project(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
     from tests.test_board_scenarios import ORIGIN
     from tests.test_copy_scenarios import one
 
     client, _model, cid, run_id = one(
         make_client,
-        project_dir,
-        [step(write("AGENTS.md", "A")), text("A done")],
+        repo,
+        [step(write("notes.txt", "A")), text("A done")],
         permission_mode="auto_edit",
     )
-    snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["pending"])
+    snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
     client.headers["Origin"] = ORIGIN
     assert client.post(f"/api/merges/{snap['merges'][0]['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)

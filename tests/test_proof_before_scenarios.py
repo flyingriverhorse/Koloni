@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app.agent import before_mixin
+from app.agent import before_mixin, take_in_gates
 from app.checked import proof_before
 from app.db.models import Memory
 from app.llm.model_client import StepResult, ToolCallRequest
@@ -20,6 +20,7 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_ci_commands import write as write_flow
+from tests.test_claim_scenarios import git_project
 from tests.test_claim_scenarios import write as write_call
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_proof_end_scenarios import PASS, asked, begin, checked, run, texts
@@ -27,6 +28,12 @@ from tests.test_spawn import step
 from tests.test_try_together_scenarios import kept_two, stops, tried
 
 pytestmark = pytest.mark.no_po
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 PYTEST = "python -m pytest -q"
 ONE = "tests/test_a.py::test_x"
@@ -215,9 +222,11 @@ def test_last_turns_failures_fixed_now_are_said(make_client, wait_run, project_d
     assert any(one.startswith("1 was failing at the last run (") for one in rows), rows
 
 
-def test_a_run_aside_is_no_last_run_of_kolonis(make_client, wait_run, project_dir):
+def test_a_run_aside_is_no_last_run_of_kolonis(make_client, wait_run, project_dir, monkeypatch):
     """try_changes_together's run on agents' work, failing, in a turn before: no "last run" of the
-    project's tests - the work's tests passing now are not said to have been failing then."""
+    project's tests - the work's tests passing now are not said to have been failing then. (A git
+    project: each Coder's work waits on its branch's kept card - what the tool tries, 0.1.14.)"""
+    git_project(project_dir, monkeypatch)
     client, _model, cid, run_id = kept_two(
         make_client,
         project_dir,
@@ -234,7 +243,12 @@ def test_a_run_aside_is_no_last_run_of_kolonis(make_client, wait_run, project_di
         executor=ScriptedExecutor([failing(ONE), passing()]),
         lead_hands_code=False,
     )
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert snap["runs"][0]["status"] == "completed"
+    assert [m["status"] for m in snap["merges"]] == ["kept", "kept"]
+    assert [t["status"] for t in snap["tool_calls"] if t["name"] == "try_changes_together"] == [
+        "succeeded"
+    ]
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()
     snap = wait_run(client, cid, posted["run"]["id"])
     assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
