@@ -240,10 +240,8 @@ class LivingMixin:
         why: str,
         short: str = "",
     ) -> copies.Copy:
-        """`make_branch` refused `owner` (in its thread, `_make_copy`) its branch `short`: one the
-        Orchestrator did not open (`_branch_only`) gets a copy as before, why kept for its opener
-        (`_no_branch`) - with the suite's take-in switch off alone (`_line_on_branch`). One of
-        its own told to go on whose branch could not be opened again (`left`: gone, checked out
+        """`make_branch` refused `owner` (in its thread, `_make_copy`) its branch `short`. One
+        told to go on whose branch could not be opened again (`left`: gone, checked out
         elsewhere), or on a branch its opener named, gets a new branch of its own from the project
         as it is; it and its opener are told (`_new_branch`), and `left` is emptied - nothing of the
         old branch goes on its record. Else git holds no branch here: the fact is kept for its
@@ -251,9 +249,6 @@ class LivingMixin:
         the project itself (`_made_copy`: "no_branch"). shortcut: a Stop while that new branch is
         made keeps it, as an old branch reopened is kept (`_unmade`'s `again`); it holds only
         KOLONİ's snapshot."""
-        if owner not in self._branch_only:
-            self._no_branch[owner] = why
-            return copies.make(Path(ctx.folder), self.settings.runtime_root, name, linked)
         known, gone = self._ctxs[owner], why.partition(": ")[0]
         no, own = gone, own_branch(known.name or known.role, owner)
         if left or short not in ("", own):  # (once more, on a branch of its own)
@@ -1050,7 +1045,6 @@ class LivingMixin:
         self._lead_said.pop(run_id, None)
         self._asked_again.pop(run_id, None)
         self._risk_cache.pop(run_id, None)
-        self._check_rounds.pop(run_id, None)
         if (timer := self._away_timers.pop(run_id, None)) is not None:
             timer.cancel()
         if (timer := self._progress_timers.pop(run_id, None)) is not None:

@@ -22,10 +22,6 @@ from app.workspace import copies
 if TYPE_CHECKING:
     from app.agent import AgentRunner
 
-BRANCH_KEPT = (
-    "{name}'s changes are committed on branch {branch}, not merged into the project's: {why}. "
-    "The user can merge it with git. Do not go on as if they were in the project."
-)
 BRANCH_SECRET_GONE = (
     "{name}'s changes were not merged, and its branch {branch} was deleted"
     "{earlier}: it held a secret given while it worked, which no branch keeps. Do not "
@@ -42,23 +38,6 @@ BRANCH_STAYS = (
 
 class StoryBranchMixin:
     """A branch kept, or dropped, in `AgentRunner`."""
-
-    async def _branch_kept(
-        self: "AgentRunner", ctx: Ctx, copy: copies.Copy, look: dict, why: str
-    ) -> str:
-        """`_merge_branch`'s work left committed on its branch, unmerged: what its opener is told.
-        Told to go on, the agent goes on there (`_branch_again`): the commit it stopped on goes on
-        its record. (A branch holding a secret given in its turn is deleted instead, and its opener
-        told so: `_secret_branch_gone`.)"""
-        with self._factory() as session:
-            record = session.get_one(Agent, ctx.agent_id).copy or {}
-        if gone := await self._secret_branch_gone(ctx, copy, look):
-            return gone
-        # (The commit it stopped on: a go-on opens this branch only while it holds it.)
-        self._set_agent(
-            ctx.cid, ctx.agent_id, copy={**record, "tip": look["tip"] or record.get("tip")}
-        )
-        return BRANCH_KEPT.format(name=ctx.name, branch=copy.branch or "", why=why)
 
     def _drop_branch(self: "AgentRunner", copy: copies.Copy, force: bool = False) -> None:
         """A branch copy's worktree is dropped in git, and so is its branch (`git.drop_branch`).

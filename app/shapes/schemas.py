@@ -1402,38 +1402,20 @@ class MergeBranchOut(BaseModel):
     not_taken: str | None = Field(None, exclude_if=lambda value: value is None)
 
 
-Side = Literal["agent", "project"]
-
-
 class MergeChoices(BaseModel):
-    """For each file whose two sides clash, by its path: whose is taken ("agent" or "project").
-    `shown`: of Apply, each file the card showed, by path, as its `shown` - one not as the card has
-    it now, and nothing is taken; None (a Take in that shows no files): as last shown, and choices
-    without it are refused. `files`: of Take in, only these; the rest stay on the card."""
+    """The user's Take in on a card. `shown`: each file the card showed, by path, as its `shown` -
+    one not as the card has it now, and nothing is taken; None: as last shown. Since 0.2.0 a card
+    takes all it can or nothing - no side chosen of a file that clashes, no files picked: sending
+    `choices` or `files` is refused (422), never ignored."""
 
-    choices: dict[str, Side] = Field(default_factory=dict, max_length=copies.MAX_FILES)
+    model_config = ConfigDict(extra="forbid")
+
     shown: dict[str, list[str | None]] | None = Field(default=None, max_length=copies.MAX_FILES)
-    files: list[str] | None = Field(default=None, max_length=copies.MAX_FILES)
     # Of a branch's Merge: keep the branch after it ("Keep this branch after merging") -
     # and, where the card asks which way finished work goes, the user's choice, saved to the
     # project (a pull request is their consent to push its branches).
     keep_branch: bool = False
     way: FinishWay | None = None
-
-
-class MergeCommitIn(BaseModel):
-    """The message of the commit of the files taken in, and with or without git's hooks."""
-
-    message: str = Field(min_length=1, max_length=5000)
-    # Where it `asks` (MergeCommitOut): with git's hooks, or without them.
-    hooks: Literal["with", "without"] | None = None
-
-    @field_validator("message")
-    @classmethod
-    def _said(cls, value: str) -> str:
-        if not value.strip() or "\x00" in value:
-            raise ValueError("a commit message has to say something")
-        return value.strip()
 
 
 class MergeTakenOut(BaseModel):

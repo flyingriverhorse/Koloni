@@ -444,15 +444,9 @@ class Copy:
     where each stands in the copy, and the project folder it leads to. `two_way`: a
     kept copy with nothing to say what it was made from (`kept`) - its files are
     compared with the project's alone, and nothing vouches for any of them; `names`
-    then has the paths its agents are on record as having changed in it.
-
-    Both by the path as a card has it: `results` - of this process alone, not on disk -
-    for a file both sides changed that was merged line by line and is not written into
-    the copy yet: the digests of the two files the merge was made of ("shown"), the
-    project's bytes ("there"), and the merged bytes ("merged") or, where the same lines
-    clash, the bytes with either side's lines there ("agent", "project"); `joined` - the
-    digest of each file that `join` wrote into the copy, written down with what the copy
-    was made from (`save`): such a file is the two sides together after a restart too."""
+    then has the paths its agents are on record as having changed in it. (Until K3b-2 it also
+    held a file both sides changed merged line by line - `results`, `joined`: an old `BASE_FILE`
+    that names such files still loads, and they are read as any file.)"""
 
     project: Path
     root: Path
@@ -468,8 +462,6 @@ class Copy:
     # For an agent in one part ("core/"): it holds that folder and the root's
     # own files (`holds`); `left` then names the other top folders too. None: the whole project.
     part: str | None = None
-    results: dict[str, dict] = field(default_factory=dict, repr=False, compare=False)
-    joined: dict[str, str] = field(default_factory=dict, repr=False, compare=False)
     # The secrets given on a card in its turn, as looked for: a file holding one
     # is not taken. shortcut: none once the turn is over - a kept copy taken in later is not
     # looked at for one; keep a digest of each line if that is ever needed.
@@ -480,11 +472,6 @@ class Copy:
     # Of each new file `changes` met, by `_key`, whether git ignores it in the project:
     # asked once a file (`git.ignored`), so a look again runs no git for it.
     ignores: dict[str, bool] = field(default_factory=dict, repr=False, compare=False)
-    # Of this process alone, by path: what the project's file held just before and just after
-    # it was taken (None: no file) - the agent's change, for its commit (`git.commit`).
-    was: dict[str, tuple[bytes | None, bytes | None]] = field(
-        default_factory=dict, repr=False, compare=False
-    )
     # When it was made, in this process (None: loaded from disk): a change record of its line
     # from before then is another copy's (e.g. a stopped agent's kept one).
     # shortcut: a wall-clock time - the records' rowid is no sure order (a deleted
@@ -574,7 +561,6 @@ class Copy:
                 json.dumps(
                     {
                         "files": held,
-                        "joined": self.joined,
                         "git": self.git,
                         "left": list(self.left[:MAX_LEFT]),
                         "secret_held": list(self.secret_held),
@@ -831,36 +817,20 @@ class Copy:
         here = self.here(path)
         self._based(path, _bytes(here) if here else None)
 
-    def join(self, path: str, result: bytes | None, project: bytes | None) -> None:
-        """Both sides changed a file, and `result` is the two together: the copy's file
-        becomes that (None: no file), and what the copy was made from becomes `project`
-        - the project's file as it is now. From here on the copy's change to the file is
-        the change from the project's own to the two together: what a command run in
-        the copy sees is what the project is about to hold. OSError if not written, and
-        for a path that leads out of the copy (`OUTSIDE`)."""
-        target = self.here(path)
-        if target is None:
-            raise OSError(OUTSIDE)
-        if result is None:
-            target.unlink(missing_ok=True)
-        else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            write_bytes(target, result)
-        self._based(path, project)
-        self.results.pop(path, None)
-        if result is not None:
-            self.joined[path] = hashlib.sha256(result).hexdigest()
-
     def give_up(self, path: str) -> None:
         """The project's file is kept, not the copy's: the copy gets the project's - its
         bytes, or gone - and no longer changes the file. OSError if not, and for a path
         that leads out of the project or of the copy (`OUTSIDE`)."""
-        source = self.there(path)
-        if source is None:
+        source, target = self.there(path), self.here(path)
+        if source is None or target is None:
             raise OSError(OUTSIDE)
         data = _bytes(source)
-        self.join(path, data, data)
-        self.joined.pop(path, None)
+        if data is None:
+            target.unlink(missing_ok=True)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            write_bytes(target, data)
+        self._based(path, data)
 
     def behind(
         self, base: dict[str, str] | None = None, names: dict[str, str] | None = None
@@ -1241,12 +1211,11 @@ def load(
     That file is in the copy's folder, where a command of its agent's could rewrite it: it is
     read as what somebody else wrote. Nothing is read through a link, a path that is not a plain
     one inside the project is not taken from it, nor one under a name a copy leaves out or links
-    - a kept copy reaches what a copy at work could. Which files it says hold both sides together
-    (`Copy.joined`) changes only how such a file is put on record when it is taken, and only
-    while the file has that digest. `part` is the part the copy was made for, as the caller's
-    records have it: the file says nothing of it - what an agent can rewrite would hide its own
-    work, or another part's files would be "deleted". `at` is where the records say it is
-    (`Merge.kept_in`): a folder of that name anywhere else is no copy of theirs."""
+    - a kept copy reaches what a copy at work could. An older one's "joined" (files it said held
+    both sides together, before K3b-2) is not read. `part` is the part the copy was made for, as
+    the caller's records have it: the file says nothing of it - what an agent can rewrite would
+    hide its own work, or another part's files would be "deleted". `at` is where the records say
+    it is (`Merge.kept_in`): a folder of that name anywhere else is no copy of theirs."""
     held = place(runtime_root, name)
     said = f"{held / BASE_FILE} does not say what the copy was made from"
     if at is not None and Path(str(at)) not in (held, held / TREE):
@@ -1274,7 +1243,6 @@ def load(
         and not any(part in ("", ".", "..") for part in path.split("/"))
         and not _apart(path, None, (Path(project), held / TREE))
     }
-    joined = found.get("joined")  # not there in a copy from before it was written down
     left = found.get("left")  # (said to agents: plain short names only)
     secret = found.get("secret_held")
     return Copy(
@@ -1290,11 +1258,6 @@ def load(
             for name in (left if isinstance(left, list) else [])[:MAX_LEFT]
             if isinstance(name, str) and 0 < len(name) <= 255 and name.isprintable()
         ),
-        joined={
-            path: was
-            for path, was in (joined.items() if isinstance(joined, dict) else ())
-            if path in files and isinstance(was, str)
-        },
         secret_held=tuple(
             path for path in (secret if isinstance(secret, list) else []) if isinstance(path, str)
         ),

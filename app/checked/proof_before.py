@@ -10,13 +10,8 @@ from collections import Counter
 from collections.abc import Collection, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
-
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from app.checked import ledger, proof
-from app.db.models import Conversation, Merge, Message, Run, now, project_of
 
 _PYTEST = re.compile(r"^(?:FAILED|ERROR) (\S+?)(?: - .*)?$", re.MULTILINE)
 # vitest's " FAIL  src/a.test.ts > adds" and jest's "FAIL src/a.test.js": the file.
@@ -290,138 +285,6 @@ def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
     return [drop_said(one) for one in green_drops(was, ran, skipped)]
 
 
-# An old record's drop row (before 16 Dec 2026, when a drop was red) kept by the user's Take in
-# anyway on work held for it (`green_taken_in`): its words after (`_keep`) - and why it keeps
-# nothing. shortcut: no row is held for a drop any more; this goes with its caller in take_in.
-KEPT = "{said} - kept as the count at your word"
-NO_DROP = "this turn's Checked says no drop in its tests to keep"
-CHANGED = "the count has changed since this row: it no longer says what the count is"
-FOLDERS = (
-    "this test command is kept under more than one folder: which count the row means is not known"
-)
-# ...a Take in anyway that took the work in and kept no count: said on its turn's Checked.
-NOT_KEPT = "Taken in - the count of tests was not kept: {why}"
-
-
-def _note(session: Session, run_id: str) -> Message | None:
-    """The turn's Checked note: its newest."""
-    return session.scalars(
-        select(Message)
-        .where(Message.run_id == run_id, Message.role == "checked")
-        .order_by(Message.created_at.desc())
-    ).first()
-
-
-def _project(session: Session, run_id: str):
-    """The project of a turn's chat; None: none."""
-    run = session.get_one(Run, run_id)
-    return project_of(session, session.get_one(Conversation, run.conversation_id))
-
-
-def _still(row: proof.Row, was: dict, ran: int, skipped: int, note: Message) -> bool:
-    """Whether the count `was` is still the one the drop row says it fell from: its words
-    (`green_said`) and the time of the count it was measured against (its "against") - a
-    count written anew since, even with the same numbers' words, is another; a row from before
-    that time was kept, by a count written no later than its note."""
-    if row["text"] not in green_said(was, ran, skipped):
-        return False
-    made = cast(dict, row)
-    return made["against"] == was.get("at") if "against" in made else not _since(was, note)
-
-
-def _plan(
-    rows: list[proof.Row], green: dict, note: Message
-) -> tuple[list[tuple[int, str, int, int]], str | None]:
-    """What a keep of the note's drop does - each drop row (a "tests" row failed, its code
-    "removed"): its place, the count's key, the run's ran and skipped - or why it keeps nothing:
-    no drop, a command kept under more than one folder (its row names none), a row no longer
-    `_still` (all or nothing)."""
-    plan = []
-    for at, row in enumerate(rows):
-        if row["kind"] != "tests" or row["state"] != "failed" or row.get("reason") != "removed":
-            continue
-        command = row["command"]
-        counts = next(
-            (one["counts"] for one in rows if one["command"] == command and one["counts"]), None
-        )
-        keys = [key for key in green if command and key.endswith(f" {command}")]
-        if counts is None or len(keys) != 1:
-            return [], FOLDERS if len(keys) > 1 else NO_DROP
-        ran, skipped = counts["passed"] + counts["failed"], counts["skipped"]
-        if not _still(row, green[keys[0]], ran, skipped, note):
-            return [], CHANGED
-        plan.append((at, keys[0], ran, skipped))
-    return plan, None if plan else NO_DROP
-
-
-def _keep(session: Session, note: Message, word: dict) -> str | None:
-    """The note's drop kept as the count (`_plan`), the user's `word` on record with it
-    (`taken_in`: who, where, and the count before the click) and said on each row (`KEPT`, a
-    note now: no answer left on it). None where it was kept; else why not. Not committed."""
-    project = _project(session, note.run_id)
-    rows: list[proof.Row] = list((note.blocks or {}).get("rows") or [])
-    if project is None:
-        return NO_DROP
-    was_of = dict(project.tests_green or {})  # (the count before the click, read once)
-    plan, why = _plan(rows, was_of, note)
-    if why:
-        return why
-    green = dict(was_of)
-    for at, key, ran, skipped in plan:
-        green[key] = {
-            "ran": ran,
-            "skipped": skipped,
-            "at": now().isoformat(),
-            "ids": None,
-            "taken_in": {**word, "from": [was_of[key]["ran"], was_of[key]["skipped"]]},
-        }
-        rows[at] = {**rows[at], "state": "note", "text": KEPT.format(said=rows[at]["text"])}
-    project.tests_green = green
-    _rows(note, rows)
-    return None
-
-
-def _rows(note: Message, rows: list[proof.Row]) -> None:
-    """The note's rows written anew, and its text."""
-    note.blocks = {**(note.blocks or {}), "rows": rows}
-    note.content = proof.checked_text(rows)
-
-
-def _since(was: dict, note: Message) -> bool:
-    """Whether the count `was` was written after the note was (its `at`; none read: after)."""
-    try:
-        at = datetime.fromisoformat(str(was.get("at")))
-    except ValueError:
-        return True
-    return _utc(at) > _utc(note.created_at)
-
-
 def _utc(at: datetime) -> datetime:
     """`at` with UTC's zone where it has none (the database keeps UTC with no zone)."""
     return at if at.tzinfo else at.replace(tzinfo=UTC)
-
-
-def _held(rows: list[proof.Row], merge: Merge) -> bool:
-    """Whether the rows hold `merge`'s work for a drop in tests (its "not_taken" row, its code
-    "removed" - no test of it fails: `proof.counts_only`)."""
-    return any(
-        one["kind"] == "not_taken"
-        and one.get("merge_id") == merge.id
-        and one.get("reason") == "removed"
-        for one in rows
-    )
-
-
-def green_taken_in(session: Session, merge: Merge) -> Message | None:
-    """The user's Take in anyway, the whole card taken in, on work held for a drop in tests:
-    `_keep`, the card on record - or, where it keeps nothing (the count changed since), a note row
-    that says so (`NOT_KEPT`). The note it changed; None where the card was held for no drop.
-    Not committed."""
-    note = _note(session, merge.run_id)
-    rows: list[proof.Row] = list((note.blocks or {}).get("rows") or []) if note else []
-    if note is None or not _held(rows, merge):
-        return None
-    why = _keep(session, note, {"by": "user", "merge": merge.id})
-    if why:
-        _rows(note, [*rows, proof.row("not_taken", "note", NOT_KEPT.format(why=why))])
-    return note

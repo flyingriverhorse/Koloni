@@ -818,12 +818,11 @@ class SpawnMixin:
 
     async def _stopped_in_copy(self: "AgentRunner", child: Ctx) -> None:
         """Stop - the turn's, Stop everything's, its budget's - while an agent works on a branch of
-        its own: what it changed is committed there and the branch kept for a go-on to open again
-        (`_branch_again`), as where it stops unfinished by itself (`_merge_branch`; one holding a
-        secret given in the turn is deleted instead, but at Close the story: `_branch_kept`); said
-        in the chat, since its opener is stopped too. In a plain copy of its own: its half work is
-        kept behind a kept card, as where it stops unfinished by itself (`_keep_stopped`) - nothing
-        of it reaches the project unasked; a copy that changed nothing goes with the turn. Not a
+        its own: what it changed is committed there and its branch waits on its card, as where it
+        stops unfinished by itself (`_into_project`; one holding a secret given in the turn is
+        deleted instead: `_secret_branch_gone`); said in the chat, since its opener is stopped too.
+        Nothing of it reaches the project unasked (a copy on no branch - none since K3b-2 but a
+        candidate's - is kept whole: `_into_project`). Not a
         candidate's or a job's: the turn's end keeps those (`_end_runs`, `_lead_taken`). Not as the
         app closes: its copy is kept on disk then (`_drop_copy`) - but a branch that waits for the
         Orchestrator's take_in, committed and on its card. The turn's end waits for it before its
@@ -832,13 +831,7 @@ class SpawnMixin:
         owner = self._ctxs.get(child.agent_id, child)
         if copy is None or self._closing and not (copy.branch and self._held_for_lead(owner, copy)):
             return
-        if not copy.branch:
-            if child.agent_id not in self._candidates:
-                try:
-                    await self._keep_stopped(child.agent_id, copy)
-                except Exception as exc:  # (not thrown away for that: kept whole, unread)
-                    with contextlib.suppress(Exception):
-                        self._keep_copy(child.agent_id, f"interrupted by an error ({exc!r})")
+        if not copy.branch and child.agent_id in self._candidates:
             return
         with contextlib.suppress(Exception):  # (kept as a kept copy there: `_into_project`)
             said = await self._into_project(owner, copy, "cancelled", lambda: None)
@@ -1916,7 +1909,7 @@ class SpawnMixin:
             )
         finally:
             if not ran:  # (turned down or stopped on its card: no copy, so no branch, for it)
-                for held in (self._on_branch, self._left_on, self._no_branch):
+                for held in (self._on_branch, self._left_on):
                     held.pop(child.agent_id, None)
         # (The word of its stop only where it ran: not turned down on its card.)
         return status, (stopped if ran else "") + result

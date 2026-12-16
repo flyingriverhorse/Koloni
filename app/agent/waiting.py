@@ -16,6 +16,7 @@ from sqlalchemy import or_, select
 
 from app import git
 from app.agent.merge import _as_branch, _few, closed_gone
+from app.agent.not_applied import GONE_WHOLE as GONE_WHOLE
 from app.agent.not_applied import MEANWHILE
 from app.agent.take_in_texts import (
     CLICK_ONLY,
@@ -81,9 +82,6 @@ NOTHING_TO_MERGE = "nothing to merge"
 NO_START = "its branch has no start on record: git cannot say what it would merge"
 # A waiting branch's card whose worktree folder and branch were both deleted by hand: closed when
 # it is next looked at (F3b-4b: `gone_whole`).
-GONE_WHOLE = (
-    "its worktree and its branch {branch} are gone (deleted by hand): nothing is left of it"
-)
 
 
 def from_ref(project: Path, tree: Path, record: dict) -> copies.Copy | None:

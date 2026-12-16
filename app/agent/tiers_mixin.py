@@ -56,15 +56,6 @@ REFUSED_LAST = " - it was this provider's only model, so no tier uses it now"
 # tier above the one it ran on may be picked for its role. Advice: nothing is switched.
 ONE_TIER_UP = "One tier up: {provider} · {model} ({tier}) - {how}."
 
-# After the last round a check may go back to the Orchestrator at Full auto, the
-# same advice names the way: a new agent of the role, one tier up (a tier is the user's own
-# ladder: no card for it), in a copy of its own. Nothing is opened by KOLONİ itself.
-REOPEN_UP = (
-    'or open a new {role} for it with spawn_agent, tier="{tier}" and why: it starts in a copy '
-    "of its own, so give it the whole task and what the check said"
-)
-TOP_TIER = "It ran on the {tier} tier: there is no tier above it."
-
 
 def _unpicked(note: str | None) -> str | None:
     """An agent's note without the reason Copilot gave for its model (`AUTO_PICKED_SAID`), for a
@@ -403,12 +394,10 @@ class TiersMixin:
                 )
             )
 
-    def _one_tier_up(self: "AgentRunner", child: Ctx, after_check: bool = False) -> str:
+    def _one_tier_up(self: "AgentRunner", child: Ctx) -> str:
         """What the opener of a sub-agent that could not finish is told after that: the first model
         of the tier above the one it ran on, where its role's rule lets the opener give that tier
-        and one may be picked for it now. Advice: nothing is switched. `after_check`: after a check
-        failed for the last time that goes to the Orchestrator, how to open one there - and, at the
-        top tier, that there is none."""
+        and one may be picked for it now. Advice: nothing is switched."""
         if child.provider_id is None:
             return ""
         with self._factory() as session:
@@ -418,9 +407,7 @@ class TiersMixin:
                 return ""
             own = tier_of(provider, child.model_name)
             up = TIERS[TIERS.index(own) + 1] if own in TIERS[:-1] else None
-            if up is None:
-                return "\n\n" + TOP_TIER.format(tier=own) if after_check and own else ""
-            if up not in tier_range(role):
+            if up is None or up not in tier_range(role):
                 return ""
             found = would_run(
                 session,
@@ -435,9 +422,7 @@ class TiersMixin:
             provider=quoted(shown_name(found.provider.name)),
             model=quoted(found.model_id),
             tier=up,
-            how=REOPEN_UP.format(role=child.role, tier=up)
-            if after_check
-            else f"give the job again with tier {up}",
+            how=f"give the job again with tier {up}",
         )
 
     def _told(self: "AgentRunner", agent_id: str, error: str | None) -> str:
