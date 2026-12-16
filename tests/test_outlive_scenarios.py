@@ -1,4 +1,4 @@
-"""Step 4, S2 (0.1.14): an agent the API Orchestrator opens in the background in a chat of the
+"""Step 4, S2 (0.2.0): an agent the API Orchestrator opens in the background in a chat of the
 user's goes on after the answer ends (`LivingMixin._outlives`) - as a Claude Code session's
 background agent does. The answer is over (its record, its Stop); the agent is not: its place,
 copy, files, the secrets given in its turn and its canary stay while it works, and go with the last

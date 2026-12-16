@@ -93,7 +93,7 @@ KOLONİ's own words, as they appear on screen.
   use [Candidates](../use/candidates.md) to try a task several ways.
 
 **Coordinator**
-: Before 0.1.14, the page's word for a team's lead ("*Team* coordinator"). See **Lead (a team's)**.
+: Before 0.2.0, the page's word for a team's lead ("*Team* coordinator"). See **Lead (a team's)**.
 
 **Core**
 : The facts in a project's memory: what you approved or wrote yourself. See [Memory](../memory.md).
@@ -276,7 +276,7 @@ KOLONİ's own words, as they appear on screen.
 **Scout**
 : The built-in role that keeps watch on the To-do list: it splits vague tasks, asks what is
   missing, flags duplicates, stale and blocked tasks, and checks finished tasks against what makes
-  them done. (Until 0.1.14 KOLONİ also asked a model in its name for follow-up tasks after each
+  them done. (Until 0.2.0 KOLONİ also asked a model in its name for follow-up tasks after each
   message's work; see [Follow-up tasks](../automation/todo.md#follow-up-tasks).)
 
 **Send now**

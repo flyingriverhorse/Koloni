@@ -1,5 +1,5 @@
 """Slice 9 of `test_native_agent`: a Codex Lead's Coders on Codex work at the same time, each on a
-branch of its own in a git project (0.1.14), the chat's two at once and a third in line. The Lead's
+branch of its own in a git project (0.2.0), the chat's two at once and a third in line. The Lead's
 answer ends meanwhile; their reports are read in a woken answer. (Here: `test_native_agent`'s size.)"""
 
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)

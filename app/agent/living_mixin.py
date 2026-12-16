@@ -1,4 +1,4 @@
-"""Agents that outlive their Orchestrator's answer (0.1.14) - `LivingMixin`.
+"""Agents that outlive their Orchestrator's answer (0.2.0) - `LivingMixin`.
 
 An agent the Orchestrator - an API model's or a CLI's - opened in the background and did not wait
 for (`_outlives`) goes on working after the answer ends, as a background agent of a Claude Code

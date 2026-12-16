@@ -758,7 +758,7 @@ a.btn {
   margin-top: 8px;
 }
 
-/* An old ☾ Away's one line in the chat (no night starts since 0.1.14): its moon beside its words. */
+/* An old ☾ Away's one line in the chat (no night starts since 0.2.0): its moon beside its words. */
 .away-said {
   display: flex;
   align-items: center;

@@ -1,4 +1,4 @@
-"""Measure the day's push question on a day chat's words (0.1.14), with one real model.
+"""Measure the day's push question on a day chat's words (0.2.0), with one real model.
 
 A push without a click at Full auto needs two keys: Full auto's judge does not find it risky, and
 a second reader finds that the user's own typed words ask for this very push - the day's question

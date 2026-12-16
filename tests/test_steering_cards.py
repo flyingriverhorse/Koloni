@@ -70,7 +70,7 @@ def test_after_a_wait_a_change_is_made_when_the_file_is_as_the_waiter_read_it(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     run_id = claims_start(client, cid, permission_mode="auto_edit")
 
-    # (0.1.14: no git here - both work in the project itself, each change of AGENTS.md asked on
+    # (0.2.0: no git here - both work in the project itself, each change of AGENTS.md asked on
     # its own card while its agent holds the file, as before slice 19b)
     def asked(s):
         return [c for c in s["file_changes"] if c["status"] == "proposed"]
@@ -115,7 +115,7 @@ def test_a_change_is_not_reverted_around_the_agent_that_is_changing_the_file_now
     snap = wait_run(client, first, claims_start(client, first))
     change = snap["file_changes"][0]
     assert change["status"] == "applied" and snap["claims"] == []
-    # another agent now holds the file: its own change waits for the user (0.1.14: no git
+    # another agent now holds the file: its own change waits for the user (0.2.0: no git
     # here, it works in the project itself and its change is asked on its own card), nothing
     # is written to the project yet - so nothing but the claim stands in the way of the revert
     other = claims_start(client, second, permission_mode="auto_edit")
@@ -243,7 +243,7 @@ def test_another_agents_approved_steering_write_while_a_command_waits_is_not_the
         executor=ScriptedExecutor([Script(["1 passed\n"])]),
     )
     cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
-    # (0.1.14: no git here - both work in the project itself, the Coder's AGENTS.md asked on the
+    # (0.2.0: no git here - both work in the project itself, the Coder's AGENTS.md asked on the
     # change's own card)
     snap = until(client, cid, lambda s: s["file_changes"] and s["commands"])
     card, asked = snap["file_changes"][0], snap["commands"][0]

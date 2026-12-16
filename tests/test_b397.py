@@ -1,6 +1,6 @@
 """B-397 (REA's R191, PLAN-T81-05: the Docs lead, waiting for Data's script, spent 33 steps reading
 and died at its step limit, with no card): a team waits for another with wait_for_team, spending
-no steps. (The step limit itself is gone since 0.1.14.)"""
+no steps. (The step limit itself is gone since 0.2.0.)"""
 
 import asyncio
 import os

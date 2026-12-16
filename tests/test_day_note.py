@@ -1,6 +1,6 @@
 """Slice 56: a project's day counted from the record (Usage › Today), and the numbers said in
 words by a model, on the user's own click. (Its summary sent at a time the user set is gone since
-0.1.14: a settings row that still holds that time is read by nothing - below.)"""
+0.2.0: a settings row that still holds that time is read by nothing - below.)"""
 
 from datetime import UTC, date, datetime
 

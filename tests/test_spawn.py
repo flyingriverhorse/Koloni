@@ -709,7 +709,7 @@ def test_child_file_requests_use_the_same_cards(make_client, wait_run, project_d
     cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
     snap = wait_status(client, cid, "waiting_approval")
     change = snap["file_changes"][0]
-    # (0.1.14: `project_dir` holds no git, so the child works in the project itself - its write of
+    # (0.2.0: `project_dir` holds no git, so the child works in the project itself - its write of
     # AGENTS.md, which steers agents, is asked about on the change's own card, as the Lead's is;
     # on a branch it waits in its worktree for take_in: tests/test_copy_scenarios.py)
     assert snap["agents"][1]["copy"] == {"state": "no_branch"}
@@ -1015,7 +1015,7 @@ def test_a_rejected_sub_agent_does_not_use_up_the_limit(make_client, wait_run, p
 
 
 def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_run, project_dir):
-    # (0.1.14: no git here - the child works in the project itself and its write of AGENTS.md
+    # (0.2.0: no git here - the child works in the project itself and its write of AGENTS.md
     # waits on the change's own card; Stop closes that card and every call. A branch's half work
     # kept at a Stop: tests/test_copy_scenarios.py)
     client, _ = make_client(

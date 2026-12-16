@@ -1,7 +1,7 @@
 """0.1.10 (the user's, 26 Nov): Checked keeps the tests and code style on; Pages (KOLONİ's browser
 at three widths) is off unless Check by kind of work ticks it (the app's since 0.1.11) - never
 changed, it is off; ticked on, it stays on. (A test for the change, off unless ticked too, went in
-0.1.14.)"""
+0.2.0.)"""
 
 import pytest
 

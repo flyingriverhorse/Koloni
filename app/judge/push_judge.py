@@ -3,7 +3,7 @@ In a turn the user watches at Full auto, a plain `git push` of the checked-out b
 `origin` goes to the judge instead of becoming a card, as Claude Code's auto mode does (the gate:
 `RiskJudgeMixin._push_takes`) - and then to the day's question of the user's words
 (`push_ask`). A force push of it (`forced`) and a push of main, master or origin's default branch
-(`main`) go the same way, the question asking for that very thing by name (0.1.14, "as here"); so
+(`main`) go the same way, the question asking for that very thing by name (0.2.0, "as here"); so
 do a delete of a branch, a tag and a branch sent to another configured remote (`special`, read as
 facts by `refused_special`), only where a model may be asked the user's words for them. Another
 branch name, a URL or a path for the remote, several refs, `:x`, `--mirror`, `--all` and `--tags`
@@ -257,12 +257,12 @@ def refused(
     since the turn began (`start`, `at_start`'s - none: a card), origin a folder in the project
     (its own hooks would run here) or any `file:` address, a refusal of git's (its sentence), and
     what origin itself says (`_sends`; `force`: a force push's, `forced`'s `word`). `main`: main,
-    master or origin's default branch may be the one it sends (0.1.14: the gate asks the user's
+    master or origin's default branch may be the one it sends (0.2.0: the gate asks the user's
     words for it by name). Where none, `seen` gets what was looked at - the root, the branch and
     its commit (`moved` compares them as the command is about to run), and for the day's question
     (`push_ask`) the remote, whether it is forced or of main, and the subjects of the commits it
     sends. `remote` False: nothing that reaches origin (`_sends`) - the look made before the user's
-    words are read, so that nothing leaves the machine before its card (0.1.14); the subjects are
+    words are read, so that nothing leaves the machine before its card (0.2.0); the subjects are
     then those this repository's own refs of origin lack (`subjects_here`, read later: words shown,
     never a check). Refused too where the environment KOLONİ's commands get names another
     repository than its own look reads (`_elsewhere`). Blocking: git, each call within

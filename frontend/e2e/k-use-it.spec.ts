@@ -1,4 +1,4 @@
-// k-use-it (0.1.11; 0.1.14 S2: the Orchestrator runs run_checks itself): a test command it named asks once a project - "Use it?", with Use it and Not this in
+// k-use-it (0.1.11; 0.2.0 S2: the Orchestrator runs run_checks itself): a test command it named asks once a project - "Use it?", with Use it and Not this in
 // place of Run once · Always run · Reject. Use it makes it the project's own test command: the next turn runs it with no
 // card. Not this turns it down: the next turn runs nothing and asks nothing, and Checked says why and how to change it.
 // The backend is shared with the other specs: what is set and written here is put back.

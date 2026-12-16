@@ -256,7 +256,7 @@ test('once one is used, the other side’s rows are one closed row, and the pick
   expect(folded).toHaveTextContent('alpha.py')
   expect(container.querySelectorAll('details.tool-run')).toHaveLength(1) // the used side's rows stand as they were
   expect(screen.getByText(/beta\.py/)).toBeVisible()
-  // (0.1.14: no Undo of the pick - git's revert takes work back)
+  // (0.2.0: no Undo of the pick - git's revert takes work back)
   expect(screen.queryByRole('button', { name: 'Undo these changes' })).toBeNull()
 })
 

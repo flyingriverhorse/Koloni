@@ -1,4 +1,4 @@
-"""An approved plan's work, and Change and redo's turn, join a plain chat's chain (0.1.14, T6): the
+"""An approved plan's work, and Change and redo's turn, join a plain chat's chain (0.2.0, T6): the
 user's own click started them (`Run.users_click`), so their agents work on branches of their own,
 their work waits on a card for the Orchestrator's take_in, its answers' ends run nothing by
 themselves, and an agent's report wakes an answer of their chain. The plan's text is the model's:

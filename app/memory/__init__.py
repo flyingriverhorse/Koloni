@@ -4,12 +4,12 @@ is uncertain - a source that cannot be read, a block that may or may not be the 
 was meant, a note nobody approved - is not given to an agent.
 
 Two tiers. The journal holds notes (`tier == "note"`): agents write them with `remember` -
-and KOLONİ notes a flaky test itself; until 0.1.14 a fast model could note what a finished turn
+and KOLONİ notes a flaky test itself; until 0.2.0 a fast model could note what a finished turn
 found, signed as that model's (`origin` "auto") - and they are only ever found with `recall`.
 The core holds facts (`tier == "fact"`): what the user approved or wrote. A fact is given to an
 agent when it starts only if its work names the fact's subject (`briefing`); the rest of the
 core is found with `recall`. A third tier, "preference", holds lines suggested for the user's
-preferences (`suggest_preference`, by the Orchestrator's suggest_preference tool; until 0.1.14
+preferences (`suggest_preference`, by the Orchestrator's suggest_preference tool; until 0.2.0
 also by the summariser): no such record is given to an agent, but a line added from one is in
 the user's preferences, which every agent is given (`briefing`).
 
@@ -79,7 +79,7 @@ MAX_LASTING = 3  # of a working state's lasting facts, only the first three are 
 # What such a fact rests on once the user let it in, as agents and the export say it.
 APPROVED_FROM_STATE = "approved by the user from an agent's working state, no file behind it"
 
-# --- notes made by themselves (`origin` "auto": KOLONİ's own; the summariser's until 0.1.14) ---
+# --- notes made by themselves (`origin` "auto": KOLONİ's own; the summariser's until 0.2.0) ---
 # Whose words such a note is, as an agent reads it (`model`: provider · model, in quotes).
 AUTO_BY = "noted by KOLONİ's summariser, the model {model}, from what was said in a turn"
 ALREADY_NOTED = (
@@ -967,7 +967,7 @@ def suggest_preference(
 ) -> Memory:
     """Keep a line suggested for the user's preferences as a record that waits ("proposed", tier
     "preference"): the user adds it or says not now. It comes from the Orchestrator's
-    suggest_preference tool (until 0.1.14 also from the summariser), which marks it as its own
+    suggest_preference tool (until 0.2.0 also from the summariser), which marks it as its own
     and adds or sets it aside as `preference_words.decided` says. Refused when the same
     words wait already, or are in the preferences. Not scanned for orders like a note: a preference
     is an instruction by nature, and only the user, or their "add" setting, lets it in. One on a

@@ -56,7 +56,7 @@ TOKEN = "tok-0123456789abcdef-mcp-value"
 
 
 def clicked(client, cid):
-    """The user's Open pull request on a branch's kept card (0.1.14: its work waits there;
+    """The user's Open pull request on a branch's kept card (0.2.0: its work waits there;
     0.2.0: the click is the button's, `way` in its body): the card as the click left it."""
     merge = card(client, cid, "kept")
     done = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
@@ -263,7 +263,7 @@ def test_a_known_secret_an_agent_committed_stops_the_merge_and_never_deletes_the
     make_client, wait_run, repo, monkeypatch
 ):
     # (HIGH-1 at the team merge's site: refused, shown, and the branch kept - never dropped whole
-    # as a secret given in the turn is. MEDIUM-2: a value the project passes. Since 0.1.14 the turn
+    # as a secret given in the turn is. MEDIUM-2: a value the project passes. Since 0.2.0 the turn
     # is over while the work waits on its card: no Stop is left to keep it through.)
     monkeypatch.setenv("DEPLOY_TOKEN", PASSED)
     commit = call("run_command", {"command": "git add token.txt && git commit -q -m mine"}, "c")
@@ -274,7 +274,7 @@ def test_a_known_secret_an_agent_committed_stops_the_merge_and_never_deletes_the
     )
     merge = card(client, cid, "kept")
     assert "holds a secret KOLONİ knows" in merge["branch"]["note"]
-    said = client.post(f"/api/merges/{merge['id']}/approve")  # (asked again, 0.1.14)
+    said = client.post(f"/api/merges/{merge['id']}/approve")  # (asked again, 0.2.0)
     assert said.status_code == 409 and said.json()["detail"] == SECRET_CARD, said.text
     assert not (repo / "token.txt").exists()  # (nothing merged: still asked)
     # (its turn is over by now - its work waits on the card; the branch stays, never dropped whole)
@@ -312,7 +312,7 @@ def test_a_file_named_as_a_secret_never_goes_into_a_teams_pull_request(make_clie
         lambda: pushed_main(repo),
         tests=[write("token.json", '{"refresh_token": "1//0g-x"}\n', "w2"), own_test("TWO-agent")],
     )
-    # (since 0.1.14's second review KOLONİ's own commit never takes a file named as a secret: it
+    # (since 0.2.0's second review KOLONİ's own commit never takes a file named as a secret: it
     # stays in the worktree - the pull request opens WITHOUT it, and nothing pushed holds it)
     clicked(client, cid)
     until_true(lambda: [one for one in gh_calls(log) if one[:2] == ["pr", "create"]], LONG)
@@ -412,7 +412,7 @@ def test_a_branch_whose_start_is_not_known_is_not_kept_and_no_secret_is_blamed()
     assert told == ["The branch koloni/fix was not kept: what it was made from is not known"]
 
 
-# (moved from ☾ Away's push tests in 0.1.14: a task's line and origin's name, as any push says them)
+# (moved from ☾ Away's push tests in 0.2.0: a task's line and origin's name, as any push says them)
 TITLE = "zz152 A1 push [x](http://evil.example/t) @octocat `tick` <b>b</b>\x1b[31m\u202e"
 
 

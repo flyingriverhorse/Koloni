@@ -69,7 +69,7 @@ export function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-/** The model that made a note by itself (until 0.1.14; KOLONİ for its own), as it was asked for: provider · model. */
+/** The model that made a note by itself (until 0.2.0; KOLONİ for its own), as it was asked for: provider · model. */
 export function summariser(record: Pick<MemoryRecord, 'noted_by'>): string {
   const by = record.noted_by
   return [by?.provider_name, by?.model_id].filter(Boolean).join(' · ') || 'not on record'

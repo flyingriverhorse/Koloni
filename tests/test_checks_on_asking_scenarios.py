@@ -1,4 +1,4 @@
-"""0.1.14, step 5 (S2): at the end of a plain chat answer - the user's message and the answers its
+"""0.2.0, step 5 (S2): at the end of a plain chat answer - the user's message and the answers its
 work wakes (`TakeInMixin._takes_in`) - KOLONİ runs nothing by itself; the Orchestrator runs the
 project's main check with run_checks when the work is together, and an answer whose change no
 check ran on says "Not checked". run_checks checks the message's chain: what it wrote and what it

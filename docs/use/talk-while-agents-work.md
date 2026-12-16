@@ -164,7 +164,7 @@ Claude Code session does:
   and each such wake is a run on your plan like any other; an answer at work is handed it at its next
   step. Where nothing can wake (Stop everything holds, a limit below is reached) it is kept for the
   Orchestrator's next answer, and the agent is told why. Messages between agents are not counted: no
-  number of them is refused (until 0.1.14 an answer took 30).
+  number of them is refused (until 0.2.0 an answer took 30).
 - What stops a chain of woken answers is measured, never counted: the token limit for one message
   (Settings › Limits - it counts the message and every answer its agents woke, Send now in a woken answer
   included), the month's budget and your provider's own limit. Past one of them nothing wakes: the chat says
@@ -259,7 +259,7 @@ goes - only to an agent it could message anyway:
 
 An agent that waits for its own sub-agents is at work too: a message to it - its own sub-agent's
 included - is handed to it at its next step, in its work, where it acts on it with all its tools and
-replies by messaging, if it does. It takes no side turn to answer (until 0.1.14 it answered there
+replies by messaging, if it does. It takes no side turn to answer (until 0.2.0 it answered there
 "read-only", which another team once took for its own state). Only a finished agent, asked by one
 not above it, still replies in one answer of its own that changes nothing.
 

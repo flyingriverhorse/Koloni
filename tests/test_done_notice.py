@@ -46,7 +46,7 @@ def test_a_background_agents_end_is_one_notice_where_nobody_watches(
     make_client, wait_run, repo, shown
 ):
     # (a git project: on a branch of its own the Coder works on in the background - one in the
-    # project itself is waited for, 0.1.14)
+    # project itself is waited for, 0.2.0)
     project_dir = repo
     gate = Gate()
     client, _model = make_client(
@@ -119,7 +119,7 @@ def test_the_notice_counts_findings_and_says_a_stop_or_a_failure(
 
 def all_over(client):
     """Every agent of the app's ended and no notice on its way: a branch's background Coder outlives
-    its answer (0.1.14), and a part of the test that follows must not meet its end."""
+    its answer (0.2.0), and a part of the test that follows must not meet its end."""
     runner = client.app.state.runner
     until(lambda: not runner._ctxs and not runner._telling)
 

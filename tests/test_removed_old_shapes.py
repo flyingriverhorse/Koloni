@@ -1,4 +1,4 @@
-"""0.1.14 (the owner's rule of 11 Dec 2026): KOLONİ's own readers of slides, diagrams, data and Word
+"""0.2.0 (the owner's rule of 11 Dec 2026): KOLONİ's own readers of slides, diagrams, data and Word
 files, the accessibility read of Pages, the live try and A test for the change are gone. What a
 database or a folder kept from before still loads - the removed part ignored, or shown as the text
 it was. Each record below is in the shape the code before the removal wrote it, as literals (the
@@ -121,7 +121,7 @@ def test_an_old_checked_section_still_shows(client, tmp_path):
     assert [one["text"] for one in checked["checked"]] == [one["text"] for one in OLD_ROWS]
 
 
-# --- 0.1.14, step 5 (S3): the fix ladder is gone -------------------------------------------------
+# --- 0.2.0, step 5 (S3): the fix ladder is gone -------------------------------------------------
 
 # A Checked section the ladder wrote: its rows with their reason codes (a code it alone set is
 # unknown now) and a pass of a stronger tier, with its diagnosis and tier.

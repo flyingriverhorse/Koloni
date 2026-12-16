@@ -65,7 +65,7 @@ def test_what_counts_as_the_measured_model(provider, model, measured):
     ],
 )
 def test_run_as_measured_is_a_session_or_claude_codes_native(kind, model, mode, live):
-    # (the push question's set: moved from the night's, gone in 0.1.14)
+    # (the push question's set: moved from the night's, gone in 0.2.0)
     provider = Provider(name="p", kind=kind, mode=mode)
     assert judge.measured(provider, model, judge.DAY_MEASURED) is live
 

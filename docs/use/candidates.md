@@ -18,7 +18,7 @@ There is no dialog: the message is sent as you typed it, and it reads so in the 
 
 ### The Orchestrator opens them, each on a branch of its own
 
-Since 0.1.14 candidates are **ordinary agents**. The Orchestrator picks the role the task needs, how
+Since 0.2.0 candidates are **ordinary agents**. The Orchestrator picks the role the task needs, how
 many and their models, and opens them all at once - it may look around first. How many is 2 up to
 **Candidates at most** in Settings › Limits and money › **More limits** (3 unless you change it). A
 number right after the command is how many (`/candidates 3 fix it` asks for 3, so

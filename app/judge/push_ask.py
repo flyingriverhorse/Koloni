@@ -1,4 +1,4 @@
-"""The day's push question (0.1.14, "as we do it here"): at Full auto, in a chat the user watches,
+"""The day's push question (0.2.0, "as we do it here"): at Full auto, in a chat the user watches,
 a push leaves the machine with no card only where the user's own typed words ask for THIS push -
 the second key beside Full auto's judge (`RiskJudgeMixin._push_goes`, `JudgeMixin._push_leave`).
 

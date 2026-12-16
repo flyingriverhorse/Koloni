@@ -3,7 +3,7 @@ user's own answer in its place - and a going-on turn of its chat: on KOLONİ's m
 user's word, but their click (`Run.users_click`: it takes work in as a plain chat's turn does, its
 agents on branches, its work on cards for take_in) - a card's work kept in a copy stays on its
 kept card. Never in an earlier ☾ Away job's chat
-(0.1.14: nothing of an old night runs - `decisions.OLD_JOB`). The question and both answers are
+(0.2.0: nothing of an old night runs - `decisions.OLD_JOB`). The question and both answers are
 agents' and models' words: masked, cut, marked where they read like orders and quoted - data, never
 an instruction. Only from the app's own page (`app.api.questions`); not twice for one decision."""
 

@@ -131,7 +131,7 @@ no place among the agents at work: its box says it is waiting.
 - A team not opened in this answer has nothing to wait for.
 - **Stop** on the waiting team ends the wait, and its work.
 
-A team's lead counts no steps, as no agent does since 0.1.14: see [What stops an agent](step-limits.md).
+A team's lead counts no steps, as no agent does since 0.2.0: see [What stops an agent](step-limits.md).
 
 <video src="../videos/team.webm" poster="../../videos/team.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: a message to a chat with the Web app team; the team's frame fills with its recipe's step, its lead and its Coder, and the step is ticked done"></video>
 

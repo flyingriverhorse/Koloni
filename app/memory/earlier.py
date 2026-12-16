@@ -209,7 +209,7 @@ def index_task(session: Session, task: BacklogTask, at: datetime | None) -> None
     was = unindex_task(session, task.id)
     if task.status != "done":
         return
-    # An agent's done (change_task, 0.1.14) is the agent's, with its evidence - not the user's.
+    # An agent's done (change_task, 0.2.0) is the agent's, with its evidence - not the user's.
     done = (task.po or {}).get("done") or {}
     marked = f"marked done: {done.get('evidence')}" if done else None
     said = unicodedata.normalize(

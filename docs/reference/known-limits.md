@@ -119,13 +119,13 @@ messages.
 - A sub-agent on Claude Code run **Native** works in its branch's worktree, but its commands are not
   sandboxed: at Full auto, one that writes into your project by a path it does not spell out (`..\..`, a
   script) changes the project directly. So do those of a sub-agent on GitHub Copilot CLI run **Native**
-  (on its own branch since 0.1.14) where its session has no sandbox - this machine cannot give it one,
+  (on its own branch since 0.2.0) where its session has no sandbox - this machine cannot give it one,
   or the project does not hide its secret files. KOLONİ looks at the project after each of its
   commands and records such a change as made in the project by an unknown maker - one look over the project's files
   each time (some 0.1 s for 3,000 files, 0.4 s for 10,000, measured on Windows). With several such
   agents at work at once, a change can be recorded more than once - by each one's look that finds it,
   under its own agent; only the record changes, not your files.
-- A GitHub Copilot CLI agent run **Native** works on its own branch, in its worktree, since 0.1.14 -
+- A GitHub Copilot CLI agent run **Native** works on its own branch, in its worktree, since 0.2.0 -
   measured with the real CLI on 13 Dec 2026 (Windows, model `fusion`): its work waited on its card, the
   answer ended while it worked, and two shell commands it tried outside its worktree were cards at
   **Auto-edit files**. A write of its own file tool (`create`, `edit`, `apply_patch`) outside its

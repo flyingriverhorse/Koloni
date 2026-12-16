@@ -20,7 +20,7 @@ from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
-# What ☾ Away's Try again told the job's chat (until 0.1.14).
+# What ☾ Away's Try again told the job's chat (until 0.2.0).
 AGAIN = (
     "KOLONİ: the user asks to try this job again. The work while they were away is over: "
     "this turn works as any turn of this chat - not in a copy kept for them; what it changes "
@@ -37,7 +37,7 @@ def setup(client, project_dir, *titles):
 
 
 def task_turn(client, cid, task_id) -> str:
-    """A turn of a To-do task's own in chat `cid` as the app started one until 0.1.14 (S4):
+    """A turn of a To-do task's own in chat `cid` as the app started one until 0.2.0 (S4):
     ☾ Away's Try again (`api.away.try_again`) - the task a job of an earlier night, over, that could
     not be done, worked on again in its chat. The run's id."""
     state = client.app.state
@@ -53,7 +53,7 @@ def task_turn(client, cid, task_id) -> str:
         session.commit()
 
     async def again() -> None:
-        # (Try again's route went with ☾ Away in 0.1.14, S4, and `backlog.say` with its runner in
+        # (Try again's route went with ☾ Away in 0.2.0, S4, and `backlog.say` with its runner in
         # S5b: its turn, as it started one - a turn of the task's own on KOLONİ's words)
         with state.session_factory() as session:
             task = session.get_one(BacklogTask, task_id)
@@ -142,7 +142,7 @@ def agent(client, pid, name, **args):
 
 def test_orchestrator_sets_doing_and_its_chat(client, project_dir):
     """The Orchestrator marks a task doing with change_task: the task names the chat it is worked
-    on in, and nothing starts - no turn, no queue (0.1.14: To-do runs no work by itself)."""
+    on in, and nothing starts - no turn, no queue (0.2.0: To-do runs no work by itself)."""
     pid, (mine,) = setup(client, project_dir, "mine")
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     with client.app.state.session_factory() as session:
@@ -254,7 +254,7 @@ def test_each_decision_and_what_an_agent_is_refused(client, project_dir):
             agent(client, pid, name, **args)
     with pytest.raises(backlog.Refused):  # a task of another project is none of this one's
         agent(client, other, "assess_task", task_id=mine, text="fine")
-    # 0.1.14: added and changed at once - nothing waits for the user's word
+    # 0.2.0: added and changed at once - nothing waits for the user's word
     agent(client, pid, "add_task", title="added one")
     agent(client, pid, "change_task", task_id=mine, title="first")
     agent(client, pid, "change_task", task_id=mine, status="blocked")

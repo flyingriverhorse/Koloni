@@ -281,7 +281,7 @@ def test_a_session_that_says_nothing_more_ends_at_its_seconds(
 def test_a_session_stopped_at_its_last_step_ends_as_the_guard_said(settings_env, project_dir):
     # (the guard stops it at its 10th call, its 10th step: its last word would be an 11th. Its
     # role's tokens are spent by then - the app's step limit was this test's other case until
-    # 0.1.14 - held as `_hold_to_role` holds a step: once before it starts, then at each message)
+    # 0.2.0 - held as `_hold_to_role` holds a step: once before it starts, then at each message)
     cli = Circling("ends")
     with TestClient(
         create_app(load_settings(settings_env), model=cli), base_url="http://127.0.0.1:8790"

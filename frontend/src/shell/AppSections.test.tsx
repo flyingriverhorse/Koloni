@@ -48,7 +48,7 @@ test('secret files are hidden from commands unless turned off, said where that i
   expect(onSave).toHaveBeenCalledWith({ hide_secrets: false })
 })
 
-test('How agents work has no follow-up tasks after each turn any more (0.1.14): the Orchestrator proposes them itself', async () => {
+test('How agents work has no follow-up tasks after each turn any more (0.2.0): the Orchestrator proposes them itself', async () => {
   renderApp(vi.fn())
   await choose(/^How agents work/)
   expect(screen.queryByRole('checkbox', { name: /^Suggest follow-up tasks after each turn/ })).toBeNull()
@@ -81,7 +81,7 @@ test('who answers while you are away is every chat’s, said in sight to use you
   await choose(/^When you’re asked/)
   const away = screen.getByLabelText('When you’re away')
   expect(away).toHaveValue('waits')
-  // (its why: the minutes - 0.1.14: no ☾ Away answers at once)
+  // (its why: the minutes - 0.2.0: no ☾ Away answers at once)
   expect(document.body).toHaveTextContent(/Once a card has waited this many minutes the Orchestrator picks/)
   expect(screen.queryByText('An Orchestrator on a CLI uses one request of your plan for each answer.')).toBeNull()
   await userEvent.selectOptions(away, 'The Orchestrator answers what it safely can')

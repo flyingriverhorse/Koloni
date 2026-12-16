@@ -95,7 +95,7 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const chat = page.getByRole('region', { name: 'Chat' })
   for (const _ of [1, 2]) await chat.getByRole('button', { name: 'Open agent' }).first().click()
-  // Coder 2 is done and its card waits; Coder is still at work on its branch (0.1.14: each on a branch of its own).
+  // Coder 2 is done and its card waits; Coder is still at work on its branch (0.2.0: each on a branch of its own).
   await expect(chat.getByText(/^Merge koloni\/coder-2-[0-9a-f]{6} into main\? · 1 file$/)).toBeVisible({
     timeout: 15_000,
   })
@@ -110,10 +110,10 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   await expect(map).toBeVisible()
   const copies = map.getByRole('group', { name: 'Agents’ copies' })
   const others = map.getByRole('group', { name: 'Branches' })
-  // (0.1.14: a finished agent's copy is kept on its card at once - "kept", with Look to its card.)
+  // (0.2.0: a finished agent's copy is kept on its card at once - "kept", with Look to its card.)
   await expect(copies.locator('summary')).toHaveText(/^Agents’ copies2Coder · working · Coder 2 · kept/, READ)
   // (either order: the two branches' commits may share a second, and then their order is not the test's to say)
-  // (and the two Coders' own, koloni/… - 0.1.14: each works on a branch of its own)
+  // (and the two Coders' own, koloni/… - 0.2.0: each works on a branch of its own)
   await expect(others.locator('summary')).toHaveText(/^Branches4/)
   for (const one of ['docs', 'spike', 'koloni/coder-2-', 'koloni/coder-'])
     await expect(others.locator('summary')).toContainText(one)
@@ -154,7 +154,7 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   const DOCS = /^docs[0-9a-f]{7} · .* ago$/
   const SPIKE = /^spike1 ahead · [0-9a-f]{7} · .* ago$/
   const either = new RegExp(`${DOCS.source}|${SPIKE.source}`)
-  // (and the two Coders' own koloni/… branches, 0.1.14)
+  // (and the two Coders' own koloni/… branches, 0.2.0)
   const KOLONI = /^koloni\/coder-/
   await expect(picker.getByRole('option')).toHaveText([
     '+ New branch…',

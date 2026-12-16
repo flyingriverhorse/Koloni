@@ -179,7 +179,7 @@ if (process.platform === 'win32') writeFileSync(FAKE_LLAMA, `@"${python}" "${fak
 else writeFileSync(FAKE_LLAMA, `#!/bin/sh\nexec "${python}" "${fakeLlama}" "$@"\n`, { mode: 0o755 })
 const llamaArgs = ['-m', path.join('models', 'e2e-model.gguf'), '--port', String(LLAMA_PORT), '-c', '8192', '--jinja']
 writeFileSync(path.join(E2E_ROOT, 'local-server.json'), JSON.stringify({ executable: FAKE_LLAMA, args: llamaArgs }))
-// 0.1.14: the backend's own git reads no setting of this machine's - a folder a spec opens is made a git repository
+// 0.2.0: the backend's own git reads no setting of this machine's - a folder a spec opens is made a git repository
 // (its first commit by KOLONİ): an empty global config of the run's own, and no system one.
 writeFileSync(path.join(E2E_ROOT, 'gitconfig'), '')
 

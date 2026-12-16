@@ -1,5 +1,5 @@
 """A file named as a secret never reaches the project's branch unasked from an agent's own branch
-(0.1.14, the second review of `k-dal-her`): KOLONİ's own commit there never takes one - it stays
+(0.2.0, the second review of `k-dal-her`): KOLONİ's own commit there never takes one - it stays
 in the worktree, uncommitted, and the card is the user's alone; where the agent committed one
 itself, the card names it (names only - never a value), take_in leaves it to the user, and the
 card says so before the user's Merge, which is then the user's decision."""
@@ -149,7 +149,7 @@ def test_the_users_merge_of_an_agents_own_secret_commit_is_their_decision(
 def test_a_card_that_holds_a_secret_name_says_so_first_whatever_else_it_says(
     make_client, wait_run, project_dir, beside
 ):
-    # (moved from the name fence's file, removed in 0.1.14: the card's own words stay)
+    # (moved from the name fence's file, removed in 0.2.0: the card's own words stay)
     from app.agent.take_in_texts import NAMED_CARD
 
     held = Gate()

@@ -1,4 +1,4 @@
-"""What of the user's words the day's push question reads (0.1.14, `JudgeMixin._push_leave`) - facts
+"""What of the user's words the day's push question reads (0.2.0, `JudgeMixin._push_leave`) - facts
 of who typed which characters, read from the records; what they mean is the question's.
 
 `typed_words`: the user's messages of this chat as they typed them (`Message.typed`, written for
@@ -145,7 +145,7 @@ def _once(items: list) -> list:
 def typed_words(session, cid: str, run_id: str) -> list[push_ask.Word]:
     """The messages a yes may rest on, newest first (`read`'s window): what the user typed, its
     pasted lines taken out, masked, each with whether its turn gives leave and is `run_id`'s. A
-    row with no `typed` (one written before 0.1.14, or by no page), none marked (`pasted` None:
+    row with no `typed` (one written before 0.2.0, or by no page), none marked (`pasted` None:
     an older page), queued or of a turn KOLONİ started is not one."""
     return read(session, cid, run_id)[0]
 

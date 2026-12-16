@@ -456,7 +456,7 @@ def test_the_server_runs_in_a_folder_of_kolonis_own_without_kolonis_settings(
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # a call to a server is no reason for a working copy: the server does not run in one (here
-    # the Coder works in the project itself - no git branch in this folder, 0.1.14)
+    # the Coder works in the project itself - no git branch in this folder, 0.2.0)
     assert next(a for a in snap["agents"] if a["name"] == "Coder")["copy"] == {"state": "no_branch"}
     of_lead, of_coder = events(record, "start")  # a process of each agent's own
     assert of_lead["pid"] != of_coder["pid"] and not same(of_lead["cwd"], of_coder["cwd"])

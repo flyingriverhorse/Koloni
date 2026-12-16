@@ -132,7 +132,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(panel.getByLabel('At most this many tokens')).toBeHidden()
     await stops.locator('summary').click()
     await expect(panel.getByText('Stops one runaway agent of this role. Empty: no limit.')).toBeVisible()
-    // (no count of steps since 0.1.14)
+    // (no count of steps since 0.2.0)
     await expect(panel.getByLabel('At most this many steps')).toHaveCount(0)
     await expect(panel.getByLabel('At most this many tokens')).toBeVisible()
     await panel.getByLabel('At most this many tokens').scrollIntoViewIfNeeded()

@@ -97,7 +97,7 @@ test('the Planner, which the Lead may open any time, always counts', () => {
   expect(ids(chat(), rows, known(roles))).toEqual(['p-copilot', 'p-claude'])
 })
 
-test("each tier's first model a job may be given counts: a role's range where the Lead picks - none for the Lead (0.1.14: a chat stored as automatic is no more)", () => {
+test("each tier's first model a job may be given counts: a role's range where the Lead picks - none for the Lead (0.2.0: a chat stored as automatic is no more)", () => {
   const model = (provider_name: string, agents = true) => ({ provider_id: '', provider_name, model: 'm', agents })
   const tiers = {
     fast: [model('Local', false), model('Claude Code')],

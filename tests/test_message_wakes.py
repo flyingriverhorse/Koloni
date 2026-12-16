@@ -1,4 +1,4 @@
-"""A message of an agent that works on past its Orchestrator's answer, to that Orchestrator (0.1.14):
+"""A message of an agent that works on past its Orchestrator's answer, to that Orchestrator (0.2.0):
 it is never dropped. With the answer over it wakes a new one, as the agent's report does (`_wake`,
 its bounds); sent while the answer still runs and left unread as it ended, it wakes one then; where
 none can be woken it is kept for the Orchestrator's next answer and the agent is told why. It reaches

@@ -189,7 +189,7 @@ def test_a_change_an_agent_makes_and_an_assessment_are_there_at_once(
 
     client, pid = owner_works(make_client, project_dir, wait_run, before=change_and_assess)
     (seen,) = backlog(client, pid)
-    assert seen["priority"] == "high" and seen["pending"] is None  # (0.1.14: no card)
+    assert seen["priority"] == "high" and seen["pending"] is None  # (0.2.0: no card)
     assert seen["assessment"] == "Criteria 1 and 2 met; no test for 3." and seen["status"] == "todo"
 
 

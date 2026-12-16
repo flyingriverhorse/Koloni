@@ -1,4 +1,4 @@
-"""Who took an agent's work into the project, where it was not the user's click (0.1.14)
+"""Who took an agent's work into the project, where it was not the user's click (0.2.0)
 
 `merges` gets `taken`: in a chat turn the user started, an agent's finished work kept on its card
 for the Orchestrator's take_in ({"waits": true}); once it takes the work in, who did and the words

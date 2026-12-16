@@ -442,7 +442,7 @@ def said_yes(client, cid):
 
 
 def held_at_first_click(client, cid, log, said):
-    """0.1.14: a branch waits on its kept card; the user's first Open pull request is held
+    """0.2.0: a branch waits on its kept card; the user's first Open pull request is held
     with what to check first (`_pr_held`: `said`, the note itself or a test of it) - the card shows
     it, nothing goes up - and a second click goes on. Returns the card as the first click left it."""
     merge = card(client, cid, "kept")
@@ -472,7 +472,7 @@ def test_an_agent_on_a_branch_sees_your_uncommitted_work_and_the_merge_brings_it
             step(edit("two", "TWO-agent")),
             text("A done"),
         ],
-        then=[take()],  # (its Orchestrator takes the work in: 0.1.14)
+        then=[take()],  # (its Orchestrator takes the work in: 0.2.0)
         wip=MINE,
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -503,7 +503,7 @@ def test_the_agent_changed_your_uncommitted_file_so_nothing_is_merged_until_you_
     assert merge["branch"]["note"] == BRANCH_ON_YOURS.format(files="a.txt")
     assert "resolve" not in merge["branch"]  # (no agent puts the user's lines together)
     head = run(repo, "rev-parse", "HEAD")
-    # (the kept card's Merge is refused with why, 0.1.14: nothing merged, the card stays)
+    # (the kept card's Merge is refused with why, 0.2.0: nothing merged, the card stays)
     said = client.post(f"/api/merges/{merge['id']}/approve")
     assert said.status_code == 409 and said.json()["detail"] == BRANCH_ON_YOURS.format(
         files="a.txt"
@@ -571,12 +571,12 @@ def test_an_agent_gone_on_with_on_its_branch_is_measured_from_the_snapshot_it_be
         make_client,
         repo,
         [*STOP_ON_BRANCH, step(edit("TWO-agent", "TWO-again", "e2")), text("done")],
-        then=[GO_ON, take()],  # (its Orchestrator takes the work in: 0.1.14)
+        then=[GO_ON, take()],  # (its Orchestrator takes the work in: 0.2.0)
         wip=MINE,
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert result_of(model_of(client), "t").startswith("MERGED ")
-    # (withdrawn as it went on, then taken in as it ended - 0.1.14)
+    # (withdrawn as it went on, then taken in as it ended - 0.2.0)
     withdrawn, merge = snap["merges"]
     assert (withdrawn["status"], withdrawn["files"]) == ("discarded", [])
     assert merge["status"] == "applied" and [f["path"] for f in merge["files"]] == ["lines.txt"]
@@ -600,7 +600,7 @@ def test_a_branch_whose_agent_changed_nothing_goes_with_its_snapshot(make_client
 def test_a_branch_from_your_last_commit_says_so_on_its_kept_card(
     make_client, wait_run, repo, monkeypatch
 ):
-    # (0.1.14, before any Merge: the card says it - and the merged card keeps it, below.)
+    # (0.2.0, before any Merge: the card says it - and the merged card keeps it, below.)
     monkeypatch.setattr(git, "merge_base_known", lambda _git: False)
     client, cid, run_id = on_branch(
         make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], wip=MINE

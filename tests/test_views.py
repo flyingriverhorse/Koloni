@@ -127,7 +127,7 @@ def test_an_answer_with_a_policy_that_says_nothing_of_frames_is_still_framed_by_
 
 
 def copy_that_shows(make_client, project_dir, gate, monkeypatch, note=None):
-    """A lead whose Coder, on a branch of its own (a git project: 0.1.14), makes chart.png with a
+    """A lead whose Coder, on a branch of its own (a git project: 0.2.0), makes chart.png with a
     command in its worktree and shows it; the project has an older chart.png, committed. The
     Coder's last step waits for `gate`, its worktree made before it starts; the lead waits for it,
     then takes its work in."""

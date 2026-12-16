@@ -1,5 +1,5 @@
 """Helpers of the To-do tests: a task's turn in a chat (`do_in_chat`), the chat and the task as
-they stand. (0.1.8's Do in chat queue, which these tested, went in 0.1.14.)"""
+they stand. (0.1.8's Do in chat queue, which these tested, went in 0.2.0.)"""
 
 from app.db.models import BacklogTask
 from app.todo import backlog
@@ -8,7 +8,7 @@ from tests.test_backlog_auto import until
 
 
 def do_in_chat(client, pid, ids, cid=None) -> str:
-    """(Do in chat went in 0.1.14.) Each task of `ids` gets a turn in chat `cid` - a new chat of
+    """(Do in chat went in 0.2.0.) Each task of `ids` gets a turn in chat `cid` - a new chat of
     the project where None - one after the other's start (`task_turn`); the chat's id."""
     cid = cid or client.post(f"/api/projects/{pid}/conversations").json()["id"]
     for task_id in ids:

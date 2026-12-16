@@ -5,7 +5,7 @@ import { branchOf, level, openFreshConversation, repoProject, shot } from './hel
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// 0.1.14: each Coder works on a git branch of its own, in a project that is a repository.
+// 0.2.0: each Coder works on a git branch of its own, in a project that is a repository.
 let root = ''
 test.beforeEach(() => {
   root = repoProject('19a')

@@ -1,4 +1,4 @@
-"""A push at Full auto leaves the machine with no card only on two keys (0.1.14): Full auto's judge
+"""A push at Full auto leaves the machine with no card only on two keys (0.2.0): Full auto's judge
 does not find it risky, and then the day's question finds a sentence the user typed asking for
 this very push - its yes counts only where KOLONİ finds that sentence in their own prose, bound to
 the push (`RiskJudgeMixin._push_goes`, `JudgeMixin._push_leave`, `push_ask.says`). Either key
@@ -928,7 +928,7 @@ def test_the_git_tool_s_push_of_main_at_auto_edit_is_a_card_whatever_rule(
 
 
 def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(measured, pushed):  # noqa: F811
-    # (B3: a row with no `typed` - one written before 0.1.14, or by no page - is shown only as
+    # (B3: a row with no `typed` - one written before 0.2.0, or by no page - is shown only as
     # words that may take an ask back; a message of a turn not started yet is not quotable - it can
     # only take an ask back, at its place in time: the last security look)
     from app.agent import push_words

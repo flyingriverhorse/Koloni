@@ -162,7 +162,7 @@ def test_what_a_question_of_kolonis_own_read_again_is_counted_where_it_was_asked
     wait_run,
     project_dir,  # noqa: F811
 ):
-    # (0.1.14: the day said in words, on the user's click - the "how hard" question is gone)
+    # (0.2.0: the day said in words, on the user's click - the "how hard" question is gone)
     asked = dataclasses.replace(text("A quiet day.", 9, 2), cache_read=7, cache_write=3)
     client, _default, _fast = team([text("the lead answers", 5, 1)], [asked])
     tiered(team, client)

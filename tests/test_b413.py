@@ -4,7 +4,7 @@ B-398's 8 for each led team - 49 - and spent them on its own work no count per t
 no Continue card at depth 0. The Orchestrator now counts no steps of its own, anywhere: its loop
 guard stops it (the same failure `signs.STOP_AT` times, `signs.IDLE_STOP` calls in a row that
 bring nothing new), and the tokens and money the user set still hold (no agent counts steps
-since 0.1.14). In a turn
+since 0.2.0). In a turn
 the user started the guard asks on a card; elsewhere it ends with why, and a To-do run goes on."""
 
 import asyncio

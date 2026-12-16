@@ -291,7 +291,7 @@ const approveOf = (open: number, branch: Branch | null) => (branch ? 'Merge' : o
  * rest are said, to copy by hand. Discard throws the branch or the copy away. Once it is in, the card says the commit
  * or the pull request it went in as.
  */
-/** 0.1.14: the work the Orchestrator took in with take_in - and the words it quoted as the user's, as it gave them:
+/** 0.2.0: the work the Orchestrator took in with take_in - and the words it quoted as the user's, as it gave them:
  * never checked as theirs (KOLONİ masked them; shown as text, never markup), in an element of its own, its label
  * outside it. */
 function TakenBy({ taken, step }: { taken: NonNullable<Merge['taken']>; step: ReactNode }) {

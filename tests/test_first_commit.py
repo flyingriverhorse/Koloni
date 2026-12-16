@@ -1,4 +1,4 @@
-"""0.1.14: a project added that is in no git repository is made one, with KOLONİ's first commit of
+"""0.2.0: a project added that is in no git repository is made one, with KOLONİ's first commit of
 it (`git.first_commit`) - what it holds is what a branch's snapshot would take: no secret, no link,
 nothing of `.koloni/`, no dependencies where there is no .gitignore. Never in a folder inside a
 bigger repository, nor in a place KOLONİ does not open; a project of before gets the Project page's
@@ -404,7 +404,7 @@ def test_a_project_of_before_is_left_at_the_start_and_made_one_by_the_button(
     make_client, tmp_path, hostile, monkeypatch
 ):
     folder = made(tmp_path / "folder", {"a.txt": "a\n"})
-    monkeypatch.setattr(projects, "FIRST_ON_ADD", False)  # (added before 0.1.14)
+    monkeypatch.setattr(projects, "FIRST_ON_ADD", False)  # (added before 0.2.0)
     _client, project = added(make_client, folder)
     monkeypatch.setattr(projects, "FIRST_ON_ADD", True)
     assert project["git_start"] is None

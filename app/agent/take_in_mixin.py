@@ -1,4 +1,4 @@
-"""The Orchestrator takes an agent's finished work into the project, not KOLONİ (0.1.14):
+"""The Orchestrator takes an agent's finished work into the project, not KOLONİ (0.2.0):
 `TakeInMixin`, for every Orchestrator but a plan turn's (`_takes_in`).
 
 No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.1.13's.

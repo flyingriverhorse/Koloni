@@ -478,7 +478,7 @@ def test_an_origin_that_does_not_answer_is_a_card(pushed):
 
 
 def your_word(client, monkeypatch, then=None):
-    """The second key given (0.1.14, `JudgeMixin._push_leave`: "Push it." found as the user's) -
+    """The second key given (0.2.0, `JudgeMixin._push_leave`: "Push it." found as the user's) -
     the judge's "fine" alone pushes nothing (tests/test_push_leave.py). `then`: done once both keys
     held and the push was looked at again (`_push_goes`), before it runs."""
     runner = client.app.state.runner
@@ -646,7 +646,7 @@ def test_main_and_what_is_not_plain_stay_the_lists_card_at_full_auto(
 def test_with_no_model_for_your_words_main_is_its_card_at_once(
     judging, wait_run, pushed, monkeypatch, line
 ):
-    # (round 4: with a judge model not in `judge.DAY_MEASURED` a push of main goes as before 0.1.14 - its card
+    # (round 4: with a judge model not in `judge.DAY_MEASURED` a push of main goes as before 0.2.0 - its card
     # at once, the judge not asked, nothing read for the day's question)
     from app import git as app_git
 
@@ -924,7 +924,7 @@ def test_a_push_in_docker_is_the_lists_card(judging, pushed, monkeypatch, where)
     assert (got is not None) == (where == "host"), got
 
 
-# --- 0.1.14: the one reader of a push line, and main by name ---------------------------------------
+# --- 0.2.0: the one reader of a push line, and main by name ---------------------------------------
 
 
 @pytest.mark.parametrize(

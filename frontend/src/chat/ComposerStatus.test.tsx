@@ -19,7 +19,7 @@ const atWork = (over: Parameters<typeof agent>[2] = {}) =>
     commands: [command('k', 'r', { tool_call_id: '1', status: 'running', exit_code: null, ended_at: null })],
   })
 
-test('ready, running, asking and queued, in one line over the box (0.1.14: no ☾ Away chip); Stop while it runs', async () => {
+test('ready, running, asking and queued, in one line over the box (0.2.0: no ☾ Away chip); Stop while it runs', async () => {
   const onStop = vi.fn()
   const { container, rerender } = render(
     <ComposerStatus {...at} conv={convState({ runs: [run('r', 'completed')], agents: [agent('r', 'completed')] })} />,

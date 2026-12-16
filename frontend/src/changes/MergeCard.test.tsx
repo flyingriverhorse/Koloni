@@ -658,7 +658,7 @@ test('K-dal-takim D2: a pull request opened says what was pushed and where it is
   )
 })
 
-test('0.1.14: work the Orchestrator took in says so, with your words as text', () => {
+test('0.2.0: work the Orchestrator took in says so, with your words as text', () => {
   const said = '<b>tamam, al</b>'
   const taken = merge({ status: 'applied', taken: { waits: false, by: 'orchestrator', said } })
   expect(hasCard(taken)).toBe(true)

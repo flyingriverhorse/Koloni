@@ -1,4 +1,4 @@
-"""k-al-dal (0.1.14): a finished branch waits on its kept card and holds nothing open (the owner,
+"""k-al-dal (0.2.0): a finished branch waits on its kept card and holds nothing open (the owner,
 11 Dec 2026: "it locks nothing; the merge is one step, of the branch as it is at that moment").
 The turn ends; the card is a record that can always be answered - its Merge, or the
 Orchestrator's take_in, is one step at the branch's tip as it is then, only while its agent is
@@ -316,7 +316,7 @@ def test_the_git_line_knows_the_branch_take_in_merged(make_client, wait_run, pro
 
 
 def test_take_in_tells_the_sha_to_revert(make_client, wait_run, project_dir):
-    # (no Undo turn since 0.1.14: what takes the merge out is git's revert of its commit, which
+    # (no Undo turn since 0.2.0: what takes the merge out is git's revert of its commit, which
     # the git tool's revert does - the model is told which commit)
     client, _cid, _snap = finished(
         make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]

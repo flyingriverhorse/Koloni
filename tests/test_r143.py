@@ -254,7 +254,7 @@ def test_codex_in_a_copy_gets_the_scratch_and_nothing_more_to_take_in(
     monkeypatch,  # noqa: F811
 ):
     # (a git project: the Codex Coder works on a branch of its own, the Lead waits for it and takes
-    # its work in - 0.1.14)
+    # its work in - 0.2.0)
     git_project(project_dir, monkeypatch)
     waited = call("spawn_agent", {"role": "Coder", "task": "make", "background": False}, "s")
     client, provider, _default = native_app(

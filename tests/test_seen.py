@@ -93,7 +93,7 @@ def test_changes_that_wait_are_one_thing_on_the_board_with_nobody_asking_besides
     repo,  # noqa: F811
 ):
     # (What the badge counts: an agent that asks, plus each set of changes - never one twice.)
-    # (a git project: the Coder's work waits on its branch's kept card for take_in, 0.1.14)
+    # (a git project: the Coder's work waits on its branch's kept card for take_in, 0.2.0)
     client, _model, cid, run_id = one(
         make_client,
         repo,

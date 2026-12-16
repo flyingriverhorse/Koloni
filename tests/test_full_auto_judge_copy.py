@@ -2,7 +2,7 @@
 runs in its working copy gets what the Orchestrator gets in the project (K3) - a plain delete inside
 its copy runs on Full auto's judge's own "fine", its "risky" is the judge's card (or its refusal).
 A recursive delete in a copy with linked dependency folders is never put to the judge; a link made
-while the judge looked is a card. (Its copy is its branch's worktree since 0.1.14, made before its
+while the judge looked is a card. (Its copy is its branch's worktree since 0.2.0, made before its
 first step: no first command comes before it.)"""
 
 import asyncio
@@ -38,7 +38,7 @@ def _no_python_path(monkeypatch):
 def coder(judging, project_dir, coder_steps, verdicts, scripts=(), **more):
     """A chat at Full auto whose Orchestrator hands the work to a Coder playing `coder_steps` - in a
     git repository (made here unless it is one): the Coder works in its branch's worktree, its
-    working copy (0.1.14)."""
+    working copy (0.2.0)."""
     (project_dir / "src").mkdir(exist_ok=True)
     (project_dir / "src" / "app.py").write_text("print('app')\n")
     if not (project_dir / ".git").exists():

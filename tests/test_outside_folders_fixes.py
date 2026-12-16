@@ -99,7 +99,7 @@ def test_the_outside_card_is_decided_only_from_the_apps_own_page(make_client, pr
 def test_a_sub_agent_in_a_copy_naming_a_project_file_in_full_is_told_to_use_its_copy(
     make_client, wait_run, repo
 ):
-    project_dir = repo  # (a git project: its copy is its branch's worktree, 0.1.14)
+    project_dir = repo  # (a git project: its copy is its branch's worktree, 0.2.0)
     client, _model = make_client(
         {
             "Lead": [spawn("Coder", "change two files"), text("done")],

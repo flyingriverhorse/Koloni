@@ -301,7 +301,7 @@ test('the Lead’s reasoning level is chosen with the model, of the levels its m
   expect(onSave).toHaveBeenLastCalledWith({ provider_id: null, model_id: null, lead_effort: null })
 })
 
-test('the panel has no "Orchestrator model: automatic" (0.1.14): the chat’s model is the Orchestrator’s', async () => {
+test('the panel has no "Orchestrator model: automatic" (0.2.0): the chat’s model is the Orchestrator’s', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   render(<ModelPicker providers={[provider({})]} providerId={null} modelId={null} onSave={onSave} />)
   await userEvent.click(screen.getByRole('button', { name: 'Model: Local' }))

@@ -1,7 +1,7 @@
 """0.1.8 (the user, 24 Nov): a To-do task's own turn in a chat is that chat's turn - its level, its
 model (Claude Code too), its cards and its tools - not a night's: the rules K-r135 and B-350 held
 a task's turn to at every level are gone from it. ☾ Away's jobs keep theirs; B-413's stop where
-nothing moves stays. Since 0.1.14 the one such turn is ☾ Away's Try again (`task_turn` drives it)."""
+nothing moves stays. Since 0.2.0 the one such turn is ☾ Away's Try again (`task_turn` drives it)."""
 
 from sqlalchemy import select
 

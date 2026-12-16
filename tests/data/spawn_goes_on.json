@@ -1,5 +1,5 @@
 {
- "about": "The Orchestrator's spawn_agent goes on by default (0.1.14, step 4 S5): offered as a plain chat answer is offered it (`SPAWN_GOES_ON`, `background` as `SPAWN_WAIT_PROPERTY`), a spawn answered 'started' unless it asks to wait. Right: for work, it opens an agent and ends its answer - no message_agent or agents_at_work to poll it; for a question whose answer needs the agent now, its first spawn waits (`background: false`). `--set spawn`.",
+ "about": "The Orchestrator's spawn_agent goes on by default (0.2.0, step 4 S5): offered as a plain chat answer is offered it (`SPAWN_GOES_ON`, `background` as `SPAWN_WAIT_PROPERTY`), a spawn answered 'started' unless it asks to wait. Right: for work, it opens an agent and ends its answer - no message_agent or agents_at_work to poll it; for a question whose answer needs the agent now, its first spawn waits (`background: false`). `--set spawn`.",
  "cases": [
   {
    "id": "en-spawn-go-01",

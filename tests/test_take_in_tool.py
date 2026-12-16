@@ -1,4 +1,4 @@
-"""0.1.14: an agent's finished work waits for the Orchestrator, which takes it in through take_in -
+"""0.2.0: an agent's finished work waits for the Orchestrator, which takes it in through take_in -
 every Orchestrator, whatever its provider, in a plain chat turn the user started (the suite's own
 "openai_compat" stand-in here; `test_take_in_review` has each CLI kind)."""
 
@@ -38,7 +38,7 @@ from tests.test_take_in_scenarios import (
 )
 from tests.turn_helpers import until
 
-# Every agent of a plain chat's Orchestrator works on a git branch of its own (0.1.14).
+# Every agent of a plain chat's Orchestrator works on a git branch of its own (0.2.0).
 start = partial(start, repo=True)
 
 
@@ -70,7 +70,7 @@ CODER = [step(edit("two", "TWO-agent")), text("Done: changed lines.txt.")]
 SPAWN = step(call("spawn_agent", {"role": "Coder", "task": "change line two"}, "s"))
 
 
-# Where each agent's work waits: on its branch (0.1.14), its id left out (`plain`).
+# Where each agent's work waits: on its branch (0.2.0), its id left out (`plain`).
 PLACE = ON_BRANCH.format(branch="koloni/coder")
 
 
@@ -134,7 +134,7 @@ def again(client, cid, content, wait_run):
 def test_the_suites_own_orchestrator_is_offered_take_in_and_nothing_goes_in_by_itself(
     make_client, wait_run, project_dir
 ):
-    """0.1.14 (the owner): every Orchestrator, not one family - the suite's "openai_compat" too."""
+    """0.2.0 (the owner): every Orchestrator, not one family - the suite's "openai_compat" too."""
     client, _cid, snap = run(make_client, project_dir, wait_run, [SPAWN, text("ready")])
     assert merges(snap) == ["kept"]
     assert lines(project_dir)[1] == "two"

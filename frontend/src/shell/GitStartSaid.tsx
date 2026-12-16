@@ -2,7 +2,7 @@ import { X } from '@phosphor-icons/react'
 import { useApp } from '../state/store'
 
 /**
- * 0.1.14: what KOLONİ said as a folder was opened as a project - "KOLONİ made this folder a git repository and committed
+ * 0.2.0: what KOLONİ said as a folder was opened as a project - "KOLONİ made this folder a git repository and committed
  * 12 files as its first commit (…); left untracked: …", or why it made none - over the page the user opened it from,
  * until closed. The Project page › Tests and git keeps saying it.
  */

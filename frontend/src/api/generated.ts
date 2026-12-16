@@ -3008,7 +3008,7 @@ export interface paths {
         put?: never;
         /**
          * Make Git Start
-         * @description “Make this a git repository”: what adding a project does now, for one added before 0.1.14
+         * @description “Make this a git repository”: what adding a project does now, for one added before 0.2.0
          *     or whose first commit failed - the user's click, from the app's own page. 409 while a turn of
          *     the project runs - its agents may be writing in the folder -, or another click makes it. A
          *     finished agent's work that waits (a Take in, a kept copy) is no reason: it is in its copy, and
@@ -5789,7 +5789,7 @@ export interface components {
         /**
          * AskedModel
          * @description A model KOLONİ itself asked something: the one a lead's "how hard is this message"
-         *     goes to, or the summariser that made a note of what a turn found (until 0.1.14).
+         *     goes to, or the summariser that made a note of what a turn found (until 0.2.0).
          */
         AskedModel: {
             /** Did */
@@ -5921,7 +5921,7 @@ export interface components {
         };
         /**
          * BacklogPoOut
-         * @description A follow-up task the Scout proposed at a turn's end, as kept before 0.1.14 - still shown,
+         * @description A follow-up task the Scout proposed at a turn's end, as kept before 0.2.0 - still shown,
          *     and still the user's to add, OK or change - or one an agent proposed with add_task whose words
          *     read like orders (`injection` alone).
          */
@@ -12328,7 +12328,7 @@ export interface components {
         };
         /**
          * Unattended
-         * @description An agent that works on after its answer (0.1.14: nobody may watch it) stops where nothing of
+         * @description An agent that works on after its answer (0.2.0: nobody may watch it) stops where nothing of
          *     its work moved for `stuck_minutes`, and after `turn_hours` (`limits_mixin.unattended`, the
          *     `LimitsMixin` clocks): settings of the whole app. Their
          *     ranges are `limits_mixin.STUCK_RANGE` and `CEILING_RANGE`, written again here and in

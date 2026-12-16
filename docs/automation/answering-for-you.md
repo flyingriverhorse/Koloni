@@ -15,7 +15,7 @@ waits - turn it on here. A chat with no folder follows it too (since 0.1.11): th
 agents' questions there after the same minutes, and may open a sub-agent on its role's own model in your
 place. With it, once you have not answered a card for that many minutes, "the Orchestrator picks,
 says why, and you see it under "Decided for you"". The minutes are the same whether you are there or not
-(since 0.1.14 nothing decides at once because you left - [Leaving work running](overnight.md)). While you
+(since 0.2.0 nothing decides at once because you left - [Leaving work running](overnight.md)). While you
 type an answer to a question, it waits (2 minutes after your last key).
 
 "An Orchestrator on a CLI uses one request of your plan for each answer." When it answers, it also
@@ -64,7 +64,7 @@ A decision the Orchestrator took without a card - a library, an approach - it ca
 your **OK**; **Change** takes your own words. See
 [Talking while agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
-An agent's work the Orchestrator took into the project with `take_in` (0.1.14) is a row too: "Took
+An agent's work the Orchestrator took into the project with `take_in` (0.2.0) is a row too: "Took
 Coder's work into the project (2 files) - on its own judgement", or "quoting words it gave as
 yours" with those words; in the work of a plan you approved, "- on the plan you approved", with no quote
 (KOLONİ knows that work by the answer your Approve started, never by its words). The row says nothing of

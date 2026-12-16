@@ -1,4 +1,4 @@
-"""Migration 0219 (0.1.14, K-todo-arac): the Hive keeper's and the Scout's instructions say what they
+"""Migration 0219 (0.2.0, K-todo-arac): the Hive keeper's and the Scout's instructions say what they
 add or change is on To-do at once - each found by its own name and only where it is still as KOLONİ
 gave it; an edited one, a role of the user's and another built-in are left alone, and going back
 gives the old words again."""

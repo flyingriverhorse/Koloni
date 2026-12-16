@@ -1,4 +1,4 @@
-"""The day's push question and its reader (`app.judge.push_ask`, 0.1.14 "as here"): the question
+"""The day's push question and its reader (`app.judge.push_ask`, 0.2.0 "as here"): the question
 names the push; a yes counts only on a whole sentence of what the user typed, in their own prose,
 not negated nor taken back, bound to the push (this turn and the branch in hand, or a standing word
 that names the branch; one sentence one push), and for a force push, one to main, a delete, a tag or

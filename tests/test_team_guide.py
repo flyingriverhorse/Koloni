@@ -439,7 +439,7 @@ def before():
     told["description"] = told["description"].replace(
         "You wait while it works.\n", f"You wait while it works. {OPENED_TOGETHER} {SAME_WORK}\n"
     )
-    # When a message is for (S3, 0.1.14): a sentence more, each.
+    # When a message is for (S3, 0.2.0): a sentence more, each.
     sent = was["message_agent"]["function"]
     sent["description"] = sent["description"].replace(
         "by the name spawn_agent returns.\n", f"by the name spawn_agent returns. {MESSAGE_FOR}\n"

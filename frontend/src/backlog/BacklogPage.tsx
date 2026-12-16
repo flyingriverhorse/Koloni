@@ -732,7 +732,7 @@ interface RowProps {
 const dropsOn = (dragged: BacklogTask | null, task: BacklogTask): dragged is BacklogTask =>
   dragged !== null && dragged.id !== task.id && dragged.story_id === task.story_id
 
-/** An agent's done of a task (change_task, 0.1.14) while it stands: who said so, and the evidence it gave. */
+/** An agent's done of a task (change_task, 0.2.0) while it stands: who said so, and the evidence it gave. */
 const agentDone = (task: BacklogTask) => (task.status === 'done' ? task.po?.done : null)
 
 /** An agent's done, in one click: Done makes it yours (what waits for it may start), Reopen makes it to do again. */

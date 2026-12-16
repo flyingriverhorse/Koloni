@@ -376,7 +376,7 @@ def test_hostile_words_arrive_quoted_and_masked(client, tmp_path, started, monke
 
 
 def old_job(client, pid, cid):
-    """Chat `cid` made a ☾ Away job's of an earlier version (0.1.14 starts none)."""
+    """Chat `cid` made a ☾ Away job's of an earlier version (0.2.0 starts none)."""
     with client.app.state.session_factory() as session:
         night = AwayRun(project_id=pid, conversation_id=cid, run_id="r", status="ended")
         session.add(night)

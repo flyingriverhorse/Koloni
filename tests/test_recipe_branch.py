@@ -641,7 +641,7 @@ def test_a_recipe_drawn_to_end_ask_me_then_in_tells_the_orchestrator_to_ask_firs
     make_client, wait_run, project_dir, mode, repo, asks_first
 ):
     # (`ASK_FIRST_END`, in words with the lead's report: no lock - its card waits for take_in.
-    # The merge of 0.1.14 brought a CLI's `_asks_first` of the same name: this held them apart.)
+    # The merge of 0.2.0 brought a CLI's `_asks_first` of the same name: this held them apart.)
     from app.agent.chat_rows_mixin import ASK_FIRST_END
     from app.teams.recipe_run import AT_END, ON_BRANCH
 

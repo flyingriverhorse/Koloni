@@ -1,5 +1,5 @@
 """Helpers of a chat whose teams are run by their leads, shared by the suite's tests of a recipe's
-pick. Its tests of the chat's `/candidates` there (0.1.12 to 0.1.14: the role's team's lead opened
+pick. Its tests of the chat's `/candidates` there (0.1.12 to 0.2.0: the role's team's lead opened
 them on its row) are gone with that path: a wish's turn has no rows since 0.2.0 - the chat's teams
 sit it out (`tests/test_candidates_chat.py`)."""
 

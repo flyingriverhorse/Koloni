@@ -62,7 +62,7 @@ const ENDED: Record<
   failed_to_start: { label: 'did not start', tone: 'del' },
   // K-48: its CLI called it done (exit 0), and its sandbox had refused the write.
   blocked: { label: 'blocked: its read-only sandbox refused a write', tone: 'del' },
-  // ☾ Away (§10, before 0.1.14): a job's card while you were away - not run, and it never runs now.
+  // ☾ Away (§10, before 0.2.0): a job's card while you were away - not run, and it never runs now.
   parked: { label: 'parked by a ☾ Away night: not run', tone: 'warn' },
 }
 

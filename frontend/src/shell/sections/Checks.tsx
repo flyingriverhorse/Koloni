@@ -28,8 +28,8 @@ export function useTestsAndGit(project: Project) {
 }
 
 /**
- * 0.1.14: what KOLONİ said when it made the folder a git repository with its first commit - or why it did not - and,
- * where the folder is in no repository (added before 0.1.14), the button that does it.
+ * 0.2.0: what KOLONİ said when it made the folder a git repository with its first commit - or why it did not - and,
+ * where the folder is in no repository (added before 0.2.0), the button that does it.
  */
 function GitStart({ project }: { project: Project }) {
   const [said, setSaid] = useState(project.git_start ?? null)

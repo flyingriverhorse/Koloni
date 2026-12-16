@@ -211,7 +211,7 @@ def test_background_is_offered_to_an_api_lead_only(make_client, wait_run, projec
 
     lead_tools = model.tool_args[0]
     assert "background" in spawn_props(lead_tools)
-    # (its spawns go on by default, 0.1.14: the input is to wait)
+    # (its spawns go on by default, 0.2.0: the input is to wait)
     assert spawn_props(lead_tools)["background"] == SPAWN_WAIT_PROPERTY
     runner = client.app.state.runner
     lead = SimpleNamespace(

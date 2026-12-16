@@ -104,7 +104,7 @@ def test_it_reads_what_waits_and_what_was_done_of_its_own_project_alone(client, 
     ):
         assert one in said, (one, said)
     assert "bravo" not in said and "alpha" not in read(client, b)
-    # (an old night's parked rows are a record nobody reads since 0.1.14)
+    # (an old night's parked rows are a record nobody reads since 0.2.0)
     assert "npm run alpha" not in said and "push koloni/alpha" not in said
     assert said.startswith(status_now.HEAD) and len(said) <= status_now.MOST_CHARS
 

@@ -62,7 +62,7 @@ def test_a_sub_agents_work_is_not_taken_in_through_a_link_made_meanwhile(
 ):
     from tests.test_take_in_tool import model_of, result_of, take
 
-    project_dir = own_git  # (a git project: the Coder's work waits on its branch, 0.1.14)
+    project_dir = own_git  # (a git project: the Coder's work waits on its branch, 0.2.0)
     held = Gate()
     waited = step(call("spawn_agent", {"role": "Coder", "task": "do it", "background": False}, "s"))
     client, _pid, cid, run_id = start(

@@ -5,7 +5,7 @@ import { agentFold, askBeforeOpening, branchOf, openFreshConversation, repoProje
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// 0.1.14: each agent the Orchestrator opens works on a git branch of its own - in a project that is a repository.
+// 0.2.0: each agent the Orchestrator opens works on a git branch of its own - in a project that is a repository.
 let root = ''
 test.beforeEach(() => {
   root = repoProject('19b')
@@ -36,7 +36,7 @@ test('two agents work on branches of their own: nothing is in the project until 
 
   // Each wrote its file - on its branch. Nothing was asked change by change; the quick one is
   // done, and ONE card asks whether its branch is merged. The other is at work.
-  // (0.1.14: a finished agent's work is committed on its branch and waits on its card, for you or the Orchestrator.)
+  // (0.2.0: a finished agent's work is committed on its branch and waits on its card, for you or the Orchestrator.)
   const second = await branchOf(page, cid, 'Coder 2')
   const kept = (branch: string) => chat.locator('.cmd-approval', { hasText: `Merge ${branch} into main?` })
   const heading = (branch: string) => `Merge ${branch} into main? · 1 file`
@@ -44,11 +44,11 @@ test('two agents work on branches of their own: nothing is in the project until 
   // (Where each works, and whose copy a file is in, the side panel says: the node is three lines - the user's, 5 Nov.)
   await expect(box(/^Coder$/)).toContainText('1 file')
   await expect(box(/^Coder 2$/)).toContainText('1 file')
-  // (Its work is over: what it changed waits on the card, not the agent - 0.1.14.)
+  // (Its work is over: what it changed waits on the card, not the agent - 0.2.0.)
   await expect(box(/^Coder 2$/)).toContainText('Done')
   await expect(chat.getByRole('button', { name: 'Approve' })).toHaveCount(0)
   await expect(chat.getByRole('button', { name: 'Merge', exact: true })).toHaveCount(1)
-  // The turn does not wait for the card (0.1.14): the top bar names the agent still at work, and the chat's line
+  // The turn does not wait for the card (0.2.0): the top bar names the agent still at work, and the chat's line
   // counts what waits for you beside it.
   await expect(page.locator('[data-run="running"]')).toHaveText(/^WORKING · Coder$/)
   await expect(chat.getByRole('button', { name: '1 agent at work · 1 waits for you' })).toBeVisible()

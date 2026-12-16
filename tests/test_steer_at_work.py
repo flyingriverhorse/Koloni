@@ -387,7 +387,7 @@ def test_only_the_agent_it_works_for_writes_into_its_turn_and_each_counts_to_the
             and found
         )
     )
-    # (0.1.14, take_in on: each is "proposed" a moment while its place is decided - both at work
+    # (0.2.0, take_in on: each is "proposed" a moment while its place is decided - both at work
     # before the Lead's message, as both were at once before)
     until(
         lambda: (

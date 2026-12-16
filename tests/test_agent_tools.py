@@ -34,7 +34,7 @@ def test_tool_result_reaches_the_next_model_step(make_client, wait_run, project_
     assert (run["input_tokens"], run["output_tokens"]) == (30, 9)  # input: last step; output: sum
     # (two more since the web tools: a search and a request; no notify without an address;
     # and show, every agent's at its own work; and add_skill, ask_folder and the backlog's four,
-    # the lead's; and ask_secret, with run_command (offer_away, slice 106, gone in 0.1.14);
+    # the lead's; and ask_secret, with run_command (offer_away, slice 106, gone in 0.2.0);
     # and recall_output, every agent's at its own work: K-gecmis-zengin; and the eight browser
     # tools, slice 51; and view_image, 28e; and diagram_image, K-drawio; and command_output and
     # stop_command, every agent's at its own work: k-araclar-018; and run_checks and read_status,
@@ -42,7 +42,7 @@ def test_tool_result_reaches_the_next_model_step(make_client, wait_run, project_
     # update_plan, note_decision and ask_advisor, the Orchestrator's while its agents work: 0.1.11;
     # and suggest_preference, the Orchestrator's: k-tercih - not try_changes_together, offered only
     # while two of its agents' work waits for Take in; and read_page, a page read by a CLI: 0.2.0;
-    # and take_in, the Orchestrator's: 0.1.14)
+    # and take_in, the Orchestrator's: 0.2.0)
     assert model.tool_args[0] is not None and len(model.tool_args[0]) == 47
     assert "take_in" in {tool["function"]["name"] for tool in model.tool_args[0]}
 

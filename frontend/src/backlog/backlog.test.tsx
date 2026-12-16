@@ -767,7 +767,7 @@ test('a story’s ⋯ has no Goal (0.1.10); no task is ticked to start it', asyn
   ]
   render(<BacklogPage {...props} backlog={backlog} stories={STORIES} tree={tree} />)
   await open('Şifre sıfırlama')
-  expect(screen.queryByRole('checkbox', { name: 'Tick one' })).toBeNull() // (0.1.14: Do in chat went)
+  expect(screen.queryByRole('checkbox', { name: 'Tick one' })).toBeNull() // (0.2.0: Do in chat went)
   await userEvent.click(screen.getByRole('button', { name: 'Şifre sıfırlama: more' }))
   expect(
     within(screen.getByRole('menu'))

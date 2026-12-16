@@ -1,5 +1,5 @@
 """K-symphony: what a task waits for is checked. (Its fix round, the chat's queue and the
-night's marker line, `backlog.marked`, went in 0.1.14.)"""
+night's marker line, `backlog.marked`, went in 0.2.0.)"""
 
 from types import SimpleNamespace
 

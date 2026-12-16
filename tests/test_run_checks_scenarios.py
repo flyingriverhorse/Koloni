@@ -314,7 +314,7 @@ def test_a_pass_by_exit_code_alone_is_green_only_for_the_users_own_command(
 
 
 def test_run_checks_has_no_cap_each_call_runs_one_pass(make_client, wait_run, project_dir):
-    # (0.1.14, S3: no count past Fix rounds + 1 - each call a pass, one after another: the test
+    # (0.2.0, S3: no count past Fix rounds + 1 - each call a pass, one after another: the test
     # slots keep one test run at a time, as before)
     steps = []
     for n in range(4):  # (each after an edit)

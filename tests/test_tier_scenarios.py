@@ -4,7 +4,7 @@ the code.
 The user says of a model how strong it is (fast / balanced / strongest). A role can then
 ask for a tier instead of one model; an agent that opens a sub-agent can say the job is
 hard or easy, which moves it one tier, with its reason on the card (a conversation's lead
-chosen by how hard the message is went in 0.1.14); and when an agent could not finish, its
+chosen by how hard the message is went in 0.2.0); and when an agent could not finish, its
 opener is told which model is one tier up. Nothing is chosen from a model without a tier.
 
 Slice 81b changed what an opener says: a `tier` for the job (with why) in place of easy / hard,

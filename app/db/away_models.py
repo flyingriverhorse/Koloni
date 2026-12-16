@@ -1,4 +1,4 @@
-"""☾ Away's table of parked cards - a record of older versions' nights: since 0.1.14 nothing writes
+"""☾ Away's table of parked cards - a record of older versions' nights: since 0.2.0 nothing writes
 or reads a row of it (old databases keep theirs). `app.db` imports this module, so
 `Base.metadata` - Alembic, the deletes that walk it - has it."""
 
@@ -11,7 +11,7 @@ from app.db.models import Base, new_id, now
 
 
 class Parked(Base):
-    """What a job parked for the user while they were away (before 0.1.14): a command's card,
+    """What a job parked for the user while they were away (before 0.2.0): a command's card,
     an Orchestrator's question it could not answer - not run, not answered; the agent was told so
     and went on. The user decides it under Waiting for you: "run", "reject", "answer" - or "stop"
     (Stop this task, Try again). Once a task's rows are all decided, KOLONİ runs what was Run in

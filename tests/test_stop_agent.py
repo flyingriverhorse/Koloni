@@ -349,7 +349,7 @@ def test_the_orchestrators_stop_of_one_that_wrote_nothing_says_so(
 def test_the_orchestrators_stop_of_one_in_the_project_itself_says_so(
     make_client, wait_run, project_dir, wrote
 ):
-    """With no repository an agent of 0.1.14 has no branch and works in the project itself: what
+    """With no repository an agent of 0.2.0 has no branch and works in the project itself: what
     it wrote is there; where KOLONİ's record holds no write of it, the line says only that."""
     a, then = Gate(), Gate()
     (project_dir / "lines.txt").write_text("one\n", encoding="utf-8")

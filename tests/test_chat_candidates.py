@@ -1,4 +1,4 @@
-"""The user's /candidates and /evolve in a chat (0.1.14, `app.agent.chat_candidates`): ordinary
+"""The user's /candidates and /evolve in a chat (0.2.0, `app.agent.chat_candidates`): ordinary
 agents the Orchestrator opens, each on a git branch of its own; KOLONİ measures each as it ends and,
 with the last report of a round, tells its order of them as a fact; the Orchestrator takes one in.
 Nothing of theirs goes in, or is thrown away, by itself."""
@@ -283,7 +283,7 @@ def test_candidates_run_in_a_chat_set_to_a_part(make_client, wait_run, project_d
 
 
 def test_an_old_chat_with_a_candidates_row_still_loads(make_client, project_dir):
-    # (a 0.1.14 turn whose Candidates entry is on its Run: read and drawn as it was, never written)
+    # (a 0.2.0 turn whose Candidates entry is on its Run: read and drawn as it was, never written)
     client, _model = make_client({})
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]

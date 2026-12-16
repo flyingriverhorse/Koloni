@@ -13,14 +13,14 @@ const files = () =>
       .filter(name => name.endsWith('.py'))
       .map(name => [name, readFileSync(path.join(root, name), 'utf8')]),
   )
-// 0.1.14: an agent goes on after its answer on a git branch of its own - in a project that is a repository; where git
+// 0.2.0: an agent goes on after its answer on a git branch of its own - in a project that is a repository; where git
 // holds no branch it works in the project itself and is waited for.
 let root = ''
 test.beforeEach(() => {
   root = repoProject('92')
 })
 
-// 0.1.14: the Orchestrator's answer ends while the agent it opened in the background works on - the line over the chat
+// 0.2.0: the Orchestrator's answer ends while the agent it opened in the background works on - the line over the chat
 // says who is at work with no answer running, your next message is answered at once, Stop on the agent's node stops it
 // alone, and your message after that is answered knowing you stopped it. The stand-in model holds the Coder's step till
 // it is stopped (fake-model.mjs, `talk92`).
@@ -74,7 +74,7 @@ test('92: the answer ends and the agent works on, the line over the chat, and St
   expect(snap.runs).toHaveLength(3) // (each message its own answer)
 })
 
-// 0.1.14 (S3): a background Coder that ends after the answer wakes a new answer of the Orchestrator's - no message of
+// 0.2.0 (S3): a background Coder that ends after the answer wakes a new answer of the Orchestrator's - no message of
 // yours above it, "after Coder's report" in its place; it is still there after a reload, and a woken answer is stopped
 // like any answer.
 test('92: a finished Coder’s report wakes an answer, and a woken answer is stopped like any', async ({ page }) => {

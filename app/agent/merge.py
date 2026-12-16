@@ -449,6 +449,20 @@ def _branch_waits(merge: Merge) -> bool:
     return bool((merge.taken or {}).get("waits") and (merge.branch or {}).get("start"))
 
 
+def _shown_at_start(merge: Merge, fresh: dict[str, dict]) -> None:
+    """A kept card as a start looked at its folder (`recover_copies`): a plain copy's as it holds
+    now (`_show_kept`). A waiting branch's keeps its branch's files - a file the project changed
+    since is git's to merge, never stamped a copy's "conflict" (G55) - but takes every file the
+    look holds back for a reason of its own ("refused": a protected path of a turn nobody
+    watched, a secret, a link): its Merge never brings a path its card refuses (`_held_back`)."""
+    if not _branch_waits(merge):
+        _show_kept(merge, fresh)
+        return
+    held = {path: one for path, one in fresh.items() if one["state"] == "refused"}
+    files = {one["path"]: one for one in merge.files}
+    merge.files = [one for _path, one in sorted({**files, **held}.items())]
+
+
 def _check_is_over(merge: Merge) -> None:
     """A merge whose turn is over has no check running: one on record as running was
     cut short (Stop, a restart) - it did not pass, and says so."""
@@ -693,8 +707,8 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                 # No record says how it is laid out, and the folder its card now names
                 # is not to say it at the next start: it stays only to discard.
                 agent.copy = {**(agent.copy or {}), "tree": None}
-            elif copy is not None and fresh is not None and not _branch_waits(found):
-                _show_kept(found, fresh)  # (G55: never a plain copy's verdicts on a branch's)
+            elif copy is not None and fresh is not None:
+                _shown_at_start(found, fresh)
             kept.extend(line)
             session.flush()  # one made just now has its id
             still.append(found.id)
@@ -899,7 +913,7 @@ def recover_interrupted(session_factory) -> int:
         for run in runs:
             run.status, run.ended_at = "interrupted", now()
             backlog.turn_ended(session, run, "interrupted")
-        # (a night an older KOLONİ left "running" stays as it is: a record nobody reads - 0.1.14)
+        # (a night an older KOLONİ left "running" stays as it is: a record nobody reads - 0.2.0)
         cut_short = []
         # Every open call, whatever its run says (20 Nov: a CLI's discuss call, given up
         # on before 0.1.3, stayed "running" after its turn completed): none is running any more.

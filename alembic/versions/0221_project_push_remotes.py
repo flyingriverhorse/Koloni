@@ -1,4 +1,4 @@
-"""The remotes other than origin the user let a push go to, per project (0.1.14)
+"""The remotes other than origin the user let a push go to, per project (0.2.0)
 
 `projects` gets `push_remotes`: each [name, address] pair - the remote by its name, its push address
 as git resolved it, with no user or token in it - whose push card showed that address and was run
