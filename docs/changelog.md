@@ -6,7 +6,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-19
+## [0.2.0] - 2026-12-17
 
 ### Added
 
