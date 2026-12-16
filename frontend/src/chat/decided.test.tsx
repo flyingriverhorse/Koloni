@@ -69,7 +69,6 @@ const on = {
   onDecideSpawn: vi.fn(),
   onDecideRole: vi.fn(),
   onDecideMerge: vi.fn(async () => {}),
-  onCommitMerge: vi.fn(),
   onAnswer: vi.fn(async () => {}),
 }
 

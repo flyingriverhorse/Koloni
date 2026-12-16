@@ -230,7 +230,9 @@ without being named is put back after the command - but in `.idea/`, which a Jet
 itself: there only a write or a command that names it asks. On Windows, device names (`CON`, `COM1`) and
 file streams (`a.txt:x`) are never written. During one CLI session, a steering file put back to exactly
 what KOLONİ itself last wrote there raises no **Keep it?** card: that content already passed its card
-once.
+once. KOLONİ's own write of such a file - a change taken in, a branch merged, your rules saved - is never
+taken for a command's: a command that ends while KOLONİ writes one neither puts it back nor asks **Keep
+it?** about it.
 
 An agent's finished work holding such a file waits on its card for your click. Since 0.1.14 one
 exception: an instruction file or a file under `.github/` that your own message asked for may be taken
@@ -254,9 +256,9 @@ bisect run`, `git difftool -x`, `git grep -O`, `git filter-branch` - has every s
 - Keys in command output are shown and recorded as `***`.
 - **A new secret file an agent writes goes in.** At **Auto-edit files**, an agent that writes straight
   into a folder that is no git repository writes a new `.env`, `id_rsa` or `credentials.json` there as
-  any file; one working in a plain copy (a folder that is no git repository, an answer KOLONİ starts itself) brings
-  it into the project with the rest of its work when the copy is taken in - as a plain Claude Code
-  session would write it. An existing secret file is never written over without its card, and a file
+  any file - as a plain Claude Code session would write it. On an agent's branch, KOLONİ's own commit
+  leaves a file named as a secret out ([Branches](../use/workspace.md#branches)), and a kept card's
+  **Take in** never writes a file that holds a secret you gave. An existing secret file is never written over without its card, and a file
   holding a secret value KOLONİ knows is held ([below](#a-secret-you-give-on-a-card)).
 - **Planted test key (canary)**: a made-up key in each message's commands. A command, web request,
   browser or MCP call that would send it out is refused, and the work stops.
@@ -330,7 +332,9 @@ What is not framed:
 
 ## Other walls
 
-- **Sub-agents** work in working copies, not in your folder, until you take their work in. The commands of
+- **Sub-agents** work on git branches of their own (a recipe step's candidates in plain copies), not in your
+  folder, until their work is taken in - by `take_in` or your click, never by itself; where git holds no
+  branch they write in the project itself, asked as the Orchestrator's own writes are. The commands of
   Claude Code run **Native** there are not sandboxed, nor those of GitHub Copilot CLI run **Native** where its session
   has no sandbox: at Full auto, one that reaches the project by a path it does not
   spell out changes it directly, and KOLONİ records that change after the command, by an unknown maker

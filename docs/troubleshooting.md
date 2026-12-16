@@ -201,7 +201,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 
     - in the chat's own folder, it is written at once, and **Revert** takes it back (a file that steers
       agents waits on a file-change card with its diff);
-    - from a sub-agent, it comes back with its working copy's card (**Take in** or **Discard**).
+    - from a sub-agent, it comes back with its branch's card (**Merge** or **Discard**).
 
   If you do not want the change at all, tell the agent so. See
   [Permission levels](use/permissions.md#the-cards).
@@ -209,8 +209,13 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
 ## Taking work in
 
 **"Changed on both sides, and git does not put them together: {files}"**
-: You and an agent changed the same lines. Press **Let an agent resolve the conflicts**, or resolve
-  them yourself.
+: The branch and your project changed the same lines. Ask the Orchestrator to send the agent on: KOLONİ
+  merges your branch into the agent's first, and the agent puts the files together - its next card
+  merges. Or **Discard** it, or merge it yourself with git.
+
+**"Changed in your project since - Take in leaves these: copy what you want by hand from {folder}"**
+: On a kept card: those files changed in your project after the card was made, so **Take in** does not
+  write over them. Copy what you want of them from the folder it names before you **Discard** the card.
 
 **"Your uncommitted changes are in the way (commit, stash or unstage them first): {files}"**
 : Commit, stash or unstage your own changes to those files, then try again.

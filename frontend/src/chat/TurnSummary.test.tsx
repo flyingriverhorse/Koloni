@@ -237,7 +237,7 @@ test('G1.3: under a recipe turn whose team ended before its end, the details say
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
   expect(
     within(line).getByText(
-      'Web app: rule broken: Test it was not done. Take in also takes in what Web app left before it stopped.',
+      'Web app: rule broken: Test it was not done. The card also takes in what Web app left before it stopped.',
     ),
   ).toBeInTheDocument()
 })
