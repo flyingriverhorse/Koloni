@@ -149,10 +149,10 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
     assert look_here.wait(HAND_OFF), "the command's look never started"
     second = say(client, writing_chat, "[[spawn 1 write AGENTS.md]]")
     written = _landed(client, writing_chat, agents, "old\n")
-    wait_run(client, writing_chat, second)
-    asked = _asked_or_over(client, commanding)
     assert wrote == [True], ("KOLONİ never emptied AGENTS.md to write it", wrote)
     assert came == [True], ("the look never came to wait for KOLONİ's write", came, reads)
+    wait_run(client, writing_chat, second)
+    asked = _asked_or_over(client, commanding)
     assert reads and not reads[-1], ("the look read while KOLONİ's write was under way", reads)
     assert asked == [], (asked, _now(agents), written)
     wait_run(client, commanding, first)
@@ -303,10 +303,10 @@ def _two_chats(client, project_dir):
 
 
 def _landed(client, cid, path, old=None):
-    """`path` once on disk holding other than `old`, every card on the way said yes to: what it
-    holds."""
+    """`path` once on disk holding other than `old` - and not emptied, as a write under way leaves
+    it - every card on the way said yes to: what it holds."""
     for _ in range(600):
-        if path.exists() and path.read_text() != old:
+        if path.exists() and path.read_text() not in (old, ""):
             return path.read_text()
         snap = client.get(f"/api/conversations/{cid}").json()
         for kind, rows, waits in (
