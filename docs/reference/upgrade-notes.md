@@ -37,7 +37,7 @@ top to bottom before you upgrade from 0.1.13.
 - **A recipe's Ready for you card is gone**: a recipe's work waits on its team lead's branch card.
 - **A kept card is Take in and Discard**: no side to choose, no file to pick, no agent to resolve a clash and no
   commit step; a file changed in your project since is copied by hand from the card's folder. Reload a page left
-  open from before.
+  open from before: its every Take in and Merge is refused.
 - **Two permission levels**: Ask before changes is gone. A chat at it, and Settings › How agents work › A new
   chat starts with set to it, are at **Auto-edit files** after the upgrade: a write goes at once and can be
   reverted on its row; a file that steers agents and every command still ask
@@ -348,9 +348,10 @@ rest under **Copy by hand**, with the card's folder: copy what you want of them 
 **Discard** it. A file such a card had put together line by line before the upgrade is copied by hand too.
 A commit the card offered and you never made is gone: commit those files with git. A branch's card keeps
 **Merge** (or **Open pull request**) and **Discard**; a branch that does not merge cleanly goes back to its
-agent when the Orchestrator sends it on. A KOLONİ page left open from before the upgrade still offers the old
-buttons, and the server refuses them (`choices` or `files` sent to `POST /api/merges/{id}/approve` is a 422;
-`/resolve` and `/commit` are gone): reload it ([Taking work in](../use/workspace.md#taking-work-in)).
+agent when the Orchestrator sends it on. A KOLONİ page left open from before the upgrade sends `choices` with
+every **Take in** and **Merge**, and the server refuses each (`choices` or `files` sent to
+`POST /api/merges/{id}/approve` is a 422; `/resolve` and `/commit` are gone): reload it before you click
+([Taking work in](../use/workspace.md#taking-work-in)).
 
 **No bug-fix check by your words.** A turn whose request said fix, bug, broken or error no longer runs its
 new test alone on the old code: ask for a test that fails first, or use the ready **Bugfix** recipe, whose

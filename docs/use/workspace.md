@@ -108,14 +108,14 @@ A recipe's team works on its lead's branch (since 0.2.0): the lead the Orchestra
 branch of its own whatever its tools, and every step's agent writes in that branch's worktree - one
 card for the whole recipe ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 An agent that another agent opens works on the branch of the agent the Orchestrator opened above it,
-and its work waits on that card. An agent that only reads - the built-in Architect, a read-only
-Reviewer - gets a branch of its own all the same, made at the first write or command of an agent it
-opens (one that opens none costs no worktree): its Coder's work waits on the Architect's card, which
+and its work waits on that card. An agent that only reads and opens a writer - the built-in Architect
+and its Coder - gets a branch of its own all the same, made at the first write or command of the agent
+it opens (one that opens none costs no worktree): its Coder's work waits on the Architect's card, which
 `take_in("Architect")` or your **Merge** takes in. An agent that works only in the project (agy
 reading) has no branch to lend: the agent it opens gets one of its own, and a card of its own. A
-branch the Orchestrator names (`on_branch`) that git refuses - taken by another branch, checked out
-elsewhere, a path too long for a worktree - is not made: the agent gets a new branch of its own, and
-it and the Orchestrator are told. An agent opened on one part of the project (the Orchestrator names
+branch the Orchestrator names (`on_branch`) that git refuses - its name taken by another branch, or
+checked out elsewhere - is not made: the agent gets a new branch of its own, and it and the
+Orchestrator are told; where git can make no branch at all, it works in the project itself. An agent opened on one part of the project (the Orchestrator names
 its folder, or your chat is set to a part) works on a branch of the whole project like any other: its
 commands run in its part's folder of that worktree, it is told its part's `AGENTS.md` and test
 command, and a file it changes elsewhere in the project is on its branch's one card too; where git can
