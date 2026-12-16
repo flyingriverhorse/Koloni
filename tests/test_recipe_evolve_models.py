@@ -15,11 +15,11 @@ from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
-from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT, started
+from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT, started, taking_in
 from tests.test_recipe_run_scenarios import made, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, led_by, opens, step, under
+from tests.test_spawn import begin, call, opens, step, under
 from tests.test_team import team  # noqa: F401  (a fixture)
 
 LEAD_OF_WEB = "Web app lead"
@@ -28,7 +28,7 @@ LEAD_OF_WEB = "Web app lead"
 @pytest.fixture
 def make_client(make_client):
     """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
-    return led_by(make_client, LEAD_OF_WEB)
+    return taking_in(make_client)  # (K3b-2: the lead's card taken in)
 
 
 class _Led:
@@ -75,6 +75,16 @@ def lead(first=None, second=None):
         ),
         text("done"),
     ]
+
+
+def candidates_card(client, cid):
+    """The first candidate's card at "auto" - not its team lead, which is on record as "proposed"
+    too while it is opened (since the suite's take-in switch went, K3b-2), with no card."""
+
+    def candidate(s):
+        return [a for a in s["agents"] if a["status"] == "proposed" and a["name"] != LEAD_OF_WEB]
+
+    return candidate(until(client, cid, candidate))[0]
 
 
 def coder(said, id="w1"):
@@ -246,8 +256,7 @@ def test_auto_lets_the_leads_pick_through_and_a_paid_one_is_asked_at_full_auto(
     )
     client.headers.update(ORIGIN)
     cid, run_id = started(client, project_dir, "full_auto", approval="auto", drawn=drawn("auto"))
-    snap = until(client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]))
-    asked = next(a for a in snap["agents"] if a["status"] == "proposed")
+    asked = candidates_card(client, cid)
     assert (asked["name"], asked["provider_name"], asked["model_id"]) == ("Coder", "Fast", "deep")
     assert client.post(f"/api/agents/{asked['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=60)
@@ -273,8 +282,7 @@ def test_a_candidate_declined_at_its_card_is_said_on_the_rounds_pick_card(
     )
     client.headers.update(ORIGIN)
     cid, run_id = started(client, project_dir, "full_auto", approval="auto", drawn=drawn("auto"))
-    snap = until(client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]))
-    asked = next(a for a in snap["agents"] if a["status"] == "proposed")
+    asked = candidates_card(client, cid)
     assert client.post(f"/api/agents/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=60)
     assert not fast_model.calls
@@ -460,10 +468,7 @@ def test_a_recipe_the_lead_picked_is_no_word_of_the_users_its_pick_is_asked(
     cid, run_id = begin(
         client, project_dir, mode="full_auto", spawn_approval="auto", teams_mode="lead"
     )
-    snap = until(
-        client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]), timeout=30
-    )
-    asked = next(a for a in snap["agents"] if a["status"] == "proposed")
+    asked = candidates_card(client, cid)
     assert (asked["name"], asked["provider_name"]) == ("Coder", "Fast")
     assert asked["chosen_why"].startswith("the recipe's model for candidate 1")
     # (Each of its entries is the Lead's pick: Coder 2's on Local is asked too.)

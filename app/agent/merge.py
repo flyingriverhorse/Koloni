@@ -98,8 +98,9 @@ NOT_TEXT = "it is not text, or is larger than 1 MiB"
 NO_BASE = "what it held when the copy was made was not kept"
 NEW_ON_BOTH = "both sides made it anew: there is nothing both started from"
 NO_DIFF = "there is no diff to show of it, and the project holds another file there"
-# A file of a kept card changed in the project since: never taken, nor merged (K3b-2).
-BY_HAND = "changed in the project since: not taken - copy it by hand from this card's folder"
+# A file of a kept card changed in the project since: never taken, nor merged (K3b-2) - the card
+# says the user copies it by hand; its note says the state alone.
+BY_HAND = "changed in the project since"
 
 # The card's Run the test is no more - its note on a card stored with it ("... before you Take
 # in", and "Apply" before that was the card's word) is dropped from a kept card (`_check_is_over`).
@@ -254,10 +255,9 @@ def _merge_file(
         # Compared with the project alone: the card says so, and does not say "meanwhile".
         **({"two_way": True} if copy.two_way else {}),
     }
-    if state == "conflict":
-        one.update(whole=True, note=one["note"] or BY_HAND)
-        if kind == "new" and copy.git and copy.ignored(path) and not copy.two_way:
-            one["note"] = copies.NOT_HELD  # (not "changed meanwhile": it never was the copy's)
+    if state == "conflict" and not copy.two_way:  # (two_way: it only differs - the card says so)
+        held = kind == "new" and copy.git and copy.ignored(path)  # (never the copy's: no "since")
+        one.update(whole=True, note=copies.NOT_HELD if held else one["note"] or BY_HAND)
     return one
 
 

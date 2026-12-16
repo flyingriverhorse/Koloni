@@ -17,11 +17,11 @@ from app.teams.evolve import ROUND_RESULT, lessons, names_one
 from app.teams.recipes import problems
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
-from tests.test_recipe_evolve_scenarios import TWO, approve_measures, scripts, started
+from tests.test_recipe_evolve_scenarios import TWO, approve_measures, scripts, started, taking_in
 from tests.test_recipe_run_scenarios import row, run_of, strip
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import call, led_by, step
+from tests.test_spawn import call, step
 
 LEAD_OF_WEB = "Web app lead"
 
@@ -29,7 +29,7 @@ LEAD_OF_WEB = "Web app lead"
 @pytest.fixture
 def make_client(make_client):
     """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
-    return led_by(make_client, LEAD_OF_WEB)
+    return taking_in(make_client)  # (K3b-2: the lead's card taken in)
 
 
 def rounds(target=None, most=1):

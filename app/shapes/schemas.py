@@ -1269,58 +1269,32 @@ class HandedOut(BaseModel):
     at: datetime
 
 
-class MergeSideOut(BaseModel):
-    # When that side last changed the file; None where that is not known (no file).
-    changed_at: datetime | None
-
-
-class MergeSidesOut(BaseModel):
-    """When each side last changed a file both changed: the project's file as the disk
-    has it; the agent's last change to it as its record has it or, with none on record
-    (a command's doing), as the copy's file has it. `newer`: which came last - shown,
-    never acted on; None where one of the two is not known."""
-
-    project: MergeSideOut
-    agent: MergeSideOut
-    newer: Literal["project", "agent"] | None
-
-
 class MergeFileOut(BaseModel):
     """One file an agent changed in its working copy, against the project."""
 
     path: str
     kind: Literal["new", "changed", "deleted"]
-    # "ready": can be taken; "merged": the project changed it too, on other lines - the two went
-    # together, and that is what is taken; "conflict": the project's file changed meanwhile and the
-    # two do not go together by themselves - the user says which side is taken (`whole`); "applied":
-    # in the project; "refused": not taken, and `note` says why; "left_out": of a copy with nothing
-    # to say what it was made from - the file differs from the project's and is not offered at all
-    # (nothing says the agent changed it).
+    # "ready": can be taken; "conflict": the project's file changed since (or, `two_way`, differs
+    # from it) - never taken: copied by hand from the card's folder (K3b-2); "applied": in the
+    # project; "refused": not taken, and `note` says why; "left_out": of a copy with nothing to say
+    # what it was made from - the file differs from the project's and is not offered at all
+    # (nothing says the agent changed it). "merged": an older card's two sides gone together, never
+    # taken now.
     state: Literal["ready", "merged", "applied", "conflict", "refused", "left_out"]
-    # From what the project holds to what would be taken: the copy's file; for "merged"
-    # the two sides together; for a "conflict" of lines (`whole` false) what goes in
-    # whichever side is chosen. None for a file that is not text, or too large to show.
+    # From what the project holds to the copy's file. None for a file that is not text, or too
+    # large to show.
     diff: str | None = None
     additions: int | None = None
     deletions: int | None = None
     note: str | None = None
-    # Of a "conflict": True where the choice is between the two files as wholes (`note`
-    # says why they were not merged line by line), False where only the same lines
-    # clash and the rest of both sides is kept either way. None for any other file, and
-    # for one of a copy that is compared with the project alone (`two_way`).
+    # Of a "conflict": True - the two files stand as wholes. None for any other file, and for one
+    # of a copy that is compared with the project alone (`two_way`).
     whole: bool | None = None
-    # Of a "conflict" of lines: the lines that clash, as a diff from the project's lines
-    # ("-") to the agent's ("+").
-    clash: str | None = None
-    # Of a "conflict": when each side last changed the file.
-    sides: MergeSidesOut | None = None
-    # Of a file whose sides clashed: whose the user took. None for any other file.
-    chose: Literal["agent", "project"] | None = None
     # Of a kept copy with nothing to say what it was made from: the file differs from the
     # project's as it is now, and which of the two changed is not known. (True or absent.)
     two_way: bool | None = None
     # The digests of the project's file and the copy's that what is shown was made of: an
-    # Apply sends them back, and takes nothing where one moved since (`MergeChoices`).
+    # Take in sends them back, and takes nothing where one moved since (`MergeChoices`).
     shown: list[str | None] | None = None
 
 
@@ -1379,8 +1353,7 @@ class MergeBranchOut(BaseModel):
     """A line's work on its own git branch, on its way into the project's: the branch, the one it
     merges into (None where git did not say), the files both changed that git does not put
     together, the user's files in the way (uncommitted where the branch changes them, or any
-    staged), and why git did not say or merge. Merge waits while any. `resolve`: an agent may be
-    asked to put the conflicts together (in the branch's worktree); `way`: "pull_request" where
+    staged), and why git did not say or merge. Merge waits while any. `way`: "pull_request" where
     the project's finished work goes as one; `ask_way`: the card asks which way (the project's
     first finished branch with a GitHub remote) - `pr_off` says why a pull request cannot be
     chosen now. `taken_in`: whose Take in, in the folder and not committed, is among what is in
@@ -1393,7 +1366,6 @@ class MergeBranchOut(BaseModel):
     conflicts: list[str] = Field(default_factory=list)
     dirty: list[str] = Field(default_factory=list)
     note: str | None = None
-    resolve: bool | None = Field(None, exclude_if=lambda value: not value)
     way: Literal["pull_request"] | None = Field(None, exclude_if=lambda value: value is None)
     ask_way: bool | None = Field(None, exclude_if=lambda value: not value)
     pr_off: str | None = Field(None, exclude_if=lambda value: value is None)

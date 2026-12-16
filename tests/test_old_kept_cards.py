@@ -447,7 +447,9 @@ def test_an_old_cards_file_the_project_keeps_rewriting_is_never_written_over(
     settings, project_dir, monkeypatch
 ):
     """(The first half of test_take_in's `..._kept_cards_file_the_project_keeps_rewriting_...`:
-    each Take in all looks again; its side choice that followed goes with the plain take-in.)"""
+    each Take in all looks again; its side choice that followed goes with the plain take-in. K3b-2:
+    the file shown as a conflict is never taken, however it moves - the next Take in all takes the
+    rest, and the card keeps it for the user to copy by hand.)"""
     old_card(settings, project_dir)
     with upgraded(settings, monkeypatch) as client:
         card = card_of(client)
@@ -455,8 +457,9 @@ def test_an_old_cards_file_the_project_keeps_rewriting_is_never_written_over(
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
         assert files(card_of(client))["a.txt"] == "conflict"
         (project_dir / "a.txt").write_bytes(b"v2\n")  # and again
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
         assert read(project_dir, "a.txt") == "v2\n" and card_of(client)["status"] == "kept"
+        assert read(project_dir, "new.txt") == "new\n"
 
 
 def test_an_old_cards_take_in_all_with_a_file_that_cannot_be_written_takes_the_rest_and_keeps_the_card(

@@ -103,12 +103,12 @@ def test_a_recipes_candidates_not_picked_under_a_lead_are_not_the_next_turns_kep
     client, lead, web = setup(make_client, plain("Web app lead", "l1"), fails=True)
     cid = led_candidates_chat(client, project_dir)
     first = sent(client, cid, "build the page")
-    # (T4: no pick card - Coder 2 goes on. Coder broke before its end: its copy is kept for the
-    # user as any stopped agent's - a step's agent's, which a later turn's kept-work card, answered
-    # by the Orchestrator at Full auto, never offers: `_kept_offerable`.)
+    # (T4: no pick card - Coder 2 goes on. Coder broke before its end: since K3b-1 its copy is
+    # left on disk with no card, as a candidate no pick took in - nothing a later turn's kept-work
+    # card could offer.)
     until(client, cid, lambda s: turn(s, first)["status"] == "completed", 60)
     held = session_merges(client, first)
-    assert len(held) == 1, held  # (Coder's, kept for the user as any stopped agent's)
+    assert held == [], held
     # (A restart leaves such a copy "interrupted", as `recover_copies` does: a later turn's
     # Orchestrator is told of an earlier recipe's kept work - never of a candidate's own copy.)
     runner = client.app.state.runner

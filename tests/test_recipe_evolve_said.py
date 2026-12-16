@@ -9,12 +9,18 @@ from app.db.models import BoardPost
 from app.teams import recipe_run
 from app.teams.evolve import ROUND_RESULT, lessons
 from tests.test_chat_flow import text
-from tests.test_parallel import until
-from tests.test_recipe_evolve_models import ORIGIN, WHY, coder, drawn
+from tests.test_recipe_evolve_models import ORIGIN, WHY, candidates_card, coder, drawn
 from tests.test_recipe_evolve_rounds import picked, rounds, writes
-from tests.test_recipe_evolve_scenarios import ONE, TWO, approve_measures, scripts, started
+from tests.test_recipe_evolve_scenarios import (
+    ONE,
+    TWO,
+    approve_measures,
+    scripts,
+    started,
+    taking_in,
+)
 from tests.test_recipe_run_scenarios import row, run_of
-from tests.test_spawn import call, led_by, step, under
+from tests.test_spawn import call, step, under
 from tests.test_team import team  # noqa: F401  (a fixture)
 
 LEAD_OF_WEB = "Web app lead"
@@ -23,7 +29,7 @@ LEAD_OF_WEB = "Web app lead"
 @pytest.fixture
 def make_client(make_client):
     """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
-    return led_by(make_client, LEAD_OF_WEB)
+    return taking_in(make_client)  # (K3b-2: the lead's card taken in)
 
 
 # What the model is told when it asks for one candidate too many - none of it is the user's.
@@ -142,8 +148,7 @@ def test_one_too_many_is_not_said_where_a_candidate_declined_after_it_is(
     )
     client.headers.update(ORIGIN)
     cid, run_id = started(client, project_dir, "full_auto", approval="auto", drawn=drawn("auto"))
-    snap = until(client, cid, lambda s: any(a["status"] == "proposed" for a in s["agents"]))
-    proposed = next(a for a in snap["agents"] if a["status"] == "proposed")
+    proposed = candidates_card(client, cid)  # (not its lead, "proposed" with no card meanwhile)
     assert client.post(f"/api/agents/{proposed['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id, timeout=60)
     assert not fast_model.calls
