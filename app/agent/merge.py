@@ -856,10 +856,11 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
     where that cannot be read, the change records say it, and each file of the copy
     that is not the project's is shown against that alone, as a conflict
     (`copies.kept`). The others are deleted, and what is on record of a copy that is
-    not there is closed."""
+    not there is closed - but a waiting branch's whose branch git still has (C18: merged from
+    its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card."""
     with session_factory() as session:
-        kept: list[str] = []
-        still: list[str] = []
+        # (C18's cards, looked at before the sweep below deletes anything: their lines stay too)
+        still, kept = _on_ref(session)
 
         def keep(name: str) -> bool:
             line = _line_on_record(session, name.split("-")[0])
@@ -867,6 +868,8 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                 return False
             held = copies.place(runtime_root, name)
             agent = session.get_one(Agent, line[0])
+            if (agent.copy or {}).get("left") == str(held / copies.TREE):  # (`_leave_copy`)
+                return True  # (its work is nowhere else: the user's to copy or discard)
             run = session.get_one(Run, agent.run_id)
             project = session.get_one(
                 Project, session.get_one(Conversation, run.conversation_id).project_id
@@ -933,17 +936,49 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                 Merge.status.in_(("pending", "interrupted")), Merge.id.not_in(still)
             )
         ):
-            gone = gone_said(merge)  # (its copy deleted by hand, if it was a kept one)
-            if merge.status == "interrupted":
-                merge.files = [
-                    one if one["state"] == "applied" else {**one, "state": "refused", "note": gone}
-                    for one in merge.files
-                ]
-            taken = any(one["state"] == "applied" for one in merge.files)
-            merge.status, merge.decided_at = "applied" if taken else "discarded", now()
-            merge.kept_in = None
-            _check_is_over(merge)
+            closed_gone(merge, gone_said(merge))  # (its copy deleted by hand, if a kept one)
         session.commit()
+
+
+def closed_gone(merge: Merge, gone: str) -> None:
+    """A card whose kept folder is gone, closed (`recover_copies`; F3b-4b: `waiting.gone_whole`):
+    what of it is not in the project says `gone`. Nothing is deleted."""
+    if merge.status == "interrupted":
+        merge.files = [
+            one if one["state"] == "applied" else {**one, "state": "refused", "note": gone}
+            for one in merge.files
+        ]
+    taken = any(one["state"] == "applied" for one in merge.files)
+    merge.status, merge.decided_at = "applied" if taken else "discarded", now()
+    merge.kept_in = None
+    _check_is_over(merge)
+
+
+def _on_ref(session) -> tuple[list[str], list[str]]:
+    """C18: the waiting branches' cards (`taken.waits`, a branch of KOLONİ's) whose worktree folder
+    is not on disk as the app starts - deleted by hand - unless git says their branch is gone: they
+    stay, merged from the branch (`waiting.from_ref`). Their ids, and the agents of their lines."""
+    ids: list[str] = []
+    line: list[str] = []
+    for merge, root in session.execute(
+        select(Merge, Project.root_path)
+        .join(Run, Run.id == Merge.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .join(Project, Project.id == Conversation.project_id)
+        .where(Merge.status == "interrupted", Merge.kept_in.is_not(None))
+    ).tuples():
+        name = (merge.branch or {}).get("name")
+        if (
+            (merge.taken or {}).get("waits")
+            and isinstance(name, str)
+            and name.startswith(git.BRANCH_PREFIX)
+            and not os.path.lexists(merge.kept_in or "")
+            and git.branch_tip(Path(root), name)
+            != (None, True)  # (closed only where git says gone)
+        ):
+            ids.append(merge.id)
+            line.extend(_line_on_record(session, merge.agent_id))
+    return ids, line
 
 
 def _line_on_record(session, owner: str) -> list[str]:

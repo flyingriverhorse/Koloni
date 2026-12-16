@@ -15,7 +15,7 @@ from pathlib import Path
 from sqlalchemy import or_, select
 
 from app import git
-from app.agent.merge import _few
+from app.agent.merge import _as_branch, _few, closed_gone
 from app.agent.not_applied import MEANWHILE
 from app.agent.take_in_texts import (
     CLICK_ONLY,
@@ -75,6 +75,39 @@ STILL_AT_WORK = "{name} is still at work: its work waits once it is done."
 WAITS_NOW = "What waits now, each by the name take_in wants: {handles}."
 NONE_WAITS = "No work waits to be taken in now."
 HELD_KEY = re.compile(r"#[0-9a-f]{32}")  # (a held path as its card keeps it: `held_key`)
+# A finished branch's look (`_branch_ready`): nothing on it to merge, nothing in its worktree.
+NOTHING_TO_MERGE = "nothing to merge"
+# A branch with no start on record (none since starts were kept): kept on a card all the same.
+NO_START = "its branch has no start on record: git cannot say what it would merge"
+# A waiting branch's card whose worktree folder and branch were both deleted by hand: closed when
+# it is next looked at (F3b-4b: `gone_whole`).
+GONE_WHOLE = (
+    "its worktree and its branch {branch} are gone (deleted by hand): nothing is left of it"
+)
+
+
+def from_ref(project: Path, tree: Path, record: dict) -> copies.Copy | None:
+    """C18: a waiting branch's copy whose worktree folder is gone (deleted by hand), from its
+    card's record alone (`waiting_branch`), while git still has its branch: its merge needs no
+    worktree (`git.merge_branch`) and takes the branch only at the tip its card shows
+    (`card_closed.MOVED`). None where the folder is there (unread: only to discard), or the branch
+    is gone too."""
+    if os.path.lexists(tree) or git.branch_tip(project, record["branch"])[0] is None:
+        return None
+    return _as_branch(copies.Copy(project, tree, {}, {}, {}, git=True), record)
+
+
+def gone_whole(session, merge: Merge, project: Path) -> str | None:
+    """F3b-4b: a waiting branch's card whose worktree folder AND branch are both gone - closed
+    (`closed_gone`), so it stands in no take_in's way by name. Why; None for any other card.
+    Nothing is deleted: nothing is left to delete."""
+    name = (merge.branch or {}).get("name")
+    if not ((merge.taken or {}).get("waits") and isinstance(name, str) and merge.kept_in):
+        return None
+    if os.path.lexists(merge.kept_in) or git.branch_tip(project, name) != (None, True):
+        return None  # (its folder there, its branch there, or git did not say)
+    closed_gone(merge, why := GONE_WHOLE.format(branch=name))
+    return why
 
 
 def counted(files: list[dict]) -> list[dict]:

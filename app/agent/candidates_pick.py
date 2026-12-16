@@ -53,6 +53,12 @@ ROUND_NOTE = (
 HELD = "None passed KOLONİ's gate ({outs}): nothing of theirs went into the work"
 # A candidate's copy no pick took in: left on disk (`CandidatesMixin._leave_copy`), said where.
 LEFT = " {name}'s copy stays at {path}: nothing takes it in."
+# The picked one's copy where its lead works in the project itself, git holding no branch for it
+# (K3b-1): left as the others are, never written in - a write there could not be taken back.
+NO_GIT_TAKES_NONE = (
+    "A project without a git branch takes no candidate's work in by itself: copy what you want "
+    "from the picked one's folder by hand."
+)
 # The lead's worktree changed while the round's candidates worked (`_recipe_moved`): a fact said.
 RECIPE_MOVED = (
     "The lead's worktree changed while the candidates worked ({files}): not KOLONİ's, nor the "
@@ -288,13 +294,19 @@ def _none_passed(
     return text, [NOTHING_IN]
 
 
-def left(runner: "AgentRunner", agents: dict[str, str]) -> str:
-    """Each of these candidates' copies (by agent, its name) left on disk, and where (`LEFT`)."""
-    return "".join(
+def left(runner: "AgentRunner", agents: dict[str, str], chat: "Ctx | None" = None) -> str:
+    """Each of these candidates' copies (by agent, its name) left on disk, and where (`LEFT`) -
+    with `chat`, said in its chat too, as the turn's end says one (`_set_aside`): its opener may be
+    a team's lead, and the folder is listed nowhere else."""
+    said = [
         LEFT.format(name=name, path=path)
         for agent, name in agents.items()
         if (path := runner._leave_copy(agent))
-    )
+    ]
+    if chat is not None:
+        for one in said:
+            runner._koloni_line(chat.cid, chat.run_id, one.strip())
+    return "".join(said)
 
 
 def settle(runner: "AgentRunner", child: "Ctx") -> str:

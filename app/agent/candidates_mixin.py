@@ -319,6 +319,10 @@ class CandidatesMixin:
         mine, was = self._seeded.pop(winner, ({}, {}))
         one = self._ctxs.get(winner)
         if copy is not None and into is None and one is not None and self._lead_in_project(one):
+            if self._takes_in(ctx.run_id):  # (K3b-1: left on disk as the others, said where)
+                note()
+                won = candidates_pick.left(self, {winner: name[winner]}, ctx)  # (in the chat too)
+                return f"{(left + won).strip()}\n\n{candidates_pick.NO_GIT_TAKES_NONE}"
             # Its lead works in the project: the winner's copy goes in as any agent's copy does,
             # by the chat's level (`_into_project`) - where its lead and its helpers write.
             self._candidates.discard(winner)
@@ -356,15 +360,19 @@ class CandidatesMixin:
         """A candidate's copy no pick took in, left on disk: closed as a dropped copy is - its
         records "discarded", its files free - but its folder stays, its links taken out, and
         nothing takes it in (no card). Where its files are; "" where it has no copy, or where KOLONİ
-        closes (`_drop_copy` keeps it then, as any copy, for the user).
-        shortcut: a restart's `recover_copies` finds such a folder as any copy left behind and keeps
-        it - a kept copy at Ready for you, the user's to take in or discard; mark it as left if that
-        card is not wanted."""
-        copy = self._copies.get(owner)
+        closes (`_drop_copy` keeps it then, as any copy, for the user). Its tree goes on its agent's
+        record as "left": a restart keeps that folder as it is, with no card (`recover_copies`)."""
+        copy, known = self._copies.get(owner), self._ctxs.get(owner)
         if copy is None:
             return ""
         self._drop_copy(owner, leave=True)
-        return "" if self._closing else str(copy.root)
+        if self._closing:
+            return ""
+        if known is not None:
+            with self._factory() as session:
+                record = session.get_one(Agent, owner).copy or {}
+            self._set_agent(known.cid, owner, copy={**record, "left": str(copy.root)})
+        return str(copy.root)
 
     def _lead_copy_of(self: "AgentRunner", candidate: str, run_id: str) -> str:
         """The copy a candidate's step brings its winner into: its opener's line's - its team

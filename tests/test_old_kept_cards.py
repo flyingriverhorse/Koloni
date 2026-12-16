@@ -4,8 +4,9 @@ copy path must keep it so. Its folder and its records are written here as 0.1.13
 `tree/`, `base/`, `base.json`; its turn, agent and card rows), never by today's runner, and the
 app starts on them as after an upgrade: the card is taken in or discarded by the user's click; a
 card whose folder is gone says so and deletes nothing; a file the copy held back for a secret is
-never written. What the later slice adds (C18, C19, Take in all on a card with a file changed
-meanwhile) is `xfail(strict=True)` here: it fails on today's code, and turns green there."""
+never written. What the later slice adds (Take in all on a card with a file changed meanwhile) is
+`xfail(strict=True)` here: it fails on today's code, and turns green there. C18 and C19 came with
+K3b-1 (`k-kopya-yok`)."""
 
 import hashlib
 import json
@@ -303,7 +304,6 @@ def _writable(func, path, _exc):
 
 
 @needs_git
-@pytest.mark.xfail(strict=True, reason="K3b (C18): a gone worktree's card merges from its ref")
 def test_a_waiting_branch_whose_worktree_is_gone_still_merges_from_its_ref(
     make_client, wait_run, project_dir
 ):
@@ -321,7 +321,6 @@ def test_a_waiting_branch_whose_worktree_is_gone_still_merges_from_its_ref(
 
 
 @needs_git
-@pytest.mark.xfail(strict=True, reason="K3b (C19): a refused branch commit stays a branch card")
 def test_a_branch_whose_commit_was_refused_stays_a_branch_card(
     make_client, wait_run, project_dir, monkeypatch
 ):

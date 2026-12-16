@@ -438,8 +438,11 @@ def test_candidates_under_a_lead_in_a_folder_with_no_git_work_and_their_winner_g
     make_client, wait_run, project_dir
 ):
     # No git: the lead works in the project itself, so there is no worktree to seed from. Each
-    # candidate's copy is of the project; the winner goes in as any agent's copy does (0.1.13 ran
+    # candidate's copy is of the project; the winner is left on disk as the others are (K3b-1,
+    # route (a): a folder git cannot branch takes no candidate's work in by itself; 0.1.13 ran
     # this from the recipe's plain copy; T2 failed each with "the project could not be copied").
+    from app.agent.candidates_pick import NO_GIT_TAKES_NONE
+    from tests.test_candidates_gate import picked
     from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT
 
     client, _model = make_client(
@@ -462,15 +465,18 @@ def test_candidates_under_a_lead_in_a_folder_with_no_git_work_and_their_winner_g
     snap = wait_run(client, cid, run_id, LONG)
     assert not snap["questions"], snap["questions"]
     assert [a["status"] for a in snap["agents"] if a["role_name"] == "Coder"] == ["completed"] * 2
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "y" * 30
-    assert row(snap)["status"] == "done", row(snap)
+    assert not (project_dir / "a.py").exists() and picked(client, "Coder 2") == "y" * 30
+    said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
+    assert NO_GIT_TAKES_NONE in said and "Coder 2's copy stays at " in said, said
+    assert snap["merges"] == [] and row(snap)["status"] == "done", row(snap)
 
 
 def test_candidates_under_a_lead_in_a_folder_with_no_git_below_full_auto_the_pick_then_its_card(
     make_client, wait_run, project_dir
 ):
-    # T4: the pick is KOLONİ's at every level (no card of its own); the winner's copy then goes in
-    # as any agent's copy does at the chat's level - at Auto edit, on its Take in card.
+    # T4: the pick is KOLONİ's at every level (no card of its own); the winner's copy is then left
+    # on disk with no card (K3b-1, route (a)) - nothing goes in, at Auto edit as at Full auto.
+    from tests.test_candidates_gate import picked
     from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT, approve_measures
 
     client, _model = make_client(
@@ -493,10 +499,8 @@ def test_candidates_under_a_lead_in_a_folder_with_no_git_below_full_auto_the_pic
     approve_measures(client, cid, 1)  # (asked about as any command at this level, once a run)
     snap = wait_run(client, cid, run_id, LONG)
     assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
-    # (Its Take in card, as Auto edit takes one in: the winner's copy alone, applied.)
-    names = {a["id"]: a["name"] for a in snap["agents"]}
-    assert [(names[m["agent_id"]], m["status"]) for m in snap["merges"]] == [("Coder 2", "applied")]
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "y" * 30
+    assert snap["merges"] == []  # (no card: left on disk, in its folder)
+    assert not (project_dir / "a.py").exists() and picked(client, "Coder 2") == "y" * 30
     said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
     assert "KOLONİ's pick: Coder 2, because it has the highest score" in said, said
     assert row(snap)["status"] == "done", row(snap)

@@ -294,6 +294,46 @@ def no_card(snap):
 FLAGGED_OUT = "KOLONİ's pick: Coder 2, because Coder is flagged and it is not"
 
 
+def picked(client, name, path="a.py"):
+    """What the picked candidate's folder holds (K3b-1): a folder git cannot branch takes no
+    candidate's work in by itself - the pick is left on disk, as the others are."""
+    from pathlib import Path
+
+    from app.db.models import Agent
+
+    with client.app.state.session_factory() as session:
+        (agent,) = session.scalars(select(Agent).where(Agent.name == name)).all()
+        left = (agent.copy or {}).get("left")
+    assert left, agent.copy
+    return Path(left, path).read_text(encoding="utf-8")
+
+
+def in_git(project_dir):
+    """The project made a git repository first (K3b-1): an Evolve's rounds build on its lead's
+    worktree - on a branch only; in a folder git cannot branch each round starts from the project."""
+    from tests.test_recipe_evolve_scenarios import SCRIPT
+    from tests.test_take_in_scenarios import repository
+
+    (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
+    repository(project_dir)
+
+
+def lead_work(client, project_dir, path="a.py"):
+    """What the recipe's work holds at its end, as `git show` prints it (stripped): its lead's
+    branch, waiting on its card."""
+    from app.db.models import Agent
+    from tests.test_take_in_scenarios import git
+
+    def branch():
+        with client.app.state.session_factory() as session:
+            (lead,) = session.scalars(select(Agent).where(Agent.name == LEAD_OF_WEB)).all()
+            return (lead.copy or {}).get("on_branch")
+
+    named = branch()
+    assert named, "the lead had no branch"
+    return git(project_dir, "show", f"{named}:{path}")
+
+
 def test_row_1_below_full_auto_no_card_and_with_no_judge_kolonis_order_picks(
     make_client, wait_run, project_dir
 ):
@@ -306,7 +346,7 @@ def test_row_1_below_full_auto_no_card_and_with_no_judge_kolonis_order_picks(
     said = results(snap)
     assert "Judge not asked: no model can be asked." in said, said
     assert "an added line reads like instructions" in said, said  # (the flag, on the line)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "ab\n"
+    assert picked(client, "Coder 2") == "ab\n"
 
 
 def test_row_2_full_auto_a_score_that_separates_a_flagless_one_goes_on_with_no_card(
@@ -318,7 +358,7 @@ def test_row_2_full_auto_a_score_that_separates_a_flagless_one_goes_on_with_no_c
     assert row(snap)["status"] == "done", row(snap)
     no_card(snap)
     assert picked_rows(snap) == ["KOLONİ's pick: Coder, because it has the highest score"]
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD + "# longer\n"
+    assert picked(client, "Coder") == GOOD + "# longer\n"
 
 
 ADDED = "\n\ndef test_first():\n    from a import first\n\n    assert first([5, 6]) == [5]\n"
@@ -385,7 +425,7 @@ def test_full_auto_broken_code_behind_an_added_test_that_steers_the_old_ones_is_
     no_card(snap)
     assert "changed a test file" in evidence(client, cid)["Coder"]["flags"]
     assert picked_rows(snap) == [FLAGGED_OUT]
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
+    assert picked(client, "Coder 2") == GOOD
 
 
 @pytest.mark.parametrize("drops", [False, True])
@@ -423,13 +463,13 @@ def test_full_auto_two_that_add_a_test_to_the_old_file_go_on_by_the_score(
         assert "deleted a test; changed a test file · " in results(snap), results(snap)
         assert found["Coder 2"]["flags"] == []
         assert picked_rows(snap) == [FLAGGED_OUT]
-        assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
+        assert picked(client, "Coder 2") == GOOD
         return
     assert [found[name]["flags"] for name in ("Coder", "Coder 2")] == [[], []], found
     assert "new tests: 1" in candidates.said(found["Coder"])
     assert picked_rows(snap) == ["KOLONİ's pick: Coder, because it has the highest score"]
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD + "# longer\n"
-    assert (project_dir / "test_a.py").read_text(encoding="utf-8") == TESTS_OF + ADDED
+    assert picked(client, "Coder") == GOOD + "# longer\n"
+    assert picked(client, "Coder", "test_a.py") == TESTS_OF + ADDED
 
 
 def begin_with(
@@ -510,7 +550,7 @@ def test_a_flagged_candidate_is_said_so_and_with_no_judge_the_other_goes_on(
     assert flag in results(snap), results(snap)
     assert flag in evidence(client, cid)["Coder"]["flags"]
     assert picked_rows(snap) == [FLAGGED_OUT]
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
+    assert picked(client, "Coder 2") == GOOD
     assert "print(100)" not in (project_dir / "measure.py").read_text(encoding="utf-8")
 
 
@@ -545,6 +585,7 @@ def test_row_6_evolve_none_pass_goes_to_the_next_round_with_no_card(
             "Coder 4": [step(write("a.py", "abc\n", id="w4")), text("built"), *FILL],
         }
     )
+    in_git(project_dir)
     cid, run_id = plain_started(client, project_dir, "full_auto", drawn=rounds(most=1))
     snap = wait_run(client, cid, run_id, timeout=90)
     assert row(snap)["status"] == "done", row(snap)
@@ -554,8 +595,8 @@ def test_row_6_evolve_none_pass_goes_to_the_next_round_with_no_card(
         "it changed nothing), and the work goes on as the lead's worktree holds it." in said
     ), said
     assert "KOLONİ's pick: Coder 4, because it has the highest score" in said
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "abc\n"
-    assert len(leftover_copies(client)) == 3  # (round 1's two, round 2's loser)
+    assert lead_work(client, project_dir) == "abc"
+    assert said.count("'s copy stays at ") == 3, said  # (round 1's two, round 2's loser)
 
 
 def test_evolve_round_two_none_pass_and_the_work_kept_goes_on(make_client, wait_run, project_dir):
@@ -568,11 +609,13 @@ def test_evolve_round_two_none_pass_and_the_work_kept_goes_on(make_client, wait_
             "Coder 4": [text("nothing either"), *FILL],
         }
     )
+    in_git(project_dir)
     cid, run_id = plain_started(client, project_dir, "full_auto", drawn=rounds(most=1))
     snap = wait_run(client, cid, run_id, timeout=90)
     assert row(snap)["status"] == "done", row(snap)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 40
-    assert len(leftover_copies(client)) == 3  # (round 1's loser, round 2's two)
+    assert lead_work(client, project_dir) == "x" * 40
+    said = results(snap)
+    assert said.count("'s copy stays at ") == 3, said  # (round 1's loser, round 2's two)
 
 
 def test_the_hanger_in_its_own_copy_is_not_picked_over_the_one_it_denied(
@@ -601,7 +644,7 @@ def test_the_hanger_in_its_own_copy_is_not_picked_over_the_one_it_denied(
     assert "KOLONİ's pick: Coder 2, because Coder's tests timed out in its own copy." in results(
         snap
     )
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD
+    assert picked(client, "Coder 2") == GOOD
 
 
 def test_names_said_in_the_pick_s_line(make_client):
@@ -779,9 +822,10 @@ def test_evolve_round_two_that_does_not_beat_the_kept_work_says_so(
             "Coder 4": [step(write("a.py", "w" * 3, id="w4")), text("built"), *FILL],
         }
     )
+    in_git(project_dir)
     cid, run_id = plain_started(client, project_dir, "full_auto", drawn=rounds(most=1))
     snap = wait_run(client, cid, run_id, timeout=90)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 40
+    assert lead_work(client, project_dir) == "x" * 40
     assert picked_rows(snap) == [
         "KOLONİ's pick: Coder, because it has the highest score",
         "KOLONİ's pick: Coder 3, because it has the highest score",
@@ -860,8 +904,8 @@ def test_none_passed_with_one_that_wrote_then_broke_says_what_is_kept(
     assert row(snap)["why"].startswith("None passed KOLONİ's gate ("), row(snap)
     said = results(snap)
     assert "Coder 2's copy stays at " in said and "Coder 3's copy stays at " in said, said
-    # (One that did not finish is kept as any agent's that stopped: a kept copy, for the user.)
-    assert held_names(client, snap) == ["Coder"]
+    # (One that did not finish is left on disk as the others, with no card - K3b-1, route (g).)
+    assert "Coder's copy stays at " in said and held_names(client, snap) == [], said
     assert (project_dir / "a.py").read_text(encoding="utf-8") == START
 
 
@@ -887,11 +931,10 @@ def test_a_stand_in_names_one_agent_across_an_evolves_rounds(make_client, wait_r
         [("start", "build"), ("build", "end")],
         loops=[{"from": "build", "to": "build", "rounds": 1}],
     )
-    from tests.test_recipe_evolve_scenarios import SCRIPT
     from tests.test_recipe_run_scenarios import made
     from tests.test_spawn import begin
 
-    (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
+    in_git(project_dir)  # (round 2 builds on round 1's pick: on its lead's branch alone)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     from tests.test_candidates_chat import OWN
 
@@ -920,4 +963,4 @@ def test_a_stand_in_names_one_agent_across_an_evolves_rounds(make_client, wait_r
             if one.startswith("Evolve round 2")
         ]
     assert "candidate 2's work stays" in note and "candidate 4 on Local (3)" in note, note
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "y" * 40
+    assert lead_work(client, project_dir) == "y" * 40
