@@ -143,10 +143,11 @@ KOLONİ's own words, as they appear on screen.
   when they look.
 
 **Kept card**
-: A card that holds an agent's work kept on disk, not on a branch: "…'s changes did not reach the project -
-  take in what it had changed?", with **Take in** and **Discard**. It comes from before 0.2.0, or is kept
-  where a branch's worktree could not be read, on an error, as KOLONİ closed while the work went on, or after
-  a crash. Only your click takes it in: **Take in** writes every file your project did not change since, and
+: A card that holds an agent's work kept on disk as files - a copy, or a branch's worktree - rather than as a
+  branch to merge: "…'s changes did not reach the project - take in what it had changed?", with **Take in**
+  and **Discard**. It comes from before 0.2.0, or is kept where a branch's worktree could not be read or its
+  work could not be finished on the branch, as KOLONİ closed while an agent the answer waited for still
+  worked, or after a crash. Only your click takes it in: **Take in** writes every file your project did not change since, and
   lists the rest under **Copy by hand**. See [Taking work in](../use/workspace.md#taking-work-in).
 
 **Knowledge**

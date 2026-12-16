@@ -300,7 +300,7 @@ history.
 | – No test command | Nothing to run: set one on the [Project page](project-page.md#tests-and-git). |
 | – 196 → 184: 12 fewer tests ran than at the last passing run · 3 more skipped than at the last passing run | A whole suite passed with fewer tests, or more skipped, than at the last passing run: a fact, still green. |
 | – Not checked: no check ran after this answer's change (run_checks was not called) | The answer changed files and the Orchestrator did not call `run_checks` after it. |
-| – Not checked: agents of this answer are still at work | An agent of this answer still works in the background: nothing was checked yet. |
+| – Not checked: agents of this answer are still at work | An agent of this answer still works in the background: the checks wait for its work (a test count run_checks already gave still shows). |
 | – Tests not run on the last change: run_checks was not called after it | A file changed after the last `run_checks`: the lines above it are of the earlier run. |
 | – No review: run_checks runs none | `run_checks` measures and reviews nothing, and no reviewer the Orchestrator opened has finished. |
 | – Review: by `role`, opened by the Orchestrator - run_checks itself runs none | Who looked, never what it found. |

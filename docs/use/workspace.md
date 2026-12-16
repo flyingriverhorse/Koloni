@@ -145,8 +145,8 @@ get no card.
 Agents at work beside each other are told that each works in a folder of its own: change only what
 their task needs, write nothing outside their folder, stop no program by its name, start a server on a
 free port, and install nothing into the linked `node_modules`, `.venv` or `venv`. Where those folders
-are linked in, an agent is told to run them from its copy (`.venv/Scripts/python`), and your
-project's own `.venv` Python by its full path counts as the copy's where it is started on the
+are linked in, an agent is told to run them from its own folder (`.venv/Scripts/python`), and your
+project's own `.venv` Python by its full path counts as its folder's where it is started on the
 command's first line, at the start of a part - or by a variable set to it that the line only starts,
 `$py="…"; & $py -m pytest` -, so a test run that way gets the usual card. That path used any other
 way - a value, a target, a path built on it, a line below the first - is asked as before, every
@@ -248,14 +248,14 @@ shows the **Teams' work is ready** card, which is gone; a recipe's work now wait
 ### Trying several agents' work together
 
 Two agents' work can break each other once both are in.
-While the work of two or more of its agents waits for your Take in on kept cards (a branch goes in by
-its merge) and the project has a test command of its own, the Orchestrator of an API model can try them
+While the work of two or more of its agents waits on their cards - a branch's Merge card or a kept
+card - and the project has a test command of its own, the Orchestrator of an API model can try them
 together first (**try_changes_together**): KOLONİ brings their changes, in the order it names them,
 into a temporary copy of the project - a file two of them changed merged line by line, by git - and
 runs the project's tests there. It answers "green", "red" (with the end of what failed),
 "conflict" (which file, and whose lines clash - nothing is resolved and no test runs) or "not
-complete". Your project, the agents' copies and their cards stay as they were: Take in is still yours,
-card by card, and the temporary copy is removed every time. See
+complete". Your project, the agents' branches and copies and their cards stay as they were: taking the
+work in is still card by card, and the temporary copy is removed every time. See
 [Built-in tools](../tools/built-in.md).
 
 ### Two agents and one file

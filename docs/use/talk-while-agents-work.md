@@ -401,8 +401,8 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   or for every project (added to Your preferences at once with **Undo** in the chat, or - with **New
   preferences from your words** at **Ask me first** - on the same card). See
   [Memory](../memory.md#who-writes-what).
-- **try_changes_together** - an API model's, only while the work of two or more of its agents waits for
-  your Take in on kept cards (a branch goes in by its merge) and the project has a test command of its own: their changes tried together in a
+- **try_changes_together** - an API model's, only while the work of two or more of its agents waits
+  on their cards - a branch's Merge card or a kept card - and the project has a test command of its own: their changes tried together in a
   temporary copy of the project, its tests run there - "TOGETHER: green", "red", "conflict" or "not
   complete". Nothing of your project or of their copies changes, and their cards wait on. See
   [Trying several agents' work together](workspace.md#trying-several-agents-work-together).
