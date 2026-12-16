@@ -1786,6 +1786,89 @@ def test_a_config_changed_during_the_turn_holds_the_push_for_a_click(
     assert went.json()["commit"]["state"] == "pull_request"
 
 
+def test_the_click_that_says_the_config_changed_asks_neither_gh_nor_origin(
+    make_client, wait_run, repo, github, monkeypatch
+):
+    """K5's review: the first Open pull request click asked origin (`ls-remote`, under the changed
+    config's sshCommand) and gh BEFORE it said the config changed - a command of that config's ran
+    on the very click meant to ask first. The hold is said first; the next click asks."""
+    bare, log = github
+    asked, real = [], git.origin_held
+    monkeypatch.setattr(git, "origin_held", lambda *a, **k: asked.append(a) or real(*a, **k))
+
+    def meanwhile():
+        pushed_main(repo)
+        run(repo, "config", "core.sshCommand", "ssh -o SendEnv=X")
+
+    client, cid, run_id = pr_run(make_client, repo, meanwhile)
+    merge = kept(client, cid, wait_run, run_id)
+    gh_before = len(gh_calls(log))
+    first = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+    assert first.status_code == 409 and ".git/config changed" in first.text, first.text
+    assert asked == [] and len(gh_calls(log)) == gh_before
+    went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+    assert went.status_code == 200, went.text
+    assert asked and len(gh_calls(log)) > gh_before
+
+
+def test_a_pull_request_click_on_an_origin_not_on_github_runs_no_gh_nor_origin(
+    make_client, wait_run, repo, github, monkeypatch
+):
+    """K5's review: a hand-built `way: "pull_request"` on a card with no GitHub origin ran gh and
+    `ls-remote` before its refusal."""
+    bare, log = github
+    asked, real = [], git.origin_held
+    monkeypatch.setattr(git, "origin_held", lambda *a, **k: asked.append(a) or real(*a, **k))
+    client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
+    merge = kept(client, cid, wait_run, run_id)
+    run(repo, "remote", "set-url", "origin", str(bare))  # (origin is no GitHub's now)
+    gh_before = len(gh_calls(log))
+    refused = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+    assert refused.status_code == 409 and "not on GitHub" in refused.text, refused.text
+    assert asked == [] and len(gh_calls(log)) == gh_before
+
+
+def test_a_card_with_no_task_line_opens_its_pull_request_titled_by_its_branch(
+    make_client, wait_run, repo, github
+):
+    """K5's review: a card of a refused commit (`_refused_waits`) stores no `line` - its pull
+    request's title was empty, and `gh pr create --title=` failed after the push, every retry."""
+    from app.db.models import Merge
+
+    bare, log = github
+    client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
+    merge = kept(client, cid, wait_run, run_id)
+    with client.app.state.session_factory() as session:
+        row = session.get_one(Merge, merge["id"])
+        row.branch = {**(row.branch or {}), "line": None}  # (as `_refused_waits` makes it)
+        session.commit()
+    went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+    assert went.status_code == 200, went.text
+    (create,) = [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
+    title = next(one for one in create if one.startswith("--title="))
+    assert title != "--title=", create
+
+
+def test_a_merge_after_a_push_whose_pull_request_failed_says_the_branch_is_still_on_origin(
+    make_client, wait_run, repo, github, tmp_path, monkeypatch
+):
+    """K5's review: the failing click's note named the push; the merge after it cleared it, and
+    origin/koloni/fix stayed with no word."""
+    from app.agent.take_in_mixin import SENT_STAYS
+
+    bare, log = github
+    once = tmp_path / "fail-once"
+    once.write_text("x")
+    monkeypatch.setenv("FAKE_GH_FAIL_ONCE", str(once))
+    client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
+    merge = kept(client, cid, wait_run, run_id)
+    assert client.post(f"/api/merges/{merge['id']}/approve", json=PR).status_code == 409
+    went = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    assert went.status_code == 200, went.text
+    assert SENT_STAYS.format(branch="koloni/fix") in went.json()["commit"]["notes"]
+    assert run(bare, "branch", "--list", "koloni/*").strip() == "koloni/fix"  # (said, not deleted)
+
+
 def test_a_pull_request_that_failed_after_its_push_is_opened_again_without_a_second_push(
     make_client, wait_run, repo, github, tmp_path, monkeypatch
 ):

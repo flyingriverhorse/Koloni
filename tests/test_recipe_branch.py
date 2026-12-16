@@ -19,7 +19,7 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, depths, led, spawn, step
 from tests.test_take_in_scenarios import LONG, RUNS, git, needs_git, ready
-from tests.test_take_in_tool import take
+from tests.test_take_in_tool import started, take
 
 pytestmark = needs_git
 LEAD = "Web app lead"
@@ -603,7 +603,7 @@ def test_two_teams_candidates_bring_each_winner_into_its_own_leads_worktree(
     ]
     cid, run_id = on_its_branch(client, project_dir, *rows, mode="full_auto")
     gate.wait_partial()  # (Web app's candidates have started)
-    docs.wait_partial()  # (Docs' pick is made: its lead's last step, its worktree still its own)
+    started(docs)  # (Docs' pick is made: its lead's last step, its worktree still its own)
     # (The turn's one holdout last-wins, as when Docs' candidates were made after Web app's: no
     # reader of Web app's pick may go by it - T4's review, nine readers of `_recipe_copy`.)
     runner = client.app.state.runner

@@ -63,7 +63,8 @@ needs that copy - put it back in place of `runtime/data/koloni.db` under the old
   work on its card for your **Open pull request** - and a message of yours ("merge it here") overrides it; no
   switch turns the sentence off any more. A card made before the upgrade that asked the way, or went as a pull
   request, shows both buttons. A page left open from before cannot save the gone row (a 422 naming
-  `finish_way`): reload it.
+  `finish_way`): reload it - and reload it before you click a card there that showed only **Open pull
+  request**: that click, from an old page, merges here.
 - **Smaller checks and settings are gone**: each is under Everything else.
 - **Older Away chats and night rows read, but do nothing**; no old card of a removed feature can be answered.
 - **Nothing on disk is deleted**: kept copies, worktrees and branches stay.
@@ -88,7 +89,8 @@ at most (hours)** under Settings › Limits and money
 **Each agent works on a git branch of its own**, such as `koloni/coder-3f2a91`, in a worktree under your
 project's `.koloni/worktrees/`. What it changes is committed there and waits on a card, **Merge
 koloni/coder-3f2a91 into main?**, until you or the Orchestrator take it in. An agent you stop, or one at
-work as KOLONİ closes, leaves its work committed there, on that card. Such a card is merged whole: to take
+work as KOLONİ closes, leaves its work committed there, on that card (after a crash, its worktree is a kept
+card of yours instead: **Take in** or **Discard**). Such a card is merged whole: to take
 one file of it, ask the Orchestrator. Two agents that change one file no longer wait for each other: they
 meet at the merge, and a branch that does not merge cleanly goes back to its agent. Where git can hold no
 branch - a repository with no commit yet, a subfolder of a repository, a detached HEAD, a path too long for
