@@ -55,8 +55,9 @@ way, and where that ends.
   open, watch and stop them.
 - A drop in tests is said by KOLONİ, never by the agent: a whole suite that passes with fewer tests,
   or more skipped, than at the last passing run says so in its own line, whatever the agent's answer
-  says. It is a fact, not a failure - the Orchestrator and you judge it - and the push question's
-  "tests passed" fact carries it, so a push is never decided without it
+  says. It is a fact, not a failure - the Orchestrator and you judge it. A push that waits for the
+  tests gets its card where tests went away in what it sends: test files its commits remove, or a
+  count that fell on record since what they start from, whichever answer or command did it
   ([The last passing run](../use/checked.md#the-last-passing-run)).
 - For a wall against a deliberate attacker on your own account, run agents' commands in Docker, or run
   KOLONİ as another user.

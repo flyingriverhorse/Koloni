@@ -172,8 +172,13 @@ fewer tests ran than at the last passing run", "3 more skipped than at the last 
 fact for the Orchestrator and for you to judge, not a failure: nothing is sent back and there is no
 button to press. That run is then the last passing one, so the next answer is measured against it -
 an answer that adds tests is never told that tests were removed. The same lines go into
-`run_checks`' answer, and the push question's "tests passed" fact carries them, so whoever decides a
-push sees that fewer tests ran.
+`run_checks`' answer.
+
+A push that waits for the tests ("push it when the tests pass") is held to what went away in what it
+sends, whatever answer, chat or command took it: the test files its commits remove (read from git) and
+every drop in a count on record since the commit those commits start from - a drop put back since is
+none. Where either is there, the push waits for your card, and the card says which; a plain "push it"
+goes on your word as before.
 
 ### A bug fix
 
