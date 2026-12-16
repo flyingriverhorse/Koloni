@@ -24,10 +24,18 @@ let sending: Promise<unknown> = Promise.resolve()
 
 /** One word at a time, in order: the server keeps the last to arrive, so a slow "on screen" sent first must not land after the "not on screen" sent after it - the chat would count as seen. */
 function tell(conversationId: string, looking: boolean) {
-  // (caught on the chain: a word that fails, even before it is sent, never stops the words after it)
+  // (caught on the chain: a word that fails, even before it is sent, never stops the words after it - nor one that
+  // never gets an answer: given up after 5 s, as `takes` gives up its look)
+  const body = { client: CLIENT, looking }
   sending = sending
-    .then(() => api.post(`/conversations/${conversationId}/looking`, { client: CLIENT, looking }))
+    .then(() => api.post(`/conversations/${conversationId}/looking`, body, AbortSignal.timeout(5000)))
     .catch(() => {})
+}
+
+/** For the tests, whose files share this module (isolate: false): no word of an earlier file is still on its way. */
+export function resetLookingForTests() {
+  sending = Promise.resolve()
+  shown = null
 }
 
 /** As the chat's stream opens: said again, the server's own record of it is new - "not on screen" too, as the page may have left the chat while its stream opened as on screen. */

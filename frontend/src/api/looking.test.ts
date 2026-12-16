@@ -35,6 +35,9 @@ function streams() {
   return opened
 }
 
+/** What each post was sent: its path and body (its signal left out). */
+const sent = (post: { mock: { calls: unknown[][] } }) => post.mock.calls.map(call => call.slice(0, 2))
+
 const open = (id: string) =>
   openEvents(
     id,
@@ -50,7 +53,7 @@ test('the chat on screen says it is looked at, then not when its tab is hidden, 
   const said = () => post.mock.calls.map(([path, body]) => [path, (body as { looking: boolean }).looking])
   const { rerender, unmount } = renderHook(({ id }) => useLooking(id), { initialProps: { id: 'c1' as string | null } })
   await vi.waitFor(() =>
-    expect(post).toHaveBeenLastCalledWith('/conversations/c1/looking', { client: CLIENT, looking: true }),
+    expect(post.mock.lastCall?.slice(0, 2)).toEqual(['/conversations/c1/looking', { client: CLIENT, looking: true }]),
   )
   expect(lookingAt('c1')).toBe(true)
   tab(true)
@@ -103,7 +106,7 @@ test('a stream opens with this page’s id and whether it looks, and says it aga
   opened[0].onopen?.()
   opened[1].onopen?.()
   await vi.waitFor(() =>
-    expect(post.mock.calls).toEqual([
+    expect(sent(post)).toEqual([
       ['/conversations/c3/looking', { client: CLIENT, looking: true }],
       ['/conversations/c4/looking', { client: CLIENT, looking: false }],
     ]),
@@ -123,7 +126,36 @@ test('a stream that opened as on screen after the page left its chat says it is 
   post.mockClear()
   opened[0].onopen?.()
   await vi.waitFor(() =>
-    expect(post.mock.calls).toEqual([['/conversations/c6/looking', { client: CLIENT, looking: false }]]),
+    expect(sent(post)).toEqual([['/conversations/c6/looking', { client: CLIENT, looking: false }]]),
   )
+  unmount()
+})
+
+test('a word that never gets an answer is given up after 5 s, and the next one is sent', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+  // (its 5 s, stood in for: each timeout's signal aborts when the test says)
+  const timers: AbortController[] = []
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+    const timer = new AbortController()
+    timers.push(timer)
+    return timer.signal
+  })
+  // (as fetch does: no answer, until its signal aborts it)
+  const post = vi
+    .spyOn(api, 'post')
+    .mockImplementation(
+      (_path, _body, signal) =>
+        new Promise((_done, fail) => signal?.addEventListener('abort', () => fail(new Error('aborted')))),
+    )
+  const said = () => post.mock.calls.map(([, body]) => (body as { looking: boolean }).looking)
+  const { rerender, unmount } = renderHook(({ id }) => useLooking(id), { initialProps: { id: 'c7' as string | null } })
+  await vi.waitFor(() => expect(said()).toEqual([true]))
+  expect(timeout).toHaveBeenCalledWith(5000)
+  rerender({ id: null })
+  await Promise.resolve()
+  expect(said()).toEqual([true])
+  timers[0].abort() // (its 5 s are up)
+  await vi.waitFor(() => expect(said()).toEqual([true, false]))
+  timers[1].abort()
   unmount()
 })
