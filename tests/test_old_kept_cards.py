@@ -598,3 +598,29 @@ def test_an_old_rows_merged_file_and_joined_note_are_read_and_never_written(
         assert said.json()["status"] == "kept" and held.exists()
         assert said.json()["commit"]["state"] == "not_offered"
         assert read(project_dir, "new.txt") == "new\n" and read(project_dir, "a.txt") == "one\n"
+
+
+def test_an_old_cards_stored_check_is_still_shown(settings, project_dir, monkeypatch):
+    """K4 (0.2.0): no check runs before a take-in any more, but a card from 0.1.13 that stored
+    one still shows it as it was - and a development build's `taken` with `although` / `tests`
+    loads as a plain take-in, those keys dropped."""
+    old_card(settings, project_dir)
+    check = {
+        "command": "python -m pytest -q tests/test_a.py",
+        "state": "failed",
+        "exit_code": 1,
+        "output": "1 failed",
+        "note": None,
+        "stale": False,
+    }
+    taken = {"waits": True, "although": "fine", "tests": "failed", "moved": "a.py (1 new commit)"}
+    with make_session_factory(make_engine(settings.db_path))() as s:
+        merge = s.scalars(select(Merge)).one()
+        merge.check, merge.taken = check, taken
+        s.commit()
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        assert card["check"]["command"] == check["command"]
+        assert (card["check"]["state"], card["check"]["exit_code"]) == ("failed", 1)
+        assert card["check"]["output"] == "1 failed"
+        assert card["taken"] == {"waits": True, "by": None, "said": None}

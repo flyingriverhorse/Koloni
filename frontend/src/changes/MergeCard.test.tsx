@@ -118,91 +118,67 @@ const check = (over: Partial<NonNullable<Merge['check']>> = {}): NonNullable<Mer
   ...over,
 })
 
-test('with no test of its own the card says none runs before it is added', () => {
-  render(<MergeCard merge={merge()} name="Coder" onDecide={vi.fn()} />)
-  expect(
-    screen.getByText(
-      'No tests of its own to run before it is added - every test runs when the Orchestrator calls run_checks.',
-    ),
-  ).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /Run the test/ })).not.toBeInTheDocument()
-  expect(screen.queryByText(/passed/)).not.toBeInTheDocument()
+test('a branch card with no check shows no Check block and nothing running (0.2.0: none runs before a take-in)', () => {
+  const branch = { name: 'koloni/fix', into: 'main', conflicts: [], dirty: [], note: null }
+  render(<MergeCard merge={merge({ files: [file('lines.txt')], branch })} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.queryByRole('group', { name: 'Test' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/running|run_checks|tests of its own/)).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Merge' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Discard' })).toBeEnabled()
 })
 
-test('tests it wrote that no part can run alone: why, and no button that would run nothing', () => {
+test("an old card's check with no command shows its note alone - no empty command", () => {
   const said =
     '.: its test command (python check.py) cannot run just these files (its runner is not one KOLONİ narrows) - not run'
   render(
     <MergeCard
-      merge={merge({ files: [file('lines.txt')], check: check({ command: '', note: said }) })}
+      merge={kept({ files: [file('lines.txt')], check: check({ command: '', note: said }) })}
       name="Coder"
       onDecide={vi.fn()}
     />,
   )
   const block = screen.getByRole('group', { name: 'Test' })
-  expect(
-    within(block).getByText(`${said} - every test runs when the Orchestrator calls run_checks.`),
-  ).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /Run the test/ })).not.toBeInTheDocument()
+  expect(within(block).getByText(said)).toBeInTheDocument()
+  expect(block.querySelector('pre')).toBeNull()
+  expect(block).not.toHaveTextContent('run_checks')
 })
 
-test('a check that has not run says so and where it runs - no button starts it', async () => {
-  // (slice 3b: it runs before the card by the rule each test line runs by - "Run the test" is gone)
-  render(<MergeCard merge={merge({ files: [file('lines.txt')], check: check() })} name="Coder" onDecide={vi.fn()} />)
-  const block = screen.getByRole('group', { name: 'Test' })
-  expect(within(block).getByText('python -m pytest -q')).toBeInTheDocument()
-  expect(within(block).getByText('not run')).toBeInTheDocument()
-  // what of it is undone afterwards, and what is not: the linked folders are the project's own
-  expect(block).toHaveTextContent(
-    "It runs in the copy, on what Take in would take. What it writes to the copy's own files is put back afterwards; the dependency folders linked into the copy (node_modules, .venv, venv) are the project's own, and what it writes there stays.",
-  )
-  expect(block).not.toHaveTextContent('not touched')
-  expect(screen.queryByRole('button', { name: /Run the test/ })).not.toBeInTheDocument()
-})
-
-test('a check not run says why as a warning, and Apply is not held back (B-355)', () => {
+test('a stored check not run says why as a warning, and Take in is not held back (B-355)', () => {
   const note = 'not run: declined on its card - a test command that is not yours'
-  const { rerender } = render(<MergeCard merge={merge({ check: check({ note }) })} name="Coder" onDecide={vi.fn()} />)
+  const { rerender } = render(<MergeCard merge={kept({ check: check({ note }) })} name="Coder" onDecide={vi.fn()} />)
   const block = within(screen.getByRole('group', { name: 'Test' }))
   expect(block.getByText('not run')).toHaveClass('tag-warn')
   expect(block.getByText(note)).not.toHaveClass('muted')
   expect(screen.getByRole('button', { name: 'Take in' })).toBeEnabled()
   // (with no reason given it is the plain tag, as before)
-  rerender(<MergeCard merge={merge({ check: check() })} name="Coder" onDecide={vi.fn()} />)
+  rerender(<MergeCard merge={kept({ check: check() })} name="Coder" onDecide={vi.fn()} />)
   expect(within(screen.getByRole('group', { name: 'Test' })).getByText('not run')).not.toHaveClass('tag-warn')
 })
 
-test('while it runs nothing is applied or discarded; "passed" is said only of exit code 0, and a failed one shows its code and the end of what it wrote', async () => {
+test('an old card shows its stored check as it was: "passed" only of exit code 0, a failed one its code and the end of what it wrote - and nothing waits on it', async () => {
   const { rerender } = render(
-    <MergeCard merge={merge({ check: check({ state: 'running' }) })} name="Coder" onDecide={vi.fn()} />,
+    <MergeCard merge={kept({ check: check({ state: 'running' }) })} name="Coder" onDecide={vi.fn()} />,
   )
-  expect(within(screen.getByRole('group', { name: 'Test' })).getByText('running…')).toBeInTheDocument()
-  // neither answer is taken meanwhile, and the card says what they wait for
-  expect(screen.getByRole('button', { name: 'Take in' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Discard' })).toBeDisabled()
-  expect(screen.getByRole('group', { name: 'Test' })).toHaveTextContent(
-    'Take in and Discard wait until the test is over.',
-  )
+  // (a row stored "running" holds nothing back: no check runs any more)
+  expect(screen.getByRole('button', { name: 'Take in' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Discard' })).toBeEnabled()
+  expect(screen.getByRole('group', { name: 'Test' })).not.toHaveTextContent('wait until the test is over')
   rerender(
     <MergeCard
-      merge={merge({ check: check({ state: 'passed', exit_code: 0, output: '2 passed' }) })}
+      merge={kept({ check: check({ state: 'passed', exit_code: 0, output: '2 passed' }) })}
       name="Coder"
       onDecide={vi.fn()}
     />,
   )
   const block = screen.getByRole('group', { name: 'Test' })
+  expect(within(block).getByText('python -m pytest -q')).toBeInTheDocument()
   expect(within(block).getByText('passed')).toBeInTheDocument()
   expect(within(block).getByText('exit code 0')).toBeInTheDocument()
   expect(within(block).getByText('2 passed')).toBeInTheDocument()
   expect(block).not.toHaveTextContent('earlier state')
-  expect(block).not.toHaveTextContent('wait until the test is over')
-  expect(screen.queryByRole('button', { name: /Run the test/ })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Take in' })).toBeEnabled()
-  expect(screen.getByRole('button', { name: 'Discard' })).toBeEnabled()
-  // failed: the decision is still yours
   rerender(
     <MergeCard
-      merge={merge({ check: check({ state: 'failed', exit_code: 1, output: 'AssertionError' }) })}
+      merge={kept({ check: check({ state: 'failed', exit_code: 1, output: 'AssertionError' }) })}
       name="Coder"
       onDecide={vi.fn()}
     />,
@@ -210,87 +186,44 @@ test('while it runs nothing is applied or discarded; "passed" is said only of ex
   expect(within(screen.getByRole('group', { name: 'Test' })).getByText('failed')).toBeInTheDocument()
   expect(screen.getByText('exit code 1')).toBeInTheDocument()
   expect(screen.getByText('AssertionError')).toBeInTheDocument()
-  expect(screen.queryByText('passed')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Take in' })).toBeEnabled()
-  // one that never came to an end has no exit code, and says why instead
+  // one that never came to an end has no exit code, and says why instead - muted where it ran
   rerender(
     <MergeCard
-      merge={merge({ check: check({ state: 'failed', note: 'timed out after 600 seconds and was stopped' }) })}
+      merge={kept({ check: check({ state: 'failed', note: 'timed out after 600 seconds and was stopped' }) })}
       name="Coder"
       onDecide={vi.fn()}
     />,
   )
-  expect(screen.getByRole('group', { name: 'Test' })).toHaveTextContent('failed')
-  expect(screen.getByText('timed out after 600 seconds and was stopped')).toBeInTheDocument()
+  expect(screen.getByText('timed out after 600 seconds and was stopped')).toHaveClass('muted')
   expect(screen.queryByText(/exit code/)).not.toBeInTheDocument()
 })
 
-test('a result of an earlier state is said to be that, and one that did not run says why', () => {
-  const { rerender } = render(
-    <MergeCard
-      merge={merge({ check: check({ state: 'passed', exit_code: 0, stale: true }) })}
-      name="Coder"
-      onDecide={vi.fn()}
-    />,
-  )
-  expect(
-    screen.getByText(
-      'This result is of an earlier state: the files have changed since the test ran. Take in runs it again first.',
-    ),
-  ).toBeInTheDocument()
-  rerender(
-    <MergeCard
-      merge={merge({ check: check({ note: 'the trigger of this turn does not let this command run: not checked' }) })}
-      name="Coder"
-      onDecide={vi.fn()}
-    />,
-  )
-  expect(screen.getByRole('group', { name: 'Test' })).toHaveTextContent('not run')
-  expect(screen.getByText('the trigger of this turn does not let this command run: not checked')).toBeInTheDocument()
-})
-
-test('a kept copy’s card shows how its check went, but the check is not run again there', async () => {
-  const onDecide = vi.fn().mockResolvedValue(undefined)
+test('a stored result of an earlier state is said to be that - and nothing runs it again', () => {
   render(
     <MergeCard
-      merge={kept({ files: [file('lines.txt')], check: check({ state: 'failed', exit_code: 1 }) })}
-      name="Coder"
-      onDecide={onDecide}
-    />,
-  )
-  const block = screen.getByRole('group', { name: 'Test' })
-  expect(within(block).getByText('failed')).toBeInTheDocument()
-  expect(block).toHaveTextContent('The test is not run on a kept copy: its dependency folders are no longer linked.')
-  expect(screen.queryByRole('button', { name: /Run the test/ })).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
-  expect(onDecide).toHaveBeenCalledWith('approve', {})
-})
-
-test("a branch's check runs in its worktree, and a note of one that ran is muted", () => {
-  const branch = { name: 'koloni/fix', into: 'main', conflicts: [], dirty: [], note: null }
-  render(
-    <MergeCard
-      merge={merge({
-        files: [file('lines.txt')],
-        branch,
-        check: check({ state: 'failed', exit_code: 1, note: 'one test failed' }),
-      })}
+      merge={kept({ check: check({ state: 'passed', exit_code: 0, stale: true }) })}
       name="Coder"
       onDecide={vi.fn()}
     />,
   )
   const block = screen.getByRole('group', { name: 'Test' })
-  expect(block).toHaveTextContent(
-    "It runs in the branch's worktree, on what is committed there; what it writes is not merged. the dependency folders linked into the worktree (node_modules, .venv, venv) are the project's own, and what it writes there stays.",
-  )
-  expect(within(block).getByText('one test failed')).toHaveClass('muted')
-  expect(within(block).queryByRole('alert')).toBeNull()
-  cleanup()
-  // Not a kept copy: no button under the result, and no word of a kept one.
-  render(<MergeCard merge={merge({ check: check() })} name="Coder" onDecide={vi.fn()} />)
-  const plain = screen.getByRole('group', { name: 'Test' })
-  expect(plain.querySelector('.change-actions')).toBeNull()
-  expect(plain).not.toHaveTextContent('kept copy')
+  expect(block).toHaveTextContent('This result is of an earlier state: the files have changed since the test ran.')
+  expect(block).not.toHaveTextContent('runs it again')
+})
+
+test('a file with no diff to show, copied by hand, is not said to have changed in your project', () => {
+  const noDiff = file('blob.bin', {
+    state: 'conflict',
+    diff: null,
+    note: 'there is no diff to show of it, and the project holds another file there',
+  })
+  const changed = file('lines.txt', { state: 'conflict' })
+  const { rerender } = render(<MergeCard merge={kept({ files: [noDiff, changed] })} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.getByRole('group', { name: 'Copy by hand' })).toHaveTextContent('Differs from your project - Take in')
+  expect(screen.getByRole('group', { name: 'Copy by hand' })).not.toHaveTextContent('Changed in your project')
+  rerender(<MergeCard merge={kept({ files: [changed] })} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.getByRole('group', { name: 'Copy by hand' })).toHaveTextContent('Changed in your project since')
 })
 
 // --- the commit it went in as ---------------------------------------------------------------------
@@ -738,29 +671,12 @@ test('0.1.14: work the Orchestrator took in says so, with your words as text', (
   expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toContain('on its own judgement')
 })
 
-test('0.1.14 S1: red work the Orchestrator took in says its fact and its reason, each in its own element', () => {
-  // (rev-k1: a quote mark inside the reason forged "· it quoted:" when both were one string)
-  const although = "fine' · it quoted: 'ok, take it"
-  const red = { waits: false, by: 'orchestrator' as const, said: null, tests: 'failed' as const, although }
-  render(<MergeCard merge={merge({ status: 'applied', taken: red })} name="Coder" onDecide={vi.fn()} />)
+test("0.2.0: a development build's take-in with a reason reads as any take-in - no red words", () => {
+  const stored = { waits: false, by: 'orchestrator' as const, said: null, tests: 'failed', although: 'fine' }
+  render(
+    <MergeCard merge={merge({ status: 'applied', taken: stored as Merge['taken'] })} name="Coder" onDecide={vi.fn()} />,
+  )
   const note = screen.getByRole('note', { name: 'Taken in' })
-  expect(note.textContent).toBe(`Taken in by the Orchestrator although its tests failed · it said: ${although}`)
-  expect(note.querySelector('q.taken-reason')?.textContent).toBe(although)
-  expect(note.querySelector('q.taken-quote')).toBeNull()
-  cleanup()
-  const words = {
-    not_run: 'its tests did not run',
-    stale: 'its tests ran on an older state',
-    moved: 'its branch had moved since its card: + z.py (1 new commit) · not run on this tip',
-    root: "it changes a root file from a part's copy",
-  } as const
-  for (const [tests, said] of Object.entries(words)) {
-    const one = { ...red, tests: tests as keyof typeof words, moved: 'z.py (1 new commit)', said: 'al' }
-    render(<MergeCard merge={merge({ status: 'applied', taken: one })} name="Coder" onDecide={vi.fn()} />)
-    const shown = screen.getByRole('note', { name: 'Taken in' })
-    expect(shown.textContent).toBe(
-      `Taken in by the Orchestrator although ${said} · it said: ${although} · it quoted: al`,
-    )
-    cleanup()
-  }
+  expect(note.textContent).toBe('Taken in by the Orchestrator · on its own judgement')
+  expect(note.querySelector('q')).toBeNull()
 })

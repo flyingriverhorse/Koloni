@@ -9429,22 +9429,14 @@ export interface components {
          * @description Who took a card's work in where it was not the user's click: `waits` while it waits for the
          *     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
          *     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
-         *     Work whose own tests did not vouch for it: `tests` - "failed", "not_run", "stale" (they ran on
-         *     an older state), "moved" (its branch moved since its card: `moved`, what it held then that the
-         *     card did not show) or "root" (a part copy's root file) - and `although`, its reason, kept as
-         *     `said` is; None otherwise.
+         *     No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
+         *     development build's stored `tests` / `although` / `moved` are not read.
          */
         MergeTakenOut: {
-            /** Although */
-            although?: string | null;
             /** By */
             by?: "orchestrator" | null;
-            /** Moved */
-            moved?: string | null;
             /** Said */
             said?: string | null;
-            /** Tests */
-            tests?: ("failed" | "not_run" | "stale" | "moved" | "root") | null;
             /**
              * Waits
              * @default false
