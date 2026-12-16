@@ -212,8 +212,10 @@ test('B-128: in the chat, a Take in that met a clash is not answered - its card 
       onDecideCommand={vi.fn()}
     />,
   )
-  const [apply] = screen.getAllByRole('button', { name: 'Take in' })
-  expect(screen.getAllByRole('button', { name: 'Take in' })).toHaveLength(1)
+  // (Its one file changed on both sides: nothing to take in, only to copy by hand - or Discard.)
+  expect(screen.queryByRole('button', { name: 'Take in' })).toBeNull()
+  const [apply] = screen.getAllByRole('group', { name: 'Copy by hand' })
+  expect(screen.getAllByRole('group', { name: 'Copy by hand' })).toHaveLength(1)
   // (Each Take in one line in the chat, K-hazir-satir: the later one is s2's, the second.)
   const lines = screen.getAllByText("Teams' work is ready")
   expect(lines).toHaveLength(2)

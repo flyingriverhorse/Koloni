@@ -347,9 +347,9 @@ interface Props {
   onDecide: (decision: SpawnDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
 }
 
-/** The card's own button: none on a kept copy with nothing left to take, Merge or Open pull request on a branch, else Take in. */
+/** The card's own button: none on a copy with nothing left to take, Merge or Open pull request on a branch, else Take in. */
 const approveOf = (kept: boolean, open: number, branch: Branch | null, pr: boolean) =>
-  kept && open === 0 ? undefined : branch ? (pr ? 'Open pull request' : 'Merge') : 'Take in'
+  (kept || !branch) && open === 0 ? undefined : branch ? (pr ? 'Open pull request' : 'Merge') : 'Take in'
 
 /**
  * One card for everything an agent changed: on a branch, Merge or Open pull request; in a kept copy, the files, each
