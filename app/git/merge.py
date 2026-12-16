@@ -910,7 +910,7 @@ def merge_branch(
             raise core.Refused(
                 f"git commit failed{core.HALF_SAID}: {core._text(out, said)[-core.TAIL :]}"
             )
-        vouched.update(_vouched(project, touched, steering))
+        vouched.update(core._vouched(project, touched, steering))
     _code, out, _said = core._in(project, git, "rev-parse", "HEAD")
     return out.decode("ascii", "replace").strip()
 
@@ -929,7 +929,7 @@ def _vouched(
     for rel, key in steering.items():
         if touched[rel][0] == "D":
             found[key] = None
-        elif (held := blob_at(project, "HEAD", rel, VOUCHED_BYTES)) is not None:
+        elif (held := core.blob_at(project, "HEAD", rel, core.VOUCHED_BYTES)) is not None:
             found[key] = held
     return found
 
