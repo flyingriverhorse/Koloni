@@ -408,3 +408,119 @@ def test_an_asked_about_first_command_makes_the_architects_branch_only_once_it_m
     (card,) = cards(client)
     assert card.branch["name"] == branch and card.taken.get("waits"), (card.branch, card.taken)
     assert not (project_dir / "notes.txt").exists()
+
+
+# --- the advisor's checks: the Architect with no git, F3b-4b, C18 moved, C19 named --------------
+
+
+def test_an_architect_in_a_folder_with_no_git_its_coder_writes_in_the_project(
+    make_client, wait_run, project_dir
+):
+    """No git: the Architect line's lazy branch is refused, so its Coder works in the project itself,
+    as any agent there (the folder's own Revert on each write) - waited for, never stopped
+    unfinished, nothing on a card."""
+    (project_dir / "lines.txt").write_bytes(LINES.encode())
+    script = {
+        "Lead": [step(call("spawn_agent", {"role": "Architect", "task": "x"}, "a")), text("led")],
+        "Architect": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "c")), text("ok")],
+        "Coder": [step(write("x.txt", "x\n", "w1")), text("coded")],
+    }
+    client, cid, run_id = turn(make_client, project_dir, script)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    until(lambda: agent_named(client, "Architect").status == "completed", "its end", LONG)
+    coder = agent_named(client, "Coder")
+    assert coder.status == "completed", (coder.status, coder.error)
+    assert (project_dir / "x.txt").read_text() == "x\n" and cards(client) == []
+    assert (agent_named(client, "Architect").copy or {}).get("state") == "no_branch"
+
+
+@needs_git
+def test_a_card_whose_worktree_and_branch_are_both_gone_closes_when_take_in_looks(
+    make_client, wait_run, project_dir
+):
+    """F3b-4b: its worktree and its branch deleted by hand while the app runs - take_in of its name
+    closes the card, saying why, and finds nothing to take; nothing else is deleted."""
+    import shutil
+
+    from app.agent.waiting import GONE_WHOLE
+    from tests.test_take_in_branch import finished
+
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    git(project_dir, "worktree", "remove", "--force", "--force", merge["kept_in"])
+    shutil.rmtree(os.path.dirname(merge["kept_in"]), ignore_errors=True)
+    git(project_dir, "branch", "-D", "koloni/two")
+    model = client.app.state.runner.providers.override
+    model.by_agent["Lead"] += [take("Coder", id="tg"), text("ok")]
+    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "take it"})
+    wait_run(client, cid, again.json()["run"]["id"], timeout=LONG)
+    said = result_of(model, "tg")
+    assert "names more than one piece" not in said and not said.startswith("MERGED"), said
+    with client.app.state.session_factory() as session:
+        card = session.get_one(Merge, merge["id"])
+        assert card.status == "discarded" and card.kept_in is None, card.status
+        assert {one["note"] for one in card.files} == {GONE_WHOLE.format(branch="koloni/two")}
+    assert (project_dir / "lines.txt").read_text().splitlines()[1] == "two"
+
+
+@needs_git
+def test_a_gone_worktrees_card_whose_branch_moved_since_merges_nothing(
+    make_client, wait_run, project_dir
+):
+    """C18: merged from its branch only at the tip its card shows - moved since, shown again (409),
+    the project untouched."""
+    import shutil
+
+    from tests.test_take_in_branch import finished
+
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    client.__exit__(None, None, None)
+    git(project_dir, "worktree", "remove", "--force", "--force", merge["kept_in"])
+    shutil.rmtree(os.path.dirname(merge["kept_in"]), ignore_errors=True)
+    git(project_dir, "branch", "-f", "koloni/two", "main")  # (moved by hand)
+    again, _model = make_client({})
+    again.headers["Origin"] = ORIGIN
+    (kept,) = again.get(f"/api/conversations/{cid}").json()["merges"]
+    assert kept["status"] == "kept", kept
+    before = git(project_dir, "rev-parse", "HEAD")
+    refused = again.post(f"/api/merges/{merge['id']}/approve")
+    assert refused.status_code == 409 and "moved since this card was shown" in refused.text, (
+        refused.text
+    )
+    assert git(project_dir, "rev-parse", "HEAD") == before
+    assert (project_dir / "lines.txt").read_text().splitlines()[1] == "two"
+
+
+@needs_git
+def test_a_refused_commits_card_names_a_secret_its_agent_committed_first(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """C19: the agent's own commit holds `.env` (named as a secret); KOLONİ's commit is then
+    refused - the card says the named file first, and take_in leaves it to the user."""
+    from app import git as kgit
+    from app.agent import AgentRunner
+
+    real = AgentRunner._commit_line
+
+    async def refused_after(self, owner, copy, first):
+        (copy.root / ".env").write_text("TOKEN=made-up\n")
+        git(copy.root, "add", "-f", ".env")
+        git(copy.root, "commit", "-qm", "mine")
+        await real(self, owner, copy, first)
+        raise kgit.Refused("a hook said no")
+
+    monkeypatch.setattr(AgentRunner, "_commit_line", refused_after)
+    ready(project_dir)
+    script = {
+        "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "s")), text("done")],
+        "Coder": [step(edit("two", "TWO-agent")), text("Done.")],
+    }
+    client, cid, run_id = turn(make_client, project_dir, script)
+    wait_run(client, cid, run_id, timeout=LONG)
+    until(lambda: cards(client), "the Coder's card", scaled(LONG))
+    (card,) = cards(client)
+    assert card.branch["named"] == [".env"] and ".env" in card.branch["note"], card.branch
+    assert card.branch["note"].index(".env") < card.branch["note"].index("a hook said no")
+    assert not (project_dir / ".env").exists()

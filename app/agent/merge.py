@@ -956,7 +956,7 @@ def closed_gone(merge: Merge, gone: str) -> None:
 
 def _on_ref(session) -> tuple[list[str], list[str]]:
     """C18: the waiting branches' cards (`taken.waits`, a branch of KOLONİ's) whose worktree folder
-    is not on disk as the app starts - deleted by hand - while git still has their branch: they
+    is not on disk as the app starts - deleted by hand - unless git says their branch is gone: they
     stay, merged from the branch (`waiting.from_ref`). Their ids, and the agents of their lines."""
     ids: list[str] = []
     line: list[str] = []
@@ -973,7 +973,8 @@ def _on_ref(session) -> tuple[list[str], list[str]]:
             and isinstance(name, str)
             and name.startswith(git.BRANCH_PREFIX)
             and not os.path.lexists(merge.kept_in or "")
-            and git.branch_tip(Path(root), name)[0] is not None
+            and git.branch_tip(Path(root), name)
+            != (None, True)  # (closed only where git says gone)
         ):
             ids.append(merge.id)
             line.extend(_line_on_record(session, merge.agent_id))

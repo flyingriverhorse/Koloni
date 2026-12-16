@@ -148,6 +148,8 @@ class StoryBranchMixin:
         its agents worked (`_held_before`); `why` its note and take_in's reason to leave it to the
         user. Its Merge takes what is committed; the worktree stays while it holds anything git
         did not commit (`_branch_in`). What its opener is told, the facts."""
+        from app.agent.take_in_mixin import _named_first, _named_in  # (it imports this module's)
+
         with self._factory() as session:
             conversation = session.get_one(Conversation, owner.cid)
             mode, project_id = conversation.permission_mode, conversation.project_id
@@ -160,6 +162,9 @@ class StoryBranchMixin:
         files: dict[str, dict] = {}
         if look is not None and look["tip"]:
             files = await asyncio.to_thread(_branch_files, copy, look, mode, None)
+        # (Named as a secret in its agent's own commits: said first on the card, as `_branch_ready`
+        # says it - its Merge is the user's word on it.)
+        named = _named_in((look or {}).get("files") or {})
         state = {
             "name": branch,
             "into": start[0] if start else None,
@@ -170,11 +175,11 @@ class StoryBranchMixin:
             or (await asyncio.to_thread(git.branch_tip, copy.project, branch))[0],
             "conflicts": (look or {}).get("conflicts") or [],
             "dirty": (look or {}).get("dirty") or [],
-            "note": why,
+            "note": _named_first(named, why),
             "way": "pull_request" if way == "pull_request" else None,
             "held": held,
             "secrets": secrets,
-            "named": [],
+            "named": named,
         }
         self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
         return self._kept_for_lead(owner, copy, None, why, (files, state))
