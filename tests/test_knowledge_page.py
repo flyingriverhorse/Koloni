@@ -545,7 +545,7 @@ def _pages(project_dir, parts: dict[str, str], listed: list[str]):
 def test_a_learned_json_with_what_its_guide_could_not_answer_still_loads(
     client, project_dir, unknown
 ):
-    # (0.1.14: the guide is no longer asked as its learning ends. A record its measure wrote -
+    # (0.2.0: the guide is no longer asked as its learning ends. A record its measure wrote -
     # `{**record, "unknown": ...}` over what `knowledge.learn` wrote, its cost with the questions'
     # spend; this one a real learning's, captured - is read as ever, its `unknown` left out.)
     _pages(project_dir, {"0001.md": "The registry keeps models."}, ["0001.md"])

@@ -14,7 +14,7 @@ function reporters(conv: ConvState, runId: string): string[] {
   return [...new Set(ids.map(m => named(m.from_agent_id as string)))]
 }
 
-/** "after Coder's report": what started an answer nobody wrote to (0.1.14, `Run.woken`) - null for any other turn. */
+/** "after Coder's report": what started an answer nobody wrote to (0.2.0, `Run.woken`) - null for any other turn. */
 export function wokeBy(conv: ConvState, run: Run | undefined): string | null {
   if (!run?.woken) return null
   const names = reporters(conv, run.id)

@@ -1,4 +1,4 @@
-"""An agent's work that waits for the Orchestrator's take_in (0.1.14), said as the measured texts
+"""An agent's work that waits for the Orchestrator's take_in (0.2.0), said as the measured texts
 say it (`take_in_texts`): the facts under its report (`facts_line`), each later turn's list of
 work still waiting (`waiting_line`), and why take_in leaves a piece on its card (`held_why`).
 Plain data in, text out: the records are read where they are kept (`take_in_mixin`) - but for what a

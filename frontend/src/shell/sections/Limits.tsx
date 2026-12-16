@@ -61,7 +61,7 @@ function useField<T>(start: string, read: (text: string) => T, usual: unknown): 
  * up front; under More limits (closed unless asked open, each time with a new count) how many agents, how many of
  * KOLONİ's test runs go at once and the processes each may start (When the work is done › More before 0.2.0), a
  * discussion's tokens, Candidates at most and Evolve rounds, and how long work nobody watches may go (The app's Agents
- * before 0.1.11). No count of steps: none since 0.1.14.
+ * before 0.1.11). No count of steps: none since 0.2.0.
  */
 export function useLimits(settings: AppSettings, rows: AppRows, spend: Budget | null, moreAsked?: number) {
   // Empty: no limit. Anything else has to be a whole number from 1 to 1000 - nothing else is sent.

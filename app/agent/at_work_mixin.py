@@ -593,7 +593,7 @@ class AtWorkMixin:
         )
 
     def _goes_on(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether the Orchestrator's spawn_agent goes on by default (0.1.14): where an agent it
+        """Whether the Orchestrator's spawn_agent goes on by default (0.2.0): where an agent it
         opens may outlive its answer (`_outlives`, as far as it is known before the agent is):
         a plain chat answer of the user's or a woken one, a recipe's too. Elsewhere it waits
         unless asked not to (`background: true`)."""

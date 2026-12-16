@@ -263,7 +263,7 @@ def test_a_check_opened_while_a_helpers_work_waits_in_its_copy_is_told_where_wor
     repo,
     tmp_path,  # noqa: F811
 ):
-    project_dir = repo  # (a git project: the Coder works on a branch of its own, 0.1.14)
+    project_dir = repo  # (a git project: the Coder works on a branch of its own, 0.2.0)
     # R161 (live): a CLI Lead, answered at once, opened the Reviewer while the Coder's work was
     # still in its copy (its Take in to come): the Reviewer read the project and found it missing.
     # It was refused then; G41 (live): so was a Reviewer of a FINISHED candidate's branch while the

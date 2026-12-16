@@ -51,7 +51,7 @@ these does nothing to providers that already exist.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `KOLONI_CLOCK` | - | Not read since 0.1.14: the app's clock looked at each night while you were away, and it went with ☾ Away. A `.env` that sets it (or its old name, `KOLONI_TRIGGER_CLOCK`) changes nothing. |
+| `KOLONI_CLOCK` | - | Not read since 0.2.0: the app's clock looked at each night while you were away, and it went with ☾ Away. A `.env` that sets it (or its old name, `KOLONI_TRIGGER_CLOCK`) changes nothing. |
 | `KOLONI_CATALOGUE_REFRESH` | `1` | `0`: never download the model catalogue at the start. Otherwise it is downloaded again once it is a week old, unless **Keep the catalogue fresh** is off on the Models page. |
 
 ## The local model server and MCP servers

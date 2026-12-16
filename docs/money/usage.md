@@ -112,7 +112,7 @@ have gone over it: "the work on this message used N tokens, over the limit of M"
 CLI on a plan too, where the CLI reports them. A job tried again, or a message that goes on with it, starts from zero.
 
 The limits few change - how many agents work at once in all of KOLONİ, the sub-agents', a discussion's tokens -
-are under **More limits** in the same section. No agent counts steps (none has since 0.1.14): these limits on
+are under **More limits** in the same section. No agent counts steps (none has since 0.2.0): these limits on
 tokens and money are what hold its spend ([What stops an agent](../agents/step-limits.md)).
 
 ## Providers' own limits

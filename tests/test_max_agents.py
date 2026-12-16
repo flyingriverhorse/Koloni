@@ -139,7 +139,7 @@ def test_once_the_user_has_spoken_the_agent_waits_for_a_place_not_for_them(
 def test_a_finished_sub_agent_whose_copy_the_user_decides_takes_no_place_again(
     make_client, wait_run, repo
 ):
-    # (0.1.14: A's Lead waits for its Coder - its place given up meanwhile; the Coder's work waits on
+    # (0.2.0: A's Lead waits for its Coder - its place given up meanwhile; the Coder's work waits on
     # its branch's kept card; B's lead, in line behind the Coder, has the one place when it ends, and
     # A's Lead waits for it; the user takes A's card in meanwhile - and that takes no place)
     from tests.test_take_in_scenarios import LONG

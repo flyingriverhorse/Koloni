@@ -714,7 +714,7 @@ def _rewritten_after(
 PARTS = ("tests", "review", "docs", "ui", "config", "scripts", "style")
 # In a project's Check by kind of work, off unless ticked - Pages
 # (KOLONİ's browser at three widths). A project that never changed it has no key for it, so it
-# has it off; one ticked on keeps it. (A "test" key saved before 0.1.14, A test for the change's,
+# has it off; one ticked on keeps it. (A "test" key saved before 0.2.0, A test for the change's,
 # is read as nothing.)
 OFF_UNLESS_TICKED = ("ui",)
 
@@ -826,7 +826,7 @@ NO_TESTS_ROW = "No tests: only documents, slides, diagrams or data changed"
 WAITING = "Not in this run: {name}'s work waits in Ready for you"
 # ...said after the pass's own line, its count kept: "Tests passed: cmd - 56 passed, run by …".
 RUN_BY = ", run by {who} after the last change"
-# The answer ended with agents of it still at work (0.1.14): its end check waits for their work.
+# The answer ended with agents of it still at work (0.2.0): its end check waits for their work.
 NOT_CHECKED_AT_WORK = "Not checked: agents of this answer are still at work"
 # A turn whose only change a command made - no change of it on record.
 UNRECORDED = "A command of this answer may have changed files KOLONİ did not record: {command}"

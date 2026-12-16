@@ -41,7 +41,7 @@ DIAGRAM = ("diagram_image",)
 # a role's `show` only says what the role is for; make it a real grant when a role must be
 # kept from showing files.
 # add_skill only proposes: a skill is added on the user's card; so does ask_folder
-# a folder outside the project. add_task and change_task do not since 0.1.14: a task is added or
+# a folder outside the project. add_task and change_task do not since 0.2.0: a task is added or
 # changed at once, on the record, for the user to remove or reopen.
 # shortcut: the Lead holds every tool, so the backlog's four schemas (some 500 tokens) ride on
 # each of its steps - it must have them to hand them on (`effective_tools`). Tell "may hand
@@ -98,7 +98,7 @@ def tools_off(session: Session) -> frozenset[str]:
     return off | {"read_page"} if "http_request" in off else off
 
 
-# The project's backlog: read it, add to it and change it - at once, on the record (0.1.14).
+# The project's backlog: read it, add to it and change it - at once, on the record (0.2.0).
 BACKLOG = ("read_backlog", "add_task", "change_task", "assess_task")
 # The shared notebook: a note changes nothing, so every role may write and read them.
 NOTEBOOK = ("post_note", "read_notes")
@@ -654,7 +654,7 @@ COORDINATOR = "lead"
 def title_of(role_name: str, team: str | None = None) -> str:
     """A role's name in sentences and on screen.
     The Lead role is the Orchestrator, a team's lead (`team`: its team's name) is the "<Team>
-    lead" (F640: "coordinator" until 0.1.14), any other its name as `shown_name` gives it. Its name,
+    lead" (F640: "coordinator" until 0.2.0), any other its name as `shown_name` gives it. Its name,
     in the API and in `spawn_agent` stays "Lead" / "<Team> lead".
     shortcut: a role of the user's own named "Orchestrator" clashes with the Lead's title in
     text only; refuse that name in `check_name` if a user is seen to make one."""

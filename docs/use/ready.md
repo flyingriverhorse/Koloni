@@ -84,7 +84,7 @@ Some ways in open a tab of their own:
 - **Decided for you**: the project's decisions, with **OK** and **Change** - see
   [Decisions](decisions.md).
 
-There is no morning report any more (it went in 0.1.14 with ☾ Away): what work you left running did
+There is no morning report any more (it went in 0.2.0 with ☾ Away): what work you left running did
 is in its chat - the Orchestrator's last answer -, what it left for your word is here as cards, and what
 was decided for you is under **Decided for you** ([Leaving work running](../automation/overnight.md)).
 
@@ -115,11 +115,11 @@ What waits:
   or a change (**Change** / **Reject**). A task the Orchestrator adds with `add_task` is on To-do at
   once, a row of **Decided for you**; it waits here as a proposal only where its words read like orders
   to an agent ([Follow-up tasks](../automation/todo.md#follow-up-tasks)). A task it added for you at
-  Full auto before 0.1.14 is under **Decided for you** (**OK** / **Change → Reject**).
+  Full auto before 0.2.0 is under **Decided for you** (**OK** / **Change → Reject**).
 - **Memory** proposals (**Approve**, **Approve as edited**, **Reject**) and suggested preferences
   (**Every project** / **This project** / **Not now** - This project only for your own sentence, the
   Orchestrator's pick first). See [Memory](../memory.md#who-writes-what).
-- An older night's jobs (☾ Away, before 0.1.14) have no row of their own: work one left in a copy is a
+- An older night's jobs (☾ Away, before 0.2.0) have no row of their own: work one left in a copy is a
   card of its chat, under **Chats**. What a night parked is on record only and never runs: run it
   yourself, or ask in its chat.
 

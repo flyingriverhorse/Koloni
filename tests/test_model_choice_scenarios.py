@@ -162,7 +162,7 @@ def looks(n):
     return step(call("list_dir", {}, f"c{n}"), i=5, o=2)
 
 
-# (a role's step limit, its other case until 0.1.14, is gone)
+# (a role's step limit, its other case until 0.2.0, is gone)
 @pytest.mark.parametrize("limit, why", [({"max_tokens": 10}, "token")])
 def test_an_agent_over_its_roles_limit_stops_and_its_opener_goes_on(
     make_client, wait_run, project_dir, limit, why

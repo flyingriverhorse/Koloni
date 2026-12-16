@@ -1,4 +1,4 @@
-"""0.1.14 take_in, after its two security reviews: a call names ONE card - by its handle, or by a
+"""0.2.0 take_in, after its two security reviews: a call names ONE card - by its handle, or by a
 name that fits one takeable card and no other agent of this turn - an agent told to go on is no
 card to take, a Stop never drops waiting work nor splits a take-in from its record, take_in is a
 plain chat turn's the user started, and every Orchestrator kind is offered it (its sub-agents never). Each written failing first: the reviews'
@@ -45,7 +45,7 @@ from tests.test_take_in_tool import (
     taken,
 )
 
-# Every agent of a plain chat's Orchestrator works on a git branch of its own (0.1.14).
+# Every agent of a plain chat's Orchestrator works on a git branch of its own (0.2.0).
 start = partial(start, repo=True)
 
 
@@ -195,7 +195,7 @@ def test_an_agent_told_to_go_on_has_no_card_to_take_until_it_is_done(
     make_client, wait_run, project_dir
 ):
     """The review's probe: after message_agent(how "leave") the agent was at work, take_in
-    answered (0.1.14's TAKEN) and its half-done edit went in. Its kept card is withdrawn as it goes on."""
+    answered (0.2.0's TAKEN) and its half-done edit went in. Its kept card is withdrawn as it goes on."""
     held = Gate()
     coder = [
         step(edit("two", "TWO-agent")),

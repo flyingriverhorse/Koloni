@@ -344,7 +344,7 @@ def beta_notes(settings_env):
 
 
 def test_the_chosen_side_of_an_old_comparison_asks_no_model_at_the_choice(beta_notes, project_dir):
-    """Until 0.1.14 the chosen side's findings were noted at the choice, by the fast model, where
+    """Until 0.2.0 the chosen side's findings were noted at the choice, by the fast model, where
     automatic notes were on (the setting a database may still hold): now nothing is asked."""
     from sqlalchemy import text as sql
 

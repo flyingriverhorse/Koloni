@@ -1,5 +1,5 @@
 """A program asked only its version or its help (`node --version`, `git --help`, `python -V`) is
-judged like any other command (0.1.14). 0.1.13 let eight programs' probes by Full auto's judge where
+judged like any other command (0.2.0). 0.1.13 let eight programs' probes by Full auto's judge where
 found on PATH outside the folder and the project (F605: the judge had no room); the judge is always
 asked since, every judge out of room runs it as with the judge off, and the door - a rule table
 that needed a second guard and two review rounds - is gone."""

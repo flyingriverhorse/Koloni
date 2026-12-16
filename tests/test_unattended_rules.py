@@ -1,4 +1,4 @@
-"""Step 8, S4 (0.1.14): with ☾ Away gone there is one rule set whether the user is there or not -
+"""Step 8, S4 (0.2.0): with ☾ Away gone there is one rule set whether the user is there or not -
 the chat's level, the command gate, Full auto's judge. Work left running is an agent that lives on
 after its answer, or an answer its report wakes; these pin, by running them, what the day's rules
 do there for the lines the night alone held (plan §4: N1 a hidden program, N2 an install, N12 a

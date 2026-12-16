@@ -70,7 +70,7 @@ def desktop(monkeypatch):
 
 
 def test_a_settings_row_with_the_scouts_follow_up_tasks_loads_and_says_nothing_of_them(client):
-    """A row of the old shape (before 0.1.14): the Scout's follow-up tasks on, from a tier - read
+    """A row of the old shape (before 0.2.0): the Scout's follow-up tasks on, from a tier - read
     by nothing now, and refused if a script still sends them."""
     with client.app.state.session_factory() as session:
         own = app_settings(session)

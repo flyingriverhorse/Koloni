@@ -13,7 +13,7 @@ def sse_body(*chunks: dict) -> bytes:
 
 
 def waited(step: StepResult, tools) -> StepResult:
-    """Since 0.1.14 (step 4, S5) the Orchestrator's spawn_agent goes on by default where it is
+    """Since 0.2.0 (step 4, S5) the Orchestrator's spawn_agent goes on by default where it is
     offered so ("Optional, false: ..."): the suite's scripted Orchestrator still waits for the
     agents it opens - each test is about something else - unless a call says `background: None`
     (the default, said: tests/test_spawn_goes_on.py) or True."""

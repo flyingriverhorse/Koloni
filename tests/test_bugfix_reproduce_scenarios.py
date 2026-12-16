@@ -371,7 +371,7 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
     make_client, wait_run, project_dir, monkeypatch
 ):
     # (Review of 45938d42: the scan held the whole app still - `Copy.changes` reads every file.
-    # A write as the very next call of the same answer lands after the set is taken. Since 0.1.14
+    # A write as the very next call of the same answer lands after the set is taken. Since 0.2.0
     # the Debugger here works in the project itself - no git branch in this folder - whose test
     # files `tests_of` reads with `copies._scan`, as walked here.)
     import asyncio

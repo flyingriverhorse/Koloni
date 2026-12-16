@@ -48,7 +48,7 @@ def test_a_docs_turn_checks_links_and_runs_no_tests(make_client, wait_run, guide
 def test_a_deck_a_diagram_and_data_are_said_not_checked_with_the_documents(
     make_client, wait_run, guide
 ):
-    # (0.1.14: no reader of KOLONİ's - said as any file the documents' check does not read is)
+    # (0.2.0: no reader of KOLONİ's - said as any file the documents' check does not read is)
     client, model = make_client(
         [write("deck.pptx", "x"), write("flow.drawio", "<x", "w2"), asked("k502"), text("done")],
         executor=ScriptedExecutor([]),

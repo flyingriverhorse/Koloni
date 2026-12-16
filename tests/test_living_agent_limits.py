@@ -1,4 +1,4 @@
-"""Step 8, S4 (0.1.14): with ☾ Away gone, work left running is an agent that works on after its
+"""Step 8, S4 (0.2.0): with ☾ Away gone, work left running is an agent that works on after its
 answer - and the two settings that held a night's job (Settings › Limits: "minutes with nothing
 moving", "hours at most") hold it now. Its idle clock is Settings' minutes, kept past the answer;
 at the hours KOLONİ stops it, its copy kept - a native CLI's too, which has no idle clock - but

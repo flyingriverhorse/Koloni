@@ -60,7 +60,7 @@ def test_an_earlier_turns_word_never_runs_a_push(judging, wait_run, project_dir)
 @pytest.mark.no_po
 @pytest.mark.judge
 def test_the_same_words_in_this_turn_leave_a_push_to_main_its_card(judging, wait_run, project_dir):
-    # (until 0.1.14 they ran it; since then no push runs on the check of your words alone - one to
+    # (until 0.2.0 they ran it; since then no push runs on the check of your words alone - one to
     # main is a card whatever they say: tests/test_push_leave.py)
     client, _lead, _judge, executor = judging(
         [cmd("git push origin main"), text("left it")],

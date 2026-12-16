@@ -741,7 +741,7 @@ def asked_how_hard(
     """Whom KOLONİ asks a small request of its own for the Lead (`would`): the first fast
     model that may be picked for it now and that can answer with every tool off (`askable`).
     None: nobody is asked. (Named after the "how hard" question it was made for, gone since
-    0.1.14.) `tier`: another tier's first, for another request of KOLONİ's own (a recipe
+    0.2.0.) `tier`: another tier's first, for another request of KOLONİ's own (a recipe
     drawn: balanced)."""
     return next(askable(session, would, clients, tier), None)
 

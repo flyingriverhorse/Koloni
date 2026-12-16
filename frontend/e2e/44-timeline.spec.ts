@@ -8,7 +8,7 @@ import { askBeforeOpening, contrasts, openFreshConversation, repoProject, shot }
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// 0.1.14: the Coder works on a git branch of its own, which a project that is a repository holds.
+// 0.2.0: the Coder works on a git branch of its own, which a project that is a repository holds.
 let root = ''
 test.beforeEach(() => {
   root = repoProject('44')

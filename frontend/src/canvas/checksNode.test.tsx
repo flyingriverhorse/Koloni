@@ -521,7 +521,7 @@ test('S3: KOLONİ’s Reviewer is drawn in the Checks box, not as a node of its 
   expect(graph.nodes.find(n => n.kind === 'checks')?.data).toMatchObject({ running: null })
 })
 
-test('S5a: a kind of work is one line, as a test run is - its files that passed and failed; a kind no longer checked (0.1.14: data, slides, on record from before) shows each row as it is', () => {
+test('S5a: a kind of work is one line, as a test run is - its files that passed and failed; a kind no longer checked (0.2.0: data, slides, on record from before) shows each row as it is', () => {
   const rows = [
     row('note', 'No tests: only documents, slides, diagrams or data changed'),
     row('passed', 'README.md: 3 links, all found', { kind: 'docs' }),

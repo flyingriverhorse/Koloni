@@ -1,5 +1,5 @@
 """Where an agent the Orchestrator opens works is decided once, before its opener hears it began
-(0.1.14, the second review of `k-dal-her`): its own branch - a new one where its old one cannot be
+(0.2.0, the second review of `k-dal-her`): its own branch - a new one where its old one cannot be
 opened again - or, where git holds none, the project itself; it and its opener are told, never
 silently. A branch KOLONİ made a moment ago for a worktree git then could not make is removed."""
 

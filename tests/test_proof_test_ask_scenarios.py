@@ -1,5 +1,5 @@
 """Kanıtlı bitiş S2: a turn's Checked section names the new tests and a test it removed. Since
-0.1.14 no turn is asked for a test at its end (A test for the change is gone): an agent that writes
+0.2.0 no turn is asked for a test at its end (A test for the change is gone): an agent that writes
 and runs code is told, with the tests near its change, to add or update a test or say why none
 fits; the Orchestrator that the main check is its run_checks (0.2.0: no answer's end checks)."""
 
@@ -18,7 +18,7 @@ from tests.test_spawn import spawn
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would take a scripted step)
 
-ASKED = "Not the end yet: a.py changed and no test did."  # (the ask of before 0.1.14)
+ASKED = "Not the end yet: a.py changed and no test did."  # (the ask of before 0.2.0)
 TEST_A = "def test_a():\n    assert True\n"
 
 
@@ -30,7 +30,7 @@ def asked_for_a_test(model) -> int:
 
 
 def test_a_change_without_a_test_is_not_asked_for_one(make_client, wait_run, project_dir):
-    # (0.1.14: whatever Settings saved for the box - an old project's "test": true too)
+    # (0.2.0: whatever Settings saved for the box - an old project's "test": true too)
     executor = ScriptedExecutor([PASS])
     client, model = make_client(
         [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
@@ -154,7 +154,7 @@ def test_a_coder_is_told_to_run_nearby_tests(make_client, wait_run, project_dir)
     )
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     wait_run(client, cid, run_id)
-    # (and, since 0.1.14, to add or update a test for its change - A test for the change's ask gone)
+    # (and, since 0.2.0, to add or update a test for its change - A test for the change's ask gone)
     assert OWN_TESTS in str(model.calls_of["Coder"][0][0]["content"])
     assert "add or update a test for it" in OWN_TESTS
     assert OWN_TESTS not in str(model.calls_of["Lead"][0][0]["content"])

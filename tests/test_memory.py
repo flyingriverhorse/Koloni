@@ -203,7 +203,7 @@ def without_memory(tools):
         "recall_output",
         *SERVING_TOOLS,
         *("run_checks", "read_status", *AT_WORK_TOOLS),  # (0.1.9; the turn tools: 0.1.11)
-        "take_in",  # (0.1.14)
+        "take_in",  # (0.2.0)
     )
     if tools and isinstance(tools[0], str):
         return [name for name in tools if name not in later]
@@ -249,7 +249,7 @@ def without_memory(tools):
             said = re.sub(r" \(of your team[^)]*\)", "", said)
             fn["description"] = said.replace("ask s", "ask somebody s").split(" In a job's turn")[0]
         if tool["function"]["name"] == "spawn_agent":
-            # An agent the Orchestrator opens goes on by default (0.1.14): one sentence for another.
+            # An agent the Orchestrator opens goes on by default (0.2.0): one sentence for another.
             fn = tool["function"]
             fn["description"] = fn["description"].replace(SPAWN_GOES_ON, WAITS_FOR_IT)
             # The reason for a pick came later too (slice 25c): one more input, no other word.

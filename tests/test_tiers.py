@@ -456,7 +456,7 @@ def test_what_is_one_tier_up_is_said_from_the_model_the_agent_ran_on(
     assert reviewer == "succeeded" and "tier" not in heard
 
 
-# --- "Orchestrator model: automatic", gone since 0.1.14 -----------------------------------------
+# --- "Orchestrator model: automatic", gone since 0.2.0 -----------------------------------------
 
 
 def test_a_chat_stored_as_automatic_runs_on_its_own_model_and_asks_nobody_how_hard(

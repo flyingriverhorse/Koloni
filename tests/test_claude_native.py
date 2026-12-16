@@ -1727,7 +1727,7 @@ def test_a_task_its_own_sub_agent_adds_is_recorded_as_that_sub_agents(
 ):
     # Claude Code's own sub-agent calls KOLONİ's add_task under the Orchestrator's name; its hook
     # says which sub-agent (`agent_type`): the call is recorded under it. Its task stays on To-do
-    # (added at once, 0.1.14).
+    # (added at once, 0.2.0).
     inside = {"parent": "toolu_sub", "agent_type": "Explore"}
     client, provider, _ = claude_app(
         [

@@ -48,7 +48,7 @@ sent for you - with Plan first and model as Settings › How agents work ›
 add it.*
 
 Agents with the To-do tools - the Orchestrator, the Hive keeper and the Scout - add tasks and change
-them themselves, with no card (since 0.1.14). A task an agent adds may name its story: one of the
+them themselves, with no card (since 0.2.0). A task an agent adds may name its story: one of the
 project's open stories by its title, or a new one, which shows on the list with it; a story an agent
 opened goes when its last task is deleted or moved out of it. The task's row says who added it
 (*Added by the Orchestrator*). How tasks get on the list and what the Orchestrator may do to them:
@@ -59,9 +59,9 @@ else that waits:
 
 | What waits | Buttons |
 |---|---|
-| A new task whose words read like orders to an agent, or one proposed before 0.1.14 | **Add to To-do** / **Edit** / **Not wanted** |
+| A new task whose words read like orders to an agent, or one proposed before 0.2.0 | **Add to To-do** / **Edit** / **Not wanted** |
 | A task an agent thinks is done ("done?") | **Done** / **Not yet** |
-| A change an agent proposed before 0.1.14 | **Change** / **Reject** |
+| A change an agent proposed before 0.2.0 | **Change** / **Reject** |
 
 When several new tasks wait, **Approve all** adds them all. **Edit** opens the task's title and detail;
 change them, then press **Add to To-do**.
@@ -102,7 +102,7 @@ changed them. An agent's assessment that reads like orders
 is not kept, and the chat warns you. Reading the list, it
 can ask for the open tasks only, one status, or one story.
 
-Until 0.1.14 KOLONİ also asked a fast model, in the **Scout**'s name, after each answer that did something,
+Until 0.2.0 KOLONİ also asked a fast model, in the **Scout**'s name, after each answer that did something,
 for at most three follow-up tasks - and at Full auto the Orchestrator's model decided them with one more
 request. That is gone, with its setting and its box on the canvas. Proposals it made before still show
 ("Proposed by the Scout, from: ..."), and are still yours to add or turn down. One the Orchestrator added
@@ -163,7 +163,7 @@ it). A story whose tasks are all filtered out still shows when its own state fit
 
 Each story keeps a short notebook: in its panel on To-do, and **📓 notes** on the
 [strip over a chat](../use/chat-and-canvas.md#what-the-chat-shows) the story works in. A task of no story
-keeps its own (since 0.1.10): a task done in a chat (and a ☾ Away job's, before 0.1.14),
+keeps its own (since 0.1.10): a task done in a chat (and a ☾ Away job's, before 0.2.0),
 with **📓 N notes** beside the task. It is the job's notebook, for as long as the job runs: what its next
 answers go on from. Each note is one line - a **decision**, a **file**, a **result**, a **question** or a
 **note** - with who wrote it:
@@ -231,12 +231,12 @@ chat), starts nothing, and nothing holds on it - and marks it **done** with
 its evidence once it is. You decide when each is done (**Done**, **Reopen**).
 
 A task's row links to the chat that works on it. **Stop everything** stops that work as any other.
-Before 0.1.14 the page had **Do in chat**, a queue above the message box and **Fix it** on a stuck task;
+Before 0.2.0 the page had **Do in chat**, a queue above the message box and **Fix it** on a stuck task;
 they are gone: a task an older version left queued or doing simply sits on the list.
 
 ### A story's branch
 
-Until 0.1.14 a story's tasks ran on a git branch of the story's own (`koloni/<its name>-<4 characters of
+Until 0.2.0 a story's tasks ran on a git branch of the story's own (`koloni/<its name>-<4 characters of
 its id>`), merged when you closed the story. That branch is gone with To-do's runner: **Close story** now
 only closes the story - a change of its state, no check, no merge. Work an earlier version left on a story's
 branch stays in git, untouched: merge it with plain git, or ask the Orchestrator to.

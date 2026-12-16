@@ -2,7 +2,7 @@
 
 `recall` also looks in what was said in the project's earlier turns - the user's messages,
 the lead's answers, agents' reports - and says whose words they are; never in what a tool
-returned, never in another project. Until 0.1.14, where the user switched it on, a fast model
+returned, never in another project. Until 0.2.0, where the user switched it on, a fast model
 noted what a finished turn found; what it wrote still loads.
 """
 
@@ -117,7 +117,7 @@ def test_how_a_word_is_spelled_does_not_hide_what_was_said(make_client, wait_run
     assert "hesaplanır" not in nothing
 
 
-# --- notes made by themselves, gone in 0.1.14: what they left still loads --------------------
+# --- notes made by themselves, gone in 0.2.0: what they left still loads --------------------
 
 # What 0.1.13 wrote with automatic notes on, its fields copied from the rows a real turn left
 # (`memory.note_by_itself`, `AgentRunner._note_what_it_found`): a note and a suggested preference

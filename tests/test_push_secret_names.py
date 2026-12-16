@@ -1,4 +1,4 @@
-"""A secret by its name in what a push brings in (0.1.14): the git tool's push refuses it; a typed
+"""A secret by its name in what a push brings in (0.2.0): the git tool's push refuses it; a typed
 `git push` that would go on two keys at Full auto (`RiskJudgeMixin._push_goes`) takes the git
 tool's last look (`git_tool_mixin._looked_again`) and is its card where it finds one, or cannot
 read what the push sends; any other push card says what this repository's record of the remote

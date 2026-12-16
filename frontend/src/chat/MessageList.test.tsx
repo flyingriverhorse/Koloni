@@ -1365,7 +1365,7 @@ test('a plan turn ends with its plan card; the decision goes with the turn it is
 
 const AT = '2026-10-26T10:42:00'
 
-test('0.1.14: a message whose work changed files has no ↺ Undo beside it - taking work back is git’s revert', () => {
+test('0.2.0: a message whose work changed files has no ↺ Undo beside it - taking work back is git’s revert', () => {
   const messages = [{ ...userMessage('a', 'make a'), created_at: AT }]
   const fileChanges = [fileChange('fa', 'a', { path: 'a.txt' })]
   render(<MessageList {...handlers} state={convState({ runs: [run('a', 'completed')], messages, fileChanges })} />)
@@ -1848,7 +1848,7 @@ test('what KOLONİ told the lead the same, several times in a row, is one line w
   expect(screen.getAllByText('Same words.')).toHaveLength(2)
 })
 
-test('a card that the Orchestrator’s model is slow, stored before 0.1.14, is not shown however it ended', () => {
+test('a card that the Orchestrator’s model is slow, stored before 0.2.0, is not shown however it ended', () => {
   const said = 'Codex · gpt-6-astra has not answered for 5 min. Keep waiting, or stop this turn and pick another model?'
   const asked = question('q', 'r', {
     tool_call_id: null,
@@ -1861,7 +1861,7 @@ test('a card that the Orchestrator’s model is slow, stored before 0.1.14, is n
     agents: [agent('r', 'interrupted')],
     messages: [userMessage('r', 'do it')],
   })
-  // (Answered, closed as its model spoke or the turn ended, or cut short by the restart that brought 0.1.14.)
+  // (Answered, closed as its model spoke or the turn ended, or cut short by the restart that brought 0.2.0.)
   for (const over of [
     { status: 'answered' as const, answer: 'Keep waiting' },
     { status: 'cancelled' as const },
@@ -2297,7 +2297,7 @@ the rest`,
   expect(container.querySelector('details.turn-steps')!.nextElementSibling?.textContent ?? '').not.toMatch(/^↳/)
 })
 
-test('an old night’s closing line (0.1.14: its report is gone) stays a plain line in the new flow: outside the fold', () => {
+test('an old night’s closing line (0.2.0: its report is gone) stays a plain line in the new flow: outside the fold', () => {
   const night = {
     ...assistantMessage('w', 'r', 'While you were away: 2 done - on the canvas'),
     role: 'away' as const,

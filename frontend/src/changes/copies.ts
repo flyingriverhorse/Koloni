@@ -4,7 +4,7 @@ import type { ConvState } from '../state/applyEvent'
 
 /**
  * A sub-agent changes files in a working copy of the project of its own: the project gets
- * the changes once its work is over and they are taken in - asked for once per agent where you are asked (0.1.14:
+ * the changes once its work is over and they are taken in - asked for once per agent where you are asked (0.2.0:
  * in a chat turn you started, by the Orchestrator's take_in or your Take in). An agent
  * it opens works in the same copy. The lead, and a CLI with tools of its own, work in the
  * project itself.

@@ -962,7 +962,7 @@ test.describe('proven finish (0.1.6)', () => {
     await expect(page.getByRole('menu', { name: 'Checks: more' })).toBeVisible()
   })
 
-  // 0.1.14: the Orchestrator ran the user's tests after its last change - the end takes that run, its count beside who ran it.
+  // 0.2.0: the Orchestrator ran the user's tests after its last change - the end takes that run, its count beside who ran it.
   // shortcut: fixme - on 16 Dec 2026 its Checked read "Not checked: no check ran after this answer's change (run_checks was not
   // called)", though checked.md and the CHANGELOG still say a run_command test run counts; no page shows checked-run-by.png.
   // Back on once that is decided.
@@ -1058,7 +1058,7 @@ test.describe('Candidates from the chat (0.1.12)', () => {
   })
 
   test("two candidates on their branches, and KOLONİ's order of them", async ({ page }) => {
-    // (0.1.14: ordinary agents, each on a git branch of its own - in a project that is a repository)
+    // (0.2.0: ordinary agents, each on a git branch of its own - in a project that is a repository)
     const root = repoProject('shots-54')
     await setProject(page, { spawn_approval: 'never' }, root)
     const cid = await openFreshConversation(page, { leadWrites: false, root })
@@ -1093,7 +1093,7 @@ test.describe('Candidates from the chat (0.1.12)', () => {
 
 // (Last: its project, a repository in a temp folder, is listed on the Project page and Memory of the pictures before it.)
 test('talking while agents work: the answer ends, the Coder works on, the line over the chat', async ({ page }) => {
-  // (0.1.14, as 92: the Coder goes on after the answer on a git branch of its own - in a project that is a repository)
+  // (0.2.0, as 92: the Coder goes on after the answer on a git branch of its own - in a project that is a repository)
   const root = repoProject('shots-92')
   await setProject(page, { spawn_approval: 'never' }, root)
   const id = await openFreshConversation(page, { root })

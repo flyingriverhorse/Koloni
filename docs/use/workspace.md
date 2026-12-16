@@ -73,7 +73,7 @@ Moving the chat to another folder turns **Always run in this chat** off.
 
 ## Working copies
 
-**Each agent on a branch of its own (0.1.14).** Every agent the Orchestrator opens in a chat you write
+**Each agent on a branch of its own (0.2.0).** Every agent the Orchestrator opens in a chat you write
 to, and that may change files, works on a git branch of its own - `koloni/coder-3f2a91`, or the name
 the Orchestrator gives it - in a worktree of its own ([below](#where-copies-and-worktrees-are)); its box
 on the canvas says "works on branch koloni/coder-3f2a91". What it changes is committed on that branch
@@ -87,7 +87,7 @@ killed, the machine off), nothing could commit it: at the next start its worktre
 [kept card](#taking-work-in) of yours - **Take in** or **Discard** - and the chat says so.
 Such a card is merged whole: to take one file of it, ask the Orchestrator - it uses git. To take merged
 work back out, ask it too: the git tool reverts its commit.
-An agent on a CLI run **Native** with its own tools - Claude Code, Codex, and since 0.1.14 GitHub
+An agent on a CLI run **Native** with its own tools - Claude Code, Codex, and since 0.2.0 GitHub
 Copilot CLI - works on its branch the same way: its own file tools' writes outside its worktree are refused (a
 shell command that writes there is asked about, as any command is), and
 the answer need not wait for it.
@@ -171,7 +171,7 @@ KOLONİ reads the command as written: a path built in a script is not seen.
 
 ### Where copies and worktrees are
 
-| Your project | A sub-agent's copy | A branch's worktree (an agent's on a branch, a team lead's; a ☾ Away job's from before 0.1.14) |
+| Your project | A sub-agent's copy | A branch's worktree (an agent's on a branch, a team lead's; a ☾ Away job's from before 0.2.0) |
 |---|---|---|
 | In git | Outside it: `runtime/copies/`, or your data folder (`%LOCALAPPDATA%\KOLONI\copies\` on Windows, `~/.local/share/KOLONI/copies/` elsewhere) where the runtime folder sits in a repository or beside an `AGENTS.md` / `CLAUDE.md` | In the project: `.koloni/worktrees/<id>/<agent>/tree` |
 | Not in git | In the project: `.koloni/copies/<id>/<agent>/tree` | - (no git, no branch) |
@@ -265,7 +265,7 @@ work in is still card by card, and the temporary copy is removed every time. See
 
 ### Two agents and one file
 
-Two agents on branches of their own never wait for each other (0.1.14): each changes the file on its own
+Two agents on branches of their own never wait for each other (0.2.0): each changes the file on its own
 branch, and they meet at the merge - the second card's **Merge** merges cleanly where their changes do
 not touch, and a branch that does not merge cleanly goes back to its agent, which brings it up to date.
 
@@ -293,7 +293,7 @@ finished branch by itself.
 
 <a id="a-finished-branch-waits-on-its-card-0114"></a>
 
-### A finished branch waits on its card (0.1.14) { #a-finished-branch-waits-on-its-card }
+### A finished branch waits on its card (0.2.0) { #a-finished-branch-waits-on-its-card }
 
 In every answer but a plan's, a finished branch is not merged by itself at any level - and it holds
 nothing open: KOLONİ commits it and leaves it on its card. The card stays after
@@ -311,7 +311,7 @@ your own file there) is never merged or sent from that card, even once it is on 
 went on. Such a card - and one whose agent was given a secret while it worked, though nothing was held back - is
 yours alone: the Orchestrator cannot take it in, and your **Merge** (or **Open pull request**) first says so once -
 once that work is over KOLONİ does not look for that secret elsewhere on the branch (a secret's value lives only
-while the work it was given in goes on, as before 0.1.14). KOLONİ's own commit never takes a file named as a secret (`.env`, `.env.test`,
+while the work it was given in goes on, as before 0.2.0). KOLONİ's own commit never takes a file named as a secret (`.env`, `.env.test`,
 `id_rsa`, a `.pem`, `token.json` - the names a branch's start leaves out): it stays in the worktree,
 uncommitted, the worktree stays behind the card, and the card - naming the files held back - is yours alone.
 Where the agent committed such a file itself, the card says so before your **Merge** ("The agent's own commits

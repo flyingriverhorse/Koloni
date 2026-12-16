@@ -6,7 +6,7 @@ import { OWN, openFreshConversation, putAppBack, rail, repoProject, setProject }
 // (The app's settings outlive the spec: what it changed is put back for the specs after it.)
 test.afterAll(async ({ request }) => putAppBack(request))
 
-// 0.1.14 (step 8, S4): ☾ Away is gone - leaving work running is a sentence you type. "do these two, I'm going": the
+// 0.2.0 (step 8, S4): ☾ Away is gone - leaving work running is a sentence you type. "do these two, I'm going": the
 // Orchestrator opens two agents in the background and its answer ends. Coder's report wakes an answer that takes its work
 // in and notes the decision under Decided for you; Tester's command waits on its card and holds Tester alone - Coder
 // finished meanwhile. The stand-in model: fake-model.mjs, `leave`.

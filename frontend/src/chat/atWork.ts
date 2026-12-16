@@ -18,7 +18,7 @@ const WORKING: ReadonlySet<Agent['status']> = new Set(['queued', 'running', 'wai
 /** The turn at work in the chat - also while it waits for your answer on a card: its agents work on. */
 export const runningTurn = (conv: ConvState): Run | null => activeRun(conv)
 
-/** A turn that ended: its answer is over, an agent of it may work on (0.1.14). */
+/** A turn that ended: its answer is over, an agent of it may work on (0.2.0). */
 const ENDED: ReadonlySet<Run['status']> = new Set(['completed', 'failed', 'cancelled', 'interrupted'])
 
 /** The agents below the Orchestrator at work, oldest first: the turn's at work (`run`), and those that work on after their
@@ -48,7 +48,7 @@ const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 /**
  * Task 6 (0.1.11): the line over the chat while its turn runs - "3 agents at work · step 3 of 6 · 1 waits for you ·
  * ≈ 0.40 USD": its agents at work, its Orchestrator's step, what waits for you, what it cost so far (where priced).
- * With no turn running, the agents that work on after their answer (0.1.14). Null where none of the first three is.
+ * With no turn running, the agents that work on after their answer (0.2.0). Null where none of the first three is.
  */
 export function atWorkLine(conv: ConvState, spent: Spent | null): string | null {
   const run = runningTurn(conv)
@@ -67,7 +67,7 @@ export function atWorkLine(conv: ConvState, spent: Spent | null): string | null 
     .join(' · ')
 }
 
-/** With nothing at work: the reports that wait for your next message's answer - none woke one (0.1.14). */
+/** With nothing at work: the reports that wait for your next message's answer - none woke one (0.2.0). */
 const waitLine = (reports: number) =>
   reports ? `${counted(reports, 'report waits', 'reports wait')} for your next message` : null
 

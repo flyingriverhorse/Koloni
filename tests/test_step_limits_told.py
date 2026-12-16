@@ -2,7 +2,7 @@
 clock - is reported to its opener with the rule "do not open the same job the same way again" last;
 gone on with in a later turn, its opener is told it was stopped last time. Any other end - its
 provider's failure, the user's Stop, the Orchestrator's - is reported as before; an old record of
-a step limit (gone since 0.1.14) is said nothing of."""
+a step limit (gone since 0.2.0) is said nothing of."""
 
 from types import SimpleNamespace
 

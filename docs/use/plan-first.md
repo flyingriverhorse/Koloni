@@ -31,7 +31,7 @@ and **Cancel**.
 
 ## After you approve
 
-Your click starts the work, and it runs as a message you write does (0.1.14):
+Your click starts the work, and it runs as a message you write does (0.2.0):
 
 - Each agent the Orchestrator opens works on a git branch of its own (`koloni/coder-3f2a91`), in the
   background where it may; the Orchestrator's answer can end while it works, and its report wakes a
@@ -43,7 +43,7 @@ Your click starts the work, and it runs as a message you write does (0.1.14):
   KOLONİ does not check which. It runs the project's main check with `run_checks` once the work is
   together. Or use the card's buttons ([Sub-agents](permissions.md#sub-agents)).
 - Nothing runs by itself at the end of an answer: no end check, no fix rounds, no stronger model
-  taking over (before 0.1.14 the plan's work was checked at its end and failing work sent back in
+  taking over (before 0.2.0 the plan's work was checked at its end and failing work sent back in
   rounds). Say "run the tests" and it does. See [Checked](checked.md).
 - Whose words count: the request you typed - the message the plan answers - is your word in the
   work, as a message is in a plain chat: "Add a CSV export and push it to origin." lets the push go

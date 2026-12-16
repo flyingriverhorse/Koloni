@@ -2631,7 +2631,7 @@ class AgentRunner(
         brings in (`git.merge_branch`). Of those, left out and returned by path with why: a file
         holding a secret KOLONİ knows, a new file where the project has its own (`BRANCH_THEIRS`),
         a file named as a secret (`workspace.secret_in_branch`: .env, id_rsa, .env.sample,
-        api_keys.json - the second review of 0.1.14: its merge put a new .env into `git log -p
+        api_keys.json - the second review of 0.2.0: its merge put a new .env into `git log -p
         main`; its deletion goes in, and one the agent committed itself is its branch's).
         `git.Refused` as `git.commit_branch`."""
         found = await asyncio.to_thread(copy.changes)

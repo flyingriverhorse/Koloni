@@ -56,7 +56,7 @@ def test_a_stalled_turn_says_who_stands_where_and_what_it_waits_on(
     assert lines[0] == "the run did not finish in time. Turn: running."
     assert lines[1:4] == [
         "Agents:",
-        # (0.1.14: a spawn goes on by default; one in the project itself - no git here - is
+        # (0.2.0: a spawn goes on by default; one in the project itself - no git here - is
         # waited for, and its call says so)
         "- Lead (Lead role, Local · fake-model): waiting; last tool call: spawn_agent "
         '{"role": "Coder", "task": "do A", "background": false} - running',

@@ -1125,7 +1125,7 @@ def test_code_and_docs_named_like_secrets_go_into_a_branch(path):
 
 
 # --- a team's pull request (push_one): origin's branches as origin says, never as refs here ---------
-# (Moved from the old `test_away_branch.py` as ☾ Away went (0.1.14): they guard the day's push.)
+# (Moved from the old `test_away_branch.py` as ☾ Away went (0.2.0): they guard the day's push.)
 
 
 def with_origin(repo):
@@ -1243,7 +1243,7 @@ def test_with_commits_of_yours_not_on_github_full_auto_asks_before_a_pull_reques
 
     client, cid, run_id = pr_run(make_client, repo, meanwhile)
     wait_run(client, cid, run_id, timeout=LONG)
-    # (said at the user's first click - nothing goes up - and the second opens it, 0.1.14)
+    # (said at the user's first click - nothing goes up - and the second opens it, 0.2.0)
     unpushed = PR_UNPUSHED.format(commits="1 commit", where="origin")
     merge = held_at_first_click(client, cid, log, unpushed)
     assert run(bare, "for-each-ref", "refs/heads/koloni/") == ""
@@ -1373,7 +1373,7 @@ def test_at_full_auto_a_write_into_your_shared_git_by_a_built_path_waits_and_the
     assert why_asked(snap, asked) in (BUILT_TARGET, SHARED_GIT)  # (Full auto: asked)
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     wait_run(client, cid, run_id, timeout=LONG)
-    held_at_first_click(  # (said at the user's first click, at Full auto too, 0.1.14)
+    held_at_first_click(  # (said at the user's first click, at Full auto too, 0.2.0)
         client,
         cid,
         log,
@@ -1387,7 +1387,7 @@ def test_at_full_auto_a_write_into_your_shared_git_by_a_built_path_waits_and_the
 
 @needs_merge_base
 def test_the_kept_card_says_what_of_yours_is_not_in_the_branch(make_client, wait_run, repo):
-    # (0.1.14, before any Merge: the card says it. What the merged card keeps of it waits for the
+    # (0.2.0, before any Merge: the card says it. What the merged card keeps of it waits for the
     # fix of `_as_branch` - the parked old-order tests (deleted, K3b-2).)
     client, cid, run_id = on_branch(
         make_client,

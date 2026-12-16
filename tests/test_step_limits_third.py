@@ -37,7 +37,7 @@ def proposed(snap):
 
 def asked(name):
     """Whether `name`'s spawn waits on its card, its why on it: every agent is "proposed" for a
-    moment while its place is decided (0.1.14, take_in on) - the first Coder's too, before it
+    moment while its place is decided (0.2.0, take_in on) - the first Coder's too, before it
     starts, with no why."""
     return lambda snap: [a for a in proposed(snap) if a["name"] == name and a["chosen_why"]]
 

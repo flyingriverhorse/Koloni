@@ -6,7 +6,7 @@ import { PROJECT_DIR } from './paths.mjs'
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-// 0.1.14, the second review of k-dal-her: the e2e project is a folder inside the checkout's repository, where git
+// 0.2.0, the second review of k-dal-her: the e2e project is a folder inside the checkout's repository, where git
 // holds no branch - each agent works in the project itself, one place, and two that want one file take turns.
 const NOTES = path.join(PROJECT_DIR, 'notes.txt')
 /** The file this spec's turn writes is not left behind: the specs share the backend and the project. */

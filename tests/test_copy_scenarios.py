@@ -279,7 +279,7 @@ def test_kept_copies_are_listed_in_your_data_with_what_they_take_and_go_only_on_
 
 def looping(tag):
     """The agent stops unfinished, with what it had changed: its model fails at its next step.
-    (Until 0.1.14 the step limit ended it here - 25 steps; no step is counted since.)"""
+    (Until 0.2.0 the step limit ended it here - 25 steps; no step is counted since.)"""
     return [RuntimeError(f"the model went away ({tag})")]
 
 

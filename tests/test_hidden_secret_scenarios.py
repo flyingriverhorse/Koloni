@@ -272,7 +272,7 @@ def test_a_file_in_a_working_copy_that_holds_it_is_not_taken_into_the_project(
     """A sub-agent's command writes the key into a file of its copy: at take-in the file is
     refused - no diff, no change on record - and stays in the copy. Also in UTF-16 with no BOM,
     which reads as UTF-8 text with a NUL between the value's letters. (A git project: its copy
-    is its branch's worktree, 0.1.14.)"""
+    is its branch's worktree, 0.2.0.)"""
     project_dir = repo
     writes = (
         "import os; open('env91.txt', 'wb')"

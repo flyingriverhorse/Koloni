@@ -14,7 +14,7 @@ from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, names, reported, spawn, step
 
 # `project_dir` is no git repository: an agent the Orchestrator opens there works in the project
-# itself, and its opener is told so after its report (0.1.14).
+# itself, and its opener is told so after its report (0.2.0).
 NOT_GIT = "the project folder is not the top folder of a git repository"
 
 
@@ -381,7 +381,7 @@ def test_forty_messages_between_two_agents_in_one_answer_all_arrive(
 
 
 def test_a_receiver_that_fails_fails_the_call_not_the_turn(make_client, wait_run, project_dir):
-    # (until 0.1.14 it was a step limit that failed it: there is none any more)
+    # (until 0.2.0 it was a step limit that failed it: there is none any more)
     client, model = make_client(
         [
             spawn("Researcher"),

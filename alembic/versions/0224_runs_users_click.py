@@ -1,4 +1,4 @@
-"""A turn the user's own click started (0.1.14)
+"""A turn the user's own click started (0.2.0)
 
 `runs` gets `users_click`: an approved plan's work (`approve_plan`, a plan picked of the candidates')
 and Change and redo's going-on turn - started by the user's click on the app's own page, with no

@@ -45,11 +45,11 @@ for (const theme of ['light', 'dark'] as const) {
     await note.getByRole('button', { name: 'Paste as plain text' }).click()
     await expect(box).toHaveValue(CODE)
     await expect(box).toBeFocused()
-    // (typed as Playwright types - fill and key by key - arrives typed: 0.1.14's review)
+    // (typed as Playwright types - fill and key by key - arrives typed: 0.2.0's review)
     await box.fill('o')
     await box.pressSequentially('k')
     // Prose the browser puts in itself after the paste event (here as typing would: the machine's clipboard untouched),
-    // then code the box fences: what was pasted goes with the message as its range (0.1.14: never your ask for a push).
+    // then code the box fences: what was pasted goes with the message as its range (0.2.0: never your ask for a push).
     await paste(box, ' see below')
     await page.keyboard.insertText(' see below')
     await paste(box, CODE)

@@ -76,6 +76,6 @@ On the Agents page each role chooses who picks its model: **Orchestrator**, **As
 
 The Orchestrator runs on the model chosen in the chat's model picker - or on the Orchestrator role's
 own model where you gave it one (see [Which model a chat uses](providers.md#which-model-a-chat-uses)).
-It chooses a tier for each sub-agent it opens. Until 0.1.14 the picker also had **Orchestrator model:
+It chooses a tier for each sub-agent it opens. Until 0.2.0 the picker also had **Orchestrator model:
 automatic**, which asked a fast model how hard each message was; it is gone, and a chat that had it on
 runs on its picked model.

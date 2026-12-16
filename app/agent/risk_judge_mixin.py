@@ -794,7 +794,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 seen,
                 read.force,
                 # (main, master or the default: only where a model may be asked the user's words
-                # for it - else its card at once, as before 0.1.14, nothing more read or asked)
+                # for it - else its card at once, as before 0.2.0, nothing more read or asked)
                 self._day_eligible(ctx),
                 remote,
             )
@@ -819,7 +819,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         tool: bool = False,
     ) -> tuple[str, dict | None]:
         """A push Full auto's judge called fine (`judged`) goes with no card only on a second key
-        (0.1.14): a sentence of the user's own typed words that asks for this very push
+        (0.2.0): a sentence of the user's own typed words that asks for this very push
         (`pushed`: what `_push_takes` looked at), as the day's question finds it (`_push_leave`) -
         asked after the judge, never in place of it. Without one, its card, saying why. With both,
         what it

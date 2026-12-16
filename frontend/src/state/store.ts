@@ -118,7 +118,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   /** Why the first load failed, if it did. */
   loadError: string | null
   projects: Project[]
-  /** 0.1.14: what KOLONİ said of a folder just opened as a project - made a git repository with its first commit, or
+  /** 0.2.0: what KOLONİ said of a folder just opened as a project - made a git repository with its first commit, or
    *  why not (`git_start`); shown until closed. */
   gitSaid: { project: string; said: string } | null
   /** The open chat's folder (slice 86a): null for a plain chat, or before any chat is open. */

@@ -9,7 +9,7 @@ test.use({ viewport: { width: 1440, height: 900 } })
 const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven']
 const text = (lines: string[]) => lines.map(line => `${line}\n`).join('')
 
-// 0.1.14: the Coder works on a git branch of its own, in a project that is a repository - lines.txt committed in it,
+// 0.2.0: the Coder works on a git branch of its own, in a project that is a repository - lines.txt committed in it,
 // and a pytest config of its own (the e2e project's files sit under the checkout, whose pyproject.toml pytest reads).
 let root = ''
 test.beforeEach(() => {

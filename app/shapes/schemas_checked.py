@@ -9,7 +9,7 @@ from app.checked.ledger import Reason
 
 
 def _known(value: object, known: tuple, otherwise: object) -> object:
-    """A value kept before 0.1.14 that the fix ladder alone wrote (a reason code, a pass kind):
+    """A value kept before 0.2.0 that the fix ladder alone wrote (a reason code, a pass kind):
     `otherwise`, so an old Checked section still reads - its row as its text."""
     return value if value is None or value in known else otherwise
 

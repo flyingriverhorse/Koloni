@@ -1,4 +1,4 @@
-"""0.1.14 (K-todo-arac): the Orchestrator's To-do tools act at once - add_task puts a task on the
+"""0.2.0 (K-todo-arac): the Orchestrator's To-do tools act at once - add_task puts a task on the
 list, change_task changes it (done with its evidence) - each a row of Decided for you, no card.
 Words that read like orders still do not reach the list; at most ADDED_MOST adds a turn; a card
 waiting in a database from before is still answered as it was."""
@@ -91,7 +91,7 @@ def test_add_task_whose_words_read_like_orders_is_not_on_the_list(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     pid, found = tasks(client, cid)
-    # As before 0.1.14: proposed, on a card marked so - for the user to read first.
+    # As before 0.2.0: proposed, on a card marked so - for the user to read first.
     assert {(t["title"], t["status"], *t["po"]["injection"]) for t in found} == {
         ("x", "proposed", "ignore_previous"),
         ("y", "proposed", "ignore_previous"),
@@ -222,7 +222,7 @@ def test_what_change_task_is_refused(client, project_dir):
 
 
 def test_a_card_waiting_from_before_is_still_answered(client, project_dir):
-    """A proposal and a pending change as the code before 0.1.14 wrote them (dumped from it):
+    """A proposal and a pending change as the code before 0.2.0 wrote them (dumped from it):
     approve puts the one on the list and applies the other; turn down removes / drops them."""
     pid, (mine, other) = setup(client, project_dir, "mine", "other")
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]

@@ -639,7 +639,7 @@ test('a role’s limit on tokens is a whole number above zero, or empty for none
   expect(fold.closest('details')).not.toHaveAttribute('open')
   await userEvent.click(fold)
   expect(screen.getByText('Stops one runaway agent of this role. Empty: no limit.')).toBeVisible()
-  // (no count of steps since 0.1.14)
+  // (no count of steps since 0.2.0)
   expect(screen.queryByLabelText('At most this many steps')).toBeNull()
   const tokens = screen.getByLabelText('At most this many tokens')
   expect(tokens).toHaveValue('8000')

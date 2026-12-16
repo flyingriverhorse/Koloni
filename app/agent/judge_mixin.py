@@ -314,7 +314,7 @@ class JudgeMixin:
     def _day_eligible(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether a model may be asked the day's push question in `ctx`'s turn: one measured for
         it (`judge.DAY_MEASURED`) as `_judge_model` picks it. With none, a push goes the
-        way it went before 0.1.14 - nothing more is read, run or asked for it."""
+        way it went before 0.2.0 - nothing more is read, run or asked for it."""
         if not judge.DAY_MEASURED:
             return False
         with self._factory() as session:

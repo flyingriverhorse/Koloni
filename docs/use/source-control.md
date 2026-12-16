@@ -18,7 +18,7 @@ or shaped like a key or a token, a link, a repository inside, `.koloni/`, a file
 folder has no `.gitignore`, its `node_modules`, `.venv`, `dist`, `build` and the like (kept out by the
 repository's own `.git/info/exclude`, never your files); data such as a `dump.sql` goes in - the first
 commit is local, nothing is pushed - and what was done, or why not, shows as you open the folder and on
-the Project page's **Tests and git**. A project you opened before 0.1.14 gets nothing by itself: its
+the Project page's **Tests and git**. A project you opened before 0.2.0 gets nothing by itself: its
 Project page offers **Make this a git repository**, which does the same; a folder inside a bigger
 repository, one KOLONİ never opens, one too big (over 20,000 files or 500 MB), one owned by another user
 than the one KOLONİ runs as, and a repository with no commit yet (yours to commit first) are never made one.
@@ -319,7 +319,7 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 
 A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` is a card at every level that says which filter it would run; approved, it stages with that filter alone. A `commit`, a `revert`, a `stash` set aside and a new `branch` are cards at every level, saying so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index; a `revert` is such a card too where a file the commit touches is named for one, and wherever the commit touches a `.gitattributes` or one in the folder is changed, as long as your settings have any such driver. A switch to a branch that is there, a `stash` brought back and a `pull` are cards so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
 
-`revert` (since 0.1.14, when the Undo buttons went) is `git revert --no-edit <commit>`: one new commit,
+`revert` (since 0.2.0, when the Undo buttons went) is `git revert --no-edit <commit>`: one new commit,
 as you, that takes the commit's changes out - with none of your hooks, no signing and no merge driver.
 It is refused, saying why, for a commit that is not in the branch's history (or a merge commit),
 while something is staged, while a merge, a rebase or a revert is under way, where you have
@@ -372,7 +372,7 @@ What no level and no word of yours opens for the tool:
 - It does not push commits that bring one in.
 - A push that goes elsewhere than a plain `git push` would is a card at every level, Full auto too. So
   is dropping a stash. A push to `main`, `master` or the remote's default branch is a card at
-  Auto-edit, whatever rule you keep; at Full auto it goes the door a typed push goes since 0.1.14 - your
+  Auto-edit, whatever rule you keep; at Full auto it goes the door a typed push goes since 0.2.0 - your
   sentence naming main, read by a judge model measured for that question (Codex's `gpt-6.2-astra`,
   Claude Code's `sonnet`; with any other, a card)
   ([two keys](permissions.md#two-keys-for-a-push)).

@@ -259,7 +259,7 @@ def test_codex_reaches_other_agents_and_the_user_through_koloni(native_app, wait
         "remember",
         *("recall", "stop_agent", "agents_at_work", "ask_advisor", "note_decision"),  # (0.1.11)
         "suggest_preference",
-        "take_in",  # (0.1.14)
+        "take_in",  # (0.2.0)
         "recall_output",
     ]
     assert [reported(r["content"][0]["text"]) for r in seen["results"]] == [
@@ -922,7 +922,7 @@ def test_a_siblings_write_is_not_put_down_to_the_native_agent(
 def test_two_native_agents_each_in_a_copy_of_its_own_work_at_once(
     native_app, wait_run, repo, tmp_path
 ):
-    project_dir = repo  # (a git project: each agent works on a branch of its own, 0.1.14)
+    project_dir = repo  # (a git project: each agent works on a branch of its own, 0.2.0)
     from tests.test_spawn import call, step
 
     go, runs = tmp_path / "go", tmp_path / "runs.log"
@@ -1015,7 +1015,7 @@ def test_a_codex_lead_waits_for_a_codex_coder_whose_copy_cannot_be_made(
 def test_a_codex_leads_own_command_is_not_put_down_to_its_coder_at_work_beside_it(
     native_app, wait_run, repo, tmp_path
 ):
-    project_dir = repo  # (a git project: each agent works on a branch of its own, 0.1.14)
+    project_dir = repo  # (a git project: each agent works on a branch of its own, 0.2.0)
     go, lead_go, runs = tmp_path / "go", tmp_path / "lead-go", tmp_path / "runs.log"
     client, provider, _default = native_app(
         [
@@ -1084,7 +1084,7 @@ def test_a_native_agent_cannot_be_left_a_note(native_app, wait_run, project_dir,
 
 @needs_git
 def test_a_native_agent_can_open_a_native_sub_agent(native_app, wait_run, repo, tmp_path):
-    project_dir = repo  # (a git project: each agent works on a branch of its own, 0.1.14)
+    project_dir = repo  # (a git project: each agent works on a branch of its own, 0.2.0)
     # Every agent here is Codex with the same script: each opens a Coder until the depth
     # limit says no. The Coder works in a copy of its own: the Lead's call is answered
     # "started" and the report read in one more run (B-199). Coder 2 shares the Coder's copy:
@@ -1114,7 +1114,7 @@ def test_a_native_agent_can_open_a_native_sub_agent(native_app, wait_run, repo, 
     cid, run_id = start(client, project_dir, provider)
     snap = wait_run(client, cid, run_id, timeout=40)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    # (Its Coder works on past the answer, and its report wakes the one that reads it: 0.1.14.)
+    # (Its Coder works on past the answer, and its report wakes the one that reads it: 0.2.0.)
     assert woken_one(client, cid, 40).status == "completed"
     snap = settled(client, cid, LONG)
     assert _names(snap) == {"Lead": "completed", "Coder": "completed", "Coder 2": "completed"}
@@ -1133,7 +1133,7 @@ def test_what_a_sub_agents_command_made_is_not_put_down_to_its_native_parent(
     from tests.test_spawn import call, step
     from tests.test_wake_scenarios import woken_one
 
-    project_dir = repo  # (a git project: the Coder works on a branch of its own, 0.1.14)
+    project_dir = repo  # (a git project: the Coder works on a branch of its own, 0.2.0)
     client, provider, default = native_app(
         [
             {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "make files"}},

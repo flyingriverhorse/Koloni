@@ -1,4 +1,4 @@
-"""Pushes KOLONİ does not read as one it knows (0.1.14). A push it knows - `git push` in the shapes
+"""Pushes KOLONİ does not read as one it knows (0.2.0). A push it knows - `git push` in the shapes
 `push_judge.shape` reads - goes the door every push at Full auto goes; these
 spell a push (or may) in a way no gate reads, so each is asked at every level, Full auto too, never
 put to a judge (`push_judge.pushes` reads each as a push): git's own plumbing

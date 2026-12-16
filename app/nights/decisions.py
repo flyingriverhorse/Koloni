@@ -125,7 +125,7 @@ def offered(question: Question) -> list[str]:
 TAKEN_IN = "its work was taken in"
 DISCARDED = "its work was discarded"
 WAITS_TAKE_IN = "its work waits for your Take in in its chat"
-# ...and in a ☾ Away job's chat (0.1.14: nothing of an old night runs - its kept work never lands
+# ...and in a ☾ Away job's chat (0.2.0: nothing of an old night runs - its kept work never lands
 # through a click here).
 OLD_JOB = (
     "this was a ☾ Away job of an earlier version: its work is on its card or branch - take it in "
@@ -634,7 +634,7 @@ def _todo(
     session: Session, project_id: str, since: datetime | None, until: datetime | None
 ) -> list[Later]:
     """The To-do tasks the Orchestrator - or a sub-agent with the tools - added, changed or marked
-    done with add_task and change_task (0.1.14; kept on the task, `backlog._logged`): no OK and no
+    done with add_task and change_task (0.2.0; kept on the task, `backlog._logged`): no OK and no
     undo of their own - the row opens the task, whose own Delete, Edit and status are the way back.
     shortcut: gone with the task (and past its last `backlog.LOGGED`)."""
     found = session.scalars(
@@ -837,7 +837,7 @@ def _read_row(one: JudgedRead, who: str, cid: str, title: str) -> Decision:
 
 
 def _taken_in(session: Session, project_id: str, window: Window) -> list[Later]:
-    """The agents' work the Orchestrator took into the project with take_in (`Merge.taken`, 0.1.14):
+    """The agents' work the Orchestrator took into the project with take_in (`Merge.taken`, 0.2.0):
     who, on which words of the user's - its own, masked and cut as every row's -, or on its own
     judgement. No OK (nothing to say OK to: it is in, and git's revert takes it out)."""
     found = session.execute(

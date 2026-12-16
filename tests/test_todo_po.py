@@ -1,5 +1,5 @@
 """To-do proposals the Scout made after a turn (the user, 6-7 Nov; tasarim/specs/2026-11-07-todo-onerileri.md).
-Since 0.1.14 nothing proposes them by itself after a turn - the Orchestrator proposes what is left
+Since 0.2.0 nothing proposes them by itself after a turn - the Orchestrator proposes what is left
 with add_task (its description says so) - but those already in a database still show, and are still
 the user's to add, turn down, OK or change: what is left here. And the word likeness add_task goes by."""
 
@@ -12,7 +12,7 @@ from tests.test_decisions import log
 from tests.test_spawn import begin, call, step
 
 # What `_propose_tasks` and `_lead_decides` wrote on a task (`BacklogTask.po`) and on the turn's
-# record (`Run.po`) before 0.1.14, as they wrote them.
+# record (`Run.po`) before 0.2.0, as they wrote them.
 PROPOSED = {"chat": None, "why": "the parser tests are left for later"}
 ADDED = {
     "chat": None,
@@ -80,7 +80,7 @@ def test_a_task_proposed_with_add_task_whose_words_read_like_orders_is_marked_as
     make_client, wait_run, project_dir
 ):
     """The Scout's proposals were scanned (`injection.scan`): such a one was marked on its row and
-    the user warned in its chat. Since 0.1.14 every proposal comes through add_task: so is it - not
+    the user warned in its chat. Since 0.2.0 every proposal comes through add_task: so is it - not
     on the list, but proposed."""
     sneaky = {
         "title": "Tidy the parser",
@@ -111,7 +111,7 @@ def test_a_task_proposed_with_add_task_whose_words_read_like_orders_is_marked_as
             "done": None,
         },
     )
-    # (0.1.14: the other is on the list at once)
+    # (0.2.0: the other is on the list at once)
     assert (plain["status"], plain["po"]["added_by"]) == ("todo", "the Orchestrator")
     warned = client.get(f"/api/conversations/{cid}").json()["warnings"]
     assert [(w["rule"], w["where"]) for w in warned] == [("ignore_previous", WHERE)]

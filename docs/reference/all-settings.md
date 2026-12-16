@@ -38,7 +38,7 @@ Where the sections were before (Ctrl+K finds them by either name):
 | Runs without asking | the Project page (0.1.11; When you're asked in 0.1.10) |
 | Checks and git | When the work is done - gone in 0.2.0 |
 | This folder | the Project page (0.1.11) |
-| The app › Agents (before 0.1.11) | How agents work, When you're asked (Judge model), Limits and money › More limits (test runs since 0.2.0, unattended limits; steps gone in 0.1.14), Memory and web › More (knowledge) |
+| The app › Agents (before 0.1.11) | How agents work, When you're asked (Judge model), Limits and money › More limits (test runs since 0.2.0, unattended limits; steps gone in 0.2.0), Memory and web › More (knowledge) |
 | When the work is done (gone in 0.2.0) › More | Check by kind of work: How agents work › More; the test runs: Limits and money › More limits |
 | When the work is done › Save each sub-agent's work as a git commit | gone in 0.2.0: taking a branch's work in is a commit ([upgrade notes](upgrade-notes.md#020)) |
 | When the work is done › After a change · Test and review changes (the level menu's) | gone in 0.2.0: the Orchestrator judges when to run the checks ([Checked](../use/checked.md#what-run_checks-runs)) |

@@ -1,5 +1,5 @@
 """What the other test files use to start tasks (`auto`, `worked`, `until`): `run_todo` gives each
-task to do a turn in a new chat of its own. (The Scout's view at a task turn's end went in 0.1.14.)"""
+task to do a turn in a new chat of its own. (The Scout's view at a task turn's end went in 0.2.0.)"""
 
 import time
 
@@ -21,7 +21,7 @@ def tasks(client, pid):
 
 
 def auto(client, pid, on=True, **_headers):
-    """(Runs by itself went in 0.1.8, Do in chat in 0.1.14.) The first task to do - alone, as the
+    """(Runs by itself went in 0.1.8, Do in chat in 0.2.0.) The first task to do - alone, as the
     chat's queue began with it - gets a turn in a new chat (`task_turn`), at the level `full_auto`
     set; the chat's id."""
     if not on:

@@ -1,4 +1,4 @@
-"""0.1.14: KOLONİ's own Undo turn and Restore to before are gone - taking work back is git's revert,
+"""0.2.0: KOLONİ's own Undo turn and Restore to before are gone - taking work back is git's revert,
 which the Orchestrator reaches through the git tool (`test_git_tool_revert`). What stays: a change
 row's own Revert, and a chat of before still loads with its Undo-era rows read as they are. Those
 rows are written below as literals, in the shape the code before the removal wrote them."""
@@ -20,7 +20,7 @@ PUT_BACK_ROW = proof.row(
 
 
 def old_turn(client, tmp_path, status="reverted"):
-    """A chat of before 0.1.14 with one finished turn that changed a.txt ("old" to "new") - its
+    """A chat of before 0.2.0 with one finished turn that changed a.txt ("old" to "new") - its
     change row `status` ("reverted": the turn was undone) - and its Checked section with a count
     put back. (chat, run, change id)."""
     _pid, cid = chat(client, tmp_path / "p")

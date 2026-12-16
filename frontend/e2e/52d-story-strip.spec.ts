@@ -31,7 +31,7 @@ test("a story's panel shows its notebook, who wrote each note - and no tick to s
   await todo(page)
   const panel = await story(page, STORY)
   await expect(panel.getByRole('region', { name: "The job's notebook" })).toContainText(`${NOTE} · Hive keeper`)
-  // (0.1.14: Do in chat went - nothing on To-do starts by itself; the Orchestrator is told which tasks to do.)
+  // (0.2.0: Do in chat went - nothing on To-do starts by itself; the Orchestrator is told which tasks to do.)
   await expect(panel.getByRole('checkbox', { name: `Tick the story ${STORY}` })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Do in chat/ })).toHaveCount(0)
 })

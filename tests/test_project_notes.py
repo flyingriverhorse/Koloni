@@ -1,7 +1,7 @@
 """K-bilgi 6, 0.1.10: the project's "Project notes" - Memory's, the second box of the project's
 rules (`Project.project_notes`), no knowledge, nothing written in the folder - which the
 Orchestrator is given every turn, each line quoted as data and noted where it reads like orders.
-Until 0.1.14 a card under a turn ("Add to Project notes?") offered its fixed findings and docs/
+Until 0.2.0 a card under a turn ("Add to Project notes?") offered its fixed findings and docs/
 changes for them; the offers stored then strand nothing."""
 
 from sqlalchemy import select
@@ -44,7 +44,7 @@ def _listed(client, pid: str) -> list[dict]:
 def test_a_turn_ends_with_no_offer_and_nothing_written_for_the_notes(
     make_client, wait_run, project_dir
 ):
-    """0.1.14: a turn whose agents fixed findings and changed docs/ offers nothing for the notes:
+    """0.2.0: a turn whose agents fixed findings and changed docs/ offers nothing for the notes:
     no card, no row, nothing in the folder or in Memory."""
     client, _model = make_client(
         {

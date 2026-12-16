@@ -1,6 +1,6 @@
 """The Orchestrator's reason for a card it answered for the user is kept masked (`raw.hidden`) - as
 the judge's sentence is - so that Decided for you and the decision log never show a secret it wrote.
-(Its word on a Scout's proposal at Full auto went in 0.1.14.)"""
+(Its word on a Scout's proposal at Full auto went in 0.2.0.)"""
 
 from app.llm import raw
 from tests.test_agent_writes import wait_status

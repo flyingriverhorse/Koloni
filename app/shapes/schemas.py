@@ -1444,7 +1444,7 @@ Failure = Literal[
 
 class AskedModel(BaseModel):
     """A model KOLONİ itself asked something: the one a lead's "how hard is this message"
-    goes to, or the summariser that made a note of what a turn found (until 0.1.14)."""
+    goes to, or the summariser that made a note of what a turn found (until 0.2.0)."""
 
     provider_name: str
     model_id: str | None  # (None: KOLONİ itself, its note of a flaky test)
@@ -1493,7 +1493,7 @@ class AgentOut(Out):
     chosen: bool
     # Why, in that agent's own words (one sentence): to be shown as its words, not as
     # KOLONİ's. None where the model was no pick, and where nobody gave a reason. (On a lead
-    # before 0.1.14: how hard a fast model said the message was - "hard: ...", a guess.)
+    # before 0.2.0: how hard a fast model said the message was - "hard: ...", a guess.)
     chosen_why: str | None
     # The tier the user gave the model it was opened on; None where it has none.
     tier: Tier | None
@@ -1576,7 +1576,7 @@ class Compaction(BaseModel):
 
 
 class Unattended(BaseModel):
-    """An agent that works on after its answer (0.1.14: nobody may watch it) stops where nothing of
+    """An agent that works on after its answer (0.2.0: nobody may watch it) stops where nothing of
     its work moved for `stuck_minutes`, and after `turn_hours` (`limits_mixin.unattended`, the
     `LimitsMixin` clocks): settings of the whole app. Their
     ranges are `limits_mixin.STUCK_RANGE` and `CEILING_RANGE`, written again here and in
@@ -2301,7 +2301,7 @@ class Learned(BaseModel):
     # gone); None: not known (its first learning, or one before this was counted).
     changed: int | None = None
     # (A learned.json of 0.1.13 may still hold `unknown`, what its guide could not answer as a
-    # click's learning ended: neither written nor read since 0.1.14 - left out here.)
+    # click's learning ended: neither written nor read since 0.2.0 - left out here.)
     # A repository's code (`LearnedCode`); None: not a repository.
     code: LearnedCode | None = None
 
@@ -2614,7 +2614,7 @@ class RecipeChecks(Shut):
     """What a recipe's Checks step set - each part on or off. Kept as saved and read by nothing
     since 0.2.0: a recipe's turn runs no end check of its own (T2)."""
 
-    # (A recipe saved before 0.1.14 may tick Slides, Diagrams or Data, which KOLONİ no longer reads:
+    # (A recipe saved before 0.2.0 may tick Slides, Diagrams or Data, which KOLONİ no longer reads:
     # read as it was, those left out.)
     _gone = model_validator(mode="before")(
         lambda value: (
@@ -3545,7 +3545,7 @@ class MemoryOut(BaseModel):
     given_unasked: bool
     # Whose words these are. "auto": KOLONİ's summariser, a fast model that was given
     # what was said in a turn and looked at nothing itself - `noted_by` says which model
-    # (as it was asked for); null for every other record. None made since 0.1.14 but
+    # (as it was asked for); null for every other record. None made since 0.2.0 but
     # KOLONİ's own note of a flaky test.
     origin: Literal["user", "agent", "auto"]
     noted_by: AskedModel | None = None
@@ -3632,7 +3632,7 @@ class ProjectMemoryOut(BaseModel):
     journal: list[MemoryOut]
     # What is no longer in effect, newest first.
     past: list[MemoryOut]
-    # Lines suggested for the user's preferences (the Orchestrator's; until 0.1.14 also the
+    # Lines suggested for the user's preferences (the Orchestrator's; until 0.2.0 also the
     # summariser's), waiting for the user.
     suggestions: list[MemoryOut] = []
     from_words: list[MemoryOut] = []  # (lines kept from them: where each is, and from where)
@@ -4092,7 +4092,7 @@ class BacklogTaskOut(Out):
     after: list[str] = []
     # Doing, its turn waiting for the user's word now (`backlog.waiting`): the list's only.
     waiting: bool = False
-    # Proposed by the Scout at a turn's end (before 0.1.14), or by add_task with words that read
+    # Proposed by the Scout at a turn's end (before 0.2.0), or by add_task with words that read
     # like orders; added or done by an agent (`BacklogTask.po`); None: none of these.
     po: "BacklogPoOut | None" = None
     # ☾ Away: the chat an agent proposed it in (None: the user's), and when it was made.
@@ -4113,7 +4113,7 @@ class BacklogTaskOut(Out):
 
 
 class BacklogPoOut(BaseModel):
-    """A follow-up task the Scout proposed at a turn's end, as kept before 0.1.14 - still shown,
+    """A follow-up task the Scout proposed at a turn's end, as kept before 0.2.0 - still shown,
     and still the user's to add, OK or change - or one an agent proposed with add_task whose words
     read like orders (`injection` alone)."""
 
@@ -4126,7 +4126,7 @@ class BacklogPoOut(BaseModel):
     seen: bool = False
     # The injection rules its words break (`app.judge.injection`): the Lead adds none of those.
     injection: list[str] = []
-    # 0.1.14: the agent that put it on the list with add_task ("the Orchestrator", else a
+    # 0.2.0: the agent that put it on the list with add_task ("the Orchestrator", else a
     # sub-agent's name), and - while it is done by change_task - who said so and the evidence given.
     added_by: str | None = None
     done: "BacklogDoneOut | None" = None

@@ -438,7 +438,7 @@ def test_a_working_copy_says_what_it_changed_so_far_once_per_file(
     from app.api import agents as agents_api
     from tests.test_take_in_scenarios import edit, start
 
-    project_dir = own_git  # (a git project: its copy is its branch's worktree, 0.1.14)
+    project_dir = own_git  # (a git project: its copy is its branch's worktree, 0.2.0)
     held = Gate()
     client, pid, cid, run_id = start(
         make_client,

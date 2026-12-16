@@ -337,7 +337,7 @@ def _no_pages(monkeypatch):
     monkeypatch.setattr(KindsMixin, "_pages", no_pages)
 
 
-# 0.1.14: a project added that is in no git repository is made one, with its first commit. Off but
+# 0.2.0: a project added that is in no git repository is made one, with its first commit. Off but
 # in its own tests: every other test's project folder stays as it made it (and no test's git
 # reads the machine's own settings for it).
 FIRST_COMMIT_ON = ("test_first_commit",)

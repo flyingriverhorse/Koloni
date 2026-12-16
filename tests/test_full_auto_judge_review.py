@@ -108,7 +108,7 @@ def test_a_sub_agents_fine_does_not_run_where_its_copy_resolves_elsewhere(
 ):
     # (the copy dropped and made anew, or the project's folder given back, between the judge's look
     # and the run: `where()` resolves another tree than `seen`; a git project: its copy is its
-    # branch's worktree, 0.1.14)
+    # branch's worktree, 0.2.0)
     project_dir = repo
     other = tmp_path / "elsewhere"
     (other / "src").mkdir(parents=True)

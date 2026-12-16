@@ -182,7 +182,7 @@ test('waits: each from its own record’s time to its decision; one still undeci
   expect(pea.waits).toEqual([{ from: ms(70), to: ms(90), who: 'you', what: 'to start', open: true, key: 'p' }])
 })
 
-test('0.1.14: a kept card waits for you while it is undecided - to now, leading to its card - and ends when it is taken in or discarded', () => {
+test('0.2.0: a kept card waits for you while it is undecided - to now, leading to its card - and ends when it is taken in or discarded', () => {
   // (kept: on record as decided when it was kept - at once)
   const kept = { id: 'mk', run_id: 'r', agent_id: 'b', created_at: T(40), decided_at: T(40), kept_in: 'C:/copy' }
   const state = (merge: Partial<Merge>) =>

@@ -120,7 +120,7 @@ test('where the system shows no desktop notification the box is off and says so;
   const { unmount } = renderApp(vi.fn(), {}, { desktopAvailable: false })
   await choose(/^Notifications/)
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeDisabled()
-  // (said under the box and, since 0.1.14 with no summary sentence after it, as the part's whole line)
+  // (said under the box and, since 0.2.0 with no summary sentence after it, as the part's whole line)
   expect(screen.getAllByText('A desktop notification is not available on this system.')).toHaveLength(2)
   unmount()
   const onSave = vi.fn().mockResolvedValue(undefined)
@@ -320,13 +320,13 @@ test('a section saved says so beside its Save, until it is changed again', async
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
 })
 
-test('Notifications has no day’s summary time any more (0.1.14)', async () => {
+test('Notifications has no day’s summary time any more (0.2.0)', async () => {
   renderApp(vi.fn(), { notify_desktop: true })
   await choose(/^Notifications/)
   expect(screen.queryByLabelText('Send the day’s summary at')).toBeNull()
 })
 
-test('Check by kind of work: on by default but Pages; unticking Documents saves check_kinds.docs false (S5a, 0.1.10; no Slides, Diagrams, Data or A test for the change since 0.1.14)', async () => {
+test('Check by kind of work: on by default but Pages; unticking Documents saves check_kinds.docs false (S5a, 0.1.10; no Slides, Diagrams, Data or A test for the change since 0.2.0)', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   vi.spyOn(api, 'get').mockImplementation(
     async path =>
@@ -355,7 +355,7 @@ test('Check by kind of work: on by default but Pages; unticking Documents saves 
   expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { docs: false } })
 })
 
-test('Check by kind of work: Pages, off unless ticked, saves true; ticked, it shows so - and a saved A test for the change (gone in 0.1.14) shows no box (S5b, 0.1.10)', async () => {
+test('Check by kind of work: Pages, off unless ticked, saves true; ticked, it shows so - and a saved A test for the change (gone in 0.2.0) shows no box (S5b, 0.1.10)', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   vi.spyOn(api, 'get').mockImplementation(
     async path =>

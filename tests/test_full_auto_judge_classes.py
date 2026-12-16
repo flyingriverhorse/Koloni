@@ -325,7 +325,7 @@ def judge_asked(model):
 def test_a_force_push_of_the_feature_branch_runs_on_the_measured_judges_fine(
     measured, wait_run, pushed, by, monkeypatch
 ):
-    # (and, since 0.1.14, on your sentence too: the day's question, its model measured for it)
+    # (and, since 0.2.0, on your sentence too: the day's question, its model measured for it)
     monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({by}))
     client, _lead, judged, executor = measured(
         [cmd(FORCE), text("pushed")],

@@ -1,5 +1,5 @@
 """Say what a turn did to its tests. Its Checked section names the tests it added or changed, and
-the test files it removed (a note). Since 0.1.14 no turn is asked for a test at its end: an agent
+the test files it removed (a note). Since 0.2.0 no turn is asked for a test at its end: an agent
 that writes and runs code is told to add or update one or say why none fits (`words.OWN_TESTS`)."""
 
 from typing import TYPE_CHECKING

@@ -1,4 +1,4 @@
-"""0.1.14, step 5 (S3): with the fix ladder gone, every red input of run_checks' verdict still reads
+"""0.2.0, step 5 (S3): with the fix ladder gone, every red input of run_checks' verdict still reads
 red end to end - a real asked pass in a plain chat answer, its answer and the push's tests fact
 (`push_ask.tests_fact`, all a "when the tests pass" is read from): a failing test, one failing
 before this turn too and a failed check of a kind. A fallen test count and a deleted test file are

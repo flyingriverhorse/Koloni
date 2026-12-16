@@ -66,7 +66,7 @@ Settings › [When you're asked › More](../settings.md#commands-and-secrets).
 Where KOLONİ made the folder a git repository as you opened it, its line stays at the top of this part:
 "KOLONİ made this folder a git repository and committed 12 files as its first commit (1a2b3c4); left
 untracked: .env (a secret by its name; …)" - or why no first commit was made. A project opened before
-0.1.14 that is no git repository is not touched: here it offers **Make this a git repository**, which does
+0.2.0 that is no git repository is not touched: here it offers **Make this a git repository**, which does
 the same on your click ([Source Control](source-control.md)).
 
 | Setting | What it does |

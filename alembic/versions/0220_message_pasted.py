@@ -1,4 +1,4 @@
-"""Which characters of a user's message they pasted (0.1.14)
+"""Which characters of a user's message they pasted (0.2.0)
 
 `messages` gets `pasted`: the app's page marks what was pasted, dropped or put into the message box
 by the page itself, and sends those ranges with the message; KOLONİ keeps them as code-point

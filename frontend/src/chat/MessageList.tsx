@@ -626,7 +626,7 @@ function turnCard(
 
 /**
  * A message's ⋯ (slice 107): Copy, Show its work on the canvas. `at` - its time - tells one message's buttons from
- * another's to a screen reader. (Restore to before it went in 0.1.14: taking work back is git's revert.)
+ * another's to a screen reader. (Restore to before it went in 0.2.0: taking work back is git's revert.)
  */
 function MessageMenu({ at, copy, onShow }: { at: string; copy: string; onShow?: () => void }) {
   const { open, setOpen, close, button, panel } = usePanel()
@@ -697,7 +697,7 @@ interface UserMessageProps {
   onShow?: (runId: string) => void
 }
 
-/** The user's message, with ⋯ - Copy, Show its work (slice 107). (Its ↺ Undo went in 0.1.14.) */
+/** The user's message, with ⋯ - Copy, Show its work (slice 107). (Its ↺ Undo went in 0.2.0.) */
 function UserMessage({ message, run, files = [], saved = [], onRemove, onShow }: UserMessageProps) {
   const removed = run?.status === 'cancelled' && !run.started_at
   const at = when(message.created_at)
@@ -1280,7 +1280,7 @@ export function MessageList({
       case 'memory':
         return { folds: true, node: <MemoryTold content={message.content} className="msg msg-from" count={count} /> }
       case 'away':
-        // An old ☾ Away's one summary (no night starts since 0.1.14, and its report is gone): its line, as it was written.
+        // An old ☾ Away's one summary (no night starts since 0.2.0, and its report is gone): its line, as it was written.
         return {
           folds: false,
           node: (

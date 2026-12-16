@@ -1,4 +1,4 @@
-"""Whose words a plan's work rests on (0.1.14, T6's fix round): the request the user typed that the
+"""Whose words a plan's work rests on (0.2.0, T6's fix round): the request the user typed that the
 plan answers (`Message.typed` of the work's message, `runs.start_work`) - as in a plain chat, both
 keys still needed - and never the plan's text, the model's words, though it repeats theirs; nor
 an edit they made to the plan before approving it (it is not typed as a request is)."""
