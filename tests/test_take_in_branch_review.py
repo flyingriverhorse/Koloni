@@ -882,6 +882,31 @@ def test_discard_with_its_worktree_gone_still_compares_the_tip(make_client, wait
     assert git(project_dir, "rev-parse", "koloni/two") == later
 
 
+def test_a_moved_branch_discard_found_with_no_worktree_is_still_refused_once_to_take_in(
+    make_client, wait_run, project_dir
+):
+    """Security review of K4: Discard found the branch moved with its worktree gone and stored the
+    new tip on the card without its files - the next take_in merged a tip no card showed. The
+    card keeps the tip its files are of: take_in refuses it as moved (and shows what it holds),
+    and the next Discard deletes what it said."""
+    import shutil
+    from pathlib import Path
+
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    shutil.rmtree(Path(merge["kept_in"]).parent, ignore_errors=True)
+    tip = git(project_dir, "rev-parse", "koloni/two")
+    later = git(project_dir, "commit-tree", f"{tip}^{{tree}}", "-p", tip, "-m", "later")
+    git(project_dir, "update-ref", "refs/heads/koloni/two", later)
+    assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 409
+    model = model_of(client)
+    model.by_agent["Lead"] += [take(said="merge it", id="tm"), text("x")]
+    again(client, cid, "merge it", wait_run)
+    answer = result_of(model, "tm")
+    assert answer.startswith("WAITS: ") and "moved since" in answer, answer
+    assert line(project_dir) == "two"
+
+
 def test_a_secret_given_later_never_goes_into_the_merge_commits_message(
     make_client, wait_run, project_dir
 ):

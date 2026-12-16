@@ -775,7 +775,7 @@ class ProofMixin:
     @staticmethod
     async def _tests_put_back(copy, was: dict, kept: dict) -> None:
         """What the tests wrote in the Orchestrator's copy (a report, a cache) is not the turn's
-        work: put back, as the Take-in check's is (`_check`) - never taken in, nor kept aside for
+        work: put back (`Copy.put_back`) - never taken in, nor kept aside for
         the user. shortcut: a run that was stopped leaves its files in the copy; put them back
         there too if a kept copy is seen holding them."""
         if copy is None:
