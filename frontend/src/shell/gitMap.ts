@@ -63,23 +63,21 @@ export function team(state: ConvState | null, branch: string): string | null {
 const folder = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase()
 
 /**
- * How an agent at work's copy reaches the project's branch: in a chat turn you started (0.1.14), it waits on its card
- * when it finishes - the Orchestrator's take_in or your Take in puts it in; a To-do task's or ☾ Away job's turn takes it
- * in by itself when it finishes.
- * A turn where a team's recipe ran (`teams`) keeps that way too: its copy goes in by itself.
+ * How an agent at work's copy reaches the project's branch: a branch waits on its card when it finishes - the
+ * Orchestrator's take_in or your Merge puts it in; KOLONİ takes nothing in by itself, whatever the turn. A plain copy
+ * (its record names no `on_branch`) is a recipe step's candidate's - since 0.2.0 no other agent gets one, and no other
+ * mark on the record says candidate: no card waits for it; the pick brings the winner into its lead's branch.
  */
-function wayIn(state: ConvState, agent: Agent, trunk: string) {
-  const run = state.runs.find(r => r.id === agent.run_id)
-  return run?.by_user && !run.task_id && !run.unattended && !run.teams?.length
+const wayIn = (agent: Agent, trunk: string) =>
+  agent.copy?.on_branch
     ? `waits on its card when it finishes: the Orchestrator or you take it into ${trunk}`
-    : `goes into ${trunk} when it finishes`
-}
+    : "no card: the pick brings the winner into its lead's branch, the others stay on disk"
 
 /**
- * The open chat's working copies (`state`, of this project), each by how it stands (`copyStands`). A copy goes into the
- * project's branch as `wayIn` says.
+ * The open chat's working copies (`state`, of this project), each by how it stands (`copyStands`). An agent at work's
+ * copy goes on as `wayIn` says.
  * shortcut: only the open chat's copies; the project's other chats' are in those chats. Read them from the server if
- * users miss them here. A check command can still hold a copy that goes in "when it finishes".
+ * users miss them here.
  */
 function copyRows(git: GitStatus, state: ConvState): Row[] {
   const trunk = git.branch || 'the project'
@@ -110,7 +108,7 @@ function copyRows(git: GitStatus, state: ConvState): Row[] {
     else if (stands === 'at work') {
       const n = copyFiles(state, agent)
       const how = `${where}${agent.provider_name ? ` (${agent.provider_name})` : ''}`
-      const small = line(n && `${many(n, 'file')} so far`, how, wayIn(state, agent, trunk))
+      const small = line(n && `${many(n, 'file')} so far`, how, wayIn(agent, trunk))
       rows.push({
         key,
         section: 'copies',

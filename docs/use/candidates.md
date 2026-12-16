@@ -280,10 +280,18 @@ Nothing on disk is deleted by itself: each candidate no pick took in - the loser
 not beat the work kept, each one when none passed, and each one that had finished when the work
 running its step ended before the pick - keeps its copy where it is, and the line says where: "Coder's copy stays at
 C:\…\copies\…\tree: nothing takes it in." Nothing takes it in for you and no card waits for it at
-[Ready for you](ready.md); look at it there or delete the folder yourself. After a server restart
-KOLONİ finds such a folder among the copies left behind and keeps it as any of them. A candidate that
-stopped before its end is kept as any agent's that stopped - a kept copy at Ready for you, yours to
-take in or discard; a later answer never takes it in for you.
+[Ready for you](ready.md); open the folder the line names to look at its work. A candidate that stopped or failed before its end is
+left the same way, with no card: its lead - and you, in the chat - are told where its copy is.
+
+Where its team's lead works in the project itself (a folder git cannot branch: no git repository, a
+detached HEAD, no commit yet), the picked one's copy is left on disk too, said in the chat, and the lead
+is told "A project without a git branch takes no candidate's work in by itself: copy what you want from
+the picked one's folder by hand." - a write there could not be taken back with git. An Evolve there does
+not build a round on the last one's pick.
+
+Such a folder is listed nowhere in KOLONİ and has no **Discard**: only the chat line says where it is.
+A restart keeps it as it is, with no card. Delete it by hand once you have looked; KOLONİ removes it at
+its next start once its chat is deleted.
 
 #### On the Canvas
 

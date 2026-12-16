@@ -291,7 +291,9 @@ KOLONİ's own words, as they appear on screen.
 
 **Take in** (`take_in`)
 : Bringing an agent's finished work into your project: its branch merged as one commit (**Merge** on its
-  card), or a copy's files (**Take in** on its card). The Orchestrator does it with `take_in` when it judges
+  card), or a kept card's files (**Take in**, your click only: every file your project did not change since,
+  the rest said, to copy by hand - no side to choose, no file to pick, no commit step after it). The
+  Orchestrator does it with `take_in` when it judges
   the work ready, in every answer but a plan's and at every level - KOLONİ takes nothing in by itself -, unless you said you want to look first or that it should not go in yet;
   the card then says **Taken in by the Orchestrator** and the words it quoted as yours. A secret, a clash with your own change,
   a steering file and a lockfile always wait for your click. To take it back out, say so: the Orchestrator's
@@ -352,12 +354,14 @@ KOLONİ's own words, as they appear on screen.
   for you.
 
 **Working copy**
-: Where a sub-agent makes its changes, apart from your folder. Since 0.1.14 every agent the
-  Orchestrator opens in a chat you write to works on a git branch of its own, in a worktree; where git
-  can hold no branch it works in the project itself; an agent of one part works on a branch of the
-  whole project too, its commands in its part's folder. A recipe's and a candidate's agents still get a plain copy of your project, outside your folder (in its
-  `.koloni/copies/` where it has no git). The work comes back to you on a card to take in or discard
-  ([Workspace](../use/workspace.md#working-copies)).
+: Where a sub-agent makes its changes, apart from your folder. Every agent the Orchestrator opens works
+  on a git branch of its own, in a worktree, and the agents it opens work on that branch - an agent
+  that only reads gets one for the agents it opens; where git can hold no branch it works in the project itself; an agent of one part
+  works on a branch of the whole project too, its commands in its part's folder. Only a recipe step's
+  candidates still get a plain copy of your project, outside your folder (in its `.koloni/copies/` where
+  it has no git): the pick brings the winner in, the others are left on disk. The work comes back to you
+  on a card to merge or discard ([Workspace](../use/workspace.md#working-copies)); a **kept card** holds
+  work kept on disk, with **Take in** and **Discard**.
 
 ## How a CLI runs
 
