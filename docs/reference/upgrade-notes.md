@@ -248,8 +248,8 @@ than at the last passing run stays green and says so - "214 → 210: 4 fewer tes
 run" - in **Checked** and in `run_checks`' answer; a test file the work deleted is said the same way, "Test
 file removed: …". In 0.1.13 such a drop failed unless the agent's answer named the tests; now nothing fails
 and nothing is sent back - the Orchestrator and you judge it - and that run is the last passing one from then
-on. The push question's "tests passed" fact carries the drop
-([The last passing run](../use/checked.md#the-last-passing-run)).
+on. A push that waits for the tests ("push it when the tests pass") waits for your card where tests went away
+in what it sends ([The last passing run](../use/checked.md#the-last-passing-run)).
 
 **A knowledge card has no Not known yet tab.** A learning you click no longer ends by asking its guide
 questions made from its own headings: it ends with its guide, and spends nothing more. What a guide listed
