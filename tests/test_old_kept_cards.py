@@ -470,6 +470,82 @@ def test_an_old_cards_file_the_project_keeps_rewriting_is_never_written_over(
         assert read(project_dir, "a.txt") == "v2\n" and card_of(client)["status"] == "kept"
 
 
+def test_an_old_cards_take_in_all_with_a_file_that_cannot_be_written_takes_the_rest_and_keeps_the_card(
+    settings, project_dir, monkeypatch
+):
+    """K3b-2 (plan §2.5): one file that cannot be written says why; the rest goes in, and the card
+    and its folder stay for it."""
+    from app.agent import AgentRunner
+
+    real = AgentRunner._apply_file
+
+    def apply_file(self, ctx, copy, ws, path, *more):
+        return (
+            "could not be written: held open"
+            if path == "a.txt"
+            else real(self, ctx, copy, ws, path, *more)
+        )
+
+    held = old_card(settings, project_dir)
+    monkeypatch.setattr(AgentRunner, "_apply_file", apply_file)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        said = client.post(f"/api/merges/{card['id']}/approve")
+        assert said.status_code == 200, said.text
+        assert said.json()["status"] == "kept" and held.exists()
+        assert read(project_dir, "new.txt") == "new\n" and read(project_dir, "a.txt") == "one\n"
+        (a,) = [one for one in said.json()["files"] if one["path"] == "a.txt"]
+        assert a["state"] == "ready" and a["note"] == "could not be written: held open"
+        assert files(said.json())["new.txt"] == "applied"
+
+
+@needs_git
+def test_git_files_planted_in_a_project_run_nothing_when_an_old_cards_work_is_taken(
+    settings, project_dir, monkeypatch, tmp_path
+):
+    """(Re-homed from test_take_in_old_order's `test_git_files_an_agent_plants_in_a_project_run_
+    nothing_when_its_work_is_taken`, K3b-2: the plain take-in that went with it is gone; an old
+    card's Take in all writes each file with no git, whatever a folder with no repository holds.)"""
+    from tests.test_take_in import PLANTED_RAN, planted
+
+    old_card(settings, project_dir, "runtime")
+    shutil.copytree(planted(tmp_path), project_dir, dirs_exist_ok=True)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        said = client.post(f"/api/merges/{card['id']}/approve")
+        assert said.status_code == 200 and said.json()["status"] == "applied", said.text
+        assert (read(project_dir, "a.txt"), read(project_dir, "new.txt")) == ("ONE\n", "new\n")
+    assert (project_dir / "HEAD").exists() and not (project_dir / PLANTED_RAN).exists()
+
+
+@needs_git
+@pytest.mark.skipif(os.name != "nt", reason="a batch file is Windows' own")
+def test_where_git_is_a_batch_file_an_old_cards_take_in_all_runs_nothing_of_it(
+    settings, project_dir, monkeypatch, tmp_path
+):
+    """(Re-homed from test_take_in_old_order's `test_where_git_is_a_batch_file_a_file_is_asked_
+    about_whole_and_no_commit_is_offered`, K3b-2: `git.cmd` first on PATH is not git - an old
+    card's Take in all goes on as where there is no git, and nothing is made in the project.)"""
+    from tests.test_take_in_scenarios import git, repository
+
+    for path, body in BASE.items():
+        (project_dir / path).write_bytes(body.encode())
+    repository(project_dir)
+    old_card(settings, project_dir, "runtime")
+    where = tmp_path / "wrapper"
+    where.mkdir()
+    (where / "git.cmd").write_text(f'@"{shutil.which("git")}" %*\r\n', encoding="utf-8")
+    monkeypatch.setenv("PATH", str(where) + os.pathsep + os.environ["PATH"])
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        said = client.post(f"/api/merges/{card['id']}/approve")
+        assert said.status_code == 200 and said.json()["status"] == "applied", said.text
+        assert said.json()["commit"] is None
+    assert read(project_dir, "a.txt") == "ONE\n"
+    assert sorted(one.name for one in project_dir.iterdir() if one.is_dir()) == [".git"]
+    assert git(project_dir, "log", "--format=%s") == "as it was"
+
+
 @pytest.mark.parametrize(
     "chosen, said",
     [([], "choose at least one file"), (["c.txt"], "not on this card to take: c.txt")],

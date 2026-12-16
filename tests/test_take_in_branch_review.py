@@ -770,11 +770,11 @@ LATE = "tok-late-made-up-7a11b2c3d4e5"
 def test_another_projects_branch_of_the_same_name_never_resets_what_a_card_held(
     monkeypatch, make_client, wait_run, project_dir
 ):
-    """r4 x: project B's koloni/two, merged in 0.1.13's way, reset project A's held paths and
-    count; after a go-on with the held file moved, take_in MERGED the token into A's main."""
+    """r4 x: project B's koloni/two, merged (by B's own Orchestrator's take_in since K3b-2), reset
+    project A's held paths and count; after a go-on with the held file moved, take_in MERGED the
+    token into A's main."""
     from pathlib import Path
 
-    from app.agent import take_in_gates
     from app.agent.take_in_texts import HELD_THEIRS
     from tests.test_take_in_scenarios import LINES, repository, set_settings
 
@@ -785,7 +785,7 @@ def test_another_projects_branch_of_the_same_name_never_resets_what_a_card_held(
     (two / "lines.txt").write_bytes(LINES.encode())
     repository(two)
     spawn = step(call("spawn_agent", {"role": "Coder", "task": "two", "on_branch": "two"}, "s2"))
-    model.by_agent["Lead"] += [spawn, text("ok")]
+    model.by_agent["Lead"] += [spawn, take(said="take it in", id="tb", although="done"), text("ok")]
     model.by_agent["Coder"] += [step(edit("two", "TWO-b", id="eb")), text("done b")]
     pid = client.post("/api/projects", json={"root_path": str(two)}).json()["id"]
     set_settings(client, pid, finish_way="merge")
@@ -794,9 +794,8 @@ def test_another_projects_branch_of_the_same_name_never_resets_what_a_card_held(
         f"/api/conversations/{cid_b}",
         json={"permission_mode": "full_auto", "spawn_approval": "never"},
     )
-    monkeypatch.setattr(take_in_gates, "ON", False)  # (B's turn goes in 0.1.13's way)
     snap = again(client, cid_b, "go", wait_run)
-    monkeypatch.setattr(take_in_gates, "ON", True)
+    assert result_of(model, "tb").startswith("MERGED"), result_of(model, "tb")
     assert [m["status"] for m in snap["merges"]] == ["applied"]
     (tree / "cfg.txt").rename(tree / "settings.txt")
     go_on = step(call("message_agent", {"to": "Coder", "message": "more"}, "m"))
