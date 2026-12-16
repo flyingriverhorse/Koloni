@@ -1,7 +1,8 @@
 """What KOLONİ itself last wrote of a file that steers agents (`workspace.standing_names`), by its
 resolved path: the sha256 of its bytes (never the bytes: no file is held in memory), and when
 (monotonic) - `math.inf` while the write is under way, so that a look in another thread
-(`merge._put_back`) never finds those bytes on disk and not here. Such a file is no command's doing
+(`merge._put_back`) never takes what is on disk then - the old bytes, none, or the new - for
+another's doing. Such a file is no command's doing
 then, however late its record or its seen write comes (live: a command's look took another
 agent's approved AGENTS.md back and asked about it as the command's). Nothing under a project's
 `.koloni/worktrees` or `.koloni/copies` is recorded: the look never walks them. Imports nothing of
@@ -51,11 +52,20 @@ def writing(key: str | None, data: bytes) -> Generator[None]:
 
 
 def koloni_wrote(target: Path, held: bytes | None, since: float) -> bool:
-    """Whether a file holds what KOLONİ itself wrote there at `since` or after."""
+    """Whether a file holds what KOLONİ itself wrote there at `since` or after - or KOLONİ is
+    writing it right now: emptied and not yet written (`write_bytes`), what it holds meanwhile is
+    neither what was there nor what is written, and is no command's. `held`, read a moment ago,
+    may be of a write since ended: what the file holds now is looked at too."""
     wrote = WROTE.get(str(target.resolve()))
-    return (
-        held is not None
-        and wrote is not None
-        and wrote[1] >= since
-        and wrote[0] == hashlib.sha256(held).digest()
-    )
+    if wrote is None or wrote[1] < since:
+        return False
+    if wrote[1] == math.inf or held is not None and _hashed(held) == wrote[0]:
+        return True
+    try:  # (never through a link: only the file itself is KOLONİ's)
+        return not target.is_symlink() and _hashed(target.read_bytes()) == wrote[0]
+    except OSError:
+        return False
+
+
+def _hashed(data: bytes) -> bytes:
+    return hashlib.sha256(data).digest()

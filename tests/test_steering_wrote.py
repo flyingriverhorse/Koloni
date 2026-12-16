@@ -2,9 +2,15 @@
 security review of T7 asked: a hash is kept, never the file's bytes, and nothing of a branch's
 worktree or a working copy under `.koloni/` (the look never walks them)."""
 
+import os
+import threading
+import time
+
 import pytest
 
+from app.agent.merge import _put_back
 from app.workspace import steering_wrote, write_bytes
+from app.workspace.project_view import standing as standing_files
 
 
 @pytest.fixture(autouse=True)
@@ -22,7 +28,65 @@ def test_a_steering_file_is_kept_as_a_hash_and_still_matches(tmp_path):
     ((key, (kept, _at)),) = steering_wrote.WROTE.items()
     assert key == str(target.resolve()) and b"be brief" not in kept and len(kept) == 32
     assert steering_wrote.koloni_wrote(target, b"be brief\n", 0.0)
+    target.write_bytes(b"other\n")  # (another's write over it: no longer KOLONİ's)
     assert not steering_wrote.koloni_wrote(target, b"other\n", 0.0)
+
+
+def test_a_look_that_reads_a_steering_file_while_koloni_writes_it_takes_nothing_back(
+    tmp_path, monkeypatch
+):
+    """`write_bytes` empties the file, then writes it: a command's look in another thread that
+    reads it in between (`merge._put_back`) meets neither what was there nor what KOLONİ writes -
+    under way, the write is KOLONİ's all the same. (Taken back, the file was put back as the
+    command's and a Keep / Take back card asked: `test_places`' random run on Linux CI.)"""
+    target = tmp_path / "AGENTS.md"
+    target.write_bytes(b"old\n")
+    before, since = standing_files(tmp_path), time.monotonic()
+    emptied, looked = threading.Event(), threading.Event()
+    opened = os.fdopen
+
+    class Held:  # (the handle of KOLONİ's write: it waits, emptied, for the look)
+        def __init__(self, file):
+            self.file = file
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.file.close()
+
+        def __getattr__(self, name):
+            return getattr(self.file, name)
+
+        def write(self, data):
+            emptied.set()
+            assert looked.wait(30)
+            return self.file.write(data)
+
+    monkeypatch.setattr(os, "fdopen", lambda *args: Held(opened(*args)))
+    writer = threading.Thread(target=write_bytes, args=(target, b"new\n"))
+    writer.start()
+    assert emptied.wait(30)
+    monkeypatch.setattr(os, "fdopen", opened)
+    try:
+        taken, _let = _put_back(tmp_path, dict(before), set(), since=since)
+    finally:
+        looked.set()
+        writer.join(30)
+    assert taken == [] and target.read_bytes() == b"new\n", (taken, target.read_bytes())
+
+
+def test_what_a_look_read_while_koloni_wrote_is_judged_by_what_the_file_holds_once_written(
+    tmp_path,
+):
+    """The look read the file emptied (`held` b""); by its judgement the write has ended: the file
+    holds KOLONİ's bytes, which stand. Another's write over them since does not."""
+    target = tmp_path / "AGENTS.md"
+    write_bytes(target, b"new\n")
+    assert steering_wrote.koloni_wrote(target, b"", 0.0)
+    assert not steering_wrote.koloni_wrote(target, b"", time.monotonic() + 60)  # (before `since`)
+    target.write_bytes(b"a command's\n")
+    assert not steering_wrote.koloni_wrote(target, b"", 0.0)
 
 
 @pytest.mark.parametrize("kind", ["worktrees", "copies"])
