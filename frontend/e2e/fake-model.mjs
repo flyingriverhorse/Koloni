@@ -1274,8 +1274,11 @@ function nextStep(all, tools = [], model = '') {
     if (result.startsWith('applied')) return toolCall('crunby2', 'run_command', { command: 'python check.py' })
     return say(result.includes('2 passed') ? 'Wrote runby.py; its tests pass.' : `Not done: ${result.slice(0, 60)}`)
   }
-  if (/write the counted file, k-sayi/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
-    return say('Wrote sayi.py.')
+  if (/write the counted file, k-sayi/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
+    // (its count is the last passing run k-kanit's is measured against: run_checks, as k-kanit's)
+    if (result.startsWith('applied')) return toolCall('csayi2', 'run_checks', {})
+    return say(result.startsWith('CHECKS:') ? 'Wrote sayi.py.' : `sayi.py was not written: ${result}`)
+  }
   if (/write three files, k-dosya-grubu/i.test(String(messages.findLast(m => m.role === 'user')?.content)))
     return say('Wrote three files.')
   if (
