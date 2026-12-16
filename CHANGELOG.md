@@ -144,6 +144,7 @@ How to write an entry (every release looks the same):
 
 ### Security
 
+- **Permissions**: when two commands ran at once and one of them wrote a file that steers agents (AGENTS.md, a file under `.claude/` or `.github/`) without naming it, the check after the first command took the write out - and the check after the second one could put it back, with the first command's **Keep it?** card then meaning the opposite of its buttons. A file KOLONİ puts back is now its own write on record: no later check undoes it ([docs](docs/security/model.md#files-that-steer-later-turns)).
 - **Pull requests**: a team's branch that holds a file named like a secret for a push - `credentials.py`, or a `token.json` an agent committed itself - no longer goes up with your first click on its card: that click opens no pull request, and the card names the file ("credentials.py: named as a secret - it goes to GitHub only on your click"); your second click opens it. Before, the click opened it and nothing was said ([docs](docs/use/workspace.md)).
 
 - **Candidates**: the guide said a plan's candidate on Claude Code run **Native** with **Use my own Claude Code setup** could run a tool of your own MCP servers at Full auto. It cannot, and now tests hold it: an agent that only reads - a plan's candidate, a Reviewer or Security reviewer, any role that may not both write and run commands - is refused such a tool at every level, in words and never on a card, while KOLONİ's own tools go as always; an ordinary agent at Full auto runs it as before ([docs](docs/security/model.md)).
