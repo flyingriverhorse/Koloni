@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from app import git
-from app.agent import _held, prune_commit_sides
+from app.agent.merge import _held, prune_commit_sides
 from tests.test_take_in_scenarios import git as in_repo
 from tests.test_take_in_scenarios import needs_git, repository
 

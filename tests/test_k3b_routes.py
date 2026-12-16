@@ -225,21 +225,15 @@ def test_a_named_branch_git_refuses_gets_a_new_branch_of_its_own(
     assert "TWO-agent" not in (project_dir / "lines.txt").read_text()
 
 
-# --- nothing to merge: the branch goes with no card, never by `_merge_branch` ----------------------
+# --- nothing to merge: the branch goes with no card (0.1.13's `_merge_branch` is gone, K3b-2) -------
 
 
 @needs_git
 def test_a_branch_with_nothing_to_merge_goes_with_no_card_and_no_merge_branch(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     """Red on `8ceabd0d`: `_branch_ready` said None and `_into_project` went on to 0.1.13's
-    `_merge_branch` to drop it."""
-    from app.agent import AgentRunner
-
-    async def never(self, *args, **kw):
-        raise AssertionError("_merge_branch is 0.1.13's: no take-in turn reaches it")
-
-    monkeypatch.setattr(AgentRunner, "_merge_branch", never)
+    `_merge_branch` to drop it (patched to fail here until K3b-2 deleted it)."""
     ready(project_dir)
     script = {
         "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "s")), text("done")],

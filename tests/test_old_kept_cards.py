@@ -4,9 +4,9 @@ copy path must keep it so. Its folder and its records are written here as 0.1.13
 `tree/`, `base/`, `base.json`; its turn, agent and card rows), never by today's runner, and the
 app starts on them as after an upgrade: the card is taken in or discarded by the user's click; a
 card whose folder is gone says so and deletes nothing; a file the copy held back for a secret is
-never written. What the later slice adds (Take in all on a card with a file changed meanwhile) is
-`xfail(strict=True)` here: it fails on today's code, and turns green there. C18 and C19 came with
-K3b-1 (`k-kopya-yok`)."""
+never written. K3b-2 (`k-kopya-sil`): Take in all writes the files still as shown and leaves a
+file changed since (a conflict, an older "merged" row) for the user to copy by hand; `files` or
+`choices` sent are a 422. C18 and C19 came with K3b-1 (`k-kopya-yok`)."""
 
 import hashlib
 import json
@@ -234,10 +234,6 @@ def test_an_old_kept_copy_never_writes_over_a_file_changed_in_the_project_since(
         assert not held.exists() and read(project_dir, "a.txt") == "THE USER'S OWN\n"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="K3b (A.3): an old card's Take in all writes its unchanged files and says the other",
-)
 def test_take_in_all_on_an_old_card_writes_what_is_unchanged_and_leaves_the_other(
     settings, project_dir, monkeypatch
 ):
@@ -395,7 +391,7 @@ def test_a_branch_in_the_way_of_an_old_cards_take_in_names_it_and_merges_after_i
         assert shown["commit"]["state"] == "not_offered", shown["commit"]
         assert shown["commit"]["message"] == COMMIT_GONE_ON_CARD
         refused = client.post(f"/api/merges/{old['id']}/commit", json={"message": "take it"})
-        assert refused.status_code == 409, refused.text
+        assert refused.status_code in (404, 405), refused.text  # (no commit step since 0.2.0)
         assert client.app.state.runner._taken_in("p", ["a.txt"]) == said
         git(project_dir, "add", "-A")
         git(project_dir, "commit", "-qm", "the Take in")
@@ -540,35 +536,62 @@ def test_where_git_is_a_batch_file_an_old_cards_take_in_all_runs_nothing_of_it(
 
 
 @pytest.mark.parametrize(
-    "chosen, said",
-    [([], "choose at least one file"), (["c.txt"], "not on this card to take: c.txt")],
+    "body",
+    [
+        {"files": []},
+        {"files": ["c.txt"]},
+        {"files": ["new.txt"]},
+        {"choices": {"a.txt": "agent"}},
+    ],
 )
-def test_files_sent_to_an_old_card_that_are_not_its_to_take_are_refused_not_ignored(
-    settings, project_dir, monkeypatch, chosen, said
+def test_files_or_choices_sent_to_an_old_card_are_refused_not_ignored(
+    settings, project_dir, monkeypatch, body
 ):
-    """(From test_take_in_some's `test_files_that_are_not_the_cards_to_take_are_refused_not_ignored`,
-    on an old card.)"""
+    """K3b-2 (C6): an old card is Take in all / Discard - `files` (from test_take_in_some's
+    `test_files_that_are_not_the_cards_to_take_are_refused_not_ignored`) and `choices` sent with a
+    Take in are a 422, and nothing is taken."""
     held = old_card(settings, project_dir)
     with upgraded(settings, monkeypatch) as client:
         card = card_of(client)
         refused = client.post(
-            f"/api/merges/{card['id']}/approve", json={"files": chosen, "shown": shown_of(card)}
+            f"/api/merges/{card['id']}/approve", json={**body, "shown": shown_of(card)}
         )
-        assert refused.status_code == 409 and said in refused.json()["detail"], refused.text
+        assert refused.status_code == 422, refused.text
         assert read(project_dir, "a.txt") == "one\n" and not (project_dir / "new.txt").exists()
         assert card_of(client)["status"] == "kept" and held.exists()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="K3b (A.3, C6): an old card is Take in all / Discard - `files` is refused"
-)
-def test_some_files_of_an_old_card_are_refused_not_taken_alone(settings, project_dir, monkeypatch):
-    old_card(settings, project_dir)
+def test_an_old_rows_merged_file_and_joined_note_are_read_and_never_written(
+    settings, project_dir, monkeypatch
+):
+    """K3b-2: a 0.1.13 card whose row says a file both sides changed went together ("merged", its
+    `taken_sides`), its `base.json` naming it in "joined", its commit "offered": the app starts on
+    it, Take in all writes the ready file alone - the "merged" one is the user's to copy by hand -
+    and the card keeps its folder."""
+    held = old_card(settings, project_dir)
+    note = held / "base.json"
+    said = json.loads(note.read_text(encoding="utf-8"))
+    note.write_text(json.dumps({**said, "joined": {"a.txt": "0" * 64}}), encoding="utf-8")
+
+    def as_0113(session):
+        merge = session.scalars(select(Merge)).one()
+        merge.files = [
+            {**one, "state": "merged", "taken_sides": ["x", "y"]} if one["path"] == "a.txt" else one
+            for one in merge.files
+        ]
+        merge.commit = {"state": "offered", "message": "Coder: old", "sha": None}
+        session.commit()
+
+    with make_session_factory(make_engine(settings.db_path))() as session:
+        as_0113(session)
     with upgraded(settings, monkeypatch) as client:
-        card = card_of(client)
-        said = client.post(
-            f"/api/merges/{card['id']}/approve",
-            json={"files": ["new.txt"], "shown": shown_of(card)},
-        )
-        assert said.status_code in (409, 422), said.text
-        assert not (project_dir / "new.txt").exists() and read(project_dir, "a.txt") == "one\n"
+        card = card_of(
+            client
+        )  # (the start looks at the folder again: the row is read, then made anew)
+        with client.app.state.session_factory() as session:
+            as_0113(session)  # (as a row the start could not look at again keeps it)
+        said = client.post(f"/api/merges/{card['id']}/approve")
+        assert said.status_code == 200, said.text
+        assert said.json()["status"] == "kept" and held.exists()
+        assert said.json()["commit"]["state"] == "not_offered"
+        assert read(project_dir, "new.txt") == "new\n" and read(project_dir, "a.txt") == "one\n"
