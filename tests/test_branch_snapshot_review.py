@@ -336,6 +336,7 @@ def test_a_stop_while_a_branch_is_made_holds_the_way_in_until_its_thread_is_over
         settings=SimpleNamespace(runtime_root=tmp_path / "rt"),
         _make_copy=lambda *args: make,
         _drop_branch=lambda copy, force=False: dropped.append((copy, force)),
+        _line_on_branch=lambda owner: None,  # (on a branch already: `_on_branch`)
     )
     fake._way_in = lambda project: AgentRunner._way_in(fake, project)
     fake._unmade = lambda *args: AgentRunner._unmade(fake, *args)
@@ -345,8 +346,10 @@ def test_a_stop_while_a_branch_is_made_holds_the_way_in_until_its_thread_is_over
         task = asyncio.ensure_future(
             AgentRunner._made_copy(fake, SimpleNamespace(folder=str(tmp_path)), "o", "o", None)
         )
-        while not started.is_set():
+        while not started.is_set() and not task.done():  # (one that broke: its error, no hang)
             await asyncio.sleep(0.01)
+        if task.done():
+            task.result()
         way = fake._way_in(tmp_path)
         for _stop in range(2):  # (Stop, and Stop again)
             task.cancel()
