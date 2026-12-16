@@ -9,20 +9,23 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from app.agent import candidates_pick, chat_candidates
-from app.agent.ctx import Ctx
+from app.agent import candidates_pick, chat_candidates, reproduce_step
+from app.agent.ctx import Ctx, _NobodyToAsk
 from app.agent.merge import _cli, keep_turn
-from app.agent.words import SAME_MESSAGE
+from app.agent.words import ANSWER_PREFIX, SAME_MESSAGE
 from app.db.models import (
+    Agent,
     Conversation,
     ConversationTeam,
+    Question,
     Recipe,
     Role,
     RoleTeam,
     Run,
     Team,
+    now,
 )
-from app.memory import knowledge, knows
+from app.memory import knowledge, knows, preference_words
 from app.shapes.schemas import (
     RecipeGraph,
     RecipeStep,
@@ -31,7 +34,7 @@ from app.shapes.schemas import (
     WhoRole,
     WhoTeam,
 )
-from app.shapes.serialize import conversation_out
+from app.shapes.serialize import conversation_out, question_out
 from app.teams import evolve, recipe_run
 from app.teams.roles import (
     Door,
@@ -43,6 +46,7 @@ from app.teams.roles import (
 )
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
+from app.toolbox.tools_at_work import OWN_SENTENCE
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -61,6 +65,21 @@ LEAD_RUNS_RECIPE = (
     "brief; it runs the recipe's steps in its own branch and reports at its end - do not open the "
     "steps' roles yourself; a message the team is not for, answer yourself"
 )
+# ... and, while a lead of a recipe is to be opened, of the user's word not to be asked (k-ask-me):
+# whether their message says so is the Orchestrator's reading; KOLONİ checks the words are theirs.
+ASK_ME_SAID = (
+    "where the user's message says not to ask them along the way, give that sentence of theirs as "
+    "said when you open a recipe's lead: its Ask me steps then go on without asking them"
+)
+# spawn_agent's `said`, offered with it (`_offered_step`).
+SAID_PROPERTY = {
+    "type": "string",
+    "description": "Optional, only when you open a team's lead that runs a recipe: the user's own "
+    "sentence in this turn that says not to ask them along the way, word for word. The recipe's "
+    "Ask me steps then go on without a card, and the chat says so. Leave it out otherwise.",
+}
+# KOLONİ's line in the chat for an Ask me step that went on so ({said}: their sentence, quoted).
+NOT_ASKED = "Ask me: {step} ({team}) - not asked: you said {said}."
 # What the Orchestrator hears with a lead's report whose recipe ended at a drawn "Ask me, then in"
 # end, its branch waiting on its card below Full auto (`_row_end_told`): words, no lock - take_in is
 # the Orchestrator's (T2).
@@ -351,6 +370,8 @@ class ChatRowsMixin:
             )
         elif leads:
             said.append(LEADS_RUN.format(leads=", ".join(leads)))
+        if leads and any(lead and self._recipe_of(session, r, t) for r, t, lead in rows):
+            said.append(ASK_ME_SAID)
         return door._replace(step=(frozenset(allowed), "; ".join(said))) if narrowed else door
 
     def _a_lead(self: "AgentRunner", session, cid: str, name: str) -> bool:
@@ -504,6 +525,101 @@ class ChatRowsMixin:
     def _to_open(roles: list[str]) -> str:
         """What `_not_run` says to open of a row no lead runs: one of its team's roles."""
         return f"one of its roles ({', '.join(roles)})"
+
+    # --- an Ask me step the user said not to be asked at (k-ask-me) -------------------------
+
+    def _ask_me_said(self: "AgentRunner", session, ctx: Ctx, role: Role | None, said) -> str | None:
+        """spawn_agent's `said` (`ASK_ME_SAID`) where the Orchestrator opens a recipe's lead: the
+        user's own sentence of this turn that holds it (`preference_words.sentence_of`, as
+        suggest_preference's quote), masked and cut as a kept line. None: not given, or not a
+        recipe's lead - an argument that does not apply is left aside. ToolError: not their words.
+        Whether the sentence means "don't ask me" is the Orchestrator's reading, not KOLONİ's."""
+        if ctx.depth or role is None or not isinstance(said, str) or not said.strip():
+            return None
+        rows = self._rows(session, ctx.cid)
+        if not any(
+            lead and lead.id == role.id and self._recipe_of(session, r, t) for r, t, lead in rows
+        ):
+            return None
+        found = preference_words.sentence_of(preference_words.users_own(session, ctx.run_id), said)
+        if found is None:
+            raise ToolError(f"said: {OWN_SENTENCE} - no message of theirs in this turn holds it")
+        return preference_words.kept_line(found[1])
+
+    def _ask_me_said_kept(self: "AgentRunner", session, ctx: Ctx, role: Role | None, said) -> None:
+        """The user's sentence (`_ask_me_said`) on the row of the lead it opens, in this turn's run
+        of its recipe only: a later message's recipe needs its own."""
+        if said is None or role is None:
+            return
+        for row, team, lead in self._rows(session, ctx.cid):
+            if lead and lead.id == role.id and (state := self._live_state(row, ctx.run_id)):
+                self._save_row(row, team, {**state, "not_asked": said})
+                self._rows_changed(session, ctx.cid)
+
+    async def _ask_row(
+        self: "AgentRunner",
+        ctx: Ctx,
+        child: Ctx,
+        text: str,
+        options: list[str],
+        ids: list[str] | None = None,
+        kind: str | None = None,
+    ) -> str | None:
+        """KOLONİ's card for a recipe, in the spawn call that opened `child`; the user's
+        word, or None where nobody is there to ask. `ids`: given, the
+        card's question is put in it (an Ask me card's may be superseded, `_step_over`). A drawn
+        Ask me step of a row whose lead was opened on the user's sentence (`_ask_me_said`) asks
+        nothing: KOLONİ's Go on, on record as an answered card, said in the chat (`NOT_ASKED`)."""
+        with self._factory() as session:
+            call_id = session.get_one(Agent, child.agent_id).tool_call_id
+            unasked = self._ask_me_unasked(session, child) if kind == "ask_me" else None
+        if unasked is not None:
+            self._ask_me_went_on(ctx, call_id, text, options, unasked)
+            return "Go on"
+        try:
+            _status, said = await self._ask_user(
+                ctx, call_id, {"question": text, "options": options}, leave=True, ids=ids, kind=kind
+            )
+        except _NobodyToAsk:
+            return None
+        return said.removeprefix(ANSWER_PREFIX)
+
+    def _ask_me_unasked(self: "AgentRunner", session, child: Ctx) -> str | None:
+        """`NOT_ASKED`'s line where `child`'s row holds the user's sentence and its card is the
+        step's drawn Ask me - not the card of a step that showed no bug (`reproduce_step.card`)."""
+        for row, team, _lead in self._rows(session, child.cid):
+            state = self._live_state(row, child.run_id)
+            if (
+                state
+                and state.get("not_asked")
+                and recipe_run.entry_of(state, child.agent_id) is not None
+                and not reproduce_step.unshown(state)
+            ):
+                step = recipe_run.name_of(recipe_run.graph_of(state), state["at"])
+                return NOT_ASKED.format(step=step, team=team.name, said=quoted(state["not_asked"]))
+        return None
+
+    def _ask_me_went_on(
+        self: "AgentRunner", ctx: Ctx, call_id: str | None, text: str, options: list, line: str
+    ) -> None:
+        """An Ask me card nobody is asked (`_ask_me_unasked`): Go on on record, and the line."""
+        with self._factory() as session:
+            question = Question(
+                run_id=ctx.run_id,
+                agent_id=ctx.agent_id,
+                tool_call_id=call_id,
+                question=text,
+                options=options,
+                leave=True,
+                status="answered",
+                answer="Go on",
+                answered_at=now(),
+            )
+            session.add(question)
+            session.commit()
+            payload = question_out(question)
+        self.bus.emit(ctx.cid, ctx.run_id, "question.created", payload)
+        self._koloni_line(ctx.cid, ctx.run_id, line)
 
     # --- the Candidates a message asked for -----------------------------------------------
 

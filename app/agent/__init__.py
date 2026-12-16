@@ -275,7 +275,6 @@ from app.agent.test_ask_mixin import TestAskMixin
 from app.agent.tiers_mixin import TiersMixin
 from app.agent.words import (
     AGENT_TERMINAL,
-    ANSWER_PREFIX,
     ASKED_AT_EVERY_LEVEL,
     CANARY_REFUSED,
     CANARY_STOPPED,
@@ -306,6 +305,7 @@ from app.agent.words import (
     TESTS_TAIL_LINES,
     UNCHECKED,
 )
+from app.agent.words import ANSWER_PREFIX as ANSWER_PREFIX
 from app.agent.words import MAX_FINDINGS as MAX_FINDINGS
 from app.agent.words import MAX_WHAT as MAX_WHAT
 from app.agent.words import NOT_HEARD as NOT_HEARD
@@ -6875,28 +6875,6 @@ class AgentRunner(
                 if role.enabled and role.kind == "check" and role.name.casefold() not in wrote
             ]
 
-    async def _ask_row(
-        self,
-        ctx: Ctx,
-        child: Ctx,
-        text: str,
-        options: list[str],
-        ids: list[str] | None = None,
-        kind: str | None = None,
-    ) -> str | None:
-        """KOLONİ's card for a recipe, in the spawn call that opened `child`; the user's
-        word, or None where nobody is there to ask. `ids`: given, the
-        card's question is put in it (an Ask me card's may be superseded, `_step_over`)."""
-        with self._factory() as session:
-            call_id = session.get_one(Agent, child.agent_id).tool_call_id
-        try:
-            _status, said = await self._ask_user(
-                ctx, call_id, {"question": text, "options": options}, leave=True, ids=ids, kind=kind
-            )
-        except _NobodyToAsk:
-            return None
-        return said.removeprefix(ANSWER_PREFIX)
-
     def _work_digest(self, ctx: Ctx, agents: list[str]) -> dict[str, str | None]:
         """Each file a step's agents - and the agents they opened - changed in the turn, with a
         digest of it as it is now where the recipe's work is: its copy, or the project - and in the
@@ -7069,7 +7047,8 @@ class AgentRunner(
                 went += said or (FULL_AUTO_STEP.format(card=ask[0], word=word) if full else "")
             else:
                 # (Of a row's cards the Orchestrator may answer Ask me for the user while they
-                # are away; at Full auto "Who checks?" too.)
+                # are away; at Full auto "Who checks?" too. Ask me where the user said not to ask
+                # them is no card: `_ask_row`.)
                 word = await self._ask_row(
                     ctx,
                     child,
