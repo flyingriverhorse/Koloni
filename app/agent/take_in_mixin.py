@@ -390,16 +390,21 @@ class TakeInMixin:
         as `_merge_branch` runs them; then kept on the same card a plain copy gets
         (`_kept_for_lead`), its branch on it. Nothing waits on that card: the turn ends; a Stop
         meanwhile keeps it with its check cut short, an error as `_waits_aside` keeps a copy. Git
-        refused the commit, could not read it, or no start is on record: a waiting branch card all
-        the same (`_refused_card`, C19). Nothing to merge and nothing unsaved: the branch goes as
-        0.1.13's did - never by `_merge_branch` (K3b-1)."""
+        refused the commit, or no start is on record: a waiting branch card all the same
+        (`_refused_card`, C19); its worktree not read: kept whole as 0.1.13 kept it, taken only by
+        the user's click (`_branch_unread`). Nothing to merge and nothing unsaved: the branch goes
+        as 0.1.13's did - never by `_merge_branch` (K3b-1)."""
         try:
             ready = await to_its_end(self._branch_ready(owner, copy))
-        except (git.Refused, OSError) as exc:  # (KOLONİ's commit refused, or its worktree not read)
+        except git.Refused as exc:  # (KOLONİ's commit refused: a waiting branch card all the same)
             ended()
-            how = "committed" if isinstance(exc, git.Refused) else "read"
-            why = f"its branch {copy.branch} could not be {how}: {exc}"
+            why = f"its branch {copy.branch} could not be committed: {exc}"
             return await to_its_end(self._refused_card(owner, copy, why))
+        except OSError as exc:  # (its worktree not read: kept whole, for the user's click alone)
+            ended()
+            return self._branch_unread(
+                owner, copy, f"its branch {copy.branch} could not be read: {exc}"
+            )
         if not isinstance(ready, tuple):  # (no start, nothing to merge, a secret given this turn)
             ended()
             if ready is None:

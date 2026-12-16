@@ -179,6 +179,21 @@ class StoryBranchMixin:
         self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
         return self._kept_for_lead(owner, copy, None, why, (files, state))
 
+    def _branch_unread(self: "AgentRunner", owner: Ctx, copy: copies.Copy, why: str) -> str:
+        """A finished branch whose worktree could not be read (`_branch_waits`): kept whole, as
+        0.1.13 kept it - its card lists what its records say, never merged unasked, taken only by
+        the user's click. Its card records the tip it shows: its Discard deletes the branch only
+        at that tip. What its opener is told."""
+        from app.agent import KEPT  # (it imports this)
+
+        # shortcut: read on the event loop - an await here would let a Stop land before the card.
+        tip = git.branch_tip(copy.project, copy.branch or "")[0]
+        with self._factory() as session:
+            record = session.get_one(Agent, owner.agent_id).copy or {}
+        self._set_agent(owner.cid, owner.agent_id, copy={**record, "shown": tip})
+        self._keep_copy(owner.agent_id, why)
+        return KEPT.format(name=owner.name, why=why, folder=copy.root)
+
     def _gone_closed(self: "AgentRunner", session, ctx: Ctx) -> None:
         """F3b-4b: the chat's waiting cards whose worktree folder and branch were both deleted by
         hand, closed as take_in looks for one by name (`waiting.gone_whole`)."""

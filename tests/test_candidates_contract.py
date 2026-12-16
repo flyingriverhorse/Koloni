@@ -98,7 +98,8 @@ def test_a_candidates_step_in_a_todo_task_s_turn_with_no_git_runs_as_in_a_chat(
     make_client, wait_run, project_dir
 ):
     """Off git a To-do task's turn is on no branch: its candidates run as a chat's do - each
-    scored in its own copy, the best picked at Full auto and its work taken in."""
+    scored in its own copy, the best picked at Full auto, and (K3b-1) its work left on disk in its
+    folder: a project with no git branch takes no candidate's work in by itself."""
     client, _model = make_client(scripts("x\n", "a longer one\n"))
     cid, pid = todo_turn(client, project_dir, measure=MEASURE)
     todo_ended(client, wait_run, pid)
@@ -108,7 +109,9 @@ def test_a_candidates_step_in_a_todo_task_s_turn_with_no_git_runs_as_in_a_chat(
     state = row(snap)
     assert state["status"] == "done", state
     assert state["steps"][0]["best"] == 13.0 and state["steps"][0]["draws"] == {"Coder": 2}
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == "a longer one\n"
+    from tests.test_candidates_gate import picked
+
+    assert picked(client, "Coder 2") == "a longer one\n" and not (project_dir / "a.py").exists()
 
 
 # --- a recipe of candidates, kept as it was written ---------------------------------------------
