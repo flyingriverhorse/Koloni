@@ -316,7 +316,7 @@ class ProofMixin:
     async def _proof_tests(self: "AgentRunner", ctx: Ctx, held: Proof) -> str | None:
         """The project's tests on the work as it stands: a fresh run on record stands for it, else
         each is run; what failed is said, as data, nothing sent back."""
-        held.rows = [one for one in held.rows if one["kind"] not in ("tests", "coverage")]
+        held.rows = [one for one in held.rows if one["kind"] not in ("tests", "coverage", "count")]
         held.look = None  # (this pass's own look, taken as its first run starts)
         # (A command's change is on no record: what it changed is not known - tested. Tests the
         # call named run on documents too: live, "No tests: only documents" sent the Orchestrator

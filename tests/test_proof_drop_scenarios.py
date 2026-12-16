@@ -312,3 +312,46 @@ def test_the_live_scenario_a_wanted_removal_in_one_chat_then_added_tests_in_anot
     (answer,) = [c["result"] for c in snap["tool_calls"] if c["provider_call_id"] == "k302"]
     assert answer.startswith("CHECKS: green\n") and "fewer" not in answer, answer
     assert green(client) == [5]
+
+
+def test_a_drop_put_back_in_the_same_turn_leaves_no_stale_fact(make_client, wait_run, project_dir):
+    # (a turn that goes 4 → 3 → 4: its second run_checks says the drop, its last one and its
+    # Checked say none - a fact of an earlier pass is not carried into a later one)
+    client, _model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            asked("k311"),
+            write("a.py", "x = 2\n", "w2"),
+            asked("k312"),
+            text("done"),
+        ],
+        executor=ScriptedExecutor([passing(3), passing(4)]),
+    )
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    with client.app.state.session_factory() as session:
+        project = session.get_one(Project, pid)
+        project.tests_found = {".": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
+        project.tests_green = {
+            f". {PYTEST}": {"ran": 4, "skipped": 0, "at": "2026-12-15T00:00:00+00:00", "ids": None}
+        }
+        session.commit()
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    answers = {
+        c["provider_call_id"]: c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"
+    }
+    assert "4 → 3: 1 fewer tests ran" in answers["k311"], answers
+    assert answers["k312"].startswith("CHECKS: green\n") and "fewer" not in answers["k312"], answers
+    rows = said(settled(client, cid, run_id))
+    assert not any("fewer" in text_ for text_, _state in rows), rows
+    assert green(client) == [4]
+
+
+def test_keep_n_as_the_counts_route_is_gone(make_client, wait_run, project_dir):
+    # (16 Dec 2026: no click sets the count - the route goes, as Fix it's did: `test_no_end_check`)
+    from tests.test_proof_end_scenarios import OWN
+
+    client, _model = make_client([text("done")])
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    assert client.post(f"/api/runs/{run_id}/green/keep", headers=OWN).status_code in (404, 405)
