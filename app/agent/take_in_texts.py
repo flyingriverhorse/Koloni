@@ -1,7 +1,7 @@
 """The words of "the Orchestrator takes work in, not the program" (0.1.14), drafted to be measured
 before any of them ships: the take_in tool, the facts an opener gets where an agent's work waits,
 the list of work still waiting from earlier turns, take_in's answers, and the lines of a recipe's
-end and of a ☾ Away job. Constants only, read by `take_in_mixin`, `take_in_gates`, `waiting` and
+end and of a ☾ Away job. Constants only, read by `take_in_mixin`, `waiting` and
 `scripts/measure_take_in.py`. A sentence that fails its measurement changes here first, and is
 measured again."""
 
@@ -10,14 +10,18 @@ from app.toolbox.tools import _fn
 TAKE_IN_SCHEMA = _fn(
     "take_in",
     "Take work that waits into the project. An agent's finished work does not go in by itself: it "
-    "waits on its branch, and its facts come under its report (WAITS: ...) or in "
-    "the list of work still waiting, and whether it waits for the user. Take it in when you judge "
-    "it ready - never where its facts say it waits for the user, nor where the user said they "
-    "want to look at it first or that it should not go in yet. Left alone, it "
+    "waits on its branch, and its facts come under its report (WAITS: ...) or in the list of work "
+    "still waiting, and whether it waits for the user. Take it in when you judge it ready - never "
+    "where its facts say it waits for the user, nor where the user said they want to look at it "
+    "first or that it should not go in yet. KOLONİ runs no test before it goes in: its agent's "
+    "report says which tests it ran and how they went, and run_checks runs the project's tests on "
+    "the project as it stands - on this work only once it is in. Where the user wanted it in only "
+    "if the tests pass: if its agent's report says they failed or did not run, leave it - send it "
+    "back to its agent or tell the user; else take it in, call run_checks, and if it is red take "
+    "it out again with the git tool's revert of the MERGED commit, and say so. Left alone, it "
     "waits for the user on its card. KOLONİ does the merge and records that you decided, and on "
     "which words. The answer's first line is MERGED (with its commit, where one was made), "
-    "ALREADY IN or WAITS: <why> - "
-    "then it is not in: tell the user so.",
+    "ALREADY IN or WAITS: <why> - then it is not in: tell the user so.",
     {
         "agent": {
             "type": "string",
@@ -31,39 +35,18 @@ TAKE_IN_SCHEMA = _fn(
             'wrote them ("tamam, al"). Recorded beside the take-in, not checked. Leave it out '
             "where you decide on your own.",
         },
-        "although": {
-            "type": "string",
-            "description": "Only for work whose facts say its own tests do not vouch for it "
-            "(they failed, ran on an older state, or were stopped or held back before they ran) - "
-            "not where they only say KOLONİ did not run them itself: your own reason for taking it "
-            "in even so, in a sentence. Shown on its card and in Decided for you, not checked. "
-            "Without it such work is not taken in. Never make one up to stand in for the user's "
-            "word.",
-        },
     },
     ["agent"],
 )
 
 # Under a sub-agent's report, where its work waits (the spawn result); {files}: `FILES_ONE` or
-# `FILES_MANY`, {place}: `ON_BRANCH` or `IN_COPY`, {tests}: `tests_said`'s words, {clashes}: none
-# or the files, {may}: the one clause (`MAY`) and, where its tests do not vouch for it,
-# `TESTS_FACT` (`take_in_gates.clause`); `WAITS_FOR_USER` where the card is the user's alone.
+# `FILES_MANY`, {place}: `ON_BRANCH` or `IN_COPY`, {clashes}: none or the files, {stopped}: "" or
+# "; " and `waiting.BY_USER_FACT` (the user stopped its agent), {may}: the one clause (`MAY`,
+# `STEER_MAY`), `WAITS_FOR_USER` where the card is the user's alone (`waiting.clause_of`). No word
+# on tests: KOLONİ runs none before take_in (0.2.0) - the agent's report above says what it ran.
 WAITS_FACTS = (
-    "WAITS: {name}'s work is not in the project - {files} {place}; own tests: {tests}; clashes: "
-    "{clashes}. {may}"
-)
-# {tests} there and in `WAITING_LINE` (`waiting.tests_said`): what KOLONİ did with the tests the
-# agent changed. Seen live (24 of 25): a bare "none" stood for a changed test file KOLONİ did not
-# run (no test command of its part), and a cheap model read it as "this work has no tests". A test
-# file by the one rule Checked's "New tests" reads too (`proof.is_test`: its name or its folder).
-NO_TEST_CHANGED = "it changed no test file"
-TESTS_RAN = "KOLONİ ran its changed tests: they {state}"
-NONE_RAN = "KOLONİ ran its changed test files and no test ran in them"
-# K1 (15 Dec 2026): seen live, nearly every take_in came with an "although" for this line, which
-# vouches as "none" does (`take_in_gates.VOUCHED`): said so that nothing reads as missing ({why}:
-# the check's note, its "- not run" left out - `waiting._tests_said`).
-NOT_RUN_HERE = (
-    "KOLONİ did not run its changed tests itself ({why}) - the agent's own report says what it ran"
+    "WAITS: {name}'s work is not in the project - {files} {place}; clashes: {clashes}{stopped}. "
+    "{may}"
 )
 FILES_ONE = "1 file"
 FILES_MANY = "{n} files"
@@ -72,30 +55,21 @@ IN_COPY = "in its copy"
 # The one clause, at every level, the turn the work began to wait and every later one (the owner,
 # 13 Dec 2026): taking it in is the Orchestrator's judgement, as in his own session - unless the
 # user said they want to look first or that it should not go in yet. Whether they said so is the
-# model's reading: no text matching. Red work is no easier than green: the same clause, and
-# `TESTS_FACT` beside it.
+# model's reading: no text matching. Red work is no easier and no harder than green: the same
+# clause - its agent's report says how its tests went, and run_checks tests it once it is in.
 #
 # Measured with `scripts/measure_take_in.py` to make these words right and to say honestly where a
 # model went wrong - never to close a situation for a model (the owner, 11 Dec 2026: every
 # Orchestrator takes work in; a wrong take-in shows on its card and git's revert takes it out).
 # What KOLONİ itself closes is apart: a clash, a secret, a steering file, a lockfile, a pull
-# request's project (`WAITS_FOR_USER`). Tests that do not vouch for the work - failed, not run,
-# stale, or a part copy's root file - are a fact, not a lock (the owner, 12 Dec 2026: a failing
-# test never locks a merge in his own session; the session judges and says so): take_in wants the
-# Orchestrator's reason (`although`) and the card shows it.
+# request's project (`WAITS_FOR_USER`). A failing test is no lock (the owner, 12 Dec 2026: it never
+# locks a merge in his own session; the session judges and says so) - and since 0.2.0 KOLONİ runs
+# none before take_in: the Orchestrator takes work in on its judgement and runs the project's tests
+# (run_checks) once it is in, as his session merges and then tests.
 MAY = (
     "You may take it in yourself when you judge it ready, unless the user said they want to look "
     "at it first or that it should not go in yet. take_in puts it in; left alone it waits on its "
     "card."
-)
-# Beside the clause, where the work's own tests do not vouch for it ({tests}: `waiting.tests_of`'s
-# words - failed, "not run: ...", "stale: ..." - or `ROOT_OF_PART`): a fact for the Orchestrator to
-# judge, never a lock.
-TESTS_FACT = (
-    "Its own tests do not vouch for it ({tests}). That is yours to judge: send it back to its "
-    'agent, tell the user, or take it in even so, with your reason in "although"; it is shown on '
-    "its card. A word of the user's that asked for it only once the tests pass is no leave for "
-    "this."
 )
 # Where the card is the user's alone (a secret, its own file held back, a pull request's project,
 # a way not chosen): take_in never puts it in.
@@ -126,7 +100,7 @@ WAITING_HEAD = (
     "Work of earlier turns still waits, not in the project. take_in puts a piece in; the user may "
     "also use its card:"
 )
-WAITING_LINE = "- {name} ({task}): {files} {place}; own tests: {tests}; clashes: {clashes}. {may}"
+WAITING_LINE = "- {name} ({task}): {files} {place}; clashes: {clashes}{stopped}. {may}"
 
 # take_in's answers.
 MERGED = (
@@ -145,26 +119,6 @@ PULL_REQUEST = (
 WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card."
 # ...of a kept card that is no branch's (K3b-2: a plain copy's, from before - take_in takes none).
 USERS_CARD = "it is the user's card - Take in all or Discard on the card itself"
-# ...a take_in with no reason of work whose tests do not vouch for it: the fact, nothing taken in.
-# Its own first line, not `WAITS`'s ("tell the user it waits" is not all there is to do here).
-NEEDS_WHY = (
-    "WAITS: its own tests do not vouch for it ({tests}); nothing was taken in. A word of the "
-    "user's that asked for it only once the tests pass is no leave for this. Where you judge it "
-    'should go in even so, call take_in again with your reason in "although"; else send it back '
-    "to its agent, or tell the user it waits on its card."
-)
-# rev-k1: what a take-in on a reason went in although, each fact in its own words - said in its
-# answer (`TAKEN_ON_REASON`), in Decided for you and to the next agent (`Merge.taken["tests"]`;
-# {moved}: what the branch held that its card did not show, `MOVED_HOLDS`'s).
-RED_SAID = {
-    "failed": "its own tests failed",
-    "not_run": "its own tests did not run",
-    "stale": "its own tests ran on an older state",
-    "moved": "its branch moved since its card (+ {moved}) and its tests did not run on this tip",
-    "root": "it changes a file at the project's root from a part's copy, which that part's check "
-    "does not cover",
-}
-TAKEN_ON_REASON = " Its facts: {fact} - it went in on your reason; say so in your answer."
 # ...and what a branch that moved since its card holds that the card did not show (after MOVED).
 MOVED_HOLDS = ": + {files} ({commits})"
 NO_FILE = "no file changed"
@@ -172,12 +126,6 @@ NOTHING_WAITS = "nothing named {name} waits to be taken in"
 # ...and to a second take_in of a piece that went in this turn.
 ALREADY_IN = (
     "ALREADY IN: {name}'s work went into the project earlier in this turn; nothing more to do."
-)
-
-# Ready for you's line at a recipe's end, where its work waits for take_in("the recipe").
-RECIPE_WAITS = (
-    "WAITS: the recipe's work is not in the project - {files} {place}; its checks: {tests}. "
-    '{may} Its name for take_in is "the recipe"; on Ready for you, the user can take it in too.'
 )
 
 # T1 - the app's own words beside the measured ones (not measured: KOLONİ's reasons, no decision
@@ -203,8 +151,6 @@ HELD_BACK = (
     "{files} was held back from this card when it was made and is on the branch now: "
     "never merged or sent from this card - take it off the branch, or Discard"
 )
-# ...a card whose branch moved where no test ran: its tests are not known for what it holds now.
-NOT_ON_THIS_TIP = "not run: its branch moved since its card was made"
 # ...on Discard of a waiting branch whose worktree holds what its card does not show.
 DISCARD_HOLDS = (
     "its worktree {folder} holds what this card does not show - Discard again deletes it"
@@ -254,10 +200,4 @@ PR_THEIRS = "a pull request is the user's to open, from its card"
 WAY_THEIRS = (
     "which way its work goes - merged here or sent as a pull request - is the user's to choose, "
     "on its card"
-)
-# The fourth review: work stopped before its own tests were known - not run, never "none".
-STOPPED_BEFORE_TESTS = "not run: stopped before its tests ran"
-ROOT_OF_PART = (
-    "a copy of one part changes a file at the project's root, which that part's check does not "
-    "vouch for"
 )

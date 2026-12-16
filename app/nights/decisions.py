@@ -26,7 +26,6 @@ from typing import Literal, cast
 from sqlalchemy import ColumnElement, case, exists, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
-from app.agent import waiting
 from app.agent.spawn_mixin import SPAWN_WORDS
 from app.agent.words import AGENT_TERMINAL
 from app.db.judge_models import PICK, JudgedRead
@@ -837,10 +836,6 @@ def _read_row(one: JudgedRead, who: str, cid: str, title: str) -> Decision:
     )
 
 
-# What a take-in's row says of the agent's own tests (`waiting.tests_of`).
-TESTS_SAID = {"passed": "tests passed", "failed": "tests failed", "none": "no tests of its own"}
-
-
 def _taken_in(session: Session, project_id: str, window: Window) -> list[Later]:
     """The agents' work the Orchestrator took into the project with take_in (`Merge.taken`, 0.1.14):
     who, on which words of the user's - its own, masked and cut as every row's -, or on its own
@@ -876,32 +871,27 @@ def _taken_undo(merge: Merge) -> str:
 
 
 def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
-    """A row of a take-in: "Took Coder 2's work into the project (3 files, tests passed) - quoting
-    words it gave as yours" (the quote the row's: the model's, never checked as the user's) or
-    "- on its own judgement"; of work its tests did not vouch for, "although its tests failed"
-    (or "did not run") with the reason it gave as the row's why."""
+    """A row of a take-in: "Took Coder 2's work into the project (3 files) - quoting words it gave
+    as yours" (the quote the row's: the model's, never checked as the user's) or "- on its own
+    judgement". No word on tests: none runs before a take-in (0.2.0)."""
     taken = merge.taken or {}
     # (what that take_in brought in; a record from before it said so: the card's files in)
     brought = taken.get("files")
     applied = [one for one in merge.files if one.get("state") == "applied"]
     files = len(brought) if isinstance(brought, list) else len(applied)
-    tests = TESTS_SAID.get(said_of := waiting.tests_of(merge.check), f"tests {said_of}")
     words = taken.get("said")
     # (`taken["plan"]`: an approved plan's work, as KOLONİ read the run - never the model's words)
     alone = "on the plan you approved" if taken.get("plan") else "on its own judgement"
     how = "quoting words it gave as yours" if words else alone
     n = f"{files} file{'' if files == 1 else 's'}"
-    red = waiting.red_said(taken) if taken.get("tests") else None
     return Decision(
         id=f"take_in:{merge.id}",
         at=utc(merge.decided_at or merge.created_at),
         kind="take_in",
         who="orchestrator",
-        what=f"Took {name}'s work into the project ({n}) although {red} - {how}"
-        if red
-        else f"Took {name}'s work into the project ({n}, {tests}) - {how}",
+        what=f"Took {name}'s work into the project ({n}) - {how}",
         quote=said(words),
-        why=said(taken.get("although")) if red else None,
+        why=None,
         conversation_id=cid,
         chat=said(title),
         link=DecisionLink(kind="agent", id=merge.agent_id),

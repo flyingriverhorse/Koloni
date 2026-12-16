@@ -178,14 +178,12 @@ from app.agent.merge import (
     _moved,
     _no_diff_no_trust,
     _prune_taken_back,
-    _root_changed,
     _root_lock,
     _secret_forms,
     _secret_in,
     _show_kept,
     _shown_again,
     _text_of,
-    as_shown,
     keep_turn,
     kept_on_record,
     prune_commit_sides,
@@ -194,6 +192,7 @@ from app.agent.merge import _check_is_over as _check_is_over
 from app.agent.merge import _command_names as _command_names
 from app.agent.merge import _put_back as _put_back
 from app.agent.merge import _restore as _restore
+from app.agent.merge import as_shown as as_shown
 from app.agent.merge import not_as_seen as not_as_seen
 from app.agent.merge import recover_copies as recover_copies
 from app.agent.merge import recover_interrupted as recover_interrupted
@@ -207,7 +206,7 @@ from app.agent.observe_mixin import LEAD_COMMAND as LEAD_COMMAND
 from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OUTSIDE_REJECTED as OUTSIDE_REJECTED
 from app.agent.outside_mixin import OutsideMixin
-from app.agent.proof_mixin import NOT_RAN, Proof, ProofMixin
+from app.agent.proof_mixin import Proof, ProofMixin
 from app.agent.questions_mixin import DELEGABLE as DELEGABLE
 from app.agent.questions_mixin import LEAD_ANSWERED as LEAD_ANSWERED
 from app.agent.questions_mixin import LEAD_TOLD as LEAD_TOLD
@@ -265,12 +264,9 @@ from app.agent.words import (
     CANARY_REFUSED,
     CANARY_STOPPED,
     CHANGE_REJECTED,
-    CHECK_CUT_SHORT,
-    CHECK_LEFT,
     GO_ON_AT,
     HANDED,
     HANDS_CODE_REFUSED,
-    MAX_PATHS_TOLD,
     NO_TRIGGER_ALLOWS,
     NOT_IN_A_COPY,
     NOT_ON_BRANCH_AGAIN,
@@ -294,7 +290,7 @@ from app.agent.words import NOT_HEARD as NOT_HEARD
 from app.agent.words import STEER_UNKNOWN as STEER_UNKNOWN
 from app.agent.words import STEERED as STEERED
 from app.agent.words import WEB_REJECTED as WEB_REJECTED
-from app.checked import ledger, proof, proof_related
+from app.checked import ledger
 from app.config import is_local
 from app.db.models import (
     Agent,
@@ -724,10 +720,6 @@ PART_OUT = (
     "say in your report what it needs. Do not run installs at the project root from this copy "
     "(npm, pnpm, yarn, uv, poetry): the other parts are missing here."
 )
-CHECK_WITHOUT_PARTS = (
-    'it ran in a copy of "{part}" alone, without the other parts, and a file at the project '
-    "root changed: it does not vouch for them - the user decides"
-)
 MOST_LEFT = 5
 TAKEN_LATER = "the changes are taken into the project when {when} work is over"
 BRANCH_WAITS = "the changes are committed on {branch} and wait on a card until they are taken in"
@@ -736,13 +728,6 @@ KEPT = (
     "of it and took is in the project; whatever else it holds is not, and is kept in "
     "{folder} for the user to look at"
 )
-# The project's check command, run in the copy on what is about to be taken: as long as any command
-# may run (`CommandRunner.longest`), and this much of the end of what it wrote goes on the card.
-CHECK_TAIL = 4000
-# ...and where the copy could not be read for its own tests (the copy is kept, as any unread one).
-OWN_UNREAD = "its own tests not run: the working copy could not be read ({why})"
-# pytest's exit 5, vitest's or jest's "No test files found" with --passWithNoTests: nothing ran.
-NOTHING_RAN = "{part}: no test of these files was found - nothing ran"
 # A line's work on a git branch of its own (`_commit_line`, `_merge_asks`).
 BRANCH_THEIRS = (
     "not taken: the project has its own file there, which git leaves out - the "
@@ -873,16 +858,6 @@ def _summary_after(t: _LeadTurn, status: str, refused: bool) -> bool | None:
     if status == "completed":
         return False
     return True if status == "failed" and refused and _sends_again(t) else None
-
-
-def _nothing_ran(command: str, code: int | None, output: str) -> bool:
-    """Whether a run of a sub-agent's own tests ran none: pytest's exit 5 (none collected),
-    vitest's and jest's "No test files found" where --passWithNoTests made it exit 0.
-    shortcut: vitest's words measured; jest's taken as said in its docs - measure it if met."""
-    pytest = proof_related._runner(command.split(), "pytest", "py.test") is not None
-    return (pytest and code == 5) or (
-        code == 0 and "--passWithNoTests" in command and "No test files found" in output
-    )
 
 
 def _project_key(project: Path | str) -> str:
@@ -2560,40 +2535,6 @@ class AgentRunner(
             self._own_copy_in(ctx)
         return True
 
-    def _record_merge(
-        self,
-        ctx: Ctx,
-        merge_id: str | None,
-        status: str,
-        files: dict,
-        check: dict | None = None,
-        branch: dict | None = None,
-        commit: dict | None = None,
-    ) -> str:
-        """Put a copy's way into the project on record as it stands now; its id (`merge_id` None:
-        a new record). `check`: Take in's check of the copy's own tests (None: it changed no test
-        file); while "pending", one run on other files than the card shows is marked stale. A branch
-        copy's card state (`branch`) and commit step (`commit`): None keeps what is on record."""
-        if check is not None and status == "pending":
-            check["stale"] = _is_stale(check, files)
-        with self._factory() as session:
-            merge = session.get(Merge, merge_id) if merge_id else None
-            if merge is None:
-                merge = Merge(run_id=ctx.run_id, agent_id=ctx.agent_id)
-                session.add(merge)
-            else:
-                merge.decided_at = now()
-            merge.status, merge.files = status, [dict(one) for one in files.values()]
-            merge.check = dict(check) if check is not None else None
-            merge.branch = dict(branch) if branch is not None else merge.branch
-            merge.commit = dict(commit) if commit is not None else merge.commit
-            if status != "pending":
-                merge.decided_at = now()
-            session.commit()
-            merge_id, payload = merge.id, merge_out(merge)
-        self.bus.emit(ctx.cid, ctx.run_id, "merge.updated", payload)
-        return merge_id
-
     async def _take_in(self, ctx: Ctx, status: str, ended: Callable[[], None]) -> str:
         """A sub-agent's work is over (`status`: how it ended): what it, and the agents below
         it, changed in its working copy is taken into the project, put before the user first,
@@ -2750,14 +2691,13 @@ class AgentRunner(
         look: dict,
         repo: str,
         first: str,
-        check: dict | None,
         sent: dict[str, str],
         seen: tuple[str | None, str | None],
     ) -> dict:
         """A finished branch goes as a pull request (the project's `finish_way`, the user's consent
         to push): what `_sent` gives is pushed to "origin" as one commit by KOLONİ (`git.push_one`;
         once a tip, `sent`), and `gh pr create` opens one into the project's branch (`git.open_pr`)
-        - titled with the task, the body its files, the check and the agent's notes, each secret
+        - titled with the task, the body its files and the agent's notes, each secret
         KOLONİ knows masked (in the title, by its shape too). Both in KOLONİ's process; never
         merged here. Returns the card's commit step. `git.Refused`, with why: git's config, or the
         project's way the card did not say (`seen`), changed since the card's look; what the
@@ -2765,13 +2705,8 @@ class AgentRunner(
         branch = copy.branch or ""
         with self._factory() as session:
             notes = (session.get_one(Agent, ctx.agent_id).report or "").strip()
-        tested = (
-            f"`{check['command']}`: {check['state'].replace('_', ' ')}"
-            if check
-            else "none ran: this branch has no test file of its own to run"
-        )
         known = copy.every_secret()  # (its files' names too)
-        body = pr_words.team_pr_body(first, ctx.name, branch, look["files"], tested, notes, known)
+        body = pr_words.team_pr_body(first, ctx.name, branch, look["files"], notes, known)
         title = pr_words.titled(first, known)  # (a secret by its shape alone too)
         if sent.get("tip") == look["tip"]:
             sha = sent["sha"]  # (pushed already: only the pull request failed - opened again)
@@ -2946,237 +2881,6 @@ class AgentRunner(
             ):
                 return TAKEN_IN_FIRST.format(files=_few(files), name=name)
         return None
-
-    def _own_runs(
-        self,
-        ctx: Ctx,
-        copy: copies.Copy,
-        base: dict[str, str],
-        names: dict[str, str],
-        listed: list[str] | None = None,
-    ) -> tuple[list[proof_related.Own], list[str]]:
-        """Take in's check: only the test files the agent wrote or changed in its copy (as `base`
-        and `names` were when the caller looked: `Copy.changes`), each with its part's runner
-        narrowed to them - the project's one list, "own" (`proof.test_runs`: the user's map
-        commands beside the CI's, a workflow the copy changed as run_checks' turn's), of the
-        CI's only its test lines (`ledger.test_line`) - and what is said instead
-        (`proof_related.own_tests`). Every test runs when the Orchestrator calls run_checks.
-        `listed`: the changed paths Take in's look found (`_copy_changes`), not looked for again."""
-        if listed is None:
-            listed = [path for path, _kind, _state in copy.changes(base, names)]
-        with self._factory() as session:
-            conversation = session.get_one(Conversation, ctx.cid)
-            project = session.get_one(Project, conversation.project_id)
-            runs = proof.test_runs(project, project_map.scan(project.root_path), listed, "own")
-            root = Path(project.root_path)
-        runs = [run for run in runs if not run.ci or ledger.test_line(run.command)]
-        paths = [path for path in listed if (copy.root / path).is_file()]
-        # (a file Take in refuses for a secret is neither run nor named: its name may hold it)
-        paths = [p for p in paths if p not in copy.secret_held and not _secret_in(copy, p)]
-        return proof_related.own_tests(runs, paths, copy.root, root)
-
-    async def _own_check(
-        self, ctx: Ctx, copy: copies.Copy, listed: list[str] | None = None
-    ) -> tuple[list[proof_related.Own], dict | None]:
-        """`_own_runs` (in a thread, the copy looked at once) and the check as its card first has
-        it: each line one part's narrowed run, and what is said of the rest (a part that cannot be
-        narrowed, and why) - None only where the agent wrote no test at all. A copy that cannot be
-        read: not run, and why - never an error out of Take in, which keeps it (`_merge`)."""
-        base, names = dict(copy.base), dict(copy.names)
-        try:
-            owns, said = await asyncio.to_thread(self._own_runs, ctx, copy, base, names, listed)
-        except Exception as exc:
-            why = OWN_UNREAD.format(why=getattr(exc, "strerror", None) or exc)
-            return [], {
-                "command": "",
-                "state": "not_run",
-                "exit_code": None,
-                "output": None,
-                "note": why,
-                "said": [why],
-            }
-        if not owns and said == [proof_related.NO_OWN_TESTS]:
-            return owns, None
-        return owns, {
-            "command": "\n".join(one.run.command for one in owns),
-            "state": "not_run",
-            "exit_code": None,
-            "output": None,
-            "note": "; ".join(said) or None,
-            "said": said,
-        }
-
-    async def _own_command(self, ctx: Ctx, copy: copies.Copy) -> dict | None:
-        """`_own_check`'s check alone (a stopped agent's kept card)."""
-        return (await self._own_check(ctx, copy))[1]
-
-    async def _own_tests_run(
-        self,
-        ctx: Ctx,
-        copy: copies.Copy,
-        owns: list[proof_related.Own],
-        call_id: str,
-    ) -> tuple[int | None, str, str, list[str]]:
-        """`_check`'s runs, each part's own tests in turn in its folder - the first that fails
-        ends them: its exit code (None: no end), all they printed, what the last said, and the
-        parts where nothing ran (pytest's exit 5, "No test files found": a note, never a pass nor
-        a failure). Code 0 where every run passed or ran nothing. Each by the one rule a test line
-        runs by, judged by its part's line (`one.part`, as the project has it): the user's and CI
-        lines, and a line not theirs where `_runs_unasked` says (the chat they went away from:
-        ordinary work), run; at Full auto the judge's card or "refuse" holds one; below it a line
-        not theirs asks on its card (`CHECK_ON_CARD`); what asks at every level asks on a card
-        (`_run_in_copy`). Held so: `_GateRefused` ("not_run", why). No job's Take in runs while its
-        night does (`_into_project`)."""
-        code, output, said, empty = 0, "", "", []
-        with self._factory() as session:
-            full = session.get_one(Conversation, ctx.cid).permission_mode == "full_auto"
-        for one in owns:
-            run = one.run
-            judged = await self._tests_judged(ctx, run, run.command, copy.workspace().root)
-            held = "" if full or self._runs_unasked(ctx, one.part) else CHECK_ON_CARD
-            ran, out, said, ended = await self._run_in_copy(
-                ctx,
-                copy.workspace(),
-                run.command,
-                call_id,
-                gated="ask",
-                cwd=run.cwd,
-                judged=(judged[0] or held, judged[1]),
-            )
-            if ended in NOT_RAN:  # (the judge's "refuse": not run - never a failure)
-                raise _GateRefused(said.partition("\n")[0].removeprefix("error: ") or ended)
-            output += out
-            if _nothing_ran(run.command, ran, out):
-                empty.append(NOTHING_RAN.format(part=run.cwd))
-                continue
-            code = ran
-            if ran != 0:
-                break
-        return code, output, said, empty
-
-    async def _check(
-        self,
-        ctx: Ctx,
-        copy: copies.Copy,
-        files: dict,
-        check: dict,
-        choices: dict[str, str],
-        merge_id: str | None,
-        owns: list[proof_related.Own],
-    ) -> None:
-        """Run Take in's check - the agent's own tests, `owns` - in a working copy, on what is
-        about to go into the project: a plain copy is first made to hold that - the project's files
-        that changed meanwhile and that the copy left alone (`Copy.behind`). The project is not
-        touched - but for its dependency folders,
-        which the copy has as links (`copies.LINKED`): what the command writes there is written
-        in the project's own. Each run is a command like any other - on record, where the
-        project's commands run, timed only where the app's Longest command is set - asked about or
-        held by its rule.
-
-        `check` is brought up to date: "passed" only where every run ended with exit code 0 and
-        some test ran; "not_run", with why, where no test ran or none is left to run; "failed"
-        for every other end - with its exit code where it has one, the end of what it wrote, and
-        why where it never ran to an end. `merge_id`: the card that asks, which says "running"
-        meanwhile. What the command did to a plain copy's own files is undone afterwards
-        (`Copy.put_back`): the card goes on asking about what the agent changed, as it was checked.
-        shortcut: run outside the count of agents at work - its agent's work is over and holds no
-        place; give the check one if KOLONİ's limit is to hold it.
-        shortcut: in a copy of one part (`Copy.part`) it runs without the other parts: where a
-        root file changed - which every part reads - its passing does not take the copy in
-        unasked, and the card says so (`_root_changed`); a project-wide check may also fail
-        there. Run each part's own test command (`project_map`) if that is seen.
-        Each line goes by its rule (`_own_tests_run`). Not run so: "not_run", with why - never
-        "failed"."""
-        with self._factory() as session:
-            call_id = session.get_one(Agent, ctx.agent_id).tool_call_id
-        untold = list(check.get("said") or [])
-        if not owns:  # (its test files gone meanwhile, or none can be run: said)
-            check.update(state="not_run", note="; ".join(untold) or proof_related.NO_OWN_TESTS)
-            if merge_id is not None:
-                self._record_merge(ctx, merge_id, "pending", files, check)
-            return
-        command = "\n".join(one.run.command for one in owns)
-        # On the card at once: getting the copy ready is the first part of it.
-        check.update(
-            command=command,
-            state="running",
-            exit_code=None,
-            output=None,
-            note=None,
-            checked=None,
-        )
-        if merge_id is not None:
-            self._record_merge(ctx, merge_id, "pending", files, check)
-        base, names = dict(copy.base), dict(copy.names)
-        # (Not a branch's - the user's uncommitted work is not put on it.)
-        behind = [] if copy.branch else await asyncio.to_thread(copy.behind, base, names)
-        if [path for path in behind if copy.refresh(path)]:
-            with contextlib.suppress(OSError):
-                copy.save()
-        # What it runs on: the files as their card has them - but for one that moved a
-        # moment ago: no result is of that.
-        moved = {path for path, one in files.items() if one.pop("again", False)}
-        check["checked"] = {
-            path: shown for path, shown in as_shown(files).items() if path not in moved
-        }
-        # What the command itself writes in the copy - a report, a file it reformats -
-        # is not the agent's work, and is neither shown nor taken: the copy is put back
-        # as it is now, whatever the check does to it.
-        # shortcut: the card's files are held in memory while the check runs; keep them
-        # beside the tree instead if copies with very large changed files are checked.
-        # A branch's work is committed before its check, which is merged without
-        # what the check writes: nothing to put back, and nothing of the project's put in.
-        # shortcut: what a check writes stays in the worktree for a check run again; `git
-        # stash -u` it after each if a check is seen to trip over its own output.
-        was, held = (
-            ({}, {})
-            if copy.branch
-            else await asyncio.to_thread(
-                copy.snapshot, [path for path, one in files.items() if one["state"] != "applied"]
-            )
-        )
-        try:
-            code, output, said, empty = await self._own_tests_run(ctx, copy, owns, call_id)
-        except _GateRefused as exc:
-            check.update(state="not_run", note=f"not run: {exc}")
-            if merge_id is not None:
-                self._record_merge(ctx, merge_id, "pending", files, check)
-            return
-        except ToolError as exc:
-            check.update(state="failed", note=str(exc))
-            return
-        except BaseException:
-            # Stop, or the app closing: it did not pass, and its card does not go on
-            # saying that it runs. (A copy that is kept is kept as it was checked.)
-            check.update(state="failed", note=CHECK_CUT_SHORT)
-            if merge_id is not None:
-                self._record_merge(ctx, merge_id, "pending", files, check)
-            if self._closing and not copy.branch:
-                with contextlib.suppress(Exception):
-                    copy.put_back(copy.moved_since(was), was, held)
-            raise
-        touched = [] if copy.branch else await asyncio.to_thread(copy.moved_since, was)
-        stuck = copy.put_back(touched, was, held)
-        if touched:
-            with contextlib.suppress(OSError):
-                copy.save()
-        # Where it has no exit code, how it ended: never started, timed out, stopped. And
-        # what of its own doing is still in the copy: the card shows that, as it is.
-        notes = [
-            None if code is not None else said.partition("\n")[0].removeprefix("error: "),
-            CHECK_LEFT.format(files=", ".join(stuck[:MAX_PATHS_TOLD])) if stuck else None,
-            CHECK_WITHOUT_PARTS.format(part=copy.part) if _root_changed(copy, files) else None,
-            *untold,  # (a part not run, and why - never a bare "passed")
-            *empty,
-        ]
-        nothing = code == 0 and len(empty) == len(owns)  # (no test ran at all: no pass)
-        check.update(
-            state="not_run" if nothing else "passed" if code == 0 else "failed",
-            exit_code=code,
-            output=output[-CHECK_TAIL:] or None,
-            note="; ".join(filter(None, notes)) or None,
-            ran_none=nothing,
-        )
 
     async def _run_in_copy(
         self,

@@ -174,7 +174,7 @@ class StoryBranchMixin:
             "named": named,
         }
         self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
-        return self._kept_for_lead(owner, copy, None, why, (files, state))
+        return self._kept_for_lead(owner, copy, why, (files, state))
 
     def _branch_unread(self: "AgentRunner", owner: Ctx, copy: copies.Copy, why: str) -> str:
         """A finished branch whose worktree could not be read (`_branch_waits`): kept whole, as
