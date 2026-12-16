@@ -184,8 +184,8 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   test command the Orchestrator named, wherever KOLONİ itself runs it in a turn you watch below
   **Full auto** (`run_checks`, `try_changes_together`'s run) - offers
   **Use it** and **Not this**. **Use it** makes it the project's own test command (on the project
-  map): KOLONİ runs it after every change from now on, in every chat of the project, without
-  asking - no rule is added to the chat. **Not this** turns it down: it is not run nor asked about
+  map): from now on it runs without asking whenever the tests are run, in every chat of the
+  project - no rule is added to the chat. **Not this** turns it down: it is not run nor asked about
   again until the Orchestrator names another. See [Checked › Asking](checked.md#asking).
 - A delete KOLONİ found disposable also offers **Allow such deletes in every project** - the app's switch,
   every project's since 0.1.11 (see [Disposable deletes](#disposable-deletes)).
