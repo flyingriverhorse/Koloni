@@ -1,0 +1,3337 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A local agent workspace: a chat beside a canvas, real agents, evidence.">
+      
+      
+      
+        <link rel="canonical" href="https://koloni.skyulf.com/manual/reference/glossary/">
+      
+      
+      
+        <link rel="prev" href="../openapi/">
+      
+      
+        <link rel="next" href="../known-limits/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/logo.svg">
+      <meta name="generator" content="zensical-0.0.74">
+    
+    
+      
+        <title>Glossary - KOLONİ</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.4ab2de0c.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../stylesheets/koloni.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="KOLONİ" class="md-header__button md-logo" aria-label="KOLONİ" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="KOLONİ">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            KOLONİ
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Glossary
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="KOLONİ" class="md-nav__button md-logo" aria-label="KOLONİ" data-md-component="logo">
+      
+  <img src="../../assets/logo.svg" alt="KOLONİ">
+
+    </a>
+    KOLONİ
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Getting started
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quick-start/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Quick start
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/concepts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KOLONİ in 5 minutes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/why-koloni/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Why KOLONİ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Everyday use
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Everyday use
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/chat-and-canvas/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chat and canvas
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/chats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Chats
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/talk-while-agents-work/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Talking while agents work
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/permissions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Permission levels
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/ready/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Ready and approval cards
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Decisions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/workspace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Branches and Take in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/source-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Source Control
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/checked/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Checked
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/plan-first/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Plan first
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Candidates from the chat
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/attachments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Attachments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/voice/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Voice
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/command-palette/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Command palette (Ctrl+K)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/project-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The Project page
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Agents
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Agents
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/which-way/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Which way to work
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/roles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roles
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/teams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Teams
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/step-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What stops an agent
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Recipes and candidates
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/recipe-cookbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Recipe cookbook
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../agents/discussions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Discussions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Models
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Models
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Providers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up an API provider
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-local/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a local model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/setup-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Set up a CLI
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/copilot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Copilot on your GitHub account
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/tiers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tiers and Agents may use
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Limits
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../models/subscription-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Subscription rules
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tools
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tools
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/built-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  KOLONİ's tools
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MCP servers and trust
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tools/skills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Skills
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Memory
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Memory
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  What the project knows
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../knowledge/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sources to look things up in
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Work over time
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Work over time
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/todo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  To-do
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/overnight/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leaving work running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../automation/answering-for-you/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Answering for you
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Money and quota
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Money and quota
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../money/usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Usage and budgets
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../money/cost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Keeping costs down
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../backup-and-update/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Backup and update
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Troubleshooting and FAQ
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_13" id="__nav_13_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Examples
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_13_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_13">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Examples
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/team-web-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  A web app with a team
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/long-job/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Leaving a long job running
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/candidates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Picking the best of several candidates
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/mcp-safely/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Adding an MCP server safely
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../examples/teach-an-expert/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Teaching an expert
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_14" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_14" id="__nav_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_14_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_14">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../all-settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Every setting
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  CLIs
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Recipe, role and skill formats
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../environment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Environment variables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../folders/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Folder layout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../openapi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  HTTP API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Glossary
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#how-a-cli-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How a CLI runs
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../known-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Known limits
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrade-notes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade notes
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_15" >
+        
+          
+          <label class="md-nav__link" for="__nav_15" id="__nav_15_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security and privacy
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_15_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_15">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Security and privacy
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/privacy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data and privacy
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/reporting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reporting a problem
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_16" >
+        
+          
+          <label class="md-nav__link" for="__nav_16" id="__nav_16_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_16_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_16">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Developers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/from-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run from source
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/verify/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tests and verify
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing (DCO)
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/licenses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Licenses
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Roadmap
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#how-a-cli-runs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How a CLI runs
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+
+<h1 id="glossary">Glossary<a class="headerlink" href="#glossary" title="Permanent link">&para;</a></h1>
+<p>KOLONİ's own words, as they appear on screen.</p>
+<dl>
+<dt><strong>Advisor model</strong></dt>
+<dd>A model the Orchestrator may ask for advice on a hard choice (<code>ask_advisor</code>, at most 3 times in one answer).
+  You choose it in Settings › How agents work, under More. See <a href="../../use/talk-while-agents-work/#what-the-orchestrator-has-while-its-agents-work">Talking while agents
+  work</a>.</dd>
+<dt><strong>After this answer</strong></dt>
+<dd>A button of the message box while an answer runs: your message waits in the queue and gets an answer of
+  its own. See <strong>Send now</strong>.</dd>
+<dt><strong>Agent</strong></dt>
+<dd>One worker in a chat: a role running on a model. The canvas draws each agent as a small box: its
+  name and model, its state, and what it did. Its tools, commands and files are in the Inspector.</dd>
+<dt><strong>Agents may use</strong></dt>
+<dd>A switch for each model on the Models page. When it is on, agents may pick that model by
+  themselves, not only you.</dd>
+<dt><strong>Always run</strong></dt>
+<dd>A button on a command's card. It keeps a rule for that chat, so the same kind of command runs
+  without a card next time. See <a href="../../use/permissions/">Permission levels</a>.</dd>
+<dt><strong>Answer</strong></dt>
+<dd>The Orchestrator's reply to your message, or to an agent's report: its steps, the agents it opened and
+  their changes. It can end while agents it opened work on; a report wakes a new one. The canvas draws one
+  answer at a time, from what really happened; <strong>Stop</strong> ends the answer, not the agents it opened in the
+  background. See <a href="../../use/chat-and-canvas/">Chat and canvas</a> and <strong>Background agent</strong>.</dd>
+<dt><strong>Ask for changes</strong></dt>
+<dd>A button on an <strong>Ask me</strong> step's card in a recipe (<strong>Go on</strong>, <strong>Ask for changes</strong>, <strong>Stop</strong>): it asks
+  what to change, then has the same step again, with your words to its agents.
+  Before 0.2.0 it was on <strong>Teams' work is ready</strong> too. See <a href="../../agents/recipes/#the-parts-of-a-recipe">The parts of a recipe</a>.</dd>
+<dt><strong>Background agent</strong></dt>
+<dd>An agent the Orchestrator opened in the background: the Orchestrator goes on at once and reads the
+  agent's report when it comes. In a chat you write to, the answer may end before it: the agent works on
+  after the answer that opened it ended, and its report wakes a new answer of the Orchestrator's (or reaches
+  the one at work). Its own <strong>Stop</strong> or <strong>Stop everything</strong> ends it - <strong>Stop</strong> on the answer does not -, and
+  so do the token limit for its message, <strong>Stuck after this many minutes with no progress</strong> and, as a last
+  resort, <strong>A background agent runs at most (hours)</strong> (Settings › Limits and money; 8 hours unless you
+  change it, never while a card of it waits for you). An agy Orchestrator
+  waits for its agents, as every Orchestrator does for an agent that works in the project itself.
+  See <a href="../../use/talk-while-agents-work/#agents-in-the-background">Agents in the background</a>.</dd>
+<dt><strong>Bell</strong></dt>
+<dd>The top bar's list of what happened out of sight - something began to wait in another chat, an answer
+  ended, a queued message started, the budget reached 80%, a CLI's plan neared its limit -, <strong>Recent
+  notifications</strong>, newest first, each with <strong>Open</strong>. Its number counts the notes since you last opened it.
+  No note pops up in KOLONİ's page since 0.2.0. See <a href="../../use/chat-and-canvas/#writing-a-message">Chat and canvas</a>.</dd>
+<dt><strong>Branch (an agent's) and its card</strong></dt>
+<dd>The git branch <code>koloni/&lt;role&gt;-&lt;id&gt;</code> (<code>koloni/coder-3f2a91</code>, or a name the Orchestrator gives it) that
+  each agent the Orchestrator opens works on, in a worktree of its own under your project's
+  <code>.koloni/worktrees/</code>. It starts from your folder as it is, your uncommitted files too. What the agent
+  changes is committed there and waits on its card, <strong>Merge koloni/coder-3f2a91 into main?</strong>, with each
+  file's diff: <strong>Merge</strong>, <strong>Open pull request</strong> beside it where the project's origin is on GitHub,
+  <strong>Keep this branch</strong> after merging, or <strong>Discard</strong>. Stopped, the agent's work stays committed there; told to go on,
+  it goes on on the same branch. Where git can hold no branch, the agent works in the project itself.
+  See <a href="../../use/workspace/#working-copies">Working copies</a> and <a href="../../use/workspace/#branches">Branches</a>.</dd>
+<dt><strong>Candidates</strong></dt>
+<dd>Attached to a recipe step (<strong>+ Candidates</strong>): the step's job given to 2 to 5 agents of its role at once,
+  each in its own working copy. Each one's work is scored from 0 to 100 by the project's <strong>Measure
+  command</strong>, and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change,
+  and KOLONİ picks the best of the rest with no card, at every level: the highest score with no flag,
+  else the one the <strong>Judge</strong> scores highest, reading them once (<a href="../../use/candidates/#the-pick">The pick</a>). <strong>Evolve</strong>
+  (<strong>+ Evolve</strong>) is Candidates round after round; with no measure command it is one round
+  (<a href="../../use/candidates/#evolve">Evolve</a>). Drawn left of the step as a comb: one cell a candidate, one
+  row a round.</dd>
+<dt><strong>Card</strong></dt>
+<dd>A box in the chat that waits for your answer, for example "Run this command?" with
+  <strong>Run once</strong>, <strong>Always run …</strong> and <strong>Reject</strong>. There are cards for file changes, commands, web
+  searches, secret files, opening a sub-agent, plans and more.</dd>
+<dt><strong>Candidates (from the chat)</strong></dt>
+<dd><code>/candidates</code> or <code>/evolve</code> before a message, or <strong>Candidates</strong> / <strong>Evolve</strong> under <strong>More</strong>: the
+  Orchestrator picks a role and has 2 to 5 of it try the task, each on a git branch of its own; KOLONİ
+  measures each and tells its order, and the Orchestrator takes in the one it judges best. A number you type is kept. With Plan first on, each writes a plan and
+  the Orchestrator proposes one for you to approve. See <a href="../../use/candidates/">Candidates from the chat</a>.</dd>
+<dt><strong>Checks step</strong></dt>
+<dd>Before 0.2.0, the locked last step 🔒 of every recipe: what KOLONİ checked at the recipe's end, and its
+  Fix rounds. Gone since 0.2.0: the editor draws none, and a recipe saved with one keeps its <code>checks</code> as it
+  was, read by nothing (<a href="../formats/#recipes">Formats</a>). The steps' agents run their tests, and the
+  Orchestrator runs the main check, <code>run_checks</code>, once it takes the work in.</dd>
+<dt><strong>Compare</strong></dt>
+<dd>Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
+  use <a href="../../use/candidates/">Candidates</a> to try a task several ways.</dd>
+<dt><strong>Coordinator</strong></dt>
+<dd>Before 0.2.0, the page's word for a team's lead ("<em>Team</em> coordinator"). See <strong>Lead (a team's)</strong>.</dd>
+<dt><strong>Core</strong></dt>
+<dd>The facts in a project's memory: what you approved or wrote yourself. See <a href="../../memory/">Memory</a>.</dd>
+<dt><strong>Decided for you</strong></dt>
+<dd>Where you see the cards the Orchestrator decided for you once a
+  card waited the app's minutes (Settings › When you're asked › <strong>When you're
+  away</strong>); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
+  <strong>Change</strong> takes your own words); an answer's <a href="../../use/permissions/#not-done-this-turn">Not done</a> - the
+  commands KOLONİ's judge refused (with <strong>Refuse and go on</strong>) and the reads outside the project that were not read,
+  with <strong>Allow and go on</strong> and <strong>Leave</strong>; an answer's commands that ran as with the judge off where every
+  judge's provider had no room ("Judge could not be asked …"); the reads outside the project it let
+  through at Full auto; the candidates it picked with no card on the Judge's word; the Orchestrator's take-ins
+  (<code>take_in</code>); a recipe's <strong>Ask me</strong> that went on not asked, on your words; the tasks it added to or changed on
+  To-do; and a push that went on your word. The project's whole list is on Work's Ready
+  for you tab, with OK and Change; a chat says it in one line: <a href="../../use/decisions/">Decisions</a>.</dd>
+<dt><strong>Discussion</strong></dt>
+<dd>Several agents talking one question through in rounds, with nobody changing anything meanwhile.
+  An agent starts one; it has a token budget.</dd>
+<dt><strong>Fact</strong></dt>
+<dd>A short piece of memory that you approved or wrote, usually pointing to lines of a file. It is
+  given to an agent whose task names its subject.</dd>
+<dt><strong>Fix the findings</strong></dt>
+<dd>Before 0.2.0, a button on <strong>Teams' work is ready</strong> that sent a recipe's findings back for a fix round.
+  Gone since 0.2.0, with that card: the Orchestrator sends a lead's work back with a message, and the
+  lead goes on on the same branch.</dd>
+<dt><strong>Hive keeper</strong></dt>
+<dd>The built-in role that keeps the To-do list: it turns a goal into stories and tasks, each with what
+  makes it done, and puts them in order. The rough note's <strong>Split into tasks</strong> on To-do asks the Hive keeper for its
+  way of writing a note as stories and their tasks. See <a href="../../automation/todo/">To-do</a>.</dd>
+<dt><strong>Judge (role)</strong></dt>
+<dd>The built-in role that compares a recipe step's <strong>Candidates</strong>' work: where no score tells them apart
+  (no measure command, a tie at the top, or the top one flagged), KOLONİ asks it once, at every level,
+  with your request and each candidate's change under a letter, for a score from 0 to 100 and a reason
+  each - a small model's reading of the diffs, not a test; it has no tools and no agent opens it. It runs on the model you give the role, else Settings'
+  <strong>Judge model</strong> (the one Full auto's judge asks about commands and reads outside the project), else
+  the Fast tier's first. Switched off, it is never asked. See <a href="../../use/candidates/#the-judge">Candidates</a>
+  and <a href="../../agents/roles/#the-roles">Roles</a>.</dd>
+<dt><strong>Journal</strong></dt>
+<dd>The notes in a project's memory: what agents wrote while they worked. Agents find notes only
+  when they look.</dd>
+<dt><strong>Kept card</strong></dt>
+<dd>A card that holds an agent's work kept on disk as files - a copy, or a branch's worktree - rather than as a
+  branch to merge: "…'s changes did not reach the project - take in what it had changed?", with <strong>Take in</strong>
+  and <strong>Discard</strong>. It comes from before 0.2.0, or is kept where a branch's worktree could not be read or its
+  work could not be finished on the branch, as KOLONİ closed while an agent the answer waited for still
+  worked, or after a crash. Only your click takes it in: <strong>Take in</strong> writes every file your project did not change since, and
+  lists the rest under <strong>Copy by hand</strong>. See <a href="../../use/workspace/#taking-work-in">Taking work in</a>.</dd>
+<dt><strong>Knowledge</strong></dt>
+<dd>The Memory page's second part, <strong>Sources to look things up in</strong>: expert topics, each read once from
+  web pages or project files into pages and a guide. Roles that know a topic use it while they work,
+  and an agent's <strong>Recall</strong> looks in its role's. See <a href="../../knowledge/">Sources</a>.</dd>
+<dt><strong>Lead (a team's)</strong></dt>
+<dd>A team's own lead, shown as "<em>Team</em> lead". It runs its team's stages and reports to the
+  Orchestrator. See <a href="../../agents/teams/#leads">Teams</a>.</dd>
+<dt><strong>Loop guard</strong></dt>
+<dd>KOLONİ's watch over every agent's calls and messages, for one that goes round in circles: the same
+  call failing the same way 5 times, 10 calls in a row each repeating one, or the same message 5 times
+  with nothing moving between. The first time, the agent is told; the second time a sub-agent is
+  stopped and its Orchestrator told, and in an answer to your own message, a card asks you about the
+  Orchestrator.
+  See <a href="../../agents/step-limits/#when-an-agent-goes-round-in-circles">What stops an agent</a>.</dd>
+<dt><strong>MCP server</strong></dt>
+<dd>A program on your machine that gives agents more tools. You add it on the Tools page, under
+  <strong>Servers</strong>. Each tool asks before it runs unless you say otherwise.</dd>
+<dt><strong>Measure command</strong></dt>
+<dd>A command, set on the <a href="../../use/project-page/#tests-and-git">Project page</a>, whose last line of output is a score from 0 to
+  100. It scores candidates. With none, an Evolve runs one round: in a recipe's step the <strong>Judge</strong> reads its candidates once; in the
+  chat the Orchestrator takes in the one it judges best.</dd>
+<dt><strong>Memory</strong></dt>
+<dd>What a project remembers between chats: your preferences, the project's rules and Project notes,
+  facts and notes. See <a href="../../memory/">Memory</a>.</dd>
+<dt><strong>Note</strong></dt>
+<dd>A piece of memory an agent wrote with its <strong>Remember</strong> tool. See <a href="../../memory/">Memory</a>.</dd>
+<dt><strong>Notebook</strong></dt>
+<dd>A job's short notebook - a To-do story's, or a task's of no story (a task's chat) -
+  given to every answer of the job as data, for as long as the job runs. KOLONİ, the Orchestrator, the agents'
+  notes for the whole answer and yours go in. See
+  <a href="../../automation/todo/#the-storys-notebook">The job's notebook</a>.</dd>
+<dt><strong>Orchestrator</strong></dt>
+<dd>The agent you talk to in a chat. It plans, asks and checks, and hands changes to files to
+  sub-agents, unless you let it change files itself (Settings › How agents work › <strong>Who
+  changes the files</strong>). (Behind the scenes its role is named Lead.)</dd>
+<dt><strong>Outside content</strong></dt>
+<dd>Text that comes from outside your messages: web pages and searches, MCP tools' results, Knowledge
+  pages and GitHub issues. KOLONİ frames it as data, not instructions, for the agents. See
+  <a href="../../security/model/#outside-content">Outside content</a>.</dd>
+<dt><strong>Page key</strong></dt>
+<dd>A secret that the KOLONİ page sends with every request, so that a program on your machine cannot
+  approve cards or change settings in your place. It changes each time KOLONİ starts. Open KOLONİ
+  from the link in its window.</dd>
+<dt><strong>Part</strong></dt>
+<dd>In the project map, a folder with its own project file (such as <code>pyproject.toml</code> or
+  <code>package.json</code>), with its language and test command. In a recipe drawing, a step or a group of
+  steps.</dd>
+<dt><strong>Permission level</strong></dt>
+<dd>What agents may do without asking: <strong>Auto-edit files</strong> or <strong>Full auto</strong>.
+  See <a href="../../use/permissions/">Permission levels</a>.</dd>
+<dt><strong>Plain chat</strong></dt>
+<dd>A chat with no folder ("No folder · a plain chat"). It is only talk: no files and no commands.</dd>
+<dt><strong>Plan first</strong></dt>
+<dd>A switch in the permission level's menu under the message box. Each new message first gets a plan
+  to approve before anything changes.</dd>
+<dt><strong>Project</strong></dt>
+<dd>A folder your agents work in. Each project has its own settings, memory and To-do list.</dd>
+<dt><strong>Project notes</strong></dt>
+<dd>Lines you keep about a project, in their box: part of
+  <a href="../../memory/#project-notes">Memory</a>, under the project's rules, given to the Orchestrator in every answer
+  as notes.</dd>
+<dt><strong>Project page</strong></dt>
+<dd>A project's own page, in a window over the chat, opened by ⚙ beside the folder button, the Chats page or
+  Ctrl+K's <strong>Project</strong>: what truly belongs to that project - where its commands run, its map, tests and git, what a new
+  chat in it starts with, and Delete project. See <a href="../../use/project-page/">The Project page</a>.</dd>
+<dt><strong>Provider</strong></dt>
+<dd>Where a model runs: an OpenAI-compatible server, the Anthropic API, or a CLI you are signed in to
+  (Claude Code, Codex, GitHub Copilot CLI, agy). You add providers on the Models page.</dd>
+<dt><strong>Read pages</strong></dt>
+<dd>A tool (<code>read_page</code>) that reads one web page for a question: a CLI reads it and gives back what it made
+  of the page for that question, framed as data. Below Full auto it asks on the same card as a web request
+  (<strong>Make this request?</strong>) unless you allowed that site. Every role with <strong>Web requests</strong> has it. See
+  <a href="../../tools/built-in/#reading-a-page">Reading a page</a>.</dd>
+<dt><strong>Ready for you</strong></dt>
+<dd>The panel and page that list everything waiting for your word. The panel lists the open chat's in two
+  parts, <strong>Needs your answer</strong> and <strong>Ready to take in</strong>, then what waits elsewhere. The page holds
+  <strong>Waiting for your word</strong> in one list and <strong>Decided for you</strong> - what was decided for you
+  in the project (<a href="../../use/decisions/">Decisions</a>) - with To-do beside them
+  (<a href="../../use/ready/#the-page">Ready and approval cards</a>).</dd>
+<dt><strong>Recipe</strong></dt>
+<dd>The drawn steps of a piece of work: who does each step, what runs at once, where it loops back
+  and how it ends. Recipes are on the Agents page. Five ready ones are in the list; the others wait
+  under it in <strong>More ready recipes</strong>, each with <strong>Add</strong>. See <a href="../../agents/recipes/#making-a-recipe">Recipes</a>.</dd>
+<dt><strong>Role</strong></dt>
+<dd>What an agent is for: a description, instructions, the tools it may use and, if you like, its own
+  model. KOLONİ comes with built-in roles such as Planner, Coder, Tester, Reviewer, Researcher,
+  Debugger, Architect and Docs writer. You can add your own.</dd>
+<dt><strong>Room</strong></dt>
+<dd>Until 0.1.10, two to six agents working on one goal at the same time, in one working copy. Rooms are
+  gone: a <a href="../../agents/discussions/">discussion</a> lets agents talk a question through, and sub-agents
+  (or a recipe's <strong>All at once</strong> step) work at the same time, each on its own part. An old chat's room
+  is one line where it was; what was said in it is kept in KOLONİ's record.</dd>
+<dt><strong>run_checks</strong></dt>
+<dd>The Orchestrator's tool that runs the project's main check - your test command and the checks by kind of
+  work that are on - on the work as it is, and answers green, red or not complete. It only measures: it
+  holds nothing back, sends nothing back, takes nothing in and opens no Reviewer. The Orchestrator calls it
+  once the work is together; its lines are the answer's <strong>Checked</strong> section. See
+  <a href="../../use/checked/#what-run_checks-runs">What run_checks runs</a>.</dd>
+<dt><strong>Scout</strong></dt>
+<dd>The built-in role that keeps watch on the To-do list: it splits vague tasks, asks what is
+  missing, flags duplicates, stale and blocked tasks, and checks finished tasks against what makes
+  them done. (Until 0.2.0 KOLONİ also asked a model in its name for follow-up tasks after each
+  message's work; see <a href="../../automation/todo/#follow-up-tasks">Follow-up tasks</a>.)</dd>
+<dt><strong>Send now</strong></dt>
+<dd>The message box's first button (Enter) while an answer runs: your message goes into the answer at work,
+  and the Orchestrator reads it while it answers. See <a href="../../use/talk-while-agents-work/#send-now-and-after-this-turn">Send now and After this
+  answer</a>.</dd>
+<dt><strong>Skill</strong></dt>
+<dd>A folder with a <code>SKILL.md</code> and its files, in the form Claude Code reads. You add skills on the
+  Tools page and give them to roles.</dd>
+<dt><strong>Stop everything</strong></dt>
+<dd>The button in the top bar that stops every answer and agent in every chat and holds what starts by
+  itself: no report wakes an answer. While it holds, it reads <strong>Held · Resume</strong>. See
+  <a href="../../use/chat-and-canvas/#writing-a-message">Chat and canvas</a>.</dd>
+<dt><strong>Story</strong></dt>
+<dd>On To-do (a tab of Work), tasks and bugs that go on together. Its state comes from its tasks; it is done
+  only when you close it (<strong>Close story</strong> only closes it: no branch, no merge). It has a short notebook,
+  given to its answers as data. A <strong>bug</strong> is a task about something that works wrong. See
+  <a href="../../automation/todo/#goals-and-stories">Stories</a> and
+  <a href="../../automation/todo/#the-storys-notebook">The job's notebook</a>.</dd>
+<dt><strong>Sub-agent</strong></dt>
+<dd>An agent that the Orchestrator (or another agent) opens for a part of the work. One the Orchestrator
+  opens in a chat you write to works on a git branch of its own (where git can hold none, in the project
+  itself, and is waited for); the Orchestrator's answer can end while it works, and its report wakes the
+  next answer.</dd>
+<dt><strong>Take in</strong> (<code>take_in</code>)</dt>
+<dd>Bringing an agent's finished work into your project: its branch merged as one commit (<strong>Merge</strong> on its
+  card), or a kept card's files (<strong>Take in</strong>, your click only: every file your project did not change since,
+  the rest said, to copy by hand - no side to choose, no file to pick, no commit step after it). The
+  Orchestrator does it with <code>take_in</code> when it judges
+  the work ready, in every answer but a plan's and at every level - KOLONİ takes nothing in by itself -, unless you said you want to look first or that it should not go in yet;
+  the card then says <strong>Taken in by the Orchestrator</strong> and the words it quoted as yours. A secret, a clash with your own change,
+  a steering file (but an instruction file or one under <code>.github/</code>) and a lockfile always wait for your click. No test of KOLONİ's runs before it: the agent's
+  report says which tests it ran, and the Orchestrator runs <code>run_checks</code> once the work is in. To take it back
+  out, say so: the Orchestrator's git tool reverts the commit (<code>revert</code>). See
+  <a href="../../use/permissions/#sub-agents">Sub-agents</a>.</dd>
+<dt><strong>Team</strong></dt>
+<dd>A named group of roles with stages: Plan, Build, Check, and Write &amp; keep up. A chat can work with
+  teams, picked under <strong>Teams for this chat</strong>: <strong>Orchestrator decides</strong>, <strong>Manual</strong> or
+  <strong>No teams</strong>.</dd>
+<dt><strong>Teams' work is ready</strong></dt>
+<dd>Before 0.2.0, the card where a recipe's work ended, with <strong>Take in</strong>, <strong>Fix the findings</strong> and <strong>Ask for
+  changes</strong>. Gone since 0.2.0: a recipe's work is its team lead's git branch and waits on the lead's card,
+  which the Orchestrator takes in with <code>take_in</code> - or you, with <strong>Merge</strong>. An older chat's card still shows
+  and only tells. See <a href="../../agents/recipes/#how-a-recipe-runs-and-ends">How a recipe runs and ends</a>.</dd>
+<dt><strong>Thinking</strong></dt>
+<dd>How hard a role's model thinks, set on its Model card: <strong>Auto</strong> (the agent that opens it picks a level
+  for each task, up to a most) or <strong>One fixed level</strong>, on a ladder from Off to Max. See
+  <a href="../../agents/roles/#editing-a-role">Roles</a>.</dd>
+<dt><strong>Tier</strong></dt>
+<dd>How strong you say a model is: <strong>fast</strong>, <strong>balanced</strong> or <strong>strongest</strong>. You set it for each model on
+  the Models page. A model with no tier is never picked by itself.</dd>
+<dt><strong>To-do</strong></dt>
+<dd>A project's tasks, in your order, on the Work page's To-do tab: stories hold tasks and bugs. Nothing on it
+  starts by itself: you tell the Orchestrator in a chat which tasks to work on, and it marks the one it
+  works on <strong>doing</strong> - a label, which starts and holds nothing. The Orchestrator adds and changes tasks itself, on the record; you delete or reopen what you do not want. See <a href="../../automation/todo/">To-do</a>.</dd>
+<dt><strong>Topic</strong></dt>
+<dd>The messages of a chat that go on with one piece of work. The Orchestrator is sent its own topic's
+  messages and answers, and the chat's other topics by name only; an agent of an earlier answer is gone
+  on with only inside its topic. <strong>New topic</strong>, under the message box, starts one with your next message. See
+  <a href="../../memory/#topics">Topics</a>.</dd>
+<dt><strong>Turn</strong> (before 0.2.0)</dt>
+<dd>What older versions called a message and the work it started. See <strong>Answer</strong>.</dd>
+<dt><strong>Where the work is</strong></dt>
+<dd>Three folded sections of the <a href="../../use/source-control/#where-the-work-is">Source Control</a> bar: the
+  agents' copies in this chat, the other branches, and what an agent said that git does not show, each
+  saying how the work stands. The git button in the top bar ("⑂ main · 4 changed") opens the branch
+  picker. See <a href="../../use/workspace/#branches">Branches</a>.</dd>
+<dt><strong>Woken answer</strong></dt>
+<dd>An answer of the Orchestrator's that an agent's report started, with no message of yours: "after
+  Coder's report" stands where your message would. It reads the report and does only what can be undone;
+  it is never your word. See <a href="../../use/talk-while-agents-work/#agents-in-the-background">Agents in the background</a>.</dd>
+<dt><strong>Work</strong></dt>
+<dd>A page on the rail (0.1.10; once <strong>Ready</strong>), with the count of what waits for your word: two tabs,
+  <strong>Ready for you</strong> and <strong>To-do</strong>. It opens on the tab shown last. See
+  <a href="../../use/ready/#the-page">Ready and approval cards</a>.</dd>
+<dt><strong>Workspace</strong></dt>
+<dd>The side window with the project's files, what agents changed, wrote or showed, and what waits
+  for you.</dd>
+<dt><strong>Working copy</strong></dt>
+<dd>Where a sub-agent makes its changes, apart from your folder. Every agent the Orchestrator opens works
+  on a git branch of its own, in a worktree, and the agents it opens work on that branch - an agent
+  that only reads gets one for the agents it opens; where git can hold no branch it works in the project itself; an agent of one part
+  works on a branch of the whole project too, its commands in its part's folder. Only a recipe step's
+  candidates still get a plain copy of your project, outside your folder (in its <code>.koloni/copies/</code> where
+  it has no git): the pick brings the winner in, the others are left on disk. The work comes back to you
+  on a card to merge or discard (<a href="../../use/workspace/#working-copies">Workspace</a>); a <strong>kept card</strong> holds
+  work kept on disk, with <strong>Take in</strong> and <strong>Discard</strong>.</dd>
+</dl>
+<h2 id="how-a-cli-runs">How a CLI runs<a class="headerlink" href="#how-a-cli-runs" title="Permanent link">&para;</a></h2>
+<p>A CLI provider has a setting <strong>How it runs</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>On screen</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One session per agent, with KOLONİ's tools (recommended)</td>
+<td>One CLI session per agent, using KOLONİ's tools.</td>
+</tr>
+<tr>
+<td>One run per model step, with KOLONİ's tools</td>
+<td>Claude Code only: the CLI runs once for each model step, slower, and the answer arrives all at once.</td>
+</tr>
+<tr>
+<td>Native: its own tools, in the project</td>
+<td>The CLI uses its own tools in your folder and asks KOLONİ before each one. Experimental: offered with <strong>Show experimental features</strong> on.</td>
+</tr>
+<tr>
+<td>Reads with its own tools; started without leave to write or run</td>
+<td>agy only: it reads with its own tools and cannot change anything.</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-circle-arrow-up" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4M12 16V8"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright 2026 Murat H. Unsal · AGPL-3.0-or-later
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["content.code.copy","content.tabs.link","navigation.top","search.highlight"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d31f0ffa.min.js"></script>
+      
+    
+  </body>
+</html>
