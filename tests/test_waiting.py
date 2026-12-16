@@ -4,9 +4,7 @@ superseded (no longer answered) and asked again, naming the files."""
 
 import hashlib
 
-import pytest
-
-from app.agent import CHANGED_SINCE, Ctx, take_in_gates
+from app.agent import CHANGED_SINCE, Ctx
 from app.db.models import Agent, Conversation, FileChange, Run
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
@@ -23,11 +21,6 @@ from tests.test_take_in_scenarios import LONG
 from tests.test_take_in_tool import take
 
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def lead_copy(runner):

@@ -9,7 +9,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import take_in_gates
 from app.checked.ledger import NO_CHANGE
 from app.llm.model_client import ModelUnavailable, StepResult, ToolCallRequest
 from app.teams.roles import BUILTIN_ROLES, effective_tools
@@ -38,11 +37,6 @@ OFFERED_REVIEWER = [
 # two experts of the user's own (K-takim-duzen, 0103), the Designer (K-belge-ciktilari), three for a
 # site (K-site-roller): the built-in roles and 0103's two experts.
 BUILT_IN = len(BUILTIN_ROLES) + 2
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def call(name, args, id="c1"):

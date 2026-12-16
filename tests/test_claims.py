@@ -11,7 +11,7 @@ import os
 
 import pytest
 
-from app.agent import AgentRunner, recover_interrupted, take_in_gates
+from app.agent import AgentRunner, recover_interrupted
 from app.db.models import Agent, Conversation, Project, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.llm.model_client import ModelUnavailable
@@ -33,13 +33,6 @@ from tests.test_spawn import call, step
 
 ORIGIN = "http://127.0.0.1:8790"
 ROOT = "proj"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    """K3a: as the app runs. Claims hold between agents in the project itself - a folder with no
-    git, as each turn here has: an agent on a branch holds its files apart."""
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 # --- the table by itself ------------------------------------------------------------------

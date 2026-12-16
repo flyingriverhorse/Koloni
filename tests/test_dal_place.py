@@ -8,7 +8,6 @@ import subprocess
 import pytest
 
 from app import git as core
-from app.agent import take_in_gates
 from app.agent.take_in_mixin import NO_PLACE_TOLD
 from app.db.models import Merge
 from app.git.copies import PATH_TOO_LONG
@@ -21,11 +20,6 @@ from tests.test_take_in_tool import again, edit, model_of
 pytestmark = needs_git
 WAITED = step(call("spawn_agent", {"role": "Coder", "task": "do it", "background": False}, "s"))
 GO_ON = step(call("message_agent", {"to": "Coder", "message": "go on"}, "m"))
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def last_coder(client):

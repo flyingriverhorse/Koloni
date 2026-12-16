@@ -9,7 +9,6 @@ import importlib.util
 
 import pytest
 
-from app.agent import take_in_gates
 from tests.conftest import set_settings
 
 if importlib.util.find_spec("app.api.board") is None:  # skipped until the code exists
@@ -22,12 +21,6 @@ from tests.test_dal_takim import repo  # noqa: E402, F401  (a fixture)
 from tests.test_parallel import until  # noqa: E402
 from tests.test_spawn import step  # noqa: E402
 from tests.test_take_in_scenarios import LONG, needs_git  # noqa: E402
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 ORIGIN = "http://127.0.0.1:8790"
 

@@ -14,7 +14,6 @@ from app.agent import (
     BRANCH_ON_YOURS,
     FROM_HEAD,
     PR_SNAPSHOT,
-    take_in_gates,
 )
 from app.agent.take_in_texts import FROM_HEAD_FACT
 from app.workspace import copies
@@ -42,12 +41,6 @@ from tests.test_take_in_scenarios import (
     needs_git,
 )
 from tests.test_take_in_tool import model_of, result_of, take
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 pytestmark = needs_git
 repo, runtime, github = test_dal_takim.repo, test_dal_takim.runtime, test_dal_takim.github

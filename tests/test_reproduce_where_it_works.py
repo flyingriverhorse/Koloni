@@ -11,7 +11,6 @@ import sys
 import pytest
 
 import tests.test_bugfix_reproduce_scenarios as bugfix_scenarios
-from app.agent import take_in_gates
 from app.agent.words import NONE_KEPT, TESTS_CHANGED
 from app.workspace import copies
 from tests.conftest import over
@@ -24,8 +23,7 @@ from tests.test_take_in_scenarios import LONG, needs_git, repository
 
 
 @pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
+def at_gits_pace(monkeypatch):
     # (A git project's worktrees are made before the first card: git's pace, seconds on Windows.)
     monkeypatch.setattr(bugfix_scenarios, "until", functools.partial(until, timeout=LONG))
 

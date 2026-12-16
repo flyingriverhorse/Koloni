@@ -2,9 +2,6 @@
 branch of its own in a git project (0.1.14), the chat's two at once and a third in line. The Lead's
 answer ends meanwhile; their reports are read in a woken answer. (Here: `test_native_agent`'s size.)"""
 
-import pytest
-
-from app.agent import take_in_gates
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_native_agent import _names, _roles_on, native_app, start, wait_run  # noqa: F401
 from tests.test_parallel import until
@@ -12,11 +9,6 @@ from tests.test_take_in_scenarios import LONG, needs_git
 from tests.test_wake_scenarios import settled
 
 pytestmark = needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def test_a_codex_leads_two_spawns_on_codex_work_at_the_same_time(

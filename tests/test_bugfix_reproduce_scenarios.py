@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import reproduce_step, take_in_gates
+from app.agent import reproduce_step
 from app.agent.words import FIX_IN, NOT_REPRODUCED, TESTS_CHANGED
 from app.config import load_settings
 from app.llm.model_native import ClaudeNativeClient
@@ -45,12 +45,6 @@ from tests.test_recipe_proof_scenarios import (
 from tests.test_recipe_run_scenarios import answer, asked, by_call, row, strip
 from tests.test_spawn import call, opens, role_id, step, under
 from tests.test_take_in_scenarios import needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 GREEN = Script(["1 passed\n"], exit_code=0)
 TEST = "tests/test_repro.py"

@@ -6,7 +6,6 @@ end check of the recipe's own."""
 
 import pytest
 
-from app.agent import take_in_gates
 from app.db.models import Agent, ConversationTeam, Merge, Project
 from tests.test_candidates_evidence import (
     _this_python_first,  # noqa: F401  (autouse: KOLONİ runs `python -m pytest` through the shell)
@@ -24,11 +23,6 @@ from tests.test_take_in_tool import take
 
 pytestmark = needs_git
 LEAD = "Web app lead"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def on_its_branch(client, project_dir, *rows, tests=RUNS, mode="auto_edit", repo=True):

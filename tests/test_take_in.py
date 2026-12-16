@@ -16,7 +16,7 @@ import pytest
 from alembic import command as alembic
 
 from app import git
-from app.agent import MAX_LINES_COMPARED, _merge_file, _projects_lines, take_in_gates
+from app.agent import MAX_LINES_COMPARED, _merge_file, _projects_lines
 from app.workspace import copies
 from tests.test_migration_0002 import _config
 from tests.test_spawn import call
@@ -34,9 +34,6 @@ NUMBERS = ["one", "two", "three", "four", "five", "six", "seven"]
 
 # (K3a: as the app runs; its tests of KOLONİ's own take-in of a turn's plain copy are in
 # `test_take_in_old_order`, unchanged)
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def run(command, id="c"):

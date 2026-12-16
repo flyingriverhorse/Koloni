@@ -1,5 +1,5 @@
 """k-al-dal's reviews (rev-d2, rev-d2b, rev-d2c): nothing is lost, nothing leaks - each probe a
-test, failing first. Run with take_in on (`tests/conftest.py`'s `TAKE_IN_ON`)."""
+test, failing first."""
 
 import contextlib
 

@@ -5,9 +5,6 @@ none can be woken it is kept for the Orchestrator's next answer and the agent is
 the Orchestrator framed as that agent's data, never as a line of the user's - and the woken answer
 it starts has nobody behind it: what waits for the user there waits here too."""
 
-import pytest
-
-from app.agent import take_in_gates
 from app.agent.living_mixin import LEAD_KEPT, LEAD_NOTED, LEAD_WOKEN, WAKE_STOPPED
 from app.db.models import ChannelMessage, Flag, Message, now
 from app.toolbox.tools import CAN
@@ -25,11 +22,6 @@ from tests.test_wake_scenarios import settled, woken_one, woken_runs
 
 ASKS = "give me the diff of A"
 MESSAGE = step(call("message_agent", {"to": "Lead", "message": ASKS}, "m1"))
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def coder_told(model):

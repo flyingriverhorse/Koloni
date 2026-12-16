@@ -11,7 +11,6 @@ import threading
 
 import pytest
 
-from app.agent import take_in_gates
 from app.shell.commands import DELETES_THROUGH_LINKS
 from tests.conftest import scaled
 from tests.fakes import Script
@@ -25,12 +24,6 @@ from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_spawn import call, spawn, step
 from tests.test_take_in_scenarios import git as run_git
 from tests.test_take_in_scenarios import needs_git, repository
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po, needs_git]
 

@@ -184,13 +184,12 @@ class TakeInMixin:
         if (held := self._take_in_turns.get(run_id)) is not None:
             return held
         held = False
-        if take_in_gates.ON:
-            with self._factory() as session:
-                head = session.get(Run, chain_of(session, run_id)[0])
-                if head is not None and not head.plan_turn:
-                    held = True
-                    if head.by_user or head.users_click:
-                        self._users_turns.add(run_id)
+        with self._factory() as session:
+            head = session.get(Run, chain_of(session, run_id)[0])
+            if head is not None and not head.plan_turn:
+                held = True
+                if head.by_user or head.users_click:
+                    self._users_turns.add(run_id)
         self._take_in_turns[run_id] = held
         return held
 

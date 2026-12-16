@@ -16,7 +16,6 @@ import pytest
 from alembic import command
 from sqlalchemy import select
 
-from app.agent import take_in_gates
 from app.api.mcp_servers import UNSHOWN
 from app.db.models import Agent, McpServer
 from app.extensions import mcp_client
@@ -32,12 +31,6 @@ from tests.test_migration_0002 import _config
 from tests.test_session_agent import _begin as begin_on
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, call, names, role_id, spawn, step
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 windows = pytest.mark.skipif(sys.platform != "win32", reason="a .cmd launcher is a Windows thing")
 LISTS_ECHO = f'say({{"id": mid, "result": {{"tools": [{ECHO!r}]}}}})'

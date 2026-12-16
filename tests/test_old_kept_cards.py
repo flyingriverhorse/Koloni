@@ -33,13 +33,6 @@ BASE = {"hello.py": "print('hi')\n", "a.txt": "one\n"}
 TREE = {"hello.py": "print('hi')\n", "a.txt": "ONE\n", "new.txt": "new\n"}
 
 
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    from app.agent import take_in_gates
-
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
-
 def old_card(
     settings,
     project,

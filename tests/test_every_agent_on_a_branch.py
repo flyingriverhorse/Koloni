@@ -8,7 +8,6 @@ import subprocess
 
 import pytest
 
-from app.agent import take_in_gates
 from app.agent.take_in_mixin import NO_PLACE_TOLD
 from app.db.models import Agent, Merge
 from tests.test_chat_flow import text
@@ -19,11 +18,6 @@ from tests.test_take_in_scenarios import git, needs_git, ready, start
 from tests.test_take_in_tool import edit
 
 pytestmark = needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 CODER = [step(edit("two", "TWO-agent")), text("Done: changed lines.txt.")]
@@ -88,19 +82,6 @@ def test_a_detached_head_its_coder_writes_in_the_project_and_the_orchestrator_he
     git(project_dir, "checkout", "-q", "--detach")
     client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=LEAD)
     in_the_project(client, cid, run_id, project_dir, wait_run, "branch")
-
-
-def test_with_take_in_off_a_coder_keeps_its_plain_copy(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (a turn whose Orchestrator takes nothing in itself - a To-do task's, a job's: as with the
-    # suite's switch off - keeps the copy of its kind)
-    monkeypatch.setattr(take_in_gates, "ON", False)
-    ready(project_dir)
-    client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=LEAD)
-    wait_run(client, cid, run_id, 30)
-    with client.app.state.session_factory() as session:
-        assert all(not one.branch for one in session.query(Merge).filter(Merge.run_id == run_id))
 
 
 @pytest.mark.parametrize("named", [None, "fix-two"])

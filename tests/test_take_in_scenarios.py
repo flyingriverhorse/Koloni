@@ -15,7 +15,6 @@ import sys
 
 import pytest
 
-from app.agent import take_in_gates
 from tests.conftest import (
     set_settings,
 )
@@ -39,9 +38,6 @@ LONG = 20.0
 
 # (K3a: the module's own tests as the app runs; its tests of KOLONİ's own way in of a plain copy
 # are in `test_take_in_scenarios_old_order`, its helpers here as they were)
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 # 0.1.7 (Test before adding gone): Take in's check runs the tests the Coder wrote, the root part's

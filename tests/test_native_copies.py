@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import GIT_ON_BRANCH, LINKED_IN, NOT_LINKED_IN, take_in_gates
+from app.agent import GIT_ON_BRANCH, LINKED_IN, NOT_LINKED_IN
 from app.config import load_settings
 from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
 from app.llm.model_agy import AgyClient
@@ -35,11 +35,6 @@ from tests.test_spawn import call, reported, role_id, spawn, step
 from tests.test_take_in_scenarios import git as git_run
 
 ORIGIN = "http://127.0.0.1:8790"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 # Tests of what holds between agents in the project itself: their project has no git.

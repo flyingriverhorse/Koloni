@@ -10,7 +10,7 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import func, select
 
-from app.agent import AgentRunner, take_in_gates
+from app.agent import AgentRunner
 from app.agent.chain import branch_held, busy_runs, chain_of
 from app.agent.ctx import Ctx
 from app.agent.judge_mixin import DAY_NOT_YOURS, PUSH_NOT_ASKED
@@ -18,11 +18,6 @@ from app.agent.take_in_texts import MAY
 from app.agent.words import WHY_NOT
 from app.api.conversations import _kept_from_deleting, _users_own_message
 from app.db.models import Agent, Conversation, Merge, Message, Project, Run, new_chat, now
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)  # (off by default: `tests/conftest`)
 
 
 def _chat(session, project=None):

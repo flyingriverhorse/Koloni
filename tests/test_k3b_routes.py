@@ -8,10 +8,8 @@ routes (a)-(g), `tasarim/plans/2026-12-16-k3b-plan.md` §1)."""
 import os
 from pathlib import Path
 
-import pytest
 from sqlalchemy import select
 
-from app.agent import take_in_gates
 from app.agent.candidates_pick import LEFT
 from app.agent.take_in_texts import WAITS_FACTS
 from app.db.models import Agent, Merge
@@ -30,12 +28,6 @@ from tests.test_take_in_tool import result_of, take
 from tests.turn_helpers import until
 
 LONG = 90.0  # (a branch's worktree takes 10-45 s on a loaded machine: measured 15 Dec)
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    """Production's order: every answer but a plan's takes work in (`tests/conftest.py`'s switch)."""
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 ARCHITECT = {"role": "Architect", "task": "design it, a Coder writes it", "background": False}

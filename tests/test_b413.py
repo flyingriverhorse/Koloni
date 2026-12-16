@@ -17,7 +17,6 @@ from types import SimpleNamespace
 import pytest
 
 import app.toolbox.web
-from app.agent import take_in_gates
 from app.agent.limits_mixin import CIRCLING_WAIT
 from app.config import load_settings
 from app.main import create_app
@@ -38,12 +37,6 @@ from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_team_requests_scenarios import agent
 from tests.turn_helpers import HeldClock
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 THREE = ("Backend / API", "Web app", "Docs")

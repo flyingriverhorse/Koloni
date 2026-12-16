@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import take_in_gates
 from app.shell import commands
 from app.workspace import project_map
 from tests.fakes import Script, ScriptedExecutor
@@ -24,11 +23,6 @@ from tests.test_take_in_scenarios import LONG
 OWN = {"Origin": "http://127.0.0.1:8790"}
 WHERE = "python -c \"import os;print('AT='+os.getcwd())\""
 CORE_RULES = "Core rules: tests live in core/tests."
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def two_parts(root: Path) -> Path:

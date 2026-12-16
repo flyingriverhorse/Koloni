@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import take_in_gates
 from app.agent.spawn_mixin import SPAWN_STARTED
 from app.toolbox.tools_at_work import SPAWN_WAIT_PROPERTY
 from tests.conftest import Gate
@@ -19,12 +18,6 @@ from tests.test_judge_scenarios import begin as judged_begin
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_parallel import now_snap, statuses, until
 from tests.test_spawn import begin, call, step
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 

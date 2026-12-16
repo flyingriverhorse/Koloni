@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import take_in_gates
 from app.workspace import Workspace, WorkspaceError, opened, outside_folder
 from tests.keyed import NO_ORIGIN
 from tests.test_agent_writes import wait_status, write
@@ -20,12 +19,6 @@ from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outside_folders_scenarios import conversation, converse, project, read
 from tests.test_spawn import spawn
 from tests.test_take_in_scenarios import needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 ORIGIN = "http://127.0.0.1:8790"
 

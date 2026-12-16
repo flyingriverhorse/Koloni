@@ -14,7 +14,7 @@ from tests.test_candidates_evidence import (
     WHOLE,
     _this_python_first,  # noqa: F401  (autouse: KOLONİ runs `python -m pytest` through the shell)
     evidence,
-    take_in_on,  # noqa: F401  (autouse: as the app runs; no git setting of the user's)
+    no_users_git,  # noqa: F401  (autouse: as the app runs; no git setting of the user's)
     taken_in,
 )
 from tests.test_candidates_gate import begin_with, picked_rows, results

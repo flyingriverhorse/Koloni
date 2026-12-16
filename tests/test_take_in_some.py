@@ -2,9 +2,6 @@
 in): only the chosen ones are taken; the rest stay on the card - a turn's still asked about, a
 kept copy's still kept - for Take in or Discard."""
 
-import pytest
-
-from app.agent import take_in_gates
 from app.workspace import copies
 from tests.test_branch_snapshot import (  # noqa: F401  (fixtures)
     line,
@@ -28,9 +25,6 @@ STEERS = [step(write("AGENTS.md", "A")), step(write("CLAUDE.md", "B", "w2"))]
 
 
 # (K3a: as the app runs; the plain card's partial Take in is in `test_take_in_some_old_order`)
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def some(client, merge, *paths, **more):

@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import take_in_gates
 from app.agent.words import IN_THE_PROJECT
 from app.config import load_settings
 from app.workspace import copies
@@ -30,11 +29,6 @@ from tests.test_parallel import until
 from tests.test_spawn import call, role_id, spawn, step
 
 HI = "print('hi')\n"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture

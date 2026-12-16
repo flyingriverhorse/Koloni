@@ -6,7 +6,7 @@ import asyncio
 
 import pytest
 
-from app.agent import AgentRunner, take_in_gates
+from app.agent import AgentRunner
 from app.db.models import FileChange, Merge
 from tests.conftest import Gate
 from tests.test_background_spawn import ORIGIN, bg
@@ -16,11 +16,6 @@ from tests.test_claim_scenarios import write
 from tests.test_outlive_scenarios import a_repository, coder_of, gone  # noqa: F401
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, call, step
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def test_a_no_copy_write_as_the_answer_ends_is_stopped_with_its_reason(

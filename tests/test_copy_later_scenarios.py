@@ -15,7 +15,6 @@ if not hasattr(
 ):  # written before the code: skipped until it exists
     pytest.skip("slice 19c is not built yet", allow_module_level=True)
 
-from app.agent import take_in_gates  # noqa: E402
 from app.config import load_settings  # noqa: E402
 from app.main import create_app  # noqa: E402
 from tests.conftest import Gate  # noqa: E402
@@ -31,12 +30,6 @@ from tests.test_take_in_scenarios import LONG, card, needs_git  # noqa: E402
 pytestmark = needs_git
 ORIGIN = "http://127.0.0.1:8790"
 MAKES = "python -c \"open('made.txt','w').write('by a command')\""
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    """K3a: as the app runs - each Coder here on a branch of a git project (0.1.14)."""
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def test_a_command_run_before_any_write_runs_in_the_copy_too(

@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from app.agent import review_mixin, take_in_gates
+from app.agent import review_mixin
 from app.db.models import Role
 from app.workspace import secret_in_project
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture)
@@ -25,12 +25,6 @@ pytestmark = needs_git
 BRANCH = "koloni/coder-abc123"
 TESTS = "python check.py"
 REFUSED = ["rm -rf x", "git push", "git commit -am x", "pip install x", "cat .git/config"]
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    # (as live: each agent the Orchestrator opens works on a branch of its own)
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture

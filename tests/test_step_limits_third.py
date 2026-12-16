@@ -6,9 +6,6 @@ import asyncio
 from collections import Counter
 from types import SimpleNamespace
 
-import pytest
-
-from app.agent import take_in_gates
 from app.agent.limits_mixin import THIRD_ASKED
 from app.db import models
 from app.toolbox import signs
@@ -23,11 +20,6 @@ from tests.test_stuck import quiet  # noqa: F401  (a fixture)
 from tests.test_team_requests_scenarios import agent
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def circling():  # (stopped by the loop guard, then its last step)

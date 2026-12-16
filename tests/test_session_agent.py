@@ -12,7 +12,6 @@ import pytest
 from alembic import command
 
 import app.toolbox.web
-from app.agent import take_in_gates
 from app.agent.words import UNFINISHED
 from app.config import load_settings
 from app.llm.model_session import ClaudeSessionClient
@@ -32,11 +31,6 @@ from tests.test_spawn import begin, call, reported, role_id, spawn, step
 from tests.test_team_requests_scenarios import API, LEADS, WEB, two_teams
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_session_cli.py"))]
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture

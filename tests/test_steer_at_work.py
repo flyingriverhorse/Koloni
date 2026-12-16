@@ -20,7 +20,6 @@ from app.agent import (
     TURN_ENDING,
     USER_TOLD,
     ToolError,
-    take_in_gates,
 )
 from app.agent.talk_mixin import NO_REPLY
 from app.agent.words import STEER_UNKNOWN, WORD_MAYBE_UNREAD, WORD_NOT_SENT
@@ -34,11 +33,6 @@ from tests.test_spawn import begin, call, role_id, spawn, step
 OWN = {"Origin": "http://127.0.0.1:8790"}
 QUOTED = '"use blue"'
 ECHOES = "2.1.332"  # (C2: the stand-in Claude Code's version, from which it echoes a line)
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 LEADS = AGENT_STEERED.format(message='Message from Lead (the agent you work for):\n\n"use blue"')

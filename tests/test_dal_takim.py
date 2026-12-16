@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from app import git
-from app.agent import BRANCH_NOT_KEPT, BRANCH_SPECIAL, take_in_gates
+from app.agent import BRANCH_NOT_KEPT, BRANCH_SPECIAL
 from app.agent.merge import ROOT_LOCK_ASKED
 from app.agent.take_in_texts import (
     CLICK_ONLY,
@@ -57,14 +57,6 @@ from tests.test_take_in_tool import model_of, result_of, started, take
 
 pytestmark = needs_git
 WAITS_TAIL = WAITS.split("{why}")[1]
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    """K3a, as the app runs: a branch's finished work waits on its kept card for the Orchestrator's
-    take_in or the user's Merge (KOLONİ's own merge at the turn's end is in
-    tests/test_dal_takim_old_order.py, where it is pinned nowhere else)."""
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture

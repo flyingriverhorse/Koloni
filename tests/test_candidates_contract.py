@@ -18,7 +18,7 @@ from tests.conftest import Gate
 from tests.test_backlog import setup, task_turn
 from tests.test_backlog_auto import worked
 from tests.test_candidates_evidence import (  # noqa: F401  (autouse: as the app runs)
-    take_in_on,
+    no_users_git,
     taken_in,
 )
 from tests.test_chat_flow import text

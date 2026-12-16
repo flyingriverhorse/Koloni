@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import take_in_gates
 from app.agent.words import (
     STOP_DONE,
     STOP_DONE_HERE,
@@ -32,11 +31,6 @@ from tests.test_take_in_scenarios import LONG, needs_git, ready
 from tests.test_wake_scenarios import settled, woken_one
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def stop(client, agent_id, headers=ORIGIN):

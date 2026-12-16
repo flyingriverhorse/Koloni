@@ -9,9 +9,6 @@ closing wake nothing. A restart wakes nothing."""
 
 import time
 
-import pytest
-
-from app.agent import take_in_gates
 from app.db.models import Message, Run
 from tests.conftest import Gate, scaled
 from tests.test_background_spawn import ORIGIN, bg, said_in
@@ -25,12 +22,6 @@ from tests.test_outlive_scenarios import (
 )
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, step
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 LEAD = [step(bg("Coder", "do A", "s1")), text("Coder is at work on it"), text("A is done: read it")]
 

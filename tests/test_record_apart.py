@@ -7,23 +7,16 @@ import importlib
 import inspect
 import pkgutil
 
-import pytest
 from pydantic import BaseModel
 
 import app.shapes as shapes_package
-from app.agent import AgentRunner, take_in_gates
+from app.agent import AgentRunner
 from app.checked import ledger
 from tests.conftest import Gate
 from tests.test_background_spawn import bg, tool_result
 from tests.test_chat_flow import text
 from tests.test_parallel import in_project, statuses, until
 from tests.test_spawn import begin, call, role_id, spawn, step
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 # (A line in the record's very wording, written by the agent itself.)

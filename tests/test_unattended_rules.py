@@ -12,7 +12,6 @@ import json
 
 import pytest
 
-from app.agent import take_in_gates
 from app.agent.judge_room_mixin import UNASKED
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate, scaled
@@ -33,8 +32,7 @@ pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 
 
 @pytest.fixture(autouse=True)
-def _take_in_on_and_no_python_path(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
+def _no_python_path(monkeypatch):
     monkeypatch.delenv(
         "PYTHONPATH", raising=False
     )  # (it makes every Python line one that reads it)

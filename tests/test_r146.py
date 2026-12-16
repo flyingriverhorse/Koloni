@@ -2,9 +2,6 @@
 for a small follow-up (a finding the recipe left). (T2: no Ready for you card at its end - its Take
 in and Fix the findings are gone.)"""
 
-import pytest
-
-from app.agent import take_in_gates
 from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
@@ -17,11 +14,6 @@ from tests.test_take_in_scenarios import LONG
 from tests.test_take_in_tool import take
 
 LEAD = "Web app lead"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 SCRIPTS = {

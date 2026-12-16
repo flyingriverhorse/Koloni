@@ -7,9 +7,6 @@ merge commit; no commit of its own is offered.)"""
 import sqlite3
 from pathlib import Path
 
-import pytest
-
-from app.agent import take_in_gates
 from app.config import load_settings
 from app.db.settings_models import app_settings
 from tests.test_claim_scenarios import write
@@ -21,11 +18,6 @@ from tests.test_git_view import own_git  # noqa: F401  (a fixture)
 from tests.test_spawn import step
 from tests.test_take_in_scenarios import LINES, needs_git, repository
 from tests.test_take_in_scenarios import git as in_repo
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def nobody_watched(settings_env, cid):

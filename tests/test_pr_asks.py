@@ -2,10 +2,7 @@
 a pull request - never at the end of a turn that may still be a merge - and once for both looks;
 where origin does not answer, its card says that, not a count of commits it could not make."""
 
-import pytest
-
 from app import git
-from app.agent import take_in_gates
 from tests.test_branch_snapshot import held_at_first_click
 from tests.test_chat_flow import text
 from tests.test_dal_takim import github, on_branch, repo  # noqa: F401  (fixtures)
@@ -14,11 +11,6 @@ from tests.test_spawn import step
 from tests.test_take_in_scenarios import card, edit, needs_git, root_runs
 
 pytestmark = needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def counted(monkeypatch):

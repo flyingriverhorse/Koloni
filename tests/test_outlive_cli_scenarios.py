@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import AgentRunner, take_in_gates
+from app.agent import AgentRunner
 from app.agent.living_mixin import WOKEN
 from app.config import load_settings
 from app.db.models import Message, Run
@@ -41,11 +41,6 @@ FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py")
 TID = "01a20e24-a85d-7a31-a32d-16a0e50a9fbe"
 SPAWN = {"koloni": "spawn_agent", "args": {"role": "Coder", "task": "do A"}}
 OWN_PAGE = {"Origin": "http://127.0.0.1:8790"}
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture

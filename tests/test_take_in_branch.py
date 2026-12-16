@@ -3,7 +3,7 @@
 The turn ends; the card is a record that can always be answered - its Merge, or the
 Orchestrator's take_in, is one step at the branch's tip as it is then, only while its agent is
 not at work, only into the branch the card was made for. A Stop, an error, closing the app lose
-nothing. Run with take_in on (`tests/conftest.py`'s `TAKE_IN_ON`)."""
+nothing."""
 
 import asyncio
 import threading

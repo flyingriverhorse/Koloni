@@ -11,7 +11,6 @@ from alembic import command
 from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 
-from app.agent import take_in_gates
 from app.main import NoFrame
 from app.workspace import sha256_text, views
 from tests.conftest import Gate
@@ -32,11 +31,6 @@ OLD = bytes.fromhex(  # a 1x1 picture: the one the project had
 )
 NEW = OLD + b"made in the copy"  # (a picture viewer reads no further than its end)
 MADE = f"python -c \"open('chart.png','wb').write(bytes.fromhex('{NEW.hex()}'))\""
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def test_the_shown_files_table_is_added_and_taken_away_again(tmp_path):

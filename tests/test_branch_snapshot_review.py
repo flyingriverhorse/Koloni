@@ -19,7 +19,6 @@ from app.agent import (
     PR_SNAPSHOT,
     PR_UNPUSHED,
     AgentRunner,
-    take_in_gates,
 )
 from app.workspace import copies, secret_in_branch, secret_in_push
 from tests import test_dal_takim
@@ -30,12 +29,6 @@ from tests.test_dal_takim import on_branch, pr_run, pushed_main, run
 from tests.test_parallel import until
 from tests.test_spawn import step
 from tests.test_take_in_scenarios import LONG, card, edit, needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 pytestmark = needs_git
 repo, runtime, github = test_dal_takim.repo, test_dal_takim.runtime, test_dal_takim.github

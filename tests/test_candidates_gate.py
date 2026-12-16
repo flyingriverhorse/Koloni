@@ -22,8 +22,8 @@ from tests.test_candidates_evidence import (
     check_py,
     evidence,
     lines_run,
+    no_users_git,  # noqa: F401  (autouse: as the app runs; no git setting of the user's)
     started,
-    take_in_on,  # noqa: F401  (autouse: as the app runs; no git setting of the user's)
 )
 from tests.test_candidates_evidence import TESTS as TESTS_OF
 from tests.test_candidates_evidence import scripts as with_tests

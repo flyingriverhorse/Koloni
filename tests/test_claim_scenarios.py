@@ -13,18 +13,12 @@ pytest.importorskip("app.workspace.claims")  # written before the code: skipped 
 # K3a (15 Dec 2026): claims hold between agents that work in the project itself - here a folder
 # with no git, where git holds no branch for an agent and it writes in the project as it goes. An
 # agent on a branch holds its files apart (they meet at the merge: `AgentRunner._claim`).
-from app.agent import take_in_gates  # noqa: E402
 from tests.conftest import Gate  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_parallel import until  # noqa: E402
 from tests.test_spawn import call, step  # noqa: E402
 
 ORIGIN = "http://127.0.0.1:8790"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def git_project(project_dir, monkeypatch, ignore=""):

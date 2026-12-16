@@ -24,7 +24,6 @@ from app.agent import (
     HAND_ON_PROMPT,
     REPORT_ONCE,
     shell_note,
-    take_in_gates,
 )
 from app.agent.context_mixin import ASKED_IN_WORDS
 from app.agent.words import CHECKS_NO_TOOL, CHECKS_YOURS, OWN_TESTS, REVIEW_YOURS, RUN_CHECKS_LEAD
@@ -48,12 +47,6 @@ from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, step
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 BEFORE = Path(__file__).with_name("agents_sent_before_memory.json")
 NEW_TOOLS = ("remember", "recall")

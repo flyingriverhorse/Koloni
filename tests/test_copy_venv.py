@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import LINKED_IN, RUN_LINKED, take_in_gates
+from app.agent import LINKED_IN, RUN_LINKED
 from app.shell import copy_venv
 from app.shell.commands import NAMES_PROJECT, copy_reason, installs
 from app.workspace import copies
@@ -51,11 +51,6 @@ STARTED_BY_VARIABLE = [
     'p={py} && "$p" -m pytest -q',
     '$py="{py}"; & $py -m pytest; & "$py" -V',
 ]
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def asked(command, linked=True, cwd="."):

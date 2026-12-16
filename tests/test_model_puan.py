@@ -5,18 +5,10 @@ takes an agent's work in by itself since 0.1.14.)"""
 
 from datetime import timedelta
 
-import pytest
-
-from app.agent import take_in_gates
 from app.db.models import Conversation, Merge, Price, Project, now
 from app.teams import record
 from tests.test_handoff import ended
 from tests.test_topics import db
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def _row(role="Coder", provider="Fast", model="deep", agents=6, taken_in=4, steps=9.0, cost=None):

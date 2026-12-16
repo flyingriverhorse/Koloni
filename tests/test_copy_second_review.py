@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app.agent import take_in_gates
 from app.config import load_settings
 from app.db.models import Agent, Merge
 from app.db.session import make_engine, make_session_factory, upgrade_db
@@ -26,14 +25,6 @@ from tests.test_old_kept_cards import card_of as old_card_of
 from tests.test_old_kept_cards import old_card, upgraded
 from tests.test_spawn import step
 from tests.test_take_in_scenarios import card, needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    """K3a: as the app runs - an agent works on a branch of a git project; a plain copy kept with
-    no base is an older KOLONİ's card (`test_old_kept_cards.old_card`)."""
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 # --- a card of a copy with nothing to say what it was made from ---------------------------------
 

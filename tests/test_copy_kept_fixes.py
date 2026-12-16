@@ -16,7 +16,7 @@ import threading
 import pytest
 from sqlalchemy import select
 
-from app.agent import AgentRunner, take_in_gates
+from app.agent import AgentRunner
 from app.db.models import Agent, FileChange, Merge
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.main import create_app
@@ -35,11 +35,6 @@ from tests.test_kept_nobody_watched import nobody_watched
 from tests.test_old_kept_cards import card_of, old_card, upgraded
 
 HI = "print('hi')\n"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def kept(settings, project_dir, tree, base=None, recorded=None):
