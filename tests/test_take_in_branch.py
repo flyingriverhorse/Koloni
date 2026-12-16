@@ -141,6 +141,56 @@ def test_after_a_restart_with_the_project_moved_the_card_still_shows_the_branch_
     assert (line(project_dir), line(project_dir, 5)) == ("TWO-agent", "SIX-user")
 
 
+def test_a_waiting_card_an_older_restart_stamped_as_a_copys_still_merges_on_what_the_page_sends(
+    make_client, wait_run, project_dir
+):
+    """G55: the live cards already hold "conflict" rows (with their `shown` digests) - the page
+    shows them Merge now and sends those digests: git merges; and the Orchestrator's list says the
+    clashes git says (none), not the stamped rows."""
+    from app.db.models import Merge
+
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    shown = {"lines.txt": ["p1", "a1"]}
+    with client.app.state.session_factory() as session:
+        row = session.get_one(Merge, merge["id"])
+        row.files = [
+            {**one, "state": "conflict", "whole": True, "shown": shown[one["path"]]}
+            for one in row.files
+        ]
+        session.commit()
+    model = model_of(client)
+    model.by_agent["Lead"] += [text("noted")]
+    again(client, cid, "what is left?", wait_run)
+    assert "clashes: none" in model.calls_of["Lead"][-1][0]["content"]
+    done = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": shown})
+    assert done.status_code == 200, done.text
+    assert line(project_dir) == "TWO-agent"
+
+
+def test_a_take_in_of_another_name_says_the_users_kept_cards_never_that_nothing_waits():
+    """G56: with no work waiting for take_in, the chat's kept cards of the user's are said - never
+    "No work waits to be taken in now" while one waits."""
+    from app.agent.waiting import (
+        KEPT_NOW,
+        NONE_WAITS,
+        NOTHING_NAMED,
+        TELL_KEPT,
+        nothing_named,
+        users_card,
+    )
+
+    card = users_card("Coder 2", [{"path": "a.txt"}, {"path": "b.txt"}], "/wt/tree")
+    other = nothing_named("Tester", False, [], [], ([], [card]))
+    assert other == NOTHING_NAMED.format(
+        why=NOTHING_WAITS.format(name="Tester"), now=KEPT_NOW.format(cards=card)
+    )
+    assert NONE_WAITS not in other and "(2 files, in /wt/tree)" in card
+    mine = nothing_named("Coder 2", False, [], [], ([card], []))
+    assert mine == NOTHING_NAMED.format(why=card, now=TELL_KEPT)
+    assert nothing_named("Tester", False, [], []).endswith(NONE_WAITS)
+
+
 def test_after_a_crash_while_its_agent_worked_the_orchestrator_and_the_chat_hear_of_its_kept_card(
     make_client, wait_run, project_dir
 ):

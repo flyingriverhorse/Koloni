@@ -491,7 +491,7 @@ branch: its earlier commits are there, and new work goes on top. Its merge is st
 branch was first made from: if the project is on another branch now, or that commit is gone from it, the
 merge waits for you, at Full auto too. Its work is still measured from your folder as the branch began.
 
-A branch's worktree kept on a kept card (KOLONİ crashed while its agent worked, or git could not
+A branch's worktree kept on a kept card (KOLONİ crashed, or closed before its work could be committed, while its agent worked, or git could not
 read it) comes back as that card: its **Take in** takes the worktree's files your project did not change
 since, and says which to copy by hand ([Taking work in](#taking-work-in)). **Discard** deletes its branch
 and git's record of its worktree; so does a **Take in** that took all of it, unless the agent may still go

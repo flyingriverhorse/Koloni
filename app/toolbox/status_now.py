@@ -26,7 +26,7 @@ from app.db.models import (
     WebRequest,
 )
 from app.git import BRANCH_PREFIX
-from app.judge import injection
+from app.judge import injection, masking
 from app.teams.team import quoted
 
 MOST_CHARS = 3000  # the whole answer, cut by lines
@@ -103,7 +103,7 @@ def _cards(session: Session, project_id: str) -> list[str]:
 def _kept_cards(session: Session, project_id: str) -> list[tuple]:
     """G56: the kept cards of the user's - work kept as KOLONİ closed or died, by an error, or from
     before: no branch waits on them, take_in never takes one in - each with its agent, files and
-    folder (KOLONİ's own path, whole)."""
+    folder (KOLONİ's own path: masked, never cut)."""
     rows = session.execute(
         select(
             Merge.created_at,
@@ -126,8 +126,8 @@ def _kept_cards(session: Session, project_id: str) -> list[tuple]:
         (
             at,
             f"take in or discard {_data(name)}'s kept work ({len(files)} "
-            f"file{'s' * (len(files) != 1)}, in {folder}) - only the user can, on its card - chat "
-            f"{_data(title)}",
+            f"file{'s' * (len(files) != 1)}, in {masking.masked(folder or '')}) - only the user "
+            f"can, on its card - chat {_data(title)}",
         )
         for at, taken, files, folder, name, title in rows
         if not (taken or {}).get("waits")

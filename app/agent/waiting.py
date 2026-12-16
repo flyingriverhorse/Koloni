@@ -217,6 +217,15 @@ def held_name(path: str, held) -> bool:
     return held_key(path) in {held_key(one) for one in held}
 
 
+def clashes_said(files: list[dict], branch: str | None, clash: list[str] | None) -> str:
+    """The facts' {clashes}: of a branch, the files git does not put together with the project's
+    (`clash`) - never its files' own states, which an older restart stamped as a copy's (G55);
+    of a card with no branch, the files the project changed too."""
+    if clash:
+        return paths_said(clash)
+    return "none" if branch else clashes_of(files)
+
+
 def clashes_of(files: list[dict]) -> str:
     """The files the project changed too where the two clash; "none"."""
     clash = [one["path"] for one in files if one["state"] == "conflict"]
@@ -246,7 +255,7 @@ def facts_line(
         name=name,
         files=files_said(files),
         place=place(branch),
-        clashes=paths_said(clash) if clash else clashes_of(files),
+        clashes=clashes_said(files, branch, clash),
         stopped=stopped_said,
         may=may,
     )
@@ -270,7 +279,7 @@ def waiting_line(
         task=task or "its task",
         files=files_said(files),
         place=place(branch),
-        clashes=paths_said(clash) if clash else clashes_of(files),
+        clashes=clashes_said(files, branch, clash),
         stopped=stopped_said,
         may=may,
     )
