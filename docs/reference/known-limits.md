@@ -458,10 +458,12 @@ messages.
   root in the project may no longer be writable; see
   [Troubleshooting](../troubleshooting.md#commands-and-docker). Under rootless Docker, the files a
   command makes belong to another user id on the host.
-- In Docker, git's hooks and config of the project (`.git/hooks`, `.git/config`, the folder
-  `core.hooksPath` names in it) are read-only to an agent's command; a submodule's or a nested
-  repository's are not. On the host, without Docker, a command can write them - nothing puts them
-  back since 0.2.0 - and a hook then runs at your next commit with what that command could already do.
+- A command can write git's hooks and config of the project (`.git/hooks`, `.git/config`) - on the
+  host, and in Docker too, where the project is mounted with its `.git`. Nothing puts them back since
+  0.2.0, such a change shows in no record and not in `git status`, and git on this machine runs a
+  planted hook at the next commit in the project: the Orchestrator's git tool's, or your own **Commit**
+  click with your full environment. KOLONİ's own merge, squash, stash, switch, revert and pull-request
+  push still run with hooks off.
 
 ### A command that hangs { #a-command-that-hangs }
 

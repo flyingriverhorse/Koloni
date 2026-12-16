@@ -60,9 +60,10 @@ way, and where that ends.
   count that fell on record since what they start from, whichever answer or command did it
   ([The last passing run](../use/checked.md#the-last-passing-run)).
 - For a wall against a deliberate attacker on your own account, run agents' commands in Docker, or run
-  KOLONİ as another user. In Docker, git's hooks and config (`.git/hooks`, `.git/config` and the folder
-  `core.hooksPath` names) are read-only to an agent's command; on the host, without Docker, a command can
-  write them, and a hook then runs at your next commit with what that command could already do.
+  KOLONİ as another user. Docker has one gap there: the project is mounted with its `.git`, so a command
+  in the container can plant a git hook or change git's config, and git on this machine runs that hook at
+  the next commit - the Orchestrator's git tool's, or your own **Commit** click with your full environment.
+  KOLONİ's own merge, squash, stash, switch, revert and pull-request push still run with hooks off.
 
 ## The page key
 
@@ -357,7 +358,10 @@ What is not framed:
   at what is not committed) runs only where the worktree's `.git` file still leads into your
   repository's own git folder, and each such git is told that folder, so a later rewrite of the file is
   not read: a script that rewrote it to a git folder of its own making cannot have that git run a
-  program on this machine. The commit is refused, and the work stays on its card.
+  program on this machine. The commit is refused, and the work stays on its card. This holds for an
+  agent's worktree, not for the project itself: a command in the container can still write the
+  project's own `.git` - its hooks, its config -, and git on this machine runs such a hook at the next
+  commit in the project ([The short version](#the-short-version)).
 - **Web searches and requests** reach only public addresses, never this machine or your local
   network. A page read through a CLI (**Read pages**) is asked about as a plain GET is, and its host is
   looked up and found public before any CLI is given the address; the CLI is started with its fetch tool
