@@ -132,10 +132,16 @@ def test_not_while_anything_of_it_is_at_work_or_waits(make_client, wait_run, pro
     with factory() as session:
         session.get_one(Run, run_id).status = "completed"
         lead = session.scalars(select(Agent.id).where(Agent.run_id == run_id)).first()
-        merge = Merge(run_id=run_id, agent_id=lead, files=[])  # finished work waits
+        merge = Merge(run_id=run_id, agent_id=lead, files=[])  # finished work waits, nothing ready
         session.add(merge)
         session.commit()
         merge_id = merge.id
+    assert "copy what you want from it, or Discard it" in refused_for(client, pid)
+    with factory() as session:  # ...and with a file ready, Take in is there too
+        session.get_one(Merge, merge_id).files = [
+            {"path": "a.txt", "kind": "new", "state": "ready", "note": None}
+        ]
+        session.commit()
     assert "Take in or Discard" in refused_for(client, pid)
     with factory() as session:
         session.get_one(Merge, merge_id).status = "applied"
