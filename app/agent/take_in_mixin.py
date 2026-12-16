@@ -2,18 +2,20 @@
 `TakeInMixin`, for every Orchestrator but a plan turn's (`_takes_in`).
 
 No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.1.13's.
-- A finished branch, where the project's work goes by merge, is committed and kept on a card,
-  as a stopped agent's copy is (`_branch_waits`, `_keep_live`): it holds nothing open - the turn
-  ends, the card waits, a restart keeps it. Its card is marked (`Merge.taken`'s "waits"): later
-  turns list it. KOLONİ runs no test before it goes in (0.2.0): its agent's report says what it
-  ran, and the Orchestrator runs the project's tests with run_checks once it is in. Its Merge, and
-  take_in, are one step at the tip as it is then (`_merge_waiting`, through `decide_kept`); told
-  to go on, its agent gets its branch back (`_give_back`, `_free_waiting`).
+- A finished branch is committed and kept on a card, as a stopped agent's copy is (`_branch_waits`,
+  `_keep_live`): it holds nothing open - the turn ends, the card waits, a restart keeps it. Its card
+  is marked (`Merge.taken`'s "waits"): later turns list it. KOLONİ runs no test before it goes in
+  (0.2.0): its agent's report says what it ran, and the Orchestrator runs the project's tests with
+  run_checks once it is in. Its Merge, and take_in, are one step at the tip as it is then
+  (`_merge_waiting`, through `decide_kept`); told to go on, its agent gets its branch back
+  (`_give_back`, `_free_waiting`).
 - take_in (`_take_in_call`) resolves ONE card (`_card`) and calls what the card's own button
   calls (`decide_kept`) only where 0.1.13 would have taken it in with nobody asked; else WAITS,
   with why. Only the decision and its record run to their end whatever Stop comes (`to_its_end`);
   the record says the Orchestrator did it, which files it brought in and the words it quoted, and
-  the turn's Checked row says so as after the user's own click.
+  the turn's Checked row says so as after the user's own click. take_in always merges here; a
+  pull request is the user's click of the card's Open pull request alone (`_way_now`) - a project
+  that had chosen pull requests is told so in a sentence (`PR_WAY_TOLD`), nothing in code holds it.
 A recipe's work is its team lead's branch, on one card (T2)."""
 
 import asyncio
@@ -49,13 +51,11 @@ from app.agent.take_in_texts import (
     NAMES_MORE,
     NO_FILE,
     NOT_ALONE,
-    PR_THEIRS,
     SECRET_CARD,
     SECRET_THEIRS,
     TAKE_IN_SCHEMA,
     USERS_CARD,
     WAITS,
-    WAY_THEIRS,
     WORKTREE_KEPT,
 )
 from app.agent.waiting import NO_START, NOTHING_TO_MERGE
@@ -392,24 +392,16 @@ class TakeInMixin:
         looked at; a secret given this turn on it drops it (`_secret_branch_gone`: what its opener
         is told). Else its files as its card shows them; the card's branch - the commit it is at
         ("tip"), where it began ("start", "snapshot"), the line its commit is named by, what it
-        says (`_branch_stands`), which way it goes (`finish_way`: a pull request's, or asked where
-        none is chosen and origin is on GitHub, as 0.1.13's card asks) and git's config as the
+        says (`_branch_stands`), whether it offers Open pull request (origin on GitHub, as git's
+        config says - no gh, no network: the click asks, `_pr_now`) and git's config as the
         turn's first worktree found it (a pull request's push asks where it changed); and why
-        take_in leaves it to the user where it does not go by merge. None: no start on record;
-        `NOTHING_TO_MERGE` where it holds nothing."""
+        take_in leaves it to the user. None: no start on record; `NOTHING_TO_MERGE` where it holds
+        nothing."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, owner.cid)
             mode, project_id = conversation.permission_mode, conversation.project_id
-            way = session.get_one(Project, project_id).finish_way
         if copy.start is None:
             return None
-        ask_way = way is None and await asyncio.to_thread(git.github_remote, copy.project)
-        # (gh asks GitHub: never as KOLONİ closes - a click asks again, `_pr_now`)
-        pr_off = (
-            (await asyncio.to_thread(git.pr_ready, copy.project))[1]
-            if (ask_way or way == "pull_request") and not self._closing
-            else None
-        )
         first = self._first_line(owner, copy)
         branch = copy.branch or ""
         # (What its earlier cards held back stays held: KOLONİ's commit never takes it.)
@@ -449,9 +441,7 @@ class TakeInMixin:
             "start": list(copy.start),
             "snapshot": copy.snapshot_sha,
             "line": first,
-            "way": "pull_request" if way == "pull_request" else None,
-            "ask_way": ask_way,
-            "pr_off": pr_off,
+            "pr_offered": await asyncio.to_thread(git.github_remote, copy.project),
             "config": (self._git_at_start.get(owner.run_id) or {}).get("all"),
             # (What `_commit_line` held back, by path and why - never a secret's value: it stays
             # held at every later look of this card, whatever the branch holds then.)
@@ -461,8 +451,7 @@ class TakeInMixin:
             **said_too,
         }
         # (A card that held anything back is the user's: never take_in's - `_gone_said`.)
-        why = PR_THEIRS if way == "pull_request" else WAY_THEIRS if ask_way else _users_why(state)
-        return files, state, why
+        return files, state, _users_why(state)
 
     async def _branch_stands(
         self: "AgentRunner", copy: copies.Copy, look: dict, files: dict, project_id: str
@@ -499,13 +488,14 @@ class TakeInMixin:
         one decision of a card at a time): under the one way in (`_way_in`), the branch looked at
         NOW and squash-merged at its tip as it is then - 0.1.13's own git call
         (`git.merge_branch`: one commit by KOLONİ, no hook) - into the branch the card was made
-        for, only while its agent is not at work; or, by the user's click alone (`said["click"]`,
-        the API's), sent as a pull request (`_pr_waiting`). Not merged - `git.Refused` with why,
+        for, only while its agent is not at work; or, by the user's click of Open pull request alone
+        (`_way_now`: `said["click"]`, the API's), sent as one (`_pr_waiting`). Not merged -
+        `git.Refused` with why,
         the card shown again as the branch is now: a tip not the one it showed
         (`card_closed.MOVED`: the next word merges what it shows now), its agent at work, what
         blocks it at any word (`_merge_asks`), the project off that branch, a clash, the user's
-        files in the way - and, of take_in's, what a merge with nobody asked waits for, and a
-        card whose way is not a merge (`_way_now`). Done: `_branch_in`."""
+        files in the way - and, of take_in's, what a merge with nobody asked waits for. Done:
+        `_branch_in`."""
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             state = dict(merge.branch or {})
@@ -514,7 +504,7 @@ class TakeInMixin:
             conversation = session.get_one(Conversation, ctx.cid)
             mode, project_id = conversation.permission_mode, conversation.project_id
             busy = session.get_one(Agent, ctx.agent_id).status not in AGENT_TERMINAL
-        way = self._way_now(state, said)
+        way = self._way_now(said)
         # (The card's own turn's secrets, and those of every turn at work now - the one take_in is
         # called in, the one running beside the user's click.)
         copy.secrets = lambda run_id=ctx.run_id: [
@@ -579,8 +569,6 @@ class TakeInMixin:
                     )
                 except git.Refused as exc:
                     why = str(exc)
-        if not moved and not busy and ctx.agent_id not in self._copies:
-            self._way_saved(state, said, way, project_id)
         state.update(
             {key: look[key] for key in ("conflicts", "dirty", "tip")},
             note=why or noted,
@@ -604,27 +592,12 @@ class TakeInMixin:
         )
 
     @staticmethod
-    def _way_now(state: dict, said: dict) -> str:
-        """Which way a waiting branch goes on this word: a merge, or a pull request - the card's
-        (`_branch_ready`), or the user's choice on a card that asks (`_way_saved`). `git.Refused`
-        for take_in where it is not a merge: a push, and the way, are the user's."""
-        if not said.get("click"):
-            if state.get("way") == "pull_request" or state.get("ask_way"):
-                raise git.Refused(PR_THEIRS if state.get("way") else WAY_THEIRS)
-            return "merge"
-        if not state.get("ask_way"):
-            return "pull_request" if state.get("way") == "pull_request" else "merge"
-        return "pull_request" if said.get("way") == "pull_request" else "merge"
-
-    def _way_saved(self: "AgentRunner", state: dict, said: dict, way: str, project_id: str) -> None:
-        """The way the user chose on a card that asks, the project's from now on, as 0.1.13's card
-        saves it (a pull request: only where one can be opened) - only on a word that stands: not
-        where the branch moved, nor while its agent is at work (`_merge_waiting`)."""
-        chosen = way == "merge" or not state.get("pr_off")
-        if said.get("click") and state.get("ask_way") and chosen:
-            with self._factory() as session:
-                session.get_one(Project, project_id).finish_way = way
-                session.commit()
+    def _way_now(said: dict) -> str:
+        """Which way a waiting branch goes on this word: a pull request only on the user's own
+        click of Open pull request (`said["click"]`, set by the API alone; `said["way"]`) - it
+        pushes; else a merge here. Nothing is read from the card or the project, nothing saved."""
+        click = said.get("click") and said.get("way") == "pull_request"
+        return "pull_request" if click else "merge"
 
     async def _pr_now(self: "AgentRunner", copy: copies.Copy) -> dict:
         """What a pull request's click asks of git and gh now, as 0.1.13's card does before its
@@ -648,15 +621,12 @@ class TakeInMixin:
         pr: dict,
     ) -> bool:
         """A waiting branch sent as a pull request on the user's click - 0.1.13's own push and
-        `gh pr create` (`_pull_request`), the project's way and git's config looked at again right
-        before it; `git.Refused` with why, the card shown again, where it is not opened."""
-        with self._factory() as session:
-            way = session.get_one(Project, session.get_one(Conversation, ctx.cid).project_id)
-            seen = (pr["config"], None if said.get("way") else way.finish_way)
+        `gh pr create` (`_pull_request`), git's config looked at again right before it;
+        `git.Refused` with why, the card shown again, where it is not opened."""
         sent = state.setdefault("sent", {})  # (pushed, `gh pr create` failed: the next only opens)
         try:
             opened = await self._pull_request(
-                ctx, copy, look, pr["repo"] or "", state.get("line") or "", sent, seen
+                ctx, copy, look, pr["repo"] or "", state.get("line") or "", sent, pr["config"]
             )
         except git.Refused as exc:
             state["note"] = f"no pull request was opened: {exc}"

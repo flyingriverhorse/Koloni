@@ -137,21 +137,14 @@ function filesOf(files: MergeFile[]) {
 
 /** K-dal-takim: a line's work on a git branch of its own, merged whole - not while anything clashes or is in the way.
  * k-al-dal: a finished branch waits on a kept card too, and is merged from there. */
-function branchOf(merge: Merge, kept: boolean, way: 'merge' | 'pull_request') {
+function branchOf(merge: Merge, kept: boolean) {
   const branch = kept && !merge.taken?.waits ? null : (merge.branch ?? null)
   const inTheWay = branch ? branch.conflicts.length + branch.dirty.length + (branch.note ? 1 : 0) : 0
-  const pr = !!branch && (branch.way === 'pull_request' || (!!branch.ask_way && way === 'pull_request'))
-  return { branch, inTheWay, pr }
+  return { branch, inTheWay }
 }
 
-/** The card's heading: what Take in, Merge or Open pull request would do, and of how many files. */
-function kickerOf(
-  name: string,
-  kept: boolean,
-  branch: Branch | null,
-  pr: boolean,
-  { open, applied }: ReturnType<typeof filesOf>,
-) {
+/** The card's heading: what Take in or Merge would do, and of how many files. */
+function kickerOf(name: string, kept: boolean, branch: Branch | null, { open, applied }: ReturnType<typeof filesOf>) {
   // The copy was kept on disk: no agent is at work and no file is held. Why it was kept is not
   // on record - its turn broke off, or it holds files that were not taken - so the heading says
   // only what the files say: whether some of it is in the project.
@@ -160,7 +153,7 @@ function kickerOf(
       ? `Some of ${name}'s changes are in the project, the rest is kept in its copy`
       : `${name}'s changes did not reach the project`
   return branch
-    ? `${pr ? 'Open a pull request for' : 'Merge'} ${branch.name} into ${branch.into ?? "the project's branch"}? · ${files(open)}`
+    ? `Merge ${branch.name} into ${branch.into ?? "the project's branch"}? · ${files(open)}`
     : !kept
       ? `Take in ${name}'s work? · ${files(open)}`
       : open > 0
@@ -169,7 +162,7 @@ function kickerOf(
 }
 
 /** What a branch's merge waits for: conflicts (and who puts them together), your changes in the way, and git's note. */
-function notMergedYet(branch: Branch, pr: boolean, name: string) {
+function notMergedYet(branch: Branch, name: string) {
   return (
     <div className="muted cmd-approval-note merge-note" role="note" aria-label="Not merged yet">
       {branch.conflicts.length > 0 && (
@@ -186,10 +179,10 @@ function notMergedYet(branch: Branch, pr: boolean, name: string) {
       )}
       {branch.taken_in && <div>{branch.taken_in}</div>}
       {branch.note && <div>{branch.note}</div>}
-      {!pr && branch.conflicts.length + branch.dirty.length > 0 && (
+      {branch.conflicts.length + branch.dirty.length > 0 && (
         <div>Merge looks again first: nothing is merged while any of this stands.</div>
       )}
-      {!pr && branch.conflicts.length > 0 && (
+      {branch.conflicts.length > 0 && (
         <div>
           Ask the Orchestrator to send {name} on: KOLONİ brings {branch.into ?? 'your branch'} into its branch and{' '}
           {name} puts the files together; its next card merges.
@@ -252,58 +245,19 @@ function notOffered({ leftOut, ignored, applied, refused }: ReturnType<typeof fi
   )
 }
 
-/** Where a branch's card asks: how finished work reaches your branch, merged here or as a pull request. */
-function wayField(
-  branch: Branch,
-  mergeId: string,
-  way: 'merge' | 'pull_request',
-  setWay: (way: 'merge' | 'pull_request') => void,
-) {
-  return (
-    <fieldset className="merge-way" aria-label="How finished work reaches your branch">
-      <legend className="kicker">How finished work reaches {branch.into ?? 'your branch'}</legend>
-      <label>
-        <input type="radio" name={`way-${mergeId}`} checked={way === 'merge'} onChange={() => setWay('merge')} /> Merge
-        here
-      </label>{' '}
-      <label title={branch.pr_off ?? undefined}>
-        <input
-          type="radio"
-          name={`way-${mergeId}`}
-          checked={way === 'pull_request'}
-          disabled={!!branch.pr_off}
-          onChange={() => setWay('pull_request')}
-        />{' '}
-        Open a pull request on GitHub
-        {branch.pr_off && <span className="muted"> — not now: {branch.pr_off}</span>}
-      </label>
-      <div className="muted cmd-approval-note">
-        Kept for this project; the Project page can change it. A pull request lets KOLONİ push this project's finished
-        branches to GitHub - it never merges one.
-      </div>
-    </fieldset>
-  )
-}
+/** What Open pull request does - the button's title, and a line of the card's note where it is offered. */
+const prSaid = (branch: Branch) =>
+  `Open pull request pushes what the branch holds now to GitHub as one commit by KOLONİ - not the agents' own steps - and opens a pull request into ${branch.into ?? 'your branch'}; nothing is merged here, and KOLONİ never merges it.`
 
-/** Where a branch's work was made, and what Merge or Open pull request does with it. */
-function branchNote(branch: Branch, pr: boolean, name: string) {
+/** Where a branch's work was made, and what Merge (and, on GitHub, Open pull request) does with it. */
+function branchNote(branch: Branch, name: string) {
   return (
     <div className="muted cmd-approval-note">
       {name} made these on branch <span className="mono">{branch.name}</span>, in a worktree of its own, where KOLONİ
-      committed them.{' '}
-      {pr ? (
-        <>
-          Open pull request pushes what the branch holds now to GitHub as one commit by KOLONİ - not the agents' own
-          steps - and opens a pull request into <span className="mono">{branch.into ?? 'your branch'}</span>; nothing is
-          merged here, and KOLONİ never merges it. Discard deletes the branch.
-        </>
-      ) : (
-        <>
-          Merge brings what the branch holds now into <span className="mono">{branch.into ?? 'your branch'}</span> as
-          one commit by KOLONİ - not the agents' own steps - then deletes the branch, unless you keep it; Discard
-          deletes it.
-        </>
-      )}
+      committed them. Merge brings what the branch holds now into{' '}
+      <span className="mono">{branch.into ?? 'your branch'}</span> as one commit by KOLONİ - not the agents' own steps -
+      then deletes the branch, unless you keep it; Discard deletes it.
+      {branch.pr_offered && ` ${prSaid(branch)}`}
     </div>
   )
 }
@@ -317,13 +271,13 @@ interface Props {
   /** A recipe's kept copy: how its teams that ended early ended, and what Take in takes in with it (G1.3, B-84). */
   also?: string
   /** Take in (with what the card shows) or Discard. */
-  /** `said`: of a branch's card, keep the branch, and which way it goes (K-dal-takim D2) - only where there is one. */
+  /** `said`: of a branch's card, keep the branch, and Open pull request's `way` (0.2.0: the click's, nothing saved). */
   onDecide: (decision: SpawnDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
 }
 
-/** The card's own button: none on a copy with nothing left to take, Merge or Open pull request on a branch, else Take in. */
-const approveOf = (kept: boolean, open: number, branch: Branch | null, pr: boolean) =>
-  (kept || !branch) && open === 0 ? undefined : branch ? (pr ? 'Open pull request' : 'Merge') : 'Take in'
+/** The card's own button: none on a copy with nothing left to take, Merge on a branch, else Take in. */
+const approveOf = (kept: boolean, open: number, branch: Branch | null) =>
+  (kept || !branch) && open === 0 ? undefined : branch ? 'Merge' : 'Take in'
 
 /**
  * One card for everything an agent changed: on a branch, Merge or Open pull request; in a kept copy, the files, each
@@ -355,9 +309,8 @@ function TakenBy({ taken, step }: { taken: NonNullable<Merge['taken']>; step: Re
 }
 
 export function MergeCard({ merge, name: given, unfinished = false, also = '', onDecide }: Props) {
-  // K-dal-takim D2: "Keep this branch after merging", and - where the card asks - which way finished work goes.
+  // K-dal-takim D2: "Keep this branch after merging".
   const [keep, setKeep] = useState(false)
-  const [way, setWay] = useState<'merge' | 'pull_request'>('merge')
   // K-dallar: the branch its copy was made on, where the project is now on another (switched outside KOLONİ, or
   // by an agent): what it takes in goes onto that other branch.
   const madeOn = useApp(s => s.conv?.agents.find(a => a.id === merge.agent_id)?.copy?.branch ?? null)
@@ -374,7 +327,7 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
   const { ready, byHand, open } = got
   const shown = Object.fromEntries([...ready, ...byHand].flatMap(f => (f.shown ? [[f.path, f.shown]] : [])))
   const look = worthALook(merge.files)
-  const { branch, inTheWay, pr } = branchOf(merge, kept, way)
+  const { branch, inTheWay } = branchOf(merge, kept)
 
   /** Over the files: that it did not finish, the branch it was made on, what else Take in takes, what a merge waits for, what is worth a look. */
   const heads = () => (
@@ -398,7 +351,7 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
           {branch.not_taken}
         </div>
       )}
-      {branch && inTheWay > 0 && notMergedYet(branch, pr, name)}
+      {branch && inTheWay > 0 && notMergedYet(branch, name)}
       {look.length > 0 && (
         <div className="muted cmd-approval-note merge-note" role="note" aria-label="Worth a look">
           <span className="tag tag-warn">Worth a look</span>{' '}
@@ -427,29 +380,40 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
     </>
   )
 
-  /** A branch's way (where the card asks), Keep this branch, and where its work was made. */
+  /** Keep this branch, and where its work was made. */
   const branchParts = (branch: Branch) => (
     <>
-      {branch.ask_way && wayField(branch, merge.id, way, setWay)}
       <label className="muted cmd-approval-note">
         <input type="checkbox" checked={keep} onChange={event => setKeep(event.target.checked)} /> Keep this branch
-        after {pr ? 'the pull request' : 'merging'}
+        after {branch.pr_offered ? 'merging or the pull request' : 'merging'}
       </label>
-      {branchNote(branch, pr, name)}
+      {branchNote(branch, name)}
     </>
   )
 
+  // 0.2.0: on a branch whose origin is on GitHub, Open pull request beside Merge - the click's own word, never saved.
+  const approve = approveOf(kept, open, branch)
+  const second =
+    approve && branch?.pr_offered
+      ? {
+          label: 'Open pull request',
+          title: prSaid(branch),
+          onDecide: () => onDecide('approve', shown, { keep_branch: keep, way: 'pull_request' as const }),
+        }
+      : undefined
+
   return (
     <DecisionCard
-      kicker={kickerOf(name, kept, branch, pr, got)}
+      kicker={kickerOf(name, kept, branch, got)}
       // (A branch's Merge and Open pull request are their own acts: what reaches git, not a copy taken in.)
-      approve={approveOf(kept, open, branch, pr)}
+      approve={approve}
+      second={second}
       reject="Discard"
       onDecide={decision =>
         decision !== 'approve'
           ? onDecide(decision)
-          : branch && (keep || branch.ask_way)
-            ? onDecide(decision, shown, { keep_branch: keep, ...(branch.ask_way && { way }) })
+          : branch && keep
+            ? onDecide(decision, shown, { keep_branch: keep })
             : onDecide(decision, shown)
       }
     >

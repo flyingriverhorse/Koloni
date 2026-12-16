@@ -23,6 +23,7 @@ from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN, calls, write
 from tests.test_dal_takim import (
     GO_ON,
+    PR,
     STOP_ON_BRANCH,
     gh_calls,
     on_branch,
@@ -437,15 +438,15 @@ def said_yes(client, cid):
         lambda s: s["merges"] and (s["merges"][0].get("branch") or {}).get("note") == PR_SNAPSHOT,
         timeout=LONG,
     )["merges"][0]
-    assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
+    assert client.post(f"/api/merges/{merge['id']}/approve", json=PR).status_code == 200
 
 
 def held_at_first_click(client, cid, log, said):
-    """0.1.14: a pull-request project's branch waits on its kept card; the user's first Merge is held
+    """0.1.14: a branch waits on its kept card; the user's first Open pull request is held
     with what to check first (`_pr_held`: `said`, the note itself or a test of it) - the card shows
     it, nothing goes up - and a second click goes on. Returns the card as the first click left it."""
     merge = card(client, cid, "kept")
-    first = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    first = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     note = first.json()["detail"]
     assert first.status_code == 409 and (said(note) if callable(said) else note == said), first.text
     shown = card(client, cid, "kept")
@@ -525,7 +526,7 @@ def test_a_pull_request_never_carries_your_uncommitted_files(make_client, wait_r
     wait_run(client, cid, run_id, timeout=LONG)
     # (a branch from uncommitted work: said at the first click, at Full auto too)
     merge = held_at_first_click(client, cid, log, PR_SNAPSHOT)
-    done = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    done = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert done.status_code == 200, done.text
     (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
     assert merge["commit"]["state"] == "pull_request", merge["branch"]
@@ -547,14 +548,13 @@ def test_a_pull_request_over_your_uncommitted_lines_pushes_nothing(
         repo,
         [step(edit("two", "TWO-agent", path="a.txt")), held.step(text("A done"))],
         wip=ON_YOURS,
-        project={"finish_way": "pull_request"},
     )
     held.wait_partial()
     pushed_main(repo)
     held.release()
     wait_run(client, cid, run_id, timeout=LONG)
     merge = held_at_first_click(client, cid, log, PR_SNAPSHOT)
-    again = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    again = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     said = again.json()["detail"]  # (the second: refused - the agent's lines over yours)
     assert again.status_code == 409 and said.startswith("no pull request"), again.text
     assert BRANCH_ON_YOURS.format(files="a.txt") in said

@@ -727,7 +727,7 @@ def test_another_projects_branch_of_the_same_name_never_resets_what_a_card_held(
     from pathlib import Path
 
     from app.agent.take_in_texts import HELD_THEIRS
-    from tests.test_take_in_scenarios import LINES, repository, set_settings
+    from tests.test_take_in_scenarios import LINES, repository
 
     client, cid_a, _run, merge_a = secret_card(make_client, wait_run, project_dir)
     model, tree = model_of(client), Path(merge_a["kept_in"])
@@ -739,7 +739,6 @@ def test_another_projects_branch_of_the_same_name_never_resets_what_a_card_held(
     model.by_agent["Lead"] += [spawn, take(said="take it in", id="tb"), text("ok")]
     model.by_agent["Coder"] += [step(edit("two", "TWO-b", id="eb")), text("done b")]
     pid = client.post("/api/projects", json={"root_path": str(two)}).json()["id"]
-    set_settings(client, pid, finish_way="merge")
     cid_b = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid_b}",
@@ -893,9 +892,7 @@ def test_a_secret_given_later_never_goes_into_the_merge_commits_message(
     task = {"role": "Coder", "task": f"use {LATE} for two", "on_branch": "two"}
     lead = [step(call("spawn_agent", task, "s")), text("waits")]
     coder = [step(edit("two", "TWO-agent")), text("done")]
-    client, _pid, cid, run_id = start(
-        make_client, project_dir, coder, lead=lead, project={"finish_way": "merge"}
-    )
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = [m for m in snap["merges"] if m["status"] == "kept"]
     runner, model, gate = client.app.state.runner, model_of(client), Gate()

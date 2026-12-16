@@ -32,6 +32,7 @@ from app.agent.summary import (
     _trim_to_budget,
     compact_at,
 )
+from app.agent.take_in_texts import PR_WAY_TOLD
 from app.agent.words import (
     FINDING_KINDS,
     FROM,
@@ -1403,13 +1404,22 @@ class ContextMixin:
             session, find_role(session, ctx.role), project_id, ctx.root, has, ctx.tools
         ):
             system += "\n\n" + mapped
-        if notes := project_notes.told(session.get(Project, project_id) if project_id else None):
-            system += "\n\n" + notes
+        system += self._project_told(session.get(Project, project_id) if project_id else None, ctx)
         if told := self._map_told(ctx):
             system += "\n\n" + told
         if not (ctx.answering or ctx.discussion) and self._checks_told(session, ctx):
             system += "\n\n" + self._proof_lead(ctx)  # (what the checks are, and whose)
         return system
+
+    def _project_told(self: "AgentRunner", project: Project | None, ctx: Ctx) -> str:
+        """The project's notes - and, where it had chosen pull requests (the Project page's row,
+        gone in 0.2.0) and the turn offers take_in, that choice as a sentence (`PR_WAY_TOLD`)."""
+        told = ""
+        if notes := project_notes.told(project):
+            told += "\n\n" + notes
+        if project and project.finish_way == "pull_request" and self._take_in_here(ctx):
+            told += "\n\n" + PR_WAY_TOLD
+        return told
 
     def _checks_told(self: "AgentRunner", session: Session, ctx: Ctx) -> bool:
         """Whether the turn's agents are told of the checks: in every project (After a change,

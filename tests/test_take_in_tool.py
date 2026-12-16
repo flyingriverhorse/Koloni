@@ -738,8 +738,6 @@ def test_the_clause_is_one_and_the_users_alone_wins():
         take_in_texts.HELD_THEIRS.format(n=1),
         take_in_texts.SECRET_THEIRS,
         take_in_texts.NAMED_THEIRS.format(files="key.pem"),
-        take_in_texts.PR_THEIRS,
-        take_in_texts.WAY_THEIRS,
     ):
         assert waiting.clause_of([], None, why, {}) == take_in_texts.WAITS_FOR_USER
 
@@ -818,7 +816,7 @@ def branched(
         project_dir,
         coder,
         lead=[spawn, *lead],
-        project=project or {"finish_way": "merge"},
+        project=project,
         **conversation,
     )
 

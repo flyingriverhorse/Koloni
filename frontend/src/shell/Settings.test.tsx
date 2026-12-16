@@ -27,7 +27,6 @@ const project: Project = {
   test_commands: {},
   test_runs: [],
   memory_links: [],
-  finish_way: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
@@ -98,9 +97,7 @@ function server(rules: ChatRules[] = [], judge: JudgeOut = JUDGE) {
                               ? []
                               : path.endsWith('/map')
                                 ? { parts: [], git: true, partial: false, not_copied: [], big: false }
-                                : path.endsWith('/pull-request')
-                                  ? { why_not: null }
-                                  : { paths: [], more: 0, partial: false }) as never,
+                                : { paths: [], more: 0, partial: false }) as never,
   )
 }
 

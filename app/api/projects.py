@@ -463,13 +463,6 @@ def project_git(project_id: str, session: Session = Depends(get_session)):
     return _git_out(session, project, seen, git.unsaved(root) if seen else None)
 
 
-@router.get("/{project_id}/pull-request", dependencies=[Depends(require_origin)])
-def pull_request_ready(project_id: str, session: Session = Depends(get_session)) -> dict:
-    """For the Project page: whether a finished branch can go as a pull request - null -
-    or why not (gh not installed or not logged in, no GitHub remote). Runs gh, not git's push."""
-    return {"why_not": git.pr_ready(Path(_project(session, project_id).root_path))[1]}
-
-
 @router.post("/{project_id}/github-issues", dependencies=[Depends(require_own_origin)])
 def github_issues(project_id: str, session: Session = Depends(get_session)) -> dict:
     """ "From a GitHub issue…": the open issues of the project's GitHub repository, read
@@ -821,19 +814,10 @@ def _change_teams_and_folders(
             setattr(project, name, checked_folders(getattr(body, name), project.root_path))
 
 
-async def _change_commands(project: Project, body: ProjectPatch) -> None:
-    """Apply the measure command, how a finished branch is handed over (a pull request only
-    where gh can open one: 422 else) and the variables passed on."""
+def _change_commands(project: Project, body: ProjectPatch) -> None:
+    """Apply the measure command and the variables passed on."""
     if body.measure_command is not None:
         project.measure_command = body.measure_command.strip() or None
-    if body.finish_way is not None:
-        # A pull request is the user's consent to push its branches - only where gh can
-        # open one (greyed out with this why on the Project page).
-        if body.finish_way == "pull_request" and (
-            why := (await asyncio.to_thread(git.pr_ready, Path(project.root_path)))[1]
-        ):
-            raise HTTPException(422, f"a pull request cannot be opened: {why}")
-        project.finish_way = body.finish_way
     if body.pass_env is not None:
         project.pass_env = body.pass_env.strip() or None
 
@@ -881,7 +865,7 @@ async def patch_project(
     before = {name: getattr(project, name) for name in koloni.SETTINGS}
     _change_docker(project, body)
     _change_teams_and_folders(session, request, project, body)
-    await _change_commands(project, body)
+    _change_commands(project, body)
     _change_switches(project, body)
     _change_memory(session, project, body)
     changed = {

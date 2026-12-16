@@ -3671,27 +3671,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{project_id}/pull-request": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Pull Request Ready
-         * @description For the Project page: whether a finished branch can go as a pull request - null -
-         *     or why not (gh not installed or not logged in, no GitHub remote). Runs gh, not git's push.
-         */
-        get: operations["pull_request_ready_api_projects__project_id__pull_request_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/projects/{project_id}/recipes": {
         parameters: {
             query?: never;
@@ -9244,17 +9223,15 @@ export interface components {
          * @description A line's work on its own git branch, on its way into the project's: the branch, the one it
          *     merges into (None where git did not say), the files both changed that git does not put
          *     together, the user's files in the way (uncommitted where the branch changes them, or any
-         *     staged), and why git did not say or merge. Merge waits while any. `way`: "pull_request" where
-         *     the project's finished work goes as one; `ask_way`: the card asks which way (the project's
-         *     first finished branch with a GitHub remote) - `pr_off` says why a pull request cannot be
-         *     chosen now. `taken_in`: whose Take in, in the folder and not committed, is among what is in
+         *     staged), and why git did not say or merge. Merge waits while any. `pr_offered`: the project's
+         *     origin is on GitHub (git's config): the card offers Open pull request beside Merge - a card
+         *     stored before 0.2.0 with `ask_way` or `way` "pull_request" reads so (`way_is_gone`).
+         *     `taken_in`: whose Take in, in the folder and not committed, is among what is in
          *     the way; `started`: that the branch began from the user's last commit, not their folder as it
          *     was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
          *     said, never in the way (not in `note`, which the card counts so).
          */
         MergeBranchOut: {
-            /** Ask Way */
-            ask_way?: boolean | null;
             /** Conflicts */
             conflicts?: string[];
             /** Dirty */
@@ -9267,14 +9244,12 @@ export interface components {
             not_taken?: string | null;
             /** Note */
             note?: string | null;
-            /** Pr Off */
-            pr_off?: string | null;
+            /** Pr Offered */
+            pr_offered?: boolean | null;
             /** Started */
             started?: string | null;
             /** Taken In */
             taken_in?: string | null;
-            /** Way */
-            way?: "pull_request" | null;
         };
         /**
          * MergeCheckOut
@@ -10253,8 +10228,6 @@ export interface components {
              * @enum {string}
              */
             exec_location: "host" | "docker";
-            /** Finish Way */
-            finish_way: ("merge" | "pull_request") | null;
             /** Git Start */
             git_start?: string | null;
             /**
@@ -10333,8 +10306,6 @@ export interface components {
             docker_network?: boolean | null;
             /** Exec Location */
             exec_location?: ("host" | "docker") | null;
-            /** Finish Way */
-            finish_way?: ("merge" | "pull_request") | null;
             /** Forget Tests Found */
             forget_tests_found?: boolean | null;
             /** Measure Command */
@@ -18718,39 +18689,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreferencesOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    pull_request_ready_api_projects__project_id__pull_request_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
             /** @description Validation Error */

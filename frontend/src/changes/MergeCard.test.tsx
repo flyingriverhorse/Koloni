@@ -556,7 +556,7 @@ test("K-dal-takim: a backlog task's whole turn on a branch - the Orchestrator's 
   cleanup()
 })
 
-test('K-dal-takim D2: the branch may be kept, the way is asked once - and no agent is offered to resolve a conflict', async () => {
+test('K-dal-takim D2: the branch may be kept - and no agent is offered to resolve a conflict', async () => {
   const onDecide = vi.fn().mockResolvedValue(undefined)
   // (`resolve` as an older server still says it: nothing offers it now.)
   const branch = { name: 'koloni/fix', into: 'main', conflicts: ['lines.txt'], dirty: [], note: null, resolve: true }
@@ -570,63 +570,48 @@ test('K-dal-takim D2: the branch may be kept, the way is asked once - and no age
   await userEvent.click(screen.getByRole('checkbox', { name: /Keep this branch after merging/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
   expect(onDecide).toHaveBeenCalledWith('approve', {}, { keep_branch: true })
-  cleanup()
-  // The project's first finished branch with a GitHub remote: which way - a pull request greyed out, with why.
-  const asks = { ...branch, conflicts: [], ask_way: true }
-  render(
-    <MergeCard
-      merge={merge({
-        files: [file('lines.txt')],
-        branch: { ...asks, pr_off: 'gh is not logged in: run gh auth login' },
-      })}
-      name="Coder"
-      onDecide={onDecide}
-    />,
-  )
-  expect(screen.getByRole('radio', { name: /Open a pull request/ })).toBeDisabled()
-  expect(screen.getByText(/not now: gh is not logged in/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
-  expect(onDecide).toHaveBeenLastCalledWith('approve', {}, { keep_branch: false, way: 'merge' })
-  cleanup()
-  render(<MergeCard merge={merge({ files: [file('lines.txt')], branch: asks })} name="Coder" onDecide={onDecide} />)
-  await userEvent.click(screen.getByRole('radio', { name: /Open a pull request/ }))
-  expect(screen.getByText('Open a pull request for koloni/fix into main? · 1 file')).toBeInTheDocument()
-  expect(screen.getByText(/KOLONİ never merges it/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Open pull request' }))
-  expect(onDecide).toHaveBeenLastCalledWith('approve', {}, { keep_branch: false, way: 'pull_request' })
-  cleanup()
 })
 
-test("K-dal-takim D2: a branch git named no branch to go into goes into yours; a note of git's is in the way, and a way picked can be picked back", async () => {
+test('0.2.0: a GitHub card has Merge and Open pull request; each sends its body', async () => {
   const onDecide = vi.fn().mockResolvedValue(undefined)
-  const branch = {
-    name: 'koloni/fix',
-    into: null,
-    conflicts: ['lines.txt'],
-    dirty: [],
-    note: 'git is busy',
-    ask_way: true,
-  }
+  const branch = { name: 'koloni/fix', into: 'main', conflicts: [], dirty: [], note: null, pr_offered: true }
   render(<MergeCard merge={merge({ files: [file('lines.txt')], branch })} name="Coder" onDecide={onDecide} />)
-  expect(screen.getByText("Merge koloni/fix into the project's branch? · 1 file")).toBeInTheDocument()
-  const note = screen.getByRole('note', { name: 'Not merged yet' })
-  expect(note).toHaveTextContent('git is busy')
-  expect(note).toHaveTextContent('Merge looks again first: nothing is merged while any of this stands.')
-  expect(screen.getByRole('group', { name: 'How finished work reaches your branch' })).toHaveTextContent(
-    /^How finished work reaches your branch/,
+  // (no question which way, no radio: the heading is Merge's, the second button the pull request)
+  expect(screen.getByText('Merge koloni/fix into main? · 1 file')).toBeInTheDocument()
+  expect(screen.queryByRole('radio')).toBeNull()
+  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Merge', 'Open pull request', 'Discard'])
+  expect(screen.getByRole('button', { name: 'Open pull request' })).toHaveAttribute(
+    'title',
+    expect.stringMatching(/^Open pull request pushes what the branch holds now to GitHub .* KOLONİ never merges it\.$/),
   )
+  await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
+  expect(onDecide).toHaveBeenLastCalledWith('approve', {})
+  await userEvent.click(screen.getByRole('checkbox', { name: /Keep this branch after merging or the pull request/ }))
+  await userEvent.click(screen.getByRole('button', { name: 'Open pull request' }))
+  expect(onDecide).toHaveBeenLastCalledWith('approve', {}, { keep_branch: true, way: 'pull_request' })
+})
+
+test('0.2.0: a card with no pr_offered has Merge alone; a refused pull request says why on the card', async () => {
+  const branch = { name: 'koloni/fix', into: null, conflicts: [], dirty: [], note: 'git is busy' }
+  render(<MergeCard merge={merge({ files: [file('lines.txt')], branch })} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.getByText("Merge koloni/fix into the project's branch? · 1 file")).toBeInTheDocument()
+  expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent('git is busy')
+  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Merge', 'Discard'])
   expect(screen.getByText(/Merge brings what the branch holds now into/)).toHaveTextContent(
     'into your branch as one commit',
   )
-  await userEvent.click(screen.getByRole('radio', { name: /Open a pull request/ }))
-  expect(note).not.toHaveTextContent('Merge looks again first')
-  expect(screen.getByText(/opens a pull request into/)).toHaveTextContent(
-    'opens a pull request into your branch; nothing is',
+  cleanup()
+  // (the click's own hold - a name, an ask, gh - comes back as the 409's why, as Merge's does)
+  const refused = vi.fn().mockRejectedValue(new Error('a pull request cannot be opened: gh is not logged in'))
+  render(
+    <MergeCard
+      merge={merge({ files: [file('lines.txt')], branch: { ...branch, note: null, pr_offered: true } })}
+      name="Coder"
+      onDecide={refused}
+    />,
   )
-  expect(screen.getByRole('checkbox', { name: /Keep this branch after the pull request/ })).not.toBeChecked()
-  await userEvent.click(screen.getByRole('radio', { name: /Merge here/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
-  expect(onDecide).toHaveBeenCalledWith('approve', {}, { keep_branch: false, way: 'merge' })
+  await userEvent.click(screen.getByRole('button', { name: 'Open pull request' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('gh is not logged in')
 })
 
 test('K-dal-takim D2: a pull request opened says what was pushed and where it is', () => {

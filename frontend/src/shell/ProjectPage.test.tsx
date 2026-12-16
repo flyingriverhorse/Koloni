@@ -19,7 +19,6 @@ const project: Project = {
   test_commands: {},
   test_runs: [],
   memory_links: [],
-  finish_way: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
@@ -30,12 +29,11 @@ const project: Project = {
 }
 const base = { project, dockerAvailable: true, dockerError: null, onClose: () => {} }
 
-/** The server, by what is asked: no map, no rules, no other project's instructions; a pull request may be opened. */
+/** The server, by what is asked: no map, no rules, no other project's instructions. */
 function server(over: (path: string) => unknown = () => undefined) {
   return vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
     const said = over(path)
     if (said !== undefined) return said as never
-    if (path.endsWith('/pull-request')) return { why_not: null } as never
     if (path.endsWith('/sites') || path.endsWith('/allowed')) return [] as never
     if (path.endsWith('/map')) throw new ApiError(404, 'no map')
     return { paths: [], more: 0, partial: false } as never
@@ -266,29 +264,6 @@ test('the measure command is set beside the test command, saying its last line i
   await userEvent.clear(screen.getByLabelText('Measure command'))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ measure_command: '' })
-})
-
-test('K-dal-takim D2: how a finished branch reaches yours - a pull request greyed out with why, sent only when changed', async () => {
-  let whyNot: string | null = 'gh is not logged in: run gh auth login'
-  server(path => (path.endsWith('/pull-request') ? { why_not: whyNot } : undefined))
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const view = render(<ProjectPage {...base} onSave={onSave} />)
-  const pr = await screen.findByRole('radio', { name: /Open a pull request/ })
-  await act(async () => {})
-  expect(pr).toBeDisabled()
-  expect(screen.getByText(/Not now: gh is not logged in: run gh auth login/)).toBeInTheDocument()
-  expect(screen.getByText(/Not chosen yet: the first finished branch on a GitHub project asks/)).toBeInTheDocument()
-  expect(screen.getByText(/A pushed branch runs the repository’s own CI/)).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('radio', { name: /Merge here/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ finish_way: 'merge' })
-  view.unmount()
-  whyNot = null
-  render(<ProjectPage {...base} project={{ ...project, finish_way: 'merge' }} onSave={onSave} />)
-  await act(async () => {})
-  await userEvent.click(screen.getByRole('radio', { name: /Open a pull request/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ finish_way: 'pull_request' })
 })
 
 test('a test command the Orchestrator named is listed, its word that there are none too, with Forget it; with none, nothing of it is shown', async () => {

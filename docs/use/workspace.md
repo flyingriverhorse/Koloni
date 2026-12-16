@@ -273,10 +273,10 @@ every file is let go.
 ## Branches
 
 Each agent the Orchestrator opens works on a branch of its own ([above](#working-copies)), and the
-Orchestrator can name the branch. A finished branch's card offers **Merge** or **Open pull request**, as you
-chose on the [Project page](project-page.md#tests-and-git) › **How a team's finished branch reaches yours**.
-Until you choose, the first finished branch on a GitHub project asks. A pull request lets KOLONİ push the
-branch; it never merges one. **Keep this branch after merging** keeps the branch. Before the card asks, the
+Orchestrator can name the branch. A finished branch's card offers **Merge** - and, where the project's
+`origin` is on GitHub (as git's config says it), **Open pull request** beside it: each click is its own, nothing is
+saved to the project (0.2.0: the Project page's **How a team's finished branch reaches yours** is gone). A pull
+request lets KOLONİ push the branch; it never merges one. **Keep this branch after merging** keeps the branch. Before the card asks, the
 tests the agent wrote run on the branch as before a sub-agent's work is added: your own command at every
 level, **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
 In every answer but a plan's a finished branch always waits on its card and holds nothing open
@@ -334,18 +334,20 @@ Orchestrator tells the agent to go on, KOLONİ merges your branch into the agent
 puts the files that clash together, and its next card merges. Told to go on, an agent goes on in its own worktree,
 nothing in it touched - its card is withdrawn until it is done.
 
-Where the project's finished work goes as a pull request - or the way is not chosen yet and origin is on
-GitHub - the branch waits on the same card, with **Open pull request** (and the way to choose, where it asks).
+Where origin is on GitHub the branch waits on the same card, with **Open pull request** beside **Merge**.
 A pull request leaves your machine: only your click opens one, with every question 0.1.13's card asks first
 (your commits origin lacks, git's config changed while the agents worked) said on the card once, and opened on your next
-click. `take_in` never pushes, never opens a pull request and never chooses the way.
+click. `take_in` always merges here - on a GitHub project too - and never pushes or opens a pull request. Where a
+project had chosen pull requests before 0.2.0, the Orchestrator is told so in a sentence each answer: it leaves the
+work on its card for your **Open pull request**, unless your message says otherwise (no switch turns that sentence
+off - [upgrade notes](../reference/upgrade-notes.md#020)).
 KOLONİ's commit on a team's branch is titled with the agent and the branch's name ("Coder: login form"
 for `koloni/login-form`); the task its Orchestrator wrote is in the commit's body. Where the Orchestrator
 sends the same agent on while its card waits, a second card comes for the same work; a word on either
 closes the other. Where the agent then stops unfinished, or is stopped, its work stays committed on its
 branch's card; either way the agent's opener is told what became of the work. **Merge**, **Open pull request** and **Discard** act only on what their card showed: where the
 branch moved since - the agent went on, another agent committed there, a rebase - nothing is merged, pushed or
-discarded on that click (nor is a way to finish chosen there saved), the card is shown again as the branch is now,
+discarded on that click, the card is shown again as the branch is now,
 saying so ("koloni/login-form moved since this card was shown (a1b2c3d → 9f8e7d6): nothing was merged or
 discarded - look again at what it holds now"), its tests run again on it, and your next click decides.
 

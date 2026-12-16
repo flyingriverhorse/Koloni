@@ -25,9 +25,7 @@ CODER = [step(edit("two", "TWO-agent")), text("Done: changed lines.txt.")]
 
 def first_answer(make_client, wait_run, project_dir, lead):
     """A git project and the user's own message, answered: its client and chat."""
-    client, _pid, cid, run_id = start(
-        make_client, project_dir, CODER, lead=lead, repo=True, project={"finish_way": "merge"}
-    )
+    client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=lead, repo=True)
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     return client, cid, run_id

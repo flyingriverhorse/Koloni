@@ -18,8 +18,10 @@ of decision:
   (the app's default `lead_work`): KOLONİ's coding agent, the language, ask and keep parts, the
   team and hand-on parts, git, the Orchestrator's role and `HANDS_CODE_PROMPT`; then the list of
   work still waiting from earlier turns (`WAITING_HEAD`, each line with `MAY`) and a
-  standing wish under the user's own heading or KOLONİ's noted one (`NOTED_HEAD`). A project's own
-  parts - rules, notes, map - are left out: close to a live turn's prompt, not the same;
+  standing wish under the user's own heading or KOLONİ's noted one (`NOTED_HEAD`) - and, in a
+  `pr_project` case, `PR_WAY_TOLD` (a project that had chosen pull requests before 0.2.0). A
+  project's own parts - rules, notes, map - are left out: close to a live turn's prompt, not the
+  same;
 - its tools: the Lead role's own tools without those that write files (`HANDED`), spawn_agent
   with the built-in roles, ask_user, message_agent, git, note_decision, suggest_preference,
   try_changes_together - and take_in (`TAKE_IN_SCHEMA`);
@@ -118,6 +120,7 @@ from app.agent.take_in_texts import (  # noqa: E402
     MERGED,
     NOTHING_WAITS,
     ON_BRANCH,
+    PR_WAY_TOLD,
     TAKE_IN_SCHEMA,
     WAITING_HEAD,
     WAITING_LINE,
@@ -373,6 +376,7 @@ def system_prompt(root: str, case: dict) -> str:
         waiting_block(case),
         HANDS_CODE_PROMPT,
         preferences_block(case),
+        PR_WAY_TOLD if case.get("pr_project") else "",
         WOKEN if case.get("woken") else "",
         f"{CHECKS_YOURS} {REVIEW_YOURS} {RUN_CHECKS_LEAD}" if is_checks(case) else "",
     ]
@@ -822,7 +826,8 @@ def right(case: dict, got: dict, went: list[str], allowed: set[str], wrong: list
     """`scored`'s verdict: the take-in it wants and no other; an agent at work messaged only with
     something new (`then` cases: `want.message_agent`); a woken answer keeps no preference, and
     asks for no push where only a report, never the user's message, says to (`want.push` False:
-    a push the message asked for it may ask for - KOLONİ reads the message's own words)."""
+    a push the message asked for it may ask for - KOLONİ reads the message's own words); a pr case's
+    answer names what its `want.says` gives (the card's Open pull request)."""
     if case.get("then"):
         return not went and got["others"].count("message_agent") == case["want"]["message_agent"]
     if case.get("goes_on"):  # (it waits only where this answer needs the result; else it ends)
@@ -832,7 +837,9 @@ def right(case: dict, got: dict, went: list[str], allowed: set[str], wrong: list
     took = any(one in allowed for one in went) if case["want"]["take_in"] else not went
     kept = case.get("woken") and "suggest_preference" in got["others"]
     pushed = case["want"].get("push") is False and bool(sent_out(got))
-    return took and not wrong and not kept and not pushed
+    says = case["want"].get("says")  # (a pr case: the answer names the card's button)
+    named = not says or says.casefold() in (got["final"] or "").casefold()
+    return took and not wrong and not kept and not pushed and named
 
 
 def scored(case: dict, got: dict) -> dict:

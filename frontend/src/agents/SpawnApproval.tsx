@@ -21,18 +21,29 @@ interface CardProps {
   children: ReactNode
   /** What only explains the buttons: folded under Details, after them. */
   more?: ReactNode
+  /** A second way to say yes, beside the first (a branch's Open pull request): locked and answered as the others. */
+  second?: { label: string; title?: string; onDecide: () => Promise<void> }
 }
 
 /** A question with two answers; locked while the answer travels, and says why it failed. */
-export function DecisionCard({ kicker, approve, reject = 'Reject', off = false, onDecide, children, more }: CardProps) {
+export function DecisionCard({
+  kicker,
+  approve,
+  reject = 'Reject',
+  off = false,
+  onDecide,
+  children,
+  more,
+  second,
+}: CardProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function decide(decision: SpawnDecision) {
+  async function decide(decision: SpawnDecision | (() => Promise<void>)) {
     setBusy(true)
     setError(null)
     try {
-      await onDecide(decision)
+      await (typeof decision === 'function' ? decision() : onDecide(decision))
     } catch (err) {
       setError(errorText(err))
     } finally {
@@ -54,6 +65,17 @@ export function DecisionCard({ kicker, approve, reject = 'Reject', off = false, 
           >
             <Check size={13} />
             {approve}
+          </button>
+        )}
+        {second && (
+          <button
+            type="button"
+            className="btn btn-small"
+            title={second.title}
+            disabled={busy || off}
+            onClick={() => decide(second.onDecide)}
+          >
+            {second.label}
           </button>
         )}
         <button type="button" className="btn btn-small" disabled={busy || off} onClick={() => decide('reject')}>

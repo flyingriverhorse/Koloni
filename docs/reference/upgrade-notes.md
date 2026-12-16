@@ -50,6 +50,14 @@ top to bottom before you upgrade from 0.1.13.
   at every level - the highest score with no flag, else the Judge reading them once - and tells the lead.
   An Evolve with no measure command runs one round. A candidate no pick took in keeps its copy on disk,
   with no card ([Candidates](../use/candidates.md#in-a-recipes-step)).
+- **How a team's finished branch reaches yours is gone** (the Project page's row, and a card's question which
+  way): the Orchestrator's `take_in` merges here, on a GitHub project too; a branch card on a project whose origin
+  is on GitHub has **Open pull request** beside **Merge**, and only that click pushes. A project you had set to
+  **Open a pull request** keeps that choice as a sentence the Orchestrator is told each answer - it leaves the
+  work on its card for your **Open pull request** - and a message of yours ("merge it here") overrides it; no
+  switch turns the sentence off any more. A card made before the upgrade that asked the way, or went as a pull
+  request, shows both buttons. A page left open from before cannot save the gone row (a 422 naming
+  `finish_way`): reload it.
 - **Smaller checks and settings are gone**: each is under Everything else.
 - **Older Away chats and night rows read, but do nothing**; no old card of a removed feature can be answered.
 - **Nothing on disk is deleted**: kept copies, worktrees and branches stay.
