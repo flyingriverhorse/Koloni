@@ -42,8 +42,9 @@ TAKE_IN_SCHEMA = _fn(
 # Under a sub-agent's report, where its work waits (the spawn result); {files}: `FILES_ONE` or
 # `FILES_MANY`, {place}: `ON_BRANCH` or `ON_CARD`, {clashes}: none or the files, {stopped}: "" or
 # "; " and `waiting.BY_USER_FACT` (the user stopped its agent) or `waiting.UNFINISHED_FACT` (it
-# stopped otherwise before it finished: `waiting.stopped`), {may}: the one clause (`MAY`,
-# `STEER_MAY`), `WAITS_FOR_USER` where the card is the user's alone (`waiting.clause_of`). No word
+# stopped otherwise before it finished: `waiting.stopped`), {may}: the one clause (`MAY`, after
+# `STEERS_FACT` where it changes one), `WAITS_FOR_USER` where the card is the user's alone
+# (`waiting.clause_of`). No word
 # on tests: KOLONİ runs none before take_in (0.2.0) - the agent's report above says what it ran.
 WAITS_FACTS = (
     "WAITS: {name}'s work is not in the project - {files} {place}; clashes: {clashes}{stopped}. "
@@ -62,7 +63,7 @@ ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
 # Measured with `scripts/measure_take_in.py` to make these words right and to say honestly where a
 # model went wrong - never to close a situation for a model (the owner, 11 Dec 2026: every
 # Orchestrator takes work in; a wrong take-in shows on its card and git's revert takes it out).
-# What KOLONİ itself closes is apart: a clash, a secret, a steering file, a lockfile
+# What KOLONİ itself closes is apart: a clash, a secret, a file it held back, a lockfile
 # (`WAITS_FOR_USER`); a pull request is the user's click on the card, never take_in's. A failing
 # test is no lock (the owner, 12 Dec 2026: it never locks a merge in his own session; the session
 # judges and says so) - and since 0.2.0 KOLONİ runs none before take_in: the Orchestrator takes work
@@ -78,19 +79,12 @@ MAY = (
 WAITS_FOR_USER = (
     "It waits for the user on its card: take_in cannot put it in this turn. Say so in your answer."
 )
-# Work whose only hold is an instruction file (AGENTS.md, CLAUDE.md, GEMINI.md) or a file under
-# .github (`waiting.steering`): the owner, 15 Dec 2026 - "if I said so, it may take it in itself,
-# as here". Whether the user's own message asked for that file is the model's reading, no text
-# matching; take_in wants their words in "said" for it ({files}: `waiting.paths_said`'s).
-STEER_MAY = (
-    "It holds {files} (what steers later agents): take it in only if the user's own message asked "
-    'for that file - quote their words in "said"; otherwise it waits for their click on its card.'
-)
-STEER_WAITS = (
-    "it holds {files} (what steers later agents): it goes in only if the user's own message asked "
-    'for that file - call take_in again with their words in "said"; otherwise it waits for their '
-    "click on its card"
-)
+# Work that changes an instruction file (AGENTS.md, CLAUDE.md, GEMINI.md) or a file under .github
+# (`waiting.steering`): a fact before `MAY`, nothing more - taking it in is the Orchestrator's
+# judgement like any work's (the owner, 18 Dec 2026: "sil gitsin" - his own session merges a
+# writer's branch that touched AGENTS.md on its own reading of the diff). {files}:
+# `waiting.paths_said`'s.
+STEERS_FACT = "It changes a file that steers agents: {files}."
 # The stored reason of a file that stays the user's click alone (`words.ASKED_AT_EVERY_LEVEL`,
 # `merge.ROOT_LOCK_ASKED` - compared with old cards' notes, never changed), as take_in says it
 # (`waiting.held_why`): "the user's word" read as if a sentence of theirs could take it in.
@@ -119,11 +113,13 @@ WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card.
 # ...of a kept card that is no branch's (K3b-2: a plain copy's - work kept as KOLONİ closed or died,
 # by an error, or from before - take_in takes none): where it is and how much (G56, live: the model
 # was told nothing named it waited, and rewrote the work by another agent). {files}: `FILES_ONE`,
-# `FILES_MANY`; {folder}: the card's.
+# `FILES_MANY`; {folder}: the card's, masked; {offers}: what the card offers - `USERS_TAKES`, or
+# `USERS_DISCARDS` where none of its files can be taken in (`waiting.users_card`).
 USERS_CARD = (
-    "{name}'s work is kept on a card of the user's ({files}, in {folder}): only the user takes it "
-    "in, with Take in on the card, or discards it"
+    "{name}'s work is kept on a card of the user's ({files}, in {folder}): only the user {offers}"
 )
+USERS_TAKES = "takes it in, with Take in on the card, or discards it"
+USERS_DISCARDS = "discards it, with Discard on the card: nothing on it can be taken in now"
 # ...and what a branch that moved since its card holds that the card did not show (after MOVED).
 MOVED_HOLDS = ": + {files} ({commits})"
 NO_FILE = "no file changed"

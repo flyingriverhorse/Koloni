@@ -49,6 +49,7 @@ from app.db.models import (
     WebRequest,
     now,
 )
+from app.judge import masking
 from app.shapes.schemas import ChatTeamOut
 from app.teams import recipe_run
 from app.todo import backlog
@@ -440,10 +441,12 @@ def kept_on_record(
 
 
 def _branch_waits(merge: Merge) -> bool:
-    """Whether a card is a finished branch's that waits (`taken.waits`, a branch on it): its files
-    are what the branch changes, as its card was made - never compared as a plain copy's, file by
-    file with the project (whether it merges is git's to say, at its Merge)."""
-    return bool((merge.taken or {}).get("waits") and merge.branch)
+    """Whether a card is a finished branch's that waits (`taken.waits`, a branch on it, with the
+    commit it began from: a refused commit's card has none, and no Merge - as
+    `take_in_mixin.waiting_branch` reads it): its files are what the branch changes, as its card was
+    made - never compared as a plain copy's, file by file with the project (whether it merges is
+    git's to say, at its Merge)."""
+    return bool((merge.taken or {}).get("waits") and (merge.branch or {}).get("start"))
 
 
 def _check_is_over(merge: Merge) -> None:
@@ -749,7 +752,9 @@ def _closed_said(session, merge: Merge) -> None:
     agent = session.get_one(Agent, merge.agent_id)
     if agent.status != "interrupted" or _branch_waits(merge):
         return
-    text = CLOSED_KEPT.format(name=agent.name, folder=merge.kept_in)
+    # (Its files are not looked at yet - each held until the card's next look: what it offers is
+    # the card's to say; the folder masked, as read_status says it.)
+    text = CLOSED_KEPT.format(name=agent.name, folder=masking.masked(merge.kept_in or ""))
     cid = session.get_one(Run, merge.run_id).conversation_id
     said = select(Message.id).where(
         Message.conversation_id == cid, Message.role == "koloni", Message.content == text

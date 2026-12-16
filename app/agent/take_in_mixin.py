@@ -95,6 +95,8 @@ NO_PLACE_TOLD = (
 NO_BRANCH_ASK = "leave on_branch out"
 # Open pull request clicked where git's config names no origin on GitHub (`_pr_now`: no gh asked).
 NOT_ON_GITHUB = "origin is not on GitHub"
+# git gave no digest of its config (`config_digest`): no push on a config nobody looked at.
+CONFIG_UNSAID = "git did not say its config"
 # A merged card whose branch went up to origin on an earlier click whose pull request failed.
 SENT_STAYS = (
     "{branch} was pushed to origin on an earlier click: it is still there - delete it there if "
@@ -520,8 +522,9 @@ class TakeInMixin:
         pr = (
             await self._pr_now(copy, state) if way == "pull_request" else None
         )  # (outside the lock)
-        # (take_in leaves a steering file to the user at every level, as `waiting.held_why` does
-        # a copy's: its files are looked at as below Full auto)
+        # (take_in leaves a standing file to the user at every level, as `waiting.held_why` does a
+        # copy's - but an instruction file or one under .github, `waiting.unheld`: its files are
+        # looked at as below Full auto)
         level = "auto_edit" if unasked else mode
         sha = None
         async with self._way_in(copy.project):
@@ -620,6 +623,8 @@ class TakeInMixin:
         pr: dict[str, str | None] = {"repo": None, "off": None, "config": config, "asks": None}
         if not await asyncio.to_thread(git.github_remote, copy.project):
             pr["off"] = NOT_ON_GITHUB
+        elif config is None:  # (else None matched a card that stored none: fail-open)
+            pr["off"] = CONFIG_UNSAID
         elif config in (state.get("config"), state.get("config_shown")):
             pr["repo"], pr["off"] = await asyncio.to_thread(git.pr_ready, copy.project)
             pr["asks"] = None if pr["off"] else await self._pr_asks(copy)
@@ -875,12 +880,25 @@ class TakeInMixin:
             raise git.Refused(f"git does not say what {branch} holds now: nothing was discarded")
         with self._factory() as session:
             state = dict(session.get_one(Merge, merge_id).branch or {})
+        if tip is not None and tip == record["tip"] and self._back_at_tip(merge_id, state):
+            record["shown"] = tip  # (moved, and back at its card's tip: deleted at that tip)
         if tip in (None, record["tip"], state.get("moved_shown")):
             return
         why = card_closed.MOVED.format(branch=branch, old=str(record["tip"])[:7], new=str(tip)[:7])
         state.update(moved_shown=tip, note=why)
         self._shown_again(ctx, merge_id, None, state)
         raise git.Refused(why)
+
+    def _back_at_tip(self: "AgentRunner", merge_id: str, state: dict) -> bool:
+        """A branch that moved and came back to the tip its card shows: the move said once
+        (`moved_shown`) is over - taken off its card's record, so its Discard deletes it at that tip
+        (`waiting_branch`'s "shown"). Whether there was one."""
+        if state.pop("moved_shown", None) is None:
+            return False
+        with self._factory() as session:
+            session.get_one(Merge, merge_id).branch = state
+            session.commit()
+        return True
 
     async def _discard_waiting(
         self: "AgentRunner", ctx: Ctx, merge_id: str, copy: copies.Copy
@@ -901,6 +919,8 @@ class TakeInMixin:
         holds = await asyncio.to_thread(_unsaved_names, copy.root)  # (by name: never a count)
         if not known or holds == ["?"]:  # ("cannot look" never matches "looked, the same")
             raise git.Refused(f"git does not say what {branch} holds now: nothing was discarded")
+        if tip is not None and tip == state.get("tip"):
+            self._back_at_tip(merge_id, state)
         seen = (
             None,
             state.get("tip"),
@@ -1033,13 +1053,12 @@ class TakeInMixin:
         if branch is None:
             return WAITS.format(why=waiting.users_card(name, files, folder))
         # (A waiting branch's files: what its merge asks, its step says - `_merge_waiting`; what
-        # its card held back is said here already, as that step would; `waiting.steering`.)
+        # its card held back is said here already, as that step would. Its instruction files and
+        # files under .github go in as any file, on the Orchestrator's judgement: `steering`.)
         steer, others = await asyncio.to_thread(waiting.steer_holds, files, ctx.root)
         held = _users_why(state) or (others if steer else None)
         if why := kept_why or held:
             return WAITS.format(why=why)
-        if steer and not waiting.said_kept(said):  # (as it is kept: words one can read)
-            return WAITS.format(why=waiting.steer_why(steer))
         return await to_its_end(self._taken_kept(ctx, merge_id, name, said, steer))
 
     async def _taken_kept(
@@ -1052,8 +1071,8 @@ class TakeInMixin:
     ) -> str:
         """`_take_kept`'s decision and its record: what its Take in button calls, then what the
         user's click is followed by (`_taken_said`). Stamped only with what this call brought in -
-        a click of the user's on its way is theirs (`decide_kept` answers False). `steer`: what
-        was opened."""
+        a click of the user's on its way is theirs (`decide_kept` answers False). `steer`: its
+        instruction files and files under .github, which go in as any file (`waiting.unheld`)."""
         with self._factory() as session:
             before = _applied(session.get_one(Merge, merge_id))
         try:

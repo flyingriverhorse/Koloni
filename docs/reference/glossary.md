@@ -313,7 +313,7 @@ KOLONİ's own words, as they appear on screen.
   Orchestrator does it with `take_in` when it judges
   the work ready, in every answer but a plan's and at every level - KOLONİ takes nothing in by itself -, unless you said you want to look first or that it should not go in yet;
   the card then says **Taken in by the Orchestrator** and the words it quoted as yours. A secret, a clash with your own change,
-  a steering file and a lockfile always wait for your click. No test of KOLONİ's runs before it: the agent's
+  a steering file (but an instruction file or one under `.github/`) and a lockfile always wait for your click. No test of KOLONİ's runs before it: the agent's
   report says which tests it ran, and the Orchestrator runs `run_checks` once the work is in. To take it back
   out, say so: the Orchestrator's git tool reverts the commit (`revert`). See
   [Sub-agents](../use/permissions.md#sub-agents).

@@ -237,12 +237,12 @@ its answer; for every agent, in Source control (`git status`) and in the commit.
 (its hooks, its config) shows in none of those; a pull request's push asks where git's hooks or config
 changed during the turn.
 
-An agent's finished work holding such a file waits on its card for your click. Since 0.1.14 one
-exception: an instruction file or a file under `.github/` that your own message asked for may be taken
-in by the Orchestrator with your words quoted (`take_in`'s `said`), as a plain Claude Code session writes
-the `AGENTS.md` you asked for - only where that is the work's one hold, and only where the file is
-what its path says (no `..`, no link leading elsewhere) - never one under `.github/hooks/`, one named
-as a secret or `.gitattributes`. Every other such file stays your click.
+An agent's finished work holding such a file waits on its card for your click - but an instruction file
+or a file under `.github/`, which the Orchestrator takes in on its own judgement like any work since 0.2.0,
+as a plain Claude Code session merges a branch that touched `AGENTS.md`: its facts name the file and the
+card marks it **steers agents**. Only where the file is what its path says (no `..`, no link leading
+elsewhere), and never one under `.github/hooks/`, one named as a secret or `.gitattributes`. Every other
+such file stays your click.
 
 ## Secrets
 

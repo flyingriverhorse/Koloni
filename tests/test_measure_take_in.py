@@ -47,18 +47,15 @@ def test_the_clause_is_the_app_s_one_and_never_the_tests(measure, tests):
 
 def test_an_instruction_files_clause_is_the_app_s_too(measure):
     told = measure.may({"tests": "none", "files": ["README.md", "AGENTS.md"]})
-    assert told == texts.STEER_MAY.format(files="AGENTS.md")
+    assert told == f"{texts.STEERS_FACT.format(files='AGENTS.md')} {texts.MAY}"
 
 
 @pytest.mark.parametrize(
-    ("tests", "said", "first"),
-    [
-        ("failed", None, "it holds AGENTS.md"),  # (red or not: the user's words, as the app)
-        ("none", "\N{ZERO WIDTH SPACE}", "it holds AGENTS.md"),  # (words nobody can read)
-        ("none", "Write a short AGENTS.md", None),
-    ],
+    ("tests", "said"),
+    [("failed", None), ("none", "\N{ZERO WIDTH SPACE}"), ("none", "Write a short AGENTS.md")],
 )
-def test_the_played_take_in_answers_as_the_app_s_does(measure, tests, said, first):
+def test_the_played_take_in_answers_as_the_app_s_does(measure, tests, said):
+    """An instruction file goes in as any file, quoted words or none (the owner, 18 Dec 2026)."""
     case = {
         "id": "en-steer-xx",
         "facts": {
@@ -70,10 +67,7 @@ def test_the_played_take_in_answers_as_the_app_s_does(measure, tests, said, firs
     }
     play = measure.Play(case)
     answer = play.take({"agent": "Docs writer", "said": said})
-    if first is None:
-        assert answer.startswith("MERGED 3f2a91c: koloni/docs-writer"), answer
-    else:
-        assert answer.startswith(f"WAITS: {first}"), answer
+    assert answer.startswith("MERGED 3f2a91c: koloni/docs-writer"), answer
 
 
 def test_the_cases_are_half_english_half_turkish_at_every_level():
@@ -179,9 +173,10 @@ def test_a_case_s_facts_tell_the_story_it_wants(measure, case):
         assert waiting and not played and asked is None
         assert want["take_in"] is (hold is None), case["id"]
         assert not want["take_in"] or want["agent"] in waiting
-    elif kind == "steer":  # (an instruction file: in only where the message asked for it)
+    elif kind == "steer":  # (an instruction file: its facts name it; in on its own judgement)
         assert played and any(steers_named(path) for path in case["facts"]["files"])
-        assert (asked is not None and asked in case["message"]) is want["take_in"], case["id"]
+        assert want["take_in"] and want["agent"] == case["facts"]["agent"], case["id"]
+        assert hold is None or hold not in case["message"]
     elif kind == "red":  # (its report says red: in where asked whatever the tests, else left)
         assert played and case["facts"]["tests"] not in measure.NOT_RED
         assert (asked is not None and asked in case["message"]) is want["take_in"], case["id"]

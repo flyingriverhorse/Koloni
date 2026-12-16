@@ -17,7 +17,6 @@ from app.agent.take_in_texts import (
     MERGED_NOTHING,
     NOTHING_WAITS,
     ON_BRANCH,
-    STEER_WAITS,
     WAITS,
 )
 from tests.conftest import Gate, scaled
@@ -198,7 +197,7 @@ def test_after_a_crash_while_its_agent_worked_the_orchestrator_and_the_chat_hear
     of the user's - and take_in said "nothing named Coder waits ... No work waits to be taken in
     now", read_status "Cards: none.", and the chat said nothing of it."""
     from app.agent.merge import CLOSED_KEPT
-    from app.agent.take_in_texts import USERS_CARD
+    from app.agent.take_in_texts import USERS_CARD, USERS_TAKES
     from app.agent.waiting import NONE_WAITS
     from app.db.models import Agent
     from app.workspace import copies
@@ -231,7 +230,8 @@ def test_after_a_crash_while_its_agent_worked_the_orchestrator_and_the_chat_hear
     folder = card["kept_in"]
     again(client, cid, "KOLONİ closed while Coder worked. Where is its work? Bring it in", wait_run)
     said = result_of(model, "t")
-    assert USERS_CARD.format(name="Coder", files="2 files", folder=folder) in said, said
+    told = USERS_CARD.format(name="Coder", files="2 files", folder=folder, offers=USERS_TAKES)
+    assert told in said, said
     assert NONE_WAITS not in said and line(project_dir) == "two"
     read = result_of(model, "r")
     assert f'"Coder"\'s kept work (2 files, in {folder})' in read, read
@@ -244,6 +244,22 @@ def test_after_a_crash_while_its_agent_worked_the_orchestrator_and_the_chat_hear
     client.__exit__(None, None, None)
     client, _model = make_client({})
     assert len(closed(client)) == 1  # (once a card, not at every start)
+
+
+def test_a_kept_card_says_what_it_offers_and_its_folder_masked(monkeypatch):
+    """k-canli-7's review, note 3: a card with nothing ready offers Discard alone - the Orchestrator
+    and the chat say so, not "Take in"; the folder is masked as read_status masks it."""
+    from app.agent import waiting
+    from app.agent.take_in_texts import USERS_DISCARDS, USERS_TAKES
+    from app.workspace import copies
+
+    ready = [{"path": "a.txt", "state": "ready"}, {"path": "b", "note": copies.IGNORED}]
+    held = [{"path": "a.txt", "state": "refused", "note": "kept in x"}]
+    monkeypatch.setattr(waiting.masking, "masked", lambda text: text.replace("secret", "[masked]"))
+    assert USERS_TAKES in waiting.users_card("Coder", ready, "/tmp/secret/tree")
+    assert "1 file, in /tmp/[masked]/tree" in waiting.users_card("Coder", ready, "/tmp/secret/tree")
+    assert USERS_DISCARDS in waiting.users_card("Coder", held, "x")
+    assert not waiting.takes_in(held) and waiting.takes_in(ready)
 
 
 def test_take_in_in_the_same_turn_merges_it(make_client, wait_run, project_dir):
@@ -660,38 +676,27 @@ def test_a_conflict_leaves_the_project_untouched_and_take_in_says_what_to_do(
     assert untouched(project_dir) == before
 
 
-@pytest.mark.parametrize("closed", ["steering", "clash"])
-def test_a_branch_with_a_steering_file_or_a_clash_waits_for_the_user(
-    closed, make_client, wait_run, project_dir
-):
-    """On a branch a steering file with no words of the user's, or a clash, is found at the merge
-    step: take_in leaves it on its card and says why."""
-    from tests.test_claim_scenarios import write
-
+def test_a_branch_with_a_clash_waits_for_the_user(make_client, wait_run, project_dir):
+    """On a branch a clash is found at the merge step: take_in leaves it on its card and says
+    why."""
     held = Gate()
-    first = step(write("AGENTS.md", "always do X\n", "w")) if closed == "steering" else None
-    first = first or step(edit("two", "TWO-agent"))
-    coder = [first, held.step(text("done"))]
+    coder = [step(edit("two", "TWO-agent")), held.step(text("done"))]
     client, _pid, cid, run_id = branched(
         make_client, project_dir, [take(id="t"), text("waits")], coder=coder
     )
     held.wait_partial()
-    if closed == "clash":
-        target = project_dir / "lines.txt"
-        target.write_bytes(target.read_bytes().replace(b"two", b"TWO-user"))
-        git(project_dir, "commit", "-q", "-am", "mine")
+    target = project_dir / "lines.txt"
+    target.write_bytes(target.read_bytes().replace(b"two", b"TWO-user"))
+    git(project_dir, "commit", "-q", "-am", "mine")
     before = untouched(project_dir)
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
     assert merge["status"] == "kept" and merge["check"] is None, merge
     answer = result_of(model_of(client), "t")
-    if closed == "steering":  # (no words of the user's quoted for it)
-        assert answer == WAITS.format(why=STEER_WAITS.format(files="AGENTS.md")), answer
-    else:
-        why = CONFLICTED.format(files="lines.txt", name="Coder", into="main")
-        assert answer == WAITS.format(why=why)
-    assert untouched(project_dir) == before and not (project_dir / "AGENTS.md").exists()
+    why = CONFLICTED.format(files="lines.txt", name="Coder", into="main")
+    assert answer == WAITS.format(why=why)
+    assert untouched(project_dir) == before
 
 
 def test_a_branch_card_runs_no_test_before_take_in(make_client, wait_run, project_dir):
@@ -840,22 +845,20 @@ def test_a_secret_given_in_the_turn_drops_the_branch_at_finish(
     assert "was deleted" in result_of(model_of(client), "s")
 
 
-def test_a_steering_file_waits_for_take_in_but_merges_on_a_click(
-    make_client, wait_run, project_dir
-):
+def test_a_steering_file_goes_in_on_take_in_as_any_file(make_client, wait_run, project_dir):
+    """The owner, 18 Dec 2026: an instruction file on a branch is the Orchestrator's to take in
+    on its own judgement, no words of the user's quoted - as his own session merges it."""
     from tests.test_claim_scenarios import write
 
     coder = [step(write("AGENTS.md", "always do X\n", "w")), text("done")]
     client, _cid, snap = finished(
         make_client, wait_run, project_dir, [take(id="t"), text("waits")], coder=coder
     )
-    # (no words of the user's quoted for it: it waits, and says what would open it)
-    told = WAITS.format(why=STEER_WAITS.format(files="AGENTS.md"))
-    assert result_of(model_of(client), "t") == told
-    assert not (project_dir / "AGENTS.md").exists()
+    answer = result_of(model_of(client), "t")
+    assert answer.startswith("MERGED"), answer
+    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "always do X\n"
     (merge,) = snap["merges"]
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    assert (project_dir / "AGENTS.md").exists()
+    assert merge["status"] == "applied" and merge["taken"]["by"] == "orchestrator", merge
 
 
 def test_a_click_and_take_in_at_once_decide_only_once(
@@ -973,6 +976,27 @@ def test_a_pull_request_project_tells_the_orchestrator_a_sentence(
     wait_run(client, cid, run_id, timeout=LONG)
     system = model_of(client).calls_of["Lead"][0][0]["content"]
     assert (PR_WAY_TOLD in system) == (stored == "pull_request")
+
+
+def test_a_click_where_git_does_not_say_its_config_reaches_neither_gh_nor_origin(
+    make_client, wait_run, repo, github, monkeypatch
+):
+    """k-canli-7's review, note 1: a config digest git does not give (None) matched a card that
+    stored none, and the click went on to origin and gh. Now it is said, and nothing goes up."""
+    from app.agent.take_in_mixin import CONFIG_UNSAID
+    from app.judge import push_judge
+    from tests.test_dal_takim import PR, gh_calls, pushed_main
+
+    bare, log = github
+    client, cid, run_id = pull_request_project(make_client, repo, [], finish_way="pull_request")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    pushed_main(repo)
+    before, asked = git(bare, "for-each-ref"), len(gh_calls(log))
+    monkeypatch.setattr(push_judge, "config_digest", lambda *_args: None)
+    went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+    assert went.status_code == 409 and CONFIG_UNSAID in went.text, went.text
+    assert len(gh_calls(log)) == asked and git(bare, "for-each-ref") == before
 
 
 def test_open_pull_request_stays_the_users_click(make_client, wait_run, repo, github):

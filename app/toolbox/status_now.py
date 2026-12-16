@@ -28,6 +28,7 @@ from app.db.models import (
 from app.git import BRANCH_PREFIX
 from app.judge import injection, masking
 from app.teams.team import quoted
+from app.workspace import copies
 
 MOST_CHARS = 3000  # the whole answer, cut by lines
 MOST_LISTED = 5  # items of a kind listed, then "+N more"
@@ -125,13 +126,28 @@ def _kept_cards(session: Session, project_id: str) -> list[tuple]:
     return [
         (
             at,
-            f"take in or discard {_data(name)}'s kept work ({len(files)} "
-            f"file{'s' * (len(files) != 1)}, in {masking.masked(folder or '')}) - only the user "
-            f"can, on its card - chat {_data(title)}",
+            f"{'take in or discard' if _ready(files) else 'discard'} {_data(name)}'s kept work "
+            f"({_files(files)}, in {masking.masked(folder or '')}) - only the user can, on its "
+            f"card - chat {_data(title)}",
         )
         for at, taken, files, folder, name, title in rows
         if not (taken or {}).get("waits")
     ]
+
+
+def _counted(files: list[dict]) -> list[dict]:
+    """A card's files that are its agent's change, as take_in counts them (`waiting.counted`)."""
+    return [one for one in files if one.get("note") != copies.IGNORED]
+
+
+def _files(files: list[dict]) -> str:
+    n = len(_counted(files))
+    return f"{n} file{'s' * (n != 1)}"
+
+
+def _ready(files: list[dict]) -> bool:
+    """Whether the card offers Take in: a file of it is ready (`waiting.takes_in`)."""
+    return any(one.get("state") == "ready" for one in _counted(files))
 
 
 def _tasks(session: Session, project_id: str, status: str) -> list[str]:
@@ -163,7 +179,7 @@ def _kept(session: Session, project_id: str) -> tuple[list[str], list[str]]:
     )
     kept, branches = [], []
     for files, record, title in rows:
-        kept.append(f"{len(files)} file{'s' * (len(files) != 1)} - chat {_data(title)}")
+        kept.append(f"{_files(files)} - chat {_data(title)}")
         branch = (record or {}).get("on_branch")
         if isinstance(branch, str) and branch.startswith(BRANCH_PREFIX):
             branches.append(f"{_data(branch)} - chat {_data(title)}")

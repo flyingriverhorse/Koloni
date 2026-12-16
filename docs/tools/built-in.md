@@ -238,7 +238,8 @@ quoted:" and your words - which KOLONİ does not check - and it is a row of
 **What it leaves to you.** Some cards are yours alone, and `take_in` answers `WAITS` on them whatever
 the Orchestrator reads: a branch whose agent's own commits hold a file named as a secret (`.env`,
 `id_rsa`, a `.pem`), a card that held a file back, one whose agent was given a secret while it worked,
-a file that clashes with your own change, a steering file or a lockfile. `take_in` always merges here, on a
+a file that clashes with your own change, a steering file (but an instruction file or one under `.github/`, which
+`take_in` takes in as any file, its facts naming it) or a lockfile. `take_in` always merges here, on a
 GitHub project too: it never pushes and never opens a pull request - that is your card's **Open pull request**.
 Where a project had chosen pull requests before 0.2.0, the Orchestrator is told so each answer and leaves the work on
 its card for that button, unless your message says otherwise. Nothing is merged while the agent is at work again, while

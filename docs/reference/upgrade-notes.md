@@ -127,7 +127,8 @@ words it quoted as yours. No test of KOLONİ's runs before it goes in: the agent
 tests it ran, and the Orchestrator runs `run_checks` once the work is in - and takes it out again with
 git's revert where that is red and you asked for green work only. A card from 0.1.13 keeps showing the
 check it stored, read-only. A secret, a clash with your own change, a steering file and a lockfile always
-wait for your click ([Sub-agents](../use/permissions.md#sub-agents)).
+wait for your click - but an instruction file (`AGENTS.md`, …) or a file under `.github/`, which it takes in as
+any file, its facts naming it ([Sub-agents](../use/permissions.md#sub-agents)).
 
 **No end check.** At the end of the Orchestrator's answer KOLONİ runs nothing by itself:
 no tests, no fix round, no stronger model, no Reviewer. Each agent runs the tests of its own change; the

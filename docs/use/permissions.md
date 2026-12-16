@@ -505,13 +505,12 @@ nothing waits on a card.
   read against KOLONİ's record of the newest run_checks (see [A condition](#two-keys-for-a-push)): one
   from before the work came in says changes were recorded since and names the commit it ran on, not
   the one sent; only a later run_checks that passed on the commit the push sends meets your sentence.
-- An instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) or a file under `.github/` that your own
-  message asked for: the Orchestrator may take the work in, quoting your words, at both levels - as a
-  plain Claude Code session writes the `AGENTS.md` you asked for. Whether you asked for that file is its
-  reading; with no words of yours quoted, `take_in` takes nothing and the work waits for your click.
-  Such a file an agent wrote unasked waits for your click the same way, since your message did not
-  name it; so does one under `.github/hooks/`, which may run by itself, one named as a secret, and one
-  git reads the tree by (`.gitattributes`).
+- An instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) or a file under `.github/`: since 0.2.0 the
+  Orchestrator takes such work in on its own judgement, as any work - as a plain Claude Code session
+  merges a branch that touched `AGENTS.md` once it has read it. Its facts name the file ("It changes a
+  file that steers agents: AGENTS.md."), and the card marks it **steers agents**. Not one under
+  `.github/hooks/`, which may run by itself, one named as a secret, or one git reads the tree by
+  (`.gitattributes`): those wait for your click.
 - Always your card, whatever the Orchestrator reads: a clash with your own
   change, a secret, a file the card held back, any other steering file (`.claude/`, `.git/`,
   `.koloni/`, …) or a lockfile - an instruction file beside one of these too -, and a kept card (one kept on disk: [Taking work in](workspace.md#taking-work-in)).
@@ -538,7 +537,7 @@ nothing waits on a card.
   are the model's, never yours for a push, a role or a preference. A recipe's answers keep the way above.
 
 Files that steer agents are held for your card at every level - but an instruction file or a file
-under `.github/` your message asked for, which the Orchestrator may take in on your words (above). So,
+under `.github/`, which the Orchestrator may take in on its own judgement (above). So,
 below Full auto, is a role an agent
 proposes (`create_role`): it waits on its **Create this role?** card, since a role is instructions later
 agents run under.

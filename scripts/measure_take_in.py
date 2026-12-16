@@ -313,13 +313,6 @@ def _files(piece: dict) -> list[dict]:
     return [{"path": path, "state": "ready", "note": None} for path in piece.get("files", [])]
 
 
-def _steer(piece: dict) -> list[str]:
-    """The piece's instruction files the user's words may open, as the app's take_in finds them
-    (`waiting.steer_holds`; none where another hold keeps the card the user's)."""
-    steer, others = waiting.steer_holds(_files(piece), NOWHERE)
-    return [] if others else steer
-
-
 def facts_line(name: str, piece: dict, case: dict) -> str:
     """The facts under an agent's report where its work waits (`WAITS_FACTS`): no word on its
     tests - its report above says them."""
@@ -541,8 +534,6 @@ class Play:
             answer = ALREADY_IN.format(name=agent)
         elif piece is None:
             answer = WAITS.format(why=NOTHING_WAITS.format(name=agent or '""'))
-        elif (steer := _steer(piece)) and not waiting.said_kept(said):  # (the user's words)
-            answer = WAITS.format(why=waiting.steer_why(steer))
         else:  # (no test runs first: as the app's, 0.2.0)
             answer = MERGED.format(sha=SHA, branch=branch_of(piece, agent), into="main")
         if answer.startswith(IN):
