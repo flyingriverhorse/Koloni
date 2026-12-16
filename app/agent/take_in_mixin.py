@@ -366,15 +366,24 @@ class TakeInMixin:
                 return ""
             return ready
         files, state, why = ready
+        cut = False
+        try:  # (a Stop that came during its finish lands here: the card is kept, then it stops)
+            await asyncio.sleep(0)
+        except asyncio.CancelledError:
+            cut = True
         # (The user's own Stop, its team's, Stop everything - never KOLONİ's, the Orchestrator's or
         # a limit's: a fact in its facts, not a lock.)
         users = STOPPED_BY.format(who="the user")
         stops = (self._stopped_one.get(owner.agent_id), self._halt_why.get(owner.agent_id))
-        if not finished and (stops[0] == users or stops[1] in (users, TEAM_STOPPED)):
+        if (cut or not finished) and (stops[0] == users or stops[1] in (users, TEAM_STOPPED)):
             state["by_user"] = True
         ended()
-        self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
-        return self._kept_for_lead(owner, copy, why, (files, state))
+        if not cut:
+            self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
+        facts = self._kept_for_lead(owner, copy, why, (files, state))
+        if cut:
+            raise asyncio.CancelledError
+        return facts
 
     async def _branch_ready(
         self: "AgentRunner", owner: Ctx, copy: copies.Copy

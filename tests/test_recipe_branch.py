@@ -75,27 +75,6 @@ def test_a_recipes_lead_gets_a_branch_and_its_helpers_write_in_it(
     ).copy
 
 
-def test_the_leads_card_counts_its_helpers_tests_as_own(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            **led(LEAD, spawn("Coder", "build a.py with its test", "c1")),
-            "Coder": [
-                step(write("a.py", "A = 1\n", "w1")),
-                step(write("test_a.py", "from a import A\n\n\ndef test_a():\n    assert A == 1\n")),
-                text("built, with its test"),
-            ],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = on_its_branch(client, project_dir, (web, one_step(client, "Just build", "Coder")))
-    wait_run(client, cid, run_id, LONG)
-    merge = waiting_card(client, run_id)
-    with client.app.state.session_factory() as session:
-        merge = session.get_one(Merge, merge.id)
-    assert merge.check and merge.check["state"] == "passed", merge.check
-    assert "test_a.py" in merge.check["command"], merge.check
-
-
 def cards(client, run_id):
     """The turn's cards that wait (a branch's work committed on it), by agent name."""
     with client.app.state.session_factory() as session:

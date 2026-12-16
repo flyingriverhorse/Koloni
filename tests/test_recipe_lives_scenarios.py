@@ -192,7 +192,7 @@ def test_stop_everything_stops_a_living_recipe_by_your_word_and_wakes_nothing(
     stopped_on_its_card(client, project_dir, run_id)
     snap = client.get(f"/api/conversations/{cid}").json()
     assert statuses(snap)[LEAD] == "cancelled", statuses(snap)  # (G33: Stopped, never Failed)
-    assert (card_of(client, run_id).check or {}).get("by_user") is True  # (G38: yours)
+    assert (card_of(client, run_id).branch or {}).get("by_user") is True  # (G38: yours)
     time.sleep(scaled(0.5))  # (a wake held by the hold would start at Resume)
     assert not woken_runs(client, cid)
 

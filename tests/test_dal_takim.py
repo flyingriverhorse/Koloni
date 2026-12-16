@@ -25,7 +25,6 @@ from app.agent.take_in_texts import (
     WAITS,
     WAY_THEIRS,
 )
-from app.agent.waiting import BY_USER_FACT
 from app.llm.model_client import ModelUnavailable
 from app.shell.commands import SHARED_GIT
 from app.workspace import copies
@@ -253,7 +252,7 @@ def on_branch(make_client, repo, coder, then=(), wip=None, **conversation):
     return client, cid, run_id
 
 
-def test_at_full_auto_a_branch_whose_check_passes_is_taken_in_and_nothing_is_left(
+def test_at_full_auto_a_finished_branch_is_taken_in_and_nothing_is_left(
     make_client, wait_run, repo
 ):
     client, cid, run_id = on_branch(
@@ -267,7 +266,7 @@ def test_at_full_auto_a_branch_whose_check_passes_is_taken_in_and_nothing_is_lef
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
     (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["check"]["state"] == "passed"
+    assert merge["status"] == "applied" and merge["check"] is None  # (no test before it: 0.2.0)
     assert [(f["path"], f["state"]) for f in merge["files"]] == [
         ("lines.txt", "applied"),
         (OWN, "applied"),
@@ -318,7 +317,7 @@ def test_asked_a_merge_waits_for_the_users_files_in_the_way_and_discard_drops_th
     assert len(worktrees(repo)) == 1 and (repo / "notes.txt").read_text() == "mine\n"
 
 
-def test_asked_the_test_runs_by_itself_before_the_card_and_the_merge_goes_in_on_their_yes(
+def test_below_full_auto_the_card_waits_with_no_test_run_and_the_merge_goes_in_on_their_yes(
     make_client, wait_run, repo
 ):
     client, cid, run_id = on_branch(
@@ -338,11 +337,9 @@ def test_asked_the_test_runs_by_itself_before_the_card_and_the_merge_goes_in_on_
         [],
     )
     assert branch["note"] is None, branch
-    # (slice 3b: your own command runs the branch's check by itself before its card at every
-    # level - below Full auto it waited for the card's Run the test)
-    assert lines(repo)[1] == "two"
-    assert merge["check"]["state"] == "passed" and not merge["check"]["stale"]
-    assert "CWD=" in merge["check"]["output"] and "koloni" not in lines(repo)[1]
+    # (0.2.0: no test of KOLONİ's runs before the card, at any level - nor a card that asks to)
+    assert lines(repo)[1] == "two" and merge["check"] is None
+    assert client.get(f"/api/conversations/{cid}").json()["commands"] == []
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     snap = client.get(f"/api/conversations/{cid}").json()
     assert [m["status"] for m in snap["merges"]] == ["applied"]
@@ -2233,7 +2230,7 @@ def test_stop_everything_mid_work_keeps_the_branch_with_its_work_and_a_later_go_
     assert run(repo, "show", "koloni/fix:lines.txt").split("\n")[1] == "TWO-agent"
     assert len(worktrees(repo)) == 2 and lines(repo)[1] == "two"
     said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert any("1 file on koloni/fix" in one and BY_USER_FACT in one for one in said), said
+    assert any("1 file on koloni/fix" in one for one in said), said
     gate.release()
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
         "run"

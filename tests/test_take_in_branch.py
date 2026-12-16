@@ -597,7 +597,9 @@ def test_a_stopped_branch_says_the_user_stopped_it(make_client, wait_run, projec
     held.wait_partial()
     with client.app.state.session_factory() as session:
         (coder_id,) = [one.id for one in session.query(Agent).filter(Agent.depth > 0)]
-    assert client.post(f"/api/agents/{coder_id}/stop", headers=ORIGIN).status_code == 204
+    assert (
+        client.post(f"/api/agents/{coder_id}/stop", headers={"Origin": ORIGIN}).status_code == 204
+    )
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
