@@ -102,8 +102,8 @@ the cell's own name (its tooltip, and what a screen reader says) is its state.
 | Green, full | done |
 | Honey, full | at work (on To-do also a task marked doing, which nothing runs by) |
 | Honey rim, lightly filled | waits for your word |
-| Red-orange, full | stuck: it could not be done, or is blocked |
-| Empty | queued, not started, or stopped |
+| Red-orange, full | blocked (a chat's cell says stuck): it could not be done |
+| Empty | to do: not started, or stopped (a chat's cell says idle) |
 | A thin rim | proposed |
 
 To-do lists them under its cards.
