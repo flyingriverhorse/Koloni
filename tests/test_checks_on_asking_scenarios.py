@@ -251,6 +251,12 @@ def test_run_checks_names_the_orchestrators_reviewer_that_looked_after_the_last_
     assert review == [("note", looked if after else checks_now.NO_REVIEW_ASKED)], review
 
 
+def _cid(session, run_id):
+    from app.db.models import Run
+
+    return session.get_one(Run, run_id).conversation_id
+
+
 @pytest.mark.parametrize("deleted", [True, False], ids=["a test deleted", "none deleted"])
 def test_a_deleted_test_file_is_a_fact(deleted, make_client, wait_run, project_dir):
     """A plain answer that deleted a test file: run_checks stays green and names it in a fact line
@@ -291,7 +297,11 @@ def test_a_deleted_test_file_is_a_fact(deleted, make_client, wait_run, project_d
         runner = holder[0].app.state.runner
         (rid,) = [rid for rid, held in runner._proofs.items() if held.answered]
         with runner._factory() as session:
-            facts.append(runner._tests_fact(session, SimpleNamespace(run_id=rid), "c" * 40))
+            facts.append(
+                runner._tests_fact(
+                    session, SimpleNamespace(run_id=rid, cid=_cid(session, rid)), "c" * 40
+                )
+            )
         return text("done")
 
     first = [deletes] if deleted else [write("a.py", "x = 1\n"), asked()]
@@ -307,7 +317,8 @@ def test_a_deleted_test_file_is_a_fact(deleted, make_client, wait_run, project_d
         return
     assert said.startswith("CHECKS: green\n"), said
     assert proof.TEST_REMOVED.format(files="tests/test_old.py") in said, said
-    assert '- in this work: 1 test file removed (data): ["tests/test_old.py"]' in fact, fact
+    # (the push reads removed files off git - this project is none: `test_push_tests_went`)
+    assert "- its verdict, as the Checked section shows it: green" in fact, fact
 
 
 @pytest.mark.parametrize("old", ["check", "tests", "nothing"])
@@ -346,7 +357,11 @@ def test_push_green_needs_no_review(make_client, wait_run, project_dir, monkeypa
         runner = holder[0].app.state.runner
         (rid,) = [rid for rid, held in runner._proofs.items() if held.answered]
         with runner._factory() as session:
-            facts.append(runner._tests_fact(session, SimpleNamespace(run_id=rid), "c" * 40))
+            facts.append(
+                runner._tests_fact(
+                    session, SimpleNamespace(run_id=rid, cid=_cid(session, rid)), "c" * 40
+                )
+            )
         return text("done")
 
     client, _model = make_client(
