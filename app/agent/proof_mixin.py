@@ -550,7 +550,6 @@ class ProofMixin:
                 seconds=seconds,
                 where=in_slot,
                 env={WORKERS_ENV: str(workers)},
-                over=lambda: False,  # (its answer waits for it to its end)
                 judged=judged,
             )
         except _GateRefused as exc:

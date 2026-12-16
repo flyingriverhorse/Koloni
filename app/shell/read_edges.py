@@ -28,20 +28,6 @@ NET_PATH = re.compile(
 )
 # What sh expands in a word: a wildcard, and a brace (`{a,-}*`).
 _EXPANDS = frozenset("*?[{")
-# git's own commands that rewrite `.git/config` in their ordinary work: a remote, a branch's
-# upstream, a new repository (the write audit lets that stand: `git_writes`).
-_CONFIG_WRITERS = frozenset({"init", "remote", "branch", "checkout", "switch"})
-# `git submodule`'s verbs that rewrite `.git/config` as they work (`update` with `--init`), and
-# of them those that write `.gitmodules` too. Never `foreach` (it runs any command), `status`,
-# `summary` nor a bare `git submodule`.
-_SUBMODULE_CONFIG = frozenset({"add", "init", "sync", "set-url", "set-branch", "deinit"})
-_SUBMODULE_GITMODULES = frozenset({"add", "set-url", "set-branch"})
-# git commands that run a command they are handed with an option: its long name and its letter.
-_HANDS_ON = {
-    "rebase": ("--exec", "x"),
-    "difftool": ("--extcmd", "x"),
-    "grep": ("--open-files-in-pager", "O"),
-}
 
 
 def globs_an_option(line: str) -> bool:
@@ -322,60 +308,3 @@ def looks_bare(root: Path) -> bool:
     whose config an agent could have written (no `.git` name to ask of). Blocking: a look at
     the disk."""
     return not os.path.lexists(root / ".git") and os.path.lexists(root / "HEAD")
-
-
-def git_writes(parts: list[tuple[str | None, list[str]]]) -> frozenset[str]:
-    """What of git's own files a chain of git's own commands (each part's command and its words,
-    `commands._git_alone`) rewrites as it works, for the write audit to let stand: `.git/config`
-    (`git init`, `git remote add`, `git push -u`, `git checkout --track`, `git config` not
-    `--global`, a `git submodule` verb's), `.gitmodules` too (`git submodule add`). Nothing where
-    a part runs a command it is handed (`_runs_one`): what that wrote there is not git's."""
-    if any(_runs_one(sub, rest) for sub, rest in parts):
-        return frozenset()
-    written: set[str] = set()
-    for sub, rest in parts:
-        if sub == "submodule":
-            written |= _submodule_writes(rest)
-        elif (
-            sub in _CONFIG_WRITERS
-            or sub == "push"
-            and bool({"-u", "--set-upstream"} & set(rest))
-            or sub == "config"
-            and not {"--global", "--system"} & set(rest)
-        ):
-            written.add(".git/config")
-    return frozenset(written)
-
-
-def _runs_one(sub: str | None, rest: list[str]) -> bool:
-    """Whether a git command runs a command it is handed: `submodule foreach`, `bisect run`,
-    `filter-branch` (its `--*-filter`s: all of it), and one with its option for that
-    (`_HANDS_ON`: `rebase -x`, `difftool --extcmd`, `grep -O`) - by the option's long name or a
-    part of it, as git takes one (`--exe=`), or its letter in a bundle of short ones (over-read,
-    never under)."""
-    verb = next((word for word in rest if not word.startswith("-")), None)
-    if sub == "filter-branch":
-        return True
-    if sub in ("submodule", "bisect"):
-        return verb == ("foreach" if sub == "submodule" else "run")
-    long, short = _HANDS_ON.get(sub or "", ("", ""))
-    return bool(long) and any(
-        long.startswith(word.partition("=")[0])
-        and len(word.partition("=")[0]) > 2
-        or word.startswith("-")
-        and not word.startswith("--")
-        and short in word
-        for word in rest
-    )
-
-
-def _submodule_writes(rest: list[str]) -> frozenset[str]:
-    """What of git's own files a `git submodule` line (its words past `submodule`) rewrites as it
-    works: `.git/config`, and `.gitmodules` for `add`, `set-url`, `set-branch`; nothing for
-    `foreach`, `status`, `summary` or a bare one."""
-    verb = next((word for word in rest if not word.startswith("-")), None)
-    if verb in _SUBMODULE_GITMODULES:
-        return frozenset({".git/config", ".gitmodules"})
-    if verb in _SUBMODULE_CONFIG or verb == "update" and "--init" in rest:
-        return frozenset({".git/config"})
-    return frozenset()

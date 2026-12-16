@@ -1,10 +1,7 @@
 """Branches of the agent runner's tools that no other test reached, kept as they were when their
 functions were split (C901): each ran green on the function before its split."""
 
-import time
-
 from app.db.models import ProjectKnowledge
-from tests.conftest import scaled
 from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import agy_app  # noqa: F401
 from tests.test_agy_agent import start as start_agy
@@ -13,14 +10,12 @@ from tests.test_chat_flow import start_in_mode, text
 from tests.test_experts_scenarios import EXPERT
 from tests.test_experts_work_scenarios import docs
 from tests.test_knowledge_page import expert
-from tests.test_mcp_scenarios import LONG, ORIGIN, calls, events, give, server
+from tests.test_mcp_scenarios import LONG, calls, events, give, server
 from tests.test_native_agent import native_app  # noqa: F401
-from tests.test_native_agent import start as start_native
 from tests.test_skill_scenarios import SKILL_MD
 from tests.test_skills import folder_of
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_web_tool_scenarios import Net, go, results, setup
-from tests.test_yazma_denetimi import open_card
 
 
 def test_a_search_with_no_query_is_refused_before_anybody_is_asked(
@@ -208,27 +203,3 @@ def test_an_agy_older_than_the_bridge_is_told_which_servers_tools_it_was_not_giv
             "them (the Models page says why)",
         ),
     ], said
-
-
-def test_a_cli_stopped_during_its_keep_card_leaves_nothing_to_hold_the_folder(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    (project_dir / ".git" / "hooks").mkdir(parents=True)
-    client, provider, _ = native_app(
-        [
-            {"run": "pytest -q", "touches": {".git/hooks/pre-commit": "#!/bin/sh\necho hi\n"}},
-            {"say": "ok"},
-        ]
-    )
-    cid, run_id = start_native(client, project_dir, provider)
-    open_card(client, cid)
-    client.post(f"/api/runs/{run_id}/cancel", headers={"Origin": ORIGIN})
-    snap = wait_run(client, cid, run_id, timeout=20)
-    assert snap["runs"][0]["status"] == "cancelled", snap["runs"][0]
-    keeps, deadline = client.app.state.runner._keeps, time.monotonic() + scaled(5)
-    while keeps.get(str(project_dir)) and time.monotonic() < deadline:
-        time.sleep(0.05)  # (the cancelled card leaves the table a moment after its cancel)
-    assert not keeps.get(str(project_dir))
-    assert not (project_dir / ".git/hooks/pre-commit").exists()

@@ -225,14 +225,17 @@ auto. So does setting git's settings (`git config` with a value), and since 0.1.
 changes `origin` - `add`, `set-url`, `remove` / `rm`, `rename`, `set-head`, `set-branches` -, where a
 push of your feature branch goes ([Full auto's judge](../use/permissions.md#a-push-of-your-feature-branch));
 another remote's (`git remote add upstream …`) does not. A project's own `gradlew` or `mvnw` does not:
-`./gradlew test` is ordinary work. One written
-without being named is put back after the command - but in `.idea/`, which a JetBrains IDE rewrites
-itself: there only a write or a command that names it asks. On Windows, device names (`CON`, `COM1`) and
-file streams (`a.txt:x`) are never written. During one CLI session, a steering file put back to exactly
-what KOLONİ itself last wrote there raises no **Keep it?** card: that content already passed its card
-once. KOLONİ's own write of such a file - a change taken in, a branch merged, your rules saved - is never
-taken for a command's: a command that ends while KOLONİ writes one neither puts it back nor asks **Keep
-it?** about it.
+`./gradlew test` is ordinary work. On Windows, device names (`CON`, `COM1`) and file streams
+(`a.txt:x`) are never written.
+
+What asks is the write or the command that **names** such a file, before it runs: the command's card,
+and at Full auto the judge. A command or an agent that changes one without naming it (a script, a path
+it builds, a pull) changes it as it changes any file: since 0.2.0 nothing is put back after a command
+and no card asks afterwards - as in a plain Claude Code session. The change shows where any change a
+command makes shows: for an agent working with its CLI's own tools, on its record and in the line under
+its answer; for every agent, in Source control (`git status`) and in the commit. A change inside `.git/`
+(its hooks, its config) shows in none of those; a pull request's push asks where git's hooks or config
+changed during the turn.
 
 An agent's finished work holding such a file waits on its card for your click. Since 0.1.14 one
 exception: an instruction file or a file under `.github/` that your own message asked for may be taken
@@ -240,13 +243,6 @@ in by the Orchestrator with your words quoted (`take_in`'s `said`), as a plain C
 the `AGENTS.md` you asked for - only where that is the work's one hold, and only where the file is
 what its path says (no `..`, no link leading elsewhere) - never one under `.github/hooks/`, one named
 as a secret or `.gitattributes`. Every other such file stays your click.
-
-An approved `git submodule add`, `set-url` or `set-branch` may write `.gitmodules`, and the `git
-submodule` verbs that write git's config (`add`, `init`, `sync`, `set-url`, `set-branch`, `deinit`,
-`update --init`) may change `.git/config`. Any other `git submodule` line (`foreach …`, `status`) has a
-change to `.git/config` put back - the command it runs could set a program git runs (`core.fsmonitor`).
-A line with a git command that runs one it is handed - `git submodule foreach`, `git rebase -x`, `git
-bisect run`, `git difftool -x`, `git grep -O`, `git filter-branch` - has every such write put back.
 
 ## Secrets
 

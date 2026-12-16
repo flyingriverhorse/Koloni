@@ -1,7 +1,6 @@
 """Watching what changes: the files an agent's tools and commands change in its working copy or in
 the project. `ObserveMixin` looks at them and puts them on record (`_observe`, `_record_found`),
-takes back a standing file written unnamed and asks on a card whether to keep it, tells who must
-know, and settles a watch when a turn ends.
+tells who must know, and settles a watch when a turn ends.
 """
 
 import asyncio
@@ -10,9 +9,8 @@ import hashlib
 import json
 import os
 import re
-import time
 import uuid
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -20,34 +18,25 @@ from sqlalchemy import select
 
 from app.agent import reproduce_step
 from app.agent.cards import _changes_nothing, _unasked_note
-from app.agent.ctx import Ctx, _NobodyToAsk, _Transcript, _Watch
+from app.agent.ctx import Ctx, _Transcript, _Watch
 from app.agent.merge import (
-    Taken,
-    Written,
     _as_dict,
-    _command_names,
     _is_on_disk,
-    _put_back,
-    _restore,
 )
-from app.agent.words import AGENT_TERMINAL, ANSWER_PREFIX, IN_THE_PROJECT, UNFINISHED
-from app.checked.proof import PROOF_CALL
-from app.db.models import Agent, Command, FileChange, ToolCall, now
-from app.extensions import mcp_client
+from app.agent.words import AGENT_TERMINAL, IN_THE_PROJECT, UNFINISHED
+from app.db.models import Agent, Command, FileChange, now
 from app.llm.model_client import ToolCallRequest
 from app.shapes.serialize import command_event, command_out, file_change_out
 from app.shell.commands import (
     MAX_STORED_OUTPUT,
     RECALL_HINT,
     OutputMask,
-    installs,
     recallable,
     secret_values,
 )
 from app.teams.team import quoted
 from app.workspace import copies, koloni, secret_in_project, sha256_text, unified_diff
 from app.workspace.changes import DELETED_SHA
-from app.workspace.steering_wrote import put_back
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -83,9 +72,6 @@ CHANGED_UNDER_YOU = (
 
 OBSERVED_RESULT_CHARS = 4000
 MAX_CHANGES_PER_LOOK = 200
-KEEP_CARDS = 10  # (standing files taken back in one look, each on a card)
-# Who wrote a standing file, on its card, where KOLONİ's own test run did.
-TESTS_WROTE = "KOLONİ's test run"
 
 
 class ObserveMixin:
@@ -140,23 +126,7 @@ class ObserveMixin:
         """Put on record files KOLONİ wrote in a project (for an agent, or taking a change back
         for the user), so that none is put down to an agent at work there. They are not the
         doing of a CLI at work in a copy of it: what the project holds now is what a change the
-        CLI makes there (`_changed_in_project`) is told apart from. Nor are they of a native
-        agent at work in the project, which is looked at first for a standing file written
-        unnamed (`_standing_look`): they stand. Nor are they of a test run of KOLONİ's already
-        under way (`_seen_writes`)."""
-        when, at, folder = time.monotonic(), now(), Path(root).resolve()
-        for rel in paths:  # (with what it holds now: it stands only while it holds that)
-            held, known = None, True
-            try:
-                held = (folder / rel).read_bytes()
-            except FileNotFoundError:
-                pass  # (none there: that is what it left)
-            except OSError:
-                known = False
-            self._seen_writes[(str(folder), rel)] = (when, at, held, known)
-        for watch in self._watches_in(root):
-            if watch.ctx is not None and watch.transcript is not None:
-                await self._standing_look(watch.ctx, watch.transcript, watch, but=paths)
+        CLI makes there (`_changed_in_project`) is told apart from."""
         for watch in [watch for watches in list(self._watches.values()) for watch in watches]:
             if watch.project is None or watch.project.root != Path(root):
                 continue
@@ -200,115 +170,6 @@ class ObserveMixin:
             self._set_call(ctx.cid, call_id, status="running", started_at=now())
         return call_id
 
-    async def _standing_look(
-        self: "AgentRunner",
-        ctx: Ctx,
-        transcript: "_Transcript",
-        watch: "_Watch",
-        command: str = "",
-        but: set[str] | frozenset[str] = frozenset(),
-        parent: str | None = None,
-        approved: bool = False,
-    ) -> None:
-        """Put back at once a standing file of the project, one that tells later turns what
-        they may do or runs by itself (`standing_files`), found written though no request the
-        user said yes to named it (`_taken_back`). What stands: the paths of this agent's
-        approved writes (`watch.named`); `but`, files KOLONİ has just written there itself; and,
-        at the look just after a `command`, what it names (`_command_names`; its standing name
-        only where the user `approved` it). Never another agent's names."""
-        paths, names = _command_names(command, approved, self._full_auto(ctx))
-        paths |= watch.named | {one.casefold() for one in but}
-        async with watch.looking:
-            taken, let = await asyncio.to_thread(
-                _put_back,
-                Path(ctx.folder),
-                watch.standing,
-                paths,
-                names,
-                watch.since,
-                self._taken_folder(ctx),
-            )
-        kept = [rel for rel in let if "*.pth" in names and rel.endswith(".pth")]
-        if taken or kept:
-            self._taken_back(ctx, taken, transcript.take(), command, parent=parent, kept=kept)
-        await self._stand_in_watches(ctx.folder, watch.standing, taken)
-
-    async def _own_command_looked(
-        self: "AgentRunner",
-        ctx: Ctx,
-        call_id: str,
-        command: str,
-        before: dict[str, bytes],
-        since: float,
-        ended: bool,
-        approved: bool,
-        stand: Mapping[str, Written] | None = None,
-    ) -> None:
-        """Put back what a command KOLONİ ran itself (`run_command`) wrote of the project's
-        standing files (`before`: as they were when it started, at `since`), but for what it
-        names where it was `approved` (`_command_names`: its card showed it; not a skill's script
-        run unasked). The agent goes on once the user has said whether to keep it. Not `ended`
-        (stopped, or it did not start, or its turn is over): put back all the same, with no card
-        and nothing waited for. `stand`: what others wrote meanwhile, on record, by path and the
-        digests it left (a test run that outlives its turn); a file is not this command's to put
-        back while it holds that (`_put_back`)."""
-        paths, names = _command_names(command, approved, self._full_auto(ctx))
-        taken, let = await asyncio.shield(
-            asyncio.to_thread(
-                _put_back,
-                Path(ctx.folder),
-                before,
-                paths,
-                names,
-                since,
-                self._taken_folder(ctx),
-                stand,
-            )
-        )
-        kept = [rel for rel in let if "*.pth" in names and rel.endswith(".pth")]
-        cards: list[asyncio.Task] = []
-        if taken or kept:
-            with self._factory() as session:
-                call = session.get_one(ToolCall, call_id)
-                # (KOLONİ's own test run wrote it, not the agent it ran for.)
-                message_id, by = (
-                    call.message_id,
-                    (TESTS_WROTE if call.provider_call_id.startswith(PROOF_CALL) else None),
-                )
-            cards = self._taken_back(ctx, taken, message_id, command, ask=ended, kept=kept, by=by)
-        if cards:
-            try:
-                await self._keeps_answered(ctx, own=True)
-            except asyncio.CancelledError:
-                for card in cards:  # (stopped: no card of its is left to hold the folder)
-                    card.cancel()
-                raise
-        await self._stand_in_watches(ctx.folder, before, taken)
-        if let and ended:
-            # (By their paths, for the agents at work beside it: what it was let write stands.)
-            # shortcut: by the path, as KOLONİ's own writes are (`seen_in_project`) - a write of
-            # another agent's there just then stands too; hand the bytes over if that is seen.
-            await self.seen_in_project(ctx.folder, let)
-
-    async def _stand_in_watches(
-        self: "AgentRunner", root: str, now: dict[str, bytes], taken: "list[Taken]"
-    ) -> None:
-        """What was put back (`taken`) holds again what it held: so it is in the snapshot of
-        every native agent at work in the project - by its bytes, as on disk (`now`), so that
-        another write there is still a change to each."""
-        put = [rel for rel, _theirs, failed, _said in taken if not failed]
-        for watch in self._watches_in(root) if put else []:
-            async with watch.looking:
-                for rel in put:
-                    if rel in now:
-                        watch.standing[rel] = now[rel]
-                    else:
-                        watch.standing.pop(rel, None)
-
-    def _taken_folder(self: "AgentRunner", ctx: Ctx) -> Path:
-        """Where what a turn takes back is kept first, KOLONİ's own (`_keep_aside`)."""
-        return self.settings.runtime_root / "taken-back" / ctx.run_id
-
     @contextlib.asynccontextmanager
     async def _looks_held(self: "AgentRunner", project: Path) -> AsyncGenerator[None]:
         """While Take in writes a project (`_apply`), no native agent at work there, or in a
@@ -330,198 +191,6 @@ class ObserveMixin:
                     await held.enter_async_context(watch.looking)
             yield
 
-    def _watches_in(self: "AgentRunner", root: str) -> list["_Watch"]:
-        """The native agents at work in this project folder, in a copy of it too."""
-        return [
-            watch
-            for watches in list(self._watches.values())
-            for watch in watches
-            if watch.ctx is not None and watch.ctx.root and Path(watch.ctx.root) == Path(root)
-        ]
-
-    def _taken_back(
-        self: "AgentRunner",
-        ctx: Ctx,
-        taken: "list[Taken]",
-        message_id: str,
-        command: str = "",
-        ask: bool = True,
-        parent: str | None = None,
-        kept: list[str] | None = None,
-        by: str | None = None,
-    ) -> list[asyncio.Task]:
-        """Put on record what `_put_back` took back of an agent's (`taken`), and the `.pth`
-        files its install added that were `kept` (at Full auto). Each file taken back is a card
-        that offers to keep what the agent wrote (`_keep_or_not`, which it returns), up to
-        KEEP_CARDS in one look; past them it stays taken back, refused, and a file whose card is
-        open already gets no other (its answer goes for what was written last). With `ask`
-        False, its turn being over, it stays taken back, refused. One that could not be put back
-        is said. `by`: who wrote it, where that is not the agent (KOLONİ's own test run)."""
-        cards: list[asyncio.Task] = []
-        held = self._keeps.setdefault(ctx.folder, {})
-        for rel in kept or []:
-            self._note(
-                ctx,
-                None,
-                "write_file",
-                {"path": rel},
-                "succeeded",
-                f"{quoted(command[:200])} installed {rel}: let stand - whether the install "
-                "ran was its own approval's",
-                message_id,
-                parent,
-            )
-        for rel, theirs, failed, said in taken:
-            done = "deleted" if theirs is None else "wrote"
-            wrote = f"{by or ctx.name} {done} {rel} without naming it"
-            if said:
-                wrote += f" ({said})"
-            if failed:
-                self._note(
-                    ctx,
-                    None,
-                    "write_file",
-                    {"path": rel},
-                    "failed",
-                    f"{wrote}, and it could not be taken back: {failed}",
-                    message_id,
-                    parent,
-                )
-                continue
-            # shortcut: a card each for the first KEEP_CARDS of one look, the rest refused; ask
-            # about them together if a CLI is seen to write many such files at once.
-            if not ask or len(cards) >= KEEP_CARDS:
-                why = (
-                    "it had finished"
-                    if not ask
-                    else f"more than {KEEP_CARDS} at once are not asked about one by one"
-                )
-                self._note(
-                    ctx,
-                    None,
-                    "write_file",
-                    {"path": rel},
-                    "denied",
-                    f"{wrote}; it was taken back: {why}",
-                    message_id,
-                    parent,
-                )
-                continue
-            if rel in held:
-                held[rel][1] = theirs  # (one card: the answer goes for what it wrote last)
-                continue
-            call_id = self._note(
-                ctx, None, "write_file", {"path": rel}, None, None, message_id, parent
-            )
-            card = asyncio.ensure_future(self._keep_or_not(ctx, call_id, rel, command, said, by))
-            held[rel] = [card, theirs, ctx.agent_id, ctx.run_id]
-            cards.append(card)
-        return cards
-
-    async def _keep_or_not(
-        self: "AgentRunner",
-        ctx: Ctx,
-        call_id: str,
-        rel: str,
-        command: str,
-        said: str | None,
-        by: str | None = None,
-    ) -> None:
-        """The card of a standing file `_taken_back` took back: Keep puts what the agent wrote
-        there again, as its change. `said`: where that is kept meanwhile, said on the card."""
-        held = self._keeps[ctx.folder]
-        try:
-            theirs = held[rel][1]
-            if rel.endswith(".pth") and command and installs(command):
-                question = (
-                    f"{ctx.name} ran {quoted(command[:200])}: this install "
-                    f"{'deleted' if theirs is None else 'added'} `{Path(rel).name}`: "
-                    "keep or take back? (It is taken back until you say.)"
-                )
-            else:
-                question = (
-                    f"{by or ctx.name} {'deleted' if theirs is None else 'wrote'} "
-                    f"`{rel}` without naming it — taken back. Keep it?"
-                )
-            if said:
-                question += f" ({said[0].upper()}{said[1:]}.)"
-            try:
-                _status, answer = await self._ask_user(
-                    ctx,
-                    call_id,
-                    {"question": mcp_client.visible(question), "options": ["Keep", "Take back"]},
-                    leave=True,
-                )
-            except _NobodyToAsk as exc:  # (it stays taken back)
-                self._set_call(
-                    ctx.cid,
-                    call_id,
-                    status="denied",
-                    ended_at=now(),
-                    result=f"taken back: {rel}: {exc}",
-                )
-                return
-            theirs = held[rel][1]
-            if answer.removeprefix(ANSWER_PREFIX).strip().casefold() != "keep":
-                self._set_call(
-                    ctx.cid,
-                    call_id,
-                    status="denied",
-                    ended_at=now(),
-                    result=f"taken back: {rel} (the user's choice)",
-                )
-                return
-            # (the user's Keep: KOLONİ's write on record - `put_back`)
-            failed = await asyncio.to_thread(
-                put_back, _restore, Path(ctx.folder), rel, theirs, True
-            )
-            if failed is None:
-                # (It stands now for every agent at work there: KOLONİ wrote it.)
-                await self.seen_in_project(ctx.folder, {rel})
-            self._set_call(
-                ctx.cid,
-                call_id,
-                status="failed" if failed else "succeeded",
-                ended_at=now(),
-                result=f"error: it could not be kept: {failed}"
-                if failed
-                else f"kept: {rel}, as {ctx.name} left it (the user's choice)",
-            )
-        except asyncio.CancelledError:
-            self._set_call(
-                ctx.cid,
-                call_id,
-                status="interrupted",
-                ended_at=now(),
-                result=f"taken back: {rel} (the answer ended before the user answered)",
-            )
-            raise
-        finally:
-            held.pop(rel, None)
-
-    async def _keeps_answered(self: "AgentRunner", ctx: Ctx, own: bool = False) -> None:
-        """Wait while a keep-or-take-back card (`_keep_or_not`) of this turn is open in its
-        project folder (with `own`, one of this agent's), holding no place meanwhile: the
-        card's answer takes one back (`_users_word`). Never cancels a card."""
-        if not ctx.root:
-            return
-
-        async def answered(cards: list[asyncio.Task]) -> str:
-            await asyncio.wait(cards)
-            return ""
-
-        while cards := [
-            card
-            for card, _theirs, whose, run in self._keeps.get(ctx.root, {}).values()
-            if run == ctx.run_id and (not own or whose == ctx.agent_id)
-        ]:
-            self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
-            try:
-                # (each card was told as it was asked, `_keep_or_not`)
-                await self._users_word(ctx, asyncio.ensure_future(answered(cards)), tell=False)
-            finally:
-                self._update_run(ctx.run_id, ctx.cid, status="running")
-
     async def _look(
         self: "AgentRunner",
         ctx: Ctx,
@@ -529,17 +198,15 @@ class ObserveMixin:
         watch: "_Watch",
         how: str,
         parent: str | None = None,
-        command: str = "",
-        approved: bool = False,
     ) -> set[str]:
-        """Look at the project again, off the event loop, and record what differs.
+        """Look at the project again, off the event loop, and record what differs - a file that
+        steers agents as any other.
 
         `parent`: the sub-agent of the CLI's own whose tool gave cause to look. What is
         found is put down to it - which is a guess, were the CLI itself changing files at
-        the same moment. `command`: the command that gave cause, where one did - `approved`
-        by the user."""
-        # (First: a standing file put back is no change of its, and not on its record.)
-        await self._standing_look(ctx, transcript, watch, command, parent=parent, approved=approved)
+        the same moment."""
+        # (Git ignores a scratch the agent made: KOLONİ's own write, `koloni.scratch`.)
+        koloni.scratch(ctx.folder, made=True)
         async with watch.looking:
             found = await asyncio.to_thread(watch.view.changes)
             recorded = self._record_found(ctx, transcript, found, how, parent, watch.copy)
@@ -1142,12 +809,9 @@ class ObserveMixin:
             watch,
             LEAD_COMMAND if lead else "changed by a command the CLI ran",
             under,
-            row.command,
-            item_id in watch.approved,
         )
         if lead:
             self._tell_hands_on(ctx, watch, changed)
-        watch.approved.discard(item_id)
         if watch.unheld:
             await self._look_at_project(ctx, transcript, watch, under)
 
@@ -1177,7 +841,7 @@ class ObserveMixin:
         if asked:
             # The changes the user approved: each one's record is its proposal. Whatever
             # else is found is written down; these files are taken in, not recorded twice.
-            await self._standing_look(ctx, transcript, watch, parent=under)  # (as `_look`)
+            koloni.scratch(ctx.folder, made=True)  # (as `_look`)
             with self._factory() as session:
                 paths = {
                     change_id: session.get_one(FileChange, change_id).path

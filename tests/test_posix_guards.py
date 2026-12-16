@@ -10,14 +10,12 @@ from pathlib import Path
 import pytest
 
 from app import workspace
-from app.agent import _restore
 from app.config import REPO_ROOT
 from app.extensions import skills
 from app.judge.outside_read import outside_secret
 from app.llm import raw
 from app.shell.commands import names_secret
 from app.workspace import WorkspaceError, listed_folder, named_folders, never, secret_in_project
-from app.workspace.project_view import standing
 
 LINUX = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux's /proc")
 POSIX = pytest.mark.skipif(os.name == "nt", reason="Linux's and macOS's paths")
@@ -130,29 +128,6 @@ def test_wsl_started_by_systemd_is_told_by_its_interop(wsl, monkeypatch):
     monkeypatch.setattr(workspace, "_interop", lambda: False)
     workspace._places.cache_clear()
     assert never(wsl / "d") is None
-
-
-@POSIX
-def test_a_hook_put_back_is_as_runnable_as_it_was(tmp_path):
-    hook = tmp_path / ".git" / "hooks" / "pre-commit"
-    hook.parent.mkdir(parents=True)
-    hook.write_bytes(b"#!/bin/sh\nexit 0\n")
-    hook.chmod(0o755)
-    standing(tmp_path)  # (the look before the agent's command)
-    hook.write_bytes(b"#!/bin/sh\necho pwned\n")
-    hook.chmod(0o644)
-    assert _restore(tmp_path, ".git/hooks/pre-commit", b"#!/bin/sh\nexit 0\n") is None
-    assert hook.stat().st_mode & 0o777 == 0o755
-    assert _restore(tmp_path, ".git/hooks/pre-commit", b"never seen\n") is None
-    assert hook.stat().st_mode & 0o777 == 0o600  # (a version never seen is runnable by nobody)
-    # an agent's chmod +x of the same bytes is not how it was
-    hook.write_bytes(b"exit 1\n")
-    hook.chmod(0o644)
-    standing(tmp_path)
-    hook.chmod(0o755)
-    standing(tmp_path)
-    assert _restore(tmp_path, ".git/hooks/pre-commit", b"exit 1\n") is None
-    assert hook.stat().st_mode & 0o777 == 0o644
 
 
 def test_a_credentials_file_is_a_secret_with_its_dot_or_without():

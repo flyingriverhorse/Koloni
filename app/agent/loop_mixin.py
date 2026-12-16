@@ -1343,7 +1343,7 @@ class LoopMixin:
     def _whole(self: "AgentRunner", kept: dict) -> bool:
         """Whether a kept session saw all its turn's history holds - `_history` places before
         its last answer, where a resumed one is sent nothing (`since_its_last_word`): nothing put
-        on its agent's record after its run returned (a write taken back, a keep card), no note of
+        on its agent's record after its run returned (a change its last look found), no note of
         before handed over since, for the Orchestrator no answered question of another agent's or
         answered for the user, no card of KOLONİ's own. Else it starts anew, sent everything."""
         try:

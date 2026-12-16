@@ -75,7 +75,7 @@ messages.
   writes a protected file without naming it (a script, a path it builds) runs without a card. The same
   goes for KOLONİ's own commands at Full auto: one that names the file (`echo … > .claude/settings.json`)
   is asked about, but a script that writes `~/.claude/settings.json` is not. Such a file in the project
-  is put back, and you are asked whether to keep it; one outside the project is not.
+  stays as the command left it and shows in what the agent changed, as any file does.
 - A project's `.github/copilot-instructions.md` is read by no agent: KOLONİ starts GitHub Copilot CLI
   with its own instruction files off (`--no-custom-instructions`), so that only what KOLONİ gives it
   steers it, and gives every CLI the project's `AGENTS.md` (else `CLAUDE.md`). Put what matters there.
@@ -320,8 +320,10 @@ messages.
   `rsync --delete`, `robocopy /MIR`, `mail`, `ssh host 'command'`.
 - At Full auto, the harm check sees honest commands only; a command written to hide what it does is not
   seen. See [Security model](../security/model.md).
-- A command that writes into `.idea/` without naming it is not seen: KOLONİ puts back files that steer
-  later work after a command, but does not look into `.idea/`, which a JetBrains IDE rewrites itself.
+- A command that writes a file that steers later work without naming it (a script, a path it builds) is
+  not asked about: since 0.2.0 nothing is put back after a command. The change stays and shows where
+  any change of the command's shows (a Native agent's record, Source control); a change inside `.git/`
+  (its hooks, its config) shows in neither.
 - Below Full auto, a `git` read whose folder KOLONİ does not know - Claude Code's PowerShell or Monitor,
   and many of Copilot's commands - is judged as run at the project's top, where it runs unasked; at Full
   auto it goes to the judge.

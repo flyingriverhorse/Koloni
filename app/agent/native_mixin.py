@@ -5,7 +5,6 @@ project - `NativeMixin`."""
 import asyncio
 import contextlib
 import json
-import time
 import uuid
 from dataclasses import replace
 from functools import partial
@@ -26,7 +25,7 @@ from app.agent.cards import (
 )
 from app.agent.chain import busy_runs
 from app.agent.ctx import Ctx, _Hold, _NobodyToAsk, _Transcript, _Watch, inside_key
-from app.agent.merge import _git_parts, _put_back
+from app.agent.merge import _git_parts
 from app.agent.not_done_mixin import UNDER_A_CLIS_OWN
 from app.agent.summary import compact_at
 from app.agent.words import (
@@ -332,11 +331,10 @@ class NativeMixin:
         runs only at Full auto (`needs_full_auto`); one that only reads runs at every permission
         level and for every role. KOLONİ writes down what the CLI does (a look at its folder after
         each command and at the end), and runs the collaboration tools the CLI asks KOLONİ for
-        (`_native_work_call`). What it wrote of the project's standing files unnamed is put back at
-        the end. Every CLI's client is given the app's Longest command plus `OVER_LONGEST` seconds
-        as the most a command of its own may be at work (`command_most`; none where no Longest
-        command is set), but only Codex holds its commands to it: one past it ends its turn,
-        failed."""
+        (`_native_work_call`). Every CLI's client is given the app's Longest command plus
+        `OVER_LONGEST` seconds as the most a command of its own may be at work (`command_most`;
+        none where no Longest command is set), but only Codex holds its commands to it: one past
+        it ends its turn, failed."""
         self._schema_reports.pop(ctx.agent_id, None)  # (one handed back before is not this run's)
         who = ctx.provider or "this CLI"
         # A CLI that asks KOLONİ for leave before a tool of its own acts can be held to
@@ -524,10 +522,6 @@ class NativeMixin:
             left = usage.session
             self._window_said(ctx, model, usage.context_window)
             mark = self._kept_mark(ctx, transcript, model, usage) if keeps else {}
-            # (Its last command may have been after its last request: looked at once more, and
-            # its turn is over once the user has said whether to keep what was taken back.)
-            await self._standing_look(ctx, transcript, watch)
-            await self._keeps_answered(ctx, own=True)
             ended = True
             if mark:  # (only a turn that ended so: one stopped before leaves none)
                 stored = {**cast(dict, usage.session), **mark}
@@ -537,7 +531,6 @@ class NativeMixin:
             raise
         finally:
             self._slow_off(ctx)
-            await self._native_work_puts_back(ctx, transcript, watch)
             with contextlib.suppress(Exception):
                 self._reached(ctx, ended or transcript.opened > before)
             if not ended:
@@ -763,9 +756,9 @@ class NativeMixin:
         view = await asyncio.to_thread(ProjectView, root)
         watch = _Watch(view, copy)
         watch.ctx, watch.transcript, watch.hold = ctx, transcript, hold
-        watch.since = time.monotonic()
-        watch.standing = await asyncio.to_thread(standing_files, ctx.folder)
-        self._git_at_start.setdefault(ctx.run_id, _git_parts(watch.standing, Path(ctx.folder)))
+        if ctx.run_id not in self._git_at_start:
+            standing = await asyncio.to_thread(standing_files, ctx.folder)
+            self._git_at_start.setdefault(ctx.run_id, _git_parts(standing, Path(ctx.folder)))
         if copy is not None:
             # What changes in the project while it works is on record, as by a maker not known
             # (else a hand change beside a CLI that keeps to its copy would be on none). Looked
@@ -884,52 +877,6 @@ class NativeMixin:
             # (on its last message: at its turn's end a new one would be an empty bubble)
             self._note(ctx, transcript, "steer", {}, "failed", said, transcript.said())
 
-    async def _native_work_puts_back(
-        self: "AgentRunner", ctx: Ctx, transcript: "_Transcript", watch: "_Watch"
-    ) -> None:
-        """The end of `_native_work`, first: what the CLI wrote unnamed is taken back, whether it
-        ended, was stopped or failed. A standing file of the project (one that tells later turns
-        what they may do or runs by itself) found written though no yes of the user's named it is
-        put back, with no card now, and a keep-or-take-back card of this agent still open is
-        cancelled. It is done off the event loop and to its end whatever comes: a second Stop does
-        not cut it short."""
-        # Stopped, or failed: what it wrote unnamed is taken back all the same - with no card
-        # now, as is one still open. (Off the event loop, and to its end whatever comes: a
-        # second Stop must not cut the rest of this short.)
-        with contextlib.suppress(Exception, asyncio.CancelledError):
-            for card, _theirs, whose, _run in list(self._keeps.get(ctx.folder, {}).values()):
-                if whose == ctx.agent_id:
-                    card.cancel()
-            putting = asyncio.ensure_future(
-                asyncio.to_thread(
-                    _put_back,
-                    Path(ctx.folder),
-                    watch.standing,
-                    watch.named,
-                    frozenset(),
-                    watch.since,
-                    self._taken_folder(ctx),
-                )
-            )
-
-            def said(done: asyncio.Future) -> None:
-                # (Once it is done - also where a second Stop cut the wait for it short.)
-                with contextlib.suppress(Exception):
-                    if taken := done.result()[0]:
-                        self._taken_back(ctx, taken, transcript.take(), ask=False)
-                        if self._closing:  # (after `shutdown`: no task it would not end)
-                            return
-                        # (Kept, as `shutdown` ends it: the loop holds a task weakly.)
-                        self._telling.add(
-                            standing := asyncio.ensure_future(
-                                self._stand_in_watches(ctx.folder, watch.standing, taken)
-                            )
-                        )
-                        standing.add_done_callback(self._telling.discard)
-
-            putting.add_done_callback(said)
-            await asyncio.shield(putting)
-
     async def _native_work_last_look(
         self: "AgentRunner",
         ctx: Ctx,
@@ -944,7 +891,8 @@ class NativeMixin:
         its ending."""
         try:
             # Whatever it changed and did not report - or changed just before it
-            # was stopped - is on record too.
+            # was stopped - is on record too. (Git ignores a scratch it made: `_look`.)
+            koloni.scratch(ctx.folder, made=True)
             self._record_found(
                 ctx,
                 transcript,

@@ -10,12 +10,9 @@ import os
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from app.agent.ctx import Ctx
-from app.agent.merge import Written, _digest
 from app.checked import proof
 from app.checked.proof import Row, TestRun
 from app.db.models import now
@@ -121,39 +118,6 @@ class CheckRunsMixin:
         """The app-wide slots KOLONİ's test runs take, `runs` at once as Settings say now."""
         self._test_slot.limit = runs
         return self._test_slot
-
-    def _written_since(
-        self: "AgentRunner", ctx: Ctx, at: datetime, since: float
-    ) -> dict[str, Written]:
-        """What others wrote in the project after a test run of KOLONİ's started there (`at`;
-        `since`, monotonic): recorded changes of any turn (written, taken in, taken back) and
-        KOLONİ's own writes (`seen_in_project`), by path (casefolded), as `Written`: the digest
-        of what each left and, where known, the bytes the last of them left. A path that holds
-        what one of them left is never the run's to take back; one the tests wrote over is put
-        back to what the last of them left.
-        shortcut: a file the user edits by hand meanwhile is on no record: taken back, kept aside
-        (`_keep_aside`); look at the files' times if that is ever met."""
-        folder = str(Path(ctx.folder).resolve())
-        found: dict[str, list[tuple[datetime, bytes | None, bool]]] = {}
-        for (where, rel), (when, made, held, known) in self._seen_writes.items():
-            if where == folder and when >= since:
-                found.setdefault(rel.casefold(), []).append((made, held, known))
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            for rel, left in (
-                proof.written_since(session, project.id, at) if project else {}
-            ).items():
-                found.setdefault(rel.casefold(), []).extend(
-                    (made, None if text is None else text.encode("utf-8"), True)
-                    for made, text in left
-                )
-        return {
-            rel: Written(
-                frozenset(_digest(held) for _made, held, known in writes if known),
-                *max(writes, key=lambda one: one[0])[1:],
-            )
-            for rel, writes in found.items()
-        }
 
     def checking(self: "AgentRunner", run_id: str) -> bool:
         """Whether a test run of the turn's checks still runs (or waits for the machine)."""

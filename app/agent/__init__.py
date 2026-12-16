@@ -6,7 +6,7 @@ What is here, by module (what other code takes from them is importable from `app
 - `ctx`: `Ctx`, a turn's transcript and watch state objects, `TERMINAL`, `announce`.
 - `words`: words and limits more than one module reads.
 - `cards`: card and permission helpers (`needs_full_auto`, `lead_pick`).
-- `merge`: a copy's files against the project's: merge, Take in, put back, recovery at start-up.
+- `merge`: a copy's files against the project's: merge, Take in, recovery at start-up.
 - `summary`: history cut to fit (summaries, compaction) and the findings read from a report.
 - `<topic>_mixin`: `AgentRunner`'s methods by topic, a mixin class each (`AgentRunner` derives
   from them; each method there takes `self: "AgentRunner"`):
@@ -26,7 +26,7 @@ What is here, by module (what other code takes from them is importable from `app
   - `approvals_mixin`: a CLI asking leave for a tool of its own (`_approve`), `_ask_leave`.
   - `talk_mixin`: agents talking to each other, offers and hand-ons, the shared notebook.
   - `outside_mixin`: the web and MCP tools, folders outside the project, the teams picked.
-  - `observe_mixin`: watching what changes, on record, taken back or kept on a card.
+  - `observe_mixin`: watching what changes, and putting it on record.
   - `context_mixin`: the history a step is sent, compaction and summaries, what a turn found.
   - `loop_mixin`: opening an agent, its step loop and model step, a CLI session, tool calls.
   - `spawn_mixin`: sub-agents - spawn_agent, its cards, a sub-agent's run, leads beside.
@@ -189,9 +189,6 @@ from app.agent.merge import (
     prune_commit_sides,
 )
 from app.agent.merge import _check_is_over as _check_is_over
-from app.agent.merge import _command_names as _command_names
-from app.agent.merge import _put_back as _put_back
-from app.agent.merge import _restore as _restore
 from app.agent.merge import as_shown as as_shown
 from app.agent.merge import not_as_seen as not_as_seen
 from app.agent.merge import recover_copies as recover_copies
@@ -201,7 +198,6 @@ from app.agent.merge import unchosen as unchosen
 from app.agent.native_mixin import COLLABORATION_TOOLS as COLLABORATION_TOOLS
 from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
 from app.agent.native_mixin import NativeMixin
-from app.agent.observe_mixin import KEEP_CARDS as KEEP_CARDS
 from app.agent.observe_mixin import LEAD_COMMAND as LEAD_COMMAND
 from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OUTSIDE_REJECTED as OUTSIDE_REJECTED
@@ -1138,10 +1134,6 @@ class AgentRunner(
         self._watches: dict[str, list[_Watch]] = {}
         # ...and those taken out of it, still at their last look (`_native_work_last_look`).
         self._last_looks: list[_Watch] = []
-        # Project folder -> path -> the open card "keep it?" of a standing file
-        # taken back there, with what the agent wrote (`_taken_back`); while one is open no
-        # approval there is answered (`_approve`).
-        self._keeps: dict[str, dict[str, list]] = {}
         # run id -> git's hooks and config (`_git_parts`) when an agent first worked in its
         # project in that turn: a pull request's push asks where its config changed.
         # shortcut: one small entry per turn, never dropped; and none after a restart (that
@@ -1278,12 +1270,6 @@ class AgentRunner(
         # coverage settings then (`coverage.config_mark`): not tried again till they change, or
         # KOLONİ starts again (it was run twice each turn).
         self._coverage_off: dict[tuple[str, str, str], str] = {}
-        # (project folder, path) -> when KOLONİ last wrote it there (`seen_in_project`, monotonic
-        # and wall clock), what it held then (None: no file) and whether that was read: a test
-        # run that started before does not take it back while it holds that, and puts it back
-        # there if the tests write over it (`_written_since`).
-        # shortcut: never dropped, one small file's bytes a path; prune old ones if it is felt.
-        self._seen_writes: dict[tuple[str, str], tuple[float, datetime, bytes | None, bool]] = {}
         # A spawn call of a reply's several -> the reply's calls not opened yet, and
         # the event their agents start on (`_run_tools`, `_arrive`). (Not `_opening`, below.)
         self._at_once: dict[str, tuple[set[str], asyncio.Event]] = {}
@@ -2895,7 +2881,6 @@ class AgentRunner(
         seconds: int | None = None,
         where: Callable[[dict], Awaitable[Workspace]] | None = None,
         env: Mapping[str, str] | None = None,
-        over: Callable[[], bool] | None = None,
         keep_running: bool = False,
         judged: tuple[str, dict | None] = ("", None),
     ) -> tuple[int | None, str, str, str | None]:
@@ -2907,20 +2892,17 @@ class AgentRunner(
         names the project, moves its branch, or harms (`copy_reason`, `_branch_asks`,
         `_harm_asks`) - is asked where `ask`, else not run. Not run, or declined on its card:
         `_GateRefused` - as where that card has no call to go under (`call_id` None: the Lead's
-        own copy), never run unasked so (`_card_on`); the caller says why. And what it writes of
-        the project's standing files unnamed is put back (`_own_command_looked`).
+        own copy), never run unasked so (`_card_on`); the caller says why. What it changes is
+        changed, a file that steers agents as any other.
         `once`: as `commands.run`'s (the measure's yes, for its run). `cwd`: the folder it runs
         in, from the root (a part's tests, `ProofMixin`); `seconds`: its time limit, held to the
         app's Longest command (None: that setting alone - no limit unless it is set); `where`: as
         `commands.run`'s, given the run's arguments, which it may change (its time limit) -
         awaited once it may start; `env`: what its environment gets besides (KOLONİ's test runs:
-        their processes). `over` (KOLONİ's test runs): whether its turn is over for it by its end
-        (it went on after the answer) - what it wrote of standing files is then taken back with
-        no card, the finished turn untouched; and, given at all, what recorded changes wrote
-        there since it started stands (`_written_since`): never theirs to take back. `judged`:
-        `_tests_judged`'s reason (a card at every level) and record. Its exit code (None but
-        where it ran to its end), what it wrote, what the run said of it, and how its record ended
-        (None: no record - it never started). A ToolError, or Stop, reaches the caller."""
+        their processes). `judged`: `_tests_judged`'s reason (a card at every level) and record.
+        Its exit code (None but where it ran to its end), what it wrote, what the run said of it,
+        and how its record ended (None: no record - it never started). A ToolError, or Stop,
+        reaches the caller."""
         in_copy = ws.root != Path(ctx.folder).resolve()
         why = (
             (self._in_copy_asks(ctx, command, bool(ws.links), ws.root, cwd) if in_copy else "")
@@ -2940,9 +2922,6 @@ class AgentRunner(
             self._set_call(ctx.cid, own, status="running", started_at=now())
         if asks:  # (on its card: why it is asked at every level)
             self._set_call(ctx.cid, own, why_asked=why)
-        since, at = time.monotonic(), now()  # (before the look: a write after it is not its)
-        held = await asyncio.to_thread(standing_files, ctx.root) if ctx.root else None
-        ran = False
         args = {
             "command": command,
             **({"timeout_seconds": self._own_limit(ctx, seconds)} if seconds else {}),
@@ -2964,20 +2943,9 @@ class AgentRunner(
                 env=env,
                 judgement=judged[1],
             )
-            ran = True
         finally:
-            if held is not None:
-                stand = self._written_since(ctx, at, since) if over is not None else None
-                await self._own_command_looked(
-                    ctx,
-                    own,
-                    command,
-                    held,
-                    since,
-                    ran and not (over is not None and over()),
-                    ask or asks,
-                    stand,
-                )
+            if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
+                koloni.scratch(ctx.folder, made=True)
         if own != call_id:
             self._set_call(ctx.cid, own, status=status, result=said, ended_at=now())
             if status == "denied":
@@ -3672,24 +3640,14 @@ class AgentRunner(
             # (A folder outside the project is where it is, copy or not.)
             return Workspace(copy.root, copy.links, ws.also) if copy else ws
 
-        # The project's standing files as they are before it - in a
-        # copy too: it may write the project by its full path -, once no card to keep
-        # one is open there; after it what it wrote of them unnamed is put back.
-        # What others wrote meanwhile on record - another agent's approved write while its card
-        # waits - stands (`_written_since`). shortcut: taken before its card, so what the user
-        # changes there by hand while it waits is a card to keep too; and one that keeps running (a
-        # server) is looked at once it is up. Take it at its start, and look at its end, if seen.
-        held: dict[str, bytes] | None = None
-        since, at = time.monotonic(), now()
-        if ctx.root:
-            await self._keeps_answered(ctx)
-            since, at = time.monotonic(), now()
+        # git's hooks and config as the turn's first command finds them (a pull request's push
+        # asks where they changed: `_pr_held`).
+        if ctx.root and run_id not in self._git_at_start:
             held = await asyncio.to_thread(standing_files, ctx.root)
             self._git_at_start.setdefault(run_id, _git_parts(held, Path(ctx.root)))
         found, in_a_copy = await self._looked_again(
             ctx, call_id, planned.command, place, planned.cwd_rel, bool(owner), found, in_a_copy
         )
-        ran = False
         started_ns = time.time_ns()
         moved = (
             None
@@ -3720,13 +3678,9 @@ class AgentRunner(
                     disposable=found,
                     seen=made.root if made else None,  # (the copy the judge looked at, made)
                 )
-            ran = True
         finally:
-            if held is not None:
-                stand = self._written_since(ctx, at, since)
-                await self._own_command_looked(
-                    ctx, call_id, planned.command, held, since, ran, not unasked, stand
-                )
+            if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
+                koloni.scratch(ctx.folder, made=True)
         output += "".join(left)
         # What it made (where it ran: its line's copy, made by this very command
         # maybe). shortcut: by when files were written - in the project, another agent's
@@ -3734,7 +3688,7 @@ class AgentRunner(
         # by the VM's clock); a server (keep_running) is looked at once it is up.
         # Snapshot per command if any of it is seen.
         made_in = self._copies.get(owner) if owner else None
-        if ran and status != "denied" and not review and (made_in is not None or not owner):
+        if status != "denied" and not review and (made_in is not None or not owner):
             root = made_in.root if made_in else ws.root
             await self._record_made(
                 ctx, root, await asyncio.to_thread(views.made_since, root, started_ns), made_in

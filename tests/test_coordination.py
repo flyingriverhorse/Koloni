@@ -31,7 +31,6 @@ from app.shell.commands import (
     runs_another,
     switches_branch,
     web_off_reason,
-    writes_git_config,
 )
 from app.shell.commands import _readings as readings
 from app.shell.commands import _reasons as reasons
@@ -809,10 +808,6 @@ def test_the_checks_that_read_a_line_as_written_read_every_reading():
         "{ git am x.patch; }",
     ]:
         assert applies_patch(line), line
-    # (what a git line lets stand is the least any reading lets: as written, `rm` runs)
-    assert writes_git_config("git init") and writes_git_config("git remote add o x")
-    for line in ["git init # done `\nrm .git/config", "git `\ninit", "(git init)"]:
-        assert not writes_git_config(line), line
 
 
 # ...and behind a wrapper, in a group, past cmd's `^` (k-okuyucu-2) - what every other rule reads.
@@ -837,15 +832,11 @@ WRAPPED = [
 def test_the_branch_and_patch_checks_read_behind_a_wrapper(wrapper):
     assert switches_branch(wrapper.replace("{c}", "git switch main")), wrapper
     assert applies_patch(wrapper.replace("{c}", "git apply x.patch")), wrapper
-    # (what a git line lets stand stays the least: a wrapper's git is not git's own alone)
-    assert not writes_git_config(wrapper.replace("{c}", "git init")), wrapper
 
 
 def test_cmds_caret_at_a_lines_end_continues_it():
     assert switches_branch("git ^\nswitch main") and applies_patch("git ^\r\napply x.patch")
-    assert joined("git ^\nswitch main") == "git switch main" and not writes_git_config(
-        "git ^\ninit"
-    )
+    assert joined("git ^\nswitch main") == "git switch main"
 
 
 # A continued line is read as the shell reads it: PowerShell's backtick right at a line's end,
@@ -920,7 +911,6 @@ def test_a_send_after_a_line_end_is_seen_whether_it_continues_or_not(line, sent)
 def test_what_leads_in_hides_nothing_that_runs_and_a_quoted_value_runs_nothing():
     # (cmd's `for /f ... in ('del /q x')` runs its set: never read past; `$g = 'git'` sets a word)
     assert danger("for /f %a in ('del /q x') do type y")
-    assert not writes_git_config("for /f %a in ('del /q x') do git init")
     assert installs("$v = 'npm ci'") == "" and installs("$v = npm ci")
     assert harm_class("$x = Remove-Item y")
     # (what a caller outside reads: every reading, as written too)
