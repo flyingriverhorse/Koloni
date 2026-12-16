@@ -287,7 +287,7 @@ secret to its commands?** card. You type the value in a hidden field.
   read the key from its variable rather than write it into a file. Two things KOLONİ tells a model
   never name a refused file, then or later - its name may hold the value: a review step's brief and
   what an agent's opener is told of files not taken in say "a file that holds a secret: not shown" in
-  its place. KOLONİ's own check of a copy's changed test files neither runs nor names one. A copy kept
+  its place. A copy kept
   again remembers every file it refused before: that value is gone from memory, so the file stays
   refused.
 - It never leaves on an agent's branch. If a file on the branch holds it, the branch is not merged and

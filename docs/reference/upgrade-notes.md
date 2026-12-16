@@ -101,8 +101,10 @@ repository its agents work in the project itself, with no branch, until you make
 **The Orchestrator takes the work in.** In a chat you write to, at **Auto-edit files** and **Full auto**
 too, an agent's finished work no longer comes into the project by itself. The Orchestrator takes it in with a new tool, `take_in`:
 when it judges it ready, at every level. Say "I'll look first" or "not yet" and it waits. The card then says **Taken in by the Orchestrator** and the
-words it quoted as yours. Work whose own tests failed or did not run goes in only with the Orchestrator's
-reason, shown on the card. A secret, a clash with your own change, a steering file and a lockfile always
+words it quoted as yours. No test of KOLONİ's runs before it goes in: the agent's report says which
+tests it ran, and the Orchestrator runs `run_checks` once the work is in - and takes it out again with
+git's revert where that is red and you asked for green work only. A card from 0.1.13 keeps showing the
+check it stored, read-only. A secret, a clash with your own change, a steering file and a lockfile always
 wait for your click ([Sub-agents](../use/permissions.md#sub-agents)).
 
 **No end check.** At the end of the Orchestrator's answer KOLONİ runs nothing by itself:

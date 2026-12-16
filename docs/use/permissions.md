@@ -480,47 +480,31 @@ back. Where git holds no branch (a folder with no git, a detached HEAD, no commi
 in the project itself instead: its writes are asked at your level as the Orchestrator's own are, and
 nothing waits on a card.
 
-- Before the card, the tests the sub-agent wrote run - each part's test command narrowed to them
-  ([Checked](checked.md#when-the-tests-fail)). Those tests are its own code. Your own command and your
-  CI's test lines run them at every level. A line that is not yours - one the Orchestrator named, or
-  one KOLONİ kept before 0.1.11 - goes to Full auto's judge at **Full auto** (unless it is ordinary
-  work, which runs), and waits on its own card below it (**Run once** or **Reject**). Declined, or
-  refused by the judge, it is not run, and the work's card says so. There is no **Run the test**
-  button.
+- No test runs before the card (0.2.0): KOLONİ no longer runs the tests a sub-agent wrote before its
+  work goes in, and no card asks to run one. The sub-agent runs the tests near its change itself and
+  its report says how they went; the Orchestrator runs your project's tests with `run_checks` once the
+  work is in ([Checked](checked.md#what-run_checks-runs)).
 - **In every answer** - the one to your message, the work of a plan you approved, and the answer your
   Change, Allow or Change and redo click starts -, whatever model is the Orchestrator, no sub-agent's
   work goes in by itself, at any level: the sub-agent's work is kept on its card
-  at once - its tests run first as before - and the Orchestrator is told the facts, each piece
-  named by its card (`Coder #3f2a91`): its files, its own tests as KOLONİ ran them ("KOLONİ ran
-  its changed tests: they passed" or "failed"; "it changed no test file" - a test file is one named like a test or in a `tests/`, `test/`,
-  `__tests__/` or `e2e/` folder; "KOLONİ did not run its
-  changed tests itself (…: no test command of its part) - the agent's own report says what it ran" -
-  nothing is missing there, and `take_in` asks no reason for it; "KOLONİ ran its changed test files
-  and no test ran in them"; not run and why; or stale), clashes. The Orchestrator takes it in with `take_in`, which presses the
+  at once and the Orchestrator is told the facts under its report, each piece named by its card
+  (`Coder #3f2a91`): its files, where they wait, clashes - and "the user stopped it before it
+  finished" where you stopped its agent or its team. The Orchestrator takes it in with `take_in`, which presses the
   card's own Take in when it judges the work ready - at every level, in that answer or a later one.
   Say "I'll look first" or "not yet" and it waits. Not taken in, it waits on its card, and the Orchestrator is told in each
   later answer that it still waits. An agent told to go on gets its copy back and the card is withdrawn until it is
   done.
-- **A test that failed is a fact, not a lock** (0.1.14). Where the work's own tests failed, did not
-  run (a test line you declined or the judge refused counts as not run: a reason takes those files
-  in too), ran on an older state, its branch moved since its card, or - on a card an older KOLONİ
-  kept - a part's copy changes a file at the project's root (a part's agent works on a branch of
-  the whole project now), the
-  Orchestrator is told so beside the same clause green work gets - red work is no easier to take
-  in than green - and judges, as you would: send it back to its agent, tell you, or take it in
-  even so. `take_in` with no reason takes nothing and says why; with its reason, the work goes in,
-  the answer that took it in says the fact again, and the card says **Taken in by the Orchestrator
-  although its tests failed · it said:** and the reason (or "did not run", "ran on an older state",
-  "changes a root file from a part's copy"; a branch that moved since its card names what it held
-  that the card did not show: "+ new.py (1 new commit) · not run on this tip"). Its row in Decided
-  for you says the same, and an agent opened later on that work is told it is in the project
-  although its tests did not pass. The reason is the model's words: masked
-  and cut like a quote, shown as text, never read as an order. A word of yours that asked for the
-  work only once the tests pass does not cover red work. Work taken in this way still counts as
-  red: it moves no test count. A push you tied to passing tests is read against KOLONİ's record of
-  the newest run_checks (see [A condition](#two-keys-for-a-push)): one from before the work came in
-  says changes were recorded since and names the commit it ran on, not the one sent; only a later
-  run_checks that passed on the commit the push sends meets your sentence.
+- **A test that failed is a fact, not a lock** (0.2.0: no test of KOLONİ's runs before take-in). The
+  agent's report says which tests it ran and how they went; red work is no easier and no harder to
+  take in than green - the Orchestrator judges, as you would: send it back to its agent, tell you, or
+  take it in and run `run_checks`. Where you asked for the work only if the tests pass, it leaves work
+  whose report says they failed or did not run; else it takes it in, calls `run_checks`, and where
+  that is red takes it out again with the git tool's revert of its commit, and says so. A branch that
+  moved since its card is refused once, naming what it holds that the card did not show ("+ new.py
+  (1 new commit)"); the next `take_in` merges what it holds then. A push you tied to passing tests is
+  read against KOLONİ's record of the newest run_checks (see [A condition](#two-keys-for-a-push)): one
+  from before the work came in says changes were recorded since and names the commit it ran on, not
+  the one sent; only a later run_checks that passed on the commit the push sends meets your sentence.
 - An instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) or a file under `.github/` that your own
   message asked for: the Orchestrator may take the work in, quoting your words, at both levels - as a
   plain Claude Code session writes the `AGENTS.md` you asked for. Whether you asked for that file is its
@@ -528,7 +512,7 @@ nothing waits on a card.
   Such a file an agent wrote unasked waits for your click the same way, since your message did not
   name it; so does one under `.github/hooks/`, which may run by itself, one named as a secret, and one
   git reads the tree by (`.gitattributes`).
-- Always your card, whatever the Orchestrator reads or gives as a reason: a clash with your own
+- Always your card, whatever the Orchestrator reads: a clash with your own
   change, a secret, a file the card held back, any other steering file (`.claude/`, `.git/`,
   `.koloni/`, …) or a lockfile - an instruction file beside one of these too -, a pull request's
   project, and a kept card (one kept on disk: [Taking work in](workspace.md#taking-work-in)).
@@ -546,9 +530,7 @@ nothing waits on a card.
   merges it at its tip as it is then ([Branches](workspace.md#a-finished-branch-waits-on-its-card-0114));
   a pull request is only ever your click. Work merged is one commit: the git tool's `revert` of that
   commit takes it out (ask the Orchestrator to take it back); work still waiting is discarded from its
-  card. Work stopped before its own tests ran
-  says "not run: stopped before its tests ran" - never "no tests of its own" - and goes in only
-  with the Orchestrator's reason, as above. Every agent's finished work waits on a card, whoever
+  card. Every agent's finished work waits on a card, whoever
   opened it - the Orchestrator, a team's lead, an agent that only reads, or KOLONİ itself: an agent
   another agent opened works on its opener's branch and waits on that card, or on a card of its own
   where its opener has no branch to lend; the Orchestrator sees each in its list and takes it in by

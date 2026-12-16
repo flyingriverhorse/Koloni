@@ -64,11 +64,10 @@ your **OK**; **Change** takes your own words. See
 [Talking while agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
 An agent's work the Orchestrator took into the project with `take_in` (0.1.14) is a row too: "Took
-Coder's work into the project (2 files, tests passed) - on its own judgement", or "quoting words it gave as
+Coder's work into the project (2 files) - on its own judgement", or "quoting words it gave as
 yours" with those words; in the work of a plan you approved, "- on the plan you approved", with no quote
-(KOLONİ knows that work by the answer your Approve started, never by its words). Where the work's tests failed or did not run, the row says "although its own
-tests failed" (or did not run, ran on an older state, or its branch moved since its card) and quotes the reason
-it gave - its words, not checked
+(KOLONİ knows that work by the answer your Approve started, never by its words). The row says nothing of
+the work's tests: none runs before a take-in (0.2.0)
 ([Sub-agents](../use/permissions.md#sub-agents)). Ask the Orchestrator to take it back: its git tool reverts
 the merge's commit, which the row names ("can't be undone: it is commit abc1234: ask the Orchestrator to
 revert it"; work taken in but not committed: "each change's own Revert under Changes takes it back")
