@@ -262,6 +262,19 @@ def test_a_kept_card_says_what_it_offers_and_its_folder_masked(monkeypatch):
     assert not waiting.takes_in(held) and waiting.takes_in(ready)
 
 
+def test_a_waiting_card_with_no_start_is_no_waiting_branch():
+    """k-canli-7's review, note 2: as take_in's `waiting_branch` reads it - a refused commit's card,
+    with no commit it began from, is no branch that waits (its Merge could only be refused)."""
+    from app.agent.merge import _branch_waits
+    from app.db.models import Merge
+
+    no_start = {"name": "koloni/fix", "start": None}
+    started = {"name": "koloni/fix", "start": ["main", "3f2a91c"]}
+    assert not _branch_waits(Merge(taken={"waits": True}, branch=no_start))
+    assert _branch_waits(Merge(taken={"waits": True}, branch=started))
+    assert not _branch_waits(Merge(taken={}, branch=started))
+
+
 def test_take_in_in_the_same_turn_merges_it(make_client, wait_run, project_dir):
     client, _cid, snap = finished(
         make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
