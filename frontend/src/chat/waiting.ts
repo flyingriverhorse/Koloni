@@ -125,7 +125,11 @@ export function waitingOf(conv: ConvState): Waiting[] {
     ...conv.merges
       .filter(m => m.status === 'pending' || keptToTake(m))
       .map(m => ({
-        kind: m.files.some(f => f.state === 'ready') ? ('ready' as const) : ('decision' as const),
+        // (G55: a waiting branch's card is ready to merge whatever its files say - git decides)
+        kind:
+          (m.branch && m.taken?.waits) || m.files.some(f => f.state === 'ready')
+            ? ('ready' as const)
+            : ('decision' as const),
         key: m.id,
         agentId: m.agent_id,
         current: true,

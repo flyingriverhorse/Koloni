@@ -137,6 +137,21 @@ test('a kept card with nothing left to take in - its files to copy by hand, or n
   }
   // With a file to take in it is ready to take in, and said so.
   expect(waitingSummary(waitingOf(left('ready')))).toBe('1 copy to take in')
+  // G55: a waiting branch's card whose files an older restart stamped "conflict" is ready to merge all the same.
+  const branch = { name: 'koloni/x', into: 'main', conflicts: [], dirty: [], note: null }
+  const stamped = convState({
+    runs: [run('r', 'completed')],
+    merges: [
+      merge('b', {
+        status: 'interrupted',
+        kept_in: 'C:/copies/x',
+        files: [{ ...kept, path: 'a.py', state: 'conflict' }],
+        branch,
+        taken: { waits: true, by: null, said: null },
+      }),
+    ],
+  })
+  expect(waitingOf(stamped).map(row => [row.kind, row.key])).toEqual([['ready', 'b']])
 })
 
 test('B-156: a copy that changed nothing is no copy to take in - its Ready for you card still asks, as a decision', () => {
