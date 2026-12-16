@@ -8,7 +8,7 @@ smallest that fits: every extra agent is more model calls, so more tokens, money
 | You want… | Use… | Because… | What it costs |
 |---|---|---|---|
 | a small, clear job done | **just ask**, in a chat | the Orchestrator does small jobs itself, or opens one sub-agent | the fewest calls |
-| to see the plan before anything changes | **Plan first** | each message first gets a plan to approve - with `/candidates`, several plans to pick from | one planning pass more (each candidate's, with `/candidates`) |
+| to see the plan before anything changes | **Plan first** | each message first gets a plan to approve - with `/candidates`, several agents write plans and the Orchestrator proposes one | one planning pass more (each candidate's, with `/candidates`) |
 | a bigger piece of work, built, reviewed and tested | **a team** with a **recipe** | the recipe runs the steps in order, loops back on findings, and asks you where the recipe says (Feature: the spec, and the work at the end) | one agent per step, more for each loop (Feature: 3 to 7) |
 | two or more agents to build one thing at the same time | **sub-agents**, or a recipe step **All at once** | each works on its own part, then the work is taken in | each agent's calls |
 | agents to think a question through, with nothing changed | **a discussion** | agents talk in rounds and nobody writes anything | each speaker's whole work so far is sent again at each step, so tokens grow faster than the talk |

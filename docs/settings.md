@@ -15,8 +15,8 @@ its commands run, its map, tests and git, the teams and folders a new chat in it
   before 0.1.11) **How agents work**; one folded into another is listed by its old name after the one it is in now -
   **How agents work › Slash commands**, **Limits and money › More limits** - and opens it there, its **More** shown.
   **Project** opens the [Project page](use/project-page.md) in its window, and so do the old names of what moved there (**Project ›
-  Runs without asking**, **Project › Commands and secrets**, **Project › New chats start with**, and "This folder")
-  and **Project › Limits** (Continue's steps). "Commands and secrets" finds both its parts: **When you're asked ›
+  Runs without asking**, **Project › Commands and secrets**, **Project › New chats start with**, and "This folder").
+  "Commands and secrets" finds both its parts: **When you're asked ›
   Commands and secrets** opens its **More** here, where how long a command may take and what secret files it sees
   stayed.
 
@@ -33,7 +33,7 @@ its sections, always in this order (**When the work is done** is gone since 0.2.
 | **How agents work** | Who changes the files, the language agents answer in; under **More**, when a long context is summarised, the checks by kind of work, the Advisor model, new preferences from your words, experimental features and your slash commands. |
 | **When you're asked** | Full auto's judge and its Judge model, when you're away, opening a sub-agent; under **More**, what the judge does with a command it finds risky, disposable deletes, how long a command may take, secret files and the planted test key. |
 | **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, how many of KOLONİ's test runs go at once, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, and the unattended limits. |
-| **Memory and web** | Noting what the work found, and where a web search asks; under **More**, how much knowledge reads at most. |
+| **Memory and web** | Where a web search asks; under **More**, how much knowledge reads at most. (**Note what the work found, by itself** is gone since 0.1.14: [Memory](memory.md#who-writes-what).) |
 | **Notifications** | Desktop notifications. |
 | **Voice** | This browser's: how answers are read aloud and dictation. |
 | **Your data** | Export, Restore, what KOLONİ's data takes, kept copies, the places no agent opens. |
@@ -43,8 +43,8 @@ model." What you type in one section is kept while you look at another.
 
 What belongs to one project is on its [Project page](use/project-page.md), a window over whatever is shown: ⚙ beside
 the folder button at the top left, **Project page** beside a folder's name or beside each of its chats on the
-[Chats](use/chats.md#the-list) page, or Ctrl+K's **Project**. A note in Settings that names a part of the page (the step
-limit's "its Project page, under Limits") opens the window over Settings, and its own link back to Settings leaves
+[Chats](use/chats.md#the-list) page, or Ctrl+K's **Project**. A note in Settings that names a part of the page opens the
+window over Settings, and its own link back to Settings leaves
 what you typed in the window kept until you open it again.
 
 ### One set for every project (0.1.11)

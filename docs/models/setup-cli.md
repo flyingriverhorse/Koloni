@@ -37,12 +37,15 @@ Models page is left as it is.
 | CLI | Choices (the first is the default) |
 |---|---|
 | Claude Code | One session per agent · One run per model step · Native ([experimental](#experimental-clis)) |
-| Codex | One session per agent · Native ([experimental](#experimental-clis)). As a session its own patch tool cannot be switched off: KOLONİ refuses every patch it asks to make, and it writes with KOLONİ's write_file and edit_file instead. Unlike Native, it runs wherever the other sessions run: While you're away and recipe steps. On a model server of your own its session is not yet measured. Codex's One run per model step was cut in 0.1.10: a Codex provider saved so runs as One session per agent. |
+| Codex | One session per agent · Native ([experimental](#experimental-clis)). As a session its own patch tool cannot be switched off: KOLONİ refuses every patch it asks to make, and it writes with KOLONİ's write_file and edit_file instead. On a model server of your own its session is not yet measured. Codex's One run per model step was cut in 0.1.10: a Codex provider saved so runs as One session per agent. |
 | Copilot | One session per agent · Native ([experimental](#experimental-clis)) |
 | agy ([experimental](#experimental-clis)) | Reads with its own tools · Native |
 
 - **One session per agent** and **One run per model step** use KOLONİ's tools and cards, with the CLI's
-  own tools off.
+  own tools off. Where KOLONİ asks Codex with no tools at all - a judge's question, a knowledge guide's
+  **Try it** - Codex sometimes lists MCP resources with a tool of its own: KOLONİ's own MCP server, the only
+  one such a session has on, answers that it gives none, and up to three such listings go on. Any other
+  tool of Codex's own still ends the session.
 - **Native** uses the CLI's own tools in your folder; it is [experimental](#experimental-clis) since 0.1.10. Claude Code and agy ask KOLONİ before every tool
   they use; Codex before each command and patch, but not those its own allow rules cover, which it runs
   without asking; Copilot before every tool it uses (on its newer protocol, 1.0.114 on, through
