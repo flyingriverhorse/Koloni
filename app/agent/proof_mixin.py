@@ -276,8 +276,8 @@ class ProofMixin:
         since the first of them started (or committed since the turn began) - then the first said
         with up to MOST_TOUCHED of them ("a.py, b.py - python gen.py"); None: they changed
         nothing (a question's `python main.py`). Not a git project: the command alone, as it may
-        have changed anything. A deleted test file is named in the "Test file removed" note, as one a change on
-        record deleted."""
+        have changed anything. A deleted test file is named in the "Test file removed" note, as one
+        a change on record deleted."""
         command, since = ran
         head = (self._git_at.get(ctx.run_id) or {}).get("head")  # (`_git_start`)
         touched = await asyncio.to_thread(

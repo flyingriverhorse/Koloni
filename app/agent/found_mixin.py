@@ -346,8 +346,9 @@ class FoundMixin:
         KOLONİ kept there (a turned-down mark of an older line goes with it) - but never over the
         user's own command on the map (said; the very line that is theirs there says nothing),
         and nothing where it is kept already. The old command's last green run (`_green_of`) goes
-        with the change (`BeforeMixin._green` says a drop against it), in the same write. A line the user turned down on its card stays turned down (said), and
-        "no tests" never replaces a kept command (said). Returns its row ([] for "no tests": the
+        with the change (`BeforeMixin._green` says a drop against it), in the same write. A line
+        the user turned down on its card stays turned down (said), and "no tests" never replaces a
+        kept command (said). Returns its row ([] for "no tests": the
         tests' own row says it)."""
         key = test_found.folder_key(folder)
         where = "" if key == "." else f" in {folder}/"

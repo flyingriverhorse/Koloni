@@ -4,9 +4,9 @@ Where run_checks finds a test run failed, KOLONİ first tells what is not this t
 fails in the full run and passes alone once is flaky (noted in the project's memory); one that
 fails on the code as it was before the turn too was failing before (said as such). After a whole
 suite passes it holds the project's last passing run of it (a drop in tests, a rise in skipped
-ones: said as a fact, the run stays green - and it is the last passing run from then on). "Before" is a throwaway copy of the work with each changed file
-written back as it was, dropped through the copies' own removal path. Only `_proof_before` calls
-`flaky` and `failing_before`."""
+ones: said as a fact, the run stays green - and it is the last passing run from then on). "Before"
+is a throwaway copy of the work with each changed file written back as it was, dropped through
+the copies' own removal path. Only `_proof_before` calls `flaky` and `failing_before`."""
 
 import asyncio
 import logging
