@@ -58,6 +58,35 @@ def test_after_a_restart_a_turn_nobody_watched_still_does_not_get_its_protected_
 
 
 @needs_git
+def test_after_a_restart_a_protected_path_committed_on_its_branch_is_never_merged(
+    settings_env, repo
+):
+    """k-canli-7b: a turn nobody watched whose branch holds a protected path COMMITTED (a command
+    of its own committing it): the restart's look holds it on the card, and the user's Merge never
+    brings it in - G55 skipped that look for a waiting branch's card, and the click merged it."""
+    project_dir = repo
+    cid = at_work(settings_env, project_dir, [step(write("notes.txt", "seen"))])
+    nobody_watched(settings_env, cid)
+    with again(settings_env) as client:
+        tree = Path(card_of(client, cid)["kept_in"])
+    (tree / ".claude").mkdir()
+    (tree / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+    in_repo(tree, "add", "-f", ".claude/settings.json")
+    in_repo(tree, "-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-qm", "own")
+    with again(settings_env) as client:
+        card = card_of(client, cid)
+        held = files(card).get(".claude/settings.json")
+        for _ in (
+            1,
+            2,
+        ):  # (the first click may say the branch moved since its card: the next merges)
+            refused = client.post(f"/api/merges/{card['id']}/approve")
+            assert not (project_dir / ".claude").exists(), refused.text
+            assert refused.status_code == 409, refused.text
+        assert held == "refused", card["files"]
+
+
+@needs_git
 def test_a_copy_a_turn_nobody_watched_kept_is_taken_with_no_commit_offered(settings_env, own_git):
     """A copy kept by a turn nobody watched (a trigger's, before 0.1.10) is the user's own Apply. On
     a branch (0.2.0) the take-in IS a merge commit, by nature; what is not offered since 0.2.0 is a
