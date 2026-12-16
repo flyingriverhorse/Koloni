@@ -44,7 +44,16 @@ test('a config or env file: .env* anywhere, the named files anywhere, ini / toml
   ]) {
     expect(why(path), path).toEqual(['config or env'])
   }
-  expect(why('.github/workflows/ci.yml', 'tests/data.toml')).toEqual([])
+  expect(why('.github/workflows/ci.yml', 'tests/data.toml')).toEqual(['steers agents'])
+})
+
+test('a file that steers agents: an instruction file anywhere, a file under .github/', () => {
+  for (const path of ['AGENTS.md', 'docs/CLAUDE.md', 'gemini.md', '.github/workflows/ci.yml', 'web/.github/x.yml']) {
+    expect(why(path), path).toEqual(['steers agents'])
+  }
+  for (const path of ['README.md', 'my-agents.md', 'github/x.yml', 'docs/agents.md.bak']) {
+    expect(why(path), path).toEqual([])
+  }
 })
 
 test('a security path: a whole word of its folders or file, never a part of one', () => {

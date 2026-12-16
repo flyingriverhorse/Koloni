@@ -12,6 +12,9 @@ const OPEN = new Set<MergeFile['state']>(['ready'])
  * which names the commands it runs (`NOT_WRITTEN_UNATTENDED`). */
 const HOOKS =
   /(^|\/)(\.(husky|githooks)\/|\.pre-commit-config\.yaml$|\.?lefthook(-local)?\.ya?ml$|\.lintstagedrc(\.[a-z]+)?$|lint-staged\.config\.[a-z]+$|\.?simple-git-hooks\.[a-z]+$)/i
+/** What later agents read as the user's words, or what runs once pushed: an instruction file, a file under `.github/` (the
+ * Orchestrator's take_in may put it in on its own judgement since 0.2.0 - the card still says so). */
+const STEERS = /(^|\/)((agents|claude|gemini)\.md$|\.github\/)/i
 const MIGRATION_DIRS = new Set(['migrations', 'alembic'])
 const CONFIG_NAMES = new Set(['settings.py', 'package.json', 'pyproject.toml'])
 const SECURITY_WORDS = new Set([
@@ -55,6 +58,7 @@ const REASONS: [string, Is][] = [
   ],
   // (A commit of the work - a kept card's Take in is committed by you, with git - runs them.)
   ['git hook: runs when you commit', file => HOOKS.test(file.path)],
+  ['steers agents', file => STEERS.test(file.path)],
   ['security path', file => security(file.path)],
   ['deleted', file => file.kind === 'deleted'],
   [
