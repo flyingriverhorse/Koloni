@@ -466,7 +466,8 @@ def test_at_full_auto_a_root_lockfile_on_the_branch_waits_for_the_users_word(
 
 
 def test_a_file_holding_a_secret_given_this_turn_is_not_committed_and_says_why(repo, runtime):
-    from app.agent import SECRET_IN_COPY, _branch_files, _secret_in
+    from app.agent import SECRET_IN_COPY, _secret_in
+    from app.agent.merge import _branch_files
 
     copy = copies.make_branch(repo, runtime, "agent1", "x")
     copy.secrets = lambda: ["s3cr3t-value"]
@@ -2523,7 +2524,7 @@ def test_a_branch_opened_again_and_dropped_for_a_secret_says_its_earlier_work_we
 def test_told_to_go_on_where_its_branch_is_checked_out_elsewhere_its_work_waits_on_a_branch_card(
     make_client, wait_run, repo, tmp_path
 ):
-    """Route (f), moved from the parked old-order tests (deleted, K3b-2) (K3b-1): the stopped work's worktree deleted
+    """Route (f), moved from the parked old-order tests (K3b-1): the stopped work's worktree deleted
     by hand and its branch checked out elsewhere - the same answer's go-on gets its copy back with
     no worktree under it, KOLONİ's commit there is refused, and its work waits on a BRANCH card
     (C19; before: a plain kept copy, taken in file by file). Nothing of koloni/fix is lost, and

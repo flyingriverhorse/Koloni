@@ -660,7 +660,9 @@ def crlf(text):
 
 
 @needs_merge_base
-def test_a_branch_copys_file_merges_line_by_line_from_what_it_was_made_of(repo, runtime):
+def test_a_branch_copy_starts_from_what_it_was_made_of_and_both_changed_is_a_conflict(
+    repo, runtime
+):
     from app.agent.merge import _kept_files
 
     run(repo, "config", "core.autocrlf", "true")  # (checked out with CRLF line ends, kept LF)
@@ -673,8 +675,8 @@ def test_a_branch_copys_file_merges_line_by_line_from_what_it_was_made_of(repo, 
     assert copy.started_from("nine.txt") == crlf(mine) == (copy.root / "nine.txt").read_bytes()
     (copy.root / "nine.txt").write_bytes(crlf(mine.replace("9\n", "9-agent\n")))
     (repo / "nine.txt").write_bytes(crlf(mine.replace("5\n", "5-user\n")))
-    files = _kept_files(copy, False)
-    assert files["nine.txt"]["state"] == "merged", files["nine.txt"].get("note")
+    files = _kept_files(copy, False)  # (K3b-2: no line merge - a whole conflict, copied by hand)
+    assert files["nine.txt"]["state"] == "conflict", files["nine.txt"].get("note")
     # Believed no further than its digest: a file the copy did not start from is not.
     copy.base[copies._key("nine.txt")] = "0" * 64
     assert copy.started_from("nine.txt") is None
@@ -685,7 +687,7 @@ def test_a_branch_copys_file_merges_line_by_line_from_what_it_was_made_of(repo, 
 
 @needs_merge_base
 @pytest.mark.parametrize("decision", ["approve", "reject"])
-def test_after_a_restart_a_kept_branch_copy_merges_line_by_line_and_its_branch_goes_with_it(
+def test_after_a_restart_a_kept_branch_copys_clash_is_never_taken_and_its_branch_goes_with_it(
     make_client, wait_run, repo, decision
 ):
     from app.agent import recover_copies
@@ -717,13 +719,11 @@ def test_after_a_restart_a_kept_branch_copy_merges_line_by_line_and_its_branch_g
     line(repo, 5, "5-user")  # (the user's, meanwhile)
     recover_copies(client.app.state.session_factory, root)  # (as at the next start)
     (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
-    assert [(f["path"], f["state"]) for f in merge["files"]] == [("nine.txt", "merged")]
-    assert client.post(f"/api/merges/{merge['id']}/{decision}").status_code == 200
-    took = decision == "approve"
-    assert (repo / "nine.txt").read_text().splitlines()[4::4] == [
-        "5-user",
-        "9-agent" if took else "9",
-    ]
+    assert [(f["path"], f["state"]) for f in merge["files"]] == [("nine.txt", "conflict")]
+    if decision == "approve":  # (K3b-2: a file changed on both sides is copied by hand)
+        assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 409
+    assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 200
+    assert (repo / "nine.txt").read_text().splitlines()[4::4] == ["5-user", "9"]
     assert run(repo, "branch", "--list", "koloni/*") == "" and len(worktrees(repo)) == 1
     assert not os.path.lexists(copy.root)
     assert "?? notes.txt" in porcelain(repo)

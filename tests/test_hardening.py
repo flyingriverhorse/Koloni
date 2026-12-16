@@ -52,7 +52,7 @@ def test_a_copys_file_is_not_put_into_the_project_through_a_link(tmp_path):
     (copy.root / "blob.bin").unlink()
     link(outside, copy.root / "blob.bin")
     with pytest.raises(OSError, match="hard link"):
-        copy.join("blob.bin", b"joined", b"\x00base")
+        copy.give_up("blob.bin")  # (`join` went with the line merge, K3b-2)
     assert outside.read_bytes() == b"\x00base"
 
 

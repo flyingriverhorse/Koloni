@@ -2406,10 +2406,14 @@ class AgentRunner(
         else what is still as shown goes in (`_apply`)."""
         taken = None
         async with self._way_in(copy.project), self._looks_held(copy.project):
-            moved = await asyncio.to_thread(_moved, copy, files)
-            for path in moved:
-                _shown_again(files[path], _merge_file(copy, path))
-            if not moved:
+            again = False
+            for path in await asyncio.to_thread(_moved, copy, files):
+                if (fresh := _merge_file(copy, path)) is None:
+                    del files[path]  # (the copy no longer changes it: it leaves the card)
+                else:
+                    _shown_again(files[path], fresh)
+                    again = True
+            if not again:
                 taken = self._apply(ctx, copy, files, unattended)
         if taken is not None:
             await self._seen_by_watchers(ctx, taken)
@@ -2521,8 +2525,8 @@ class AgentRunner(
             return done  # (a waiting branch: its one step; Discard of a moved one, refused)
         copy = None
         if decision == "approve":
-            if not asked:
-                return False  # nothing on the card can be applied: it is only to discard
+            if not any(one["state"] == "ready" for one in files.values()):
+                return False  # nothing on the card can be taken (a conflict is copied by hand)
             try:
                 copy = _as_branch(
                     copies.kept(Path(root), runtime, name, tree, recorded, part), on_branch

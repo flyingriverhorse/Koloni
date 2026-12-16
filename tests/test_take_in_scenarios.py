@@ -238,7 +238,7 @@ def test_the_check_command_and_the_measure_command_are_the_users_alone(make_clie
     )
 
 
-# --- K3a piece 3: of the tests parked in the parked old-order tests (deleted, K3b-2), what holds as the app
+# --- K3a piece 3: of the parked old-order tests (deleted, K3b-2), what holds as the app
 # runs now
 
 

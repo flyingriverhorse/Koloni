@@ -66,8 +66,7 @@ def test_a_kept_branch_copy_takes_no_files_alone(make_client, wait_run, repo):  
     recover_copies(client.app.state.session_factory, root)
     (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
     assert card["status"] == "kept" and card["branch"] is None
-    refused = some(client, card, "new.txt")
-    assert refused.status_code == 409, refused.text
-    assert "all of it goes here" in refused.json()["detail"]
+    refused = some(client, card, "new.txt")  # (K3b-2: `files` sent is a 422 for every card)
+    assert refused.status_code == 422, refused.text
     assert not (repo / "new.txt").exists()
     assert "koloni/x" in run(repo, "branch", "--list", "koloni/*") and len(worktrees(repo)) == 2

@@ -331,7 +331,7 @@ def test_a_candidates_winner_is_left_on_disk_where_the_lead_works_in_the_project
     winner's files were written into the project unasked (`_into_project` → `_merge`)."""
     led = led_by(make_client, LEAD_OF_WEB)
     client, _model = led(scripts("x\n", "a longer one\n"))
-    cid, run_id = evolve_started(client, project_dir, "full_auto")
+    cid, run_id = evolve_started(client, project_dir, "full_auto", repo=False)  # (no git)
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert not (project_dir / "a.py").exists()
     from app.agent.candidates_pick import NO_GIT_TAKES_NONE  # (K3b-1's words)
@@ -354,7 +354,7 @@ def test_left_candidate_copies_stay_on_disk_after_a_restart_with_no_card(
     a kept card of the loser's folder (`recover_copies`)."""
     led = led_by(make_client, LEAD_OF_WEB)
     client, _model = led(scripts("x\n", "a longer one\n"))
-    cid, run_id = evolve_started(client, project_dir, "full_auto")
+    cid, run_id = evolve_started(client, project_dir, "full_auto", repo=False)  # (no git)
     wait_run(client, cid, run_id, timeout=LONG)
     loser = agent_named(client, "Coder")
     tree = Path(loser.copy["tree"])
@@ -371,7 +371,7 @@ def test_left_candidate_copies_stay_on_disk_after_a_restart_with_no_card(
 def test_an_asked_about_first_command_makes_the_architects_branch_only_once_it_may_run(
     make_client, wait_run, project_dir
 ):
-    """Moved from the parked old-order tests (deleted, K3b-2) (K3b-1) onto the Architect line's lazy branch: a
+    """Moved from the parked old-order tests (K3b-1) onto the Architect line's lazy branch: a
     first command that waits on its card makes nothing; refused, nothing either; let run, it makes
     the Architect's branch there, and the work waits on the Architect's card."""
     from tests.test_copy_runner import commands, python

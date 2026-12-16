@@ -352,9 +352,11 @@ def test_a_kept_file_with_no_diff_to_show_is_a_conflict_wherever_the_project_has
         assert files(card) == {"data.bin": "conflict", "made.txt": "ready"}
         (binary,) = [one for one in card["files"] if one["path"] == "data.bin"]
         assert binary["diff"] is None
-        # (slice 30: whose file is taken of such a one is the user's to say)
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        # (K3b-2: such a one is never taken - the user copies it by hand; the rest goes in)
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
         assert (project_dir / "data.bin").read_bytes() == b"\xfe1"
+        assert (project_dir / "made.txt").read_text(encoding="utf-8") == "by a command"
+        assert card_of(client)["status"] == "kept"
 
 
 # --- a kept copy with nothing to say what it was made from (slice 19c, completed) --------------
@@ -394,23 +396,21 @@ def test_a_kept_copy_without_its_base_is_shown_against_the_project_and_apply_del
         assert all(one["two_way"] for one in card["files"])
         new, changed = card["files"]
         assert "+A" in new["diff"] and changed["diff"] is None
-        said = client.post(f"/api/merges/{card['id']}/approve")
-        assert said.status_code == 200
-        assert files(said.json()) == {"AGENTS.md": "applied", "hello.py": "left_out"}
-        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
+        # (K3b-2: a file compared with the project alone is never taken - copied by hand from
+        # the card's folder: nothing on this card is to take, and nothing is written)
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        assert not (project_dir / "AGENTS.md").exists()
         assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('the user')\n"
         assert (project_dir / "gone.txt").read_text(encoding="utf-8") == "the project's"
         assert not (project_dir / "dist").exists()
         assert not (project_dir / "node_modules").exists()
-        # it still holds a file that was not offered: it goes when the user discards it
-        assert said.json()["status"] == "kept" and folder.exists()
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        assert card_of(client)["status"] == "kept" and folder.exists()
         assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
         assert not folder.exists()
         assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('the user')\n"
 
 
-def test_a_copy_laid_out_as_before_there_were_trees_can_be_applied(
+def test_a_copy_laid_out_as_before_there_were_trees_is_read_and_discarded(
     settings, project_dir, monkeypatch
 ):
     """Slice 19b put a copy's files directly in its folder, and wrote no base down."""
@@ -432,8 +432,10 @@ def test_a_copy_laid_out_as_before_there_were_trees_can_be_applied(
         card = card_of(client)
         assert card["status"] == "kept" and card["kept_in"] == str(folder)
         assert files(card) == {"AGENTS.md": "conflict"} and card["files"][0]["two_way"]
-        assert client.post(f"/api/merges/{card['id']}/approve").json()["status"] == "applied"
-        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
+        # (K3b-2: a file compared with the project alone is copied by hand, never taken)
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        assert not (project_dir / "AGENTS.md").exists() and folder.exists()
+        assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
         assert kept_folders_of(settings) == []  # nor a base written beside the copy's folder
 
 
@@ -442,7 +444,7 @@ def kept_folders_of(settings):
     return [entry for one in held if one.is_dir() for entry in one.iterdir()]
 
 
-def test_apply_on_a_two_way_card_writes_what_it_showed_and_discard_touches_nothing(
+def test_take_in_on_a_two_way_card_writes_nothing_and_discard_touches_nothing(
     settings, project_dir, monkeypatch
 ):
     folder = agents_md(settings, project_dir)
@@ -451,10 +453,10 @@ def test_apply_on_a_two_way_card_writes_what_it_showed_and_discard_touches_nothi
         card = card_of(client)
         assert files(card) == {"AGENTS.md": "conflict"}
         (folder / "tree" / "AGENTS.md").write_text("NOT WHAT WAS SHOWN", encoding="utf-8")
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409  # (K3b-2)
         said = card_of(client)
         assert said["status"] == "kept" and files(said) == {"AGENTS.md": "conflict"}
-        assert "+NOT WHAT WAS SHOWN" in said["files"][0]["diff"] and said["files"][0]["two_way"]
+        assert said["files"][0]["two_way"]
         assert not (project_dir / "AGENTS.md").exists() and folder.exists()
         assert client.post(f"/api/merges/{card['id']}/reject").json()["status"] == "rejected"
         assert not (project_dir / "AGENTS.md").exists() and not folder.exists()
@@ -480,8 +482,9 @@ def test_a_two_way_card_of_a_turn_nobody_watched_still_does_not_give_its_protect
         card = card_of(client)
         assert files(card) == {".claude/settings.json": "refused", "notes.txt": "conflict"}
         assert "no trigger allows" in card["files"][0]["note"]
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
-        assert (project_dir / "notes.txt").read_text(encoding="utf-8") == "seen"
+        # (K3b-2: notes.txt, compared with the project alone, is copied by hand: nothing to take)
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        assert not (project_dir / "notes.txt").exists()
         assert not (project_dir / ".claude").exists()
 
 
