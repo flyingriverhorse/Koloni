@@ -16,32 +16,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('the chat on screen says it is looked at, then not when its tab is hidden, its window left or it is put away', () => {
-  vi.spyOn(document, 'hasFocus').mockReturnValue(true)
-  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
-  const said = () => post.mock.calls.map(([path, body]) => [path, (body as { looking: boolean }).looking])
-  const { rerender, unmount } = renderHook(({ id }) => useLooking(id), { initialProps: { id: 'c1' as string | null } })
-  expect(post).toHaveBeenLastCalledWith('/conversations/c1/looking', { client: CLIENT, looking: true })
-  expect(lookingAt('c1')).toBe(true)
-  tab(true)
-  tab(false)
-  rerender({ id: null }) // (another page of KOLONİ's over the chat)
-  expect(lookingAt('c1')).toBe(false)
-  rerender({ id: 'c2' })
-  unmount()
-  expect(said()).toEqual([
-    ['/conversations/c1/looking', true],
-    ['/conversations/c1/looking', false],
-    ['/conversations/c1/looking', true],
-    ['/conversations/c1/looking', false],
-    ['/conversations/c2/looking', true],
-    ['/conversations/c2/looking', false],
-  ])
-})
-
-test('a stream opens with this page’s id and whether it looks, and says it again once it is open', () => {
-  vi.spyOn(document, 'hasFocus').mockReturnValue(true)
-  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+/** A stand-in EventSource that keeps each stream opened, for the test to open it. */
+function streams() {
   const opened: { url: string; onopen: (() => void) | null }[] = []
   vi.stubGlobal(
     'EventSource',
@@ -56,26 +32,98 @@ test('a stream opens with this page’s id and whether it looks, and says it aga
       close() {}
     },
   )
+  return opened
+}
+
+const open = (id: string) =>
+  openEvents(
+    id,
+    0,
+    () => {},
+    () => {},
+    () => {},
+  )
+
+test('the chat on screen says it is looked at, then not when its tab is hidden, its window left or it is put away', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+  const said = () => post.mock.calls.map(([path, body]) => [path, (body as { looking: boolean }).looking])
+  const { rerender, unmount } = renderHook(({ id }) => useLooking(id), { initialProps: { id: 'c1' as string | null } })
+  await vi.waitFor(() =>
+    expect(post).toHaveBeenLastCalledWith('/conversations/c1/looking', { client: CLIENT, looking: true }),
+  )
+  expect(lookingAt('c1')).toBe(true)
+  tab(true)
+  tab(false)
+  rerender({ id: null }) // (another page of KOLONİ's over the chat)
+  expect(lookingAt('c1')).toBe(false)
+  rerender({ id: 'c2' })
+  unmount()
+  await vi.waitFor(() =>
+    expect(said()).toEqual([
+      ['/conversations/c1/looking', true],
+      ['/conversations/c1/looking', false],
+      ['/conversations/c1/looking', true],
+      ['/conversations/c1/looking', false],
+      ['/conversations/c2/looking', true],
+      ['/conversations/c2/looking', false],
+    ]),
+  )
+})
+
+// (16 Dec, the guide's pictures: "on screen" and "not on screen" were sent at once - a late "on screen" landed after
+// "not on screen", and the chat left for the Chats page counted as seen.)
+test('a word waits for the one before it: "not on screen" never overtakes a slow "on screen"', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+  const answers: (() => void)[] = []
+  const post = vi.spyOn(api, 'post').mockImplementation(() => new Promise(done => answers.push(() => done(undefined))))
+  const said = () => post.mock.calls.map(([, body]) => (body as { looking: boolean }).looking)
+  const { rerender, unmount } = renderHook(({ id }) => useLooking(id), { initialProps: { id: 'c5' as string | null } })
+  await vi.waitFor(() => expect(said()).toEqual([true]))
+  rerender({ id: null }) // (the Chats page over it, while "on screen" is on its way)
+  await Promise.resolve()
+  expect(said()).toEqual([true]) // (not sent yet: the first has no answer)
+  answers[0]()
+  await vi.waitFor(() => expect(said()).toEqual([true, false]))
+  answers[1]()
+  unmount()
+})
+
+test('a stream opens with this page’s id and whether it looks, and says it again once it is open', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+  const opened = streams()
   const { unmount } = renderHook(() => useLooking('c3'))
-  openEvents(
-    'c3',
-    0,
-    () => {},
-    () => {},
-    () => {},
-  )
-  openEvents(
-    'c4',
-    0,
-    () => {},
-    () => {},
-    () => {},
-  )
+  open('c3')
+  open('c4')
   expect(opened[0].url).toContain(`client=${CLIENT}&looking=true`)
   expect(opened[1].url).toContain('looking=false') // (not the chat on screen)
+  await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1)) // (useLooking's own word)
   post.mockClear()
   opened[0].onopen?.()
   opened[1].onopen?.()
-  expect(post.mock.calls).toEqual([['/conversations/c3/looking', { client: CLIENT, looking: true }]])
+  await vi.waitFor(() =>
+    expect(post.mock.calls).toEqual([
+      ['/conversations/c3/looking', { client: CLIENT, looking: true }],
+      ['/conversations/c4/looking', { client: CLIENT, looking: false }],
+    ]),
+  )
+  unmount()
+})
+
+test('a stream that opened as on screen after the page left its chat says it is not', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined)
+  const opened = streams()
+  const { rerender, unmount } = renderHook(({ id }) => useLooking(id), { initialProps: { id: 'c6' as string | null } })
+  open('c6')
+  expect(opened[0].url).toContain('looking=true')
+  rerender({ id: null }) // (its "not on screen" reaches the server before the stream: kept by no subscription)
+  await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+  post.mockClear()
+  opened[0].onopen?.()
+  await vi.waitFor(() =>
+    expect(post.mock.calls).toEqual([['/conversations/c6/looking', { client: CLIENT, looking: false }]]),
+  )
   unmount()
 })

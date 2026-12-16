@@ -19,13 +19,18 @@ const seen = () => typeof document === 'undefined' || (!document.hidden && docum
 /** Whether this page has the chat `conversationId` on screen now. */
 export const lookingAt = (conversationId: string) => shown === conversationId && seen()
 
+/** What this page said last is on its way: the next word waits for it (`tell`). */
+let sending: Promise<unknown> = Promise.resolve()
+
+/** One word at a time, in order: the server keeps the last to arrive, so a slow "on screen" sent first must not land after the "not on screen" sent after it - the chat would count as seen. */
 function tell(conversationId: string, looking: boolean) {
-  void api.post(`/conversations/${conversationId}/looking`, { client: CLIENT, looking }).catch(() => {})
+  const said = () => api.post(`/conversations/${conversationId}/looking`, { client: CLIENT, looking }).catch(() => {})
+  sending = sending.then(said)
 }
 
-/** As the chat's stream opens: said again, the server's own record of it is new. */
+/** As the chat's stream opens: said again, the server's own record of it is new - "not on screen" too, as the page may have left the chat while its stream opened as on screen. */
 export function streamOpened(conversationId: string) {
-  if (shown === conversationId) tell(conversationId, seen())
+  tell(conversationId, lookingAt(conversationId))
 }
 
 /** Says whether the chat shown (`conversationId`; null: none, another page is) is looked at, on each change. */
