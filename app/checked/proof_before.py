@@ -256,7 +256,7 @@ def drops_now(rows: list, green: dict) -> list[str]:
     say against the last passing runs now (`green`, by key): each suite's highest count that ran
     above its count now, its lowest skipped below it - in `drop_said`'s words. A suite whose
     count came back, or that is no longer kept, says none."""
-    worst: dict[tuple[str, str], int] = {}
+    worst: dict[tuple, int] = {}
     for row in rows:
         got = row.get("count") if isinstance(row, dict) and row.get("kind") == "count" else None
         if not isinstance(got, dict) or not isinstance(got.get("was"), int):
