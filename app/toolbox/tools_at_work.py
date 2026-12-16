@@ -294,6 +294,7 @@ KEEP_PROMPT = (
 )
 SUGGESTED_MOST = 3  # a turn's
 QUOTE_LEAST = 8  # characters of a quote that can be told for the user's (not "yes")
+OWN_SENTENCE = "the user's own sentence that states it, word for word"  # (a quote refused)
 SUGGESTED = (
     "Suggested: {line}. It waits on a card in the chat, where the user keeps it for this project "
     "or for every project: nothing is kept until they click."

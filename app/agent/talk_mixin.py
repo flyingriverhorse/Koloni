@@ -16,6 +16,7 @@ from sqlalchemy import func, literal_column, or_, select, update
 from app import git
 from app.agent import candidates_plans, message_modes
 from app.agent.cards import _changes_nothing
+from app.agent.chat_rows_mixin import ASK_ME_SAID, SAID_PROPERTY
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _lines_written_out
 from app.agent.words import CANT_UNDO, FROM, HANDED, LEADS_LATER, NOT_HEARD
@@ -446,6 +447,10 @@ class TalkMixin:
                 )
                 + (f"\n{RECIPE_RULES}." if running else "")
             )
+            if (
+                not ctx.depth and ASK_ME_SAID in step[1]
+            ):  # (a recipe's lead to open: `_ask_me_said`)
+                spawn["parameters"]["properties"]["said"] = SAID_PROPERTY
 
     def _offered_files(self: "AgentRunner", schemas: list[dict], off: frozenset[str]) -> list[dict]:
         """The schemas where the user attached files: spawn_agent and message_agent take

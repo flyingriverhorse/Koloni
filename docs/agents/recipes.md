@@ -79,7 +79,11 @@ the roles only, and another role keeps how many and their models.
 
 A step can also have **Done when**, **Only if the step before found a problem**, **If it fails**
 (ask me or stop), and **Ask me to approve its work before it goes on**. That last one gives a card with
-**Go on**, **Ask for changes** and **Stop**.
+**Go on**, **Ask for changes** and **Stop**. Where your message already says not to ask you along the way
+("don't ask me, decide yourselves"), the Orchestrator gives that sentence of yours as it opens the recipe's lead and
+KOLONİ keeps it for that run of the recipe: the step goes on with no card, the chat says so quoting you, and Decided for
+you lists it - to take it back, Stop the team (its work still waits on the lead's card). A failed step's card and the
+recipe's end still ask.
 
 Before a step that runs only if a problem was found, a test run that failed is a problem, whatever
 the agent's report says. At any other review step it is one too where the report says nothing is wrong,
