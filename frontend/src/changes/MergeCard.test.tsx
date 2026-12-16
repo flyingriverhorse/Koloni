@@ -370,7 +370,7 @@ test('an old card whose commit was offered before 0.2.0 shows one line - commit 
     />,
   )
   expect(screen.getByRole('group', { name: "Commit of Coder's changes" })).toHaveTextContent(
-    'Not offered as a commit: gone in 0.2.0 - commit it with git.',
+    'The commit this card offered is gone in 0.2.0 - commit it with git.',
   )
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
@@ -451,7 +451,7 @@ test('G1.3, B-84: the kept copy of a recipe turn says how its teams that ended e
   render(<MergeCard merge={kept} name="Lead" also={also} onDecide={vi.fn()} />)
   expect(
     screen.getByText(
-      'Web app: rule broken: Test it was not done. Take in also takes in what Web app left before it stopped.',
+      'Web app: rule broken: Test it was not done. The card also takes in what Web app left before it stopped.',
     ),
   ).toBeInTheDocument()
 })
@@ -625,10 +625,15 @@ test("K-dal-takim: a backlog task's whole turn on a branch - the Orchestrator's 
 
 test('K-dal-takim D2: the branch may be kept, the way is asked once - and no agent is offered to resolve a conflict', async () => {
   const onDecide = vi.fn().mockResolvedValue(undefined)
-  const branch = { name: 'koloni/fix', into: 'main', conflicts: ['lines.txt'], dirty: [], note: null }
+  // (`resolve` as an older server still says it: nothing offers it now.)
+  const branch = { name: 'koloni/fix', into: 'main', conflicts: ['lines.txt'], dirty: [], note: null, resolve: true }
   render(<MergeCard merge={merge({ files: [file('lines.txt')], branch })} name="Coder" onDecide={onDecide} />)
   expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Merge', 'Discard'])
   expect(screen.queryByText(/resolve/)).toBeNull()
+  // What to do instead is said: the Orchestrator sends the agent on.
+  expect(screen.getByRole('note', { name: 'Not merged yet' })).toHaveTextContent(
+    'Ask the Orchestrator to send Coder on: KOLONİ brings main into its branch and Coder puts the files together; its next card merges.',
+  )
   await userEvent.click(screen.getByRole('checkbox', { name: /Keep this branch after merging/ }))
   await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
   expect(onDecide).toHaveBeenCalledWith('approve', {}, { keep_branch: true })

@@ -89,7 +89,7 @@ const state = convState({
       agent_id: 'coder',
       status: 'interrupted',
       kept_in: 'C:/copies/x',
-      files: [{ ...kept, path: 'a.py' }],
+      files: [{ ...kept, path: 'a.py', state: 'ready', note: null }],
     }),
   ],
 })
@@ -116,6 +116,27 @@ test('the three kinds, in order: questions, decisions, ready - the last turn’s
     ['ready', 'merge', 'kept', true],
   ])
   expect(waitingOf(convState())).toEqual([])
+})
+
+test('a kept card with nothing left to take in - its files to copy by hand, or not taken - is a card to answer, not a copy to take in', () => {
+  const left = (state: Merge['files'][number]['state']) =>
+    convState({
+      runs: [run('r', 'completed')],
+      merges: [
+        merge('k', {
+          status: 'interrupted',
+          kept_in: 'C:/copies/x',
+          files: [{ ...kept, path: 'a.py', state }],
+        }),
+      ],
+    })
+  for (const state of ['conflict', 'refused'] as const) {
+    const rows = waitingOf(left(state))
+    expect(rows.map(row => [row.kind, row.key])).toEqual([['decision', 'k']])
+    expect(waitingSummary(rows)).toBe('1 card to copy from or discard')
+  }
+  // With a file to take in it is ready to take in, and said so.
+  expect(waitingSummary(waitingOf(left('ready')))).toBe('1 copy to take in')
 })
 
 test('B-156: a copy that changed nothing is no copy to take in - its Ready for you card still asks, as a decision', () => {
@@ -166,7 +187,10 @@ test('each is answered from the list, at its own card; a question no longer aske
   ).toBeVisible()
 
   const ready = screen.getByRole('region', { name: 'Ready to take in' })
-  await userEvent.click(within(ready).getByRole('button', { name: 'Take in' }))
+  // (The Ready for you card's, first; the kept copy's card under it has a Take in of its own.)
+  const [answer, keptOne] = within(ready).getAllByRole('button', { name: 'Take in' })
+  expect(keptOne).toBeInTheDocument()
+  await userEvent.click(answer)
   expect(on.onAnswer).toHaveBeenCalledWith('ready', 'Take in')
   expect(within(ready).getByText(/kept in/)).toBeInTheDocument()
   cleanup()

@@ -203,8 +203,8 @@ function kickerOf(
         : `${before} — nothing ${applied.length > 0 ? 'more ' : ''}of it can be taken in from here`
 }
 
-/** What a branch's merge waits for: conflicts, your changes in the way, and git's note. */
-function notMergedYet(branch: Branch, pr: boolean) {
+/** What a branch's merge waits for: conflicts (and who puts them together), your changes in the way, and git's note. */
+function notMergedYet(branch: Branch, pr: boolean, name: string) {
   return (
     <div className="muted cmd-approval-note merge-note" role="note" aria-label="Not merged yet">
       {branch.conflicts.length > 0 && (
@@ -223,6 +223,12 @@ function notMergedYet(branch: Branch, pr: boolean) {
       {branch.note && <div>{branch.note}</div>}
       {!pr && branch.conflicts.length + branch.dirty.length > 0 && (
         <div>Merge looks again first: nothing is merged while any of this stands.</div>
+      )}
+      {!pr && branch.conflicts.length > 0 && (
+        <div>
+          Ask the Orchestrator to send {name} on: KOLONİ brings {branch.into ?? 'your branch'} into its branch and{' '}
+          {name} puts the files together; its next card merges.
+        </div>
       )}
     </div>
   )
@@ -440,7 +446,7 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
           {branch.not_taken}
         </div>
       )}
-      {branch && inTheWay > 0 && notMergedYet(branch, pr)}
+      {branch && inTheWay > 0 && notMergedYet(branch, pr, name)}
       {look.length > 0 && (
         <div className="muted cmd-approval-note merge-note" role="note" aria-label="Worth a look">
           <span className="tag tag-warn">Worth a look</span>{' '}

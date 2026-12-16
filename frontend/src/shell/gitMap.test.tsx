@@ -66,7 +66,7 @@ test('each copy says how it stands in words, and how it gets back to the project
         role_name: 'Coder',
         depth: 1,
         provider_name: 'Codex',
-        copy: { state: 'own' },
+        copy: { state: 'own', on_branch: 'koloni/coder-1' },
       }),
       agent('r', 'completed', {
         id: 'docs',
@@ -98,7 +98,7 @@ test('each copy says how it stands in words, and how it gets back to the project
       'copies',
       'Coder',
       'working',
-      '2 files so far · works in its own copy (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
+      '2 files so far · works on branch koloni/coder-1 (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
       'See changes',
     ],
     [
@@ -117,8 +117,16 @@ test('each copy says how it stands in words, and how it gets back to the project
   const recipe = { ...unasked, runs: [run('r', 'running', { teams: [{} as NonNullable<Run['teams']>[number]] })] }
   for (const one of [unasked, task, recipe])
     expect(gitRows(git(), one)[0].small).toBe(
-      '2 files so far · works in its own copy (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
+      '2 files so far · works on branch koloni/coder-1 (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
     )
+  // A plain copy is a recipe step's candidate's: no card waits for it - the pick decides.
+  const candidate = {
+    ...state,
+    agents: state.agents.map(one => (one.id === 'coder' ? { ...one, copy: { state: 'own' as const } } : one)),
+  }
+  expect(gitRows(git(), candidate)[0].small).toBe(
+    "2 files so far · works in its own copy (Codex) · no card: the pick brings the winner into its lead's branch, the others stay on disk",
+  )
 })
 
 test('other branches are compared with the project’s, and what an agent said is held against git', () => {

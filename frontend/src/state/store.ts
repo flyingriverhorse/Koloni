@@ -455,7 +455,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   /** Open or decline a sub-agent that waits for a decision. Throws ApiError. */
   decideSpawn(agentId: string, decision: 'approve' | 'reject'): Promise<void>
   /**
-   * Take an agent's changes into the project - a branch's Merge or pull request (`said`), or a kept copy's Take in all,
+   * Take an agent's changes into the project - a branch's Merge or pull request (`said`), or a kept copy's Take in,
    * with what its card showed of each file (nothing is taken where one moved since: a 409) - or discard them. Throws
    * ApiError.
    */

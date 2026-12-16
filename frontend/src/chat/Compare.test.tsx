@@ -343,7 +343,15 @@ test('while both work their files stay in their copies; a pick that clashes says
     chosen_run_id: 'a',
     sides: [side('a', 'pa', 'alpha-1', 'One.', { kept: true }), side('b', 'pb', 'beta-1', 'Two.', { kept: false })],
   }
-  const { unmount: gone } = render(view(vi.fn().mockResolvedValue(chosen), { ...state, merges: [clash] }))
+  // Every file changed meanwhile: nothing to take in - the card offers no Take in, and the line names none.
+  const { unmount: all } = render(view(vi.fn().mockResolvedValue(chosen), { ...state, merges: [clash] }))
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    /^The project changed meanwhile: copy what you want of it by hand from its folder\.$/,
+  )
+  expect(screen.queryByRole('button', { name: 'Take in' })).toBeNull()
+  all()
+  const some: Merge = { ...clash, files: [...clash.files, kept('ma', 'a').files[0]] }
+  const { unmount: gone } = render(view(vi.fn().mockResolvedValue(chosen), { ...state, merges: [some] }))
   expect(await screen.findByRole('status')).toHaveTextContent(
     /^The project changed meanwhile: Take in takes what it did not change; copy the rest by hand\.$/,
   )

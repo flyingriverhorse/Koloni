@@ -180,7 +180,8 @@ export function tokensLine({ tokens, unreported }: { tokens: number | null; unre
 
 /**
  * The teams of a turn's recipes that ended before their end (B-84, G1.3): why each ended ("Web app: rule broken: Test
- * it was not done."), and the note that Take in takes the one copy in whole - what such a team left in it too. Not a
+ * it was not done."), and the note that its card takes the one copy in whole - what such a team left in it too (the
+ * Orchestrator's kept copy of an older turn: `App`'s `also`, at depth 0 only - so no button is named). Not a
  * team with no recipe (its copy is its own), nor one stopped as its turn ended at Ready for you, nor one whose end is
  * not known (`ended_ready` null: a row of before batch-16).
  */
@@ -197,7 +198,7 @@ export function endedEarly(teams: ChatTeam[], changes: FileChange[], runId: stri
     why: early.filter(state => state.why).map(state => `${state.team}: ${state.why}.`),
     left: early
       .filter(state => changes.some(f => f.status === 'in_copy' && state.agents.includes(f.agent_id ?? '')))
-      .map(state => `Take in also takes in what ${state.team} left before it stopped.`)
+      .map(state => `The card also takes in what ${state.team} left before it stopped.`)
       .join(' '),
   }
 }

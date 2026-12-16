@@ -120,10 +120,12 @@ export function waitingOf(conv: ConvState): Waiting[] {
     ...(last?.plan?.status === 'proposed'
       ? [{ ...decision, key: last.id, agentId: null, what: 'plan' as const, item: last }]
       : []),
+    // (A card with a file to take in is ready to take in; one whose files are all to copy by hand, or not taken, waits
+    // only for a look and a Discard: a card to answer.)
     ...conv.merges
       .filter(m => m.status === 'pending' || keptToTake(m))
       .map(m => ({
-        kind: m.status === 'pending' ? ('decision' as const) : ('ready' as const),
+        kind: m.files.some(f => f.state === 'ready') ? ('ready' as const) : ('decision' as const),
         key: m.id,
         agentId: m.agent_id,
         current: true,
@@ -174,7 +176,7 @@ const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {
   skill: ['skill', 'skills'],
   outside: ['folder outside the project', 'folders outside the project'],
   plan: ['plan', 'plans'],
-  merge: ['Take in to finish', 'Take ins to finish'],
+  merge: ['card to copy from or discard', 'cards to copy from or discard'],
 }
 
 /** What can be answered now, in one line - "1 question · 1 command · 1 copy to take in" - as the canvas says it. */

@@ -97,7 +97,7 @@ interface Props {
   ) => Promise<void>
   /** Approve a plan turn's plan (as edited) or turn it down (with why). */
   onDecidePlan?: (runId: string, decision: SpawnDecision, text?: string, overBudget?: boolean) => Promise<void>
-  /** Take an agent's changes into the project (a branch's Merge, a kept copy's Take in all) or discard them. */
+  /** Take an agent's changes into the project (a branch's Merge, a kept copy's Take in) or discard them. */
   onDecideMerge?: (mergeId: string, decision: SpawnDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
   onAnswer?: (questionId: string, answer: string) => Promise<void>
   onOpenDiscussion?: (discussionId: string) => void

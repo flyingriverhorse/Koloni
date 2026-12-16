@@ -1,6 +1,8 @@
 import type { Merge } from '../api/types'
 
 const files = (count: number) => `${count} file${count === 1 ? '' : 's'}`
+// The server's note on a commit an older card offered (`COMMIT_GONE_ON_CARD`).
+const COMMIT_GONE = 'gone in 0.2.0 - commit it with git'
 
 type Offer = NonNullable<Merge['commit']>
 
@@ -48,7 +50,9 @@ export function Committed({ merge, name }: { merge: Merge; name: string }) {
   if (offer.state === 'committed') return committed(offer, name, merge.files.filter(f => f.state === 'applied').length)
   return (
     <div className="muted cmd-approval-note" role="group" aria-label={`Commit of ${name}'s changes`}>
-      Not offered as a commit: {offer.message}.
+      {offer.message === COMMIT_GONE
+        ? `The commit this card offered is ${COMMIT_GONE}.`
+        : `Not offered as a commit: ${offer.message}.`}
     </div>
   )
 }

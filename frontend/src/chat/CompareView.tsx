@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { errorText } from '../api/client'
-import type { Compare, CompareSide, Provider } from '../api/types'
+import type { Compare, CompareSide, Merge, Provider } from '../api/types'
 import type { SpawnDecision } from '../agents/SpawnApproval'
 import { isKept } from '../changes/copies'
 import { DiffView } from '../changes/DiffView'
@@ -31,6 +31,14 @@ const WAITING: Record<string, string> = {
   completed: 'Done, with no answer written.',
 }
 const n = (value: number | null) => (value === null ? '–' : value.toLocaleString('en-US'))
+
+/** Over the chosen side's kept card: what the project changing meanwhile leaves to you - with Take in where any file can go in. */
+const leftWords = (left: Merge) =>
+  !left.files.some(f => f.state === 'conflict')
+    ? 'Not all of it could be taken yet: decide on its card.'
+    : left.files.some(f => f.state === 'ready')
+      ? 'The project changed meanwhile: Take in takes what it did not change; copy the rest by hand.'
+      : 'The project changed meanwhile: copy what you want of it by hand from its folder.'
 
 /** A side's time, tokens and cost: each a dash while it is not known. */
 const sideMeta = (side: CompareSide) => (
@@ -123,9 +131,7 @@ export function CompareView({ compareId, state, providers, onLoad, onDecide, onD
     left && (
       <>
         <div role="status" className="muted cmd-approval-note">
-          {left.files.some(f => f.state === 'conflict')
-            ? 'The project changed meanwhile: Take in takes what it did not change; copy the rest by hand.'
-            : 'Not all of it could be taken yet: decide on its card.'}
+          {leftWords(left)}
         </div>
         <MergeCard
           merge={left}
