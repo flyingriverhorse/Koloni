@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from app.agent import merge as agent_merge
 from app.agent.merge import _put_back
 from app.workspace import koloni, steering_wrote, write_bytes
 from app.workspace.project_view import standing as standing_files
@@ -41,7 +42,8 @@ def _look(root: Path, before: dict[str, bytes], since: float) -> list:
 def test_a_steering_file_is_kept_as_a_hash_and_still_matches(tmp_path):
     target = tmp_path / "AGENTS.md"
     write_bytes(target, b"be brief\n")
-    ((key, (kept, _at)),) = steering_wrote.WROTE.items()
+    ((key, (kept, _at, counts_from)),) = steering_wrote.WROTE.items()
+    assert counts_from == 0.0  # (KOLONİ's own write: for every look)
     assert key == steering_wrote.key_of(target) and b"be brief" not in kept and len(kept) == 32
     assert steering_wrote.koloni_wrote(target, b"be brief\n", 0.0)
     assert not steering_wrote.koloni_wrote(target, b"other\n", 0.0)
@@ -51,15 +53,41 @@ def test_a_steering_file_is_kept_as_a_hash_and_still_matches(tmp_path):
     assert not steering_wrote.koloni_wrote(target, b"be brief\n", time.monotonic() + 60)
 
 
+@pytest.fixture
+def arrived(monkeypatch):
+    """(the look waits, what was under way at each of its reads): the look's arrival in `settled`'s
+    wait, so that KOLONİ's write is let go only once the look is there - and, by its read of the
+    project (`standing_files` in `_put_back`), the keys of KOLONİ's writes under way just then."""
+    waiting, reads = threading.Event(), []
+
+    class Watched(threading.Condition):
+        def wait(self, timeout=None):
+            waiting.set()
+            return super().wait(timeout)
+
+    monkeypatch.setattr(steering_wrote, "_FLIGHT", Watched())
+    real = agent_merge.standing_files
+
+    def read(root):
+        with steering_wrote._FLIGHT:
+            reads.append(sorted(steering_wrote._UNDER_WAY))
+        return real(root)
+
+    monkeypatch.setattr(agent_merge, "standing_files", read)
+    return waiting, reads
+
+
 def test_a_look_that_comes_while_koloni_writes_a_steering_file_waits_and_takes_nothing_back(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, arrived
 ):
     """`write_bytes` empties the file, then writes it: a command's look in another thread that read
     it in between met neither what was there nor what KOLONİ writes, and took KOLONİ's write back as
     the command's - a Keep / Take back card (`test_places`' random run on Linux CI). The look waits
-    now for the write to end (`settled`)."""
+    now for the write to end (`settled`): held emptied until the look waits, nothing is under way
+    as it reads."""
+    waiting, reads = arrived
     root, before, since = _project(tmp_path)
-    emptied, looking = threading.Event(), threading.Event()
+    emptied = threading.Event()
     opened = os.fdopen
 
     class Held:  # (the handle of KOLONİ's write: emptied, it goes on once the look has come)
@@ -77,7 +105,7 @@ def test_a_look_that_comes_while_koloni_writes_a_steering_file_waits_and_takes_n
 
         def write(self, data):
             emptied.set()
-            assert looking.wait(30)
+            waiting.wait(10)  # (the look has come, and waits for this write)
             return self.file.write(data)
 
     monkeypatch.setattr(os, "fdopen", lambda *args: Held(opened(*args)))
@@ -88,28 +116,29 @@ def test_a_look_that_comes_while_koloni_writes_a_steering_file_waits_and_takes_n
     snapshot, found = dict(before), []
     look = threading.Thread(target=lambda: found.append(_look(root, snapshot, since)))
     look.start()
-    looking.set()
     look.join(60)
     writer.join(30)
+    assert waiting.is_set() and reads and not any(reads), reads  # (it waited; read with none)
     assert found == [[]] and (root / "AGENTS.md").read_bytes() == b"new\n", found
     assert snapshot["AGENTS.md"] == b"new\n"  # (what the write left: never b"" adopted)
 
 
 def test_kolonis_own_dot_koloni_write_met_half_way_by_a_look_takes_nothing_back(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, arrived
 ):
     """`koloni.write` writes `<name>.koloni-tmp` beside the file, then moves it into place. A look
     in another thread between the two met that file written aside, on record nowhere: it deleted it,
     asked Keep / Take back as the command's, and KOLONİ's own move then failed - the user's rules
     not saved. The look waits now; the file is on record with the bytes written."""
+    waiting, reads = arrived
     (tmp_path / ".koloni").mkdir()
     before, since = standing_files(tmp_path), time.monotonic()
-    written, looking = threading.Event(), threading.Event()
+    written = threading.Event()
     replace = koloni._replace
 
     def held(temp, target):
         written.set()
-        assert looking.wait(30)
+        waiting.wait(10)  # (the look has come, and waits for this write)
         return replace(temp, target)
 
     monkeypatch.setattr(koloni, "_replace", held)
@@ -119,9 +148,9 @@ def test_kolonis_own_dot_koloni_write_met_half_way_by_a_look_takes_nothing_back(
     found = []
     look = threading.Thread(target=lambda: found.append(_look(tmp_path, dict(before), since)))
     look.start()
-    looking.set()
     look.join(60)
     writer.join(30)
+    assert waiting.is_set() and reads and not any(reads), reads  # (it waited; read with none)
     assert found == [[]] and (tmp_path / ".koloni" / "rules.md").read_text() == "be brief\n", found
     assert not (tmp_path / ".koloni" / "rules.md.koloni-tmp").exists()
 
@@ -202,26 +231,32 @@ def test_a_merge_window_blesses_only_what_koloni_vouches(tmp_path):
     assert (root / "AGENTS.md").read_bytes() == b"old\n"
 
 
-def test_a_look_inside_a_merge_window_waits_and_adopts_nothing_of_a_command(tmp_path):
+def test_a_look_inside_a_merge_window_waits_and_adopts_nothing_of_a_command(tmp_path, arrived):
     """B4: a look comes while the merge is under way and a command wrote meanwhile: it waits for the
     merge to end, takes the command's bytes back, and its snapshot never holds them."""
+    waiting, reads = arrived
     root, before, since = _project(tmp_path)
     key = steering_wrote.key_of(root / "AGENTS.md")
-    snapshot, found, looking = dict(before), [], threading.Event()
-
-    def look():
-        looking.set()
-        found.append(_look(root, snapshot, since))
-
+    snapshot, found = dict(before), []
     with steering_wrote.writing_all([key]) as vouched:
         (root / "AGENTS.md").write_bytes(b"INJECTED\n")
-        watcher = threading.Thread(target=look)
+        watcher = threading.Thread(target=lambda: found.append(_look(root, snapshot, since)))
         watcher.start()
-        assert looking.wait(30)
-        assert found == []  # (it waits while the merge is under way)
+        waiting.wait(10)  # (the look has come, and waits for the merge)
         vouched[key] = b"git merged\n"
     watcher.join(60)
+    assert waiting.is_set() and reads and not any(reads), reads  # (it waited; read with none)
     assert found == [["AGENTS.md"]] and snapshot["AGENTS.md"] != b"INJECTED\n", (found, snapshot)
+
+
+def test_a_look_waits_only_for_kolonis_writes_at_its_own_project(tmp_path):
+    """Review round 3 (a): one slow merge in one project holds no look in another."""
+    root, before, since = _project(tmp_path / "here")
+    elsewhere = steering_wrote.key_of(tmp_path / "there" / "AGENTS.md")
+    started = time.monotonic()
+    with steering_wrote.writing_all([elsewhere], seconds=60):
+        assert _look(root, dict(before), since) == []
+    assert time.monotonic() - started < 30
 
 
 def test_a_failed_write_leaves_no_record_that_lets_any_content_stand(tmp_path):
@@ -241,16 +276,25 @@ def test_a_failed_write_leaves_no_record_that_lets_any_content_stand(tmp_path):
     assert _look(root, dict(before), since) == ["AGENTS.md"]
 
 
-def test_a_second_look_never_puts_back_what_the_first_took_out(tmp_path):
-    """Review finding 3: command A writes AGENTS.md unnamed; command B starts (its snapshot holds
-    A's bytes); A's look takes them back; B's look saw "injected, now old" and put the injected
-    bytes back. The put-back is KOLONİ's own write on record now: B's look takes nothing."""
-    root, before_a, since_a = _project(tmp_path)
-    (root / "AGENTS.md").write_bytes(b"INJECTED\n")
+@pytest.mark.parametrize("first", ["A", "B"])
+@pytest.mark.parametrize("what", ["a write", "a deletion"])
+def test_two_commands_looks_in_either_order_never_let_an_unnamed_write_stand(tmp_path, first, what):
+    """Review findings 3 (round 2) and 2 (round 3): command A writes - or deletes - AGENTS.md
+    unnamed and runs on; command B starts (its snapshot holds A's doing); the file changes again
+    (a decoy). Whichever look ends first, A's unnamed doing gets its card and does not stand: a
+    look's put-back is on record for the looks that began at or after it only - never for A's."""
+    root, before_a, _ = _project(tmp_path)
+    since_a = time.monotonic() - 1.0  # (A began a second before B: never in one clock tick)
+    if what == "a write":
+        (root / "AGENTS.md").write_bytes(b"INJECTED\n")
+    else:
+        (root / "AGENTS.md").unlink()
     before_b, since_b = standing_files(root), time.monotonic()
-    assert _look(root, before_a, since_a) == ["AGENTS.md"]
-    assert _look(root, before_b, since_b) == []
-    assert (root / "AGENTS.md").read_bytes() == b"old\n"
+    (root / "AGENTS.md").write_bytes(b"decoy\n")
+    looks = {"A": (before_a, since_a), "B": (before_b, since_b)}
+    took = {one: _look(root, *looks[one]) for one in (first, "B" if first == "A" else "A")}
+    assert took["A"] == ["AGENTS.md"], (took, (root / "AGENTS.md").read_bytes())
+    assert (root / "AGENTS.md").read_bytes() == b"old\n", took
 
 
 @pytest.mark.parametrize("kind", ["worktrees", "copies"])

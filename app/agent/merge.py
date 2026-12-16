@@ -78,7 +78,7 @@ from app.workspace import (
 from app.workspace.project_view import LINK as STANDING_LINK
 from app.workspace.project_view import _is_link, hooks_folder
 from app.workspace.project_view import standing as standing_files
-from app.workspace.steering_wrote import key_of, koloni_wrote, settled, writing_all
+from app.workspace.steering_wrote import koloni_wrote, put_back, settled
 
 # Measured 29 Oct: `npm ci` / `uv venv` in a copy empty the project's own node_modules /
 # .venv through the junction (`commands._REBUILDERS` asks them); a root lockfile rewritten from
@@ -1019,7 +1019,7 @@ def _put_back(
     # Git ignores an agent's scratch now - KOLONİ's own write, which this look lets
     # stand. (In the thread, in a caller's shield: no await a Stop could cut before the put-back.)
     koloni.scratch(str(root), made=True)
-    now = settled(lambda: standing_files(root))  # (never a write of KOLONİ's half done)
+    now = settled(root, lambda: standing_files(root))  # (never a write of KOLONİ's half done)
     taken: list[Taken] = []
     let: set[str] = set()
     here = str(root.resolve())
@@ -1041,7 +1041,7 @@ def _put_back(
             failed: str | None = "named"
         else:
             failed, said, back = _take_back(
-                root, rel, was, theirs, keep_in, (stand or {}).get(rel.casefold())
+                root, rel, was, theirs, keep_in, (stand or {}).get(rel.casefold()), since
             )
             taken.append((rel, theirs, failed, said))
             if not failed:  # (what is on disk now)
@@ -1084,10 +1084,12 @@ def _take_back(
     theirs: bytes | None,
     keep_in: Path | None,
     other: Written | None,
+    since: float,
 ) -> tuple[str | None, str | None, bytes | None]:
     """Put `rel` back: to `was` (before the command) - or, written over a recorded write of
-    another's (`other`), to what that left where known. Why it could not be (None: it is), what
-    is said of it, and what it holds now."""
+    another's (`other`), to what that left where known - KOLONİ's write for the looks that began at
+    `since` or after (`put_back`). Why it could not be (None: it is), what is said of it, and what
+    it holds now."""
     said = [_keep_aside(keep_in, rel, theirs)] if theirs is not None and keep_in else []
     link = was is not None and was.startswith(STANDING_LINK)
     if link and was is not None:
@@ -1103,7 +1105,7 @@ def _take_back(
             if other.known
             else "put back to before the run"
         )
-    return _restore(root, rel, back), "; ".join(said) or None, back
+    return put_back(_restore, root, rel, back, since), "; ".join(said) or None, back
 
 
 def _keep_aside(keep_in: Path, rel: str, data: bytes) -> str:
@@ -1161,15 +1163,6 @@ def _restore_no_link(path: Path) -> None:
 
 
 def _restore(root: Path, rel: str, held: bytes | None) -> str | None:
-    """`_restored`, KOLONİ's own write on record (`steering_wrote`): another look meanwhile waits
-    for it, and never puts back what it took out."""
-    with writing_all([key := key_of(root / rel)]) as vouched:
-        if (failed := _restored(root, rel, held)) is None:
-            vouched[key] = held
-    return failed
-
-
-def _restored(root: Path, rel: str, held: bytes | None) -> str | None:
     """Make a project file hold `held` again - None: there is none (nor a folder that took a
     link's place, emptied first) -, by a new file put in its place (a hard link to it stays
     as it was); a link or a junction there now is taken away itself, never what it leads to.

@@ -11,10 +11,12 @@ import contextlib
 import subprocess
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
 import app.git
+from app.agent import merge as agent_merge
 from app.agent import observe_mixin, take_in_gates
 from app.workspace import steering_wrote
 from tests.test_agent_commands import cmd
@@ -99,8 +101,14 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
     agents = project_dir / "AGENTS.md"
     agents.write_text("old\n")
     key = steering_wrote.key_of(agents)
-    emptied, looking = threading.Event(), threading.Event()
+    emptied, waiting, reads = threading.Event(), threading.Event(), []
     writing, put_back = steering_wrote.writing, observe_mixin._put_back
+    read = agent_merge.standing_files
+
+    class Watched(threading.Condition):  # (the look's arrival in `settled`'s wait)
+        def wait(self, timeout=None):
+            waiting.set()
+            return super().wait(timeout)
 
     @contextlib.contextmanager
     def held_write(at, data):
@@ -108,15 +116,21 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
             if at == key and not emptied.is_set():
                 agents.write_bytes(b"")  # (as `write_bytes` empties it, before it writes)
                 emptied.set()
-                assert looking.wait(30), "the command's look never came"
+                waiting.wait(10)  # (the look has come, and waits for this write)
             yield
 
     def held_look(root, before, *more):
-        if not looking.is_set():
+        if not emptied.is_set():
             assert emptied.wait(30), "KOLONİ never wrote AGENTS.md"
-            looking.set()
         return put_back(root, before, *more)
 
+    def looked_at(root):  # (what of KOLONİ's was under way as the look read)
+        with steering_wrote._FLIGHT:
+            reads.append(sorted(steering_wrote._UNDER_WAY))
+        return read(root)
+
+    monkeypatch.setattr(steering_wrote, "_FLIGHT", Watched())
+    monkeypatch.setattr(agent_merge, "standing_files", looked_at)
     monkeypatch.setattr(steering_wrote, "writing", held_write)
     monkeypatch.setattr(observe_mixin, "_put_back", held_look)
     client, model = told(None, Endless())
@@ -127,6 +141,7 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
     written = _landed(client, writing_chat, agents, "old\n")
     wait_run(client, writing_chat, second)
     asked = _asked_or_over(client, commanding)
+    assert waiting.is_set() and reads and not any(reads), reads  # (it waited; read with none)
     assert asked == [], (asked, _now(agents), written)
     wait_run(client, commanding, first)
     assert _now(agents) == written
@@ -159,16 +174,34 @@ def test_a_look_while_git_merges_an_agents_branch_into_the_project_takes_nothing
 
 
 @needs_git
+@pytest.mark.parametrize("when", ["after the merge", "before its commit"])
 def test_a_command_that_writes_over_a_merge_just_made_is_taken_back(
     make_client,
     wait_run,
     repo,  # noqa: F811
     monkeypatch,
+    when,
 ):
     """Review B1: what a command writes over AGENTS.md right after git merged it is the command's -
-    the merge's record is the commit's bytes, not what the folder holds: a card."""
+    the merge's record is git's own bytes as the squash left them in the index, not what the folder
+    holds: a card. `before its commit`: written between the squash and KOLONİ's commit, which takes
+    the folder's bytes (the commit holding them is older than this branch) - never on record."""
+    if when == "before its commit":
+        fed = app.git._fed
+
+        def held_fed(*args, **kwargs):
+            # (KOLONİ's commit of the squash, in the project - not a Coder's on its branch)
+            if "commit" in args and Path(args[0]).resolve() == repo.resolve():
+                (repo / "AGENTS.md").write_bytes(b"INJECTED\n")
+            return fed(*args, **kwargs)
+
+        monkeypatch.setattr(app.git, "_fed", held_fed)
     client, commanding, first, _written = _merged_while_looking(
-        make_client, wait_run, repo, monkeypatch, b"INJECTED\n"
+        make_client,
+        wait_run,
+        repo,
+        monkeypatch,
+        b"INJECTED\n" if when == "after the merge" else None,
     )
     asked = _asked_or_over(client, commanding)
     assert [options for _said, options in asked] == [["Keep", "Take back"]], asked
