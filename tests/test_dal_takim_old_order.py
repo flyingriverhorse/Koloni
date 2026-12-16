@@ -18,34 +18,23 @@ Each is pinned nowhere else in that order:
   commits are not on origin. With take_in a pull request is the user's click alone
   (test_take_in_branch::test_a_pull_request_projects_branch_waits_take_in_never_pushes_and_the_click_opens_it,
   ::test_a_pull_requests_ask_is_said_on_the_card_and_nothing_goes_up_before_a_click_may).
-- A pull request whose `gh pr create` failed after its push, opened again by the next click with no
-  second push: parked for a FINDING (its docstring), not with the plain code.
-- A go-on where the stopped agent's branch is checked out elsewhere gets a plain copy, its work
-  taken in from it. NOTHING PINS THAT ROUTE WITH TAKE_IN ON: the stopped work keeps its worktree,
-  which holds the branch; with that worktree deleted by hand and the branch checked out elsewhere
-  (tried, K3a piece 3b) the go-on does not get a plain copy - its work ends "could not be committed"
-  and is kept in its folder for the user (the inventory's C19 route, K3b).
+(A pull request that failed after its push, and a go-on where its branch is checked out elsewhere,
+moved to test_dal_takim with take_in on: K3b-1.)
 """
 
 import pytest
 
-from app.db.models import Agent
 from tests import test_dal_takim
 from tests.conftest import Gate
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import calls, write
+from tests.test_claim_scenarios import write
 from tests.test_dal_takim import (
-    GO_ON,
     RESOLVING,
-    STOP_ON_BRANCH,
     clashing,
-    gh_calls,
-    keeping,
     on_branch,
     pr_run,
     pushed_main,
     run,
-    told,
     worktrees,
 )
 from tests.test_parallel import until
@@ -305,74 +294,3 @@ def test_the_users_own_commits_not_on_origin_never_go_up_with_a_pull_request(
     assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["merges"][0]["commit"]["state"] == "pull_request"
-
-
-def test_a_pull_request_that_failed_after_its_push_is_opened_again_without_a_second_push(
-    make_client, wait_run, repo, github, tmp_path, monkeypatch
-):
-    """FINDING F3b-2 (K3a piece 3b, parked for it - not with the plain take-in code): from a kept
-    card the retry never comes - `_pr_waiting` hands `_pull_request` a new `{}` as `sent` at each
-    click, so the second click pushes again and is refused ("origin already has a branch named
-    koloni/fix: nothing was pushed"), every click after the same."""
-    bare, log = github
-    once = tmp_path / "fail-once"
-    once.write_text("x")
-    monkeypatch.setenv("FAKE_GH_FAIL_ONCE", str(once))
-    client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
-    merge = card(client, cid)
-    assert "was pushed to origin, but gh pr create failed" in merge["branch"]["note"]
-    sha = run(bare, "rev-parse", "refs/heads/koloni/fix")
-    assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    (merge,) = snap["merges"]
-    assert merge["commit"]["state"] == "pull_request" and merge["commit"]["sha"] == sha
-    assert len([one for one in gh_calls(log) if one[:2] == ["pr", "create"]]) == 2
-
-
-def test_told_to_go_on_where_its_branch_is_checked_out_elsewhere_an_agent_gets_a_copy(
-    make_client, wait_run, repo, tmp_path
-):
-    held = Gate()
-    models: list = []
-    client, cid, run_id = on_branch(
-        keeping(make_client, models),
-        repo,
-        [
-            *STOP_ON_BRANCH,
-            step(edit("two", "TWO-fresh", "e2")),
-            text("done"),
-            step(edit("TWO-fresh", "TWO-third", "e3")),
-            text("third"),
-        ],
-        then=[held.step(GO_ON), text("first"), GO_ON],
-    )
-    held.wait_partial()
-    run(repo, "worktree", "add", str(tmp_path / "elsewhere"), "koloni/fix")
-    held.release()
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    ((_status, said),) = calls(snap, "Lead", "message_agent")
-    assert "its branch koloni/fix could not be opened again" in said
-    assert lines(repo)[1] == "TWO-fresh"
-    # (The branch keeps its work: KOLONİ never deletes a branch it could not open.)
-    assert run(repo, "show", "koloni/fix:lines.txt").splitlines()[1] == "TWO-agent"
-    assert "its branch koloni/fix could not be opened again" in told(models[0])[-2][0]
-    # (On record apart from `on_branch`, which the git map reads as the team on it.)
-    coder = next(a for a in snap["agents"] if a["role_name"] == "Coder")
-    assert "on_branch" not in coder["copy"]
-    with client.app.state.session_factory() as session:
-        record = session.get_one(Agent, coder["id"]).copy
-    assert record["left_on"] == "koloni/fix" and record["start"][0] == "main" and record["tip"]
-    # Its work went in from that copy: a later go-on, the branch free again, does not open the old
-    # half-done branch over it - the agent is told, and goes on from the project.
-    run(repo, "worktree", "remove", "--force", str(tmp_path / "elsewhere"))
-    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
-        "run"
-    ]["id"]
-    snap = wait_run(client, cid, second, timeout=LONG)
-    assert [m["status"] for m in snap["merges"]] == ["applied", "applied"]
-    assert lines(repo)[1] == "TWO-third"
-    assert told(models[0])[-1][-1] == (
-        "You are not going on on your branch: its work went in from a copy since, not from its "
-        "branch koloni/fix. You work from the project as it is now: read each file "
-        "again before you change it."
-    )

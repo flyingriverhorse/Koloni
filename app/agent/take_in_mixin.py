@@ -66,6 +66,7 @@ from app.agent.take_in_texts import (
     WAY_THEIRS,
     WORKTREE_KEPT,
 )
+from app.agent.waiting import NO_START, NOTHING_TO_MERGE
 from app.agent.waiting import _unsaved_names as _unsaved_names
 from app.agent.waiting import held_name as held_name
 from app.agent.waiting import paths_said as paths_said
@@ -256,16 +257,15 @@ class TakeInMixin:
 
     def _held_for_lead(self: "AgentRunner", owner: Ctx, copy: copies.Copy) -> bool:
         """Whether a sub-agent's copy waits for its Orchestrator's take_in: in a turn that takes
-        work in (`_takes_in`), not a candidate's, its copy of the project itself - of an agent
-        whose facts go to the one who can call take_in (`_opened_by_lead`): a recipe's lead's
-        branch too, one card a team."""
+        work in (`_takes_in`), not a candidate's, its copy of the project itself - whoever opened
+        it (K3b-1: one an agent opened too - its card is in the Orchestrator's list, take_in finds
+        it by name): a recipe's lead's branch too, one card a team."""
         return (
             bool(owner.depth)
             and self._takes_in(owner.run_id)
             and owner.agent_id not in self._candidates
             and owner.root is not None
             and _project_key(copy.project) == _project_key(owner.root)
-            and self._opened_by_lead(owner)
         )
 
     def _opened_by_lead(self: "AgentRunner", owner: Ctx) -> bool:
@@ -273,8 +273,8 @@ class TakeInMixin:
         message_agent going on with an earlier turn's agent: its facts go to the Orchestrator,
         which can take its work in. Not an agent KOLONİ opens by
         itself (`PROOF_CALL`: its fix ladder, a reviewer's fixer - the Orchestrator's answer is
-        over by then), nor one a sub-agent opened (a team's lead hears its facts): their work
-        goes in as 0.1.13's does (the fourth review, 12 Dec 2026)."""
+        over by then), nor one a sub-agent opened (a team's lead hears its facts): no branch at
+        their spawn - their line's first write makes one (`_line_on_branch`)."""
         from app.checked.proof import PROOF_CALL
 
         with self._factory() as session:
@@ -389,30 +389,29 @@ class TakeInMixin:
         this turn on it - dropped (`_branch_ready`, one step a Stop does not split); its tests run
         as `_merge_branch` runs them; then kept on the same card a plain copy gets
         (`_kept_for_lead`), its branch on it. Nothing waits on that card: the turn ends; a Stop
-        meanwhile keeps it with its check cut short, an error as `_waits_aside` keeps a copy. None:
-        0.1.13's way in (`_merge_branch`) - a pull request's project, no start on record, git
-        refused the commit, nothing to merge, git did not say."""
+        meanwhile keeps it with its check cut short, an error as `_waits_aside` keeps a copy. Git
+        refused the commit, or no start is on record: a waiting branch card all the same
+        (`_refused_card`, C19); its worktree not read: kept whole as 0.1.13 kept it, taken only by
+        the user's click (`_branch_unread`). Nothing to merge and nothing unsaved: the branch goes
+        as 0.1.13's did - never by `_merge_branch` (K3b-1)."""
         try:
             ready = await to_its_end(self._branch_ready(owner, copy))
-        except (git.Refused, OSError) as exc:  # (KOLONİ's commit refused, or its worktree not read
-            from app.agent import KEPT  # - on a card, as 0.1.13 kept it: never merged unasked)
-
+        except git.Refused as exc:  # (KOLONİ's commit refused: a waiting branch card all the same)
             ended()
-            how = "committed" if isinstance(exc, git.Refused) else "read"
-            why = f"its branch {copy.branch} could not be {how}: {exc}"
-            # (Its card records the tip it shows - a refusal may come after the commit: its
-            # Discard deletes the branch only at that tip, never a commit made since.)
-            # shortcut: read on the event loop - an await here would let a Stop (held by
-            # `to_its_end`) land before the card is made; one quick rev-parse.
-            tip = tip_now(copy.project, copy.branch or "")
-            with self._factory() as session:
-                record = session.get_one(Agent, owner.agent_id).copy or {}
-            self._set_agent(owner.cid, owner.agent_id, copy={**record, "shown": tip})
-            self._keep_copy(owner.agent_id, why)
-            return KEPT.format(name=owner.name, why=why, folder=copy.root)
-        if not isinstance(ready, tuple):  # (None, or dropped with a secret given this turn)
-            if ready is not None:
-                ended()
+            why = f"its branch {copy.branch} could not be committed: {exc}"
+            return await to_its_end(self._refused_card(owner, copy, why))
+        except Exception as exc:  # (its worktree not read, or else: kept whole, for a click alone)
+            ended()
+            return self._branch_unread(
+                owner, copy, f"its branch {copy.branch} could not be read: {exc}"
+            )
+        if not isinstance(ready, tuple):  # (no start, nothing to merge, a secret given this turn)
+            ended()
+            if ready is None:
+                return await to_its_end(self._refused_card(owner, copy, NO_START))
+            if ready == NOTHING_TO_MERGE:  # (looked at: nothing on it, nothing in its worktree)
+                self._drop_copy(owner.agent_id, "merged")
+                return ""
             return ready
         files, state, why = ready
         stops = (self._stopped_one.get(owner.agent_id), self._halt_why.get(owner.agent_id))
@@ -444,7 +443,8 @@ class TakeInMixin:
         says (`_branch_stands`), which way it goes (`finish_way`: a pull request's, or asked where
         none is chosen and origin is on GitHub, as 0.1.13's card asks) and git's config as the
         turn's first worktree found it (a pull request's push asks where it changed); and why
-        take_in leaves it to the user where it does not go by merge. None: 0.1.13's way in."""
+        take_in leaves it to the user where it does not go by merge. None: no start on record;
+        `NOTHING_TO_MERGE` where it holds nothing."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, owner.cid)
             mode, project_id = conversation.permission_mode, conversation.project_id
@@ -483,7 +483,7 @@ class TakeInMixin:
             None if look["files"] else await asyncio.to_thread(waiting.unsaved_work, copy)
         )
         if not look["files"] and not holds:
-            return None
+            return NOTHING_TO_MERGE
         files = await asyncio.to_thread(_branch_files, copy, look, mode, held)
         _merged, _secret, blocked, noted, _asks, said_too = await self._branch_stands(
             copy, look, files, project_id
@@ -704,9 +704,10 @@ class TakeInMixin:
             check = session.get_one(Merge, merge_id).check
             way = session.get_one(Project, session.get_one(Conversation, ctx.cid).project_id)
             seen = (pr["config"], None if said.get("way") else way.finish_way)
+        sent = state.setdefault("sent", {})  # (pushed, `gh pr create` failed: the next only opens)
         try:
             opened = await self._pull_request(
-                ctx, copy, look, pr["repo"] or "", state.get("line") or "", check, {}, seen
+                ctx, copy, look, pr["repo"] or "", state.get("line") or "", check, sent, seen
             )
         except git.Refused as exc:
             state["note"] = f"no pull request was opened: {exc}"
@@ -746,7 +747,9 @@ class TakeInMixin:
             line = _merge_line(ctx, copy, state)
             done = {"state": "committed", "message": line, "sha": done or None, "holds": holds}
         done["notes"] = await self._keep_branch(copy, said, look["tip"])
-        holds = await asyncio.to_thread(git.unsaved, copy.root)  # (None: nothing but commits)
+        holds = (  # (None: nothing but commits - or no worktree at all, C18's)
+            await asyncio.to_thread(git.unsaved, copy.root) if copy.root.exists() else None
+        )
         if holds:
             done["notes"] = [*(done["notes"] or []), WORKTREE_KEPT.format(folder=copy.root)]
         with self._factory() as session:
@@ -909,7 +912,10 @@ class TakeInMixin:
         except (OSError, ValueError):  # (its folder unread: the branch is still compared)
             if decision != "approve":
                 await self._discard_unread(ctx, merge_id, root, record)
-            return None if decision != "approve" else False
+                return None
+            held = tree or copies.place(runtime, name) / copies.TREE
+            if (copy := waiting.from_ref(root, held, record)) is None:  # (C18: from its branch)
+                return self._gone_now(ctx, merge_id, root)  # (F3b-4b: closed, both gone)
         if decision == "approve":
             if not (said.get("click") or said.get("take_in")):
                 return False
@@ -1032,6 +1038,7 @@ class TakeInMixin:
         key = name.casefold()
         with self._factory() as session:
             chain = chain_of(session, ctx.run_id)
+            self._gone_closed(session, ctx)  # (F3b-4b: a card of nothing stands in no one's way)
             cards = [(m, a) for m, a in _waiting(session, ctx.cid) if _is(a, key)]
             if handle is not None:
                 one = [m.id for m, _a in cards if m.id[:HANDLE_LEN] == handle]
@@ -1424,11 +1431,6 @@ def _of_commit(check: dict | None) -> dict | None:
     if check:
         check["checked"] = None
     return check
-
-
-def tip_now(project: Path, branch: str) -> str | None:
-    """The commit a branch of KOLONİ's is at now; None where it is gone or git does not say."""
-    return _tip_known(project, branch)[0]
 
 
 def _tip_known(project: Path, branch: str) -> tuple[str | None, bool]:

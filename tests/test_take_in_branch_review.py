@@ -194,7 +194,8 @@ def test_after_a_merge_a_worktree_holding_more_stays_and_the_card_says_where(
 def test_a_hand_deleted_worktree_says_its_branch_is_still_in_git(
     make_client, wait_run, project_dir
 ):
-    """rev-d2 c6."""
+    """rev-d2 c6; K3b-1 (C18): its card stays over the restart - git still has its branch, which
+    its Merge takes (test_old_kept_cards) - and the branch is not touched."""
     import shutil
     from pathlib import Path
 
@@ -205,7 +206,7 @@ def test_a_hand_deleted_worktree_says_its_branch_is_still_in_git(
     client, _model = make_client({})
     client.headers["Origin"] = ORIGIN
     (card,) = snap_of(client, cid)["merges"]
-    assert "its branch koloni/two is still in git" in card["files"][0]["note"]
+    assert card["status"] == "kept" and card["kept_in"] == merge["kept_in"], card
     assert "koloni/two" in branches(project_dir)
 
 
@@ -972,10 +973,12 @@ def test_a_kept_branch_card_with_no_commit_on_record_keeps_its_branch_and_says_w
 
     real, armed = kgit.holding, [1]
 
+    # (K3b-1: a refused commit or look keeps a waiting branch card, C19 - a plain kept card of a
+    # branch comes from a worktree that could not be read, as 0.1.13 kept it)
     def refused_once(*args, **more):
         if armed:
             armed.clear()
-            raise kgit.Refused("made-up: git did not answer in time")
+            raise OSError("made-up: the worktree could not be read")
         return real(*args, **more)
 
     monkeypatch.setattr(kgit, "holding", refused_once)
