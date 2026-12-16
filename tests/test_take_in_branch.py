@@ -865,6 +865,10 @@ def test_open_pull_request_stays_the_users_click(make_client, wait_run, repo, gi
         headers={"Origin": "http://elsewhere.example"},
     )
     assert went.status_code == 403, went.text
+    own = client.headers.pop("Origin")  # (and one that says nothing of where it is from)
+    went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+    client.headers["Origin"] = own
+    assert went.status_code == 403, went.text
     with client.app.state.session_factory() as session:  # (a card made before 0.2.0)
         row = session.get_one(Merge, merge["id"])
         row.branch = {**row.branch, "way": "pull_request", "ask_way": True, "pr_off": None}
