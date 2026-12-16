@@ -116,8 +116,8 @@ def test_new_tests_and_the_green_words():
     ]
     assert proof_before.green_said(None, 3, 0) == []
     assert proof_before.green_said({"ran": 214, "skipped": 3}, 210, 9) == [
-        "Tests went from 214 to 210 (4 removed)",
-        "Skipped rose from 3 to 9",
+        "214 → 210: 4 fewer tests ran than at the last passing run",
+        "6 more skipped than at the last passing run",
     ]
     assert proof_before.green_said({"ran": 4, "skipped": 0}, 5, 0) == []
 
@@ -316,40 +316,3 @@ def test_a_file_the_turn_changed_anywhere_in_the_output_makes_it_the_turns(tmp_p
     assert proof_before.lint_findings("a.py:1:1: E1\n", tmp_path, "src", ["src/a.py"]) is None
     # (not a name that only ends like it)
     assert proof_before.lint_findings("old.py:3:1: F821 `y`\n", tmp_path, ".", ["d.py"]) is not None
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "Makefile",
-        "tests/__init__.py",
-        "tests/plugins/collect.py",
-        "web/vitest.workspace.ts",
-        "vitest.projects.ts",
-        "jest.setup.js",
-        "cypress.config.ts",
-        # (the fix ladder's own list, 0.1.14: moved here with `steers_tests`)
-        "conftest.py",
-        "tests/conftest.py",
-        "pytest.ini",
-        "tox.ini",
-        ".pytest.ini",
-        "pytest.toml",
-        ".pytest.toml",
-        "vitest.workspace.ts",
-        "setup.cfg",
-        "pyproject.toml",
-        "noxfile.py",
-        "package.json",
-        "vitest.config.ts",
-        "vite.config.mts",
-        "jest.config.js",
-        "karma.conf.js",
-        ".mocharc.yml",
-        "playwright.config.ts",
-    ],
-)
-def test_what_decides_which_tests_run_steers_them(path):
-    steers_tests = proof_before.steers_tests
-    assert steers_tests(path) and not steers_tests("tests/test_calc.py")
-    assert not steers_tests("src/tests.py") and not steers_tests("src/config.py")

@@ -82,7 +82,7 @@ def deletes(client, project_dir, path):
     return deleted
 
 
-def test_a_deleted_test_is_a_failed_row(make_client, wait_run, project_dir):
+def test_a_deleted_test_file_is_a_fact_note(make_client, wait_run, project_dir):
     (project_dir / "tests").mkdir()
     (project_dir / "tests" / "test_old.py").write_text(TEST_A, encoding="utf-8")
     executor = ScriptedExecutor([PASS])
@@ -91,7 +91,8 @@ def test_a_deleted_test_is_a_failed_row(make_client, wait_run, project_dir):
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     snap = wait_run(client, cid, run_id)
     rows = [(row["state"], row["text"]) for row in checked(snap)]
-    assert ("failed", "Test removed: tests/test_old.py") in rows, rows
+    assert ("note", "Test file removed: tests/test_old.py") in rows, rows
+    assert not any(state == "failed" for state, _text in rows), rows
 
 
 def old_off(client, cid=None) -> None:
@@ -189,4 +190,4 @@ def test_a_test_a_command_deleted_is_said_removed(make_client, wait_run, project
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     rows = texts(wait_run(client, cid, run_id))
     assert proof.UNRECORDED.format(command="test_b.py - python rm.py") in rows, rows
-    assert proof.TEST_REMOVED.format(path="test_b.py") in rows, rows
+    assert proof.TEST_REMOVED.format(files="test_b.py") in rows, rows

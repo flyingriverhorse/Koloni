@@ -254,8 +254,8 @@ class BeforeMixin:
         (`Project.tests_green`): fewer tests, or more skipped, is said as a fact - a "count" note
         (`proof_before.green_said`), never a failure: the Orchestrator and the user judge it (the
         owner, 16 Dec 2026). This run is the last passing one from now on. Each pass of the turn
-        is held to the count as the turn first found it (`Proof.green_was`): a second run_checks
-        says the drop again. Its key, "<folder> <command>", as it is written there - its folder in
+        is held to the first count of it the turn met (`Proof.green_was`): a later run_checks says
+        the drop again. Its key, "<folder> <command>", as it is written there - its folder in
         any case where the disk has one (a run carried there may have been named in another)."""
         ran, skipped = counts["passed"] + counts["failed"], counts["skipped"]
         with self._factory() as session:
@@ -263,7 +263,9 @@ class BeforeMixin:
             if project is None:
                 return
             key = _green_key(project.tests_green or {}, run)
-            was = held.green_was.setdefault(key, (project.tests_green or {}).get(key))
+            if held.green_was.get(key) is None:  # (the first count of it the turn met)
+                held.green_was[key] = (project.tests_green or {}).get(key)
+            was = held.green_was[key]
             for one in proof_before.green_said(was, ran, skipped):
                 self._said_once(held, proof.row("count", "note", one, run.command))
             project.tests_green = {

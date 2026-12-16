@@ -9,6 +9,7 @@ import json
 
 import pytest
 
+from app.checked import proof
 from app.judge import push_ask
 from app.judge.push_ask import Said, Word
 
@@ -450,9 +451,28 @@ def test_every_row_of_the_pass_is_counted_a_failure_or_an_unfinished_run_too():
 
 
 def test_a_deleted_test_is_said_as_a_fact():
-    # (S4: run_checks has no Reviewer - no hold of one is a fact of its answer)
-    fact = push_ask.tests_fact(ran([run_row("passed", 74)], "red", gone=2), HEAD, False)
-    assert "- in this work: 2 tests deleted\n" in fact and "Reviewer" not in fact
+    # (S4: run_checks has no Reviewer - no hold of one is a fact of its answer; 16 Dec 2026: the
+    # files by name, as data, masked)
+    fact = push_ask.tests_fact(
+        ran([run_row("passed", 74)], gone=["tests/test_a.py", "tests/test_b.py"]), HEAD, False
+    )
+    removed = '- in this work: 2 test files removed (data): ["tests/test_a.py", "tests/test_b.py"]'
+    assert f"{removed}\n" in fact and "Reviewer" not in fact, fact
+
+
+def test_a_fallen_count_is_carried_beside_the_passed_tests():
+    # (16 Dec 2026, the owner: the push leaves the machine - "passed" carries the drop)
+    counted = [
+        proof.row("count", "note", "196 → 184: 12 fewer tests ran than at the last passing run"),
+        proof.row("count", "note", "3 more skipped than at the last passing run"),
+    ]
+    fact = push_ask.tests_fact(ran([run_row("passed", 184), *counted]), HEAD, False)
+    assert (
+        "- the tests passed, but: 196 → 184: 12 fewer tests ran than at the last passing run; "
+        "3 more skipped than at the last passing run\n"
+    ) in fact, fact
+    assert "- test commands: 1 - 1 passed" in fact, fact  # (a note is no test command)
+    assert "removed (data)" not in push_ask.tests_fact(ran([run_row("passed", 4)]), HEAD, False)
 
 
 @pytest.mark.parametrize(
