@@ -907,6 +907,26 @@ def test_a_moved_branch_discard_found_with_no_worktree_is_still_refused_once_to_
     assert line(project_dir) == "two"
 
 
+def test_a_second_discard_of_a_moved_branch_with_no_worktree_deletes_it_at_the_tip_it_said(
+    make_client, wait_run, project_dir
+):
+    """K5's review: the first Discard said the branch moved and kept that tip (`moved_shown`), the
+    second closed the card and deleted at the OLD tip - git refused, unsaid: koloni/two stayed."""
+    import shutil
+    from pathlib import Path
+
+    client, _cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    shutil.rmtree(Path(merge["kept_in"]).parent, ignore_errors=True)
+    tip = git(project_dir, "rev-parse", "koloni/two")
+    later = git(project_dir, "commit-tree", f"{tip}^{{tree}}", "-p", tip, "-m", "later")
+    git(project_dir, "update-ref", "refs/heads/koloni/two", later)
+    assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 409
+    done = client.post(f"/api/merges/{merge['id']}/reject")
+    assert done.status_code == 200, done.text
+    assert "koloni/two" not in branches(project_dir)
+
+
 def test_a_secret_given_later_never_goes_into_the_merge_commits_message(
     make_client, wait_run, project_dir
 ):

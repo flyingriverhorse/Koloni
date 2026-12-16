@@ -93,6 +93,13 @@ NO_PLACE_TOLD = (
 )
 # On an on_branch the Orchestrator names where the turn began with git holding none.
 NO_BRANCH_ASK = "leave on_branch out"
+# Open pull request clicked where git's config names no origin on GitHub (`_pr_now`: no gh asked).
+NOT_ON_GITHUB = "origin is not on GitHub"
+# A merged card whose branch went up to origin on an earlier click whose pull request failed.
+SENT_STAYS = (
+    "{branch} was pushed to origin on an earlier click: it is still there - delete it there if "
+    "you do not want it"
+)
 
 
 class TakeInMixin:
@@ -510,7 +517,9 @@ class TakeInMixin:
             *self.given_spellings(),
         ]
         unasked = not said.get("click")
-        pr = await self._pr_now(copy) if way == "pull_request" else None  # (outside the lock)
+        pr = (
+            await self._pr_now(copy, state) if way == "pull_request" else None
+        )  # (outside the lock)
         # (take_in leaves a steering file to the user at every level, as `waiting.held_why` does
         # a copy's: its files are looked at as below Full auto)
         level = "auto_edit" if unasked else mode
@@ -576,6 +585,7 @@ class TakeInMixin:
                 **{key: state[key] for key in ("started", "not_taken") if state.get(key)},
             },
         )
+        state.pop("moved_shown", None)  # (its files are of its tip now)
         if pr is not None and not why:
             return await self._pr_waiting(ctx, merge_id, copy, look, files, state, said, pr)
         if sha is not None:
@@ -597,15 +607,23 @@ class TakeInMixin:
         click = said.get("click") and said.get("way") == "pull_request"
         return "pull_request" if click else "merge"
 
-    async def _pr_now(self: "AgentRunner", copy: copies.Copy) -> dict:
+    async def _pr_now(self: "AgentRunner", copy: copies.Copy, state: dict) -> dict:
         """What a pull request's click asks of git and gh now, as 0.1.13's card does before its
-        push: the repository and why none can be opened (`git.pr_ready`), git's config, and
-        why it waits for a click (`_pr_asks`)."""
+        push: git's config, the repository and why none can be opened (`git.pr_ready`), and why
+        it waits for a click (`_pr_asks`, which asks origin). Nothing that reaches out runs on a
+        click whose config hold `_pr_held` says first (git's config changed since the card's
+        look, not said yet: the next click is the user's yes to it), nor gh and origin for an
+        origin not on GitHub, nor origin where no pull request can be opened."""
         from app.judge.push_judge import config_digest
 
-        repo, pr_off = await asyncio.to_thread(git.pr_ready, copy.project)
         config = await asyncio.to_thread(config_digest, copy.project)
-        return {"repo": repo, "off": pr_off, "config": config, "asks": await self._pr_asks(copy)}
+        pr = {"repo": None, "off": None, "config": config, "asks": None}
+        if not await asyncio.to_thread(git.github_remote, copy.project):
+            pr["off"] = NOT_ON_GITHUB
+        elif config in (state.get("config"), state.get("config_shown")):
+            pr["repo"], pr["off"] = await asyncio.to_thread(git.pr_ready, copy.project)
+            pr["asks"] = None if pr["off"] else await self._pr_asks(copy)
+        return pr
 
     async def _pr_waiting(
         self: "AgentRunner",
@@ -622,9 +640,10 @@ class TakeInMixin:
         `gh pr create` (`_pull_request`), git's config looked at again right before it;
         `git.Refused` with why, the card shown again, where it is not opened."""
         sent = state.setdefault("sent", {})  # (pushed, `gh pr create` failed: the next only opens)
+        line = state.get("line") or copy.branch or ""  # (a refused commit's card has none)
         try:
             opened = await self._pull_request(
-                ctx, copy, look, pr["repo"] or "", state.get("line") or "", sent, pr["config"]
+                ctx, copy, look, pr["repo"] or "", line, sent, pr["config"]
             )
         except git.Refused as exc:
             state["note"] = f"no pull request was opened: {exc}"
@@ -664,6 +683,8 @@ class TakeInMixin:
             line = _merge_line(ctx, copy, state)
             done = {"state": "committed", "message": line, "sha": done or None, "holds": holds}
         done["notes"] = await self._keep_branch(copy, said, look["tip"])
+        if done["state"] == "committed" and (state.get("sent") or {}).get("sha"):
+            done["notes"] = [*(done["notes"] or []), SENT_STAYS.format(branch=copy.branch)]
         holds = (  # (None: nothing but commits - or no worktree at all, C18's)
             await asyncio.to_thread(git.unsaved, copy.root) if copy.root.exists() else None
         )
@@ -846,7 +867,8 @@ class TakeInMixin:
         not to be looked at, but its branch is - not where git does not say where it is, nor
         where it moved from the tip its card shows: the card says so (`git.Refused`) and the next
         Discard deletes it. Its files are not looked at here, so its tip stays the one they are
-        of: its Merge or take_in still refuses as moved, and shows them (`moved_shown`)."""
+        of: its Merge or take_in still refuses as moved, and shows them; the tip said is kept
+        (`moved_shown`), where the next Discard deletes the branch (`waiting_branch`'s "shown")."""
         branch = record["branch"]
         tip, known = await asyncio.to_thread(_tip_known, root, branch)
         if not known:
@@ -903,6 +925,7 @@ class TakeInMixin:
                     session.get_one(Merge, merge_id).files = list(files.values())
                     session.commit()
                 state["tip"] = tip  # (its files are of this tip now)
+                state.pop("moved_shown", None)
             else:  # (its files not refreshed: the tip stays theirs - a Merge refuses as moved)
                 state["moved_shown"] = tip
             state["note"] = why
@@ -1162,7 +1185,8 @@ def waiting_branch(merge: Merge) -> dict | None:
         "tip": state.get("tip"),
         "snapshot": snapshot if isinstance(snapshot, str) else None,
         "card": True,  # (its Discard deletes the branch only at the tip its card shows)
-        "shown": state.get("tip"),
+        # (...or, moved since and its files not read again, at the tip its card said it moved to)
+        "shown": state.get("moved_shown") or state.get("tip"),
     }
 
 

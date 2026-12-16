@@ -57,7 +57,8 @@ top to bottom before you upgrade from 0.1.13.
   work on its card for your **Open pull request** - and a message of yours ("merge it here") overrides it; no
   switch turns the sentence off any more. A card made before the upgrade that asked the way, or went as a pull
   request, shows both buttons. A page left open from before cannot save the gone row (a 422 naming
-  `finish_way`): reload it.
+  `finish_way`): reload it - and reload it before you click a card there that showed only **Open pull
+  request**: that click, from an old page, merges here.
 - **Smaller checks and settings are gone**: each is under Everything else.
 - **Older Away chats and night rows read, but do nothing**; no old card of a removed feature can be answered.
 - **Nothing on disk is deleted**: kept copies, worktrees and branches stay.
