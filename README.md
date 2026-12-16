@@ -24,8 +24,8 @@
 KOLONİ runs Claude Code, Codex, GitHub Copilot CLI and agy, plus a local llama.cpp server or
 any OpenAI-compatible API, side by side in one chat with a canvas. The Orchestrator hands parts of the job to
 roles; each sub-agent works on a git branch of its own (in a folder that is no repository, in the
-project itself); what it changed comes back on a card with the diff and your tests, and you take it
-in or discard it. Stop never loses half-done work.
+project itself); what it changed comes back on a card with the diff and the agent's report; the
+Orchestrator takes it in with `take_in`, or you **Merge** or **Discard** it. Stop never loses half-done work.
 Secrets go only into the command that needs them.
 
 It runs on your machine, listens on `127.0.0.1` only, and sends no telemetry. Each CLI still sends
@@ -37,7 +37,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 <table>
 <tr>
 <td width="50%"><img src="docs/images/team-canvas.png" alt="A team on the canvas: the Orchestrator and a Web app team frame with its recipe's steps, its lead and its Coder"><br><sub><b>The canvas.</b> Every agent is a box with its model, state and what it did; a team is a frame with its steps and tokens.</sub></td>
-<td width="50%"><img src="docs/images/take-in.png" alt="The Ready for you panel asks: take the work into the project?"><br><sub><b>The card.</b> Work waits on a card until it is taken in - by the Orchestrator with <code>take_in</code>, or by you.</sub></td>
+<td width="50%"><img src="docs/images/take-in.png" alt="An older version's Ready for you panel asks: take the work into the project?"><br><sub><b>The card.</b> Work waits on a card until it is taken in - by the Orchestrator with <code>take_in</code>, or by you. (The picture shows an older card, <b>Teams' work is ready</b>; today an agent's branch waits on <b>Merge koloni/… into main?</b>, with <b>Merge</b> and <b>Discard</b>.)</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/ready-decided.png" alt="Work, on its Ready for you tab beside To-do: what waits for your word, and Decided for you - one decision of the Orchestrator&#39;s with its reason, OK and Change"><br><sub><b>Ready for you.</b> What waits for your word in one list, and what was decided for you while you were not looking - each with why, OK and Change; your To-do on the tab beside it.</sub></td>
@@ -49,7 +49,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 </tr>
 </table>
 
-<sub>The recording above is a real run (Claude Code, haiku), sped up five times. The screenshots are from the app with a scripted test model, so their model names read "fake-qwen".</sub>
+<sub>The recording above is a real run of an older version (Claude Code, haiku), sped up five times: today's card is a branch's <b>Merge</b>, and the rail has no Ready, Board or Triggers. The screenshots are from the app with a scripted test model, so their model names read "fake-qwen".</sub>
 
 ## How it works
 
@@ -87,7 +87,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Evidence**: the canvas and each agent's window show the tools, commands and real diffs as
   recorded; a link to a project file in an answer opens it in the Workspace, with **Show in folder** and
   **Open** for a document or a picture. Say "take that back" and the Orchestrator reverts the commit with git; Stop or Stop everything keeps half-done work behind a card.
-  [Chat and canvas](docs/use/chat-and-canvas.md) · [Working copies](docs/use/workspace.md)
+  [Chat and canvas](docs/use/chat-and-canvas.md) · [Branches and Take in](docs/use/workspace.md)
 - **Source Control**: your repository in a bar at the right - what is staged and what is not, each
   file's diff wide in the Workspace, stage, commit as yourself, sync, fetch, pull and push, stashes, the
   branch's graph, and a discard KOLONİ keeps to bring back; a secret is never shown and never staged
@@ -114,7 +114,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   reaches only that command. [Permissions](docs/use/permissions.md) · [Security model](docs/security/model.md)
 - **Agents side by side**: each sub-agent on a branch of its own; a command that reaches another agent's worktree,
   your linked `node_modules` or `.venv`, or stops programs by name asks at every level.
-  [Working copies](docs/use/workspace.md#working-copies)
+  [Branches and Take in](docs/use/workspace.md#working-copies)
 - **Knowledge and memory**: experts learn from docs, a public GitHub repository or a folder on
   this machine (code kept as text, a free symbol map, answers with file:line); notes agents keep
   and you approve - one Memory page, with what the project knows and its sources, and one tool,

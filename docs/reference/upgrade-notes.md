@@ -27,6 +27,12 @@ own, and the Orchestrator, not KOLONİ by itself, takes their work in and runs t
 it measured - tests passed, failed or not run - and the model decides what to do with it. Read this section
 top to bottom before you upgrade from 0.1.13.
 
+#### Before you upgrade
+
+Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
+upgrades the database with migrations 0217 to 0226 ([the table](#020-migrations)), and going back to 0.1.13
+needs that copy - put it back in place of `runtime/data/koloni.db` under the older version.
+
 #### What 0.2.0 breaks
 
 - **☾ Away is gone**, with its nights, parking, the morning report and a night's branch and push.
@@ -132,19 +138,20 @@ even approved: a push or a pull request only the plan asks for waits on its card
 ([After you approve](../use/plan-first.md#after-you-approve)).
 
 **A recipe runs under its team's lead.** In a chat of one team, the Orchestrator opens the team's
-coordinator with your message, and the coordinator opens the recipe's steps: the steps sit under it on
+lead with your message, and the lead opens the recipe's steps: the steps sit under it on
 the canvas, and each recipe run costs one agent more ([Recipes](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 
 **A recipe's work is its lead's branch; "Ready for you" no longer asks for recipes.** A recipe's team
 now works on its lead's git branch, and at its end the work waits on that lead's card, like any agent's
 branch: the Orchestrator takes it in with `take_in`, or you merge it. Most ready recipes end **Ask me,
-then in**: for those the Orchestrator is told, in words, to ask you before it takes the work in, at every
-level (no lock: its card waits); a recipe ending **Tell me what was found** has no such line. The
+then in**: for those the Orchestrator is told, in words, to ask you before it takes the work in, at
+Auto-edit files (at Full auto it decides), unless your message already asked for it (no lock: its card
+waits); a recipe ending **Tell me what was found** has no such line. The
 **Teams' work is ready** card, its **Fix the findings** and **Ask for changes**, the "earlier turn's
 work" card and KOLONİ's own checks and fix rounds at a recipe's end are gone
 ([How a recipe runs and ends](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 
-- A recipe left waiting at **Ready for you** in 0.1.14 still shows, answered or not, but its card only
+- A recipe left waiting at **Ready for you** in 0.1.13 still shows, answered or not, but its card only
   tells: its row reads "at its end" and offers nothing. Its work stays where it was kept - a kept copy
   on its own card, under **Ready to take in**, with **Take in** and **Discard** - and nothing of it is
   deleted by itself.
@@ -415,6 +422,24 @@ Usage page (it counts the Orchestrator's answers, woken ones too), and Settings 
 **A background agent runs at most (hours)** (was An unattended turn runs at most (hours); what you set is
 kept). Chats written before keep the lines KOLONİ wrote into them as they were, "turn" and all
 ([Glossary](glossary.md)).
+
+**A route is gone for scripts.** `GET /api/projects/{id}/pull-request`, which told the Project page whether a
+finished branch could go as a pull request, is gone (404): a branch card says it now.
+
+#### Migrations { #020-migrations }
+
+At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
+
+| Migration | What it does to your data |
+|---|---|
+| 0217 | A card keeps who took its work in where it was not your click - the Orchestrator's `take_in`, with the words it quoted. Cards from before have none and read as they did. Going back drops the column. |
+| 0218 | A project keeps what KOLONİ said when it made its folder a git repository, or why it did not. A project from before has none: nothing is done in its folder at the upgrade. Going back drops the column. |
+| 0219 | The Hive keeper's and the Scout's instructions are rewritten to say that what they add or change is on To-do at once - only where they are still word for word as KOLONİ gave them; instructions you changed are left alone. Going back gives the old words, where the new ones are still there. |
+| 0220 | A message keeps which of its characters you pasted, dropped or had the page put in, for the push question. A message from before has none and counts as pasted for a push. Going back drops the column. |
+| 0221 | A project keeps the remotes other than origin you let a push go to (its name and address, no user or token). None is filled in. Going back drops the column. |
+| 0222-0224 | An answer keeps whether an agent's report woke it, which answer's agent did, whether an agent of it worked on past it, and whether your click (an approved plan, Change and redo) started it. Answers from before are none of these. Going back drops the columns. |
+| 0225 | **Otherwise search with** moves to **A CLI first, then the built-in search**, and every role that has **Web requests** gets **Read pages** after it, yours too. Going back puts the old default back and leaves your row as it is, and takes **Read pages** off every role. |
+| 0226 | A chat at Ask before changes, and **A new chat starts with** set to it, move to **Auto-edit files**. Going back puts the old default back and leaves the rows as they are: which chats were at Ask is not kept. |
 
 ### 0.1.13
 

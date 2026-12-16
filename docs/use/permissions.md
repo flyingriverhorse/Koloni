@@ -181,7 +181,7 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   ends that one action, not the task. If you reject a command that writes a file or applies a patch,
   the agent is told to make the change with its file tools instead, so it comes to you as a file change.
 - **"The Orchestrator says this project's tests run with `pytest -q`. Use it?"** - the card of a
-  test command the Orchestrator named, wherever KOLONİ itself runs it in a turn you watch below
+  test command the Orchestrator named, wherever KOLONİ itself runs it in an answer you watch below
   **Full auto** (`run_checks`, `try_changes_together`'s run) - offers
   **Use it** and **Not this**. **Use it** makes it the project's own test command (on the project
   map): from now on it runs without asking whenever the tests are run, in every chat of the
@@ -492,7 +492,7 @@ nothing waits on a card.
   finished" where you stopped its agent or its team. The Orchestrator takes it in with `take_in`, which presses the
   card's own Take in when it judges the work ready - at every level, in that answer or a later one.
   Say "I'll look first" or "not yet" and it waits. Not taken in, it waits on its card, and the Orchestrator is told in each
-  later answer that it still waits. An agent told to go on gets its copy back and the card is withdrawn until it is
+  later answer that it still waits. An agent told to go on goes on on its branch and the card is withdrawn until it is
   done.
 - **A test that failed is a fact, not a lock** (0.2.0: no test of KOLONİ's runs before take-in). The
   agent's report says which tests it ran and how they went; red work is no easier and no harder to
@@ -526,7 +526,7 @@ nothing waits on a card.
   [Decided for you](../automation/answering-for-you.md#decided-for-you), each with the files it
   brought in (where one cannot be written, the Orchestrator is told which went in and which
   waits). A team's branch waits the same way, on its card, and holds nothing open: `take_in`
-  merges it at its tip as it is then ([Branches](workspace.md#a-finished-branch-waits-on-its-card-0114));
+  merges it at its tip as it is then ([Branches](workspace.md#a-finished-branch-waits-on-its-card));
   a pull request is only ever your click. Work merged is one commit: the git tool's `revert` of that
   commit takes it out (ask the Orchestrator to take it back); work still waiting is discarded from its
   card. Every agent's finished work waits on a card, whoever
@@ -1453,8 +1453,8 @@ list does not hold, you there or not (the table above).
 
 KOLONİ's own check of [code style and types](checked.md#documents-config-files-and-scripts) runs
 the project's ruff, eslint, tsc or mypy as it runs the test command: at Auto-edit it asks
-on a card - a yes is that line in that folder for the turn, and **Always** keeps that line, never
-the bare program. A program an agent wrote - this turn, or an earlier turn in an
+on a card - a yes is that line in that folder for the answer, and **Always** keeps that line, never
+the bare program. A program an agent wrote - this answer, or an earlier answer in an
 install folder, while the file still holds it - is never run.
 
 ## Choosing a level

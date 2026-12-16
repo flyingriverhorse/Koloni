@@ -33,7 +33,8 @@ Only:
 
 ## What always waits for you
 
-Commands, file changes, the web, installing, secrets, folders, new roles or skills, deleting, Take in,
+Commands, file changes, the web, installing, secrets, folders, new roles or skills, deleting, Take in
+(the Orchestrator's own `take_in` is apart: [Sub-agents](../use/permissions.md#sub-agents)),
 Discard, Commit, a different model that may cost money, and Stop. It also does not answer when the work on
 the message is over its token limit, KOLONİ is over its monthly budget, or the provider is over its limit.
 

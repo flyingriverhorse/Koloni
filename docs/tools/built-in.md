@@ -187,7 +187,7 @@ None is a sub-agent's. See
 [Talking while agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 
 The Orchestrator of an API model also has **try_changes_together**, only while the work of two or
-more of its agents waits for your **Take in** (on its card, or kept in its copy) and the project has
+more of its agents waits on their cards - a branch's **Merge** card or a kept card - and the project has
 a test command of its own - the one you set on the project map, or one the Orchestrator named. Before you
 take the work in, it answers "do these agents' changes also work together?": KOLONİ makes a
 temporary copy of the project, as it makes a working copy, brings each named agent's work into it in
@@ -204,8 +204,8 @@ that timed out). It never writes
 to your project or to an agent's copy, takes nothing in, and removes the temporary copy every time -
 after an error, and after **Stop** too (**Stop this check** stops its run and starts no further test
 command). Its runs are KOLONİ's runs aside: `run_checks` never takes one for a run of your
-project's work, nor do the answer's records of its tests. An agent on a `koloni/` branch whose **Merge into** card waits
-is not tried: a branch goes in by its merge. See
+project's work, nor do the answer's records of its tests. An agent's branch is brought from its worktree, file by
+file, as a kept card's files are. See
 [Working copies and Take in](../use/workspace.md#trying-several-agents-work-together).
 
 ### Taking work in { #take-in }
@@ -243,7 +243,7 @@ Where a project had chosen pull requests before 0.2.0, the Orchestrator is told 
 its card for that button, unless your message says otherwise. Nothing is merged while the agent is at work again, while
 your uncommitted changes are in the way, or where the branch does not merge cleanly - then the answer says
 to tell the agent to bring its branch up to date first
-([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card-0114)).
+([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card)).
 
 **Tests** (0.2.0). KOLONİ runs no test before work goes in: the agent's own report, above its facts,
 says which tests it ran and how they went, and `run_checks` runs your project's tests on the project as

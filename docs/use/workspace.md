@@ -142,11 +142,11 @@ get no card.
 - Work goes into your folder one way at a time: a Take in waits while a branch is merged, and the other
   way round.
 
-Agents at work beside each other are told that each works in a copy of its own: change only what
-their task needs, write nothing outside their copy, stop no program by its name, start a server on a
+Agents at work beside each other are told that each works in a folder of its own: change only what
+their task needs, write nothing outside their folder, stop no program by its name, start a server on a
 free port, and install nothing into the linked `node_modules`, `.venv` or `venv`. Where those folders
-are linked in, an agent is told to run them from its copy (`.venv/Scripts/python`), and your
-project's own `.venv` Python by its full path counts as the copy's where it is started on the
+are linked in, an agent is told to run them from its own folder (`.venv/Scripts/python`), and your
+project's own `.venv` Python by its full path counts as its folder's where it is started on the
 command's first line, at the start of a part - or by a variable set to it that the line only starts,
 `$py="…"; & $py -m pytest` -, so a test run that way gets the usual card. That path used any other
 way - a value, a target, a path built on it, a line below the first - is asked as before, every
@@ -204,7 +204,7 @@ KOLONİ reads the command as written: a path built in a script is not seen.
 ## Taking work in
 
 An agent on a branch of its own finishes on its branch's card, **Merge koloni/coder-3f2a91 into main?**,
-with **Merge** and **Discard** ([A finished branch waits on its card](#a-finished-branch-waits-on-its-card-0114)).
+with **Merge** and **Discard** ([A finished branch waits on its card](#a-finished-branch-waits-on-its-card)).
 It waits at every level, in every answer but a plan's, until the Orchestrator's `take_in` or your click:
 KOLONİ takes nothing in by itself. See [Permission levels](permissions.md#sub-agents).
 
@@ -247,15 +247,15 @@ shows the **Teams' work is ready** card, which is gone; a recipe's work now wait
 
 ### Trying several agents' work together
 
-Each agent's copy is checked on its own; two agents' work can still break each other once both are in.
-While the work of two or more of its agents waits for your Take in - on their cards, or kept in their
-copies - and the project has a test command of its own, the Orchestrator of an API model can try them
+Two agents' work can break each other once both are in.
+While the work of two or more of its agents waits on their cards - a branch's Merge card or a kept
+card - and the project has a test command of its own, the Orchestrator of an API model can try them
 together first (**try_changes_together**): KOLONİ brings their changes, in the order it names them,
 into a temporary copy of the project - a file two of them changed merged line by line, by git - and
 runs the project's tests there. It answers "green", "red" (with the end of what failed),
 "conflict" (which file, and whose lines clash - nothing is resolved and no test runs) or "not
-complete". Your project, the agents' copies and their cards stay as they were: Take in is still yours,
-card by card, and the temporary copy is removed every time. See
+complete". Your project, the agents' branches and copies and their cards stay as they were: taking the
+work in is still card by card, and the temporary copy is removed every time. See
 [Built-in tools](../tools/built-in.md).
 
 ### Two agents and one file
@@ -284,10 +284,12 @@ In every answer but a plan's a finished branch always waits on its card and hold
 decision's Change applied later, Not done's Allow) and in an older version's To-do task's: KOLONİ merges no
 finished branch by itself.
 
-### A finished branch waits on its card (0.1.14)
+<a id="a-finished-branch-waits-on-its-card-0114"></a>
+
+### A finished branch waits on its card (0.1.14) { #a-finished-branch-waits-on-its-card }
 
 In every answer but a plan's, a finished branch is not merged by itself at any level - and it holds
-nothing open: KOLONİ commits it, runs its tests, and leaves it on its card. The card stays after
+nothing open: KOLONİ commits it and leaves it on its card. The card stays after
 the answer, after a Stop and after KOLONİ restarts, and **Merge** works whenever you press it - an hour later too.
 What is merged is the branch as it is at that moment, as one commit by KOLONİ, and only into the branch the card
 names ("Merge koloni/login-form into main?"): where your project is on another branch now, nothing is merged
@@ -295,7 +297,7 @@ names ("Merge koloni/login-form into main?"): where your project is on another b
 branch on the git map (a copy's kept card still does). Nothing is merged while its agent is at work again, while
 something clashes or your uncommitted changes are in the way, or while the branch still holds git's conflict
 marks - the project is left as it was and the card says why. Where the branch moved since the card was shown,
-nothing is merged on that click: the card shows it as it is now - its tests marked as not of what it holds -, and
+nothing is merged on that click: the card shows it as it is now, and
 the next click merges what it shows. Where git cannot look at all (your project on no branch, mid-rebase), nothing
 is merged and the card stays as it was. A file the card held back when it was made (a secret you gave while that work ran,
 your own file there) is never merged or sent from that card, even once it is on the branch - nor after the agent
@@ -325,7 +327,7 @@ the card closes saying so the next time it is looked at - the next start, its **
 its agent's name. Nothing is deleted on either way. A pull request whose opening failed after KOLONİ pushed
 the branch can be opened again from its card: the next click only opens it, with no second push.
 
-The Orchestrator can merge it with `take_in` - the same one step, under the same rules as a copy's
+The Orchestrator can merge it with `take_in` - the same one step as **Merge**
 ([Sub-agents](permissions.md#sub-agents)), and never where a steering file, a lockfile or anything else
 waits for your click - but an instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) or a file under
 `.github/` your own message asked for, which it may take in with your words quoted. No test runs before
@@ -387,7 +389,7 @@ says "credentials.py: named as a secret - it goes to GitHub only on your click".
 task's name goes up in KOLONİ's commit on the branch (above) and as the pull request's title, mentioning nobody and closing
 no issue, a token by its shape (`ghp_…`, a password in an address) masked: a zero-width joiner follows each `@` and comes before the number a closing keyword names
 (`Fixes #12`, `Fixes GH-9`, an issue's link), and no control character is kept; the pull request's
-body puts what an agent wrote - the task, the files' names, the check, its notes - in code.
+body puts what an agent wrote - the task, the files' names, its notes - in code.
 Where git checks your files
 out with CRLF (`core.autocrlf=true`, Windows' default) and they are LF, a file whose line ends alone
 differ is no change of yours, and Take in keeps your file's own line ends. Where a commit of yours not pushed is in another worktree, the
@@ -398,8 +400,8 @@ worktree of another KOLONİ on its own `koloni/…` branch - but a commit you ma
 onto such a branch, or one a branch, tag or other remote of yours holds too, stays yours; a worktree
 of yours whose branch you deleted still holds your commits.
 
-The Inspector and [Source Control](source-control.md#where-the-work-is) label such an agent "works on branch koloni/*name*" (an agent
-in a plain copy: "works in its own copy").
+The Inspector and [Source Control](source-control.md#where-the-work-is) label such an agent "works on branch koloni/*name*" (a recipe
+step's candidate: "works in its own copy").
 
 The branch starts from your folder as it is, not only from your last commit: your edits, staged files
 and new files that git does not ignore are in the agent's worktree. KOLONİ makes that one commit

@@ -263,7 +263,7 @@ A sub-agent has no such line (one whose provider fails is moved to the next mode
 ## A sub-agent that stops unfinished
 
 A sub-agent that stops before its work is done - the loop guard or its clock stopped it, its model
-failed, its role's tokens ran out - and changed something in its own copy keeps that work on a card
+failed, its role's tokens ran out - and changed something on its branch keeps that work committed on its card
 in the chat ("*Coder* did not finish its work: this is what it had changed"); nobody waits for it, and
 the card's buttons decide the kept work, as on any card of changes. Its opener is told why it
 stopped and what it said last, and goes on: it may hand what is left to another agent, tell it to go

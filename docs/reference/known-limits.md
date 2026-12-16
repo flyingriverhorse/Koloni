@@ -116,7 +116,7 @@ messages.
   agent), and its Models card says so. Copilot
   updates itself when you run it yourself, and that update reaches KOLONİ too: what KOLONİ judges is
   the version it runs. Only Windows was measured.
-- A sub-agent on Claude Code run **Native** works in a working copy, but its commands are not
+- A sub-agent on Claude Code run **Native** works in its branch's worktree, but its commands are not
   sandboxed: at Full auto, one that writes into your project by a path it does not spell out (`..\..`, a
   script) changes the project directly. So do those of a sub-agent on GitHub Copilot CLI run **Native**
   (on its own branch since 0.1.14) where its session has no sandbox - this machine cannot give it one,

@@ -41,7 +41,7 @@ package: `app/shell/commands.py` is imported as `from app.shell import commands`
 | `memory/` | Memory and knowledge: the project's notes, an expert's knowledge, the map of the project's code and what was said in earlier messages. | `__init__.py`, `knowledge.py`, `code_map.py`, `earlier.py` |
 | `teams/` | Roles, teams and recipes, and the work between agents: hand-offs, the shared board, discussions and each role's record. | `roles.py`, `team.py`, `recipes.py`, `recipe_run.py`, `handoff.py` |
 | `extensions/` | What you add to the agents: your MCP servers, with KOLONİ as their client, and skills. | `mcp_client.py`, `skills.py`, `package_look.py` |
-| `workspace/` | The project's files. The package itself confines file access to the project folder and the folders you open; each sub-agent works in its own copy outside the project, and its changes come back by a three-way merge. | `__init__.py`, `copies.py`, `changes.py`, `attachments.py`, `views.py` |
+| `workspace/` | The project's files. The package itself confines file access to the project folder and the folders you open; each sub-agent works on a git branch of its own (a recipe step's candidates in a copy), and a branch goes in by a git merge. | `__init__.py`, `copies.py`, `changes.py`, `attachments.py`, `views.py` |
 | `toolbox/` | The code behind the agents' tools: their schemas, the browser, the web, diagrams, and what an agent waits on. | `tools.py`, `browser.py`, `web.py`, `diagram.py` |
 | `shapes/` | The API's request and answer shapes (pydantic), and `serialize`, which turns a row into JSON. | `schemas.py`, `serialize.py` |
 
