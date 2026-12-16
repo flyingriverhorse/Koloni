@@ -122,8 +122,11 @@ command, and a file it changes elsewhere in the project is on its branch's one c
 hold no branch it works in the project itself.
 
 So nothing an agent writes goes into your project without `take_in` or your click - where git holds a
-branch. In a folder with no git (or none git can branch, above), every agent writes in the project
-itself, asked at your level as the Orchestrator's own writes are.
+branch, and but for two exceptions: at Full auto, a command of Claude Code or GitHub Copilot CLI run
+**Native** with no sandbox that reaches your project by a path it does not spell out changes it directly;
+and what a command writes in the linked `node_modules`, `.venv` or `venv` is your project's own and stays
+([Known limits](../reference/known-limits.md#clis)). In a folder with no git (or none git can branch,
+above), every agent writes in the project itself, asked at your level as the Orchestrator's own writes are.
 
 Only a candidate of a recipe's step still changes files in a plain copy of the project: its copy starts
 from its lead's branch, and the pick brings the winner's work into that branch
@@ -545,5 +548,5 @@ brings the branch in as one commit by KOLONİ, and the card then says which ("Co
 as 0123456789: …"), or the pull request it went up as. There is no commit step after it, and none to make
 yourself. A kept card's **Take in** writes its files into your folder, not committed: commit them with git,
 [Source Control](source-control.md) or the Orchestrator. An older card whose commit was offered and never
-made says, in one line, "Not offered as a commit: gone in 0.2.0 - commit it with git". A branch held up by
+made says, in one line, "The commit this card offered is gone in 0.2.0 - commit it with git." A branch held up by
 such a Take in, still uncommitted in your folder, is told to commit it with git first, then Merge.
