@@ -4,13 +4,15 @@ reads the disk. A write another agent's work lands between the two is in neither
 from being taken back as the command's is KOLONİ's own record of the write (`steering_wrote`).
 
 `test_places`' random run met a Keep / Take back card of a command that wrote nothing on Linux CI
-(15 Dec 2026); this window - the look's thread held until the write has landed - was the first
-suspect, and does not reach it."""
+(15 Dec 2026). The first suspect here - the look's thread held until the write has landed - does
+not reach it; the second does: the look meeting the file while KOLONİ writes it, emptied."""
 
+import contextlib
 import threading
 import time
 
 from app.agent import observe_mixin
+from app.workspace import steering_wrote
 from tests.test_places import ByTask, Endless, limited, say, told  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
 
@@ -73,10 +75,70 @@ def test_a_write_landing_while_a_commands_look_reads_the_disk_is_not_taken_back_
     assert (project_dir / "AGENTS.md").read_text() == written
 
 
-def _landed(client, cid, path):
-    """`path` once on disk, every card on the way said yes to: what it holds."""
+def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
+    told,  # noqa: F811
+    wait_run,
+    project_dir,
+    monkeypatch,
+):
+    """KOLONİ empties a file, then writes it (`write_bytes`). The command's look ran in another
+    thread just then and met AGENTS.md empty: it was taken back as the command's - put back and a
+    Keep / Take back card (`test_places`' random run on Linux CI, 15 Dec 2026). Forced here: the
+    take-in's write of AGENTS.md waits, emptied, until the look has looked."""
+    agents = project_dir / "AGENTS.md"
+    agents.write_text("old\n")
+    key = str(agents.resolve())
+    emptied, looked = threading.Event(), threading.Event()
+    writing, put_back = steering_wrote.writing, observe_mixin._put_back
+
+    @contextlib.contextmanager
+    def held_write(at, data):
+        with writing(at, data):
+            if at == key and not emptied.is_set():
+                agents.write_bytes(b"")  # (as `write_bytes` empties it, before it writes)
+                emptied.set()
+                assert looked.wait(30), "the command's look never came"
+            yield
+
+    def held_look(root, before, *more):
+        if not looked.is_set():
+            assert emptied.wait(30), "KOLONİ never wrote AGENTS.md"
+            try:
+                return put_back(root, before, *more)
+            finally:
+                looked.set()
+        return put_back(root, before, *more)
+
+    monkeypatch.setattr(steering_wrote, "writing", held_write)
+    monkeypatch.setattr(observe_mixin, "_put_back", held_look)
+    client, model = told(None, Endless())
+    model.__class__ = Commands
+    commanding, writing_chat = _two_chats(client, project_dir)
+    first = say(client, commanding, "[[cmd]]")
+    second = say(client, writing_chat, "[[spawn 1 write AGENTS.md]]")
+    written = _landed(client, writing_chat, agents, "old\n")
+    wait_run(client, writing_chat, second)
+    asked = _asked_or_over(client, commanding)
+    assert asked == [], (asked, agents.read_text(), written)
+    wait_run(client, commanding, first)
+    assert agents.read_text() == written
+
+
+def _two_chats(client, project_dir):
+    """Two chats of the project, at Full auto: (one, two)."""
+    pid = limited(client, project_dir, 3)
+    chats = [client.post(f"/api/projects/{pid}/conversations").json()["id"] for _ in range(2)]
+    for cid in chats:
+        level = {"permission_mode": "full_auto"}
+        assert client.patch(f"/api/conversations/{cid}", json=level).status_code == 200
+    return chats
+
+
+def _landed(client, cid, path, old=None):
+    """`path` once on disk holding other than `old`, every card on the way said yes to: what it
+    holds."""
     for _ in range(600):
-        if path.exists():
+        if path.exists() and path.read_text() != old:
             return path.read_text()
         snap = client.get(f"/api/conversations/{cid}").json()
         for kind, rows, waits in (
