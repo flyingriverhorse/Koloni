@@ -230,7 +230,9 @@ without being named is put back after the command - but in `.idea/`, which a Jet
 itself: there only a write or a command that names it asks. On Windows, device names (`CON`, `COM1`) and
 file streams (`a.txt:x`) are never written. During one CLI session, a steering file put back to exactly
 what KOLONİ itself last wrote there raises no **Keep it?** card: that content already passed its card
-once.
+once. KOLONİ's own write of such a file - a change taken in, a branch merged, your rules saved - is never
+taken for a command's: a command that ends while KOLONİ writes one neither puts it back nor asks **Keep
+it?** about it.
 
 An agent's finished work holding such a file waits on its card for your click. Since 0.1.14 one
 exception: an instruction file or a file under `.github/` that your own message asked for may be taken
