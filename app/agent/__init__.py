@@ -2890,7 +2890,6 @@ class AgentRunner(
         command: str,
         call_id: str,
         ask: bool = False,
-        gated: str = "refuse",
         once: set[str] | None = None,
         cwd: str = ".",
         seconds: int | None = None,
@@ -2906,12 +2905,9 @@ class AgentRunner(
         candidate's measure, the end gate's runs). It passes what an agent's own `run_command`
         passes: one asked at every level - what may empty the project's linked dependency folders,
         names the project, moves its branch, or harms (`copy_reason`, `_branch_asks`,
-        `_harm_asks`) - is asked where
-        `ask`; else by `gated`: "run" (the user's click is its leave), "ask" (on a card of its
-        own, the reason on it - KOLONİ's check), "refuse" (not run). Not run, or declined on that
-        card: `_GateRefused` - as where that card has no call to go under (`call_id` None: the
-        Lead's own copy, a recipe's at Ready for you), never run unasked so (`_card_on`); the
-        caller says why. And what it writes of
+        `_harm_asks`) - is asked where `ask`, else not run. Not run, or declined on its card:
+        `_GateRefused` - as where that card has no call to go under (`call_id` None: the Lead's
+        own copy), never run unasked so (`_card_on`); the caller says why. And what it writes of
         the project's standing files unnamed is put back (`_own_command_looked`).
         `once`: as `commands.run`'s (the measure's yes, for its run). `cwd`: the folder it runs
         in, from the root (a part's tests, `ProofMixin`); `seconds`: its time limit, held to the
@@ -2931,11 +2927,11 @@ class AgentRunner(
             or self._branch_asks(ctx, command, in_copy)
             or (self._harm_asks(ctx, command, None, str(ws.root)) or judged[0])
         )
-        asks = bool(why) and (ask or gated == "ask")
-        if why and not asks and gated != "run":
+        asks = bool(why) and ask
+        if why and not asks:
             raise _GateRefused(f"{why} - not run unasked")
         own = call_id
-        if asks and (not ask or not call_id):  # (a call of its own, under its agent's spawn call)
+        if asks and not call_id:  # (a call of its own, under its agent's spawn call)
             message_id = self._card_on(call_id, why)
             request = ToolCallRequest(
                 f"koloni_{uuid.uuid4().hex[:16]}", "run_command", json.dumps({"command": command})

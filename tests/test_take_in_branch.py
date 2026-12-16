@@ -26,7 +26,16 @@ from tests.test_dal_takim import github, repo  # noqa: F401  (fixtures)
 from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LINES, ORIGIN, edit, git, lines, meanwhile, needs_git
-from tests.test_take_in_tool import LONG, again, branched, model_of, offered, result_of, take
+from tests.test_take_in_tool import (
+    LONG,
+    again,
+    branched,
+    model_of,
+    offered,
+    result_of,
+    started,
+    take,
+)
 from tests.test_team import team  # noqa: F401  (a fixture)
 
 pytestmark = needs_git
@@ -594,7 +603,7 @@ def test_a_stopped_branch_says_the_user_stopped_it(make_client, wait_run, projec
     held = Gate()
     coder = [step(edit("two", "TWO-agent")), held.step(text("never")), text("x")]
     client, _pid, cid, run_id = branched(make_client, project_dir, [text("stopped")], coder=coder)
-    held.wait_partial()
+    started(held)  # (after its worktree is made: git's own time)
     with client.app.state.session_factory() as session:
         (coder_id,) = [one.id for one in session.query(Agent).filter(Agent.depth > 0)]
     assert (
@@ -611,6 +620,62 @@ def test_a_stopped_branch_says_the_user_stopped_it(make_client, wait_run, projec
     model.by_agent["Lead"] += [text("noted")]
     again(client, cid, "what is left?", wait_run)
     assert f"; {BY_USER_FACT}." in model.calls_of["Lead"][-1][0]["content"]
+
+
+def test_work_the_answers_stop_cut_short_says_its_agent_stopped_before_it_finished(
+    make_client, wait_run, project_dir
+):
+    """The answer's own Stop while its agent works (not the user's Stop of that agent): its
+    branch waits on its card, and a later turn's list says the agent did not finish - a fact the
+    Orchestrator cannot know otherwise; the clause stays its own judgement (`MAY`)."""
+    from app.agent.take_in_texts import MAY
+    from app.agent.waiting import BY_USER_FACT, UNFINISHED_FACT
+    from app.db.models import Merge
+
+    held = Gate()
+    coder = [step(edit("two", "TWO-agent")), held.step(text("never")), text("x")]
+    client, _pid, cid, run_id = branched(make_client, project_dir, [text("x")], coder=coder)
+    started(held)
+    assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept", merge
+    with client.app.state.session_factory() as session:
+        state = session.get_one(Merge, merge["id"]).branch or {}
+    assert state.get("unfinished") is True and not state.get("by_user"), state
+    model = model_of(client)
+    model.by_agent["Lead"] = [text("noted")]
+    again(client, cid, "what is left?", wait_run)
+    told = model.calls_of["Lead"][-1][0]["content"]
+    assert f"; {UNFINISHED_FACT}. {MAY}" in told and BY_USER_FACT not in told, told[-1500:]
+
+
+def test_a_stop_during_a_refused_finish_still_stops_the_answer(
+    monkeypatch, make_client, wait_run, project_dir
+):
+    """A Stop that came while the finish ran, on a way out other than the card of a ready branch
+    (here git refused KOLONİ's commit: a branch card all the same, C19), lands once its card is
+    kept: the answer ends as stopped."""
+    from app import git as kgit
+    from app.agent import AgentRunner
+
+    armed = [1]
+
+    async def refused(self, *args, **more):
+        if armed:
+            armed.clear()
+            for one in list(self._tasks):
+                self.cancel(one)  # (what the Stop button's route calls)
+            await asyncio.sleep(0.05)
+        raise kgit.Refused("made-up: the commit was refused")
+
+    monkeypatch.setattr(AgentRunner, "_commit_line", refused)
+    client, _pid, cid, run_id = branched(make_client, project_dir, [text("x")])
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "cancelled", snap["runs"][0]
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["branch"]["name"] == "koloni/two", merge
 
 
 def test_a_moved_tip_is_shown_again_not_merged_and_the_next_click_merges_what_it_shows(

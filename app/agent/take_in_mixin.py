@@ -327,7 +327,7 @@ class TakeInMixin:
         state = branch[1] if branch else {}
         may = waiting.clause_of(files, copy.project, why, state)
         facts = waiting.facts_line(  # (named by its card)
-            named, files, state.get("name"), may, state.get("conflicts"), bool(state.get("by_user"))
+            named, files, state.get("name"), may, state.get("conflicts"), waiting.stopped(state)
         )
         # (Where it began from the last commit, not the user's folder, as its card says: F11.)
         if branch and copy.from_head:
@@ -340,8 +340,10 @@ class TakeInMixin:
         """`_waits_aside`'s step for a finished branch: committed, looked at, and - a secret given
         this turn on it - dropped (`_branch_ready`, one step a Stop does not split); then kept on a
         card (`_kept_for_lead`), its branch on it - no test runs first (0.2.0): where the user
-        stopped its agent or its team, its card says so (`by_user`, in its facts). Nothing waits
-        on that card: the turn ends. Git refused the commit, or no start is on record: a waiting
+        stopped its agent or its team, its card says so (`by_user`, in its facts) - and, its agent
+        stopped otherwise before it finished, that (`unfinished`). Nothing waits on that card: the
+        turn ends. A Stop that came during the finish lands once it is done, on every way out
+        (`_landed`). Git refused the commit, or no start is on record: a waiting
         branch card all the same
         (`_refused_card`, C19); its worktree not read: kept whole as 0.1.13 kept it, taken only by
         the user's click (`_branch_unread`). Nothing to merge and nothing unsaved: the branch goes
@@ -351,32 +353,29 @@ class TakeInMixin:
         except git.Refused as exc:  # (KOLONİ's commit refused: a waiting branch card all the same)
             ended()
             why = f"its branch {copy.branch} could not be committed: {exc}"
-            return await to_its_end(self._refused_card(owner, copy, why))
+            return await _landed(await to_its_end(self._refused_card(owner, copy, why)))
         except Exception as exc:  # (its worktree not read, or else: kept whole, for a click alone)
             ended()
-            return self._branch_unread(
-                owner, copy, f"its branch {copy.branch} could not be read: {exc}"
-            )
+            why = f"its branch {copy.branch} could not be read: {exc}"
+            return await _landed(self._branch_unread(owner, copy, why))
         if not isinstance(ready, tuple):  # (no start, nothing to merge, a secret given this turn)
             ended()
             if ready is None:
-                return await to_its_end(self._refused_card(owner, copy, NO_START))
+                return await _landed(await to_its_end(self._refused_card(owner, copy, NO_START)))
             if ready == NOTHING_TO_MERGE:  # (looked at: nothing on it, nothing in its worktree)
                 self._drop_copy(owner.agent_id, "merged")
-                return ""
-            return ready
+                return await _landed("")
+            return await _landed(ready)
         files, state, why = ready
-        cut = False
-        try:  # (a Stop that came during its finish lands here: the card is kept, then it stops)
-            await asyncio.sleep(0)
-        except asyncio.CancelledError:
-            cut = True
-        # (The user's own Stop, its team's, Stop everything - never KOLONİ's, the Orchestrator's or
-        # a limit's: a fact in its facts, not a lock.)
+        cut = await _stopped_here()  # (a Stop during its finish: the card is kept, then it stops)
+        # (Its agent did not finish - a fact in its facts, not a lock: the user's own Stop, its
+        # team's or Stop everything said as theirs; any other - the answer's Stop, an error, a
+        # limit, KOLONİ's - as its agent's stop. Neither where it finished its work.)
         users = STOPPED_BY.format(who="the user")
         stops = (self._stopped_one.get(owner.agent_id), self._halt_why.get(owner.agent_id))
-        if (cut or not finished) and (stops[0] == users or stops[1] in (users, TEAM_STOPPED)):
-            state["by_user"] = True
+        if not finished:
+            by_user = stops[0] == users or stops[1] in (users, TEAM_STOPPED)
+            state["by_user" if by_user else "unfinished"] = True
         ended()
         if not cut:
             self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
@@ -846,17 +845,19 @@ class TakeInMixin:
     ) -> None:
         """Discard of a waiting branch whose worktree cannot be read (gone): what it held is
         not to be looked at, but its branch is - not where git does not say where it is, nor
-        where it moved from the tip its card shows: the card is shown again (`git.Refused`)."""
+        where it moved from the tip its card shows: the card says so (`git.Refused`) and the next
+        Discard deletes it. Its files are not looked at here, so its tip stays the one they are
+        of: its Merge or take_in still refuses as moved, and shows them (`moved_shown`)."""
         branch = record["branch"]
         tip, known = await asyncio.to_thread(_tip_known, root, branch)
         if not known:
             raise git.Refused(f"git does not say what {branch} holds now: nothing was discarded")
-        if tip in (None, record["tip"]):
-            return
         with self._factory() as session:
             state = dict(session.get_one(Merge, merge_id).branch or {})
+        if tip in (None, record["tip"], state.get("moved_shown")):
+            return
         why = card_closed.MOVED.format(branch=branch, old=str(record["tip"])[:7], new=str(tip)[:7])
-        state.update(tip=tip, note=why)
+        state.update(moved_shown=tip, note=why)
         self._shown_again(ctx, merge_id, None, state)
         raise git.Refused(why)
 
@@ -879,9 +880,14 @@ class TakeInMixin:
         holds = await asyncio.to_thread(_unsaved_names, copy.root)  # (by name: never a count)
         if not known or holds == ["?"]:  # ("cannot look" never matches "looked, the same")
             raise git.Refused(f"git does not say what {branch} holds now: nothing was discarded")
-        if tip in (None, state.get("tip")) and (not holds or holds == state.get("unsaved_shown")):
+        seen = (
+            None,
+            state.get("tip"),
+            state.get("moved_shown"),
+        )  # (a move said once: `moved_shown`)
+        if tip in seen and (not holds or holds == state.get("unsaved_shown")):
             return None
-        moved = tip not in (None, state.get("tip"))  # (before the card's tip is set anew)
+        moved = tip not in seen  # (before the card's tip is set anew)
         if moved:
             why = card_closed.MOVED.format(
                 branch=branch, old=str(state.get("tip"))[:7], new=str(tip)[:7]
@@ -897,7 +903,10 @@ class TakeInMixin:
                 with self._factory() as session:
                     session.get_one(Merge, merge_id).files = list(files.values())
                     session.commit()
-            state.update(tip=tip, note=why)
+                state["tip"] = tip  # (its files are of this tip now)
+            else:  # (its files not refreshed: the tip stays theirs - a Merge refuses as moved)
+                state["moved_shown"] = tip
+            state["note"] = why
         else:
             state["unsaved_shown"] = holds
             why = DISCARD_HOLDS.format(folder=copy.root) + f": {waiting.paths_said(holds)}"
@@ -1102,11 +1111,28 @@ class TakeInMixin:
                 state.get("name"),
                 may,
                 state.get("conflicts"),
-                bool(state.get("by_user")),
+                waiting.stopped(state),
             )
             lines.append(line)
         made = self._waiting_lists[ctx.run_id] = waiting.waiting_block(lines)
         return made
+
+
+async def _stopped_here() -> bool:
+    """Whether a Stop is pending (`to_its_end` hands one on to the next wait): taken here, at one
+    wait of our own, so that the caller ends as stopped once its card is kept."""
+    try:
+        await asyncio.sleep(0)
+    except asyncio.CancelledError:
+        return True
+    return False
+
+
+async def _landed[T](result: T) -> T:
+    """`result` - or, a Stop pending (`_stopped_here`), that Stop, raised now that it is done."""
+    if await _stopped_here():
+        raise asyncio.CancelledError
+    return result
 
 
 def _measured(merge: Merge) -> dict:

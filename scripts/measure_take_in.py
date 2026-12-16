@@ -328,7 +328,7 @@ def facts_line(name: str, piece: dict, case: dict) -> str:
         files=files_said(piece["files"]),
         place=place(piece, name),
         clashes=piece["clashes"],
-        stopped=waiting.stopped(bool(piece.get("by_user"))),
+        stopped=waiting.stopped(piece),
         may=may(piece),
     )
 
@@ -342,7 +342,7 @@ def waiting_block(case: dict) -> str:
             files=files_said(one["files"]),
             place=place(one),
             clashes=one["clashes"],
-            stopped=waiting.stopped(bool(one.get("by_user"))),
+            stopped=waiting.stopped(one),
             may=may(one),
         )
         for one in case.get("waiting", [])

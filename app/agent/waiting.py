@@ -51,6 +51,9 @@ NAME_MOST = 120  # characters of a path KOLONİ's own sentence names to a model 
 # took the half-done branch in, in the same answer): a fact, not a lock - its card's
 # `branch["by_user"]` (`take_in_mixin._branch_waits`).
 BY_USER_FACT = "the user stopped it before it finished"
+# ...and where its agent stopped otherwise before it finished (the answer's Stop, an error, a limit,
+# KOLONİ's own stop): the Orchestrator cannot know it from its list (`branch["unfinished"]`).
+UNFINISHED_FACT = "its agent stopped before it finished"
 # take_in of a name no waiting card bears (G25, live: "WAITS: nothing named ... Nothing was taken
 # in: tell the user it waits on its card" five times - no reason, and a card it named had been
 # withdrawn as its agent went on): so, plainly, and what does wait, by the handle take_in wants.
@@ -180,9 +183,13 @@ def clashes_of(files: list[dict]) -> str:
     return paths_said(clash) if clash else "none"
 
 
-def stopped(by_user: bool) -> str:
-    """The facts' {stopped}: `BY_USER_FACT` where the user stopped the work's agent or its team."""
-    return f"; {BY_USER_FACT}" if by_user else ""
+def stopped(state: dict) -> str:
+    """The facts' {stopped}, from a card's branch state: `BY_USER_FACT` where the user stopped the
+    work's agent or its team (`by_user`), `UNFINISHED_FACT` where it stopped otherwise before it
+    finished (`unfinished`); "" where it finished."""
+    if state.get("by_user"):
+        return f"; {BY_USER_FACT}"
+    return f"; {UNFINISHED_FACT}" if state.get("unfinished") else ""
 
 
 def facts_line(
@@ -191,16 +198,16 @@ def facts_line(
     branch: str | None,
     may: str,
     clash: list[str] | None = None,
-    by_user: bool = False,
+    stopped_said: str = "",
 ):
     """`WAITS_FACTS`: under the agent's report, where its work waits. `clash`: of a branch, the
-    files git does not put together with the project's; `by_user`: the user stopped it."""
+    files git does not put together with the project's; `stopped_said`: `stopped`'s words."""
     return WAITS_FACTS.format(
         name=name,
         files=files_said(files),
         place=place(branch),
         clashes=paths_said(clash) if clash else clashes_of(files),
-        stopped=stopped(by_user),
+        stopped=stopped_said,
         may=may,
     )
 
@@ -212,10 +219,10 @@ def waiting_line(
     branch: str | None,
     may: str,
     clash: list[str] | None = None,
-    by_user: bool = False,
+    stopped_said: str = "",
 ) -> str:
     """`WAITING_LINE`: a piece of an earlier turn, in the list each turn's instructions hold
-    (`clash`, `by_user`: as `facts_line`'s)."""
+    (`clash`, `stopped_said`: as `facts_line`'s)."""
     first = masking.masked(" ".join((task or "").split()))
     task = first if len(first) <= TASK_MOST else first[: TASK_MOST - 1] + "…"
     return WAITING_LINE.format(
@@ -224,7 +231,7 @@ def waiting_line(
         files=files_said(files),
         place=place(branch),
         clashes=paths_said(clash) if clash else clashes_of(files),
-        stopped=stopped(by_user),
+        stopped=stopped_said,
         may=may,
     )
 
