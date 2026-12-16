@@ -86,9 +86,9 @@ const held = {
   deletions: null,
   note: null,
 } as ConvState['merges'][number]['files'][number]
-// (Only what the count reads of each record: its status.)
+// (Only what the count reads of each record: its status, and a merge's files.)
 const records = <T>(...statuses: string[]) =>
-  statuses.map((status, i) => ({ id: `x${i}`, run_id: 'r', agent_id: 'r', status }) as T)
+  statuses.map((status, i) => ({ id: `x${i}`, run_id: 'r', agent_id: 'r', status, files: [] }) as T)
 
 test('every card that waits for the user is counted, of every kind, and nothing that does not wait', () => {
   const none = convState({ runs: [at], agents: [agent('r', 'waiting')] })
