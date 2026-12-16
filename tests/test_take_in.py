@@ -84,14 +84,11 @@ def test_an_older_copys_note_of_files_both_sides_together_still_loads(project, t
 
 
 @needs_git
-def test_a_file_taken_from_another_agent_brings_what_it_started_from_with_it(project, tmp_path):
-    """`refresh`: the project got another agent's change, and this copy had left the file
-    alone. What it changes later is measured from that, not from what it was first copied
-    from."""
+def test_what_was_taken_of_a_copy_is_what_it_started_from_afterwards(project, tmp_path):
+    """What was taken of a copy is what it is made from afterwards: what it changes later is
+    measured from that, not from what it was first copied from."""
     other = copies.make(project, tmp_path / "rt", "b")
-    new = LINES.replace("two", "TWO-a").encode()
-    (project / "lines.txt").write_bytes(new)
-    assert other.refresh("lines.txt") and other.started_from("lines.txt") == new
+    new = LINES.encode()
     (other.root / "lines.txt").write_bytes(new.replace(b"six", b"SIX-b"))
     # and what was taken of this copy is what it is made from afterwards
     (project / "lines.txt").write_bytes((other.root / "lines.txt").read_bytes())

@@ -258,14 +258,14 @@ def test_after_the_teams_stop_its_work_says_you_stopped_it_and_its_agents_read_s
     # (the Coder, halted at its next step; its lead with it)
     assert (statuses(snap)[LEAD], statuses(snap)["Coder"]) == ("cancelled",) * 2, statuses(snap)
     card = card_of(client, run_id)
-    assert (card.check or {}).get("by_user") is True, card.check
-    # The next answer's list of work that waits says it, beside its tests.
+    assert (card.branch or {}).get("by_user") is True and card.check is None, card.branch
+    # The next answer's list of work that waits says it.
     posted = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "what is left?"}, headers=ORIGIN
     ).json()
     wait_run(client, cid, posted["run"]["id"], LONG)
     seen = "\n".join(str(one["content"]) for one in model.calls_of["Lead"][-1])
-    assert f"not run: stopped before its tests ran; {BY_USER_FACT}" in seen, seen[-2000:]
+    assert f"; {BY_USER_FACT}." in seen, seen[-2000:]
 
 
 def stopped_on_its_card(client, project_dir, run_id):

@@ -1,11 +1,8 @@
-"""k-sir-fix-it: a kept copy keeps what it held when it is kept again (`_keep_copy`: the value of an earlier turn is gone from memory); and
-Take in's check neither runs nor names a test file it refuses for a secret (`_own_runs`). The real
-runner's methods on a real copy; made-up values, no model."""
-
-from types import SimpleNamespace
+"""k-sir-fix-it: a kept copy keeps what it held when it is kept again (`_keep_copy`: the value of
+an earlier turn is gone from memory). The real runner's methods on a real copy; made-up values, no
+model."""
 
 from app.agent.ctx import Ctx
-from app.db.models import Project
 from app.shell.commands import spellings_of
 from app.workspace import copies
 
@@ -50,32 +47,3 @@ def test_a_copy_kept_again_with_values_of_its_turn_keeps_what_it_held_before(cli
         forget(runner, ctx)
     again = copies.load(project_dir, runtime, made.name)
     assert {OLD_FILE, "cfg.py"} <= set(again.secret_held), again.secret_held
-
-
-def test_take_ins_check_neither_runs_nor_names_a_test_file_it_refuses(client, project_dir):
-    runner = client.app.state.runner
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    (project_dir / "tests").mkdir()
-    (project_dir / "tests" / "__init__.py").write_text("", encoding="utf-8")
-    made = copies.make(
-        project_dir,
-        runner.settings.runtime_root,
-        copies.free(runner.settings.runtime_root, "probe"),
-    )
-    made.secrets = lambda: spellings_of([NEW])
-    made.secret_held = (f"tests/test_{EARLIER}.py",)
-    names = [f"tests/test_{EARLIER}.py", f"tests/test_{NEW}.py", "tests/test_plain.py"]
-    for name in names:
-        (made.root / name).write_text("def test_a():\n    assert True\n", encoding="utf-8")
-    try:
-        for mine in ({"./": "python -m pytest -q"}, {}):  # (narrowed, and none to run: named)
-            with client.app.state.session_factory() as session:
-                session.get_one(Project, pid).test_commands = mine
-                session.commit()
-            owns, said = runner._own_runs(SimpleNamespace(cid=cid), made, {}, {}, names)
-            told = " ".join([*(one.run.command for one in owns), *said])
-            assert EARLIER not in told and NEW not in told, told
-            assert "test_plain.py" in told, told
-    finally:
-        copies.remove(runner.settings.runtime_root, made.name)

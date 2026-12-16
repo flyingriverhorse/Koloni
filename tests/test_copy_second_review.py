@@ -263,9 +263,6 @@ def test_a_file_named_like_a_folder_a_copy_leaves_out_is_copied_and_taken_back(
     assert made.changes() == wanted
     copies.unlink(tmp_path / "runtime", "a1")
     assert copies.load(project_dir, tmp_path / "runtime", "a1").changes() == wanted
-    # the project's file changed meanwhile: the copy that had not changed it gets it
-    (project_dir / "venv").write_text("another", encoding="utf-8")
-    assert made.refresh("venv") and (made.root / "venv").read_text(encoding="utf-8") == "another"
 
 
 def test_gits_own_is_left_out_of_a_copy_also_where_it_is_a_file(tmp_path, project_dir):

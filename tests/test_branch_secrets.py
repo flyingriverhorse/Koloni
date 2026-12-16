@@ -213,11 +213,10 @@ def test_claude_codes_token_is_a_secret_and_its_other_handles_are_not():
 
 def test_a_teams_pull_request_body_fences_what_an_agent_wrote():
     # (L-3: its notes went in as they were - an @mention or "Fixes #1" there acted on GitHub; the
-    # check and the role's name too)
-    check = "`x`` @me Fixes #3`: passed"
-    body = team_pr_body("t", "Co`der @me", "koloni/x", {"a.py": "M"}, check, "Fixes #1 @me", [])
+    # role's name too. 0.2.0: no "### Check" section - no test runs before it)
+    body = team_pr_body("t", "Co`der @me", "koloni/x", {"a.py": "M"}, "Fixes #1 @me", [])
     assert "```\nFixes #1 @me\n```" in body and "```\na.py (M)\n```" in body
-    assert f"```\n{check}\n```" in body and "### `` Co`der @me ``'s notes" in body
+    assert "### `` Co`der @me ``'s notes" in body and "### Check" not in body
     assert (
         titled("Fixes #12, closes o/r#3 - see #5") == "Fixes #\u200d12, closes o/r#\u200d3 - see #5"
     )
@@ -226,7 +225,7 @@ def test_a_teams_pull_request_body_fences_what_an_agent_wrote():
 def test_a_secret_where_the_notes_are_cut_is_masked_whole():
     # (masked, then cut: its head went up before)
     secret = "tok-0123456789abcdef-notes"
-    body = team_pr_body("t", "Coder", "koloni/x", {}, "c", "n" * 3990 + secret, [secret])
+    body = team_pr_body("t", "Coder", "koloni/x", {}, "n" * 3990 + secret, [secret])
     assert secret[:8] not in body and body.count(raw.HIDDEN) == 1
 
 
@@ -395,16 +394,15 @@ def test_a_token_by_its_shape_never_goes_up_in_a_teams_commit_or_its_title(
     assert SHAPED not in run(bare, "log", "--all", "--format=%B")
 
 
-def test_a_pull_request_with_no_test_of_its_own_says_none_ran_not_that_the_project_has_none(
-    make_client, wait_run, repo, github
-):
-    # (The project has a check command - `root_runs` -; the Coder wrote no test file.)
+def test_a_pull_request_body_has_no_check_section(make_client, wait_run, repo, github):
+    # (0.2.0: no test runs before a card's pull request - the body says none ran nowhere, as it
+    # once said "none ran" of every branch; the agent's notes say what it ran.)
     _bare, log = github
     client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
     wait_run(client, cid, run_id, timeout=LONG)
     clicked(client, cid)
     body = log.with_name("gh.log.body").read_text(encoding="utf-8")
-    assert "### Check\n```\nnone ran: this branch has no test file of its own to run\n```" in body
+    assert "### Check" not in body and "### Changed files" in body and "'s notes" in body, body
 
 
 def test_a_branch_whose_start_is_not_known_is_not_kept_and_no_secret_is_blamed():

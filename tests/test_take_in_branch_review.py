@@ -130,26 +130,6 @@ def test_discard_of_a_moved_branch_shows_it_again_and_the_next_discard_deletes_i
     assert branches(project_dir) == ""
 
 
-def test_a_moved_tip_with_no_check_wants_a_reason_on_the_same_answers_second_call(
-    make_client, wait_run, project_dir
-):
-    """rev-d2 a1: the second take_in merged a tip nothing ran on. Since S1 such a tip - its tests
-    not run on what it holds - goes in only with the Orchestrator's reason, on its card."""
-    from app.agent.take_in_texts import NEEDS_WHY, NOT_ON_THIS_TIP
-
-    client, cid, _run, merge, _sha = moved_card(make_client, wait_run, project_dir)
-    model = model_of(client)
-    model.by_agent["Lead"] += [take(said="merge", id="ta"), take(said="merge", id="tb")]
-    model.by_agent["Lead"] += [take(id="tc", although="the later commit is mine"), text("x")]
-    again(client, cid, "merge it", wait_run)
-    assert "moved since" in result_of(model, "ta")
-    assert result_of(model, "tb") == NEEDS_WHY.format(tests=NOT_ON_THIS_TIP)
-    assert result_of(model, "tc").startswith("MERGED "), result_of(model, "tc")
-    assert line(project_dir) == "TWO-agent"
-    (card,) = [m for m in snap_of(client, cid)["merges"] if m["id"] == merge["id"]]
-    assert card["taken"]["tests"] == "moved" and card["check"]["note"] == NOT_ON_THIS_TIP
-
-
 @pytest.mark.parametrize("how", ["click", "take_in"])
 def test_a_look_git_cannot_make_refuses_and_leaves_the_card_as_it_was(
     how, make_client, wait_run, project_dir
@@ -386,7 +366,7 @@ def test_after_a_go_on_the_held_file_stays_held_and_take_in_never_brings_it(
     (card,) = [m for m in snap["merges"] if m["status"] == "kept"]
     assert {f["path"]: f["state"] for f in card["files"]}["cfg.txt"] == "refused"
     assert not tip_holds_token(project_dir)
-    model.by_agent["Lead"] += [take(said="take it in", id="tk", although="it is done"), text("x")]
+    model.by_agent["Lead"] += [take(said="take it in", id="tk"), text("x")]
     again(client, cid, "take it in", wait_run)
     assert not (project_dir / "cfg.txt").exists()
     assert TOKEN not in subprocess_out(project_dir, "log", "-p", "main")
@@ -448,8 +428,7 @@ def test_after_a_restart_a_held_secret_is_never_take_ins_and_the_click_is_told_o
 
     client, cid, _run, merge = secret_card(make_client, wait_run, project_dir)
     client.__exit__(None, None, None)
-    reason = "it is only a config line"  # (a reason never opens a card that held a secret back)
-    client, model = make_client({"Lead": [take(said="merge", id="tg", although=reason), text("x")]})
+    client, model = make_client({"Lead": [take(said="merge", id="tg"), text("x")]})
     client.headers["Origin"] = ORIGIN
     again(client, cid, "merge it", wait_run)
     assert result_of(model, "tg") == WAITS.format(why=HELD_THEIRS.format(n=1))
@@ -543,16 +522,6 @@ def test_a_file_both_sides_deleted_merges_and_a_failed_commit_is_left_as_git_lef
     assert git(project_dir, "show", "--name-only", "--format=", sha) == "keep.txt"
 
 
-def test_a_check_not_known_reads_not_run_never_none():
-    from app.agent import waiting
-    from app.agent.take_in_texts import NOT_ON_THIS_TIP, STOPPED_BEFORE_TESTS
-
-    legacy = {"command": "", "state": "not_run", "note": STOPPED_BEFORE_TESTS}
-    assert waiting.tests_of(legacy) == STOPPED_BEFORE_TESTS
-    moved = {"command": "", "state": "not_run", "note": NOT_ON_THIS_TIP, "not_known": True}
-    assert waiting.tests_of(moved) == NOT_ON_THIS_TIP
-
-
 def test_a_card_diff_is_of_the_pinned_commit(project_dir):
     from app import git as kgit
     from tests.test_take_in_scenarios import repository
@@ -588,7 +557,7 @@ def test_a_card_that_held_anything_back_is_never_take_ins_even_after_a_go_on(
     go_on = step(call("message_agent", {"to": "Coder", "message": "one more file"}, "m"))
     model.by_agent["Lead"] += [
         go_on,
-        take(said="take it in", id="tk", although="it is done"),
+        take(said="take it in", id="tk"),
         text("x"),
     ]
     again(client, cid, "one more file, then take it in", wait_run)
@@ -735,7 +704,7 @@ def test_a_secret_given_while_it_worked_makes_the_card_the_users_though_nothing_
     go_on = step(call("message_agent", {"to": "Coder", "message": "one more file"}, "m"))
     client, model = make_client(
         {
-            "Lead": [go_on, take(said="take it in", id="tk", although="it is done"), text("x")],
+            "Lead": [go_on, take(said="take it in", id="tk"), text("x")],
             "Coder": coder[2:],
         }
     )
@@ -743,24 +712,6 @@ def test_a_secret_given_while_it_worked_makes_the_card_the_users_though_nothing_
     again(client, cid, "one more file, then take it in", wait_run)
     assert result_of(model, "tk") == WAITS.format(why=SECRET_THEIRS)
     assert TOKEN not in subprocess_out(project_dir, "log", "-p", "main")
-
-
-def test_a_branch_moved_found_by_discard_is_not_run_on_this_tip_and_closed_to_take_in(
-    make_client, wait_run, project_dir
-):
-    """The addendum: Discard stored the new tip before comparing, so the moved card kept its old
-    check and stayed open to take_in - commits nobody was shown."""
-    from app.agent.take_in_texts import NEEDS_WHY, NOT_ON_THIS_TIP
-
-    client, cid, _run, merge, _sha = moved_card(make_client, wait_run, project_dir)
-    assert client.post(f"/api/merges/{merge['id']}/reject").status_code == 409
-    (card,) = snap_of(client, cid)["merges"]
-    assert card["check"]["note"] == NOT_ON_THIS_TIP
-    model = model_of(client)
-    model.by_agent["Lead"] += [take(said="merge", id="tm"), text("x")]
-    again(client, cid, "merge it", wait_run)
-    assert result_of(model, "tm") == NEEDS_WHY.format(tests=NOT_ON_THIS_TIP)
-    assert line(project_dir) == "two"
 
 
 # --- the fourth review (rev-d2c/r4) ------------------------------------------------------------
@@ -785,7 +736,7 @@ def test_another_projects_branch_of_the_same_name_never_resets_what_a_card_held(
     (two / "lines.txt").write_bytes(LINES.encode())
     repository(two)
     spawn = step(call("spawn_agent", {"role": "Coder", "task": "two", "on_branch": "two"}, "s2"))
-    model.by_agent["Lead"] += [spawn, take(said="take it in", id="tb", although="done"), text("ok")]
+    model.by_agent["Lead"] += [spawn, take(said="take it in", id="tb"), text("ok")]
     model.by_agent["Coder"] += [step(edit("two", "TWO-b", id="eb")), text("done b")]
     pid = client.post("/api/projects", json={"root_path": str(two)}).json()["id"]
     set_settings(client, pid, finish_way="merge")
@@ -802,7 +753,7 @@ def test_another_projects_branch_of_the_same_name_never_resets_what_a_card_held(
     model.by_agent["Lead"] += [go_on, text("ok")]
     model.by_agent["Coder"] += [step(edit("three", "THREE-agent", id="e2")), text("done again")]
     again(client, cid_a, "more", wait_run)
-    model.by_agent["Lead"] += [take(said="take it in", id="tk", although="it is done"), text("x")]
+    model.by_agent["Lead"] += [take(said="take it in", id="tk"), text("x")]
     again(client, cid_a, "take it in", wait_run)
     assert result_of(model, "tk") == WAITS.format(why=HELD_THEIRS.format(n=1))
     assert TOKEN not in subprocess_out(project_dir, "log", "-p", "main")
@@ -822,7 +773,7 @@ def test_a_value_given_as_a_secret_in_a_later_turn_is_looked_for_in_the_step(
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = [m for m in snap["merges"] if m["status"] == "kept"]
     runner, model, gate = client.app.state.runner, model_of(client), Gate()
-    lead = [gate.step(take(said="take it in", id="tk", although="it is done")), text("x")]
+    lead = [gate.step(take(said="take it in", id="tk")), text("x")]
     model.by_agent["Lead"] += lead if how == "take_in" else [gate.step(text("thinking"))]
     run2 = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()["run"][
         "id"
@@ -996,16 +947,13 @@ def test_a_kept_branch_card_with_no_commit_on_record_keeps_its_branch_and_says_w
 # --- the review of S1 (rev-k1) ----------------------------------------------------------------
 
 
-def test_a_moved_tip_says_what_is_new_and_its_take_in_keeps_that_fact(
+def test_a_moved_tip_says_what_is_new_and_the_next_take_in_merges_it(
     make_client, wait_run, project_dir
 ):
-    """rev-k1 probe B: a later commit on the branch; take_in(although=...) answered "moved since"
-    naming no file, the same call again MERGED it, and the card said only "did not run". Now the
-    moved answer names what the card did not show and how many commits, the answer that takes it
-    in says the fact, and the record keeps it in its own words."""
+    """rev-k1 probe B: a later commit on the branch. The first take_in is refused once and names
+    what the card did not show and how many commits (`card_closed.MOVED`, `MOVED_HOLDS`: merge
+    only what was shown); the next merges the tip it shows now - no test runs first (0.2.0)."""
     from pathlib import Path
-
-    from app.agent.take_in_texts import NEEDS_WHY, NOT_ON_THIS_TIP
 
     client, _pid, cid, run_id = branched(make_client, project_dir, [text("it waits")])
     (merge,) = wait_run(client, cid, run_id, timeout=LONG)["merges"]
@@ -1013,21 +961,12 @@ def test_a_moved_tip_says_what_is_new_and_its_take_in_keeps_that_fact(
     (tree / "zed_new.py").write_text("x = 1\n")
     committed_by_hand(tree, "zed_new.py")
     model = model_of(client)
-    why = "I judge it fine"
-    model.by_agent["Lead"] += [
-        take(id="p1", although=why),
-        take(id="p2"),
-        take(id="p3", although=why),
-    ]
-    model.by_agent["Lead"] += [text("x")]
+    model.by_agent["Lead"] += [take(id="p1"), take(id="p2"), text("x")]
     again(client, cid, "merge it", wait_run)
     moved = result_of(model, "p1")
     assert moved.startswith("WAITS: ") and "+ zed_new.py" in moved and "1 new commit" in moved
-    assert result_of(model, "p2") == NEEDS_WHY.format(tests=NOT_ON_THIS_TIP)
-    went = result_of(model, "p3")
-    assert went.startswith("MERGED ") and "its branch moved since its card" in went, went
+    went = result_of(model, "p2")
+    assert went.startswith("MERGED "), went
     assert (project_dir / "zed_new.py").exists()
     (card,) = [m for m in snap_of(client, cid)["merges"] if m["id"] == merge["id"]]
-    assert (
-        card["taken"]["tests"] == "moved" and card["taken"]["moved"] == "zed_new.py (1 new commit)"
-    )
+    assert card["check"] is None and set(card["taken"]) == {"waits", "by", "said"}, card

@@ -122,21 +122,6 @@ def test_a_subfolder_of_a_repository_over_the_caps_is_copied_as_git_tracks_it(
 
 
 @needs_git
-def test_the_project_changing_meanwhile_brings_nothing_git_ignores_into_the_copy(
-    project, runtime, small, monkeypatch
-):
-    copy = copies.make(project, runtime, "a1")
-    (project / "models" / "more.txt").write_text("x", encoding="utf-8")
-    (project / "src" / "app.py").write_bytes(b"x = 2\n")
-    (project / "src" / "new.py").write_text("y", encoding="utf-8")
-    # (What a check brings in before it runs: `AgentRunner._check`.)
-    assert copy.behind() == ["src/app.py", "src/new.py"]
-    # git failing now: only the copy's own files are looked at, not all that git ignores.
-    monkeypatch.setattr(git, "listed", lambda project: None)
-    assert copy.behind() == ["src/app.py"]
-
-
-@needs_git
 def test_what_the_agent_writes_where_git_ignores_is_kept_out_or_asked_about(
     project, runtime, small
 ):

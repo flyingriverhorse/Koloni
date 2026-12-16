@@ -122,25 +122,6 @@ def test_a_root_file_the_project_turned_into_a_folder_is_no_change_of_the_copy(p
     assert copy.changes() == []
 
 
-def test_behind_and_refresh_ignore_the_other_parts(project, runtime):
-    copy = copies.make(project, runtime, "a1", part="core/")
-    _put(
-        project,
-        {
-            "core/pkg/a.py": "A = 3\n",
-            "web/notes.txt": "new",
-            "web/new.txt": "n",
-            "docs/more.md": "m",
-            "README.md": "root",
-        },
-    )
-    assert sorted(copy.behind()) == ["README.md", "core/pkg/a.py"]
-    assert not copy.refresh("web/notes.txt") and not copy.refresh("web/new.txt")
-    assert not (copy.root / "web").exists()
-    assert copy.refresh("core/pkg/a.py") and copy.refresh("README.md")
-    assert copy.changes() == []
-
-
 def test_the_other_parts_are_read_in_the_project_never_what_the_copy_holds(
     project, runtime, tmp_path
 ):

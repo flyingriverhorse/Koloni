@@ -381,22 +381,11 @@ def test_a_file_thrown_away_with_its_copy_does_not_read_as_the_users_no(make_cli
         ]
 
 
-@pytest.mark.parametrize(
-    ("taken", "said"),
-    [
-        ({"tests": "failed"}, "its own tests failed"),
-        ({"tests": "not_run"}, "its own tests did not run"),
-        (
-            {"tests": "moved", "moved": "z.py (1 new commit)"},
-            "its branch moved since its card (+ z.py",
-        ),
-    ],
-)
-def test_red_work_taken_in_on_a_reason_is_told_as_in_the_project_and_red(
-    taken, said, make_client, project_dir, monkeypatch
+def test_work_taken_in_is_not_told_as_did_not_work_whatever_a_dev_row_stored(
+    make_client, project_dir
 ):
-    # (S1's review: work the Orchestrator took in although its tests did not vouch for it dropped
-    # out of what the next agent is told - it went in; it is still red)
+    # (0.2.0: no test runs before a take-in and none is said; a development build's row with
+    # `tests` / `although` reads as any work that went in - nothing did not work)
     client, _model = make_client([])
     with db(client) as session:
         project = Project(name="p", root_path=str(project_dir))
@@ -406,18 +395,12 @@ def test_red_work_taken_in_on_a_reason_is_told_as_in_the_project_and_red(
         session.add(chat)
         session.flush()
         agent = ended(session, chat.id, "t")
-        record = {"by": "orchestrator", "although": "zed", **taken}
+        record = {"by": "orchestrator", "although": "zed", "tests": "failed"}
         session.add(
             Merge(run_id=agent.run_id, agent_id=agent.id, status="applied", files=[], taken=record)
         )
         session.commit()
-        (why,) = handoff.did_not_work(session, [agent])[agent.id]
-        assert why.startswith(f"it is in the project although {said}") and why.endswith(
-            "taken in on the Orchestrator's reason"
-        )
-        monkeypatch.setattr(handoff, "found", lambda *_args, **_more: [agent])
-        told, _ids = handoff.earlier_on(session, project, "t", None, [])
-        assert f"— {why}" in told and "did not work: it is in" not in told
+        assert agent.id not in handoff.did_not_work(session, [agent])
 
 
 # --- with agents at work -----------------------------------------------------------------
