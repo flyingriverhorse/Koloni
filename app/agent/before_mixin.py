@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, or_, select
 
 from app import memory
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
 from app.checked import ci_commands, ledger, proof, proof_before, test_found
 from app.checked.proof import TestRun
@@ -49,6 +50,8 @@ CHANGED_BY_COMMAND = "a command changed the project this turn, and what it chang
 ASKS_AGAIN = "not re-run alone or on the old code: it would ask again"
 REGRESSION = "Regression: {id} passed at the last green run and fails now{by}"
 UNUSUAL = "Not re-run alone or on the old code: an unusual test name ({ids})"
+# How many chains' first counts are kept (`_chain_counts`), as their starts are (`_chain_git`).
+KEPT_CHAINS = 64
 NOT_YOURS = " These were failing before this turn and are not yours to fix: {ids}."
 _SEEN = re.compile(r"seen (\d+) times")
 
@@ -252,22 +255,25 @@ class BeforeMixin:
     def _green(self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, counts: dict) -> None:
         """A whole suite that passed, against the project's last passing run of it
         (`Project.tests_green`): fewer tests, or more skipped, is said as a fact - a "count" note
-        (`proof_before.green_said`), never a failure: the Orchestrator and the user judge it (the
-        owner, 16 Dec 2026). This run is the last passing one from now on. Each pass of the turn
-        is held to the first count of it the turn met (`Proof.green_was`): a later run_checks says
-        the drop again. Its key, "<folder> <command>", as it is written there - its folder in
-        any case where the disk has one (a run carried there may have been named in another)."""
+        (`proof_before.green_drops`), its numbers and key on the row ("count": the record the push
+        question reads, `JudgeMixin._drops_on_record`), never a failure: the Orchestrator and the
+        user judge it (the owner, 16 Dec 2026). This run is the last passing one from now on. Each
+        pass of the chain is held to the first count of it the chain met (`_chain_counts`): a
+        later run_checks - a woken answer's too - says the drop again. Its key, "<folder>
+        <command>", as it is written there - its folder in any case where the disk has one (a run
+        carried there may have been named in another)."""
         ran, skipped = counts["passed"] + counts["failed"], counts["skipped"]
         with self._factory() as session:
             project = self._project(session, ctx.cid)
             if project is None:
                 return
             key = _green_key(project.tests_green or {}, run)
-            if held.green_was.get(key) is None:  # (the first count of it the turn met)
-                held.green_was[key] = (project.tests_green or {}).get(key)
-            was = held.green_was[key]
-            for one in proof_before.green_said(was, ran, skipped):
-                self._said_once(held, proof.row("count", "note", one, run.command))
+            first = self._chain_counts(session, ctx.run_id)
+            if first.get(key) is None:  # (the first count of it the chain met)
+                first[key] = (project.tests_green or {}).get(key)
+            for one in proof_before.green_drops(first[key], ran, skipped):
+                row = proof.row("count", "note", proof_before.drop_said(one), run.command)
+                self._said_once(held, {**row, "count": {"key": key, **one}})
             project.tests_green = {
                 **(project.tests_green or {}),
                 key: {
@@ -278,6 +284,23 @@ class BeforeMixin:
                 },
             }
             session.commit()
+
+    def _chain_counts(self: "AgentRunner", session, run_id: str) -> dict:
+        """The first count of each suite (by key) a chain of answers met - its head's: a woken
+        answer is held to what its chain began with. The newest `KEPT_CHAINS` chains are kept."""
+        chains = vars(self).setdefault("_counts_of_chains", {})  # (the runner's own, made here)
+        head = chain_of(session, run_id)[0]
+        kept = chains.setdefault(head, {})
+        while len(chains) > KEPT_CHAINS:
+            chains.pop(next(iter(chains)))
+        return kept
+
+    def carry_count(self: "AgentRunner", session, run_id: str, old: str, new: str) -> None:
+        """A renamed command's first count, as its chain met it, carried to its new key
+        (`FoundMixin._name_one`): a second rename says the drop from where the chain began."""
+        first = self._chain_counts(session, run_id)
+        if first.get(old) is not None:
+            first[new] = first[old]
 
     @staticmethod
     def _passed_now(session, ctx: Ctx, run: TestRun) -> list[str] | None:

@@ -791,6 +791,9 @@ class Row(TypedDict):
     before: NotRequired[bool]
     # `tests_row`'s run is the user's own (`yours or ci`); absent: not said.
     own: NotRequired[bool]
+    # A "count" note's drop, as on record: {"key", "what", "was", "now"} (`BeforeMixin._green`) -
+    # what the push question reads (`JudgeMixin._drops_on_record`).
+    count: NotRequired[dict]
 
 
 ICONS = {"passed": "✓ ", "failed": "✗ ", "running": "… "}

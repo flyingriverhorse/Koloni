@@ -130,9 +130,6 @@ class Proof:
     # run_checks' newest answer as it gave it - its verdict, rows, test files deleted - and its
     # pass's look: what the day's push question states (`_tests_fact`).
     answered: tuple | None = None
-    # `BeforeMixin._green`: the project's last passing run of each whole suite as the turn first
-    # found it, by its key - every pass of the turn says a drop against it.
-    green_was: dict[str, dict | None] = field(default_factory=dict)
     # run_checks' other turns (`_checked_scope`); its pass with nothing changed there: tests run.
     also: tuple = ()
     whole: bool = False

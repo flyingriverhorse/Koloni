@@ -17,6 +17,7 @@ import asyncio
 import hashlib
 import os
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlsplit, urlunsplit
@@ -1015,6 +1016,61 @@ def subjects_here(root: Path, tip: str, remote: str = "origin") -> list[str]:
         **git.UNASKED_ENV,
     )
     return out.decode("utf-8", "replace").splitlines() if code == 0 else []
+
+
+# What a push sends, as the push question's tests fact reads it (`sent_tests`): the test files
+# its commits removed, and since when a drop in a count may be in it. `since` None: it sends no
+# commit; `datetime.min`: no ref of the remote holds any of it (every record counts).
+# shortcut: at most MOST_REMOVED removed test files are read; a push that removes more says the
+# first of them.
+MOST_REMOVED = 200
+
+
+class Sent(NamedTuple):
+    removed: list[str]
+    since: datetime | None
+
+
+def sent_tests(root: Path, tip: str, remote: str = "origin") -> Sent:
+    """The test files (`proof.is_test`) the commits to `tip` that no ref of `remote` holds removed
+    and `tip` does not hold - whatever turn, chat or command made the cut -, and the newest time
+    of what they were made on (the commits the remote holds where they begin: the earliest of
+    them), read off git with nothing reaching the remote. Nothing where git does not answer."""
+    from app.checked.proof import is_test  # (here: proof reaches the judge's modules)
+
+    try:
+        exe, _folder = git.repository(root)
+    except git.Refused:
+        return Sent([], None)
+
+    def read(*args: str) -> str | None:
+        code, out, _said = git._in(
+            root, exe, *git.UNASKED, *args, seconds=git.SHORT_SECONDS, **git.UNASKED_ENV
+        )
+        return out.decode("utf-8", "replace") if code == 0 else None
+
+    sends = ("--not", f"--remotes={remote}", "--")
+    marks = read("log", *git.READ_PLAIN, "--boundary", "--format=%m %ct", tip, *sends) or ""
+    times = [line.split() for line in marks.splitlines() if line.strip()]
+    if not any(mark == ">" for mark, _at in times):
+        return Sent([], None)
+    bases = [int(at) for mark, at in times if mark == "-" and at.isdigit()]
+    since = datetime.fromtimestamp(min(bases), UTC).replace(tzinfo=None) if bases else datetime.min
+    cut = read(
+        "log",
+        *git.READ_PLAIN,
+        "--diff-filter=D",
+        "--no-renames",
+        "--name-only",
+        "--format=",
+        tip,
+        *sends,
+    )
+    gone = list(dict.fromkeys(one for one in (cut or "").splitlines() if one and is_test(one)))
+    gone = gone[:MOST_REMOVED]
+    held = read("ls-tree", "-r", "--name-only", tip, "--", *gone) if gone else ""
+    there = set((held or "").splitlines())
+    return Sent([one for one in gone if one not in there], since)
 
 
 def _subjects(root: Path, exe: str, base: str, tip: str) -> list[str]:

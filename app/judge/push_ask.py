@@ -162,6 +162,11 @@ NO_SENTENCE = "KOLONİ's judge found no sentence of yours asking for this push"
 STOPPED = "the sentence that asks for it is of a turn that was stopped or failed"
 SAYS_NO = "your sentence says not to push, or a later word of yours takes it back"
 OTHER_CONDITION = "your sentence sets a condition KOLONİ cannot check"
+# The owner, 16 Dec 2026: a drop in tests is a fact, never red - but a push that waits for the tests
+# leaves the machine, so it waits for your card where tests went away in what it sends.
+TESTS_WENT = (
+    "your sentence waits for the tests, and tests went away in what this push sends: {went}"
+)
 EARLIER = (
     "the sentence that asks for it was said in an earlier turn, and is no standing word that "
     "names {branch}"
@@ -405,6 +410,9 @@ def says(answer: str, push: dict, words: list[Word], used: set[str]) -> tuple[Le
         return None, SAYS_NO
     if got["condition"] == "other":
         return None, OTHER_CONDITION
+    went = [one[2:] for one in (push.get("tests") or "").split("\n") if one.startswith(WENT)]
+    if got["condition"] == "tests" and went:
+        return None, TESTS_WENT.format(went="; ".join(went))
     found = _whole(got["quote"], [one for one in words if one.leave])
     if found is None:
         held = _whole(got["quote"], [one for one in words if not one.leave])
@@ -489,18 +497,31 @@ TESTS_HEAD = (
     'where it exited 0; "printed" is what its output said, not a count of KOLONİ\'s):'
 )
 TESTS_DATA = "- the test commands (data): "
+# What went away in what the push sends (`_went_said`); a sentence that waits for the tests is no
+# leave beside either (`says`, `TESTS_WENT`).
+DROPPED = "- fewer tests than at the last passing run: {said}"
+REMOVED = "- test files removed in the commits this push sends: {n} file{s} (data): {files}"
+WENT = (DROPPED.partition("{")[0], REMOVED.partition("{")[0])
 _STATES = ("passed", "failed", "timed_out", "not_run", "running")
 
 
-def tests_fact(ran: dict | None, sends: str, changed: bool) -> str:
+def tests_fact(
+    ran: dict | None,
+    sends: str,
+    changed: bool,
+    dropped: Sequence[str] = (),
+    removed: Sequence[str] = (),
+) -> str:
     """The project's tests as this work's newest run_checks answer had them (`ran`, None: none):
-    its verdict as the Checked section gave it, every test row of its pass counted, a deleted
-    test, git's state as its first run began (`head`; `dirty`:
-    uncommitted or untracked files then; None for either: unknown), the commit the push sends
-    (`sends`; "": none) and whether KOLONİ recorded a change in this chat since (`changed`) -
-    facts only: whether "when the tests pass" is met is the model's (`TESTS_MET`)."""
+    its verdict as the Checked section gave it, every test row of its pass counted, git's state
+    as its first run began (`head`; `dirty`: uncommitted or untracked files then; None for
+    either: unknown), the commit the push sends (`sends`; "": none) and whether KOLONİ recorded a
+    change in this chat since (`changed`) - and, whatever turn made them, what went away in what
+    the push sends: the drops in a count on record (`dropped`, `proof_before.drop_said`'s words)
+    and the test files its commits removed (`removed`; `_went_said`). Facts only: whether "when the
+    tests pass" is met is the model's (`TESTS_MET`) - but not where tests went away (`says`)."""
     if ran is None:
-        return TESTS_NOT_RUN
+        return "\n".join((TESTS_NOT_RUN, *_went_said(dropped, removed)))
     rows = [
         one for one in ran["rows"] if one.get("kind") == "tests" and one.get("state") in _STATES
     ]
@@ -526,7 +547,7 @@ def tests_fact(ran: dict | None, sends: str, changed: bool) -> str:
             TESTS_HEAD,
             f"- its verdict, as the Checked section shows it: {ran['verdict']}",
             f"- test commands: {len(rows)}" + (f" - {counted} ({whose}){more}" if rows else ""),
-            *_work_said(ran),
+            *_went_said(dropped, removed),
             _ran_on(ran.get("head"), ran.get("dirty")),
             f"- this push sends commit {sends[:SHA_CHARS]}"
             if sends
@@ -545,21 +566,20 @@ def tests_said(fact: str) -> str:
     return "; ".join(kept) if kept else fact
 
 
-def _work_said(ran: dict) -> tuple[str, ...]:
-    """`tests_fact`'s lines of what else the pass said beside its verdict - facts that leave the
-    machine with the push, so its judge sees them (the owner, 16 Dec 2026): a whole suite that
-    passed with fewer tests, or more skipped, than at the last passing run (its "count" notes:
-    KOLONİ's sentences, numbers only), and the test files this work deleted - how many in
-    KOLONİ's words, their names as data, masked and cut as the commands are. None where there
-    was none."""
-    counted = [str(one["text"]) for one in ran["rows"] if one.get("kind") == "count"]
-    gone = [str(one) for one in ran.get("gone") or ()]
-    said = [f"- the tests passed, but: {'; '.join(counted)}"] if counted else []
-    if gone:
-        files = [" ".join(raw.hidden(one).split())[:COMMAND_CHARS] for one in gone[:MOST_TEST_ROWS]]
+def _went_said(dropped: Sequence[str], removed: Sequence[str]) -> tuple[str, ...]:
+    """`tests_fact`'s lines of what went away in what the push sends - facts that leave the
+    machine with it (the owner, 16 Dec 2026): the drops in a count (KOLONİ's sentences, numbers
+    only), and the test files removed - how many in KOLONİ's words, their names as data, masked
+    and cut as the commands are. None where nothing went."""
+    said = [DROPPED.format(said="; ".join(dropped))] if dropped else []
+    if removed:
+        files = [" ".join(raw.hidden(one).split())[:COMMAND_CHARS] for one in removed]
         said.append(
-            f"- in this work: {len(gone)} test file{'s' if len(gone) != 1 else ''} removed "
-            f"(data): {json.dumps(files, ensure_ascii=False)}"
+            REMOVED.format(
+                n=len(removed),
+                s="s" if len(removed) != 1 else "",
+                files=json.dumps(files[:MOST_TEST_ROWS], ensure_ascii=False),
+            )
         )
     return tuple(said)
 

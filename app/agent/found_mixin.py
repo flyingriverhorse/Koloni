@@ -397,8 +397,9 @@ class FoundMixin:
                 )
             )
             if carried is not None and command:
-                cwd, run = carried
+                at, cwd, run = carried
                 project.tests_green = {**green, f"{cwd} {command}": run}
+                self.carry_count(session, ctx.run_id, at, f"{cwd} {command}")
             session.commit()
         self._project_changed(ctx, pid)
         if not command:
@@ -407,12 +408,12 @@ class FoundMixin:
         return [proof.row("found", "note", said or NAMED.format(command=command, where=where))]
 
 
-def _green_of(green: dict, old: str | None, key: str) -> tuple[str, dict] | None:
+def _green_of(green: dict, old: str | None, key: str) -> tuple[str, str, dict] | None:
     """The last green run a command named for the folder `key` is held to (`BeforeMixin._green`
     keeps each as "<folder> <command>"): the replaced command's there; where it replaces the
     Orchestrator's "no tests" - a later name would go round the drop -, the folder's newest of
-    any. Where nothing was kept there: none (Forget it took its runs too). With its folder as
-    written there; None: none.
+    any. Where nothing was kept there: none (Forget it took its runs too). With its key and its
+    folder as written there; None: none.
     shortcut: a folder with a space in its name is found by the replaced command's only."""
     if old is None:
         return None
@@ -421,9 +422,9 @@ def _green_of(green: dict, old: str | None, key: str) -> tuple[str, dict] | None
         cwd = at[: -len(old) - 1] if old and at.endswith(f" {old}") else None
         cwd = cwd if old else at.split(" ", 1)[0]
         if cwd is not None and test_found.folder_key(cwd) == key and isinstance(run, dict):
-            found.append((str(run.get("at") or ""), cwd, run))
+            found.append((str(run.get("at") or ""), at, cwd, run))
     newest = max(found, key=lambda one: one[0]) if found else None
-    return (newest[1], newest[2]) if newest else None
+    return (newest[1], newest[2], newest[3]) if newest else None
 
 
 def _turned(at: str, command: str) -> str:

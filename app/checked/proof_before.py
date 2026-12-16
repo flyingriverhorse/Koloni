@@ -230,17 +230,51 @@ FEWER = "{was} → {ran}: {n} fewer tests ran than at the last passing run"
 MORE_SKIPPED = "{n} more skipped than at the last passing run"
 
 
-def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
-    """What a whole suite that passed says against the project's last passing run: fewer tests
-    that ran, more skipped (`FEWER`, `MORE_SKIPPED`). [] where it holds or none is known yet."""
+def green_drops(was: dict | None, ran: int, skipped: int) -> list[dict]:
+    """A whole suite that passed against the project's last passing run (`was`): its drops, each
+    {"what": "ran" | "skipped", "was", "now"} - fewer tests that ran, more skipped. [] where it
+    holds or none is known yet."""
     if not was:
         return []
-    said = []
+    drops = []
     if ran < was["ran"]:
-        said.append(FEWER.format(was=was["ran"], ran=ran, n=was["ran"] - ran))
+        drops.append({"what": "ran", "was": was["ran"], "now": ran})
     if skipped > was["skipped"]:
-        said.append(MORE_SKIPPED.format(n=skipped - was["skipped"]))
+        drops.append({"what": "skipped", "was": was["skipped"], "now": skipped})
+    return drops
+
+
+def drop_said(drop: dict) -> str:
+    """A drop (`green_drops`) in words: `FEWER` or `MORE_SKIPPED`."""
+    if drop["what"] == "ran":
+        return FEWER.format(was=drop["was"], ran=drop["now"], n=drop["was"] - drop["now"])
+    return MORE_SKIPPED.format(n=drop["now"] - drop["was"])
+
+
+def drops_now(rows: list, green: dict) -> list[str]:
+    """The drops in a count the "count" rows on record (`BeforeMixin._green`'s numbers) still
+    say against the last passing runs now (`green`, by key): each suite's highest count that ran
+    above its count now, its lowest skipped below it - in `drop_said`'s words. A suite whose
+    count came back, or that is no longer kept, says none."""
+    worst: dict[tuple[str, str], int] = {}
+    for row in rows:
+        got = row.get("count") if isinstance(row, dict) and row.get("kind") == "count" else None
+        if not isinstance(got, dict) or not isinstance(got.get("was"), int):
+            continue
+        at, pick = (got.get("key"), got.get("what")), max if got.get("what") == "ran" else min
+        worst[at] = pick(worst.get(at, got["was"]), got["was"])
+    said = []
+    for (key, what), was in worst.items():
+        now_of = green.get(key)
+        at = now_of.get(what) if isinstance(now_of, dict) else None
+        if isinstance(at, int) and (was > at if what == "ran" else at > was):
+            said.append(drop_said({"what": what, "was": was, "now": at}))
     return said
+
+
+def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
+    """`green_drops` in words."""
+    return [drop_said(one) for one in green_drops(was, ran, skipped)]
 
 
 # An old record's drop row (before 16 Dec 2026, when a drop was red) kept by the user's Take in
