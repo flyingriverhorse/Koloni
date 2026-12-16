@@ -621,7 +621,7 @@ test('the ready line says what changes what Take in does: a row not at its end a
   // K-r152: a team stopped, so no "Teams' work is ready": each team says its own state.
   const line =
     'Web app stopped: Stopped by you (1 file) · Backend is at its end (1 file) · Docs is at its end (1 file, kept apart) · Quality is at its end (nothing to take in)'
-  expect(screen.getByText(`${line} · Take in also takes in what Web app left before it stopped.`)).toBeInTheDocument()
+  expect(screen.getByText(`${line} · The card also takes in what Web app left before it stopped.`)).toBeInTheDocument()
   // Answered: counted as it was asked - a file changed later is not in it - and what came of it is the answer's.
   const later = fileChange('f4', 'r', { agent_id: 'b', path: 'more.py', created_at: '2026-10-05T10:09:00Z' })
   rerender(

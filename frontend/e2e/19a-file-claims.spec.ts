@@ -37,7 +37,7 @@ test('two agents want one file: neither waits for the other - each writes it on 
   await shot(page, '19a-agent-waits-for-file')
 
   // The Orchestrator takes the first in; the second's card says the two changes do not go together - nothing of it
-  // is written over the first, and it waits for a word (or an agent to resolve it).
+  // is written over the first, and it waits for your word.
   await expect(page.getByText('DONE', { exact: true })).toBeVisible({ timeout: 30_000 })
   await expect.poll(() => existsSync(NOTES) && readFileSync(NOTES, 'utf8')).toBe('first\n')
   const card = chat.locator('.cmd-approval', { hasText: `Merge ${second} into main? · 1 file` })

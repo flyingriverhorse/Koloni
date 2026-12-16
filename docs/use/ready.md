@@ -42,7 +42,7 @@ on a card's line, "2 more wait elsewhere" under the message box, and **Open the 
 
 - **This chat** lists what waits in the open chat in two parts: **Needs your answer** (questions and
   approvals) and **Ready to take in** (an agent's finished work on its card: a branch to merge, or a
-  copy to take in), then one line on what was decided for you in
+  kept card's copy to take in), then one line on what was decided for you in
   the project and waits for your OK - **Not seen**'s count -, with **Open in Ready for you**.
   What was decided is not counted with what waits.
 - **Elsewhere** lists what waits in other chats, the To-do list and memory.
@@ -181,8 +181,8 @@ These have a grey edge. Nothing waits on them.
   ([Agents in the background](talk-while-agents-work.md#agents-in-the-background)). A recipe's work
   stays on its lead's branch, on its card.
   A recipe's candidate no pick took in keeps its copy on disk where it is, said in the chat, with
-  no card; one that stopped before its end is a kept copy here, as any agent's that stopped. A later
-  answer never takes one of them in for you, not even at Full auto
+  no card; so does one that stopped before its end. A later answer never takes one of them in for
+  you, not even at Full auto
   ([Candidates](../agents/recipes.md#candidates)). An agent on a branch keeps its work committed there. See
   [When an agent stops](workspace.md#when-an-agent-stops).
 - Under an answer of the Orchestrator's that changed files, KOLONİ says where the work is,

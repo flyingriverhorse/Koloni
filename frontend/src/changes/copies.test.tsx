@@ -141,13 +141,13 @@ test('one card for an agent: how many files, each with its diff to open, Apply a
   expect(screen.queryByText('Changed in the project meanwhile')).not.toBeInTheDocument()
   expect(screen.queryByText(/did not finish/)).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
-  expect(onDecide).toHaveBeenCalledWith('approve', {}, {})
+  expect(onDecide).toHaveBeenCalledWith('approve', {})
   await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
   expect(onDecide).toHaveBeenLastCalledWith('reject')
   expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument()
 })
 
-test('files that changed in the project meanwhile stand apart, and what is already in is not asked about', () => {
+test('files that changed in the project meanwhile stand apart, to copy by hand, and what is already in is not asked about', () => {
   const mixed = merge({
     files: [
       { path: 'a.txt', kind: 'new', state: 'applied', diff: DIFF, additions: 1, deletions: 0, note: null },
@@ -155,7 +155,6 @@ test('files that changed in the project meanwhile stand apart, and what is alrea
         path: 'hello.py',
         kind: 'changed',
         state: 'conflict',
-        whole: true,
         diff: DIFF,
         additions: 1,
         deletions: 1,
@@ -174,10 +173,10 @@ test('files that changed in the project meanwhile stand apart, and what is alrea
     ],
   })
   render(<MergeCard merge={mixed} name="Coder" unfinished onDecide={vi.fn()} />)
-  // the count is of what the decision is about
-  expect(screen.getByText("Take in Coder's work? · 2 files")).toBeInTheDocument()
-  // (what the card says of such a file, and the choice it asks for: MergeCard.test.tsx)
-  const apart = screen.getByRole('group', { name: 'Changed on both sides' })
+  // the count is of what Take in takes
+  expect(screen.getByText("Take in Coder's work? · 1 file")).toBeInTheDocument()
+  // (what the card says of such a file: MergeCard.test.tsx)
+  const apart = screen.getByRole('group', { name: 'Copy by hand' })
   expect(within(apart).getByText('hello.py', { selector: '.merge-file-path' })).toBeInTheDocument()
   expect(within(screen.getByRole('group', { name: 'Files to take in' })).getByText('blob.bin')).toBeInTheDocument()
   // a file that is not text has no diff, and no numbers are made up for it
@@ -203,7 +202,7 @@ test('a kept copy comes back as a card: what it had changed, where it is, Apply 
   // its turn is over: nothing is held, and the card does not say so
   expect(screen.queryByText(/Until you decide it holds these files/)).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
-  expect(onDecide).toHaveBeenCalledWith('approve', {}, {})
+  expect(onDecide).toHaveBeenCalledWith('approve', {})
   await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
   expect(onDecide).toHaveBeenLastCalledWith('reject')
 })
@@ -253,7 +252,7 @@ test('a copy kept for files that were not taken says that some of it is in the p
   ).toBeInTheDocument()
 })
 
-test('a kept copy with nothing to say what it started from shows its files against the project as it is now, and says so', () => {
+test('a kept copy with nothing to say what it started from shows its files against the project as it is now, to copy by hand', () => {
   const differs = { state: 'conflict' as const, diff: DIFF, additions: 1, deletions: 0, note: null, two_way: true }
   const unknown = kept({
     files: [
@@ -262,21 +261,17 @@ test('a kept copy with nothing to say what it started from shows its files again
     ],
   })
   render(<MergeCard merge={unknown} name="Coder" onDecide={vi.fn()} />)
-  // not "what it had changed": which side changed a file is not known
+  // which side changed a file is not known: Take in writes none of them over yours
   expect(
-    screen.getByText("Coder's changes did not reach the project — take in what its copy holds? · 2 files"),
+    screen.getByText("Coder's changes did not reach the project — nothing of it can be taken in from here"),
   ).toBeInTheDocument()
-  const group = screen.getByRole('group', { name: 'Differs from the project' })
+  const group = screen.getByRole('group', { name: 'Copy by hand' })
   expect(within(group).getByText('a.txt')).toBeInTheDocument()
   expect(within(group).getByText('b.txt')).toBeInTheDocument()
   expect(group).toHaveTextContent(
-    "What Coder's copy started from is not known, so these are shown against the project as it is now: each differs, and whether the copy or the project changed it cannot be told.",
+    `Differs from your project - Take in leaves these: copy what you want by hand from ${KEPT}, before you Discard.`,
   )
-  expect(group).toHaveTextContent(
-    "Take in puts the copy's file in the project, over the project's where it has one; it deletes nothing.",
-  )
-  expect(screen.queryByText('Changed in the project meanwhile')).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Take in' })).toBeInTheDocument()
+  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Discard'])
 })
 
 test('such a card does not offer the files nothing says the agent changed, and says how many and why', () => {
@@ -298,8 +293,8 @@ test('such a card does not offer the files nothing says the agent changed, and s
     ],
   })
   const { rerender } = render(<MergeCard merge={unknown} name="Coder" onDecide={vi.fn()} />)
-  // they are not among what Apply takes, and are not listed one by one
-  expect(screen.getByText(/take in what its copy holds\? · 1 file$/)).toBeInTheDocument()
+  // they are not among what Take in takes, and are not listed one by one
+  expect(screen.getByText(/nothing of it can be taken in from here$/)).toBeInTheDocument()
   expect(
     screen.getByText(
       '2 other files differ from the project and are not offered: what this copy started from is not known.',
@@ -418,8 +413,7 @@ test('the chat shows the one card under the agent, and its buttons carry the dec
   // nothing is asked change by change
   expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
-  // (no file of it clashes: no choices to carry)
-  expect(onDecideMerge).toHaveBeenCalledWith('g1', 'approve', {}, {})
+  expect(onDecideMerge).toHaveBeenCalledWith('g1', 'approve', {})
   // decided: the card is gone
   rerender(
     <MessageList

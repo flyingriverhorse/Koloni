@@ -501,7 +501,6 @@ export function App() {
             unfinished={agent.status === 'failed'}
             also={agent.depth === 0 ? keptNote(turnTeams(conv, merge.run_id), conv.fileChanges, merge.run_id) : ''}
             onDecide={(...said) => useApp.getState().decideMerge(merge.id, ...said)}
-            onCommit={(message, hooks) => useApp.getState().commitMerge(merge.id, message, hooks)}
           />
         ),
         renderQuestion: question => (

@@ -1410,3 +1410,22 @@ test('k-tarif-model: a draft - Or write it, the Hive keeper’s - names the chat
     `POST /api/recipes/draft ${JSON.stringify({ text: 'again', conversation_id: null })}`,
   ])
 })
+
+test("K3b: a card's approve sends what it showed (and a branch's word) - never `choices` or `files`; Discard sends no word", async () => {
+  const read = vi.mocked(fetch).getMockImplementation()!
+  const sent: [string, unknown][] = []
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (init?.method !== 'POST') return read(url, init)
+    sent.push([String(url), init.body == null ? null : JSON.parse(String(init.body))])
+    return new Response('{}', { status: 200 })
+  })
+  const shown = { 'a.txt': [null, 'n1'] }
+  await useApp.getState().decideMerge('g1', 'approve', shown)
+  await useApp.getState().decideMerge('g2', 'approve', {}, { keep_branch: true, way: 'merge' })
+  await useApp.getState().decideMerge('g3', 'reject')
+  expect(sent).toEqual([
+    ['/api/merges/g1/approve', { shown }],
+    ['/api/merges/g2/approve', { shown: {}, keep_branch: true, way: 'merge' }],
+    ['/api/merges/g3/reject', {}],
+  ])
+})

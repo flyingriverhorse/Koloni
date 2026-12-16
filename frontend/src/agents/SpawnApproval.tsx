@@ -15,38 +15,24 @@ interface CardProps {
   approve?: string
   /** What saying no is called here, when it is not "Reject" (Discard: it deletes the copy - another act). */
   reject?: string
-  /** Yes cannot be said yet: the card itself says what is missing. */
-  approveOff?: boolean
   /** Neither answer can be given right now: the card itself says what it waits for. */
   off?: boolean
   onDecide: (decision: SpawnDecision) => Promise<void>
-  /** A third way, beside the two (K-devam-butce: Continue on a stopped agent's card). */
-  also?: { label: string; run: () => Promise<void> }
   children: ReactNode
   /** What only explains the buttons: folded under Details, after them. */
   more?: ReactNode
 }
 
 /** A question with two answers; locked while the answer travels, and says why it failed. */
-export function DecisionCard({
-  kicker,
-  approve,
-  reject = 'Reject',
-  approveOff = false,
-  off = false,
-  onDecide,
-  also,
-  children,
-  more,
-}: CardProps) {
+export function DecisionCard({ kicker, approve, reject = 'Reject', off = false, onDecide, children, more }: CardProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function decide(decision: SpawnDecision | (() => Promise<void>)) {
+  async function decide(decision: SpawnDecision) {
     setBusy(true)
     setError(null)
     try {
-      await (typeof decision === 'function' ? decision() : onDecide(decision))
+      await onDecide(decision)
     } catch (err) {
       setError(errorText(err))
     } finally {
@@ -63,16 +49,11 @@ export function DecisionCard({
           <button
             type="button"
             className="btn btn-small btn-primary"
-            disabled={busy || off || approveOff}
+            disabled={busy || off}
             onClick={() => decide('approve')}
           >
             <Check size={13} />
             {approve}
-          </button>
-        )}
-        {also && (
-          <button type="button" className="btn btn-small" disabled={busy || off} onClick={() => decide(also.run)}>
-            {also.label}
           </button>
         )}
         <button type="button" className="btn btn-small" disabled={busy || off} onClick={() => decide('reject')}>

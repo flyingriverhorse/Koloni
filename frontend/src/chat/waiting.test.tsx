@@ -89,7 +89,7 @@ const state = convState({
       agent_id: 'coder',
       status: 'interrupted',
       kept_in: 'C:/copies/x',
-      files: [{ ...kept, path: 'a.py' }],
+      files: [{ ...kept, path: 'a.py', state: 'ready', note: null }],
     }),
   ],
 })
@@ -102,7 +102,6 @@ const on = {
   onDecideSpawn: vi.fn(),
   onDecideRole: vi.fn(),
   onDecideMerge: vi.fn(async () => {}),
-  onCommitMerge: vi.fn(),
   onAnswer: vi.fn(async () => {}),
 }
 const known = { roles: [], providers: [] }
@@ -117,6 +116,27 @@ test('the three kinds, in order: questions, decisions, ready - the last turn’s
     ['ready', 'merge', 'kept', true],
   ])
   expect(waitingOf(convState())).toEqual([])
+})
+
+test('a kept card with nothing left to take in - its files to copy by hand, or not taken - is a card to answer, not a copy to take in', () => {
+  const left = (state: Merge['files'][number]['state']) =>
+    convState({
+      runs: [run('r', 'completed')],
+      merges: [
+        merge('k', {
+          status: 'interrupted',
+          kept_in: 'C:/copies/x',
+          files: [{ ...kept, path: 'a.py', state }],
+        }),
+      ],
+    })
+  for (const state of ['conflict', 'refused'] as const) {
+    const rows = waitingOf(left(state))
+    expect(rows.map(row => [row.kind, row.key])).toEqual([['decision', 'k']])
+    expect(waitingSummary(rows)).toBe('1 card to copy from or discard')
+  }
+  // With a file to take in it is ready to take in, and said so.
+  expect(waitingSummary(waitingOf(left('ready')))).toBe('1 copy to take in')
 })
 
 test('B-156: a copy that changed nothing is no copy to take in - its Ready for you card still asks, as a decision', () => {
@@ -161,11 +181,16 @@ test('each is answered from the list, at its own card; a question no longer aske
   const decisions = questions
   await userEvent.click(within(decisions).getByRole('button', { name: 'Run once' }))
   expect(on.onDecideCommand).toHaveBeenCalledWith('cmd', 'once')
-  // B-128: the clash's card is here, with whose file to take.
-  expect(within(decisions).getByRole('radiogroup', { name: /config\/app\.yaml/ })).toBeInTheDocument()
+  // B-128: the clash's card is here, its file to copy by hand.
+  expect(
+    within(within(decisions).getByRole('group', { name: 'Copy by hand' })).getByText('config/app.yaml'),
+  ).toBeVisible()
 
   const ready = screen.getByRole('region', { name: 'Ready to take in' })
-  await userEvent.click(within(ready).getByRole('button', { name: 'Take in' }))
+  // (The Ready for you card's, first; the kept copy's card under it has a Take in of its own.)
+  const [answer, keptOne] = within(ready).getAllByRole('button', { name: 'Take in' })
+  expect(keptOne).toBeInTheDocument()
+  await userEvent.click(answer)
   expect(on.onAnswer).toHaveBeenCalledWith('ready', 'Take in')
   expect(within(ready).getByText(/kept in/)).toBeInTheDocument()
   cleanup()
@@ -211,8 +236,10 @@ test('B-128: in the chat, a Take in that met a clash is not answered - its card 
       onDecideCommand={vi.fn()}
     />,
   )
-  const [apply] = screen.getAllByRole('button', { name: 'Take in' })
-  expect(screen.getAllByRole('button', { name: 'Take in' })).toHaveLength(1)
+  // (Its one file changed on both sides: nothing to take in, only to copy by hand - or Discard.)
+  expect(screen.queryByRole('button', { name: 'Take in' })).toBeNull()
+  const [apply] = screen.getAllByRole('group', { name: 'Copy by hand' })
+  expect(screen.getAllByRole('group', { name: 'Copy by hand' })).toHaveLength(1)
   // (Each Take in one line in the chat, K-hazir-satir: the later one is s2's, the second.)
   const lines = screen.getAllByText("Teams' work is ready")
   expect(lines).toHaveLength(2)

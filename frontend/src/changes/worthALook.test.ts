@@ -71,17 +71,27 @@ test('a deleted file, over 300 lines of one, and one with no diff', () => {
   expect(why(file('logo.png', { diff: null, additions: null, deletions: null }))).toEqual([
     'no diff (not text, or over 1 MiB)',
   ])
-  // A whole-file clash of a binary: still taken by Apply, so counted.
-  expect(
-    why(file('blob.bin', { state: 'conflict', whole: true, diff: null, additions: null, deletions: null })),
-  ).toEqual(['no diff (not text, or over 1 MiB)'])
 })
 
-test('only what Apply would take counts: applied, refused and left-out files are not', () => {
-  for (const state of ['applied', 'refused', 'left_out'] as const) {
+test('only what Take in or Merge takes counts: a file to copy by hand, applied, refused and left-out files are not', () => {
+  for (const state of ['conflict', 'merged', 'applied', 'refused', 'left_out'] as const) {
     expect(why(file('.env', { state, kind: 'deleted', diff: null }))).toEqual([])
   }
-  expect(why(file('a.txt', { state: 'merged' }))).toEqual([])
+})
+
+test('a git hook a commit runs: a hook folder or a hook tool’s config, on a branch card and a kept card alike', () => {
+  for (const path of [
+    '.husky/pre-commit',
+    'tools/.githooks/pre-push',
+    'web/lefthook.yml',
+    '.lintstagedrc.json',
+    'web/lint-staged.config.js',
+  ]) {
+    expect(why(path), path).toEqual(['git hook: runs when you commit'])
+  }
+  // (At the root a YAML file is config too: both are said.)
+  expect(why('.pre-commit-config.yaml')).toEqual(['config or env', 'git hook: runs when you commit'])
+  expect(why('src/husky.ts', 'docs/lefthook.yml.md')).toEqual([])
 })
 
 test('each reason names its files, in a fixed order; a file can have several', () => {
