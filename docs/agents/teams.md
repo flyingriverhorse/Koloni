@@ -133,14 +133,13 @@ no place among the agents at work: its box says it is waiting.
 
 A team's lead counts no steps, as no agent does since 0.1.14: see [What stops an agent](step-limits.md).
 
-<video src="../videos/team.webm" poster="../../videos/team.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: a message to a chat with the Web app team; the team's frame fills with its recipe's step and its Coder, and Ready for you waits at the end"></video>
+<video src="../videos/team.webm" poster="../../videos/team.jpg" controls muted loop playsinline preload="none" style="width: 100%; height: auto" aria-label="Video: a message to a chat with the Web app team; the team's frame fills with its recipe's step, its lead and its Coder, and the step is ticked done"></video>
 
 *A team at work: its frame on the canvas fills as its recipe runs.*
 
-![The canvas with a team: You, the Orchestrator, the Web app team's frame with its recipe's step strip and its Coder, and the Ready for you node saying it needs you](../images/team-canvas.png)
+![The canvas with a team: You, the Orchestrator, and the Web app team's frame with its recipe's step strip (Build it ✓, You ✓), its lead and its Coder, all done](../images/team-canvas.png)
 
-*The Web app team at work: its frame holds the recipe's steps and the Coder. (The picture and the video are
-older than 0.2.0: a recipe's frame no longer ends on a **Ready for you** node - its work waits on its lead's card.)*
+*The Web app team's work done: its frame holds the recipe's steps, its lead and the Coder.*
 
 Only recipes kept in KOLONİ are offered here, not a folder's own recipes.
 

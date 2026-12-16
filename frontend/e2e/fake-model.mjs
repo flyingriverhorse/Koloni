@@ -508,6 +508,18 @@ function nextStep(all, tools = [], model = '') {
       })
     return say('The cart keeps its items in SQLite - noted under Decided for you.')
   }
+  // The guide's story strip (story-notebook.png): the Orchestrator reads To-do, marks "Send a code by mail" doing in this
+  // chat (change_task) - the strip over the chat is drawn from it - then says so.
+  if (
+    !String(messages[0].content).startsWith('You are asked one thing') &&
+    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
+    messages.some(m => m.role === 'user' && /\bk-story-doing\b/.test(String(m.content)))
+  ) {
+    if (last.role === 'user') return toolCall('sd1', 'read_backlog', {})
+    const listed = /- (\w+) \[[^\]]*\] .Send a code by mail/.exec(String(last.content))
+    if (last.role === 'tool' && listed) return toolCall('sd2', 'change_task', { task_id: listed[1], status: 'doing' })
+    return say('On it: Send a code by mail.')
+  }
   // K-vekil-karar: the Lead is asked to answer for the user, who is away - the first option, and why.
   if (String(messages[0].content).startsWith('The user has not answered it in time and lets you')) {
     const first = /The options:\n- (".*")/.exec(String(messages[0].content))

@@ -125,7 +125,7 @@ unread and how many things wait for you.
   under Checked). **Stop** on the answer ends that answer; agents it opened in the background work on
   ([Stop and Message on one agent](talk-while-agents-work.md#stop-and-message-on-one-agent)).
 
-    ![The chat while the Orchestrator's command python -u slow.py runs at Full auto: its row says working, with Stop at its right, and its output open under it, its ticks so far; the message box below with the command's name, Away, Local and the answer's own stop](../images/command-stop.png)
+    ![The chat while the Orchestrator's command python -u slow.py runs at Full auto: its row says working, with Stop at its right, and its output open under it, its ticks so far; the message box below with the command's name, Local and the answer's own stop](../images/command-stop.png)
 
 - Once an answer is over, everything before its last words folds into one line, "Completed 5 steps in 32s",
   which counts what failed or was rejected ("1 failed"); a click opens it. With a step that failed, the first
