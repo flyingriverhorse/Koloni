@@ -830,10 +830,15 @@ def merge_branch(
         raise core.Refused(f"{', '.join(way[:5])} would be written over: move it aside first")
     off = core._no_filters(project, git, core.SHORT_SECONDS, merges=True)
     no_hooks.mkdir(parents=True, exist_ok=True)
-    # (Git writes the files that steer agents, not `write_bytes`: KOLONİ's write all the same.)
-    steering = [str((project / rel).resolve()) for rel in touched if standing_names(rel.split("/"))]
+    # (Git writes the files that steer agents, not `write_bytes`: under way while it merges, then on
+    # record as the commit holds them - never as the folder holds them: `_vouched`.)
+    steering = {
+        rel: steering_wrote.key_of(project / rel)
+        for rel in touched
+        if standing_names(rel.split("/"))
+    }
     with (
-        steering_wrote.writing_all(steering),
+        steering_wrote.writing_all(list(steering.values())) as vouched,
         tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty,
     ):
         own = (
@@ -905,8 +910,28 @@ def merge_branch(
             raise core.Refused(
                 f"git commit failed{core.HALF_SAID}: {core._text(out, said)[-core.TAIL :]}"
             )
+        vouched.update(_vouched(project, touched, steering))
     _code, out, _said = core._in(project, git, "rev-parse", "HEAD")
     return out.decode("ascii", "replace").strip()
+
+
+# What of a steering file a merge's commit is read up to, to vouch for it (`_vouched`).
+VOUCHED_BYTES = 2**20
+
+
+def _vouched(
+    project: Path, touched: dict[str, tuple[str, str]], steering: dict[str, str]
+) -> dict[str, bytes | None]:
+    """What KOLONİ vouches git left of each steering file the merge brought in (`steering`: their
+    keys): the commit's own, as git checks it out (`blob_at`), never what the folder holds - one it
+    deleted as none. One not read (too large, git silent) is left out: no record says it."""
+    found: dict[str, bytes | None] = {}
+    for rel, key in steering.items():
+        if touched[rel][0] == "D":
+            found[key] = None
+        elif (held := blob_at(project, "HEAD", rel, VOUCHED_BYTES)) is not None:
+            found[key] = held
+    return found
 
 
 def branch_tip(project: Path, branch: str) -> tuple[str | None, bool]:

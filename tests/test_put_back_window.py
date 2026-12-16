@@ -8,8 +8,11 @@ from being taken back as the command's is KOLONİ's own record of the write (`st
 not reach it; the second does: the look meeting the file while KOLONİ writes it, emptied."""
 
 import contextlib
+import subprocess
 import threading
 import time
+
+import pytest
 
 import app.git
 from app.agent import observe_mixin, take_in_gates
@@ -92,11 +95,11 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
     """KOLONİ empties a file, then writes it (`write_bytes`). The command's look ran in another
     thread just then and met AGENTS.md empty: it was taken back as the command's - put back and a
     Keep / Take back card (`test_places`' random run on Linux CI, 15 Dec 2026). Forced here: the
-    take-in's write of AGENTS.md waits, emptied, until the look has looked."""
+    take-in's write of AGENTS.md waits, emptied, until the look has come - which waits for it."""
     agents = project_dir / "AGENTS.md"
     agents.write_text("old\n")
-    key = str(agents.resolve())
-    emptied, looked = threading.Event(), threading.Event()
+    key = steering_wrote.key_of(agents)
+    emptied, looking = threading.Event(), threading.Event()
     writing, put_back = steering_wrote.writing, observe_mixin._put_back
 
     @contextlib.contextmanager
@@ -105,16 +108,13 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
             if at == key and not emptied.is_set():
                 agents.write_bytes(b"")  # (as `write_bytes` empties it, before it writes)
                 emptied.set()
-                assert looked.wait(30), "the command's look never came"
+                assert looking.wait(30), "the command's look never came"
             yield
 
     def held_look(root, before, *more):
-        if not looked.is_set():
+        if not looking.is_set():
             assert emptied.wait(30), "KOLONİ never wrote AGENTS.md"
-            try:
-                return put_back(root, before, *more)
-            finally:
-                looked.set()
+            looking.set()
         return put_back(root, before, *more)
 
     monkeypatch.setattr(steering_wrote, "writing", held_write)
@@ -133,22 +133,66 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
 
 
 @needs_git
+@pytest.mark.parametrize("crlf", [False, True])
 def test_a_look_while_git_merges_an_agents_branch_into_the_project_takes_nothing_back(
     make_client,
     wait_run,
     repo,  # noqa: F811
     monkeypatch,
+    crlf,
 ):
     """take_in's merge of a branch is written by git (`git.merge_branch`, in a thread), not by
     `write_bytes`: the command's look of another chat, run while git has written AGENTS.md into the
     project and before KOLONİ puts the merge on record, met it changed with no writer of KOLONİ's
-    on record. Forced: git's merge waits, done, until the look has looked."""
+    on record. Forced: git's merge waits, done, until the look has looked. On record as the commit
+    holds it, as git checks it out - `crlf`: with `core.autocrlf` on, what the folder holds too."""
+    if crlf:
+        git_config = ["git", "-C", str(repo), "config", "core.autocrlf", "true"]
+        subprocess.run(git_config, check=True, capture_output=True)
+    client, commanding, first, written = _merged_while_looking(
+        make_client, wait_run, repo, monkeypatch, None
+    )
+    asked = _asked_or_over(client, commanding)
+    assert asked == [], (asked, _now(repo / "AGENTS.md"), written)
+    wait_run(client, commanding, first)
+    assert _now(repo / "AGENTS.md") == written
+
+
+@needs_git
+def test_a_command_that_writes_over_a_merge_just_made_is_taken_back(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """Review B1: what a command writes over AGENTS.md right after git merged it is the command's -
+    the merge's record is the commit's bytes, not what the folder holds: a card."""
+    client, commanding, first, _written = _merged_while_looking(
+        make_client, wait_run, repo, monkeypatch, b"INJECTED\n"
+    )
+    asked = _asked_or_over(client, commanding)
+    assert [options for _said, options in asked] == [["Keep", "Take back"]], asked
+    assert _now(repo / "AGENTS.md") != "INJECTED\n"
+    (card,) = [q["id"] for q in client.get(f"/api/conversations/{commanding}").json()["questions"]]
+    client.post(f"/api/questions/{card}/answer", json={"answer": "Take back"})
+    wait_run(client, commanding, first)
+    # What stays is what the look put back: the command's snapshot from before the merge (no
+    # AGENTS.md) - the merge's own file is in its commit, not in the folder (`_take_back`'s `was`).
+    assert _now(repo / "AGENTS.md") is None
+
+
+def _merged_while_looking(make_client, wait_run, repo, monkeypatch, over: bytes | None):
+    """A command of one chat looks while another chat's Coder's AGENTS.md is merged by git
+    (`over`: what a command writes over it right after git): (client, its chat, its run, what the
+    merge wrote)."""
     monkeypatch.setattr(take_in_gates, "ON", True)
     merged, looked, looking = threading.Event(), threading.Event(), threading.Event()
     merge, put_back = app.git.merge_branch, observe_mixin._put_back
 
     def held_merge(*args, **kwargs):
         done = merge(*args, **kwargs)
+        if over is not None:
+            (repo / "AGENTS.md").write_bytes(over)
         merged.set()
         assert looked.wait(30), "the command's look never came"
         return done
@@ -174,12 +218,11 @@ def test_a_look_while_git_merges_an_agents_branch_into_the_project_takes_nothing
     first = say(client, commanding, "go")
     assert looking.wait(30), "the command's look never started"
     second = say(client, writing, asked_for)
-    written = _landed(client, writing, repo / "AGENTS.md")
     wait_run(client, writing, second)
-    asked = _asked_or_over(client, commanding)
-    assert asked == [], (asked, _now(repo / "AGENTS.md"), written)
-    wait_run(client, commanding, first)
-    assert _now(repo / "AGENTS.md") == written
+    written = subprocess.run(
+        ["git", "-C", str(repo), "show", "HEAD:AGENTS.md"], capture_output=True, check=True
+    ).stdout.decode()
+    return client, commanding, first, written
 
 
 def _now(path):

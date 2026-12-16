@@ -1130,7 +1130,7 @@ def write_bytes(target: Path, data: bytes) -> None:
     so that a link made between a look and the write is not written through either. A file that
     steers agents is on record around the write (`steering_wrote`)."""
     flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0)
-    key = str(target.resolve()) if standing_names(target.parts) else None
+    key = steering_wrote.key_of(target) if standing_names(target.parts) else None
     # A new file is 0o666 less the umask (0644), not 0o777's runnable; one there keeps its mode.
     with steering_wrote.writing(key, data), os.fdopen(os.open(target, flags, 0o666), "wb") as file:
         if os.fstat(file.fileno()).st_nlink > 1:

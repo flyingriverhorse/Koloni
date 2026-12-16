@@ -151,11 +151,12 @@ def write(root: str, name: str, text: str | None) -> None:
                 None if text is None else f"{text}\n".encode(),
                 time.monotonic(),
             )
-            temp = target.with_name(f"{target.name}.koloni-tmp")
-            # (Both on record as KOLONİ's while under way: a command's look in another thread
-            # meanwhile meets the one written aside, or the file half moved - `steering_wrote`.)
-            with steering_wrote.writing_all([str(target.resolve()), str(temp.resolve())]):
-                _written(target, temp, name, text)
+            # (Under way while it is written aside and moved: a command's look in another thread
+            # waits for it - and the file is on record with the bytes written, `steering_wrote`.)
+            key = steering_wrote.key_of(target)
+            with steering_wrote.writing_all([key]) as vouched:
+                _written(target, target.with_name(f"{target.name}.koloni-tmp"), name, text)
+                vouched[key] = None if text is None else f"{text}\n".encode()
     except Refused as exc:
         raise Refused(422, f"{rel} could not be written: {exc}") from None
     except OSError as exc:  # (its reason only: its message names the user's folders - shown)

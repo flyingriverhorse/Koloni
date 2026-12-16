@@ -1,15 +1,19 @@
 """What KOLONİ itself last wrote of a file that steers agents (`workspace.steering_wrote`), as the
 security review of T7 asked: a hash is kept, never the file's bytes, and nothing of a branch's
-worktree or a working copy under `.koloni/` (the look never walks them)."""
+worktree or a working copy under `.koloni/` (the look never walks them). And as the review of
+k-geri-alma asked: the record holds only bytes KOLONİ wrote itself, never what the disk holds, and
+its key never follows a link; a look waits for KOLONİ's writes under way (`settled`)."""
 
 import os
+import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
 from app.agent.merge import _put_back
-from app.workspace import steering_wrote, write_bytes
+from app.workspace import koloni, steering_wrote, write_bytes
 from app.workspace.project_view import standing as standing_files
 
 
@@ -22,30 +26,43 @@ def _clean():
     steering_wrote.WROTE.update(was)
 
 
+def _project(tmp_path: Path) -> tuple[Path, dict[str, bytes], float]:
+    """A project whose AGENTS.md holds "old", as a command's look took it as the command started."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "AGENTS.md").write_bytes(b"old\n")
+    return tmp_path, standing_files(tmp_path), time.monotonic()
+
+
+def _look(root: Path, before: dict[str, bytes], since: float) -> list:
+    """The look after a command that wrote nothing by name: what it took back, by path."""
+    return [one[0] for one in _put_back(root, before, set(), since=since)[0]]
+
+
 def test_a_steering_file_is_kept_as_a_hash_and_still_matches(tmp_path):
     target = tmp_path / "AGENTS.md"
     write_bytes(target, b"be brief\n")
     ((key, (kept, _at)),) = steering_wrote.WROTE.items()
-    assert key == str(target.resolve()) and b"be brief" not in kept and len(kept) == 32
+    assert key == steering_wrote.key_of(target) and b"be brief" not in kept and len(kept) == 32
     assert steering_wrote.koloni_wrote(target, b"be brief\n", 0.0)
-    target.write_bytes(b"other\n")  # (another's write over it: no longer KOLONİ's)
     assert not steering_wrote.koloni_wrote(target, b"other\n", 0.0)
+    # (judged by what the look read alone: the disk is never asked)
+    target.write_bytes(b"other\n")
+    assert not steering_wrote.koloni_wrote(target, b"other\n", 0.0)
+    assert not steering_wrote.koloni_wrote(target, b"be brief\n", time.monotonic() + 60)
 
 
-def test_a_look_that_reads_a_steering_file_while_koloni_writes_it_takes_nothing_back(
+def test_a_look_that_comes_while_koloni_writes_a_steering_file_waits_and_takes_nothing_back(
     tmp_path, monkeypatch
 ):
-    """`write_bytes` empties the file, then writes it: a command's look in another thread that
-    reads it in between (`merge._put_back`) meets neither what was there nor what KOLONİ writes -
-    under way, the write is KOLONİ's all the same. (Taken back, the file was put back as the
-    command's and a Keep / Take back card asked: `test_places`' random run on Linux CI.)"""
-    target = tmp_path / "AGENTS.md"
-    target.write_bytes(b"old\n")
-    before, since = standing_files(tmp_path), time.monotonic()
-    emptied, looked = threading.Event(), threading.Event()
+    """`write_bytes` empties the file, then writes it: a command's look in another thread that read
+    it in between met neither what was there nor what KOLONİ writes, and took KOLONİ's write back as
+    the command's - a Keep / Take back card (`test_places`' random run on Linux CI). The look waits
+    now for the write to end (`settled`)."""
+    root, before, since = _project(tmp_path)
+    emptied, looking = threading.Event(), threading.Event()
     opened = os.fdopen
 
-    class Held:  # (the handle of KOLONİ's write: it waits, emptied, for the look)
+    class Held:  # (the handle of KOLONİ's write: emptied, it goes on once the look has come)
         def __init__(self, file):
             self.file = file
 
@@ -60,80 +77,180 @@ def test_a_look_that_reads_a_steering_file_while_koloni_writes_it_takes_nothing_
 
         def write(self, data):
             emptied.set()
-            assert looked.wait(30)
+            assert looking.wait(30)
             return self.file.write(data)
 
     monkeypatch.setattr(os, "fdopen", lambda *args: Held(opened(*args)))
-    writer = threading.Thread(target=write_bytes, args=(target, b"new\n"))
+    writer = threading.Thread(target=write_bytes, args=(root / "AGENTS.md", b"new\n"))
     writer.start()
     assert emptied.wait(30)
     monkeypatch.setattr(os, "fdopen", opened)
-    try:
-        taken, _let = _put_back(tmp_path, dict(before), set(), since=since)
-    finally:
-        looked.set()
-        writer.join(30)
-    assert taken == [] and target.read_bytes() == b"new\n", (taken, target.read_bytes())
-
-
-def test_what_a_look_read_while_koloni_wrote_is_judged_by_what_the_file_holds_once_written(
-    tmp_path,
-):
-    """The look read the file emptied (`held` b""); by its judgement the write has ended: the file
-    holds KOLONİ's bytes, which stand. Another's write over them since does not."""
-    target = tmp_path / "AGENTS.md"
-    write_bytes(target, b"new\n")
-    assert steering_wrote.koloni_wrote(target, b"", 0.0)
-    assert not steering_wrote.koloni_wrote(target, b"", time.monotonic() + 60)  # (before `since`)
-    target.write_bytes(b"a command's\n")
-    assert not steering_wrote.koloni_wrote(target, b"", 0.0)
-
-
-def test_a_merge_git_makes_is_koloni_s_while_it_writes_and_as_it_left_each_file(tmp_path):
-    """`writing_all`: what git writes of the files that steer agents (its merge of an agent's branch),
-    on record as `write_bytes`' are - a file the merge deleted as none."""
-    made, gone = tmp_path / "AGENTS.md", tmp_path / "CLAUDE.md"
-    gone.write_bytes(b"old\n")
-    with steering_wrote.writing_all([str(made.resolve()), str(gone.resolve())]):
-        assert steering_wrote.koloni_wrote(made, None, 0.0)  # (under way: whatever it holds)
-        made.write_bytes(b"merged\n")
-        gone.unlink()
-    assert steering_wrote.koloni_wrote(made, b"merged\n", 0.0)
-    assert steering_wrote.koloni_wrote(gone, None, 0.0)
-    made.write_bytes(b"a command's\n")
-    assert not steering_wrote.koloni_wrote(made, b"a command's\n", 0.0)
+    snapshot, found = dict(before), []
+    look = threading.Thread(target=lambda: found.append(_look(root, snapshot, since)))
+    look.start()
+    looking.set()
+    look.join(60)
+    writer.join(30)
+    assert found == [[]] and (root / "AGENTS.md").read_bytes() == b"new\n", found
+    assert snapshot["AGENTS.md"] == b"new\n"  # (what the write left: never b"" adopted)
 
 
 def test_kolonis_own_dot_koloni_write_met_half_way_by_a_look_takes_nothing_back(
     tmp_path, monkeypatch
 ):
-    """`koloni.write` writes `<name>.koloni-tmp` beside the file, then moves it into place. A
-    look in another thread between the two met that temporary file, on record nowhere: it took it
-    back (deleted it), asked Keep / Take back as the command's, and KOLONİ's own move then failed -
-    the user's rules not saved. Both are KOLONİ's while under way (`writing_all`)."""
-    from app.workspace import koloni
-
+    """`koloni.write` writes `<name>.koloni-tmp` beside the file, then moves it into place. A look
+    in another thread between the two met that file written aside, on record nowhere: it deleted it,
+    asked Keep / Take back as the command's, and KOLONİ's own move then failed - the user's rules
+    not saved. The look waits now; the file is on record with the bytes written."""
     (tmp_path / ".koloni").mkdir()
     before, since = standing_files(tmp_path), time.monotonic()
-    written, looked = threading.Event(), threading.Event()
+    written, looking = threading.Event(), threading.Event()
     replace = koloni._replace
 
     def held(temp, target):
         written.set()
-        assert looked.wait(30)
+        assert looking.wait(30)
         return replace(temp, target)
 
     monkeypatch.setattr(koloni, "_replace", held)
     writer = threading.Thread(target=koloni.write, args=(str(tmp_path), "rules.md", "be brief"))
     writer.start()
     assert written.wait(30)
-    try:
-        taken, _let = _put_back(tmp_path, dict(before), set(), since=since)
-    finally:
-        looked.set()
-        writer.join(30)
-    assert taken == [] and (tmp_path / ".koloni" / "rules.md").read_text() == "be brief\n", taken
+    found = []
+    look = threading.Thread(target=lambda: found.append(_look(tmp_path, dict(before), since)))
+    look.start()
+    looking.set()
+    look.join(60)
+    writer.join(30)
+    assert found == [[]] and (tmp_path / ".koloni" / "rules.md").read_text() == "be brief\n", found
     assert not (tmp_path / ".koloni" / "rules.md.koloni-tmp").exists()
+
+
+@pytest.mark.parametrize("form", ["link", "resolved"])
+def test_a_link_at_the_aside_of_a_dot_koloni_write_blesses_nothing(tmp_path, monkeypatch, form):
+    """Review finding 1: a command writes AGENTS.md (the payload), takes `.koloni/.gitignore` away
+    and leaves a link `.koloni/.gitignore.koloni-tmp -> ../AGENTS.md`. The look's first step writes
+    `.koloni/.gitignore` again (`koloni.scratch`); its record once followed the link and blessed the
+    payload. `resolved`: the same where no link can be made, the aside's name resolving to AGENTS.md."""
+    root, before, since = _project(tmp_path)
+    (root / "AGENTS.md").write_bytes(b"INJECTED\n")
+    (root / ".koloni" / "tmp").mkdir(parents=True)
+    aside = root / ".koloni" / ".gitignore.koloni-tmp"
+    if form == "link":
+        try:
+            os.symlink(os.path.join("..", "AGENTS.md"), aside)
+        except OSError:
+            pytest.skip("this account makes no links (Linux and macOS CI run it)")
+    else:
+        real = Path.resolve
+
+        def resolve(self, *args, **kwargs):
+            if self.name == aside.name:
+                return real(root / "AGENTS.md", *args, **kwargs)
+            return real(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "resolve", resolve)
+    assert _look(root, dict(before), since) == ["AGENTS.md"]
+    assert (root / "AGENTS.md").read_bytes() == b"old\n"
+    assert (root / ".koloni" / ".gitignore").exists() and not os.path.lexists(aside)
+
+
+def test_a_key_never_follows_the_file_itself_and_is_one_for_every_form_of_its_folder(tmp_path):
+    folder = tmp_path / "proj"
+    folder.mkdir()
+    key = steering_wrote.key_of(folder / "AGENTS.md")
+    assert steering_wrote.key_of(folder / "sub" / ".." / "AGENTS.md") == key
+    if sys.platform in ("win32", "darwin"):  # (any case where the file system takes any)
+        assert steering_wrote.key_of(folder / "agents.md") == key
+    try:
+        os.symlink(folder, tmp_path / "linked", target_is_directory=True)
+        os.symlink(folder / "CLAUDE.md", folder / "AGENTS.link")
+    except OSError:
+        return  # (no links on this account: the forms above stand)
+    assert steering_wrote.key_of(tmp_path / "linked" / "AGENTS.md") == key  # (a folder on the way)
+    assert steering_wrote.key_of(folder / "AGENTS.link").endswith("AGENTS.link".casefold()) or (
+        steering_wrote.key_of(folder / "AGENTS.link").endswith("AGENTS.link")
+    )
+
+
+def test_a_merge_window_blesses_only_what_koloni_vouches(tmp_path):
+    """Review finding 2: a write of KOLONİ's that is not `write_bytes`' (git's merge) is on record
+    with what KOLONİ vouches - never with what the disk holds when it ends."""
+    # B1: a command writes after git's bytes, inside the window: its content is taken back.
+    root, before, since = _project(tmp_path / "b1")
+    key = steering_wrote.key_of(root / "AGENTS.md")
+    with steering_wrote.writing_all([key]) as vouched:
+        (root / "AGENTS.md").write_bytes(b"git merged\n")
+        vouched[key] = b"git merged\n"
+        (root / "AGENTS.md").write_bytes(b"INJECTED\n")
+    assert _look(root, dict(before), since) == ["AGENTS.md"]
+    # B2: a command deletes it inside the window: it is put back.
+    root, before, since = _project(tmp_path / "b2")
+    with steering_wrote.writing_all([key := steering_wrote.key_of(root / "AGENTS.md")]) as vouched:
+        vouched[key] = b"git merged\n"
+        (root / "AGENTS.md").unlink()
+    assert _look(root, dict(before), since) == ["AGENTS.md"] and (root / "AGENTS.md").exists()
+    # B3: a merge refused, git wrote nothing; the command's bytes before it are not blessed.
+    root, before, since = _project(tmp_path / "b3")
+    (root / "AGENTS.md").write_bytes(b"INJECTED\n")
+    with (
+        pytest.raises(RuntimeError),
+        steering_wrote.writing_all([steering_wrote.key_of(root / "AGENTS.md")]),
+    ):
+        raise RuntimeError("git merge --squash failed")
+    assert _look(root, dict(before), since) == ["AGENTS.md"]
+    assert (root / "AGENTS.md").read_bytes() == b"old\n"
+
+
+def test_a_look_inside_a_merge_window_waits_and_adopts_nothing_of_a_command(tmp_path):
+    """B4: a look comes while the merge is under way and a command wrote meanwhile: it waits for the
+    merge to end, takes the command's bytes back, and its snapshot never holds them."""
+    root, before, since = _project(tmp_path)
+    key = steering_wrote.key_of(root / "AGENTS.md")
+    snapshot, found, looking = dict(before), [], threading.Event()
+
+    def look():
+        looking.set()
+        found.append(_look(root, snapshot, since))
+
+    with steering_wrote.writing_all([key]) as vouched:
+        (root / "AGENTS.md").write_bytes(b"INJECTED\n")
+        watcher = threading.Thread(target=look)
+        watcher.start()
+        assert looking.wait(30)
+        assert found == []  # (it waits while the merge is under way)
+        vouched[key] = b"git merged\n"
+    watcher.join(60)
+    assert found == [["AGENTS.md"]] and snapshot["AGENTS.md"] != b"INJECTED\n", (found, snapshot)
+
+
+def test_a_failed_write_leaves_no_record_that_lets_any_content_stand(tmp_path):
+    """Review finding 4: an under-way record restored by a failed write stuck for the process, and
+    let any content stand. A write is on record only once it is done."""
+    root, _before, _since = _project(tmp_path)
+    key = steering_wrote.key_of(root / "AGENTS.md")
+    with (
+        steering_wrote.writing_all([key]),
+        pytest.raises(OSError),
+        steering_wrote.writing(key, b"x"),
+    ):
+        raise OSError("it is a hard link")
+    assert key not in steering_wrote.WROTE
+    before, since = standing_files(root), time.monotonic()
+    (root / "AGENTS.md").write_bytes(b"INJECTED much later\n")
+    assert _look(root, dict(before), since) == ["AGENTS.md"]
+
+
+def test_a_second_look_never_puts_back_what_the_first_took_out(tmp_path):
+    """Review finding 3: command A writes AGENTS.md unnamed; command B starts (its snapshot holds
+    A's bytes); A's look takes them back; B's look saw "injected, now old" and put the injected
+    bytes back. The put-back is KOLONİ's own write on record now: B's look takes nothing."""
+    root, before_a, since_a = _project(tmp_path)
+    (root / "AGENTS.md").write_bytes(b"INJECTED\n")
+    before_b, since_b = standing_files(root), time.monotonic()
+    assert _look(root, before_a, since_a) == ["AGENTS.md"]
+    assert _look(root, before_b, since_b) == []
+    assert (root / "AGENTS.md").read_bytes() == b"old\n"
 
 
 @pytest.mark.parametrize("kind", ["worktrees", "copies"])
