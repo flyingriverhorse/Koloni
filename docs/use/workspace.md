@@ -212,7 +212,10 @@ A **kept card** - "…'s changes did not reach the project - take in what it had
 and **Discard** - holds work kept on disk instead: a card from before 0.2.0, or one kept now where a
 branch's worktree could not be read, on an error, when KOLONİ closed while the work was under way, or
 after a crash. Only your click takes it in; while it waits, the files it changed stay its own (see
-[Two agents and one file](#two-agents-and-one-file)).
+[Two agents and one file](#two-agents-and-one-file)). Where KOLONİ closed or crashed while the work was under
+way, the chat says so once at the next start ("KOLONİ closed while Coder 2 was at work: its changes so far are
+kept on a card (…): Take in or Discard it there."), and the Orchestrator is told the card too - its `take_in` of
+that agent and its `read_status` say where the work is and how many files, and that only you take it in.
 
 - **Take in** takes every file the card shows as ready: one your project did not change since the card
   was made. It never writes over a change of yours: a file your project changed since (or, of a copy

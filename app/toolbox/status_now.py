@@ -96,7 +96,42 @@ def _cards(session: Session, project_id: str) -> list[str]:
             .where(Conversation.project_id == project_id, model.status == status)
         )
     ]
+    found += _kept_cards(session, project_id)
     return [what for _at, what in sorted(found, key=lambda one: one[0], reverse=True)]
+
+
+def _kept_cards(session: Session, project_id: str) -> list[tuple]:
+    """G56: the kept cards of the user's - work kept as KOLONİ closed or died, by an error, or from
+    before: no branch waits on them, take_in never takes one in - each with its agent, files and
+    folder (KOLONİ's own path, whole)."""
+    rows = session.execute(
+        select(
+            Merge.created_at,
+            Merge.taken,
+            Merge.files,
+            Merge.kept_in,
+            Agent.name,
+            Conversation.title,
+        )
+        .join(Run, Run.id == Merge.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .join(Agent, Agent.id == Merge.agent_id)
+        .where(
+            Conversation.project_id == project_id,
+            Merge.status == "interrupted",
+            Merge.kept_in.is_not(None),
+        )
+    )
+    return [
+        (
+            at,
+            f"take in or discard {_data(name)}'s kept work ({len(files)} "
+            f"file{'s' * (len(files) != 1)}, in {folder}) - only the user can, on its card - chat "
+            f"{_data(title)}",
+        )
+        for at, taken, files, folder, name, title in rows
+        if not (taken or {}).get("waits")
+    ]
 
 
 def _tasks(session: Session, project_id: str, status: str) -> list[str]:

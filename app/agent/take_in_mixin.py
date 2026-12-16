@@ -54,7 +54,6 @@ from app.agent.take_in_texts import (
     SECRET_CARD,
     SECRET_THEIRS,
     TAKE_IN_SCHEMA,
-    USERS_CARD,
     WAITS,
     WORKTREE_KEPT,
 )
@@ -1001,15 +1000,15 @@ class TakeInMixin:
         """take_in of a waiting branch's card: what its Merge button calls (`decide_kept`), where
         nothing kept it for the user (`why` on its record) and every file would go in with nobody
         asked. Any other card with "waits" (a plain copy's, made by a build before K3b-2) is the
-        user's: `USERS_CARD`. No test runs, and none is asked about: the Orchestrator's judgement
-        (0.2.0). The decision and its record one step a Stop does not split."""
+        user's: `waiting.users_card`. No test runs, and none is asked about: the Orchestrator's
+        judgement (0.2.0). The decision and its record one step a Stop does not split."""
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             name = session.get_one(Agent, merge.agent_id).name
             files, kept_why = list(merge.files), (merge.taken or {}).get("why")
-            branch, state = waiting_branch(merge), dict(merge.branch or {})
+            branch, state, folder = waiting_branch(merge), dict(merge.branch or {}), merge.kept_in
         if branch is None:
-            return WAITS.format(why=USERS_CARD)
+            return WAITS.format(why=waiting.users_card(name, files, folder))
         # (A waiting branch's files: what its merge asks, its step says - `_merge_waiting`; what
         # its card held back is said here already, as that step would; `waiting.steering`.)
         steer, others = await asyncio.to_thread(waiting.steer_holds, files, ctx.root)

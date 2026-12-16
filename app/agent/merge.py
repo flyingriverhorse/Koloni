@@ -697,6 +697,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             if found is None:
                 return False
             shown_on(agent, copy)  # (a branch's: the commit its card shows, for its Discard)
+            _closed_said(session, found)
             if (
                 copy is None
                 and tree is None
@@ -748,6 +749,30 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             # git says so: GONE_WHOLE)
             closed_gone(merge, gone_said(merge, Path(root) if root else None))
         session.commit()
+
+
+# G56 (live): KOLONİ closed - or died - while an agent worked, and its work was kept on a card of
+# the user's: the chat said nothing of it. A line of KOLONİ's own, for the user (no agent reads it).
+CLOSED_KEPT = (
+    "KOLONİ closed while {name} was at work: its changes so far are kept on a card ({folder}): "
+    "Take in or Discard it there."
+)
+
+
+def _closed_said(session, merge: Merge) -> None:
+    """`CLOSED_KEPT` in the chat of a card `recover_copies` keeps for work KOLONİ's close cut
+    short - its agent "interrupted" (`recover_interrupted`; a Stop's is "cancelled", an error's
+    "failed") - once a card: not where the chat says it already. Not of a waiting branch's card."""
+    agent = session.get_one(Agent, merge.agent_id)
+    if agent.status != "interrupted" or _branch_waits(merge):
+        return
+    text = CLOSED_KEPT.format(name=agent.name, folder=merge.kept_in)
+    cid = session.get_one(Run, merge.run_id).conversation_id
+    said = select(Message.id).where(
+        Message.conversation_id == cid, Message.role == "koloni", Message.content == text
+    )
+    if session.scalar(said.limit(1)) is None:
+        session.add(Message(conversation_id=cid, run_id=merge.run_id, role="koloni", content=text))
 
 
 def closed_gone(merge: Merge, gone: str) -> None:

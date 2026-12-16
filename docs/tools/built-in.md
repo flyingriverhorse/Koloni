@@ -149,7 +149,8 @@ commands run the project's tests, as the Orchestrator read them in the project -
 ([Named by the Orchestrator](../use/checked.md#named-by-the-orchestrator)).
 
 It also has **read_status**, which only reads: KOLONİ's records of this project, now - what waits for
-you (cards, To-do proposals, tasks at "done?"), work kept and
+you (cards - a kept card of yours too, with its agent, its files and its folder -, To-do proposals, tasks
+at "done?"), work kept and
 not taken in, the `koloni/` branches on record with their commits where KOLONİ counted them, this
 month's spend against the budget - answers with no price said apart, never a made-up zero -, and the
 newest 10 decisions taken for you. It never reads another project's, nor git or the network. Every

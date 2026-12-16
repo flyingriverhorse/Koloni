@@ -141,6 +141,61 @@ def test_after_a_restart_with_the_project_moved_the_card_still_shows_the_branch_
     assert (line(project_dir), line(project_dir, 5)) == ("TWO-agent", "SIX-user")
 
 
+def test_after_a_crash_while_its_agent_worked_the_orchestrator_and_the_chat_hear_of_its_kept_card(
+    make_client, wait_run, project_dir
+):
+    """G56 (live): KOLONİ died while a Coder worked; at the next start its worktree was a kept card
+    of the user's - and take_in said "nothing named Coder waits ... No work waits to be taken in
+    now", read_status "Cards: none.", and the chat said nothing of it."""
+    from app.agent.merge import CLOSED_KEPT
+    from app.agent.take_in_texts import USERS_CARD
+    from app.agent.waiting import NONE_WAITS
+    from app.db.models import Agent
+    from app.workspace import copies
+
+    client, cid, snap = finished(
+        make_client, wait_run, project_dir, [text("ok")], coder=[text("nothing yet")]
+    )
+    (coder,) = [a for a in snap["agents"] if a["name"] == "Coder"]
+    root = client.app.state.settings.runtime_root
+    copy = copies.make_branch(project_dir, root, coder["id"], "coder-x")  # (at work: a crash)
+    with client.app.state.session_factory() as session:
+        agent = session.get_one(Agent, coder["id"])
+        agent.copy = {
+            "state": "own",
+            "tree": str(copy.root),
+            "on_branch": copy.branch,
+            "start": list(copy.start),
+            "snapshot": copy.snapshot_sha,
+        }
+        agent.status, agent.ended_at = "running", None
+        session.commit()
+    meanwhile(copy.root, "two", "TWO-agent")
+    (copy.root / "new.txt").write_bytes(b"new\n")
+    client.__exit__(None, None, None)
+    status = step(call("read_status", {}, "r"))
+    client, model = make_client({"Lead": [take(id="t"), status, text("told")]})
+    client.headers["Origin"] = ORIGIN
+    (card,) = [m for m in snap_of(client, cid)["merges"] if m["status"] == "kept"]
+    assert card["branch"] is None and not (card.get("taken") or {}).get("waits"), card
+    folder = card["kept_in"]
+    again(client, cid, "KOLONİ closed while Coder worked. Where is its work? Bring it in", wait_run)
+    said = result_of(model, "t")
+    assert USERS_CARD.format(name="Coder", files="2 files", folder=folder) in said, said
+    assert NONE_WAITS not in said and line(project_dir) == "two"
+    read = result_of(model, "r")
+    assert f'"Coder"\'s kept work (2 files, in {folder})' in read, read
+
+    def closed(client):
+        line_ = CLOSED_KEPT.format(name="Coder", folder=folder)
+        return [m for m in snap_of(client, cid)["messages"] if m["content"] == line_]
+
+    assert [m["role"] for m in closed(client)] == ["koloni"]
+    client.__exit__(None, None, None)
+    client, _model = make_client({})
+    assert len(closed(client)) == 1  # (once a card, not at every start)
+
+
 def test_take_in_in_the_same_turn_merges_it(make_client, wait_run, project_dir):
     client, _cid, snap = finished(
         make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
