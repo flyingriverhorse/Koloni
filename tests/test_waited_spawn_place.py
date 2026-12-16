@@ -182,3 +182,38 @@ def test_a_turn_whose_first_look_at_git_gives_up_looks_once_more(
     assert looking.looks == 2
     (coder,) = proposed(snap)
     assert client.post(f"/api/agents/{coder}/reject").status_code == 200
+
+
+def test_under_one_agent_at_once_a_word_first_ends_the_wait_not_the_answer(
+    make_client, wait_run, project_dir
+):
+    """Send now while the Orchestrator waits for its in-project Coder (16 Dec): it answers the word,
+    and its answer still waits for the Coder, which writes in the project after that answer."""
+    from tests.conftest import Gate
+    from tests.test_chat_flow import text
+    from tests.test_claim_scenarios import setup, write
+    from tests.test_send_now import now
+    from tests.test_spawn import call, step
+
+    gate = Gate()
+    spawned = call("spawn_agent", {"role": "Coder", "task": "do A", "background": None}, "s1")
+    client, _model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [step(spawned), text("Coder is still at work."), text("Coder is done")],
+            "Coder": [gate.step(step(write("a.py", "x = 1\n"))), text("A done")],
+        },
+        spawn_max_parallel=1,
+    )
+    until(client, cid, lambda s: names(s) == {"Lead": "waiting", "Coder": "running"})
+    assert now(client, cid, "how is it going?").json()["run"]["id"] == run_id
+    snap = until(client, cid, lambda s: s["messages"][-1]["content"] == "Coder is still at work.")
+    assert snap["runs"][0]["status"] == "running" and not (project_dir / "a.py").exists()
+    gate.release()
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x = 1\n"
+    assert names(snap) == {"Lead": "completed", "Coder": "completed"}
+    # (its last word read the Coder's report; KOLONİ's line of what changed in the project after it)
+    assert "Coder is done" in [m["content"] for m in snap["messages"]]

@@ -1000,7 +1000,7 @@ function nextStep(all, tools = [], model = '') {
     // Slice 86d: the same, so that its chat waits for the user, not for a file another spec's chat still holds.
     if (/make the tab file of slice 86d/i.test(last.content))
       return toolCall('c86d', 'write_file', { path: 'tabs86d.py', content: "print('tabs')\n" })
-    // The guide's pictures (0.1.14): a change, then the Orchestrator runs the tests itself - the end takes that run.
+    // The guide's pictures (0.1.14): a change, then the Orchestrator runs the tests itself - its run_checks takes that run.
     if (/write and test it, k-runby/i.test(last.content))
       return toolCall('crunby', 'write_file', { path: 'runby.py', content: 'x = 1\n' })
     // ...and a change alone, the green run a drop in tests is measured against.
@@ -1272,7 +1272,10 @@ function nextStep(all, tools = [], model = '') {
   }
   if (/write and test it, k-runby/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     if (result.startsWith('applied')) return toolCall('crunby2', 'run_command', { command: 'python check.py' })
-    return say(result.includes('2 passed') ? 'Wrote runby.py; its tests pass.' : `Not done: ${result.slice(0, 60)}`)
+    // (nothing runs at an answer's end: its run counts only once run_checks is called - and is not run again)
+    if (result.startsWith('CHECKS:')) return say('Wrote runby.py; its tests pass.')
+    if (result.includes('2 passed')) return toolCall('crunby3', 'run_checks', {})
+    return say(`Not done: ${result.slice(0, 60)}`)
   }
   if (/write the counted file, k-sayi/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     // (its count is the last passing run k-kanit's is measured against: run_checks, as k-kanit's)
