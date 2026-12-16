@@ -194,9 +194,9 @@ KOLONİ reads the command as written: a path built in a script is not seen.
   from the folders above it, and the copy's own as well: the same words, read twice.
 - Copies and worktrees made before 0.1.10 stay where they were made, and are found and decided there.
 
-[![A working copy's life: the copy is made, the agent works in it, its own tests run before a card in Ready for you, then Take in, Merge or Open pull request, or Discard; clashes, taking a branch's work in as a commit (no card offers one since 0.2.0), and what is removed or kept; and a lane for an agent on a branch: a locked worktree made from your folder as it is, its work committed when it stops, go on on the same branch or in a copy, a merge that waits for your commit, a pull request that never sends your unpushed commits, and a branch holding a secret never kept](../diagrams/working-copy.svg)](../diagrams/working-copy.svg)
+[![An agent's work, from its branch to your project: the Orchestrator opens an agent on a branch of its own, a locked worktree made from your folder as it is - an agent it opens works on that branch, one that only reads gets a branch at its helper's first change, a name git refuses gets a new branch, and with no git branch the agent works in the project itself; the agent works, stops with its work committed, or goes on on the same or a new branch; it finishes on its card, which take_in or Merge brings in as one commit (or Open pull request pushes), or Discard deletes; a merge waits while your changes are in the way or git does not put the two together; a secret is never merged or kept; a refused commit or a deleted worktree keeps the card; a failed pull request opens again without a second push; and, kept on disk, a kept card's Take in and Discard, and a recipe step's candidates' copies left on disk](../diagrams/working-copy.svg)](../diagrams/working-copy.svg)
 
-*A working copy's life, from the copy to your project; the "On a branch" lane is [Branches](#branches) below. ([full size](../diagrams/working-copy.svg))*
+*An agent's work, from its branch to your project; more in [Branches](#branches) below. ([full size](../diagrams/working-copy.svg))*
 
 ## Taking work in
 
