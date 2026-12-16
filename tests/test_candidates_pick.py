@@ -27,9 +27,10 @@ from tests.test_recipe_evolve_scenarios import (
     leftover_copies,
     scripts,
     started,
+    taking_in,
 )
 from tests.test_recipe_run_scenarios import row
-from tests.test_spawn import call, led_by, step
+from tests.test_spawn import call, step
 
 LEAD_OF_WEB = "Web app lead"
 CARD = "Which candidate"  # (the card before T4: never asked)
@@ -38,7 +39,7 @@ CARD = "Which candidate"  # (the card before T4: never asked)
 @pytest.fixture
 def make_client(make_client):
     """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
-    return led_by(make_client, LEAD_OF_WEB)
+    return taking_in(make_client)  # (K3b-2: the lead's card taken in)
 
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would ask the Fast model too)
@@ -200,7 +201,7 @@ def test_a_loser_copy_stays_on_disk_and_its_path_is_on_record(make_client, wait_
             for agent, status in session.execute(select(FileChange.agent_id, FileChange.status))
         }
         kept = session.scalars(select(Merge.id).where(Merge.kept_in.is_not(None))).all()
-    assert records == {"Coder": "discarded", "Coder 2": "applied"}, records
+    assert records == {"Coder": "discarded", "Coder 2": "merged"}, records  # (its branch)
     assert kept == []  # (no card of it at Ready for you: nothing takes it in)
 
 

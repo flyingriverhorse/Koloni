@@ -31,7 +31,7 @@ from tests.test_push_leave import asked_of, day, day_on, origin_has  # noqa: F40
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import edit, lines, needs_git, start
 from tests.test_take_in_tool import LONG, SPAWN, model_of, result_of, take
-from tests.test_wake_scenarios import settled, take_in_on, woken_one  # noqa: F401  (autouse)
+from tests.test_wake_scenarios import settled, woken_one  # noqa: F401  (autouse)
 from tests.test_woken_push import PUSH, proposed, told
 
 PLAN = "PLAN: 1. Coder changes line two of lines.txt. 2. say done."

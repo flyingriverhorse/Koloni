@@ -5,7 +5,7 @@ Nothing of theirs goes in, or is thrown away, by itself."""
 
 import pytest
 
-from app.agent import chat_candidates, take_in_gates
+from app.agent import chat_candidates
 from app.db.models import Agent, Merge, Message, Run
 from app.teams import candidates_chat
 from tests.conftest import Gate, set_settings
@@ -20,11 +20,6 @@ from tests.test_wake_scenarios import woken_runs
 
 pytestmark = needs_git
 OWN = {"Origin": "http://127.0.0.1:8790"}
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def spawns(n, first=0):

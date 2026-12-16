@@ -10,9 +10,6 @@ Contract:
   project."), after the Lead's answer. The Lead is told what Take in put in the project.
 """
 
-import pytest
-
-from app.agent import take_in_gates
 from tests.conftest import over
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
@@ -34,11 +31,6 @@ from tests.test_take_in_scenarios import LONG
 from tests.test_take_in_tool import take
 
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def landed(snap):

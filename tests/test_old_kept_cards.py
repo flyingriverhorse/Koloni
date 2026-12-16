@@ -4,9 +4,9 @@ copy path must keep it so. Its folder and its records are written here as 0.1.13
 `tree/`, `base/`, `base.json`; its turn, agent and card rows), never by today's runner, and the
 app starts on them as after an upgrade: the card is taken in or discarded by the user's click; a
 card whose folder is gone says so and deletes nothing; a file the copy held back for a secret is
-never written. What the later slice adds (Take in all on a card with a file changed meanwhile) is
-`xfail(strict=True)` here: it fails on today's code, and turns green there. C18 and C19 came with
-K3b-1 (`k-kopya-yok`)."""
+never written. K3b-2 (`k-kopya-sil`): Take in all writes the files still as shown and leaves a
+file changed since (a conflict, an older "merged" row) for the user to copy by hand; `files` or
+`choices` sent are a 422. C18 and C19 came with K3b-1 (`k-kopya-yok`)."""
 
 import hashlib
 import json
@@ -31,13 +31,6 @@ from tests.test_take_in_scenarios import ORIGIN, lines, needs_git
 AGENT = "0ld0c0der0000000000000000000013"
 BASE = {"hello.py": "print('hi')\n", "a.txt": "one\n"}
 TREE = {"hello.py": "print('hi')\n", "a.txt": "ONE\n", "new.txt": "new\n"}
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    from app.agent import take_in_gates
-
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def old_card(
@@ -241,10 +234,6 @@ def test_an_old_kept_copy_never_writes_over_a_file_changed_in_the_project_since(
         assert not held.exists() and read(project_dir, "a.txt") == "THE USER'S OWN\n"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="K3b (A.3): an old card's Take in all writes its unchanged files and says the other",
-)
 def test_take_in_all_on_an_old_card_writes_what_is_unchanged_and_leaves_the_other(
     settings, project_dir, monkeypatch
 ):
@@ -402,7 +391,7 @@ def test_a_branch_in_the_way_of_an_old_cards_take_in_names_it_and_merges_after_i
         assert shown["commit"]["state"] == "not_offered", shown["commit"]
         assert shown["commit"]["message"] == COMMIT_GONE_ON_CARD
         refused = client.post(f"/api/merges/{old['id']}/commit", json={"message": "take it"})
-        assert refused.status_code == 409, refused.text
+        assert refused.status_code in (404, 405), refused.text  # (no commit step since 0.2.0)
         assert client.app.state.runner._taken_in("p", ["a.txt"]) == said
         git(project_dir, "add", "-A")
         git(project_dir, "commit", "-qm", "the Take in")
@@ -458,7 +447,9 @@ def test_an_old_cards_file_the_project_keeps_rewriting_is_never_written_over(
     settings, project_dir, monkeypatch
 ):
     """(The first half of test_take_in's `..._kept_cards_file_the_project_keeps_rewriting_...`:
-    each Take in all looks again; its side choice that followed goes with the plain take-in.)"""
+    each Take in all looks again; its side choice that followed goes with the plain take-in. K3b-2:
+    the file shown as a conflict is never taken, however it moves - the next Take in all takes the
+    rest, and the card keeps it for the user to copy by hand.)"""
     old_card(settings, project_dir)
     with upgraded(settings, monkeypatch) as client:
         card = card_of(client)
@@ -466,40 +457,144 @@ def test_an_old_cards_file_the_project_keeps_rewriting_is_never_written_over(
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
         assert files(card_of(client))["a.txt"] == "conflict"
         (project_dir / "a.txt").write_bytes(b"v2\n")  # and again
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
         assert read(project_dir, "a.txt") == "v2\n" and card_of(client)["status"] == "kept"
+        assert read(project_dir, "new.txt") == "new\n"
+
+
+def test_an_old_cards_take_in_all_with_a_file_that_cannot_be_written_takes_the_rest_and_keeps_the_card(
+    settings, project_dir, monkeypatch
+):
+    """K3b-2 (plan §2.5): one file that cannot be written says why; the rest goes in, and the card
+    and its folder stay for it."""
+    from app.agent import AgentRunner
+
+    real = AgentRunner._apply_file
+
+    def apply_file(self, ctx, copy, ws, path, *more):
+        return (
+            "could not be written: held open"
+            if path == "a.txt"
+            else real(self, ctx, copy, ws, path, *more)
+        )
+
+    held = old_card(settings, project_dir)
+    monkeypatch.setattr(AgentRunner, "_apply_file", apply_file)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        said = client.post(f"/api/merges/{card['id']}/approve")
+        assert said.status_code == 200, said.text
+        assert said.json()["status"] == "kept" and held.exists()
+        assert read(project_dir, "new.txt") == "new\n" and read(project_dir, "a.txt") == "one\n"
+        (a,) = [one for one in said.json()["files"] if one["path"] == "a.txt"]
+        assert a["state"] == "ready" and a["note"] == "could not be written: held open"
+        assert files(said.json())["new.txt"] == "applied"
+
+
+@needs_git
+def test_git_files_planted_in_a_project_run_nothing_when_an_old_cards_work_is_taken(
+    settings, project_dir, monkeypatch, tmp_path
+):
+    """(Re-homed from the parked take-in test `test_git_files_an_agent_plants_in_a_project_run_
+    nothing_when_its_work_is_taken`, K3b-2: the plain take-in that went with it is gone; an old
+    card's Take in all writes each file with no git, whatever a folder with no repository holds.)"""
+    from tests.test_take_in import PLANTED_RAN, planted
+
+    old_card(settings, project_dir, "runtime")
+    shutil.copytree(planted(tmp_path), project_dir, dirs_exist_ok=True)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        said = client.post(f"/api/merges/{card['id']}/approve")
+        assert said.status_code == 200 and said.json()["status"] == "applied", said.text
+        assert (read(project_dir, "a.txt"), read(project_dir, "new.txt")) == ("ONE\n", "new\n")
+    assert (project_dir / "HEAD").exists() and not (project_dir / PLANTED_RAN).exists()
+
+
+@needs_git
+@pytest.mark.skipif(os.name != "nt", reason="a batch file is Windows' own")
+def test_where_git_is_a_batch_file_an_old_cards_take_in_all_runs_nothing_of_it(
+    settings, project_dir, monkeypatch, tmp_path
+):
+    """(Re-homed from the parked take-in test `test_where_git_is_a_batch_file_a_file_is_asked_
+    about_whole_and_no_commit_is_offered`, K3b-2: `git.cmd` first on PATH is not git - an old
+    card's Take in all goes on as where there is no git, and nothing is made in the project.)"""
+    from tests.test_take_in_scenarios import git, repository
+
+    for path, body in BASE.items():
+        (project_dir / path).write_bytes(body.encode())
+    repository(project_dir)
+    old_card(settings, project_dir, "runtime")
+    where = tmp_path / "wrapper"
+    where.mkdir()
+    (where / "git.cmd").write_text(f'@"{shutil.which("git")}" %*\r\n', encoding="utf-8")
+    monkeypatch.setenv("PATH", str(where) + os.pathsep + os.environ["PATH"])
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        said = client.post(f"/api/merges/{card['id']}/approve")
+        assert said.status_code == 200 and said.json()["status"] == "applied", said.text
+        assert said.json()["commit"] is None
+    assert read(project_dir, "a.txt") == "ONE\n"
+    assert sorted(one.name for one in project_dir.iterdir() if one.is_dir()) == [".git"]
+    assert git(project_dir, "log", "--format=%s") == "as it was"
 
 
 @pytest.mark.parametrize(
-    "chosen, said",
-    [([], "choose at least one file"), (["c.txt"], "not on this card to take: c.txt")],
+    "body",
+    [
+        {"files": []},
+        {"files": ["c.txt"]},
+        {"files": ["new.txt"]},
+        {"choices": {"a.txt": "agent"}},
+    ],
 )
-def test_files_sent_to_an_old_card_that_are_not_its_to_take_are_refused_not_ignored(
-    settings, project_dir, monkeypatch, chosen, said
+def test_files_or_choices_sent_to_an_old_card_are_refused_not_ignored(
+    settings, project_dir, monkeypatch, body
 ):
-    """(From test_take_in_some's `test_files_that_are_not_the_cards_to_take_are_refused_not_ignored`,
-    on an old card.)"""
+    """K3b-2 (C6): an old card is Take in all / Discard - `files` (from test_take_in_some's
+    `test_files_that_are_not_the_cards_to_take_are_refused_not_ignored`) and `choices` sent with a
+    Take in are a 422, and nothing is taken."""
     held = old_card(settings, project_dir)
     with upgraded(settings, monkeypatch) as client:
         card = card_of(client)
         refused = client.post(
-            f"/api/merges/{card['id']}/approve", json={"files": chosen, "shown": shown_of(card)}
+            f"/api/merges/{card['id']}/approve", json={**body, "shown": shown_of(card)}
         )
-        assert refused.status_code == 409 and said in refused.json()["detail"], refused.text
+        assert refused.status_code == 422, refused.text
         assert read(project_dir, "a.txt") == "one\n" and not (project_dir / "new.txt").exists()
         assert card_of(client)["status"] == "kept" and held.exists()
 
 
-@pytest.mark.xfail(
-    strict=True, reason="K3b (A.3, C6): an old card is Take in all / Discard - `files` is refused"
-)
-def test_some_files_of_an_old_card_are_refused_not_taken_alone(settings, project_dir, monkeypatch):
-    old_card(settings, project_dir)
+def test_an_old_rows_merged_file_and_joined_note_are_read_and_never_written(
+    settings, project_dir, monkeypatch
+):
+    """K3b-2: a 0.1.13 card whose row says a file both sides changed went together ("merged", its
+    `taken_sides`), its `base.json` naming it in "joined", its commit "offered": the app starts on
+    it, Take in all writes the ready file alone - the "merged" one is the user's to copy by hand -
+    and the card keeps its folder."""
+    held = old_card(settings, project_dir)
+    note = held / "base.json"
+    said = json.loads(note.read_text(encoding="utf-8"))
+    note.write_text(json.dumps({**said, "joined": {"a.txt": "0" * 64}}), encoding="utf-8")
+
+    def as_0113(session):
+        merge = session.scalars(select(Merge)).one()
+        merge.files = [
+            {**one, "state": "merged", "taken_sides": ["x", "y"]} if one["path"] == "a.txt" else one
+            for one in merge.files
+        ]
+        merge.commit = {"state": "offered", "message": "Coder: old", "sha": None}
+        session.commit()
+
+    with make_session_factory(make_engine(settings.db_path))() as session:
+        as_0113(session)
     with upgraded(settings, monkeypatch) as client:
-        card = card_of(client)
-        said = client.post(
-            f"/api/merges/{card['id']}/approve",
-            json={"files": ["new.txt"], "shown": shown_of(card)},
-        )
-        assert said.status_code in (409, 422), said.text
-        assert not (project_dir / "new.txt").exists() and read(project_dir, "a.txt") == "one\n"
+        card = card_of(
+            client
+        )  # (the start looks at the folder again: the row is read, then made anew)
+        with client.app.state.session_factory() as session:
+            as_0113(session)  # (as a row the start could not look at again keeps it)
+        said = client.post(f"/api/merges/{card['id']}/approve")
+        assert said.status_code == 200, said.text
+        assert said.json()["status"] == "kept" and held.exists()
+        assert said.json()["commit"]["state"] == "not_offered"
+        assert read(project_dir, "new.txt") == "new\n" and read(project_dir, "a.txt") == "one\n"

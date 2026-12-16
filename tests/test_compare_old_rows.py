@@ -255,7 +255,7 @@ def test_a_sides_card_is_refused_outside_its_comparison(make_client, project_dir
     client, _model = make_client([])
     _compare_id, cid, (alpha, _beta) = seeded(client, project_dir)
     card = merges_of(client, cid)[alpha]
-    for decision, body in (("approve", {"choices": {}}), ("reject", None)):
+    for decision, body in (("approve", {}), ("reject", None)):
         refused = client.post(f"/api/merges/{card['id']}/{decision}", json=body, headers=ORIGIN)
         assert refused.status_code == 409, (decision, refused.text)
         assert "one side of a comparison" in refused.json()["detail"]
@@ -267,7 +267,7 @@ def test_a_sides_card_is_refused_outside_its_comparison(make_client, project_dir
         client, project_dir, status="chosen", chosen=0, cards=("applied", "kept")
     )
     loser = merges_of(client, cid)[beta]
-    taken = client.post(f"/api/merges/{loser['id']}/approve", json={"choices": {}}, headers=ORIGIN)
+    taken = client.post(f"/api/merges/{loser['id']}/approve", json={}, headers=ORIGIN)
     assert taken.status_code == 409 and "one side of a comparison" in taken.json()["detail"]
     thrown = client.post(f"/api/merges/{loser['id']}/reject", headers=ORIGIN)
     assert thrown.status_code == 200, thrown.text
@@ -380,14 +380,14 @@ def test_a_clash_at_the_choice_of_an_old_comparison_leaves_the_chosen_card_kept(
     assert after[beta]["status"] == "rejected"
     left = after[alpha]
     assert left["status"] == "kept" and left["files"][0]["state"] == "conflict", left
-    # ...decided on its own card, as any kept copy's.
+    # ...decided on its own card, as any kept copy's: its clash is copied by hand (K3b-2), and
+    # its Discard leaves the user's file as it is.
     taken = client.post(
-        f"/api/merges/{left['id']}/approve",
-        json={"choices": {"greeting.txt": "agent"}, "shown": seen(left)},
-        headers=ORIGIN,
+        f"/api/merges/{left['id']}/approve", json={"shown": seen(left)}, headers=ORIGIN
     )
-    assert taken.status_code == 200, taken.text
-    assert (project_dir / "greeting.txt").read_bytes() == b"alpha\n"
+    assert taken.status_code == 409, taken.text
+    assert client.post(f"/api/merges/{left['id']}/reject", headers=ORIGIN).status_code == 200
+    assert (project_dir / "greeting.txt").read_bytes() == b"mine\n"
 
 
 def test_an_old_comparison_is_not_chosen_while_a_side_still_runs(make_client, project_dir):

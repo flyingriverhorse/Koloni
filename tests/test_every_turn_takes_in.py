@@ -7,9 +7,6 @@ an answer would wake nobody (`_users_chain`). Run with take_in on."""
 
 from types import SimpleNamespace
 
-import pytest
-
-from app.agent import take_in_gates
 from app.agent.take_in_texts import MERGED
 from app.db.models import Run
 from app.nights import not_done
@@ -24,11 +21,6 @@ pytestmark = needs_git
 
 SPAWN = step(call("spawn_agent", {"role": "Coder", "task": "change line two"}, "s"))
 CODER = [step(edit("two", "TWO-agent")), text("Done: changed lines.txt.")]
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def first_answer(make_client, wait_run, project_dir, lead):

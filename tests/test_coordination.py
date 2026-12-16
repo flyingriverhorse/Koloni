@@ -14,7 +14,7 @@ import pytest
 
 import app.agent as agent_module
 from app import git
-from app.agent import ALONGSIDE, recover_copies, take_in_gates
+from app.agent import ALONGSIDE, recover_copies
 from app.db.models import Agent
 from app.shell.commands import (
     KILLS_BY_NAME,
@@ -50,14 +50,6 @@ from tests.test_judge_scenarios import RULE, begin, judging  # noqa: F401
 from tests.test_spawn import spawn, step
 from tests.test_take_in_scenarios import LONG, edit, lines, needs_git
 from tests.test_take_in_tool import take
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    """K3a: as the app runs - an agent's work on its branch waits for its Orchestrator's take_in.
-    (KOLONİ's own way in of a plain copy - a copy made while another was taken in, or one a
-    branch's merge brought work into - is gone with it: worktrees are not refreshed.)"""
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @needs_git

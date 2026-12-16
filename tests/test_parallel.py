@@ -4,10 +4,8 @@ import json
 import sqlite3
 import time
 
-import pytest
 from alembic import command
 
-from app.agent import take_in_gates
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate, scaled
 from tests.test_agent_talk import in_project  # (`project_dir` holds no git: said after a report)
@@ -15,12 +13,6 @@ from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, reported, step
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 SPAWN_BOTH = step(
     call("spawn_agent", {"role": "Coder", "task": "do A"}, "s1"),

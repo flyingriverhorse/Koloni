@@ -11,7 +11,6 @@ from types import SimpleNamespace
 import pytest
 from alembic import command
 
-from app.agent import take_in_gates
 from app.config import load_settings
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import CodexNativeClient
@@ -35,12 +34,6 @@ from tests.test_spawn import reported, role_id, spawn
 from tests.test_take_in_scenarios import LONG, needs_git
 from tests.test_wake_scenarios import settled
 from tests.turn_helpers import HeldClock
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 

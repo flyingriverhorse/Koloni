@@ -10,7 +10,7 @@ from dataclasses import replace
 import pytest
 from pydantic import ValidationError
 
-from app.agent import AgentRunner, take_in_gates
+from app.agent import AgentRunner
 from app.db.models import ToolCall
 from app.llm.model_client import ToolCallRequest
 from app.shapes.schemas import RecipeStep
@@ -27,11 +27,6 @@ from tests.test_spawn import begin, call, opens, step
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 THREE = step(

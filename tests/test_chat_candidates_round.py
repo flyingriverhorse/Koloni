@@ -6,7 +6,7 @@ the chat's teams on the work path too. The texts asserted are written out, not i
 
 import pytest
 
-from app.agent import chat_candidates, take_in_gates
+from app.agent import chat_candidates
 from app.db.models import Role
 from tests.conftest import Gate, set_settings
 from tests.test_candidates_chat import offered
@@ -22,11 +22,6 @@ from tests.test_take_in_scenarios import needs_git, repository
 
 pytestmark = needs_git
 ORDER_OF_2 = "KOLONİ's order of the 2 candidates"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def cheat(gate):

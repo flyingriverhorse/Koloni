@@ -2235,29 +2235,9 @@ export interface paths {
         put?: never;
         /**
          * Approve
-         * @description Take the card's changes in, with the user's choices where files clash.
+         * @description Take the card's changes in: each file still as the card showed it (Take in).
          */
         post: operations["approve_api_merges__merge_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/merges/{merge_id}/commit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Commit
-         * @description Commit the files that were taken, they alone, with this message: once.
-         */
-        post: operations["commit_api_merges__merge_id__commit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2278,27 +2258,6 @@ export interface paths {
          * @description Throw the card's changes away.
          */
         post: operations["reject_api_merges__merge_id__reject_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/merges/{merge_id}/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Resolve
-         * @description An agent puts the files a branch clashes on together, in the branch's
-         *     worktree; the card asks again with what came of it.
-         */
-        post: operations["resolve_api_merges__merge_id__resolve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9285,8 +9244,7 @@ export interface components {
          * @description A line's work on its own git branch, on its way into the project's: the branch, the one it
          *     merges into (None where git did not say), the files both changed that git does not put
          *     together, the user's files in the way (uncommitted where the branch changes them, or any
-         *     staged), and why git did not say or merge. Merge waits while any. `resolve`: an agent may be
-         *     asked to put the conflicts together (in the branch's worktree); `way`: "pull_request" where
+         *     staged), and why git did not say or merge. Merge waits while any. `way`: "pull_request" where
          *     the project's finished work goes as one; `ask_way`: the card asks which way (the project's
          *     first finished branch with a GitHub remote) - `pr_off` says why a pull request cannot be
          *     chosen now. `taken_in`: whose Take in, in the folder and not committed, is among what is in
@@ -9311,8 +9269,6 @@ export interface components {
             note?: string | null;
             /** Pr Off */
             pr_off?: string | null;
-            /** Resolve */
-            resolve?: boolean | null;
             /** Started */
             started?: string | null;
             /** Taken In */
@@ -9349,18 +9305,12 @@ export interface components {
         };
         /**
          * MergeChoices
-         * @description For each file whose two sides clash, by its path: whose is taken ("agent" or "project").
-         *     `shown`: of Apply, each file the card showed, by path, as its `shown` - one not as the card has
-         *     it now, and nothing is taken; None (a Take in that shows no files): as last shown, and choices
-         *     without it are refused. `files`: of Take in, only these; the rest stay on the card.
+         * @description The user's Take in on a card. `shown`: each file the card showed, by path, as its `shown` -
+         *     one not as the card has it now, and nothing is taken; None: as last shown. Since 0.2.0 a card
+         *     takes all it can or nothing - no side chosen of a file that clashes, no files picked: sending
+         *     `choices` or `files` is refused (422), never ignored.
          */
         MergeChoices: {
-            /** Choices */
-            choices?: {
-                [key: string]: "agent" | "project";
-            };
-            /** Files */
-            files?: string[] | null;
             /**
              * Keep Branch
              * @default false
@@ -9372,16 +9322,6 @@ export interface components {
             } | null;
             /** Way */
             way?: ("merge" | "pull_request") | null;
-        };
-        /**
-         * MergeCommitIn
-         * @description The message of the commit of the files taken in, and with or without git's hooks.
-         */
-        MergeCommitIn: {
-            /** Hooks */
-            hooks?: ("with" | "without") | null;
-            /** Message */
-            message: string;
         };
         /**
          * MergeCommitOut
@@ -9423,10 +9363,6 @@ export interface components {
         MergeFileOut: {
             /** Additions */
             additions?: number | null;
-            /** Chose */
-            chose?: ("project" | "agent") | null;
-            /** Clash */
-            clash?: string | null;
             /** Deletions */
             deletions?: number | null;
             /** Diff */
@@ -9442,7 +9378,6 @@ export interface components {
             path: string;
             /** Shown */
             shown?: (string | null)[] | null;
-            sides?: components["schemas"]["MergeSidesOut"] | null;
             /**
              * State
              * @enum {string}
@@ -9488,24 +9423,6 @@ export interface components {
              */
             status: "pending" | "applied" | "rejected" | "discarded" | "kept" | "interrupted";
             taken?: components["schemas"]["MergeTakenOut"] | null;
-        };
-        /** MergeSideOut */
-        MergeSideOut: {
-            /** Changed At */
-            changed_at: string | null;
-        };
-        /**
-         * MergeSidesOut
-         * @description When each side last changed a file both changed: the project's file as the disk
-         *     has it; the agent's last change to it as its record has it or, with none on record
-         *     (a command's doing), as the copy's file has it. `newer`: which came last - shown,
-         *     never acted on; None where one of the two is not known.
-         */
-        MergeSidesOut: {
-            agent: components["schemas"]["MergeSideOut"];
-            /** Newer */
-            newer: ("project" | "agent") | null;
-            project: components["schemas"]["MergeSideOut"];
         };
         /**
          * MergeTakenOut
@@ -16321,73 +16238,7 @@ export interface operations {
             };
         };
     };
-    commit_api_merges__merge_id__commit_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                merge_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MergeCommitIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MergeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     reject_api_merges__merge_id__reject_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                merge_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MergeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    resolve_api_merges__merge_id__resolve_post: {
         parameters: {
             query?: never;
             header?: never;

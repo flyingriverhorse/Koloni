@@ -17,7 +17,7 @@ import pytest
 
 import app.git
 from app.agent import merge as agent_merge
-from app.agent import observe_mixin, take_in_gates
+from app.agent import observe_mixin
 from app.workspace import steering_wrote
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -99,9 +99,10 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
     """KOLONİ empties a file, then writes it (`write_bytes`). The command's look ran in another
     thread just then and met AGENTS.md empty: it was taken back as the command's - put back and a
     Keep / Take back card (`test_places`' random run on Linux CI, 15 Dec 2026). Forced here: the
-    look is on its way first (its thread waits for the file emptied), then the take-in's write of
-    AGENTS.md waits, emptied, until the look has come - which waits for it. (The take-in writes on
-    the event loop: begun before the look's thread, it would hold the look from ever coming.)"""
+    look is on its way first (its thread waits for the file emptied), then KOLONİ's write of the
+    Coder's AGENTS.md - its `write_file`, said yes to, written into the project by `write_bytes`
+    (`_write_decided`) - waits, emptied, until the look has come - which waits for it. (KOLONİ writes
+    it on the event loop: begun before the look's thread, it would hold the look from ever coming.)"""
     agents = project_dir / "AGENTS.md"
     agents.write_text("old\n")
     key = steering_wrote.key_of(agents)
@@ -242,7 +243,6 @@ def _merged_while_looking(make_client, wait_run, repo, monkeypatch, over: bytes 
     """A command of one chat looks while another chat's Coder's AGENTS.md is merged by git
     (`over`: what a command writes over it right after git): (client, its chat, its run, what the
     merge wrote)."""
-    monkeypatch.setattr(take_in_gates, "ON", True)
     merged, looked, looking = threading.Event(), threading.Event(), threading.Event()
     merge, put_back = app.git.merge_branch, observe_mixin._put_back
     came: dict[str, bool] = {}  # (each side's wait for the other, asserted here, not in its thread)

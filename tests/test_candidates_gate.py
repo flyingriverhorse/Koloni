@@ -22,8 +22,8 @@ from tests.test_candidates_evidence import (
     check_py,
     evidence,
     lines_run,
+    no_users_git,  # noqa: F401  (autouse: as the app runs; no git setting of the user's)
     started,
-    take_in_on,  # noqa: F401  (autouse: as the app runs; no git setting of the user's)
 )
 from tests.test_candidates_evidence import TESTS as TESTS_OF
 from tests.test_candidates_evidence import scripts as with_tests
@@ -339,7 +339,7 @@ def test_row_1_below_full_auto_no_card_and_with_no_judge_kolonis_order_picks(
 ):
     # (No score, no Judge to ask - no Fast tier here: KOLONİ's own order, a flag after none.)
     client, _model = make_client(scripts("x\n" + ORDERS, "ab\n"))
-    cid, run_id = plain_started(client, project_dir, "auto_edit", measure=None)
+    cid, run_id = plain_started(client, project_dir, "auto_edit", measure=None, repo=False)
     snap = wait_run(client, cid, run_id, timeout=60)
     no_card(snap)
     assert picked_rows(snap) == [FLAGGED_OUT]

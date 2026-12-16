@@ -207,7 +207,7 @@ def test_an_agent_told_to_go_on_has_no_card_to_take_until_it_is_done(
     make_client, wait_run, project_dir
 ):
     """The review's probe: after message_agent(how "leave") the agent was at work, take_in
-    answered TAKEN and its half-done edit went in. Its kept card is withdrawn as it goes on."""
+    answered (0.1.14's TAKEN) and its half-done edit went in. Its kept card is withdrawn as it goes on."""
     held = Gate()
     coder = [
         step(edit("two", "TWO-agent")),
@@ -305,7 +305,7 @@ def test_a_stop_as_the_agents_tests_run_keeps_its_work_on_its_card(
     )
 
 
-@pytest.mark.parametrize("where", ["_copy_changes", "_own_check"])
+@pytest.mark.parametrize("where", ["_own_check"])  # (`_copy_changes`: gone, K3b-2)
 def test_a_stop_before_its_tests_run_keeps_the_work_on_its_card(
     where, monkeypatch, make_client, wait_run, project_dir
 ):

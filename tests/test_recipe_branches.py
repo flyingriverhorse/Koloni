@@ -22,6 +22,7 @@ from tests.test_recipe_run_scenarios import READY, asked, by_call, made, manual,
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, opens, step
+from tests.test_take_in_tool import take
 
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
@@ -660,7 +661,8 @@ def test_a_candidates_step_in_a_branch_picks_and_the_other_branchs_file_survives
     )
     client, _model = make_client(
         {
-            "Lead": opens(LEAD),
+            # (K3b-2: the lead's branch taken in by its Orchestrator - the project is git's)
+            "Lead": [opens(LEAD)[0], take(LEAD, id="tl"), text("in")],
             LEAD: [spawns("Coder", "Coder", "Docs writer"), text("done")],
             # (The loser ends last: the step after is told of the picked one, not of the last.)
             "Coder": [

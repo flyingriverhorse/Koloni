@@ -10,7 +10,7 @@ import pytest
 
 import app.toolbox.web
 import app.workspace.copies
-from app.agent import AgentRunner, branch_rows, reproduce_step, take_in_gates, waiting
+from app.agent import AgentRunner, branch_rows, reproduce_step, waiting
 from app.checked import ledger, proof
 from app.config import load_settings
 from app.db.models import Agent, FileChange
@@ -35,11 +35,6 @@ ORIGIN = "http://127.0.0.1:8790"
 SPAWN = step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s"))
 CIRCLES = f"{signs.CIRCLING}{signs.IDLE.format(count=signs.IDLE_STOP)}"
 LOOP = signs.IDLE_STOP + 1  # (the first call is new; the next IDLE_STOP repeat it)
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def begin(make_client, project_dir, scripts, executor=None, mode="full_auto", notices=False):

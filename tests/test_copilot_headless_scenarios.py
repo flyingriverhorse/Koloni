@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 import app.llm.model_native
-from app.agent import take_in_gates
 from app.agent.tiers_mixin import REFUSED_LAST
 from app.llm import cli_surface, raw
 from app.llm.model_native import _edits_patch, _files, _heredoc_patch
@@ -30,11 +29,6 @@ APPROVE, REJECT = "approve-once", "reject"
 ACCOUNT = ("someone-on-github", "someone@example.com")
 P4 = {"protocol": 4, "version": "1.0.114"}  # (a Copilot that speaks protocol 4, as 1.0.114 does)
 UNASKED = "ran without KOLONİ being asked (GitHub Copilot CLI's own rules)"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture

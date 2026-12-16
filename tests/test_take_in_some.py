@@ -2,9 +2,6 @@
 in): only the chosen ones are taken; the rest stay on the card - a turn's still asked about, a
 kept copy's still kept - for Take in or Discard."""
 
-import pytest
-
-from app.agent import take_in_gates
 from app.workspace import copies
 from tests.test_branch_snapshot import (  # noqa: F401  (fixtures)
     line,
@@ -27,10 +24,7 @@ TWO = [step(write("a.txt", "A")), step(write("b.txt", "B", "w2"))]
 STEERS = [step(write("AGENTS.md", "A")), step(write("CLAUDE.md", "B", "w2"))]
 
 
-# (K3a: as the app runs; the plain card's partial Take in is in `test_take_in_some_old_order`)
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
+# (K3a: as the app runs; the plain card's partial Take in is in the parked old-order tests (deleted, K3b-2))
 
 
 def some(client, merge, *paths, **more):
@@ -72,8 +66,7 @@ def test_a_kept_branch_copy_takes_no_files_alone(make_client, wait_run, repo):  
     recover_copies(client.app.state.session_factory, root)
     (card,) = client.get(f"/api/conversations/{cid}").json()["merges"]
     assert card["status"] == "kept" and card["branch"] is None
-    refused = some(client, card, "new.txt")
-    assert refused.status_code == 409, refused.text
-    assert "all of it goes here" in refused.json()["detail"]
+    refused = some(client, card, "new.txt")  # (K3b-2: `files` sent is a 422 for every card)
+    assert refused.status_code == 422, refused.text
     assert not (repo / "new.txt").exists()
     assert "koloni/x" in run(repo, "branch", "--list", "koloni/*") and len(worktrees(repo)) == 2

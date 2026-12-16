@@ -4,10 +4,8 @@ list read), and one turn's own usage."""
 
 import sqlite3
 
-import pytest
 from alembic import command
 
-from app.agent import take_in_gates
 from tests.keyed import NO_ORIGIN
 from tests.test_board_scenarios import ORIGIN, board, on_board
 from tests.test_chat_flow import text
@@ -20,11 +18,6 @@ from tests.test_spawn import step
 from tests.test_take_in_scenarios import LONG
 from tests.test_usage_scenarios import began, turn, usage
 from tests.turn_helpers import setup
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 # (As the acceptance set's own, which skips as a whole until the code is there.)

@@ -10,18 +10,13 @@ the Orchestrator goes on, its answer ends, and the place is free while the cards
 import pytest
 
 from app import git
-from app.agent import lead_tools_mixin, take_in_gates
+from app.agent import lead_tools_mixin
 from tests.conftest import TERMINAL, scaled
 from tests.test_board_scenarios import board, talk
 from tests.test_parallel import until
 from tests.test_places import limited, nobody_holds_anything, proposed, say, told  # noqa: F401
 from tests.test_take_in_scenarios import LONG, needs_git, repository
 from tests.turn_helpers import until as until_true
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 class Watched(set):

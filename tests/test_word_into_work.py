@@ -9,7 +9,7 @@ from dataclasses import replace
 
 import pytest
 
-from app.agent import Ctx, take_in_gates
+from app.agent import Ctx
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.words import AGENT_TERMINAL, STEERED
 from app.judge import injection
@@ -26,11 +26,6 @@ from tests.turn_helpers import until as until_true
 
 # (G53: what the step that read the user's word was refused with, until the rule went)
 REFUSED = "not while you answer the user"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def results(snap, name):

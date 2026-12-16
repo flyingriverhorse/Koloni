@@ -10,12 +10,12 @@ from app.toolbox.tools import _fn
 TAKE_IN_SCHEMA = _fn(
     "take_in",
     "Take work that waits into the project. An agent's finished work does not go in by itself: it "
-    "waits, in its copy or on its branch, and its facts come under its report (WAITS: ...) or in "
+    "waits on its branch, and its facts come under its report (WAITS: ...) or in "
     "the list of work still waiting, and whether it waits for the user. Take it in when you judge "
     "it ready - never where its facts say it waits for the user, nor where the user said they "
     "want to look at it first or that it should not go in yet. Left alone, it "
     "waits for the user on its card. KOLONİ does the merge and records that you decided, and on "
-    "which words. The answer's first line is TAKEN, MERGED (with its commit, where one was made), "
+    "which words. The answer's first line is MERGED (with its commit, where one was made), "
     "ALREADY IN or WAITS: <why> - "
     "then it is not in: tell the user so.",
     {
@@ -129,11 +129,6 @@ WAITING_HEAD = (
 WAITING_LINE = "- {name} ({task}): {files} {place}; own tests: {tests}; clashes: {clashes}. {may}"
 
 # take_in's answers.
-TAKEN = (
-    "TAKEN: {name}'s work is in the project now ({files}), not committed: the user's Revert on "
-    "each of its changes takes it back; once it is committed, the git tool's revert of that "
-    "commit does."
-)
 MERGED = (
     "MERGED {sha}: {branch} is merged into {into}. To take it out again, call the git tool with "
     "action revert and sha {sha}."
@@ -148,6 +143,8 @@ PULL_REQUEST = (
     "PULL REQUEST {url}: {branch} is pushed and waits there for review; nothing is merged here."
 )
 WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card."
+# ...of a kept card that is no branch's (K3b-2: a plain copy's, from before - take_in takes none).
+USERS_CARD = "it is the user's card - Take in all or Discard on the card itself"
 # ...a take_in with no reason of work whose tests do not vouch for it: the fact, nothing taken in.
 # Its own first line, not `WAITS`'s ("tell the user it waits" is not all there is to do here).
 NEEDS_WHY = (
@@ -188,8 +185,7 @@ RECIPE_WAITS = (
 # ...where a file of it would not go in with nobody asked, after all (it changed meanwhile).
 NOT_ALONE = "a file of it changed or could not be taken as it was: its card shows which"
 # T1, round 3 (the security review): a name that fits more than one waiting piece, with the
-# handles the waiting list gives them ("Coder #3f2a91"); and the answer of a take-in whose work
-# was made in an earlier turn.
+# handles the waiting list gives them ("Coder #3f2a91").
 NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call take_in with one'
 # k-al-dal: why a waiting branch's take_in did not merge it (`_merge_waiting`) - a clash with
 # what its branch is merged into, which its own agent puts right on its branch; its agent at work
@@ -264,15 +260,4 @@ STOPPED_BEFORE_TESTS = "not run: stopped before its tests ran"
 ROOT_OF_PART = (
     "a copy of one part changes a file at the project's root, which that part's check does not "
     "vouch for"
-)
-TAKEN_EARLIER = (
-    "TAKEN: {name}'s work is in the project now ({files}), made in an earlier turn; not "
-    "committed: the user's Revert on each of its changes takes it back; once it is committed, "
-    "the git tool's revert of that commit does."
-)
-# T1, round 5: a take-in some of whose files went in and some did not (one could not be written):
-# what went in, and what waits on the card, with why.
-TAKEN_PART = (
-    "TAKEN IN PART: {taken} of {name}'s work went into the project; {left} did not ({why}) and "
-    "waits on its card: tell the user so."
 )

@@ -1,15 +1,7 @@
 import json
 
-import pytest
-
-from app.agent import take_in_gates
 from app.llm.model_client import StepResult, ToolCallRequest
 from tests.test_chat_flow import start, text
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def call(name, args, id="c1"):

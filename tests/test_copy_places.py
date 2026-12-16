@@ -13,7 +13,6 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import take_in_gates
 from app.executors.host import HostExecutor
 from app.workspace import copies
 from tests.test_chat_flow import text
@@ -24,11 +23,6 @@ from tests.test_old_kept_cards import old_card, upgraded
 from tests.test_spawn import step
 
 MARKS = [".git", "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".claude"]
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture

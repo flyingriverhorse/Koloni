@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import take_in_gates
 from app.llm.model_native import CopilotNativeClient
 from app.teams.team import NATIVE_NEEDS_TOOLS, only_in_project
 from tests.test_background_spawn import bg
@@ -35,11 +34,6 @@ ASKS = "auto_edit"
 PATCH = {
     "patch": "*** Begin Patch\n*** Update File: hello.py\n@@\n-print('hi')\n+print('hello')\n*** End Patch"
 }
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def same(a, b):

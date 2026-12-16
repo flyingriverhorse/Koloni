@@ -3,9 +3,6 @@ the answer (`_outlives`: a plain chat answer of the user's or a woken one, an ag
 its own), the answer does not wait for it - its report wakes the next one; `background: false`
 waits, for a result this answer needs. Anywhere else a plain spawn is waited for, as before."""
 
-import pytest
-
-from app.agent import take_in_gates
 from app.toolbox.tools_at_work import SPAWN_GOES_ON, SPAWN_WAIT_PROPERTY
 from tests.conftest import Gate
 from tests.test_chat_flow import text
@@ -13,11 +10,6 @@ from tests.test_outlive_scenarios import a_repository  # noqa: F401  (each agent
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, call, step
 from tests.test_wake_scenarios import settled, woken_runs
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def spawn(role, task, id, **more):
@@ -76,24 +68,6 @@ def test_background_false_waits_for_the_agent_in_this_answer(make_client, wait_r
     assert woken_runs(client, cid) == []
     told = [m for m in model.calls_of["Lead"][1] if m.get("tool_call_id") == "s1"]
     assert "A done" in str(told[0]["content"]), told
-
-
-def test_with_take_in_off_a_plain_spawn_is_waited_for_as_before(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    # (a turn whose Orchestrator takes nothing in itself - a To-do task's, a job's, a story's: as
-    # with the suite's switch off - keeps the waited spawn)
-    monkeypatch.setattr(take_in_gates, "ON", False)
-    client, _model = make_client(
-        {
-            "Lead": [step(spawn("Coder", "do A", "s1", background=None)), text("x")],
-            "Coder": [text("A done")],
-        }
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert statuses(snap) == {"Lead": "completed", "Coder": "completed"}
-    assert woken_runs(client, cid) == []
 
 
 def test_the_orchestrator_is_told_its_answer_does_not_wait_and_when_to_wait():

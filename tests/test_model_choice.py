@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from alembic import command
 
-from app.agent import TRIMMED, _taken_from, _trim_to_budget, take_in_gates
+from app.agent import TRIMMED, _taken_from, _trim_to_budget
 from app.config import load_settings
 from app.llm.model_client import ModelUnavailable
 from app.main import create_app
@@ -20,12 +20,6 @@ from tests.test_migration_0002 import _config
 from tests.test_session_agent import session_app, start  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, call, reported, role_id, step
 from tests.test_team import results, team  # noqa: F401  (a fixture)
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 # (What agents may pick is the user's to change, from the app's own page: slice 81a.)
 OWN = {"Origin": "http://127.0.0.1:8790"}

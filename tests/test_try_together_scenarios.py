@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app.agent import take_in_gates, together
+from app.agent import together
 from app.agent.check_runs_mixin import YOU_STOPPED
 from app.agent.merge import _as_branch
 from app.agent.together import NO_RUN, WHERE
@@ -42,11 +42,6 @@ TOOL = "try_changes_together"
 COMMAND = f"{sys.executable} check.py"
 BASE = "a = 1\nb = 2\nc = 3\nd = 4\ne = 5\n"
 PASSED = Script(["===== 1 passed in 0.01s =====\n"])
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture

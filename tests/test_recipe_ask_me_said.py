@@ -11,7 +11,7 @@ two teams sat at their Ask me cards till morning."""
 
 import pytest
 
-from app.agent import push_words, take_in_gates
+from app.agent import push_words
 from app.agent.chat_rows_mixin import ASK_FIRST_END, NOT_ASKED, SAID_NOT_HERE
 from app.db.models import Project
 from app.toolbox.tools_at_work import NOT_THEIRS as TURN_NOT_THEIRS
@@ -465,9 +465,6 @@ def test_the_recipes_drawn_end_still_tells_the_orchestrator_to_ask_first(
 ):
     # (The end "Ask me, then in" is words to the Orchestrator - unless the user's message asked for
     # the work to go in: its reading, as before. The sentence for the steps does not reach it.)
-    # (take_in on - `tests/conftest` turns it off in a module not in TAKE_IN_ON, and the end's
-    # words wait on the lead's branch card; dead, and harmless, once the plain way in is gone.)
-    monkeypatch.setattr(take_in_gates, "ON", True, raising=False)
     client, _model = make_client(
         {
             "Lead": [opens(), text("its lead reports")],

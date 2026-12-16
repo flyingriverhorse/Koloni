@@ -19,9 +19,6 @@ says - a secret, a held file, a pull request's project - is the card's own `why`
 
 from app.agent.take_in_texts import MAY, ROOT_OF_PART, STEER_MAY, TESTS_FACT, WAITS_FOR_USER
 
-# The suite's switch: True - the Orchestrator takes work in (take_in); False - KOLONİ's own way in
-# of 0.1.13, which To-do and story turns keep until their slices (`tests/conftest`).
-ON = True
 VOUCHED = ("passed", "none")  # (`waiting.tests_of`'s words where the tests vouch for the work)
 
 

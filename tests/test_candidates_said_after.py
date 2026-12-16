@@ -13,9 +13,9 @@ from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_ledger_tests import factory  # noqa: F401 (a fixture)
 from tests.test_no_change import results as every_result
-from tests.test_recipe_evolve_scenarios import scripts
+from tests.test_recipe_evolve_scenarios import scripts, taking_in
 from tests.test_recipe_evolve_scenarios import started as plain_started
-from tests.test_spawn import begin, led_by, spawn, step
+from tests.test_spawn import begin, spawn, step
 
 LEAD_OF_WEB = "Web app lead"
 
@@ -23,7 +23,7 @@ LEAD_OF_WEB = "Web app lead"
 @pytest.fixture
 def make_client(make_client):
     """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
-    return led_by(make_client, LEAD_OF_WEB)
+    return taking_in(make_client)  # (K3b-2: the lead's card taken in)
 
 
 def results(snap):

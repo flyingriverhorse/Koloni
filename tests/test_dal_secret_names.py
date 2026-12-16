@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import take_in_gates
 from app.agent.waiting import held_key
 from app.db.models import Agent, Merge, Message, ToolCall
 from tests.conftest import Gate
@@ -25,11 +24,6 @@ pytestmark = needs_git
 SECRET = "sk-live-NAMED-0123456789"
 NAMES = (".env", ".env.test", "id_rsa")
 WAITED = step(call("spawn_agent", {"role": "Coder", "task": "do it", "background": False}, "s"))
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def tree_of(client):

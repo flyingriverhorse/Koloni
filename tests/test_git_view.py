@@ -15,19 +15,13 @@ import pytest
 from sqlalchemy import select
 
 from app import git
-from app.agent import git_prompt, record_mixin, take_in_gates
+from app.agent import git_prompt, record_mixin
 from app.db.models import ToolCall
 from tests.conftest import Gate
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import ORIGIN, needs_git, repository
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 pytestmark = needs_git
 

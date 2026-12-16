@@ -3,14 +3,13 @@ every write waited, is gone - AGENTS.md, CLAUDE.md, `.github/` still ask): claim
 work waits, Copilot's PowerShell patch, a change approved while its agent's turn is held, a steering
 write beside a command's card. Kept here from their first files, past those files' size. (K3a: no
 git in `project_dir` - each agent works in the project itself; a copy's card, the bytes it was
-made from and a check's result of an earlier state: `test_steering_cards_old_order`,
+made from and a check's result of an earlier state: the parked old-order tests (deleted, K3b-2),
 `test_old_kept_cards`.)"""
 
 import asyncio
 
 import pytest
 
-from app.agent import take_in_gates
 from tests.conftest import Gate
 from tests.test_board_scenarios import ORIGIN, go, talk
 from tests.test_chat_flow import text
@@ -44,11 +43,6 @@ from tests.turn_helpers import until as until_true
 # AGENTS.md steers agents: a change of it waits on its card at Auto-edit, where any other file's is
 # written at once - the change a holder's work waits on in the claims tests.
 AGENTS = "AGENTS.md"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def test_after_a_wait_a_change_is_made_when_the_file_is_as_the_waiter_read_it(

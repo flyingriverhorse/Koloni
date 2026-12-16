@@ -2,9 +2,7 @@
 
 import time
 
-import pytest
-
-from app.agent import native_mixin, take_in_gates
+from app.agent import native_mixin
 from app.llm import model_native
 from app.shell import command_runner
 from tests.conftest import scaled
@@ -22,11 +20,6 @@ from tests.test_take_in_scenarios import LONG
 from tests.test_take_in_tool import take
 
 LEAD = "Web app lead"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def test_a_command_approved_in_a_continued_turn_runs(make_client, wait_run, project_dir):

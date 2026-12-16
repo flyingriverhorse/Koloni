@@ -223,14 +223,6 @@ PART_SECRET = "sk-part-k2-made-up-4471"
 NEVER = [".env", ".git/config", ".koloni/worktrees", "../outside.txt"]
 
 
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    """As the app runs: every answer's Orchestrator takes work in (the suite's switch, on)."""
-    from app.agent import take_in_gates
-
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
-
 def started(make_client, root, scripts, executor=None, test=None):
     """A turn in the project `root` at Full auto (two agents at once); `test`: core/'s test
     command, set on the project map. The client, the model, the chat's and the turn's ids."""
@@ -288,9 +280,7 @@ def read(root: Path, path: str) -> str:
 
 
 @needs_git
-def test_a_part_agent_works_on_a_branch_in_its_folder(
-    take_in_on, make_client, wait_run, project_dir
-):
+def test_a_part_agent_works_on_a_branch_in_its_folder(make_client, wait_run, project_dir):
     root = parts_repo(project_dir)
     (root.parent / "outside.txt").write_text("OUTSIDE-K2-4471\n", encoding="utf-8")
     executor = ScriptedExecutor([Script(["ok\n"])])
@@ -334,9 +324,7 @@ def test_a_part_agent_works_on_a_branch_in_its_folder(
 
 
 @needs_git
-def test_a_part_agents_change_outside_its_folder_is_on_its_card(
-    take_in_on, make_client, wait_run, project_dir
-):
+def test_a_part_agents_change_outside_its_folder_is_on_its_card(make_client, wait_run, project_dir):
     root = parts_repo(project_dir)
     client, _model, cid, run_id = started(
         make_client,
@@ -367,7 +355,7 @@ def test_a_part_agents_change_outside_its_folder_is_on_its_card(
 
 
 @needs_git
-def test_on_branch_with_folder_is_accepted(take_in_on, make_client, wait_run, project_dir):
+def test_on_branch_with_folder_is_accepted(make_client, wait_run, project_dir):
     root = parts_repo(project_dir)
     client, _model, cid, run_id = started(
         make_client,
@@ -388,7 +376,7 @@ def test_on_branch_with_folder_is_accepted(take_in_on, make_client, wait_run, pr
 
 
 @needs_git
-def test_two_part_agents_do_not_wait_for_each_other(take_in_on, make_client, wait_run, project_dir):
+def test_two_part_agents_do_not_wait_for_each_other(make_client, wait_run, project_dir):
     # (Both write the same root file, each on its own branch, and hold on after it - their work,
     # and so their files, not over: one that waited for the other would never reach its hold.
     # Which Coder gets which part is a race.)
@@ -422,7 +410,7 @@ def test_two_part_agents_do_not_wait_for_each_other(take_in_on, make_client, wai
 
 
 def test_a_part_agent_in_a_folder_with_no_repository_works_in_the_project(
-    take_in_on, make_client, wait_run, project
+    make_client, wait_run, project
 ):
     # (As any agent there: git holds no branch, so it writes in the project itself - another
     # part's file too - its commands in its part's folder, and its opener hears why.)

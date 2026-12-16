@@ -26,7 +26,6 @@ from tests.test_spawn import call, role_id, step
 from tests.test_take_in_scenarios import needs_git
 from tests.test_wake_scenarios import (  # noqa: F401  (autouse)
     settled,
-    take_in_on,
     woken_one,
     woken_runs,
 )

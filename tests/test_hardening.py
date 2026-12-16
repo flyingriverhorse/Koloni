@@ -7,7 +7,6 @@ import re
 
 import pytest
 
-from app.agent import take_in_gates
 from app.toolbox.tools import _search
 from app.workspace import Workspace, WorkspaceError, copies, has_other_names
 from tests.conftest import Gate
@@ -19,12 +18,6 @@ from tests.test_hardening_scenarios import link
 from tests.test_parallel import until
 from tests.test_spawn import begin, call, step
 from tests.test_take_in_scenarios import LINES, LONG, edit, lines, needs_git, start
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 # --- a file with another name: not written through, also when work is taken in ---------------
 
@@ -59,7 +52,7 @@ def test_a_copys_file_is_not_put_into_the_project_through_a_link(tmp_path):
     (copy.root / "blob.bin").unlink()
     link(outside, copy.root / "blob.bin")
     with pytest.raises(OSError, match="hard link"):
-        copy.join("blob.bin", b"joined", b"\x00base")
+        copy.give_up("blob.bin")  # (`join` went with the line merge, K3b-2)
     assert outside.read_bytes() == b"\x00base"
 
 

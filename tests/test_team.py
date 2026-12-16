@@ -2,7 +2,6 @@
 
 import pytest
 
-from app.agent import take_in_gates
 from app.config import load_settings
 from app.main import create_app
 from tests.conftest import Gate
@@ -11,12 +10,6 @@ from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, call, new_role, reported, role_id, step
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 # (What agents may pick is the user's to change, from the app's own page: slice 81a.)
 OWN = {"Origin": "http://127.0.0.1:8790"}

@@ -9,7 +9,6 @@ import pytest
 from sqlalchemy import select
 
 from app import git
-from app.agent import take_in_gates
 from app.agent.take_in_mixin import own_branch
 from app.db.models import Agent, Merge, Run
 from app.git.copies import BRANCH_PREFIX
@@ -17,12 +16,6 @@ from tests.test_chat_flow import text
 from tests.test_git_view import run
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_take_in_scenarios import ORIGIN, needs_git, repository
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 pytestmark = needs_git
 

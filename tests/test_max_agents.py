@@ -4,9 +4,6 @@ given back however its work ends or waits; a provider's own limit; who may set a
 import asyncio
 import threading
 
-import pytest
-
-from app.agent import take_in_gates
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import Gate
 from tests.test_board_scenarios import ORIGIN, board, go, on_board, project, talk
@@ -16,11 +13,6 @@ from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_spawn import call, spawn, step
 from tests.test_take_in_scenarios import needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def queued(client, cid):

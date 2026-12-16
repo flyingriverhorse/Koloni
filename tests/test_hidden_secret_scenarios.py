@@ -14,7 +14,6 @@ import subprocess
 
 import pytest
 
-from app.agent import take_in_gates
 from app.executors import docker
 from app.executors.docker import DockerExecutor, docker_argv
 from tests.fakes import Script, ScriptedExecutor
@@ -27,12 +26,6 @@ from tests.test_host_executor import py
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
 from tests.turn_helpers import everything_kept, until
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 NAME = "STRIPE_API_KEY"
 # Long enough to be looked for, and no token's shape: only knowing it hides it.

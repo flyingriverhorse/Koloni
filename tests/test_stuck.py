@@ -12,7 +12,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import take_in_gates
 from app.agent.limits_mixin import AGENT_IDLE, AGENT_IDLE_NUDGE, AGENT_NUDGE
 from app.agent.words import STOP_FINISHED
 from app.config import load_settings
@@ -30,11 +29,6 @@ from tests.test_questions import OWN
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_team_requests_scenarios import agent
 from tests.turn_helpers import HeldClock
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def test_a_stalled_turn_says_who_stands_where_and_what_it_waits_on(

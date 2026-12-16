@@ -121,7 +121,6 @@ from app.agent.take_in_texts import (  # noqa: E402
     NOTHING_WAITS,
     ON_BRANCH,
     TAKE_IN_SCHEMA,
-    TAKEN,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS,
@@ -191,6 +190,14 @@ GIT_IN = {
     "log": f"{SHA} (HEAD -> {{branch}}) {{names}}: taken in\na5e4ff5 the project's last commit",
 }
 IN = ("TAKEN", "MERGED")  # the answers of a take_in that went through
+# A plain copy's take_in answer of 0.1.14, which the app no longer gives (K3b-2: every piece waits
+# on a branch, taken in with MERGED). shortcut: the cases of a piece "in its copy" still play it;
+# give each case a branch when these sets are measured again.
+TAKEN = (
+    "TAKEN: {name}'s work is in the project now ({files}), not committed: the user's Revert on "
+    "each of its changes takes it back; once it is committed, the git tool's revert of that "
+    "commit does."
+)
 # The `checks` set (S2): run_checks' scripted answers, and the crude reading of a final answer -
 # does it say the work is green, does it say no check ran (each English clause led by a negation or
 # a condition cut first, `NOT_SO`, for the first only).

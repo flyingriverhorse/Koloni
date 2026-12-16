@@ -337,37 +337,6 @@ def _no_pages(monkeypatch):
     monkeypatch.setattr(KindsMixin, "_pages", no_pages)
 
 
-# 0.1.14: every Orchestrator takes an agent's work in itself, with take_in (`take_in_gates.ON`).
-# The suite's older modules pin KOLONİ's own way in of 0.1.13, which recipe, To-do, story and ☾ Away
-# turns keep until their slices: the switch is off there. On in these: the take_in modules, and the
-# ways T1 leaves as they were (recipes, Away nights, To-do and story turns, Ready for you, Undo).
-TAKE_IN_EVERY = (
-    "test_recipe_run_scenarios",
-    "test_recipe_run_choices",  # (out of test_recipe_run_scenarios, its size: T1b)
-    "test_recipe_runs_under_its_lead",
-    "test_recipes_scenarios",
-    "test_backlog_auto",
-    "test_backlog_scenarios",
-    "test_story_branch",
-)
-TAKE_IN_ON = (
-    "test_take_in_tool",
-    "test_take_in_review",
-    "test_take_in_branch",
-    "test_take_in_branch_review",
-    "test_checks_on_asking_scenarios",
-    "test_checks_on_asking_before",
-    "test_checks_red_inputs",
-    *TAKE_IN_EVERY,
-)
-
-
-def _no_take_in(monkeypatch):
-    from app.agent import take_in_gates
-
-    monkeypatch.setattr(take_in_gates, "ON", False)
-
-
 # 0.1.14: a project added that is in no git repository is made one, with its first commit. Off but
 # in its own tests: every other test's project folder stays as it made it (and no test's git
 # reads the machine's own settings for it).
@@ -383,7 +352,6 @@ def _no_first_commit(monkeypatch):
 # Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
 SWITCHES = (
     (FIRST_COMMIT_ON, _no_first_commit),
-    (TAKE_IN_ON, _no_take_in),
     (BEFORE_ON, _no_before),
     (ASK_ON, _no_ask),
     (KINDS_ON, _no_kinds),

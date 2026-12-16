@@ -4,7 +4,7 @@ worktree (K3a: in a git project, as the app runs), what they change is found the
 on their card for the Orchestrator's take_in or the user's Merge - like any other sub-agent's.
 The lead stays in the project. Native agy too (slice 20b), tried with its stand-in only. What
 pins a plain copy's own layout ("git does not work in the copy", its folder) is in
-tests/test_native_copies_old_order.py.
+the parked old-order tests (deleted, K3b-2).
 
 Whole turns, with the stand-ins for the CLIs.
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import GIT_ON_BRANCH, LINKED_IN, NOT_LINKED_IN, take_in_gates
+from app.agent import GIT_ON_BRANCH, LINKED_IN, NOT_LINKED_IN
 from app.config import load_settings
 from app.llm.model_agy import SKIP_PERMISSIONS as SKIP
 from app.llm.model_agy import AgyClient
@@ -35,11 +35,6 @@ from tests.test_spawn import call, reported, role_id, spawn, step
 from tests.test_take_in_scenarios import git as git_run
 
 ORIGIN = "http://127.0.0.1:8790"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 # Tests of what holds between agents in the project itself: their project has no git.
@@ -653,7 +648,7 @@ def test_a_native_sub_agent_that_cannot_be_started_leaves_no_branch_nor_card(
     """A skill of the user's that cannot be switched off: Codex is not started, and nothing of
     its branch is left. (Its worktree is made before it starts, then goes: whether that may be
     is not decided - findings3b; the plain copy's "not copied for nothing" stays in
-    tests/test_native_copies_old_order.py.)"""
+    the parked old-order tests (deleted, K3b-2).)"""
     skill = tmp_path / "codex-home" / "skills" / "it's"
     skill.mkdir(parents=True)
     (skill / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")

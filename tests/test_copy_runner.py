@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import func, select
 
-from app.agent import AgentRunner, take_in_gates
+from app.agent import AgentRunner
 from app.config import load_settings
 from app.db.models import Agent, Conversation, FileChange, Merge, Message, Project, Run, ToolCall
 from app.db.session import make_engine, make_session_factory, upgrade_db
@@ -37,11 +37,6 @@ from tests.test_take_in_scenarios import LONG, same
 from tests.test_take_in_tool import take
 
 ORIGIN = "http://127.0.0.1:8790"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture

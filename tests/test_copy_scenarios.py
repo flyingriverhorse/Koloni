@@ -16,7 +16,6 @@ import pytest
 
 pytest.importorskip("app.workspace.copies")  # written before the code: skipped until it exists
 
-from app.agent import take_in_gates  # noqa: E402
 from app.config import load_settings  # noqa: E402
 from app.workspace import copies  # noqa: E402
 from tests.conftest import Gate  # noqa: E402
@@ -27,11 +26,6 @@ from tests.test_spawn import call, step  # noqa: E402
 
 ORIGIN = "http://127.0.0.1:8790"
 LONG = 20.0  # (a worktree made and its commit: git's own time, as `start(repo=True)` waits)
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def run(command, id="c"):

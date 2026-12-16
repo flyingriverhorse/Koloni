@@ -16,7 +16,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.agent import AgentRunner, take_in_gates
+from app.agent import AgentRunner
 from app.agent.ctx import Ctx
 from app.agent.merge import recover_interrupted
 from app.agent.words import CANARY_STOPPED
@@ -28,12 +28,6 @@ from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, call, step
 from tests.test_take_in_scenarios import ready
 from tests.test_woken_chain import _agent, _chat, _turns
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    # (a plain chat answer takes work in: the turns whose agents outlive them - off by default)
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture(autouse=True)

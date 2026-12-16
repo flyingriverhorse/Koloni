@@ -18,7 +18,6 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import take_in_gates
 from app.db import models
 
 if not hasattr(models, "McpServer"):  # written before the code: skipped until it exists
@@ -29,12 +28,6 @@ from tests.test_agent_writes import wait_status  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_host_executor import alive  # noqa: E402
 from tests.test_spawn import begin, call, names, role_id, step  # noqa: E402
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 ORIGIN = "http://127.0.0.1:8790"
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_mcp_server.py"))]

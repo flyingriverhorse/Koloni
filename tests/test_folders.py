@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import NATIVE_FOLDER_CARD, take_in_gates
+from app.agent import NATIVE_FOLDER_CARD
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
@@ -17,12 +17,6 @@ from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_outside_folders_scenarios import conversation, project, read
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 

@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app.agent import take_in_gates
 from app.config import load_settings
 from app.db.models import Agent, Merge
 from app.db.session import make_engine, make_session_factory, upgrade_db
@@ -26,14 +25,6 @@ from tests.test_old_kept_cards import card_of as old_card_of
 from tests.test_old_kept_cards import old_card, upgraded
 from tests.test_spawn import step
 from tests.test_take_in_scenarios import card, needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    """K3a: as the app runs - an agent works on a branch of a git project; a plain copy kept with
-    no base is an older KOLONİ's card (`test_old_kept_cards.old_card`)."""
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 # --- a card of a copy with nothing to say what it was made from ---------------------------------
 
@@ -78,32 +69,24 @@ def test_a_copy_without_its_base_does_not_offer_to_put_back_what_the_user_change
         }
         (left,) = [one for one in card["files"] if one["path"] == "hello.py"]
         assert left["diff"] is None and "what this copy started from is not known" in left["note"]
-        said = client.post(f"/api/merges/{card['id']}/approve")
-        assert said.status_code == 200
-        assert files(said.json()) == {
-            "a.txt": "applied",
-            "hello.py": "left_out",
-            "made.txt": "applied",
-            "other.py": "applied",
-        }
+        # (K3b-2: a file compared with the project alone is copied by hand, never taken - nothing
+        # of this card is to take, and nothing of the user's is put back)
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
         assert (project_dir / "hello.py").read_text(
             encoding="utf-8"
         ) == "print('the user, later')\n"
         assert (project_dir / "more.py").is_file()  # not in the copy: not deleted
-        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
-        assert (project_dir / "other.py").read_text(encoding="utf-8") == "the agent's\n"
-        assert (project_dir / "made.txt").read_text(encoding="utf-8") == "by a command"
+        assert not (project_dir / "a.txt").exists() and not (project_dir / "made.txt").exists()
         # The copy's own `hello.py` was never offered, and is nowhere else: the folder
-        # stays until the user says Discard - Apply took what it showed, no more.
-        assert said.json()["status"] == "kept"
+        # stays until the user says Discard.
+        assert old_card_of(client)["status"] == "kept"
         assert (held / "tree" / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
     with upgraded(settings, monkeypatch) as client:  # and after another start
         card = old_card_of(client)
-        assert files(card)["hello.py"] == "left_out" and files(card)["a.txt"] == "applied"
+        assert files(card)["hello.py"] == "left_out" and files(card)["a.txt"] == "conflict"
         said = client.post(f"/api/merges/{card['id']}/reject")
         assert said.status_code == 200 and not held.exists()
-        assert (project_dir / "a.txt").read_text(encoding="utf-8") == "A"
+        assert not (project_dir / "a.txt").exists()
 
 
 def test_a_copy_that_only_differs_where_nothing_is_on_record_is_kept_and_only_to_discard(
@@ -172,9 +155,10 @@ def test_a_copy_of_the_layout_before_trees_whose_only_entry_is_a_folder_named_tr
             (merge,) = s.scalars(select(Merge)).all()
             assert [(f["path"], f["state"]) for f in merge.files] == [("tree/src/x.py", "conflict")]
             assert merge.kept_in == str(folder)
-        assert client.post("/api/merges/m1/approve").status_code == 200
-    assert (project / "tree" / "src" / "x.py").read_text(encoding="utf-8") == "A"
-    assert not (project / "src").exists() and not folder.exists()
+        # (K3b-2: compared with the project alone, copied by hand - never taken, nor as src/x.py)
+        assert client.post("/api/merges/m1/approve").status_code == 409
+    assert (project / "tree" / "src" / "x.py").read_text(encoding="utf-8") == "old\n"
+    assert not (project / "src").exists() and folder.exists()
 
 
 def test_a_copy_with_a_tree_whose_base_is_gone_is_not_the_older_layout_for_a_file_beside_it(
@@ -191,8 +175,8 @@ def test_a_copy_with_a_tree_whose_base_is_gone_is_not_the_older_layout_for_a_fil
     with upgraded(settings, monkeypatch) as client:
         card = old_card_of(client)
         assert card["kept_in"] == str(folder / "tree") and files(card) == {"AGENTS.md": "conflict"}
-        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
-        assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "A"
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409  # (K3b-2)
+        assert not (project_dir / "AGENTS.md").exists()
         assert not (project_dir / "tree").exists() and not (project_dir / "notes.txt").exists()
 
 

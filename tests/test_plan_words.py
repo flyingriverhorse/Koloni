@@ -22,7 +22,7 @@ from tests.test_push_judge import pushed  # noqa: F401  (a fixture)
 from tests.test_push_leave import asked_of, day, day_on, origin_has  # noqa: F401  (a fixture)
 from tests.test_take_in_scenarios import needs_git
 from tests.test_take_in_tool import LONG
-from tests.test_wake_scenarios import settled, take_in_on  # noqa: F401  (autouse)
+from tests.test_wake_scenarios import settled  # noqa: F401  (autouse)
 from tests.test_woken_push import PUSH, commands_of
 
 PR = "Then open a pull request for it."

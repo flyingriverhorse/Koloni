@@ -8,7 +8,6 @@ Each origin is a bare repository beside the project: nothing reaches a network."
 
 import pytest
 
-from app.agent import take_in_gates
 from app.db.models import Conversation, Message, Project, Run
 from app.judge import push_ask
 from tests.test_agent_commands import cmd
@@ -32,11 +31,6 @@ pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
 
 WAITS = "Push it when the tests pass."
 KEY = ". python -m pytest -q"
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def on_record(holder, was, now, current=None, at=None):

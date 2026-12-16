@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app.agent import before_mixin, take_in_gates
+from app.agent import before_mixin
 from app.checked import proof_before
 from app.db.models import Memory
 from app.llm.model_client import StepResult, ToolCallRequest
@@ -28,11 +28,6 @@ from tests.test_spawn import step
 from tests.test_try_together_scenarios import kept_two, stops, tried
 
 pytestmark = pytest.mark.no_po
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 PYTEST = "python -m pytest -q"

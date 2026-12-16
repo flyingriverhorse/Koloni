@@ -305,13 +305,11 @@ def test_a_request_to_a_recipes_lead_at_work_past_the_answer_goes_to_that_lead(
 ):
     # G24 as seen live (T3): both teams run recipes, their leads opened in the background, the
     # Orchestrator's answer over; the Web app's Coder asks Backend / API, whose lead still works.
-    from app.agent import take_in_gates
     from app.teams.team_requests import SENT_TO_LEAD
     from tests.test_outlive_scenarios import until_true
     from tests.test_recipe_branch import on_its_branch
     from tests.test_recipe_run_scenarios import one_step
 
-    monkeypatch.setattr(take_in_gates, "ON", True)
     gate = Gate()
 
     async def once_at_work(_on_delta):
@@ -360,10 +358,8 @@ def test_a_request_opens_the_teams_lead_on_a_branch_of_its_own_where_none_is_at_
     # G24's other half (live: lead 2's record had no branch, its Coder's `git status` exit 129, and
     # its worktree read "Not reported"): a lead a request opens, none at work, is the Orchestrator's
     # as any it opens - on a branch of its own, its helper writing there, KOLONİ's worktree said.
-    from app.agent import take_in_gates
     from tests.test_take_in_scenarios import git, ready
 
-    monkeypatch.setattr(take_in_gates, "ON", True)
     ready(project_dir)
     seen = Seen()
     client, _model = made(

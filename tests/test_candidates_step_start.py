@@ -25,9 +25,9 @@ from tests.test_candidates_kept_record import FILL
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_recipe_evolve_rounds import rounds
-from tests.test_recipe_evolve_scenarios import TWO
+from tests.test_recipe_evolve_scenarios import TWO, taking_in
 from tests.test_recipe_run_scenarios import row
-from tests.test_spawn import led_by, step
+from tests.test_spawn import step
 
 LEAD_OF_WEB = "Web app lead"
 
@@ -35,7 +35,7 @@ LEAD_OF_WEB = "Web app lead"
 @pytest.fixture
 def make_client(make_client):
     """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
-    return led_by(make_client, LEAD_OF_WEB)
+    return taking_in(make_client)  # (K3b-2: the lead's card taken in)
 
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would ask the Fast model too)
@@ -170,7 +170,9 @@ def test_a_measured_evolve_picks_with_no_card_where_round_2_changed_round_1s_tes
             "Coder 4": coder(a_py("w" * 2), BETTER, 4),
         }
     )
-    cid, run_id = started(client, project_dir, "full_auto", drawn_=rounds(most=1), test=WHOLE)
+    cid, run_id = started(
+        client, project_dir, "full_auto", drawn_=rounds(most=1), test=WHOLE, repo=True
+    )
     snap = wait_run(client, cid, run_id, timeout=240)
     assert row(snap)["status"] == "done", row(snap)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == a_py("z" * 30)
@@ -296,7 +298,9 @@ def test_a_test_moved_in_round_1_and_gutted_in_round_2_is_flagged_through_the_ru
         },
         Judge(by("x" * 20), by("# ww")),
     )
-    cid, run_id = started(client, project_dir, "full_auto", drawn_=rounds(most=1), test=WHOLE)
+    cid, run_id = started(
+        client, project_dir, "full_auto", drawn_=rounds(most=1), test=WHOLE, repo=True
+    )
     wait_run(client, cid, run_id, timeout=240)
     found = evidence(client, cid)
     assert "deleted a test" in found["Coder"]["flags"], found["Coder"]

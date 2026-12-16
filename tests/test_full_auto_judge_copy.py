@@ -11,7 +11,6 @@ import threading
 
 import pytest
 
-from app.agent import take_in_gates
 from app.shell.commands import DELETES_THROUGH_LINKS
 from tests.conftest import scaled
 from tests.fakes import Script
@@ -25,12 +24,6 @@ from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_spawn import call, spawn, step
 from tests.test_take_in_scenarios import git as run_git
 from tests.test_take_in_scenarios import needs_git, repository
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po, needs_git]
 
@@ -170,7 +163,7 @@ def test_a_link_made_in_the_copy_while_the_judge_looked_is_its_card(
 def test_a_first_command_before_its_lines_branch_is_made_keeps_the_lists_card(
     judging, wait_run, own_git
 ):
-    """Moved from test_full_auto_judge_copy_old_order (K3b-1): an Architect's line has no branch
+    """Moved from the parked old-order tests (K3b-1): an Architect's line has no branch
     until its Coder's first write or command - that command, judged before any tree is made, keeps
     the list's card (the judge's "fine" opens nothing), and refused, it makes no branch at all."""
     project_dir = own_git

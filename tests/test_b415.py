@@ -15,7 +15,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import take_in_gates
 from app.config import load_settings
 from app.db.models import Merge
 from app.llm.model_client import OwnStop
@@ -186,7 +185,6 @@ class StoppedAtWork(StoppedLead):
 def lead_stopped_on_its_branch(settings_env, project_dir, monkeypatch):
     """take_in on - the lead's place is its git branch: its session stopped with its Coder at
     `built` after its first file. (client, cid, run_id, built)."""
-    monkeypatch.setattr(take_in_gates, "ON", True)
     ready(project_dir)
     built = Gate()
     default = ScriptedModel(

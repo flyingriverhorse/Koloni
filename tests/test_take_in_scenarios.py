@@ -15,7 +15,6 @@ import sys
 
 import pytest
 
-from app.agent import take_in_gates
 from tests.conftest import (
     set_settings,
 )
@@ -38,10 +37,7 @@ LONG = 20.0
 
 
 # (K3a: the module's own tests as the app runs; its tests of KOLONİ's own way in of a plain copy
-# are in `test_take_in_scenarios_old_order`, its helpers here as they were)
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
+# are in the parked old-order tests (deleted, K3b-2), its helpers here as they were)
 
 
 # 0.1.7 (Test before adding gone): Take in's check runs the tests the Coder wrote, the root part's
@@ -242,7 +238,7 @@ def test_the_check_command_and_the_measure_command_are_the_users_alone(make_clie
     )
 
 
-# --- K3a piece 3: of the tests parked in `test_take_in_scenarios_old_order`, what holds as the app
+# --- K3a piece 3: of the parked old-order tests (deleted, K3b-2), what holds as the app
 # runs now
 
 

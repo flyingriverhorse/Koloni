@@ -12,7 +12,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app.agent import take_in_gates
 from app.checked import ledger
 from app.db.models import Command, ConversationTeam, Run, ToolCall
 from app.teams import candidates, evolve
@@ -61,9 +60,8 @@ TWO = step(
 
 
 @pytest.fixture(autouse=True)
-def take_in_on(monkeypatch, tmp_path):
-    """K3a: as the app runs - and none of the user's git settings in a repository made here."""
-    monkeypatch.setattr(take_in_gates, "ON", True)
+def no_users_git(monkeypatch, tmp_path):
+    """None of the user's git settings in a repository made here."""
     (tmp_path / "gitconfig").write_text("", encoding="utf-8")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")

@@ -8,9 +8,6 @@ import asyncio
 from dataclasses import replace
 from types import SimpleNamespace
 
-import pytest
-
-from app.agent import take_in_gates
 from app.agent.limits_mixin import LIVED_TOO_LONG
 from tests.conftest import Gate
 from tests.keyed import OWN
@@ -24,11 +21,6 @@ from tests.test_outlive_scenarios import (
 from tests.test_parallel import statuses, until
 from tests.test_spawn import begin, step
 from tests.turn_helpers import HeldClock
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 class Held(HeldClock):

@@ -8,10 +8,8 @@ import time
 from datetime import datetime
 
 import httpx2
-import pytest
 from alembic import command
 
-from app.agent import take_in_gates
 from app.db.models import FileChange, Provider
 from app.llm import model_client, providers
 from app.llm.model_client import OpenAICompatClient
@@ -31,12 +29,6 @@ from tests.test_session_agent import (
 )
 from tests.test_spawn import begin, reported, role_id, spawn
 from tests.test_take_in_scenarios import LONG, needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 ORIGIN = {"Origin": "http://127.0.0.1:8790"}
 

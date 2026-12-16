@@ -16,13 +16,6 @@ needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not i
 IGNORE = "data/*\n!data/.gitkeep\nmodels/\n*.log\n"
 
 
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    from app.agent import take_in_gates
-
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
-
 def _git(folder: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=folder, check=True, capture_output=True)
 

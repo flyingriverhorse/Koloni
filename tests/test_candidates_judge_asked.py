@@ -30,10 +30,10 @@ from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_judge_scenarios import ADDRESS, SECRET
 from tests.test_parallel import until
-from tests.test_recipe_evolve_scenarios import TWO
+from tests.test_recipe_evolve_scenarios import TWO, taken, taking_in
 from tests.test_recipe_evolve_scenarios import started as plain_started
 from tests.test_recipe_run_scenarios import asked, row
-from tests.test_spawn import led_by, step, under
+from tests.test_spawn import step
 
 LEAD_OF_WEB = "Web app lead"
 
@@ -41,7 +41,7 @@ LEAD_OF_WEB = "Web app lead"
 @pytest.fixture
 def make_client(make_client):
     """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
-    return led_by(make_client, LEAD_OF_WEB)
+    return taking_in(make_client)  # (K3b-2: the lead's card taken in)
 
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would ask the Fast model too)
@@ -106,8 +106,7 @@ def make(settings_env):
 
     def build(steps, judge, strong=None):
         clients = {"Fast": judge, **({"Strong": strong} if strong else {})}
-        if "Lead" in steps and LEAD_OF_WEB not in steps:  # (its team's lead runs the row: T1, T2)
-            steps = under(LEAD_OF_WEB, steps)
+        steps = taken(steps)  # (its team's lead runs the row: T1, T2 - taken in, K3b-2)
         app = create_app(load_settings(settings_env), model=ScriptedModel(steps), clients=clients)
         client = TestClient(app, base_url="http://127.0.0.1:8790")
         client.__enter__()

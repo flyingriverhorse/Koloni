@@ -319,16 +319,11 @@ class CandidatesMixin:
         mine, was = self._seeded.pop(winner, ({}, {}))
         one = self._ctxs.get(winner)
         if copy is not None and into is None and one is not None and self._lead_in_project(one):
-            if self._takes_in(ctx.run_id):  # (K3b-1: left on disk as the others, said where)
-                note()
-                won = candidates_pick.left(self, {winner: name[winner]}, ctx)  # (in the chat too)
-                return f"{(left + won).strip()}\n\n{candidates_pick.NO_GIT_TAKES_NONE}"
-            # Its lead works in the project: the winner's copy goes in as any agent's copy does,
-            # by the chat's level (`_into_project`) - where its lead and its helpers write.
-            self._candidates.discard(winner)
-            left_out = await self._into_project(one, copy, "completed", lambda: None)
+            # (Its lead works in the project, git holding no branch: left on disk as the others,
+            # said where - KOLONİ writes no candidate's work into such a project by itself.)
             note()
-            return "\n\n".join(filter(None, [left_out, left.strip()]))
+            won = candidates_pick.left(self, {winner: name[winner]}, ctx)  # (in the chat too)
+            return f"{(left + won).strip()}\n\n{candidates_pick.NO_GIT_TAKES_NONE}"
         if copy is None or into is None:  # (none: it never started - `_candidate_copy`)
             return left.strip()
         moved = await asyncio.to_thread(copy.moved_since, mine)
@@ -373,6 +368,17 @@ class CandidatesMixin:
                 record = session.get_one(Agent, owner).copy or {}
             self._set_agent(known.cid, owner, copy={**record, "left": str(copy.root)})
         return str(copy.root)
+
+    def _candidate_unchanged(self: "AgentRunner", owner: str, copy: copies.Copy) -> bool:
+        """Whether a candidate's copy holds nothing it changed since it was made and seeded
+        (`_seeded`) - read once, for a thread. False where it cannot be read: left as any."""
+        mine = self._seeded.get(owner, (None, None))[0]
+        try:
+            if mine is not None:
+                return not copy.moved_since(mine)
+            return not [path for path, *_rest in copy.changes() if not copy.ignored(path)]
+        except Exception:
+            return False
 
     def _lead_copy_of(self: "AgentRunner", candidate: str, run_id: str) -> str:
         """The copy a candidate's step brings its winner into: its opener's line's - its team

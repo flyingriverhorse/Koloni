@@ -11,7 +11,6 @@ from types import SimpleNamespace
 import pytest
 
 from app import git
-from app.agent import take_in_gates
 from app.workspace import copies
 from tests.test_branch_snapshot import needs_merge_base
 from tests.test_chat_flow import text
@@ -22,11 +21,6 @@ from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import CHECK, LINES, ORIGIN, card, edit, needs_git, start
 
 pytestmark = needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 LF = LINES.encode()

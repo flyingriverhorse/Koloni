@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import take_in_gates
 from app.judge.risk_judge import _judged_part, judges
 from app.shell.command_runner import CommandRunner, _same_tree
 from app.shell.commands import POWERSHELL
@@ -22,12 +21,6 @@ from tests.test_full_auto_judge import JUDGE_ASKED, said
 from tests.test_full_auto_judge_copy import coder
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_take_in_scenarios import needs_git
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 

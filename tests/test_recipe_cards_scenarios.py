@@ -9,7 +9,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 import app.agent
-from app.agent import take_in_gates
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import over, scaled
 from tests.test_chat_flow import text
@@ -48,11 +47,6 @@ def hit(seconds=None, words="model server returned 429: slow down"):
 
 def other(card):
     return lambda s: asked(s) is not None and asked(s)["id"] != card["id"]
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture(autouse=True)

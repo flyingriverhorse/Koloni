@@ -11,7 +11,6 @@ import time
 
 import pytest
 
-from app.agent import take_in_gates
 from app.config import load_settings
 from app.db.models import Merge, Message, Run
 from app.llm.model_client import OwnStop
@@ -42,11 +41,6 @@ ASKED = ("proposed", "waiting_approval")  # (an agent whose card waits for the u
 def told(model):
     """What the woken answer's first step was handed, its messages' words as they are."""
     return "\n".join(str(one["content"]) for one in model.calls_of["Lead"][2])
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def opens_lead(id="l1"):

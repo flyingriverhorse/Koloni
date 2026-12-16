@@ -3,7 +3,9 @@ do the whole task their own way, each in a copy of its own seeded from the recip
 finishes is scored by the project's measure command in its copy (the last line of its output, a
 number 0-100). At Full auto KOLONİ picks the best; at Ask / Auto-edit a card shows the scores and
 the user picks; with no score at all there is a card at every level. The losers' copies go, the
-winner's work is brought into its team lead's worktree - the recipe's work, on the lead's card (T2)."""
+winner's work is brought into its team lead's worktree - the recipe's work, on the lead's card (T2).
+K3b-2: the project is a git repository (`started`), and the Orchestrator takes the lead's card in
+once it reports (`taking_in`) - a project with no git takes no candidate's work in by itself."""
 
 import json
 
@@ -25,15 +27,32 @@ from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import made, recipe_named, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, led_by, step
+from tests.test_spawn import begin, call, spawn, step
+from tests.test_take_in_scenarios import repository
+from tests.test_take_in_tool import take
 
 LEAD_OF_WEB = "Web app lead"
 
 
+def taken(script, lead=LEAD_OF_WEB):
+    """`script`'s "Lead" steps its team lead's (`led_by`), the Orchestrator opening it and taking
+    its branch in once it reports: the recipe's work waits on the lead's card in a git project
+    (K3b-2)."""
+    if isinstance(script, dict) and "Lead" in script and lead not in script:
+        opens = [spawn(lead, "the user's message", "l1"), take(lead, id="tl"), text("in")]
+        script = {**script, "Lead": opens, lead: script["Lead"]}
+    return script
+
+
+def taking_in(make_client, lead=LEAD_OF_WEB):
+    """`make_client` whose scripts are `taken`."""
+    return lambda script, *args, **more: make_client(taken(script, lead), *args, **more)
+
+
 @pytest.fixture
 def make_client(make_client):
-    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2)."""
-    return led_by(make_client, LEAD_OF_WEB)
+    """The suite's `make_client`, a recipe's "Lead" steps its team's lead's (T1, T2) - taken in."""
+    return taking_in(make_client)
 
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -61,8 +80,12 @@ def scripts(first, second):
     }
 
 
-def started(client, project_dir, mode, measure=MEASURE, drawn=ONE, ready=None, approval="never"):
+def started(
+    client, project_dir, mode, measure=MEASURE, drawn=ONE, ready=None, approval="never", repo=True
+):
     (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
+    if repo and not (project_dir / ".git").exists():
+        repository(project_dir)  # (K3b-2: the lead's branch holds the recipe's work)
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     if measure:
         assert (
@@ -262,7 +285,7 @@ def test_the_winners_copy_holds_the_steps_before_and_the_steps_after_work_in_it(
             .tuples()
             .all()
         )
-    assert records == {"Spec writer": "applied", "Coder 2": "applied", "Coder": "discarded"}
+    assert records == {"Spec writer": "merged", "Coder 2": "merged", "Coder": "discarded"}
     assert len(leftover_copies(client)) == 1  # (the loser's, on disk: T4)
 
 
@@ -325,7 +348,7 @@ def test_the_ready_evolve_recipe_with_no_measure_command_runs_one_round_and_says
         }
     )
     cid, run_id = started(client, project_dir, "auto_edit", measure=None, ready="Evolve")
-    snap = until(client, cid, lambda s: row(s)["status"] != "running", timeout=60)
+    snap = until(client, cid, lambda s: (row(s) or {}).get("status") not in (None, "running"), 60)
     said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
     assert recipe_run.ONE_ROUND in said, said
     assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from app import git
-from app.agent import BRANCH_NOT_KEPT, BRANCH_SPECIAL, take_in_gates
+from app.agent import BRANCH_NOT_KEPT, BRANCH_SPECIAL
 from app.agent.merge import ROOT_LOCK_ASKED
 from app.agent.take_in_texts import (
     CLICK_ONLY,
@@ -57,14 +57,6 @@ from tests.test_take_in_tool import model_of, result_of, started, take
 
 pytestmark = needs_git
 WAITS_TAIL = WAITS.split("{why}")[1]
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    """K3a, as the app runs: a branch's finished work waits on its kept card for the Orchestrator's
-    take_in or the user's Merge (KOLONİ's own merge at the turn's end is in
-    tests/test_dal_takim_old_order.py, where it is pinned nowhere else)."""
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture
@@ -474,7 +466,8 @@ def test_at_full_auto_a_root_lockfile_on_the_branch_waits_for_the_users_word(
 
 
 def test_a_file_holding_a_secret_given_this_turn_is_not_committed_and_says_why(repo, runtime):
-    from app.agent import SECRET_IN_COPY, _branch_files, _secret_in
+    from app.agent import SECRET_IN_COPY, _secret_in
+    from app.agent.merge import _branch_files
 
     copy = copies.make_branch(repo, runtime, "agent1", "x")
     copy.secrets = lambda: ["s3cr3t-value"]
@@ -1797,7 +1790,7 @@ def test_a_config_changed_during_the_turn_holds_the_push_for_a_click(
 def test_a_pull_request_that_failed_after_its_push_is_opened_again_without_a_second_push(
     make_client, wait_run, repo, github, tmp_path, monkeypatch
 ):
-    """F3b-2 (moved from test_dal_takim_old_order, K3b-1): the click pushes, `gh pr create` fails -
+    """F3b-2 (moved from the parked old-order tests (deleted, K3b-2), K3b-1): the click pushes, `gh pr create` fails -
     the card keeps what was pushed (`sent`), and the next click only opens the pull request.
     Before, each click pushed again and was refused ("origin already has a branch named
     koloni/fix"), every click after the same."""
@@ -2531,7 +2524,7 @@ def test_a_branch_opened_again_and_dropped_for_a_secret_says_its_earlier_work_we
 def test_told_to_go_on_where_its_branch_is_checked_out_elsewhere_its_work_waits_on_a_branch_card(
     make_client, wait_run, repo, tmp_path
 ):
-    """Route (f), moved from test_dal_takim_old_order (K3b-1): the stopped work's worktree deleted
+    """Route (f), moved from the parked old-order tests (K3b-1): the stopped work's worktree deleted
     by hand and its branch checked out elsewhere - the same answer's go-on gets its copy back with
     no worktree under it, KOLONİ's commit there is refused, and its work waits on a BRANCH card
     (C19; before: a plain kept copy, taken in file by file). Nothing of koloni/fix is lost, and

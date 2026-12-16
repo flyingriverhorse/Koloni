@@ -1,7 +1,6 @@
-"""Taking a sub-agent's work in (slice 30), beyond its acceptance set: what the copy keeps
-to merge by, the files that cannot be merged line by line, the user's choices - also on a
-copy kept over a restart - the check where it times out, runs in a container or is of an
-earlier state, the commit's refusals, and how git is run.
+"""Taking a sub-agent's work in (slice 30), beyond its acceptance set: what the copy keeps of
+what it was made from, a file both sides changed (a whole conflict since K3b-2: no line merge),
+the commit's refusals, and how git is run.
 """
 
 import contextlib
@@ -16,7 +15,7 @@ import pytest
 from alembic import command as alembic
 
 from app import git
-from app.agent import MAX_LINES_COMPARED, _merge_file, _projects_lines, take_in_gates
+from app.agent import _merge_file, merge
 from app.workspace import copies
 from tests.test_migration_0002 import _config
 from tests.test_spawn import call
@@ -30,13 +29,6 @@ from tests.test_take_in_scenarios import (
 from tests.test_take_in_scenarios import git as in_repo
 
 NUMBERS = ["one", "two", "three", "four", "five", "six", "seven"]
-
-
-# (K3a: as the app runs; its tests of KOLONİ's own take-in of a turn's plain copy are in
-# `test_take_in_old_order`, unchanged)
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def run(command, id="c"):
@@ -60,7 +52,7 @@ def project(tmp_path):
 
 
 @needs_git
-def test_what_a_file_was_copied_from_is_kept_beside_the_tree_and_two_changes_go_together(
+def test_what_a_file_was_copied_from_is_kept_beside_the_tree_and_both_changed_is_a_conflict(
     project, tmp_path
 ):
     copy = copies.make(project, tmp_path / "rt", "a")
@@ -70,49 +62,37 @@ def test_what_a_file_was_copied_from_is_kept_beside_the_tree_and_two_changes_go_
     (copy.root / "lines.txt").write_bytes(LINES.replace("two", "TWO-agent").encode())
     (project / "lines.txt").write_bytes(LINES.replace("six", "SIX-user").encode())
     one = _merge_file(copy, "lines.txt")
-    # the diff is from the project's file as it is now: the user's line is no part of it
-    assert one["state"] == "merged" and "+TWO-agent" in one["diff"]
-    assert "SIX-user" not in one["diff"] and (one["additions"], one["deletions"]) == (1, 1)
-    assert copy.results["lines.txt"]["merged"].decode().split("\n")[:-1] == with_(
-        two="TWO-agent", six="SIX-user"
-    )
-    # nothing of the merge is left in the copy's folder, and nothing was written yet
+    # (K3b-2: never merged line by line - a whole conflict, copied by hand from the card's folder)
+    assert one["state"] == "conflict" and one["whole"] is True and one["note"] == merge.BY_HAND
     assert sorted(p.name for p in copy.root.parent.iterdir()) == ["base", "base.json", "tree"]
-    assert "SIX-user" not in (copy.root / "lines.txt").read_text(encoding="utf-8")
     # it is there again after a restart, for a copy that was kept
     copy.save()
     assert copies.load(project, tmp_path / "rt", "a").started_from("lines.txt") == LINES.encode()
 
 
-def test_which_files_hold_both_sides_together_is_written_down_and_read_as_anothers_word(
-    project, tmp_path
-):
-    """For a restart; and the note is in the copy's folder, where a command could reach."""
+def test_an_older_copys_note_of_files_both_sides_together_still_loads(project, tmp_path):
+    """(0.1.13's `base.json` named the files `join` wrote: K3b-2 reads none of it - the copy
+    loads, whatever that key holds.)"""
     copy = copies.make(project, tmp_path / "rt", "a")
-    copy.join("lines.txt", b"the two together\n", b"the project's\n")
     copy.save()
-    assert copies.load(project, tmp_path / "rt", "a").joined == copy.joined != {}
     note = copy.root.parent / copies.BASE_FILE
     held = json.loads(note.read_text(encoding="utf-8"))
-    for said in ([1], "x", {"lines.txt": 5, "../x": "d", "no-such.txt": "d"}):
+    for said in ({"lines.txt": "d" * 64}, [1], "x", {"lines.txt": 5, "../x": "d"}):
         note.write_text(json.dumps({**held, "joined": said}), encoding="utf-8")
-        assert copies.load(project, tmp_path / "rt", "a").joined == {}
+        loaded = copies.load(project, tmp_path / "rt", "a")
+        assert loaded.started_from("lines.txt") == LINES.encode()
 
 
 @needs_git
 def test_a_file_taken_from_another_agent_brings_what_it_started_from_with_it(project, tmp_path):
     """`refresh`: the project got another agent's change, and this copy had left the file
-    alone. What it changes later is merged on that, not on what it was first copied from."""
+    alone. What it changes later is measured from that, not from what it was first copied
+    from."""
     other = copies.make(project, tmp_path / "rt", "b")
     new = LINES.replace("two", "TWO-a").encode()
     (project / "lines.txt").write_bytes(new)
     assert other.refresh("lines.txt") and other.started_from("lines.txt") == new
     (other.root / "lines.txt").write_bytes(new.replace(b"six", b"SIX-b"))
-    (project / "lines.txt").write_bytes(new.replace(b"four", b"FOUR-user"))
-    assert _merge_file(other, "lines.txt")["state"] == "merged"
-    assert other.results["lines.txt"]["merged"].decode().split("\n")[:-1] == with_(
-        two="TWO-a", four="FOUR-user", six="SIX-b"
-    )
     # and what was taken of this copy is what it is made from afterwards
     (project / "lines.txt").write_bytes((other.root / "lines.txt").read_bytes())
     other.taken("lines.txt")
@@ -123,7 +103,7 @@ def test_a_file_taken_from_another_agent_brings_what_it_started_from_with_it(pro
 @pytest.mark.parametrize("why", ["rewritten", "gone", "large", "a link"])
 def test_what_stands_beside_the_tree_is_believed_no_further_than_its_digest(project, tmp_path, why):
     """A command could reach the folder beside the tree; a copy from before this slice has
-    none; a file over 1 MiB is not kept. Each is then asked about whole, and says why."""
+    none; a file over 1 MiB is not kept. Each is then asked about whole."""
     if why == "large":
         (project / "lines.txt").write_bytes(b"x\n" * (copies.MAX_BASE_TEXT // 2 + 1))
     copy = copies.make(project, tmp_path / "rt", "a")
@@ -145,10 +125,6 @@ def test_what_stands_beside_the_tree_is_believed_no_further_than_its_digest(proj
     (project / "lines.txt").write_bytes(b"the user's\n")
     one = _merge_file(copy, "lines.txt")
     assert one["state"] == "conflict" and one["whole"] is True
-    assert (
-        "not merged line by line: what it held when the copy was made was not kept" in one["note"]
-    )
-    assert "lines.txt" not in copy.results
 
 
 @needs_git
@@ -452,26 +428,6 @@ def test_the_folder_of_a_linked_worktree_is_a_repository(tmp_path):
     assert "1 insertion(+), 1 deletion(-)" in git.summary(linked, sha)
     assert in_repo(main, "log", "--format=%s", "other") == "take it\nas it was"
     assert in_repo(linked, "status", "--porcelain") == ""
-
-
-# --- files that go together, and files that do not --------------------------------------------
-
-
-def test_the_projects_lines_are_named_by_number_and_a_long_file_by_its_name_alone():
-    assert _projects_lines("a\nb\nc\n", "a\nB\nc\n") == "line 2"
-    assert _projects_lines("a\nb\nc\nd\ne\n", "a\nB\nC\nd\nE\nx\n") == "lines 2-3, 5-6"
-    assert _projects_lines("a\nb\n", "a\n") == ""  # it only took a line out
-    # (comparing is quadratic on repeated lines: 9 s on 86 KB) a long file is not compared
-    many = "x = 1\n" * (MAX_LINES_COMPARED + 1)
-    started = time.monotonic()
-    assert _projects_lines(many, many + "y\n") == ""
-    assert time.monotonic() - started < 1
-
-
-# --- a copy that was kept ---------------------------------------------------------------------
-
-
-# --- the check -------------------------------------------------------------------------------
 
 
 # --- the commit ------------------------------------------------------------------------------

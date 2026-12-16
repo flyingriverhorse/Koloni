@@ -4,22 +4,14 @@ import json
 import sqlite3
 import time
 
-import pytest
 from alembic import command
 
-from app.agent import take_in_gates
 from app.agent.take_in_mixin import NO_PLACE_TOLD
 from app.llm.model_client import ModelUnavailable
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_spawn import begin, call, names, reported, spawn, step
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 # `project_dir` is no git repository: an agent the Orchestrator opens there works in the project
 # itself, and its opener is told so after its report (0.1.14).

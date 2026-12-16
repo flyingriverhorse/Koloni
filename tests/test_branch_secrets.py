@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from app import git
-from app.agent import NAMED_HELD, PR_NAMED_SECRET, AgentRunner, merge, take_in_gates
+from app.agent import NAMED_HELD, PR_NAMED_SECRET, AgentRunner, merge
 from app.agent.take_in_texts import HELD_CARD, SECRET_CARD
 from app.db.models import McpServer
 from app.git.pr_words import origin_name, team_pr_body, titled
@@ -47,12 +47,6 @@ from tests.test_take_in_scenarios import (
     root_runs,
     start,
 )
-
-
-@pytest.fixture(autouse=True)
-def take_in_on(monkeypatch):
-    monkeypatch.setattr(take_in_gates, "ON", True)
-
 
 pytestmark = needs_git
 KEY = "sk-saved-provider-key-0123456789abcdef"

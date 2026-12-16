@@ -30,7 +30,7 @@ from app import git
 from app.agent import branch_rows, card_closed, take_in_gates, waiting
 from app.agent.chain import chain_of, plan_work
 from app.agent.ctx import Ctx, to_its_end
-from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms, unchosen
+from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms
 from app.agent.take_in_texts import (
     ALREADY_IN,
     AT_WORK,
@@ -58,10 +58,8 @@ from app.agent.take_in_texts import (
     SECRET_THEIRS,
     STOPPED_BEFORE_TESTS,
     TAKE_IN_SCHEMA,
-    TAKEN,
-    TAKEN_EARLIER,
     TAKEN_ON_REASON,
-    TAKEN_PART,
+    USERS_CARD,
     WAITS,
     WAY_THEIRS,
     WORKTREE_KEPT,
@@ -70,10 +68,9 @@ from app.agent.waiting import NO_START, NOTHING_TO_MERGE
 from app.agent.waiting import _unsaved_names as _unsaved_names
 from app.agent.waiting import held_name as held_name
 from app.agent.waiting import paths_said as paths_said
-from app.agent.words import AGENT_TERMINAL, PLAN_GO, SECRET_IN_COPY, SECRET_NOT_SHOWN
-from app.checked import proof_before
+from app.agent.words import AGENT_TERMINAL, PLAN_GO
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
-from app.shapes.serialize import merge_out, message_out
+from app.shapes.serialize import merge_out
 from app.teams.roles import can_change_things
 from app.teams.team import only_in_project
 from app.toolbox.tools import ToolError
@@ -184,13 +181,12 @@ class TakeInMixin:
         if (held := self._take_in_turns.get(run_id)) is not None:
             return held
         held = False
-        if take_in_gates.ON:
-            with self._factory() as session:
-                head = session.get(Run, chain_of(session, run_id)[0])
-                if head is not None and not head.plan_turn:
-                    held = True
-                    if head.by_user or head.users_click:
-                        self._users_turns.add(run_id)
+        with self._factory() as session:
+            head = session.get(Run, chain_of(session, run_id)[0])
+            if head is not None and not head.plan_turn:
+                held = True
+                if head.by_user or head.users_click:
+                    self._users_turns.add(run_id)
         self._take_in_turns[run_id] = held
         return held
 
@@ -295,50 +291,14 @@ class TakeInMixin:
         status: str,
         ended,
     ) -> str | None:
-        """`_into_project`'s step where a plain copy's finished work waits for the Orchestrator:
-        kept live on its card (`_kept_for_lead`), its tests run first as Take in runs them (not on a
-        clash), and what its opener is told, the facts. Under the protection `_into_project` gives
-        its own way in: a Stop keeps the copy on its card as it stands, an error keeps it too
-        (`_keep_copy`, as `_into_project` does) - the work ends on a card. A branch's: as
-        `_branch_waits` keeps it. None: on its way in, as before - where it changed nothing a card
-        would offer or could not be read."""
-        if not self._held_for_lead(owner, copy):
+        """`_into_project`'s step where a branch's work waits for the Orchestrator: as
+        `_branch_waits` keeps it - a branch's agent that went on from its card ends on a card
+        again, finished or not (its held files and its worktree stay: `_waiting_back`); one that
+        outlived its answer, stopped, or was ended by an error, too. None: no branch of a turn that
+        takes work in (`_held_for_lead`) - since K3b-2 no plain copy waits on a card."""
+        if not (copy.branch and self._held_for_lead(owner, copy)):
             return None
-        # (A branch's agent that went on from its card ends on a card again, finished or not: its
-        # held files and its worktree stay - `_waiting_back`.)
-        # (and one that outlived its answer, stopped: nobody else would show its branch)
-        # (and one stopped with its answer, or ended by an error: its work on its card all the same)
-        if copy.branch:
-            return await self._branch_waits(owner, copy, ended, status == "completed")
-        if status != "completed" or copy.branch:
-            return None
-        # (No part copy is made since K2: `ROOT_OF_PART` is an older card's alone.)
-        check = _stopped_check()
-        try:
-            files: dict[str, dict] = {}
-            if await self._copy_changes(owner, copy, files) or not [
-                one for one in waiting.counted(list(files.values())) if one["state"] != "refused"
-            ]:
-                return None
-            owns, check = await self._own_check(owner, copy, list(files))
-            if check and owns and not unchosen(list(files.values()), {}):
-                await self._check(owner, copy, files, check, {}, None, owns)
-        except asyncio.CancelledError:  # (Stop: kept as it stands, its check cut short)
-            ended()
-            self._kept_for_lead(owner, copy, check, None)
-            raise
-        except Exception as exc:
-            ended()
-            self._keep_copy(owner.agent_id, f"interrupted by an error ({exc!r})")
-            raise
-        ended()
-        self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
-        said = self._kept_for_lead(owner, copy, check, None)
-        if why := self._no_branch.pop(owner.agent_id, None):  # (as `_into_project` says it)
-            from app.agent import NO_BRANCH  # (it imports this)
-
-            said = NO_BRANCH.format(name=owner.name, why=why) + said
-        return said
+        return await self._branch_waits(owner, copy, ended, status == "completed")
 
     def _kept_for_lead(
         self: "AgentRunner",
@@ -627,8 +587,6 @@ class TakeInMixin:
                     )
                 except git.Refused as exc:
                     why = str(exc)
-                else:
-                    self._into_copies(copy.project, look["files"], copy)
         if not moved and not busy and ctx.agent_id not in self._copies:
             self._way_saved(state, said, way, project_id)
         state.update(
@@ -770,7 +728,9 @@ class TakeInMixin:
             record = {"branch": copy.branch or "", "tip": look["tip"], "shown": look["tip"]}
             self._kept_branch_gone(ctx, copy.project, held, record, "kept" if holds else "merged")
         how = "merged" if done["state"] == "committed" else "sent"
-        _applied, payloads = self._kept_closed(ctx, merge_id, how, files, list(files), False)
+        _applied, payloads = self._kept_closed(
+            ctx, merge_id, how, files, list(files), False, look["files"]
+        )
         self._kept_said(ctx, payloads)
         return True
 
@@ -987,17 +947,16 @@ class TakeInMixin:
         raise git.Refused(why)
 
     async def _keep_given_back(self: "AgentRunner", run_id: str) -> None:
-        """The turn ends with a copy given back still at work: kept for the user again, with what
-        was done since, as `_keep_stopped` keeps one, before its copies go (`_release_run`).
-        (0.1.13's, moved here unchanged: `app/agent/__init__.py` has no room.)"""
+        """The turn ends with a copy given back still at work: its branch kept on its card again,
+        with what was done since, as a Stop keeps one (`_stopped_in_copy`), before its copies go
+        (`_release_run`)."""
         for owner in [
             a
             for a in self._given_back
             if a in self._ctxs and self._ctxs[a].run_id == run_id and not self._lives_on(a)
         ]:
-            copy = self._copies.get(owner)
-            if copy is not None:
-                await self._keep_stopped(owner, copy)
+            if owner in self._copies:
+                await self._stopped_in_copy(self._ctxs[owner])
 
     # --- the tool ---------------------------------------------------------------------
 
@@ -1011,7 +970,7 @@ class TakeInMixin:
 
     async def _take_in_call(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """The take_in tool: the ONE card `agent` names (`_card`) decided by what its button calls -
-        one call of a turn at a time - and its first line TAKEN, MERGED <sha>, WAITS: <why> or
+        one call of a turn at a time - and its first line MERGED <sha>, WAITS: <why> or
         ALREADY IN. `said`: the words it quotes, recorded as given (masked, cut), not checked;
         `although`: its reason for work whose tests do not vouch for it, kept the same way.
         ToolError where it is not offered - not in a recipe's turn either - or no `agent`."""
@@ -1073,23 +1032,26 @@ class TakeInMixin:
     async def _take_kept(
         self: "AgentRunner", ctx: Ctx, merge_id: str, said: str | None, although: str | None
     ) -> str:
-        """take_in of a kept copy's card: what its Take in button calls (`decide_kept`), where
+        """take_in of a waiting branch's card: what its Merge button calls (`decide_kept`), where
         nothing kept it for the user (`why` on its record, but a part copy's root file) and every
         file would go in with nobody asked - those first: no reason is asked for a card that
-        cannot go in. Where its tests do not vouch for it (`take_in_gates.unvouched`), only with
-        the Orchestrator's reason (`although`, as kept: masked, cut - none, `NEEDS_WHY`: the fact,
-        nothing taken; KOLONİ keeps no memory of that call). The decision and its record one step
-        a Stop does not split."""
+        cannot go in. Any other card with "waits" (a plain copy's, made by a build before
+        K3b-2) is the user's: `USERS_CARD`. Where its tests do not vouch for it
+        (`take_in_gates.unvouched`), only with the Orchestrator's reason (`although`, as kept:
+        masked, cut - none, `NEEDS_WHY`: the fact, nothing taken; KOLONİ keeps no memory of that
+        call). The decision and its record one step a Stop does not split."""
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             name = session.get_one(Agent, merge.agent_id).name
             tests = waiting.tests_of(merge.check)
             files, kept_why = list(merge.files), (merge.taken or {}).get("why")
             branch, state = waiting_branch(merge), dict(merge.branch or {})
+        if branch is None:
+            return WAITS.format(why=USERS_CARD)
         # (A waiting branch's files: what its merge asks, its step says - `_merge_waiting`; what
         # its card held back is said here already, as that step would; `waiting.steering`.)
         steer, others = await asyncio.to_thread(waiting.steer_holds, files, ctx.root)
-        held = (_users_why(state) or (others if steer else None)) if branch is not None else others
+        held = _users_why(state) or (others if steer else None)
         if why := (kept_why if kept_why != ROOT_OF_PART else None) or held:
             return WAITS.format(why=why)
         fact = take_in_gates.unvouched(tests, kept_why)
@@ -1136,21 +1098,14 @@ class TakeInMixin:
         before: set[str],
         red: dict | None,
     ) -> str:
-        """take_in's answer and record, by the card it decided, file by file: what this call
-        brought in (applied now, not before) is on record as the Orchestrator's, with the words it
-        quoted (`Merge.taken`'s "files") and, of work its tests did not vouch for, its reason and
-        what they did (`red`) - and, as after the user's own Take in, the card held for a drop in
-        tests moves the last green state (`proof_before.green_taken_in`), never on such a reason:
-        red work taken in stays red. The answer: TAKEN (`TAKEN_EARLIER` where the work was made in
-        an earlier turn), TAKEN IN PART (what went in, what waits and why),
-        or WAITS - nothing went in."""
-        note = None
+        """take_in's answer and record, by the card it decided: what this call brought in (applied
+        now, not before) is on record as the Orchestrator's, with the words it quoted
+        (`Merge.taken`'s "files") and, of work its tests did not vouch for, its reason and what
+        they did (`red`). The answer: MERGED <sha> (`MERGED_NOTHING` where the squash brought
+        nothing new), or WAITS - nothing went in."""
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             ours = sorted(_applied(merge) - before)
-            whole = merge.status == "applied" and all(
-                one["state"] == "applied" for one in waiting.counted(merge.files)
-            )
             if ours:
                 # (an approved plan's work, by its run: its message KOLONİ's, never quoted as yours)
                 plan = plan_work(session, ctx.run_id)
@@ -1164,34 +1119,20 @@ class TakeInMixin:
                     **(red or {}),
                     **_measured(merge),
                 }
-                note = proof_before.green_taken_in(session, merge) if whole and not red else None
                 session.commit()
-            run_id, payload = merge.run_id, merge_out(merge)
+            payload = merge_out(merge)
             left = [one for one in waiting.counted(merge.files) if one["state"] != "applied"]
             why = waiting.held_why(left) or NOT_ALONE  # (a closed card never comes this far)
-            told = message_out(note) if note is not None else None
             branch, commit = merge.branch or {}, merge.commit or {}
-        self.bus.emit(ctx.cid, run_id, "merge.updated", payload)
-        if told is not None:
-            self.bus.emit(told["conversation_id"], told["run_id"], "message.completed", told)
+        self.bus.emit(ctx.cid, merge.run_id, "merge.updated", payload)
         if not ours:
             return WAITS.format(why=why)
         fact = TAKEN_ON_REASON.format(fact=waiting.red_said(red)) if red else ""  # (rev-k1)
-        if branch and commit.get("state") == "committed":  # (merged: `_merge_waiting`)
-            # (no sha: the squash brought nothing new, and no commit is the work's to revert)
-            sha, into = commit.get("sha") or "", branch.get("into")
-            merged = MERGED if sha else MERGED_NOTHING
-            return merged.format(sha=sha[:12], branch=branch.get("name"), into=into) + fact
-        if left:
-            paths = ", ".join(one["path"] for one in left if one.get("note") != SECRET_IN_COPY)
-            return (
-                TAKEN_PART.format(
-                    taken=", ".join(ours), name=name, left=paths or SECRET_NOT_SHOWN, why=why
-                )
-                + fact
-            )
-        said_as = TAKEN if run_id == ctx.run_id else TAKEN_EARLIER
-        return said_as.format(name=name, files=waiting.files_said(merge.files)) + fact
+        # (merged by `_merge_waiting`: no sha - the squash brought nothing new, and no commit is
+        # the work's to revert)
+        sha, into = commit.get("sha") or "", branch.get("into")
+        merged = MERGED if sha else MERGED_NOTHING
+        return merged.format(sha=sha[:12], branch=branch.get("name"), into=into) + fact
 
     # --- each turn's list -------------------------------------------------------------
 
