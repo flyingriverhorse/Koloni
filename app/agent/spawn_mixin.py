@@ -1353,9 +1353,10 @@ class SpawnMixin:
             # refused, with no fit why or by the role's rule (0083: a team's lead's is the
             # chat's model): its start is on record at once, and the refused lead would leave its
             # team's recipe started and skipped (the why check comes after the role's rules).
-            # (The user's sentence not to be asked at its Ask me steps: refused before the row
-            # starts where it is not theirs - `_ask_me_said`.)
-            not_asked = self._ask_me_said(session, ctx, role, args.get("said"))
+            # (The user's sentence not to be asked at its Ask me steps, kept on the row it starts;
+            # one that does nothing is said with its result - `_ask_me_said`.)
+            not_asked, set_aside = self._ask_me_said(session, ctx, role, args.get("said"))
+            aside += set_aside
             if not (tier is not None and (len(why or "") > MAX_WHY or untiered)):
                 self._start_runs(session, ctx, role)
                 self._ask_me_said_kept(session, ctx, role, not_asked)
@@ -1441,7 +1442,7 @@ class SpawnMixin:
             unmoved, took = aside, None
             if tier is not None and would.source != "tier":
                 # Said with the result: the opener is not left to think it was heeded.
-                unmoved = "\n\n" + TIER_FOUND_NOTHING.format(tier=tier)
+                unmoved += "\n\n" + TIER_FOUND_NOTHING.format(tier=tier)
             if not_to_be_had is None:
                 # The role's own model (as the table of who uses what says it) or the
                 # agent's pick: no sub-agent is opened, and nobody is asked, for a model

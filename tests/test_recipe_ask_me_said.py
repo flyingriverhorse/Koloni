@@ -2,17 +2,20 @@
 said not to ask them. The Orchestrator reads that once, as it opens the recipe's lead, and gives the
 user's sentence as spawn_agent's `said` (route B: no model call per card). KOLONİ checks only that
 the words are the user's own in this turn (`preference_words.sentence_of`, as suggest_preference's
-quote); whether they mean "don't ask me" is the Orchestrator's reading - no word list. Only the Ask
-me step: a failure's card and the recipe's drawn end (`ASK_FIRST_END`, words) are as they were, and
-the user's Stop still stops the row. Seen live: "... don't ask me, decide yourselves" - two teams sat
-at their Ask me cards till morning."""
+quote); whether they mean "don't ask me" is the Orchestrator's reading - no word list. Words that are
+not theirs are set aside and said so: the lead opens all the same, its cards asked as ever. Only the
+Ask me step: a failure's card and the recipe's drawn end (`ASK_FIRST_END`, words) are as they were,
+and the user's Stop still stops the row. The card goes on record as the Orchestrator's answer on the
+user's words (`lead_why`): never the user's own. Seen live: "... don't ask me, decide yourselves" -
+two teams sat at their Ask me cards till morning."""
 
 import pytest
 
-from app.agent import take_in_gates
-from app.agent.chat_rows_mixin import ASK_FIRST_END, NOT_ASKED
+from app.agent import push_words, take_in_gates
+from app.agent.chat_rows_mixin import ASK_FIRST_END, NOT_ASKED, SAID_NOT_HERE
 from app.db.models import Project
 from app.toolbox.tools_at_work import NOT_THEIRS as TURN_NOT_THEIRS
+from app.toolbox.tools_at_work import OWN_SENTENCE
 from tests.conftest import over
 from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import not_the_users, text
@@ -29,7 +32,8 @@ LEAD = "Web app lead"
 MESSAGE = "Build the greeting page. Don't ask me along the way, decide yourselves."
 SAID = "don't ask me along the way, decide yourselves"
 SENTENCE = "Don't ask me along the way, decide yourselves."
-NOT_THEIRS = "said: the user's own sentence that states it, word for word"
+QUOTED = f'"{SENTENCE}"'
+WILL_ASK = "its Ask me steps will ask the user"
 
 
 def opens(lead=LEAD, said=SAID, id="l1"):
@@ -48,7 +52,7 @@ def asks_after(client, name, role, step_name, then=None):
     return made(client, name, graph(steps, arrows))
 
 
-def chat(client, project_dir, *rows, content=MESSAGE, repo=False, mode="manual"):
+def chat(client, project_dir, *rows, content=MESSAGE, repo=False, **more):
     """A chat whose teams run `rows` (team, recipe) in Manual; the user's message `content`."""
     if repo:
         ready(project_dir)
@@ -64,8 +68,9 @@ def chat(client, project_dir, *rows, content=MESSAGE, repo=False, mode="manual")
         mode="auto_edit",
         content=content,
         spawn_approval="never",
-        teams_mode=mode,
+        teams_mode="manual",
         teams=[{"team_id": team["id"], "recipe_id": recipe["id"]} for team, recipe in rows],
+        **more,
     )
 
 
@@ -73,14 +78,28 @@ def lines(snap):
     return [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
 
 
+def not_asked_lines(snap):
+    return [one for one in lines(snap) if "not asked" in one]
+
+
 def card_or_end(snap):
     return asked(snap) is not None or over(snap)
 
 
-def spawn_offered(model, at):
-    return next(
+def offered_said(model, at):
+    """Whether spawn_agent's `said` was offered at the model's `at`th step (of any agent)."""
+    spawn_of = next(
         t["function"] for t in model.tool_args[at] if t["function"]["name"] == "spawn_agent"
     )
+    return "said" in spawn_of["parameters"]["properties"]
+
+
+def results(snap, run_id=None):
+    return [
+        t["result"]
+        for t in snap["tool_calls"]
+        if t["name"] == "spawn_agent" and run_id in (None, t["run_id"])
+    ]
 
 
 def test_a_lead_opened_on_the_users_word_goes_past_its_ask_me_step_with_no_card(
@@ -106,16 +125,37 @@ def test_a_lead_opened_on_the_users_word_goes_past_its_ask_me_step_with_no_card(
     snap = wait_run(client, cid, run_id)
     assert row(snap)["status"] == "done", row(snap)
     assert "Next: Build it" in by_call(snap)[1][1], by_call(snap)
-    # On record as an answered card is - KOLONİ's Go on, where an answered Ask me shows.
+    # On record as a card of KOLONİ's the Orchestrator answered, on the user's words - never theirs.
     (card,) = snap["questions"]
     assert (card["status"], card["answer"], card["leave"]) == ("answered", "Go on", True), card
+    assert card["lead_why"] == f"you said {QUOTED}", card
     assert "Write the spec" in card["question"], card
     # The chat says it, with the user's own sentence.
-    told = NOT_ASKED.format(step="Write the spec", team="Web app", said=f'"{SENTENCE}"')
+    told = NOT_ASKED.format(step="Write the spec", team="Web app", said=QUOTED)
     assert told in lines(snap), lines(snap)
+    # The push judge's timeline does not hold it as the user's answer.
+    with client.app.state.session_factory() as session:
+        assert card["id"] not in [one[1] for one in push_words._others(session, cid)]
+    # Decided for you lists it as the Orchestrator's, with nothing to Change: the next step ran.
+    pid = snap["conversation"]["project_id"]
+    rows = client.get(f"/api/projects/{pid}/decisions", headers=OWN).json()["rows"]
+    (decided,) = [one for one in rows if one["id"] == f"answer:{card['id']}"]
+    assert (decided["who"], decided["why"], decided["undo"]) == (
+        "orchestrator",
+        f"you said {QUOTED}",
+        "none",
+    ), decided
+    changed = client.post(
+        f"/api/questions/{card['id']}/change", json={"answer": "Stop"}, headers=OWN
+    )
+    assert changed.status_code == 409, changed.text
+    redone = client.post(
+        f"/api/projects/{pid}/decisions/{card['id']}/redo", json={"answer": "Stop"}, headers=OWN
+    )
+    assert redone.status_code == 409, redone.text
     # Offered to the Orchestrator, which opens the recipe's lead - not to the lead itself.
-    assert "said" in spawn_offered(model, 0)["parameters"]["properties"]
-    assert "said" not in spawn_offered(model, 1)["parameters"]["properties"]
+    assert offered_said(model, 0) and not offered_said(model, 1)
+    assert not [one for one in results(snap) if WILL_ASK in one or SAID_NOT_HERE.strip() in one]
 
 
 def test_without_the_users_sentence_the_ask_me_card_asks_as_before(
@@ -142,45 +182,85 @@ def test_without_the_users_sentence_the_ask_me_card_asks_as_before(
     answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id)
     assert row(snap)["status"] == "stopped", row(snap)
-    assert not [one for one in lines(snap) if "not asked" in one], lines(snap)
+    assert not not_asked_lines(snap), lines(snap)
+
+
+def not_users_turn(client, project_dir, team, recipe):
+    """A chat of `team` by `recipe` whose turn KOLONİ starts itself on MESSAGE: its run's id."""
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    teams = [{"team_id": team["id"], "recipe_id": recipe["id"]}]
+    patched = client.patch(
+        f"/api/conversations/{cid}",
+        json={"spawn_approval": "never", "teams_mode": "manual", "teams": teams},
+        headers=OWN,
+    )
+    assert patched.status_code == 200, patched.text
+    return cid, not_the_users(client, cid, MESSAGE)
 
 
 @pytest.mark.parametrize(
-    "said, content, refused",
+    "said, content, why",
     [
         # (Words of the Orchestrator's own, or of an agent's report: never the user's leave.)
-        ("decide everything yourselves", "Build the greeting page.", NOT_THEIRS),
+        ("decide everything yourselves", "Build the greeting page.", OWN_SENTENCE),
         # (A word or two is in any message: as suggest_preference's quote, at least QUOTE_LEAST.)
-        ("ask", MESSAGE, NOT_THEIRS),
-        # (A turn KOLONİ started itself: its message is not the user's.)
+        ("ask", MESSAGE, OWN_SENTENCE),
+        # (A turn KOLONİ started itself: its message is not the user's - nor is `said` offered.)
         (SAID, None, TURN_NOT_THEIRS),
     ],
 )
-def test_a_sentence_that_is_not_the_users_is_refused_and_the_lead_is_not_opened(
-    make_client, wait_run, project_dir, said, content, refused
+def test_words_that_are_not_the_users_are_set_aside_and_the_card_asks(
+    make_client, wait_run, project_dir, said, content, why
 ):
-    client, _model = make_client(
-        {"Lead": [opens(said=said), text("refused")], LEAD: [text("never opened")]}
+    client, model = make_client(
+        {
+            "Lead": [opens(said=said), text("its lead reports")],
+            LEAD: [spawn("Spec writer", "write the spec", "s1"), text("stopped")],
+            "Spec writer": [text("the spec")],
+        }
     )
     web = teams_of(client)["Web app"]
-    rows = (web, asks_after(client, "Spec", "Spec writer", "Write the spec"))
+    recipe = asks_after(client, "Spec", "Spec writer", "Write the spec")
     if content is None:
-        pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-        cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        teams = [{"team_id": web["id"], "recipe_id": rows[1]["id"]}]
-        patched = client.patch(
-            f"/api/conversations/{cid}",
-            json={"spawn_approval": "never", "teams_mode": "manual", "teams": teams},
-            headers=OWN,
-        )
-        assert patched.status_code == 200, patched.text
-        run_id = not_the_users(client, cid, MESSAGE)
+        cid, run_id = not_users_turn(client, project_dir, web, recipe)
     else:
-        cid, run_id = chat(client, project_dir, rows, content=content)
+        cid, run_id = chat(client, project_dir, (web, recipe), content=content)
+    # The lead is opened all the same, and its card asks.
+    card = asked(until(client, cid, asked))
+    assert "Write the spec" in card["question"], card
+    answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id)
-    opened = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent" and t["run_id"] == run_id]
-    assert [(t["status"], refused in t["result"]) for t in opened] == [("failed", True)], opened
-    assert not [a for a in snap["agents"] if a["name"] == LEAD], snap["agents"]
+    assert not not_asked_lines(snap), lines(snap)
+    said_aside = [one for one in results(snap, run_id) if WILL_ASK in one]
+    assert len(said_aside) == 1 and why in said_aside[0], results(snap, run_id)
+    assert offered_said(model, 0) == (content is not None)
+
+
+def test_an_approved_plans_work_quotes_the_request_the_user_typed(
+    make_client, wait_run, project_dir
+):
+    # (Plan first: the work's turn is the user's click, its message the plan; what they typed is
+    # kept with it - `Message.typed` - and that is what `said` quotes, never the plan's text.)
+    from tests.test_plan_take_in import approve
+
+    client, model = make_client(
+        {
+            "Lead": [text("PLAN: 1. the team builds the page."), opens(), text("its lead reports")],
+            LEAD: [spawn("Spec writer", "write the spec", "s1"), text("done")],
+            "Spec writer": [text("the spec")],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    recipe = asks_after(client, "Spec", "Spec writer", "Write the spec")
+    cid, planned = chat(client, project_dir, (web, recipe), plan_first=True)
+    wait_run(client, cid, planned)
+    work = approve(client, planned)
+    snap = until(client, cid, card_or_end)
+    assert asked(snap) is None, asked(snap)
+    snap = wait_run(client, cid, work)
+    told = NOT_ASKED.format(step="Write the spec", team="Web app", said=QUOTED)
+    assert told in lines(snap), lines(snap)
 
 
 def test_a_card_of_a_step_that_showed_no_bug_still_asks(make_client, wait_run, project_dir):
@@ -214,7 +294,7 @@ def test_a_card_of_a_step_that_showed_no_bug_still_asks(make_client, wait_run, p
     answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id)
     assert row(snap)["status"] == "stopped", row(snap)
-    assert not [one for one in lines(snap) if "not asked" in one], lines(snap)
+    assert not not_asked_lines(snap), lines(snap)
 
 
 def test_the_sentence_does_not_answer_a_failed_steps_card_and_stop_still_stops(
@@ -234,7 +314,7 @@ def test_the_sentence_does_not_answer_a_failed_steps_card_and_stop_still_stops(
     answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id)
     assert (row(snap)["status"], row(snap)["why"]) == ("stopped", "Stopped by you"), row(snap)
-    assert not [one for one in lines(snap) if "not asked" in one], lines(snap)
+    assert not not_asked_lines(snap), lines(snap)
 
 
 def test_the_users_stop_on_the_team_still_stops_a_row_that_asks_nothing(
@@ -264,9 +344,10 @@ def test_the_users_stop_on_the_team_still_stops_a_row_that_asks_nothing(
     assert "Coder" not in [a["role_name"] for a in snap["agents"]], snap["agents"]
 
 
-def test_said_on_an_agent_that_runs_no_recipe_is_left_aside(make_client, wait_run, project_dir):
-    # (As a provider for a role with its own model: an argument that does not apply is not read -
-    # nor checked: the Coder is opened all the same.)
+def test_said_on_an_agent_that_runs_no_recipe_is_said_to_do_nothing(
+    make_client, wait_run, project_dir
+):
+    # (Not checked: the Coder is opened all the same, and its result says `said` did nothing.)
     client, _model = make_client(
         {
             "Lead": [
@@ -280,13 +361,49 @@ def test_said_on_an_agent_that_runs_no_recipe_is_left_aside(make_client, wait_ru
     )
     cid, run_id = begin(client, project_dir, content=MESSAGE, spawn_approval="never")
     snap = wait_run(client, cid, run_id)
-    assert by_call(snap)[0][0] == "succeeded", by_call(snap)
+    ((status, result),) = by_call(snap)
+    assert status == "succeeded" and SAID_NOT_HERE.strip() in result, result
+
+
+def test_a_later_message_s_recipe_in_the_same_chat_asks_again(make_client, wait_run, project_dir):
+    # (The sentence is kept for that run of the recipe alone: the next message's needs its own.)
+    client, _model = make_client(
+        {
+            "Lead": [opens(), text("first done"), opens(said=None, id="l2"), text("stopped")],
+            LEAD: [spawn("Spec writer", "write the spec", "s1"), text("done")]
+            + [spawn("Spec writer", "the footer's spec", "s2"), text("stopped")],
+            "Spec writer": [text("the spec"), text("the footer's spec")],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = chat(
+        client, project_dir, (web, asks_after(client, "Spec", "Spec writer", "Write the spec"))
+    )
+    snap = wait_run(client, cid, run_id)
+    assert row(snap)["status"] == "done", row(snap)
+    later = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "Now the footer."}, headers=OWN
+    ).json()["run"]["id"]
+    card = asked(until(client, cid, asked))
+    assert "Write the spec" in card["question"] and card["run_id"] == later, card
+    answer(client, card, "Stop")
+    snap = wait_run(client, cid, later)
+    assert len(not_asked_lines(snap)) == 1, lines(snap)
+
+
+def two_teams(client):
+    """Web app by Spec and Docs by Words, each with an Ask me step of the same name."""
+    teams = teams_of(client)
+    return (
+        (teams["Web app"], asks_after(client, "Spec", "Spec writer", "Write the spec")),
+        (teams["Docs"], asks_after(client, "Words", "Docs writer", "Write the spec")),
+    )
 
 
 def test_two_teams_each_go_past_their_ask_me_and_each_is_said(make_client, wait_run, project_dir):
     # (The live case: two teams. Each lead the Orchestrator opens carries the user's sentence; one
     # KOLONİ opens beside it (`_leads_beside`) is given it too.)
-    client, _model = make_client(
+    client, model = make_client(
         {
             "Lead": [
                 pick(
@@ -302,8 +419,7 @@ def test_two_teams_each_go_past_their_ask_me_and_each_is_said(make_client, wait_
             "Docs writer": [text("the words")],
         }
     )
-    asks_after(client, "Spec", "Spec writer", "Write the spec")
-    asks_after(client, "Words", "Docs writer", "Write the spec")  # (the same step's name)
+    two_teams(client)
     cid, run_id = begin(
         client, project_dir, content=MESSAGE, spawn_approval="never", teams_mode="lead"
     )
@@ -311,10 +427,36 @@ def test_two_teams_each_go_past_their_ask_me_and_each_is_said(make_client, wait_
     assert asked(snap) is None, asked(snap)
     snap = wait_run(client, cid, run_id)
     assert [row(snap, at)["status"] for at in range(2)] == ["done", "done"], snap["conversation"]
-    said = f'"{SENTENCE}"'
     for team in ("Web app", "Docs"):
-        told = NOT_ASKED.format(step="Write the spec", team=team, said=said)
+        told = NOT_ASKED.format(step="Write the spec", team=team, said=QUOTED)
         assert told in lines(snap), lines(snap)
+    assert offered_said(model, 1)  # (the Orchestrator's step after its pick)
+
+
+def test_a_row_whose_lead_was_not_given_the_sentence_asks(make_client, wait_run, project_dir):
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(
+                    call("spawn_agent", {"role": LEAD, "task": "the page", "said": SAID}, "l1"),
+                    call("spawn_agent", {"role": "Docs lead", "task": "the words"}, "l2"),
+                ),
+                text("one stopped"),
+            ],
+            LEAD: [spawn("Spec writer", "write the spec", "s1"), text("web done")],
+            "Docs lead": [spawn("Docs writer", "write the words", "d1"), text("stopped")],
+            "Spec writer": [text("the spec")],
+            "Docs writer": [text("the words")],
+        }
+    )
+    cid, run_id = chat(client, project_dir, *two_teams(client))
+    card = asked(until(client, cid, asked))
+    assert card["question"].startswith("Docs: Write the spec"), card
+    answer(client, card, "Stop")
+    snap = wait_run(client, cid, run_id)
+    assert [row(snap, at)["status"] for at in range(2)] == ["done", "stopped"], snap["conversation"]
+    told = NOT_ASKED.format(step="Write the spec", team="Web app", said=QUOTED)
+    assert not_asked_lines(snap) == [told], lines(snap)
 
 
 @needs_git
@@ -323,6 +465,8 @@ def test_the_recipes_drawn_end_still_tells_the_orchestrator_to_ask_first(
 ):
     # (The end "Ask me, then in" is words to the Orchestrator - unless the user's message asked for
     # the work to go in: its reading, as before. The sentence for the steps does not reach it.)
+    # (take_in on - `tests/conftest` turns it off in a module not in TAKE_IN_ON, and the end's
+    # words wait on the lead's branch card; dead, and harmless, once the plain way in is gone.)
     monkeypatch.setattr(take_in_gates, "ON", True, raising=False)
     client, _model = make_client(
         {
@@ -343,4 +487,4 @@ def test_the_recipes_drawn_end_still_tells_the_orchestrator_to_ask_first(
     snap = wait_run(client, cid, run_id, LONG)
     (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
     assert ASK_FIRST_END in opened["result"], opened["result"]
-    assert NOT_ASKED.format(step="Build it", team="Web app", said=f'"{SENTENCE}"') in lines(snap)
+    assert NOT_ASKED.format(step="Build it", team="Web app", said=QUOTED) in lines(snap)
