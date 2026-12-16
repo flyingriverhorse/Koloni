@@ -45,6 +45,12 @@ KOLONİ's own words, as they appear on screen.
   waits for its agents, as every Orchestrator does for an agent that works in the project itself.
   See [Agents in the background](../use/talk-while-agents-work.md#agents-in-the-background).
 
+**Bell**
+: The top bar's list of what happened out of sight - something began to wait in another chat, an answer
+  ended, a queued message started, the budget reached 80%, a plan neared its limit -, **Recent
+  notifications**, newest first, each with **Open**. Its number counts the notes since you last opened it.
+  Nothing pops up at the corner of the screen since 0.2.0. See [Chat and canvas](../use/chat-and-canvas.md#writing-a-message).
+
 **Branch (an agent's) and its card**
 : The git branch `koloni/<role>-<id>` (`koloni/coder-3f2a91`, or a name the Orchestrator gives it) that
   each agent the Orchestrator opens works on, in a worktree of its own under your project's
@@ -74,7 +80,7 @@ KOLONİ's own words, as they appear on screen.
 : `/candidates` or `/evolve` before a message, or **Candidates** / **Evolve** under **More**: the
   Orchestrator picks a role and has 2 to 5 of it try the task, each on a git branch of its own; KOLONİ
   measures each and tells its order, and the Orchestrator takes in the one it judges best. A number you type is kept. With Plan first on, each writes a plan and
-  you pick one. See [Candidates from the chat](../use/candidates.md).
+  the Orchestrator proposes one for you to approve. See [Candidates from the chat](../use/candidates.md).
 
 **Checks step**
 : Before 0.2.0, the locked last step 🔒 of every recipe: what KOLONİ checked at the recipe's end, and its
@@ -122,12 +128,12 @@ KOLONİ's own words, as they appear on screen.
   way of writing a note as stories and their tasks. See [To-do](../automation/todo.md).
 
 **Judge (role)**
-: The built-in role that compares **Candidates**' work: where no score, test or flag tells two or more
-  apart, KOLONİ asks it - once below Full auto, twice at Full auto (the second in the opposite order) -
+: The built-in role that compares a recipe step's **Candidates**' work: where no score tells them apart
+  (no measure command, a tie at the top, or the top one flagged), KOLONİ asks it once, at every level,
   with your request and each candidate's change under a letter, for a score from 0 to 100 and a reason
   each - a small model's reading of the diffs, not a test; it has no tools and no agent opens it. It runs on the model you give the role, else Settings'
   **Judge model** (the one Full auto's judge asks about commands and reads outside the project), else
-  the Fast tier's first. Switched off, it is never asked. See [Candidates](../use/candidates.md#what-happens)
+  the Fast tier's first. Switched off, it is never asked. See [Candidates](../use/candidates.md#the-judge)
   and [Roles](../agents/roles.md#the-roles).
 
 **Journal**
@@ -157,7 +163,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Measure command**
 : A command, set on the [Project page](../use/project-page.md#tests-and-git), whose last line of output is a score from 0 to
-  100. It scores candidates. With none, an Evolve is scored by the **Judge**.
+  100. It scores candidates. With none, an Evolve runs one round, the **Judge** reading its candidates once.
 
 **Memory**
 : What a project remembers between chats: your preferences, the project's rules and Project notes,
