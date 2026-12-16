@@ -2526,3 +2526,40 @@ def test_a_branch_opened_again_and_dropped_for_a_secret_says_its_earlier_work_we
     (said,) = [t["result"] for t in snap["tool_calls"] if t["name"] == "message_agent"]
     assert "its branch koloni/fix was deleted, with the work it did earlier on it:" in said
     assert run(repo, "branch", "--list", "koloni/*") == "" and lines(repo)[1] == "two"
+
+
+def test_told_to_go_on_where_its_branch_is_checked_out_elsewhere_its_work_waits_on_a_branch_card(
+    make_client, wait_run, repo, tmp_path
+):
+    """Route (f), moved from test_dal_takim_old_order (K3b-1): the stopped work's worktree deleted
+    by hand and its branch checked out elsewhere - the same answer's go-on gets its copy back with
+    no worktree under it, KOLONİ's commit there is refused, and its work waits on a BRANCH card
+    (C19; before: a plain kept copy, taken in file by file). Nothing of koloni/fix is lost, and
+    what was not committed stays in its folder."""
+    held = Gate()
+    client, cid, run_id = on_branch(
+        make_client,
+        repo,
+        [*STOP_ON_BRANCH, step(edit("two", "TWO-fresh", "e2")), text("done")],
+        then=[held.step(GO_ON), text("first")],
+    )
+    stopped = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
+    tree = stopped["merges"][0]["kept_in"]
+    run(repo, "worktree", "remove", "--force", "--force", tree)  # (deleted by hand, whole)
+    shutil.rmtree(os.path.dirname(tree))
+    run(repo, "worktree", "add", str(tmp_path / "elsewhere"), "koloni/fix")
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    ((_status, said),) = calls(snap, "Lead", "message_agent")
+    assert "WAITS: Coder #" in said, said
+    snap = until(client, cid, lambda s: "kept" in [m["status"] for m in s["merges"]], LONG)
+    (card,) = [m for m in snap["merges"] if m["status"] == "kept"]
+    # (a waiting BRANCH card - C19 - of what koloni/fix holds, the refusal its note)
+    assert card["branch"]["name"] == "koloni/fix" and card["taken"]["waits"], card
+    assert "could not be committed" in card["branch"]["note"], card["branch"]
+    assert [(one["path"], one["state"]) for one in card["files"]] == [("lines.txt", "ready")]
+    # (the go-on's edit found no folder under it: it failed, said - nothing of it was written)
+    (edited,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "e2"]
+    assert edited["status"] == "failed" and "does not exist" in edited["result"], edited
+    assert lines(repo)[1] == "two"  # (it waits: nothing in the project)
+    assert run(repo, "show", "koloni/fix:lines.txt").splitlines()[1] == "TWO-agent"

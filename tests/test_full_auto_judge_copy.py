@@ -22,7 +22,8 @@ from tests.test_full_auto_judge import JUDGE_ASKED, card, go, said, settled
 from tests.test_full_auto_judge_list import link, unlink
 from tests.test_git_view import own_git  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_spawn import spawn
+from tests.test_spawn import call, spawn, step
+from tests.test_take_in_scenarios import git as run_git
 from tests.test_take_in_scenarios import needs_git, repository
 
 
@@ -164,3 +165,32 @@ def test_a_link_made_in_the_copy_while_the_judge_looked_is_its_card(
         release.set()
         if made is not None and os.path.lexists(made):
             unlink(made)
+
+
+def test_a_first_command_before_its_lines_branch_is_made_keeps_the_lists_card(
+    judging, wait_run, own_git
+):
+    """Moved from test_full_auto_judge_copy_old_order (K3b-1): an Architect's line has no branch
+    until its Coder's first write or command - that command, judged before any tree is made, keeps
+    the list's card (the judge's "fine" opens nothing), and refused, it makes no branch at all."""
+    project_dir = own_git
+    (project_dir / "src").mkdir(exist_ok=True)
+    (project_dir / "src" / "app.py").write_text("print('app')\n")
+    if not (project_dir / ".git").exists():
+        repository(project_dir)
+    architect = {"role": "Architect", "task": "tidy src", "background": False}
+    client, _lead, _judge, executor = judging(
+        {
+            "Lead": [step(call("spawn_agent", architect, "a")), text("done")],
+            "Architect": [spawn("Coder", "tidy src"), text("designed")],
+            "Coder": [cmd("rm src/app.py", id="k2"), text("tidied")],
+        },
+        [said("fine", "Asked for.")] * 4,
+        [],
+    )
+    _pid, cid, run_id = go(client, project_dir, "tidy src")
+    asked = card(client, cid, seconds=30)
+    assert asked["command"] == "rm src/app.py" and asked["danger"] == "Deletes files or disks."
+    settled(client, cid, run_id)
+    assert executor.started == []
+    assert run_git(project_dir, "branch", "--list", "koloni/*") == ""  # (refused: no branch)

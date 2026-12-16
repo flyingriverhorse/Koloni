@@ -372,3 +372,39 @@ def test_left_candidate_copies_stay_on_disk_after_a_restart_with_no_card(
     assert (tree / "a.py").read_text() == "x\n" and os.path.isdir(tree)
     assert [one for one in cards(again) if one.agent_id == loser.id] == []
     assert again.get(f"/api/conversations/{cid}").json()["merges"] == []
+
+
+@needs_git
+def test_an_asked_about_first_command_makes_the_architects_branch_only_once_it_may_run(
+    make_client, wait_run, project_dir
+):
+    """Moved from test_steering_cards_old_order (K3b-1) onto the Architect line's lazy branch: a
+    first command that waits on its card makes nothing; refused, nothing either; let run, it makes
+    the Architect's branch there, and the work waits on the Architect's card."""
+    from tests.test_copy_runner import commands, python
+    from tests.test_parallel import until as snap_until
+
+    ready(project_dir)
+    made = "open('notes.txt','w').write('m')"
+    script = {
+        "Lead": [step(call("spawn_agent", ARCHITECT, "a")), text("led")],
+        "Architect": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "c")), text("ok")],
+        "Coder": [step(python("print('no')", "c1")), step(python(made, "c2")), text("A done")],
+    }
+    client, cid, run_id = turn(make_client, project_dir, script, permission_mode="auto_edit")
+    snap = snap_until(client, cid, lambda s: [st for _c, st in commands(s)] == ["proposed"], LONG)
+    assert branches(project_dir) == "" and worktrees(project_dir) == 1  # (proposed: nothing made)
+    assert client.post(f"/api/commands/{snap['commands'][0]['id']}/reject").status_code == 200
+    snap = snap_until(
+        client, cid, lambda s: [st for _c, st in commands(s)] == ["rejected", "proposed"], LONG
+    )
+    assert branches(project_dir) == "" and worktrees(project_dir) == 1  # (refused: nothing)
+    approved = client.post(f"/api/commands/{snap['commands'][1]['id']}/approve", json={})
+    assert approved.status_code == 200, approved.text
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    branch = (agent_named(client, "Architect").copy or {}).get("on_branch") or ""
+    assert branch.startswith("koloni/architect-"), agent_named(client, "Architect").copy
+    (card,) = cards(client)
+    assert card.branch["name"] == branch and card.taken.get("waits"), (card.branch, card.taken)
+    assert not (project_dir / "notes.txt").exists()
