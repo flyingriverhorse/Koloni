@@ -276,7 +276,9 @@ Each agent the Orchestrator opens works on a branch of its own ([above](#working
 Orchestrator can name the branch. A finished branch's card offers **Merge** - and, where the project's
 `origin` is on GitHub (as git's config says it), **Open pull request** beside it: each click is its own, nothing is
 saved to the project (0.2.0: the Project page's **How a team's finished branch reaches yours** is gone). A pull
-request lets KOLONİ push the branch; it never merges one. **Keep this branch after merging** keeps the branch. Before the card asks, the
+request lets KOLONİ push the branch; it never merges one. **Merge** is always on a branch's card, whatever its files
+say - after a restart, or with your project changed since, too: git decides, and where it does not merge the card says
+why (**Copy by hand** is a [kept card's](#taking-work-in) alone). **Keep this branch after merging** keeps the branch. Before the card asks, the
 tests the agent wrote run on the branch as before a sub-agent's work is added: your own command at every
 level, **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
 In every answer but a plan's a finished branch always waits on its card and holds nothing open

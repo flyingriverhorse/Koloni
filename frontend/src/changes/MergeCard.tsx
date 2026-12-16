@@ -144,7 +144,12 @@ function branchOf(merge: Merge, kept: boolean) {
 }
 
 /** The card's heading: what Take in or Merge would do, and of how many files. */
-function kickerOf(name: string, kept: boolean, branch: Branch | null, { open, applied }: ReturnType<typeof filesOf>) {
+function kickerOf(
+  name: string,
+  kept: boolean,
+  branch: Branch | null,
+  { open, applied, byHand }: ReturnType<typeof filesOf>,
+) {
   // The copy was kept on disk: no agent is at work and no file is held. Why it was kept is not
   // on record - its turn broke off, or it holds files that were not taken - so the heading says
   // only what the files say: whether some of it is in the project.
@@ -152,8 +157,9 @@ function kickerOf(name: string, kept: boolean, branch: Branch | null, { open, ap
     applied.length > 0
       ? `Some of ${name}'s changes are in the project, the rest is kept in its copy`
       : `${name}'s changes did not reach the project`
+  // (G55: a branch's files are what it changes - whether they merge is git's to say, at Merge)
   return branch
-    ? `Merge ${branch.name} into ${branch.into ?? "the project's branch"}? · ${files(open)}`
+    ? `Merge ${branch.name} into ${branch.into ?? "the project's branch"}? · ${files(open + byHand.length)}`
     : !kept
       ? `Take in ${name}'s work? · ${files(open)}`
       : open > 0
@@ -275,9 +281,9 @@ interface Props {
   onDecide: (decision: SpawnDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
 }
 
-/** The card's own button: none on a copy with nothing left to take, Merge on a branch, else Take in. */
-const approveOf = (kept: boolean, open: number, branch: Branch | null) =>
-  (kept || !branch) && open === 0 ? undefined : branch ? 'Merge' : 'Take in'
+/** The card's own button: Merge on a branch, always (git decides, a refusal says why); none on a copy with nothing
+ * left to take; else Take in. */
+const approveOf = (open: number, branch: Branch | null) => (branch ? 'Merge' : open === 0 ? undefined : 'Take in')
 
 /**
  * One card for everything an agent changed: on a branch, Merge or Open pull request; in a kept copy, the files, each
@@ -366,17 +372,18 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
     </>
   )
 
-  /** The files to take in, and those to copy by hand. */
+  /** The files to take in, and those to copy by hand - of a kept copy alone: a branch's are all what Merge brings. */
+  const toTake = branch ? [...ready, ...byHand] : ready
   const groups = () => (
     <>
-      {ready.length > 0 && (
+      {toTake.length > 0 && (
         <div className="merge-files" role="group" aria-label="Files to take in">
-          {ready.map(file => (
+          {toTake.map(file => (
             <FileRow key={file.path} file={file} />
           ))}
         </div>
       )}
-      {byHand.length > 0 && byHandFiles(byHand, merge.kept_in)}
+      {!branch && byHand.length > 0 && byHandFiles(byHand, merge.kept_in)}
     </>
   )
 
@@ -392,7 +399,7 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
   )
 
   // 0.2.0: on a branch whose origin is on GitHub, Open pull request beside Merge - the click's own word, never saved.
-  const approve = approveOf(kept, open, branch)
+  const approve = approveOf(open, branch)
   const second =
     approve && branch?.pr_offered
       ? {

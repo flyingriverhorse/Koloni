@@ -443,7 +443,7 @@ def kept_on_record(
             files=_files_on_record(changes, "refused", note),
         )
         session.add(merge)
-    else:
+    elif not _branch_waits(merge):  # (G55: a waiting branch's files are its branch's, git merges)
         # Until the copy is looked at again (`_show_kept`), nothing of it can be taken.
         merge.files = [
             one if one["state"] == "applied" else {**one, "state": "refused", "note": note}
@@ -454,6 +454,13 @@ def kept_on_record(
     merge.kept_in = str(folder)
     _check_is_over(merge)
     return merge
+
+
+def _branch_waits(merge: Merge) -> bool:
+    """Whether a card is a finished branch's that waits (`taken.waits`, a branch on it): its files
+    are what the branch changes, as its card was made - never compared as a plain copy's, file by
+    file with the project (whether it merges is git's to say, at its Merge)."""
+    return bool((merge.taken or {}).get("waits") and merge.branch)
 
 
 def _check_is_over(merge: Merge) -> None:
@@ -690,12 +697,17 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
             if found is None:
                 return False
             shown_on(agent, copy)  # (a branch's: the commit its card shows, for its Discard)
-            if copy is not None and fresh is not None:
-                _show_kept(found, fresh)
-            elif tree is None and folder == held and "tree" not in (agent.copy or {}):
+            if (
+                copy is None
+                and tree is None
+                and folder == held
+                and "tree" not in (agent.copy or {})
+            ):
                 # No record says how it is laid out, and the folder its card now names
                 # is not to say it at the next start: it stays only to discard.
                 agent.copy = {**(agent.copy or {}), "tree": None}
+            elif copy is not None and fresh is not None and not _branch_waits(found):
+                _show_kept(found, fresh)  # (G55: never a plain copy's verdicts on a branch's)
             kept.extend(line)
             session.flush()  # one made just now has its id
             still.append(found.id)

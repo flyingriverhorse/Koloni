@@ -118,6 +118,29 @@ def test_the_same_merge_works_after_a_restart(make_client, wait_run, project_dir
     assert branches(project_dir) == "" and worktrees(project_dir) == 1
 
 
+def test_after_a_restart_with_the_project_moved_the_card_still_shows_the_branch_and_merges(
+    make_client, wait_run, project_dir
+):
+    """G55 (live): main changed another line of the branch's file, the app restarted - the card's
+    file read "conflict" as a plain copy's whole file does, and the page lost its Merge; git merges
+    it cleanly."""
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    meanwhile(project_dir, "six", "SIX-user")
+    git(project_dir, "commit", "-q", "-am", "the user's own line")
+    client.__exit__(None, None, None)
+    client, model = make_client({"Lead": [text("noted")]})
+    client.headers["Origin"] = ORIGIN
+    (kept,) = snap_of(client, cid)["merges"]
+    assert kept["branch"]["name"] == "koloni/two"
+    assert {f["path"]: f["state"] for f in kept["files"]} == {"lines.txt": "ready"}, kept["files"]
+    again(client, cid, "what is left?", wait_run)
+    assert "clashes: none" in model.calls_of["Lead"][-1][0]["content"]  # (its waiting line)
+    done = client.post(f"/api/merges/{merge['id']}/approve")
+    assert done.status_code == 200, done.text
+    assert (line(project_dir), line(project_dir, 5)) == ("TWO-agent", "SIX-user")
+
+
 def test_take_in_in_the_same_turn_merges_it(make_client, wait_run, project_dir):
     client, _cid, snap = finished(
         make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
