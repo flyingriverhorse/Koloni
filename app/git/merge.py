@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from app import git as core
-from app.workspace import far_or_device, in_scratch, is_secret
+from app.workspace import far_or_device, in_scratch, is_secret, standing_names, steering_wrote
 
 
 def merge_file(
@@ -830,7 +830,12 @@ def merge_branch(
         raise core.Refused(f"{', '.join(way[:5])} would be written over: move it aside first")
     off = core._no_filters(project, git, core.SHORT_SECONDS, merges=True)
     no_hooks.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
+    # (Git writes the files that steer agents, not `write_bytes`: KOLONİ's write all the same.)
+    steering = [str((project / rel).resolve()) for rel in touched if standing_names(rel.split("/"))]
+    with (
+        steering_wrote.merging(steering),
+        tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty,
+    ):
         own = (
             "-c",
             f"core.hooksPath={empty}",

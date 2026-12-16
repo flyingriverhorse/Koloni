@@ -89,6 +89,21 @@ def test_what_a_look_read_while_koloni_wrote_is_judged_by_what_the_file_holds_on
     assert not steering_wrote.koloni_wrote(target, b"", 0.0)
 
 
+def test_a_merge_git_makes_is_koloni_s_while_it_writes_and_as_it_left_each_file(tmp_path):
+    """`merging`: what git writes of the files that steer agents (its merge of an agent's branch),
+    on record as `write_bytes`' are - a file the merge deleted as none."""
+    made, gone = tmp_path / "AGENTS.md", tmp_path / "CLAUDE.md"
+    gone.write_bytes(b"old\n")
+    with steering_wrote.merging([str(made.resolve()), str(gone.resolve())]):
+        assert steering_wrote.koloni_wrote(made, None, 0.0)  # (under way: whatever it holds)
+        made.write_bytes(b"merged\n")
+        gone.unlink()
+    assert steering_wrote.koloni_wrote(made, b"merged\n", 0.0)
+    assert steering_wrote.koloni_wrote(gone, None, 0.0)
+    made.write_bytes(b"a command's\n")
+    assert not steering_wrote.koloni_wrote(made, b"a command's\n", 0.0)
+
+
 @pytest.mark.parametrize("kind", ["worktrees", "copies"])
 def test_a_write_in_a_worktree_or_a_copy_records_nothing(tmp_path, kind):
     tree = tmp_path / ".koloni" / kind / "coder-1" / "tree"

@@ -11,10 +11,18 @@ import contextlib
 import threading
 import time
 
-from app.agent import observe_mixin
+import app.git
+from app.agent import observe_mixin, take_in_gates
 from app.workspace import steering_wrote
+from tests.test_agent_commands import cmd
+from tests.test_chat_flow import text
+from tests.test_claim_scenarios import write
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_places import ByTask, Endless, limited, say, told  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import needs_git
+from tests.test_take_in_tool import take
+from tests.test_yeni_duzen import ORIGIN, SPAWN
 
 
 class Commands(ByTask):
@@ -70,9 +78,9 @@ def test_a_write_landing_while_a_commands_look_reads_the_disk_is_not_taken_back_
     go.set()
     wait_run(client, writing, second)
     asked = _asked_or_over(client, commanding)
-    assert asked == [], (asked, (project_dir / "AGENTS.md").read_text(), written)
+    assert asked == [], (asked, _now(project_dir / "AGENTS.md"), written)
     wait_run(client, commanding, first)
-    assert (project_dir / "AGENTS.md").read_text() == written
+    assert _now(project_dir / "AGENTS.md") == written
 
 
 def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
@@ -119,9 +127,64 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
     written = _landed(client, writing_chat, agents, "old\n")
     wait_run(client, writing_chat, second)
     asked = _asked_or_over(client, commanding)
-    assert asked == [], (asked, agents.read_text(), written)
+    assert asked == [], (asked, _now(agents), written)
     wait_run(client, commanding, first)
-    assert agents.read_text() == written
+    assert _now(agents) == written
+
+
+@needs_git
+def test_a_look_while_git_merges_an_agents_branch_into_the_project_takes_nothing_back(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    monkeypatch,
+):
+    """take_in's merge of a branch is written by git (`git.merge_branch`, in a thread), not by
+    `write_bytes`: the command's look of another chat, run while git has written AGENTS.md into the
+    project and before KOLONİ puts the merge on record, met it changed with no writer of KOLONİ's
+    on record. Forced: git's merge waits, done, until the look has looked."""
+    monkeypatch.setattr(take_in_gates, "ON", True)
+    merged, looked, looking = threading.Event(), threading.Event(), threading.Event()
+    merge, put_back = app.git.merge_branch, observe_mixin._put_back
+
+    def held_merge(*args, **kwargs):
+        done = merge(*args, **kwargs)
+        merged.set()
+        assert looked.wait(30), "the command's look never came"
+        return done
+
+    def held_look(root, before, *more):
+        if not looked.is_set():
+            looking.set()
+            assert merged.wait(30), "git never merged the branch"
+            try:
+                return put_back(root, before, *more)
+            finally:
+                looked.set()
+        return put_back(root, before, *more)
+
+    monkeypatch.setattr(app.git, "merge_branch", held_merge)
+    monkeypatch.setattr(observe_mixin, "_put_back", held_look)
+    asked_for = "write AGENTS.md for the agents"  # (it goes in on the user's own words)
+    lead = [cmd("pytest -q", "k"), SPAWN, take(said=asked_for), text("in"), text("done")]
+    coder = [step(write("AGENTS.md", "steer the agents\n", "w")), text("A done")]
+    client, _model = make_client({"Lead": lead, "Coder": coder}, executor=Endless())
+    client.headers["Origin"] = ORIGIN
+    commanding, writing = _two_chats(client, repo)
+    first = say(client, commanding, "go")
+    assert looking.wait(30), "the command's look never started"
+    second = say(client, writing, asked_for)
+    written = _landed(client, writing, repo / "AGENTS.md")
+    wait_run(client, writing, second)
+    asked = _asked_or_over(client, commanding)
+    assert asked == [], (asked, _now(repo / "AGENTS.md"), written)
+    wait_run(client, commanding, first)
+    assert _now(repo / "AGENTS.md") == written
+
+
+def _now(path):
+    """What the file holds now; None: it is gone (taken back where it was new)."""
+    return path.read_text() if path.exists() else None
 
 
 def _two_chats(client, project_dir):
