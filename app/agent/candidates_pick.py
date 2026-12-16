@@ -303,8 +303,9 @@ def left(runner: "AgentRunner", agents: dict[str, str], chat: "Ctx | None" = Non
         for agent, name in agents.items()
         if (path := runner._leave_copy(agent))
     ]
-    for one in said if chat is not None else ():
-        runner._koloni_line(chat.cid, chat.run_id, one.strip())
+    if chat is not None:
+        for one in said:
+            runner._koloni_line(chat.cid, chat.run_id, one.strip())
     return "".join(said)
 
 
