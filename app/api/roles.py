@@ -680,11 +680,11 @@ def check_core(role: Role, tools: list[str] | None, enabled: bool | None) -> Non
     """A core role (`roles.CORE`) keeps its locked tools and is never switched off (422)."""
     if left := [one for one in roles.locked_tools(role) if tools is not None and one not in tools]:
         raise HTTPException(
-            422, f"the {role.name} keeps {', '.join(left)}: KOLONİ's checks and recipes need them"
+            422, f"the {role.name} keeps {', '.join(left)}: KOLONİ's ready recipes need them"
         )
     if enabled is False and roles.locked_tools(role):
         raise HTTPException(
-            422, f"the {role.name} role is always on: KOLONİ's checks and recipes use it"
+            422, f"the {role.name} role is always on: KOLONİ's ready recipes use it"
         )
 
 
