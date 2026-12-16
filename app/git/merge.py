@@ -886,9 +886,9 @@ def merge_branch(
             with contextlib.suppress(OSError):
                 (folder / "SQUASH_MSG").unlink()
             return ""
-        # (What KOLONİ vouches for: git's own, read from the index the squash left, before the
-        # commit, which takes the folder's bytes - on record only once the commit is made.)
-        left = core._vouched(project, touched, steering)
+        # (What KOLONİ vouches for: the branch's pinned tip, never the folder or the index a
+        # command may `git add` to - on record only once the commit is made.)
+        left = core._vouched(project, ref, touched, steering)
         if code == 0:
             code, out, said = core._fed(
                 project,
@@ -923,17 +923,18 @@ VOUCHED_BYTES = 2**20
 
 
 def _vouched(
-    project: Path, touched: dict[str, tuple[str, str]], steering: dict[str, str]
+    project: Path, tip: str, touched: dict[str, tuple[str, str]], steering: dict[str, str]
 ) -> dict[str, bytes | None]:
     """What KOLONİ vouches git left of each steering file the merge brought in (`steering`: their
-    keys): the index's entry the squash made, as git checks it out (`blob_at`), never what the
-    folder holds - one it deleted as none. One not read (too large, git silent) is left out: no
-    record says it."""
+    keys): the merged branch's pinned `tip` holds it, as git checks it out (`blob_at`) - never
+    what the folder or the index holds - one it deleted as none. One not read (too large, git
+    silent) is left out: no record says it. A file both sides changed, merged by git line by line,
+    is not the tip's, so a command's look meanwhile asks Keep / Take back of KOLONİ's own merge."""
     found: dict[str, bytes | None] = {}
     for rel, key in steering.items():
         if touched[rel][0] == "D":
             found[key] = None
-        elif (held := core.blob_at(project, "", rel, core.VOUCHED_BYTES)) is not None:
+        elif (held := core.blob_at(project, tip, rel, core.VOUCHED_BYTES)) is not None:
             found[key] = held
     return found
 

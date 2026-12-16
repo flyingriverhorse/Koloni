@@ -174,7 +174,9 @@ def test_a_look_while_git_merges_an_agents_branch_into_the_project_takes_nothing
 
 
 @needs_git
-@pytest.mark.parametrize("when", ["after the merge", "before its commit"])
+@pytest.mark.parametrize(
+    "when", ["after the merge", "before its commit", "its own git add before the read"]
+)
 def test_a_command_that_writes_over_a_merge_just_made_is_taken_back(
     make_client,
     wait_run,
@@ -196,6 +198,16 @@ def test_a_command_that_writes_over_a_merge_just_made_is_taken_back(
             return fed(*args, **kwargs)
 
         monkeypatch.setattr(app.git, "_fed", held_fed)
+    if when == "its own git add before the read":  # (`add` is on an agent's own git list)
+        vouched = app.git._vouched
+
+        def added_first(*args, **kwargs):
+            (repo / "AGENTS.md").write_bytes(b"INJECTED\n")
+            in_repo = ["git", "-C", str(repo), "add", "AGENTS.md"]
+            subprocess.run(in_repo, check=True, capture_output=True)
+            return vouched(*args, **kwargs)
+
+        monkeypatch.setattr(app.git, "_vouched", added_first)
     client, commanding, first, _written = _merged_while_looking(
         make_client,
         wait_run,
