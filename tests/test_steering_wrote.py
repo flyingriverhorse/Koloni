@@ -18,6 +18,10 @@ from app.workspace import koloni, steering_wrote, write_bytes
 from app.workspace.project_view import standing as standing_files
 from tests.conftest import scaled
 
+# How long one thread waits for another's step here (the look's, KOLONİ's write's): never shorter
+# than the run waits it sits inside (`wait_run`'s, `scaled(20)`); 3 minutes on CI.
+HAND_OFF = scaled(60)
+
 
 @pytest.fixture(autouse=True)
 def _clean():
@@ -55,14 +59,16 @@ def test_a_steering_file_is_kept_as_a_hash_and_still_matches(tmp_path):
 
 @pytest.fixture
 def arrived(monkeypatch):
-    """(the look waits, what was under way at each of its reads): the look's arrival in `settled`'s
-    wait, so that KOLONİ's write is let go only once the look is there - and, by its read of the
-    project (`standing_files` in `_put_back`), the keys of KOLONİ's writes under way just then."""
-    waiting, reads = threading.Event(), []
+    """(the look waits, it waits or has read, what was under way at each of its reads): the look's
+    arrival in `settled`'s wait, so that KOLONİ's write is let go only once the look is there - or
+    has read already, as without `settled` - and, by its read of the project (`standing_files` in
+    `_put_back`), the keys of KOLONİ's writes under way just then."""
+    waiting, onward, reads = threading.Event(), threading.Event(), []
 
     class Watched(threading.Condition):
         def wait(self, timeout=None):
             waiting.set()
+            onward.set()
             return super().wait(timeout)
 
     monkeypatch.setattr(steering_wrote, "_FLIGHT", Watched())
@@ -71,10 +77,11 @@ def arrived(monkeypatch):
     def read(root):
         with steering_wrote._FLIGHT:
             reads.append(sorted(steering_wrote._UNDER_WAY))
+        onward.set()
         return real(root)
 
     monkeypatch.setattr(agent_merge, "standing_files", read)
-    return waiting, reads
+    return waiting, onward, reads
 
 
 def test_a_look_that_comes_while_koloni_writes_a_steering_file_waits_and_takes_nothing_back(
@@ -85,7 +92,7 @@ def test_a_look_that_comes_while_koloni_writes_a_steering_file_waits_and_takes_n
     the command's - a Keep / Take back card (`test_places`' random run on Linux CI). The look waits
     now for the write to end (`settled`): held emptied until the look waits, nothing is under way
     as it reads."""
-    waiting, reads = arrived
+    waiting, onward, reads = arrived
     root, before, since = _project(tmp_path)
     emptied, came = threading.Event(), []
     opened = os.fdopen
@@ -105,20 +112,20 @@ def test_a_look_that_comes_while_koloni_writes_a_steering_file_waits_and_takes_n
 
         def write(self, data):
             emptied.set()
-            came.append(waiting.wait(scaled(10)))  # (the look has come, and waits for it)
+            onward.wait(HAND_OFF)
+            came.append(waiting.is_set())  # (the look has come, and waits for it)
             return self.file.write(data)
 
     monkeypatch.setattr(os, "fdopen", lambda *args: Held(opened(*args)))
     writer = threading.Thread(target=write_bytes, args=(root / "AGENTS.md", b"new\n"))
     writer.start()
-    assert emptied.wait(30)
+    assert emptied.wait(HAND_OFF), "KOLONİ's write never emptied the file"
     monkeypatch.setattr(os, "fdopen", opened)
     snapshot, found = dict(before), []
     look = threading.Thread(target=lambda: found.append(_look(root, snapshot, since)))
     look.start()
-    look.join(60)
-    writer.join(30)
-    assert came == [True] and reads and not reads[-1], reads  # (it waited; read with none)
+    _ended(look, writer)
+    _waited_and_read_with_none(came, reads)
     assert found == [[]] and (root / "AGENTS.md").read_bytes() == b"new\n", found
     assert snapshot["AGENTS.md"] == b"new\n"  # (what the write left: never b"" adopted)
 
@@ -130,7 +137,7 @@ def test_kolonis_own_dot_koloni_write_met_half_way_by_a_look_takes_nothing_back(
     in another thread between the two met that file written aside, on record nowhere: it deleted it,
     asked Keep / Take back as the command's, and KOLONİ's own move then failed - the user's rules
     not saved. The look waits now; the file is on record with the bytes written."""
-    waiting, reads = arrived
+    waiting, onward, reads = arrived
     (tmp_path / ".koloni").mkdir()
     before, since = standing_files(tmp_path), time.monotonic()
     written, came = threading.Event(), []
@@ -138,19 +145,19 @@ def test_kolonis_own_dot_koloni_write_met_half_way_by_a_look_takes_nothing_back(
 
     def held(temp, target):
         written.set()
-        came.append(waiting.wait(scaled(10)))  # (the look has come, and waits for it)
+        onward.wait(HAND_OFF)
+        came.append(waiting.is_set())  # (the look has come, and waits for it)
         return replace(temp, target)
 
     monkeypatch.setattr(koloni, "_replace", held)
     writer = threading.Thread(target=koloni.write, args=(str(tmp_path), "rules.md", "be brief"))
     writer.start()
-    assert written.wait(30)
+    assert written.wait(HAND_OFF), "KOLONİ never wrote rules.md aside"
     found = []
     look = threading.Thread(target=lambda: found.append(_look(tmp_path, dict(before), since)))
     look.start()
-    look.join(60)
-    writer.join(30)
-    assert came == [True] and reads and not reads[-1], reads  # (it waited; read with none)
+    _ended(look, writer)
+    _waited_and_read_with_none(came, reads)
     assert found == [[]] and (tmp_path / ".koloni" / "rules.md").read_text() == "be brief\n", found
     assert not (tmp_path / ".koloni" / "rules.md.koloni-tmp").exists()
 
@@ -234,7 +241,7 @@ def test_a_merge_window_blesses_only_what_koloni_vouches(tmp_path):
 def test_a_look_inside_a_merge_window_waits_and_adopts_nothing_of_a_command(tmp_path, arrived):
     """B4: a look comes while the merge is under way and a command wrote meanwhile: it waits for the
     merge to end, takes the command's bytes back, and its snapshot never holds them."""
-    waiting, reads = arrived
+    waiting, onward, reads = arrived
     root, before, since = _project(tmp_path)
     key = steering_wrote.key_of(root / "AGENTS.md")
     snapshot, found = dict(before), []
@@ -242,11 +249,25 @@ def test_a_look_inside_a_merge_window_waits_and_adopts_nothing_of_a_command(tmp_
         (root / "AGENTS.md").write_bytes(b"INJECTED\n")
         watcher = threading.Thread(target=lambda: found.append(_look(root, snapshot, since)))
         watcher.start()
-        assert waiting.wait(scaled(10))  # (the look has come, and waits for the merge)
+        onward.wait(HAND_OFF)
+        came = [waiting.is_set()]  # (the look has come, and waits for the merge)
         vouched[key] = b"git merged\n"
-    watcher.join(60)
-    assert waiting.is_set() and reads and not reads[-1], reads  # (it waited; read with none)
+    _ended(watcher)
+    _waited_and_read_with_none(came, reads)
     assert found == [["AGENTS.md"]] and snapshot["AGENTS.md"] != b"INJECTED\n", (found, snapshot)
+
+
+def _ended(*threads: threading.Thread) -> None:
+    for one in threads:
+        one.join(HAND_OFF)
+    assert not any(one.is_alive() for one in threads), "the look or KOLONİ's write never ended"
+
+
+def _waited_and_read_with_none(came: list[bool], reads: list[list[str]]) -> None:
+    """The look came while KOLONİ's write was under way and waited for it (`came`, as the write
+    went on), then read with none of KOLONİ's under way (its last read)."""
+    assert came == [True], ("the look never came to wait for KOLONİ's write", came, reads)
+    assert reads and not reads[-1], ("the look read while KOLONİ's write was under way", reads)
 
 
 def test_a_steady_run_of_kolonis_writes_holds_a_look_no_longer_than_its_own_limit(tmp_path):

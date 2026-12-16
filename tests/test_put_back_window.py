@@ -19,13 +19,13 @@ import app.git
 from app.agent import merge as agent_merge
 from app.agent import observe_mixin, take_in_gates
 from app.workspace import steering_wrote
-from tests.conftest import scaled
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_places import ByTask, Endless, limited, say, told  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
+from tests.test_steering_wrote import HAND_OFF
 from tests.test_take_in_scenarios import needs_git
 from tests.test_take_in_tool import take
 from tests.test_yeni_duzen import ORIGIN, SPAWN
@@ -51,13 +51,13 @@ def test_a_write_landing_while_a_commands_look_reads_the_disk_is_not_taken_back_
     project_dir,
     monkeypatch,
 ):
-    looking, go = threading.Event(), threading.Event()
+    looking, go, let_go = threading.Event(), threading.Event(), []
     real = observe_mixin._put_back
 
     def held(root, before, *more):
         if "AGENTS.md" not in before:  # (only the command's look: AGENTS.md is not there yet)
             looking.set()
-            go.wait(30)
+            let_go.append(go.wait(HAND_OFF))
         return real(root, before, *more)
 
     monkeypatch.setattr(observe_mixin, "_put_back", held)
@@ -77,13 +77,14 @@ def test_a_write_landing_while_a_commands_look_reads_the_disk_is_not_taken_back_
         )
     commanding, writing = chats
     first = say(client, commanding, "[[cmd]]")
-    assert looking.wait(30), "the command's look never started"
+    assert looking.wait(HAND_OFF), "the command's look never started"
     # A Coder writes AGENTS.md (the Orchestrator hands code on); it lands on the user's yes.
     second = say(client, writing, "[[spawn 1 write AGENTS.md]]")
     written = _landed(client, writing, project_dir / "AGENTS.md")
     go.set()
     wait_run(client, writing, second)
     asked = _asked_or_over(client, commanding)
+    assert let_go == [True], ("the look read before the write had landed", let_go)
     assert asked == [], (asked, _now(project_dir / "AGENTS.md"), written)
     wait_run(client, commanding, first)
     assert _now(project_dir / "AGENTS.md") == written
@@ -98,17 +99,21 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
     """KOLONİ empties a file, then writes it (`write_bytes`). The command's look ran in another
     thread just then and met AGENTS.md empty: it was taken back as the command's - put back and a
     Keep / Take back card (`test_places`' random run on Linux CI, 15 Dec 2026). Forced here: the
-    take-in's write of AGENTS.md waits, emptied, until the look has come - which waits for it."""
+    look is on its way first (its thread waits for the file emptied), then the take-in's write of
+    AGENTS.md waits, emptied, until the look has come - which waits for it. (The take-in writes on
+    the event loop: begun before the look's thread, it would hold the look from ever coming.)"""
     agents = project_dir / "AGENTS.md"
     agents.write_text("old\n")
     key = steering_wrote.key_of(agents)
-    emptied, waiting, reads, came = threading.Event(), threading.Event(), [], []
+    look_here, emptied, waiting, onward = (threading.Event() for _ in range(4))
+    reads, came, wrote = [], [], []
     writing, put_back = steering_wrote.writing, observe_mixin._put_back
     read = agent_merge.standing_files
 
     class Watched(threading.Condition):  # (the look's arrival in `settled`'s wait)
         def wait(self, timeout=None):
             waiting.set()
+            onward.set()
             return super().wait(timeout)
 
     @contextlib.contextmanager
@@ -117,17 +122,20 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
             if at == key and not emptied.is_set():
                 agents.write_bytes(b"")  # (as `write_bytes` empties it, before it writes)
                 emptied.set()
-                came.append(waiting.wait(scaled(10)))  # (the look has come, and waits for it)
+                onward.wait(HAND_OFF)  # (the look has come and waits - or, without `settled`, read)
+                came.append(waiting.is_set())
             yield
 
     def held_look(root, before, *more):
-        if not emptied.is_set():
-            assert emptied.wait(30), "KOLONİ never wrote AGENTS.md"
+        if not look_here.is_set():
+            look_here.set()
+            wrote.append(emptied.wait(HAND_OFF))
         return put_back(root, before, *more)
 
     def looked_at(root):  # (what of KOLONİ's was under way as the look read)
         with steering_wrote._FLIGHT:
             reads.append(sorted(steering_wrote._UNDER_WAY))
+        onward.set()
         return read(root)
 
     monkeypatch.setattr(steering_wrote, "_FLIGHT", Watched())
@@ -138,11 +146,14 @@ def test_a_look_that_meets_koloni_writing_the_file_emptied_takes_nothing_back(
     model.__class__ = Commands
     commanding, writing_chat = _two_chats(client, project_dir)
     first = say(client, commanding, "[[cmd]]")
+    assert look_here.wait(HAND_OFF), "the command's look never started"
     second = say(client, writing_chat, "[[spawn 1 write AGENTS.md]]")
     written = _landed(client, writing_chat, agents, "old\n")
+    assert wrote == [True], ("KOLONİ never emptied AGENTS.md to write it", wrote)
+    assert came == [True], ("the look never came to wait for KOLONİ's write", came, reads)
     wait_run(client, writing_chat, second)
     asked = _asked_or_over(client, commanding)
-    assert came == [True] and reads and not reads[-1], reads  # (it waited; read with none)
+    assert reads and not reads[-1], ("the look read while KOLONİ's write was under way", reads)
     assert asked == [], (asked, _now(agents), written)
     wait_run(client, commanding, first)
     assert _now(agents) == written
@@ -234,19 +245,20 @@ def _merged_while_looking(make_client, wait_run, repo, monkeypatch, over: bytes 
     monkeypatch.setattr(take_in_gates, "ON", True)
     merged, looked, looking = threading.Event(), threading.Event(), threading.Event()
     merge, put_back = app.git.merge_branch, observe_mixin._put_back
+    came: dict[str, bool] = {}  # (each side's wait for the other, asserted here, not in its thread)
 
     def held_merge(*args, **kwargs):
         done = merge(*args, **kwargs)
         if over is not None:
             (repo / "AGENTS.md").write_bytes(over)
         merged.set()
-        assert looked.wait(30), "the command's look never came"
+        came["the command's look"] = looked.wait(HAND_OFF)
         return done
 
     def held_look(root, before, *more):
         if not looked.is_set():
             looking.set()
-            assert merged.wait(30), "git never merged the branch"
+            came["git's merge of the branch"] = merged.wait(HAND_OFF)
             try:
                 return put_back(root, before, *more)
             finally:
@@ -262,9 +274,13 @@ def _merged_while_looking(make_client, wait_run, repo, monkeypatch, over: bytes 
     client.headers["Origin"] = ORIGIN
     commanding, writing = _two_chats(client, repo)
     first = say(client, commanding, "go")
-    assert looking.wait(30), "the command's look never started"
+    assert looking.wait(HAND_OFF), "the command's look never started"
     second = say(client, writing, asked_for)
     wait_run(client, writing, second)
+    never = [
+        side for side in ("git's merge of the branch", "the command's look") if not came.get(side)
+    ]
+    assert not never, ("never came", never)
     written = subprocess.run(
         ["git", "-C", str(repo), "show", "HEAD:AGENTS.md"], capture_output=True, check=True
     ).stdout.decode()
@@ -287,10 +303,10 @@ def _two_chats(client, project_dir):
 
 
 def _landed(client, cid, path, old=None):
-    """`path` once on disk holding other than `old`, every card on the way said yes to: what it
-    holds."""
+    """`path` once on disk holding other than `old` - and not emptied, as a write under way leaves
+    it - every card on the way said yes to: what it holds."""
     for _ in range(600):
-        if path.exists() and path.read_text() != old:
+        if path.exists() and path.read_text() not in (old, ""):
             return path.read_text()
         snap = client.get(f"/api/conversations/{cid}").json()
         for kind, rows, waits in (
