@@ -90,11 +90,11 @@ def test_what_a_look_read_while_koloni_wrote_is_judged_by_what_the_file_holds_on
 
 
 def test_a_merge_git_makes_is_koloni_s_while_it_writes_and_as_it_left_each_file(tmp_path):
-    """`merging`: what git writes of the files that steer agents (its merge of an agent's branch),
+    """`writing_all`: what git writes of the files that steer agents (its merge of an agent's branch),
     on record as `write_bytes`' are - a file the merge deleted as none."""
     made, gone = tmp_path / "AGENTS.md", tmp_path / "CLAUDE.md"
     gone.write_bytes(b"old\n")
-    with steering_wrote.merging([str(made.resolve()), str(gone.resolve())]):
+    with steering_wrote.writing_all([str(made.resolve()), str(gone.resolve())]):
         assert steering_wrote.koloni_wrote(made, None, 0.0)  # (under way: whatever it holds)
         made.write_bytes(b"merged\n")
         gone.unlink()
@@ -102,6 +102,38 @@ def test_a_merge_git_makes_is_koloni_s_while_it_writes_and_as_it_left_each_file(
     assert steering_wrote.koloni_wrote(gone, None, 0.0)
     made.write_bytes(b"a command's\n")
     assert not steering_wrote.koloni_wrote(made, b"a command's\n", 0.0)
+
+
+def test_kolonis_own_dot_koloni_write_met_half_way_by_a_look_takes_nothing_back(
+    tmp_path, monkeypatch
+):
+    """`koloni.write` writes `<name>.koloni-tmp` beside the file, then moves it into place. A
+    look in another thread between the two met that temporary file, on record nowhere: it took it
+    back (deleted it), asked Keep / Take back as the command's, and KOLONİ's own move then failed -
+    the user's rules not saved. Both are KOLONİ's while under way (`writing_all`)."""
+    from app.workspace import koloni
+
+    (tmp_path / ".koloni").mkdir()
+    before, since = standing_files(tmp_path), time.monotonic()
+    written, looked = threading.Event(), threading.Event()
+    replace = koloni._replace
+
+    def held(temp, target):
+        written.set()
+        assert looked.wait(30)
+        return replace(temp, target)
+
+    monkeypatch.setattr(koloni, "_replace", held)
+    writer = threading.Thread(target=koloni.write, args=(str(tmp_path), "rules.md", "be brief"))
+    writer.start()
+    assert written.wait(30)
+    try:
+        taken, _let = _put_back(tmp_path, dict(before), set(), since=since)
+    finally:
+        looked.set()
+        writer.join(30)
+    assert taken == [] and (tmp_path / ".koloni" / "rules.md").read_text() == "be brief\n", taken
+    assert not (tmp_path / ".koloni" / "rules.md.koloni-tmp").exists()
 
 
 @pytest.mark.parametrize("kind", ["worktrees", "copies"])

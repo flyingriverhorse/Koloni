@@ -20,7 +20,7 @@ from pydantic import TypeAdapter, ValidationError
 from app import memory
 from app.shapes.schemas import KoloniAsks
 from app.teams.team import quoted
-from app.workspace import SCRATCH, has_other_names, project_files
+from app.workspace import SCRATCH, has_other_names, project_files, steering_wrote
 from app.workspace.views import Refused
 
 FOLDER = ".koloni"
@@ -119,6 +119,22 @@ def _replace(temp: Path, target: Path) -> None:
             time.sleep(0.1)
 
 
+def _written(target: Path, temp: Path, name: str, text: str | None) -> None:
+    """`write`'s own write: `text` into `target` by way of `temp`, or `target` removed (None)."""
+    if text is None:
+        target.unlink(missing_ok=True)
+        # (An empty .koloni/, or an empty .koloni/recipes/ in it, is not left behind.)
+        for folder in target.parents[: name.count("/") + 1]:
+            with contextlib.suppress(OSError):
+                folder.rmdir()
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # Whole or not at all: a half-written file would be broken for git and the page.
+    temp.unlink(missing_ok=True)  # (never written through one a command left there)
+    temp.write_bytes(f"{text}\n".encode())  # (\n, not this machine's line end: git's)
+    _replace(temp, target)
+
+
 def write(root: str, name: str, text: str | None) -> None:
     """Write a file of the folder's `.koloni/`, or remove it when `text` is None.
     It is never written through a link, and never over another name of a file elsewhere. Refused
@@ -135,19 +151,11 @@ def write(root: str, name: str, text: str | None) -> None:
                 None if text is None else f"{text}\n".encode(),
                 time.monotonic(),
             )
-            if text is None:
-                target.unlink(missing_ok=True)
-                # (An empty .koloni/, or an empty .koloni/recipes/ in it, is not left behind.)
-                for folder in target.parents[: name.count("/") + 1]:
-                    with contextlib.suppress(OSError):
-                        folder.rmdir()
-            else:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                # Whole or not at all: a half-written file would be broken for git and the page.
-                temp = target.with_name(f"{target.name}.koloni-tmp")
-                temp.unlink(missing_ok=True)  # (never written through one a command left there)
-                temp.write_bytes(f"{text}\n".encode())  # (\n, not this machine's line end: git's)
-                _replace(temp, target)
+            temp = target.with_name(f"{target.name}.koloni-tmp")
+            # (Both on record as KOLONİ's while under way: a command's look in another thread
+            # meanwhile meets the one written aside, or the file half moved - `steering_wrote`.)
+            with steering_wrote.writing_all([str(target.resolve()), str(temp.resolve())]):
+                _written(target, temp, name, text)
     except Refused as exc:
         raise Refused(422, f"{rel} could not be written: {exc}") from None
     except OSError as exc:  # (its reason only: its message names the user's folders - shown)

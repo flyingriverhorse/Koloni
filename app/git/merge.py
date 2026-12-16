@@ -833,7 +833,7 @@ def merge_branch(
     # (Git writes the files that steer agents, not `write_bytes`: KOLONİ's write all the same.)
     steering = [str((project / rel).resolve()) for rel in touched if standing_names(rel.split("/"))]
     with (
-        steering_wrote.merging(steering),
+        steering_wrote.writing_all(steering),
         tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty,
     ):
         own = (

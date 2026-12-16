@@ -2,10 +2,11 @@
 resolved path: the sha256 of its bytes (never the bytes: no file is held in memory), and when
 (monotonic) - `math.inf` while the write is under way, so that a look in another thread
 (`merge._put_back`) never takes what is on disk then - the old bytes, none, or the new - for
-another's doing; git's merge of an agent's branch into the project is on record so too (`merging`).
-Such a file is no command's doing then, however late its record or its seen write comes (live: a
-command's look took another agent's approved AGENTS.md back and asked about it as the command's,
-on CI as `write_bytes` had it emptied, and as git merged it). Nothing under a project's
+another's doing; git's merge of an agent's branch and a `.koloni/` file's write are on record so
+too (`writing_all`). Such a file is no command's doing then, however late its record or its seen
+write comes (live: a command's look took another agent's approved AGENTS.md back and asked about
+it as the command's - on CI as `write_bytes` had it emptied; forced, as git merged it and as
+`.koloni/rules.md` was written aside). Nothing under a project's
 `.koloni/worktrees` or `.koloni/copies` is recorded: the look never walks them. Imports nothing of
 `app.workspace`, which imports it."""
 
@@ -53,11 +54,11 @@ def writing(key: str | None, data: bytes) -> Generator[None]:
 
 
 @contextlib.contextmanager
-def merging(keys: list[str]) -> Generator[None]:
-    """Around a merge KOLONİ has git make into a project (`git.merge_branch`): git, not
-    `write_bytes`, writes the files that steer agents among it (`keys`: their resolved paths) - on
-    record as being written while it does, then as what each holds (None: deleted), as `writing`
-    has them."""
+def writing_all(keys: list[str]) -> Generator[None]:
+    """Around a write of KOLONİ's that is not `write_bytes`' - git's merge of an agent's branch
+    (`git.merge_branch`), a `.koloni/` file written aside and moved into place (`koloni.write`):
+    the files that steer agents among it (`keys`: their resolved paths) on record as being written
+    while it is under way, then as what each holds (None: none), as `writing` has them."""
     keys = [key for key in keys if not _unwalked(key)]
     for key in keys:
         WROTE[key] = (None, math.inf)
