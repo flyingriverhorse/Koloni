@@ -82,6 +82,11 @@ def said_anywhere(snap) -> str:
     return "\n".join(t["result"] or "" for t in snap["tool_calls"])
 
 
+def koloni_lines(snap) -> list[str]:
+    """KOLONİ's own lines in the chat - what the user reads there."""
+    return [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+
+
 # --- route (d): an agent that only reads opens a writer --------------------------------------------
 
 
@@ -328,6 +333,7 @@ def test_a_stopped_candidate_is_left_on_disk_with_no_card(make_client, wait_run,
     tree = Path(stopped.copy["tree"])
     assert (tree / "a.py").read_text() == "x"
     assert LEFT.format(name="Coder", path=tree).strip() in said_anywhere(snap), said_anywhere(snap)
+    assert LEFT.format(name="Coder", path=tree).strip() in koloni_lines(snap)  # (the user's too)
     assert not (project_dir / "a.py").exists()
 
 
@@ -349,6 +355,7 @@ def test_a_candidates_winner_is_left_on_disk_where_the_lead_works_in_the_project
     assert (tree / "a.py").read_text() == "a longer one\n"
     said = said_anywhere(snap)
     assert LEFT.format(name="Coder 2", path=tree).strip() in said, said
+    assert LEFT.format(name="Coder 2", path=tree).strip() in koloni_lines(snap)  # (the user's too)
     assert NO_GIT_TAKES_NONE in said, said
     assert cards(client) == []
 
@@ -524,3 +531,71 @@ def test_a_refused_commits_card_names_a_secret_its_agent_committed_first(
     assert card.branch["named"] == [".env"] and ".env" in card.branch["note"], card.branch
     assert card.branch["note"].index(".env") < card.branch["note"].index("a hook said no")
     assert not (project_dir / ".env").exists()
+
+
+@needs_git
+def test_a_refused_commit_with_a_secret_given_this_turn_on_the_branch_drops_it(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """C19 and a secret given this turn (Fable review): the agent's own commit holds the value, then
+    KOLONİ's commit is refused - the branch is dropped whole, as `_branch_ready` drops it, and its
+    opener told: no card a later click could merge once the value is gone from memory."""
+    from app import git as kgit
+    from app.agent import AgentRunner
+
+    secret = "s3cr3t-given-c19"
+
+    async def refused_after(self, owner, copy, first):
+        self._secrets_given.setdefault(owner.run_id, {})["DEPLOY_KEY"] = secret
+        (copy.root / "deploy.cfg").write_text(f"key={secret}\n")
+        git(copy.root, "add", "deploy.cfg")
+        git(copy.root, "commit", "-qm", "mine")
+        raise kgit.Refused("a hook said no")
+
+    monkeypatch.setattr(AgentRunner, "_commit_line", refused_after)
+    ready(project_dir)
+    script = {
+        "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "s")), text("done")],
+        "Coder": [step(edit("two", "TWO-agent")), text("Done.")],
+    }
+    client, cid, run_id = turn(make_client, project_dir, script)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    until(lambda: branches(project_dir) == "", "its branch dropped", scaled(LONG))
+    assert cards(client) == [] or all(one.status != "interrupted" for one in cards(client))
+    spawned = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "s")
+    assert "its branch koloni/coder-" in spawned["result"] and "was deleted" in spawned["result"]
+    assert secret not in git(project_dir, "log", "--all", "-p")
+    assert not (project_dir / "deploy.cfg").exists()
+
+
+@needs_git
+def test_a_refused_commits_card_that_cannot_be_made_keeps_the_work_whole(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """C19's card cannot be made - git's look fails after KOLONİ's commit was refused (Fable
+    review): the work is kept whole on a kept card, its worktree and its uncommitted file still
+    there after the turn's end, never deleted with the turn's copies."""
+    from app import git as kgit
+    from app.agent import AgentRunner
+
+    async def refused(self, owner, copy, first):
+        raise kgit.Refused("a hook said no")
+
+    async def broken(self, copy):
+        raise RuntimeError("git's look broke")
+
+    monkeypatch.setattr(AgentRunner, "_commit_line", refused)
+    monkeypatch.setattr(AgentRunner, "_branch_look", broken)
+    ready(project_dir)
+    script = {
+        "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "s")), text("done")],
+        "Coder": [step(edit("two", "TWO-agent")), text("Done.")],
+    }
+    client, cid, run_id = turn(make_client, project_dir, script)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    until(lambda: cards(client), "its kept card", scaled(LONG))
+    (card,) = cards(client)
+    assert card.status == "interrupted" and card.kept_in, (card.status, card.kept_in)
+    assert "TWO-agent" in Path(card.kept_in, "lines.txt").read_text()  # (kept, not deleted)
+    assert "TWO-agent" not in (project_dir / "lines.txt").read_text()

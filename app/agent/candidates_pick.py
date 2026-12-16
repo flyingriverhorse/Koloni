@@ -294,13 +294,18 @@ def _none_passed(
     return text, [NOTHING_IN]
 
 
-def left(runner: "AgentRunner", agents: dict[str, str]) -> str:
-    """Each of these candidates' copies (by agent, its name) left on disk, and where (`LEFT`)."""
-    return "".join(
+def left(runner: "AgentRunner", agents: dict[str, str], chat: "Ctx | None" = None) -> str:
+    """Each of these candidates' copies (by agent, its name) left on disk, and where (`LEFT`) -
+    with `chat`, said in its chat too, as the turn's end says one (`_set_aside`): its opener may be
+    a team's lead, and the folder is listed nowhere else."""
+    said = [
         LEFT.format(name=name, path=path)
         for agent, name in agents.items()
         if (path := runner._leave_copy(agent))
-    )
+    ]
+    for one in said if chat is not None else ():
+        runner._koloni_line(chat.cid, chat.run_id, one.strip())
+    return "".join(said)
 
 
 def settle(runner: "AgentRunner", child: "Ctx") -> str:

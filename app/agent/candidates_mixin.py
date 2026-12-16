@@ -321,7 +321,7 @@ class CandidatesMixin:
         if copy is not None and into is None and one is not None and self._lead_in_project(one):
             if self._takes_in(ctx.run_id):  # (K3b-1: left on disk as the others, said where)
                 note()
-                won = candidates_pick.left(self, {winner: name[winner]})
+                won = candidates_pick.left(self, {winner: name[winner]}, ctx)  # (in the chat too)
                 return f"{(left + won).strip()}\n\n{candidates_pick.NO_GIT_TAKES_NONE}"
             # Its lead works in the project: the winner's copy goes in as any agent's copy does,
             # by the chat's level (`_into_project`) - where its lead and its helpers write.

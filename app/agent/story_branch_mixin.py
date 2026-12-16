@@ -141,13 +141,24 @@ class StoryBranchMixin:
             self._koloni_line(ctx.cid, ctx.run_id, BRANCH_STAYS.format(branch=on_branch["branch"]))
 
     async def _refused_card(self: "AgentRunner", owner: Ctx, copy: copies.Copy, why: str) -> str:
-        """C19 (K3b-1): a finished branch git refused KOLONİ's commit on, whose worktree could not
-        be read, or with no start on record, waits on a branch card all the same - never a plain
-        kept copy, never merged unasked: what IS committed on it, as git looks now (none where git
+        """C19 (K3b-1): a finished branch git refused KOLONİ's commit on, or with no start on
+        record, waits on a branch card all the same - never a plain kept copy, never merged unasked
+        (`_refused_waits`). Where that card cannot be made (git or the disk failed it), its work is
+        kept whole as 0.1.13 kept it (`_branch_unread`): its worktree is never left for the turn's
+        end to delete."""
+        try:
+            return await self._refused_waits(owner, copy, why)
+        except Exception:
+            return self._branch_unread(owner, copy, why)
+
+    async def _refused_waits(self: "AgentRunner", owner: Ctx, copy: copies.Copy, why: str) -> str:
+        """`_refused_card`'s card: what IS committed on the branch, as git looks now (none where git
         cannot), the commit it is at, what its earlier cards held back and the secrets given while
         its agents worked (`_held_before`); `why` its note and take_in's reason to leave it to the
-        user. Its Merge takes what is committed; the worktree stays while it holds anything git
-        did not commit (`_branch_in`). What its opener is told, the facts."""
+        user. A secret given this turn on it drops it, as `_branch_ready` does
+        (`_secret_branch_gone`: what its opener is told). Its Merge takes what is committed; the
+        worktree stays while it holds anything git did not commit (`_branch_in`). What its opener
+        is told, the facts."""
         from app.agent.take_in_mixin import _named_first, _named_in  # (it imports this module's)
 
         with self._factory() as session:
@@ -159,6 +170,8 @@ class StoryBranchMixin:
         secrets = max(secrets, len(self._secrets_given.get(owner.run_id, {})))
         copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *held)))
         look = await self._branch_look(copy) if start else None
+        if look and look["tip"] and (gone := await self._secret_branch_gone(owner, copy, look)):
+            return gone  # (a secret given this turn: never kept on a card a later click merges)
         files: dict[str, dict] = {}
         if look is not None and look["tip"]:
             files = await asyncio.to_thread(_branch_files, copy, look, mode, None)

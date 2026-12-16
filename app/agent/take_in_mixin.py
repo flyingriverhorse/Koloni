@@ -400,7 +400,7 @@ class TakeInMixin:
             ended()
             why = f"its branch {copy.branch} could not be committed: {exc}"
             return await to_its_end(self._refused_card(owner, copy, why))
-        except OSError as exc:  # (its worktree not read: kept whole, for the user's click alone)
+        except Exception as exc:  # (its worktree not read, or else: kept whole, for a click alone)
             ended()
             return self._branch_unread(
                 owner, copy, f"its branch {copy.branch} could not be read: {exc}"
