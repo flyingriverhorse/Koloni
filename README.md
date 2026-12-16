@@ -36,7 +36,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/team-canvas.png" alt="A team on the canvas: the Orchestrator, a Web app team frame with its Coder, and the Ready for you card"><br><sub><b>The canvas.</b> Every agent is a box with its model, state and what it did; a team is a frame with its steps and tokens.</sub></td>
+<td width="50%"><img src="docs/images/team-canvas.png" alt="A team on the canvas: the Orchestrator and a Web app team frame with its recipe's steps, its lead and its Coder"><br><sub><b>The canvas.</b> Every agent is a box with its model, state and what it did; a team is a frame with its steps and tokens.</sub></td>
 <td width="50%"><img src="docs/images/take-in.png" alt="The Ready for you panel asks: take the work into the project?"><br><sub><b>The card.</b> Work waits on a card until it is taken in - by the Orchestrator with <code>take_in</code>, or by you.</sub></td>
 </tr>
 <tr>
@@ -44,8 +44,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 <td width="50%"><img src="docs/images/usage.png" alt="The Usage page for all projects: what the month cost in a sentence, the budget of all of KOLONİ as ten cells, the last 30 days in a strip, and the table by provider and model"><br><sub><b>Usage.</b> What the month cost and how much of its budget is used, day by day; tokens, AI credits and plan windows as the CLIs reported them; nothing invented.</sub></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/images/talk-while-agents-work.png" alt="The chat while its Coder works in the background: the line &quot;1 agent at work&quot; over the chat, opened to At work on this message with the Coder, since when, and its Stop and Message; the Orchestrator's answer to &quot;how is it going?&quot;; and the message box with After this answer and Send now"><br><sub><b>Talk while agents work.</b> The Orchestrator's answer ends while its agents work; you go on writing, and each agent's report wakes its next answer.</sub></td>
-<td width="50%"><img src="docs/images/checked-section.png" alt="The Checked section under an answer: Tests passed: python check.py - 2 passed, and under it a folded line of notes"><br><sub><b>Checked.</b> Under each answer, what ran, what passed and what did not, from KOLONİ's own record - never from the model's words.</sub></td>
+<td width="50%"><img src="docs/images/talk-while-agents-work.png" alt="The chat while its Coder works in the background: the line &quot;1 agent at work&quot; over the chat, opened to At work in this chat with the Coder, since when, and its Stop and Message; the Orchestrator's answer to &quot;how is it going?&quot; while the Coder works on; and the message box with your next words"><br><sub><b>Talk while agents work.</b> The Orchestrator's answer ends while its agents work; you go on writing, and each agent's report wakes its next answer.</sub></td>
+<td width="50%"><img src="docs/images/checked-section.png" alt="The Checked section under an answer: Tests passed: python check.py - 2 passed, and under it No review: run_checks runs none"><br><sub><b>Checked.</b> Under each answer, what ran, what passed and what did not, from KOLONİ's own record - never from the model's words.</sub></td>
 </tr>
 </table>
 

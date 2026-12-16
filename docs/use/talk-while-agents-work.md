@@ -5,9 +5,9 @@ it says what it started and ends, the agents work on, and each one's report wake
 ([below](#agents-in-the-background)). While an answer runs, you can talk to the Orchestrator in it: ask
 how things stand, add a wish, have it open, message or stop an agent - without waiting for it to end.
 
-![The chat while its Coder works in the background: the line "1 agent at work" over the chat, opened to At work on this message with the Coder, since when, and its Stop and Message; the Orchestrator's answer to "how is it going?" while the Coder works; and the message box with After this answer and Send now](../images/talk-while-agents-work.png)
+![The chat while its Coder works in the background: the line "1 agent at work" over the chat, opened to At work in this chat with the Coder, since when, and its Stop and Message; the Orchestrator's answer to "how is it going?" while the Coder works on after its answer ended; and the message box with your next words](../images/talk-while-agents-work.png)
 
-*A word sent now, answered while the Coder works: the line over the chat, opened.*
+*A word sent while the Coder works on, answered at once: the line over the chat, opened.*
 
 ## Send now and After this answer { #send-now-and-after-this-turn }
 
