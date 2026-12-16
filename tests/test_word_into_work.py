@@ -2,22 +2,27 @@
 into the running answer (Send now) - when it is handed to the Orchestrator, and what the step that
 reads it may do. Stand-in CLIs and models only. Run with take_in on."""
 
+import asyncio
 import json
+import threading
 from dataclasses import replace
 
 import pytest
 
 from app.agent import Ctx, take_in_gates
 from app.agent.questions_mixin import USER_TOLD
-from app.agent.words import STEERED
+from app.agent.words import AGENT_TERMINAL, STEERED
 from app.judge import injection
 from app.teams.team import quoted
+from tests.conftest import TERMINAL, scaled
 from tests.test_chat_flow import text
-from tests.test_parallel import until
+from tests.test_claim_scenarios import setup
+from tests.test_parallel import statuses, until
 from tests.test_send_now import now
 from tests.test_send_now_cli import WORD, started
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
+from tests.turn_helpers import until as until_true
 
 # (G53: what the step that read the user's word was refused with, until the rule went)
 REFUSED = "not while you answer the user"
@@ -182,3 +187,116 @@ def test_an_api_orchestrator_answering_the_word_keeps_its_tools(make_client, wai
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     ((status, said),) = results(snap, "run_command")
     assert status == "succeeded" and REFUSED not in said, said
+
+
+# The Orchestrator's spawn_agent as called by default: in a folder with no git, its agent works in
+# the project itself and is waited for.
+SPAWNED = call("spawn_agent", {"role": "Coder", "task": "do A", "background": None}, "s1")
+
+
+class SlowStop:
+    """A Coder's step that works till it is stopped - taking a moment to stop where `slow`, as one
+    whose command is being killed - or till the test frees it."""
+
+    def __init__(self, slow: bool):
+        self.slow, self.through, self.free = slow, threading.Event(), threading.Event()
+
+    async def step(self, _on_delta):
+        try:
+            while not self.free.is_set():
+                await asyncio.sleep(0.01)
+        except asyncio.CancelledError:
+            if self.slow:
+                await asyncio.sleep(0.3)  # (the stop's own work, not a wait for anything)
+            self.through.set()
+            raise
+        return text("A done")
+
+
+def stopped_waits_for(client, cid, run_id, coder: SlowStop):
+    """Stop the answer: once its run is over, its Coder's stop is through and its row is over."""
+    assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
+    snap = until(client, cid, lambda s: s["runs"][0]["status"] in TERMINAL, timeout=scaled(20))
+    assert coder.through.is_set(), "the answer ended before its Coder's stop was through"
+    assert statuses(snap)["Coder"] in AGENT_TERMINAL, statuses(snap)
+
+
+def test_a_word_ends_the_wait_for_an_agent_that_works_in_the_project_itself(
+    make_client, wait_run, project_dir
+):
+    # (16 Dec, the guide's pictures: in a folder with no git an API Orchestrator's spawn_agent, as
+    # called by default, waits for its Coder - which works in the project itself - inside the call,
+    # and Send now went unanswered for 20 s; with background: true the same wait woke)
+    from tests.conftest import Gate
+    from tests.test_background_spawn import said_in
+
+    coder_end = Gate()
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [step(SPAWNED), text("Coder is still at work."), text("Coder is done")],
+            "Coder": [coder_end.step(text("A done"))],
+        },
+        spawn_max_parallel=1,
+    )
+    until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
+    assert now(client, cid, "how is it going?").json()["run"]["id"] == run_id
+    said = lambda s: [m["content"] for m in s["messages"]][-1:] == ["Coder is still at work."]  # noqa: E731
+    snap = until(client, cid, said)
+    # (answered while the Coder works: its answer still runs, the Coder's report not read yet)
+    assert statuses(snap)["Coder"] == "running" and snap["runs"][0]["status"] == "running"
+    assert said_in(model.calls_of["Lead"][1], "how is it going?") == 1
+    assert all(said_in(one, "A done") == 0 for one in model.calls_of["Lead"][:2])
+    coder_end.release()
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert [m["content"] for m in snap["messages"]][-1] == "Coder is done"
+    assert len(model.calls_of["Lead"]) == 3  # (the word, then the Coder's report: a step each)
+    assert said_in(model.calls_of["Lead"][2], "A done") == 1
+
+
+@pytest.mark.parametrize("slow", [False, True], ids=["quick stop", "slow stop"])
+def test_stop_while_the_orchestrator_waits_for_its_in_project_agent_stops_that_agent_first(
+    make_client, project_dir, slow
+):
+    # (the review of the fix above: Stop in the wait ended the answer while the agent still worked)
+    coder = SlowStop(slow)
+    client, _model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {"Lead": [step(SPAWNED), text("never")], "Coder": [coder.step]},
+        spawn_max_parallel=1,
+    )
+    try:
+        until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
+        stopped_waits_for(client, cid, run_id, coder)
+    finally:
+        coder.free.set()
+
+
+def test_stop_as_the_orchestrator_comes_back_for_the_word_stops_its_in_project_agent(
+    make_client, project_dir, monkeypatch
+):
+    # (the window after the word came first: its turn's lock held elsewhere, it waits to come back)
+    coder = SlowStop(True)
+    client, _model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {"Lead": [step(SPAWNED), text("never")], "Coder": [coder.step]},
+        spawn_max_parallel=1,
+    )
+    back = threading.Event()
+
+    async def held(_ctx):
+        back.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(client.app.state.runner, "_back_to_listen", held)
+    try:
+        until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
+        assert now(client, cid, "how is it going?").json()["run"]["id"] == run_id
+        until_true(back.is_set, "the Orchestrator coming back for the word", scaled(10))
+        stopped_waits_for(client, cid, run_id, coder)
+    finally:
+        coder.free.set()
