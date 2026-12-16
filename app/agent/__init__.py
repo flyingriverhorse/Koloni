@@ -2852,7 +2852,7 @@ class AgentRunner(
             if status == "completed":
                 return ""
             if self._takes_in(owner.run_id):  # (the switch off: kept, as any agent's that stopped)
-                said = {owner.agent_id: shown_name(owner.name, 0)}
+                said = {owner.agent_id: candidates_pick.candidates.shown_name(owner.name, 0)}
                 return candidates_pick.left(self, said).strip()
             changed = await self._through_any_stop(
                 owner.run_id, self._keep_stopped(owner.agent_id, copy)
