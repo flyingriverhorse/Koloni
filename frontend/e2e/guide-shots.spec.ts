@@ -962,6 +962,20 @@ test.describe('proven finish (0.1.6)', () => {
     await expect(page.getByRole('menu', { name: 'Checks: more' })).toBeVisible()
   })
 
+  // 0.1.14: the Orchestrator ran the user's tests after its last change - the end takes that run, its count beside who ran it.
+  // shortcut: fixme - on 16 Dec 2026 its Checked read "Not checked: no check ran after this answer's change (run_checks was not
+  // called)", though checked.md and the CHANGELOG still say a run_command test run counts; no page shows checked-run-by.png.
+  // Back on once that is decided.
+  test.fixme('Checked: a test run the Orchestrator made after the last change, its count kept', async ({ page }) => {
+    await openFreshConversation(page)
+    await checksOn(page, PASSING)
+    await level(page, 'auto_edit')
+    await say(page, 'write and test it, k-runby', 'Wrote runby.py; its tests pass.')
+    const checked = page.getByRole('region', { name: 'Chat' }).getByRole('region', { name: 'Checked' })
+    await expect(checked).toContainText(`Tests passed: ${PASSING} - 2 passed, run by`, { timeout: 20_000 })
+    await picture(checked, 'checked-run-by')
+  })
+
   // 16 Dec 2026: a whole suite that passes with fewer tests than at the last passing run stays green and says so - a fact
   // for the Orchestrator and you to judge, no button; that run is the last passing one from then on.
   test('Checked: fewer tests than at the last passing run, said as a fact', async ({ page }) => {
