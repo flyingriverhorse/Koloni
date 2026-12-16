@@ -17,8 +17,8 @@ While an answer runs, the message box has two ways to send:
   answer at work. If the Orchestrator is waiting for its agents - one that works in the project
   itself in a folder with no git branch for it, say -, it wakes and answers you; if it is in the
   middle of a step, it reads your message at its next step. The answer does not end before it has
-  read it. Only an agent it asked to wait for (`background: false`, for a result it needs now) holds
-  it: your message is read once that agent is back.
+  read it. An agent it asked to wait for (`background: false`, for a result it needs now) holds it:
+  your message is read once that agent is back.
 - **After this answer**: *it waits in the queue and gets an answer of its own*, as a message did before.
 
 The box says what it does: "Write to the Orchestrator - it reads it while it answers…". With no answer
