@@ -311,6 +311,47 @@ test('the To-do tree', async ({ page }) => {
   }
 })
 
+test('a story’s strip over a chat, and its notebook', async ({ page }) => {
+  const id = await openFreshConversation(page)
+  const named = await page.request.patch(`/api/conversations/${id}`, {
+    headers: OWN,
+    data: { title: 'Two-step sign-in' },
+  })
+  expect(named.ok()).toBe(true)
+  const pid = await e2eProject(page)
+  const tree = {
+    stories: [
+      {
+        title: 'Two-step sign-in',
+        notes: ['Codes go by mail, not SMS.'],
+        tasks: [
+          { title: 'Send a code by mail', criteria: 'a six-digit code is mailed, valid for ten minutes' },
+          { title: 'Check the code on sign-in' },
+          { title: 'Turn it on in Settings' },
+        ],
+      },
+    ],
+    tasks: [],
+  }
+  const added = await (
+    await page.request.post(`/api/projects/${pid}/backlog/tree`, { headers: OWN, data: tree })
+  ).json()
+  try {
+    // (The Orchestrator marks the first task doing here - change_task: the strip is drawn over the chat.)
+    await say(page, 'Start the two-step sign-in, k-story-doing', 'On it: Send a code by mail.')
+    const strip = page.getByRole('region', { name: 'Story' })
+    await expect(strip).toContainText('Two-step sign-in · 1 / 3', { timeout: 20_000 })
+    await strip.getByRole('button', { name: /notes$/ }).click()
+    await expect(page.getByRole('dialog', { name: 'Notebook of Two-step sign-in' })).toBeVisible()
+    await settled(page)
+    await picture(page, 'story-notebook')
+  } finally {
+    for (const id of added.task_ids) await page.request.delete(`/api/backlog/${id}`, { headers: OWN })
+    for (const id of added.story_ids) await page.request.delete(`/api/stories/${id}`, { headers: OWN })
+    await page.request.delete(`/api/goals/${added.goal_id}`, { headers: OWN })
+  }
+})
+
 test('Stop on a running command’s row', async ({ page }) => {
   await openFreshConversation(page)
   await level(page, 'full_auto') // (the command runs with no card)
