@@ -84,14 +84,11 @@ def test_an_older_copys_note_of_files_both_sides_together_still_loads(project, t
 
 
 @needs_git
-def test_a_file_taken_from_another_agent_brings_what_it_started_from_with_it(project, tmp_path):
-    """`refresh`: the project got another agent's change, and this copy had left the file
-    alone. What it changes later is measured from that, not from what it was first copied
-    from."""
+def test_what_was_taken_of_a_copy_is_what_it_started_from_afterwards(project, tmp_path):
+    """What was taken of a copy is what it is made from afterwards: what it changes later is
+    measured from that, not from what it was first copied from."""
     other = copies.make(project, tmp_path / "rt", "b")
-    new = LINES.replace("two", "TWO-a").encode()
-    (project / "lines.txt").write_bytes(new)
-    assert other.refresh("lines.txt") and other.started_from("lines.txt") == new
+    new = LINES.encode()
     (other.root / "lines.txt").write_bytes(new.replace(b"six", b"SIX-b"))
     # and what was taken of this copy is what it is made from afterwards
     (project / "lines.txt").write_bytes((other.root / "lines.txt").read_bytes())
@@ -221,71 +218,6 @@ def test_git_merges_in_a_folder_of_its_own_with_nothing_of_kolonis_to_see(stand_
     assert called["koloni"] == [] and called["stdin"] == ""
 
 
-def test_the_commit_is_of_the_paths_alone_in_the_project_and_starts_no_watcher(stand_in, tmp_path):
-    project = tmp_path / "p"
-    project.mkdir()
-    # a folder with no `.git` of its own is no repository, whatever git would say of it
-    with pytest.raises(git.Refused, match="not the top folder of a git repository"):
-        git.commit(project, ["a.txt"], "take it")
-    assert not (tmp_path / "record.jsonl").exists()  # git was not even asked
-    # nor where a folder above holds the repository: that is said (K-alt-klasor-git)
-    (project / "sub").mkdir()
-    with pytest.raises(git.Refused, match="not the top folder of a git repository"):
-        git.commit(project / "sub", ["a.txt"], "take it")
-    (project / ".git").mkdir()
-    with pytest.raises(git.Refused, match="a subfolder of a git repository"):
-        git.commit(project / "sub", ["a.txt"], "take it")
-    assert not (tmp_path / "record.jsonl").exists()
-    # (Nothing kept of what the agent changed: each file goes in whole.)
-    assert git.commit(project, ["a.txt", "-n", "*"], "take it") == (
-        "0123abc",
-        [
-            "a.txt, -n, * went in whole, as the project has them: any edits of your own there went "
-            "into this commit too"
-        ],
-    )
-    # nor does git take a folder that only holds a git folder's files for a repository
-    safe = ["-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit"]
-    always = [*safe, "--literal-pathspecs"]
-    assert [one["argv"] for one in stand_in()] == [
-        [*always, *args]
-        for args in (
-            ["rev-parse", "--show-toplevel", "--absolute-git-dir"],
-            ["symbolic-ref", "-q", "HEAD"],
-            ["rev-parse", "-q", "--verify", "HEAD"],
-            ["ls-tree", "-r", "-t", "-z", "HEAD"],
-            ["ls-files", "-s", "-z"],
-        )
-    ] + [[*safe, "check-ignore", "-q", "--", f"./{path}"] for path in ("a.txt", "-n", "*")] + [
-        [*always, *args]
-        for args in (
-            ["read-tree", "--reset", "HEAD"],
-            ["update-index", "--add", "--remove", "-z", "--stdin"],
-            ["diff", "--cached", "--quiet", "--no-ext-diff"],
-            ["write-tree"],
-            ["commit", "-m", "take it"],
-            ["rev-parse", "HEAD"],
-            ["diff-tree", "-r", "-z", "--name-only", "--no-renames", "", "0123abc"],
-            ["reset", "-q", "--pathspec-from-file=-", "--pathspec-file-nul"],
-        )
-    ]
-    # the paths on stdin, not the command line: Windows' holds some 300 (WinError 206)
-    assert [one["stdin"] for one in stand_in()] == [""] * 9 + ["a.txt\0-n\0*\0"] + [""] * 5 + [
-        "a.txt\0-n\0*\0"
-    ]
-    # the commit is made from an index of its own, in the git folder; the user's is set after
-    index = [one["env"]["GIT_INDEX_FILE"] for one in stand_in()]
-    assert index[:8] == [None] * 8 and index[-3:] == [None] * 3 and len(set(index[8:13])) == 1
-    assert same(os.path.dirname(index[8]), project / ".git") and not os.path.exists(index[8])
-    for called in stand_in():
-        assert same(called["cwd"], project) and called["koloni"] == []
-        assert called["env"]["GIT_DIR"] is None and called["env"]["GIT_WORK_TREE"] is None
-        assert called["env"]["GIT_TERMINAL_PROMPT"] == "0"
-        assert called["env"]["NoDefaultCurrentDirectoryInExePath"] == "1"
-        # a look at the user's repository takes no lock it could do without
-        assert called["env"]["GIT_OPTIONAL_LOCKS"] == "0"
-
-
 def test_git_does_not_run_for_ever(stand_in, tmp_path, monkeypatch):
     monkeypatch.setenv("STAND_IN_SLEEPS", "60")
     began = time.monotonic()
@@ -310,7 +242,6 @@ def test_a_merge_whose_own_folder_cannot_be_deleted_is_still_a_merge(tmp_path, m
 # What Windows' command interpreter would act on, were it to read them: a name an agent
 # may give a file, and a line a commit's message may be proposed from.
 BY_NAME = "a&mkdir,BY-NAME&.txt"
-BY_MESSAGE = 'do "&mkdir BY-MESSAGE&" it'
 needs_batch = pytest.mark.skipif(os.name != "nt", reason="a batch file is Windows' own")
 
 
@@ -355,8 +286,7 @@ def test_a_git_that_is_a_batch_file_is_not_started_with_a_name_or_a_message(proj
     assert git.find() is None
     for asked in (
         lambda: git.summary(project, "HEAD"),
-        lambda: git.commit(project, [BY_NAME], "take it"),
-        lambda: git.commit(project, ["lines.txt"], BY_MESSAGE),
+        lambda: git.repository(project),
     ):
         with pytest.raises(git.Refused, match="git was not found"):
             asked()
@@ -401,7 +331,6 @@ def test_a_folder_that_only_holds_a_git_folders_files_is_no_repository(tmp_path,
     for asked in (
         lambda: git.repository(project),
         lambda: git.summary(project, "HEAD"),
-        lambda: git.commit(project, ["a.txt"], "take it"),
     ):
         with pytest.raises(git.Refused, match="the project folder is not"):
             asked()
@@ -410,21 +339,16 @@ def test_a_folder_that_only_holds_a_git_folders_files_is_no_repository(tmp_path,
 
 @needs_git
 def test_the_folder_of_a_linked_worktree_is_a_repository(tmp_path):
-    """Its `.git` is a file that says where its git folder is: the commit is made there."""
+    """Its `.git` is a file that says where its git folder is: git is asked there."""
     main, linked = tmp_path / "main", tmp_path / "linked"
     main.mkdir()
     (main / "a.txt").write_bytes(b"A\n")
     repository(main)
     in_repo(main, "worktree", "add", "-q", "-b", "other", str(linked))
     (linked / "a.txt").write_bytes(b"B\n")
-    kept = tmp_path / "kept"
-    kept.mkdir()
-    (kept / "before").write_bytes(b"A\n")
-    (kept / "after").write_bytes(b"B\n")
-    sha, whole = git.commit(
-        linked, ["a.txt"], "take it", sides={"a.txt": (kept / "before", kept / "after")}
-    )
-    assert sha == in_repo(linked, "rev-parse", "HEAD") and whole == []
+    assert git.repository(linked)
+    in_repo(linked, "commit", "-qam", "take it")
+    sha = in_repo(linked, "rev-parse", "HEAD")
     assert "1 insertion(+), 1 deletion(-)" in git.summary(linked, sha)
     assert in_repo(main, "log", "--format=%s", "other") == "take it\nas it was"
     assert in_repo(linked, "status", "--porcelain") == ""

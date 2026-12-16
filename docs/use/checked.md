@@ -25,8 +25,8 @@ way a session in Claude Code checks it:
 
 [![Checked: your message, each agent running the tests of its own change on its branch, its card waiting for take_in or your Merge, the Orchestrator taking the work in and calling run_checks, which only measures - green, red or not complete - and the Checked section under the answer; a review is a Reviewer the Orchestrator opens; when run_checks answers red, what failed is said as data, flaky and failing-before tests are said apart, and the Orchestrator judges; where you set the test command, the checks by kind of work, KOLONİ's test runs and the longest command](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
 
-*What runs, and who decides: nothing by itself at an answer's end; the agents' own tests, the
-Orchestrator's `run_checks`, and the Checked section from KOLONİ's record.*
+*What runs, and who decides: nothing by itself at an answer's end; the tests each agent runs itself,
+the Orchestrator's `run_checks`, and the Checked section from KOLONİ's record.*
 
 Under the answer, a **Checked** section says what ran and how it went, written from KOLONİ's own
 records, never from the model's words. Where no check ran after the answer's change it says so in one
@@ -90,7 +90,7 @@ KOLONİ never guesses a project's test command. It runs, in this order:
 
 Where none gives a command, the section says "No test command: nothing was run (set one on the
 project map, …)" and the answer is not complete. Every check that runs the project's tests reads this
-one list: `run_checks`, an agent's card's own tests and `try_changes_together`.
+one list: `run_checks` and `try_changes_together`.
 
 ### From your CI
 
@@ -215,11 +215,9 @@ failed. A changed component is looked at on the chat's preview, where one runs.
 ## New and removed tests
 
 The test files the work added or changed are named: "New tests: tests/test_a.py". A test file it
-deleted is named in one line, "Test file removed: tests/test_x.py" - a fact, never a failure. An
-agent's card runs the tests that agent wrote or changed,
-only those, in its working copy, before the card asks - its card says how they went; one that wrote
-no test says "No tests of its own to run before it is added - every test runs when the Orchestrator
-calls run_checks."
+deleted is named in one line, "Test file removed: tests/test_x.py" - a fact, never a failure. No
+test runs on an agent's card before its work goes in (0.2.0): the agent runs the tests near its change
+itself and says how they went, and `run_checks` runs them once the work is in.
 
 ## Coverage
 

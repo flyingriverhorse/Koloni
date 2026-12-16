@@ -548,15 +548,6 @@ def _kept_the_projects(one: dict) -> bool:
     return one["state"] == "refused" and one.get("chose") == "project"
 
 
-def _root_changed(copy: copies.Copy, files: dict[str, dict]) -> bool:
-    """Whether a copy of one part is about to change a file at the project
-    root - one every part reads, which a check run in that copy alone does not vouch for.
-    (A whole copy's check vouches for them; a root lockfile waits from any copy: `_root_lock`.)"""
-    return copy.part is not None and any(
-        "/" not in path for path, one in files.items() if one["state"] in OPEN
-    )
-
-
 def _root_lock(copy: copies.Copy, path: str) -> str | None:
     """Why a lockfile at the project root changed from a working copy - whole
     or of one part - is taken only on the user's word (`ROOT_LOCKS`); None for any other file."""
@@ -973,9 +964,9 @@ def _keep_aside(keep_in: Path, rel: str, data: bytes) -> str:
 
 
 def prune_commit_sides(runtime_root: Path, session) -> None:
-    """Take away what was kept of taken files for their commit (`_keep_sides`: copies of the
-    project's files) where none will be offered by a kept card: gone, committed - or offered before
-    0.2.0, which no card offers any more."""
+    """Take away what was kept of taken files for their commit (copies of the project's files,
+    kept before 0.2.0) where none will be offered by a kept card: gone, committed - or offered
+    before 0.2.0, which no card offers any more."""
     with contextlib.suppress(OSError):
         for folder in (runtime_root / "commit-sides").iterdir():
             m = session.get(Merge, folder.name)

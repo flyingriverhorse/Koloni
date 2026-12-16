@@ -126,7 +126,7 @@ What waits:
 ## A team's work: its lead's branch card
 
 Since 0.2.0 a recipe's work is its team lead's git branch, waiting on **one** card - the lead's - like
-any agent's branch: its files, its own tests (passed, failed or none) and **Merge** / **Discard**. The
+any agent's branch: its files and **Merge** / **Discard** - its lead's report says which tests ran. The
 Orchestrator usually takes it in with `take_in` and says so; the card stays yours to merge or discard
 until then. Two teams, two cards. There is no **Teams' work is ready** card any more, no **Fix the
 findings** and no **Ask for changes**: to have the work changed, say so in the chat - the Orchestrator

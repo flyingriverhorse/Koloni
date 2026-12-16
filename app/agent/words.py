@@ -54,8 +54,6 @@ CHECK_LEFT = "what it changed in the copy itself could not be put back: {files}"
 AGENT_TERMINAL = frozenset({"completed", "failed", "cancelled", "rejected", "interrupted"})
 # How a file of a working copy stands while it can still be taken into the project.
 OPEN = ("ready", "merged", "conflict")
-# `files` (a Take in of some of a card's files) where all of it goes in: a branch's.
-SOME_NOT_HERE = "only Take in takes some of a card's files: all of it goes here"
 
 # view_image - the name its copy takes by its type, and what the result says where the
 # model is shown it (`_history` sends it then).
@@ -294,7 +292,9 @@ REVIEW_YOURS = (
 RUN_CHECKS_LEAD = (
     'When the user ties a step to a condition ("if the tests pass, commit / push / merge"), call '
     "run_checks, wait for its answer, and take that step only on `CHECKS: green`; otherwise fix "
-    "the work or tell the user - never assume the condition holds. A green answer may say that "
+    "the work or tell the user - never assume the condition holds. Work still waiting on an "
+    "agent's branch is not in the project, so run_checks does not test it: take_in says how to "
+    "go about it. A green answer may say that "
     "fewer tests ran than at the last passing run, or that a test file was removed: a fact for "
     "you to judge and to say in your answer."
 )

@@ -19,18 +19,16 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from sqlalchemy import func, literal_column, or_, select
 
-from app.agent import merge
 from app.agent.before_mixin import NOT_YOURS
 from app.agent.check_runs_mixin import SLOT_BUSY, WORKERS_ENV, Check, Slots
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.words import TESTS_TAIL_LINES
-from app.checked import checks_now, failures, ledger, proof, proof_related, test_found
+from app.checked import checks_now, failures, ledger, proof, test_found
 from app.checked.proof import Change, Row, TestRun
 from app.db.models import (
     Agent,
     Command,
     FileChange,
-    Merge,
     Message,
     ToolCall,
     now,
@@ -39,7 +37,6 @@ from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.shapes.serialize import message_out
 from app.shell.commands import web_off_reason
-from app.teams.roles import title_of
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 from app.workspace import Workspace, is_secret, secret_in_project
@@ -778,7 +775,7 @@ class ProofMixin:
     @staticmethod
     async def _tests_put_back(copy, was: dict, kept: dict) -> None:
         """What the tests wrote in the Orchestrator's copy (a report, a cache) is not the turn's
-        work: put back, as the Take-in check's is (`_check`) - never taken in, nor kept aside for
+        work: put back (`Copy.put_back`) - never taken in, nor kept aside for
         the user. shortcut: a run that was stopped leaves its files in the copy; put them back
         there too if a kept copy is seen holding them."""
         if copy is None:
@@ -840,9 +837,9 @@ class ProofMixin:
             counted = [one for one in (held.rows if held else []) if one["kind"] == "count"]
             return [proof.row("not_checked", "note", proof.NOT_CHECKED_AT_WORK), *counted]
         waiting = self._waiting_rows(session, found)
-        if held is None or not held.rows:  # (run_checks was not called: Take in's own checks said)
+        if held is None or not held.rows:  # (run_checks was not called)
             said = proof.row("not_checked", "note", checks_now.NOT_CHECKED_ASKED)
-            return [said, *self._take_in_rows(session, run_id), *waiting]
+            return [said, *waiting]
         later = proof.last_change(session, run_id, also=self._said_scope(session, run_id))
         again = (
             [proof.row("tests", "not_run", checks_now.NOT_AGAIN_ASKED)]
@@ -852,7 +849,6 @@ class ProofMixin:
         tested = [
             *self._test_rows(session, run_id, lead.agent_id if lead else None, found, held),
             *self._kinds_left(session, run_id, found, held),
-            *self._take_in_rows(session, run_id),
         ]
         # (Said where the command is why it was tested - no recorded change, or
         # only documents: a change of code on record is tested anyway, and says nothing more.)
@@ -864,31 +860,6 @@ class ProofMixin:
             else []
         )
         return [*unrecorded, *held.rows, *tested, *again, *waiting]  # (test rows: `TestAskMixin`)
-
-    @staticmethod
-    def _take_in_rows(session, run_id: str) -> list[Row]:
-        """What Take in's check of each sub-agent's work that went in could not run, and why (a
-        part whose command cannot run just its files, one with none) - said here as on its card,
-        never left out of a pass: once for each reason, with whose work it was (F636: one row a
-        piece, a candidate's that stayed out too)."""
-        found = session.execute(
-            select(Merge.check, Merge.files, Agent.name)
-            .join(Agent, Agent.id == Merge.agent_id)
-            .where(Merge.run_id == run_id)
-            .order_by(Merge.created_at, literal_column("merges.rowid"))
-        ).all()
-        whose: dict[str, dict[str, None]] = {}
-        for check, files, name in found:
-            if any(one.get("state") == "applied" for one in files or []):
-                for said in (check or {}).get("said") or []:
-                    if said != proof_related.NO_OWN_TESTS:
-                        whose.setdefault(said, {})[title_of(name)] = None
-        return [
-            proof.row(
-                "take_in", "note", f"Take in's check of {merge._named(list(names))}'s work: {said}"
-            )
-            for said, names in whose.items()
-        ]
 
     @staticmethod
     def _waiting_rows(session, found: list[Change]) -> list[Row]:

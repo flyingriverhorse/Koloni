@@ -332,12 +332,12 @@ READS_AS_ORDERS = (
 # (`TogetherMixin`, `app.agent.together`).
 TRY_TOGETHER_SCHEMA = _fn(
     "try_changes_together",
-    "Before the user's Take in, try whether the work two or more of your agents of this turn left "
-    "waiting - each in its own working copy, not in the project yet - also works together. KOLONİ "
-    "brings their changes, in the order you give, into a temporary copy of the project, file by "
-    "file as Take in would (a file two of them changed is merged line by line), and runs the "
-    "project's own test commands there. The project and the agents' copies are not changed, "
-    "nothing is taken in, and the temporary copy is removed. The first line of the answer is "
+    "Before their work is taken in, try whether the work two or more of your agents of this turn "
+    "left waiting - each on its own branch, not in the project yet - also works together. KOLONİ "
+    "brings their changes, in the order you give, into a temporary copy of the project (a file "
+    "two of them changed is merged with git's own three-way merge), and runs the project's own "
+    "test commands there. The project and the agents' branches are not changed, nothing is taken "
+    "in, and the temporary copy is removed. The first line of the answer is "
     "`TOGETHER: green`, `TOGETHER: red`, `TOGETHER: conflict` (two of them changed the same lines "
     "of a file: named, nothing resolved, no test run) or `TOGETHER: not complete`.",
     {

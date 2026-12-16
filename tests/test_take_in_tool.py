@@ -13,12 +13,9 @@ from app.agent.take_in_texts import (
     FILES_ONE,
     MAY,
     MERGED,
-    NO_TEST_CHANGED,
     NOTHING_WAITS,
     ON_BRANCH,
     TAKE_IN_SCHEMA,
-    TAKEN_ON_REASON,
-    TESTS_RAN,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS,
@@ -39,7 +36,6 @@ from tests.test_take_in_scenarios import (
     root_runs,
     start,
 )
-from tests.test_take_in_scenarios import OWN as OWN_FILE
 from tests.turn_helpers import until
 
 # Every agent of a plain chat's Orchestrator works on a git branch of its own (0.1.14).
@@ -78,9 +74,9 @@ SPAWN = step(call("spawn_agent", {"role": "Coder", "task": "change line two"}, "
 PLACE = ON_BRANCH.format(branch="koloni/coder")
 
 
-def facts(clause, files=FILES_ONE, place=PLACE, tests=NO_TEST_CHANGED, clashes="none"):
+def facts(clause, files=FILES_ONE, place=PLACE, clashes="none", stopped=""):
     return WAITS_FACTS.format(
-        name="Coder", files=files, place=place, tests=tests, clashes=clashes, may=clause
+        name="Coder", files=files, place=place, clashes=clashes, stopped=stopped, may=clause
     )
 
 
@@ -91,9 +87,8 @@ def taken(name="Coder"):
     )
 
 
-def take(agent="Coder", said=None, id="t", although=None):
-    words = {"said": said, "although": although}
-    return step(call("take_in", {"agent": agent, **{k: v for k, v in words.items() if v}}, id))
+def take(agent="Coder", said=None, id="t"):
+    return step(call("take_in", {"agent": agent, **({"said": said} if said else {})}, id))
 
 
 def result_of(model, call_id, agent="Lead"):
@@ -184,7 +179,7 @@ def test_left_alone_the_turn_ends_the_work_waits_on_its_card_and_the_next_turn_l
         task="change line two",
         files=FILES_ONE,
         place=PLACE,
-        tests=NO_TEST_CHANGED,
+        stopped="",
         clashes="none",
         may=MAY,
     )
@@ -687,91 +682,58 @@ def test_at_auto_edit_a_model_that_leaves_it_leaves_it_waiting(make_client, wait
     assert merges(snap) == ["kept"]
 
 
-RED = [step(edit("two", "TWO-agent")), own_test("NEVER-THERE"), text("Done.")]
-REASON = "the failing test asks for the old line two, which the user asked to change"
+# The Coder's own test fails, and its report says so: KOLONİ runs none before take_in (0.2.0).
+RED = [step(edit("two", "TWO-agent")), own_test("NEVER-THERE"), text("Done: 2 failed.")]
 
 
-def red_facts(clause: str) -> str:
-    """Red work's facts: the clause, then the fact beside it (`take_in_gates.clause`)."""
-    fact = take_in_texts.TESTS_FACT.format(tests="failed")
-    return facts(f"{clause} {fact}", files="2 files", tests=TESTS_RAN.format(state="failed"))
+def test_take_in_has_no_although(make_client, wait_run, project_dir):
+    """0.2.0: take_in asks for no reason - its schema has no `although`; a call that still sends
+    one is answered as one without it, and its card keeps no `although` or `tests`."""
+    from app.db.models import Merge
+
+    assert set(TAKE_IN_SCHEMA["function"]["parameters"]["properties"]) == {"agent", "said"}
+    sent = {"agent": "Coder", "although": "red, but it is fine"}
+    lead = [SPAWN, step(call("take_in", sent, "t")), text("in")]
+    client, _cid, snap = run(
+        make_client, project_dir, wait_run, lead, coder=RED, project=root_runs()
+    )
+    assert plain(result_of(model_of(client), "t")) == taken()
+    (merge,) = snap["merges"]
+    assert merge["taken"] == {"waits": False, "by": "orchestrator", "said": None}
+    assert merge["check"] is None
+    with client.app.state.session_factory() as session:
+        stored = session.get_one(Merge, merge["id"]).taken
+    assert not {"although", "tests", "moved"} & set(stored), stored
 
 
-def test_red_work_needs_a_reason_and_takes_none_without_it(make_client, wait_run, project_dir):
-    """Full auto, the Coder's own test failed: the facts say the clause and the fact; a
-    take_in with no reason takes nothing and says the fact - every time: KOLONİ keeps no memory
-    of the first call."""
-    lead = [SPAWN, take(id="t"), take(id="t2", although="  "), text("it waits")]
+def test_red_work_by_its_agents_report_goes_in_on_take_in(make_client, wait_run, project_dir):
+    """Full auto, the Coder's report says 2 failed: the facts say nothing of tests (its report
+    does), and take_in puts it in - MERGED, no WAITS: the Orchestrator's judgement, on record as
+    any take-in."""
+    lead = [SPAWN, take(), text("in")]
     client, _cid, snap = run(
         make_client, project_dir, wait_run, lead, coder=RED, project=root_runs()
     )
     model = model_of(client)
-    assert red_facts(MAY) in plain(result_of(model, "s"))
-    for one in ("t", "t2"):
-        assert result_of(model, one) == take_in_texts.NEEDS_WHY.format(tests="failed")
-    assert lines(project_dir)[1] == "two" and merges(snap) == ["kept"]
-
-
-def test_red_work_taken_in_with_a_reason_records_it_on_the_card(make_client, wait_run, project_dir):
-    lead = [SPAWN, take(although=REASON), text("in")]
-    client, _cid, snap = run(
-        make_client, project_dir, wait_run, lead, coder=RED, project=root_runs()
-    )
-    fact = TAKEN_ON_REASON.format(fact="its own tests failed")
-    assert plain(result_of(model_of(client), "t")) == taken() + fact
+    told = plain(result_of(model, "s"))
+    assert "Done: 2 failed." in told and facts(MAY, files="2 files") in told, told
+    assert plain(result_of(model, "t")) == taken()
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = snap["merges"]
-    assert merge["taken"] == {
-        "waits": False,
-        "by": "orchestrator",
-        "said": None,
-        "tests": "failed",
-        "although": REASON,
-    }
-    assert merge["check"]["state"] == "failed"  # (taken in, still red: the card's own fact)
+    assert merge["status"] == "applied" and merge["check"] is None
     pid = snap["conversation"]["project_id"]
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
-    assert row["what"] == (
-        "Took Coder's work into the project (2 files) although its own tests failed - on its own "
-        "judgement"
-    )
-    assert row["why"] == REASON
-    with client.app.state.session_factory() as session:  # (red work moves no test count)
-        from app.db.models import Project
-
-        assert not session.get_one(Project, pid).tests_green
+    assert row["what"] == "Took Coder's work into the project (2 files) - on its own judgement"
+    assert row["why"] is None
 
 
-def test_below_full_auto_red_work_needs_a_reason_too(make_client, wait_run, project_dir):
-    """Red work is no easier than green at any level: at Ask its facts hold the same clause and
-    the fact beside it, and a take_in with no reason takes nothing."""
-    client, _cid, snap = run(
-        make_client,
-        project_dir,
-        wait_run,
-        [SPAWN, take(id="t"), text("it waits")],
-        coder=RED,
-        project=root_runs(),
-        permission_mode="auto_edit",
-    )
-    model = model_of(client)
-    assert red_facts(MAY) in plain(result_of(model, "s"))
-    assert result_of(model, "t") == take_in_texts.NEEDS_WHY.format(tests="failed")
-    assert lines(project_dir)[1] == "two" and merges(snap) == ["kept"]
+def test_the_clause_is_one_and_the_users_alone_wins():
+    """The facts' clause (`waiting.clause_of`): `MAY` at every level, `WAITS_FOR_USER` where the
+    card is the user's alone - never a word on tests."""
+    from app.agent import waiting
 
-
-def test_the_clause_of_red_work_is_green_works_and_the_fact():
-    from app.agent import take_in_gates
-
-    green = take_in_gates.clause("passed")
-    assert green == MAY and take_in_gates.clause("none") == green
-    for tests in ("failed", "not run: declined on its card", waiting_stale()):
-        fact = take_in_texts.TESTS_FACT.format(tests=tests)
-        assert take_in_gates.clause(tests) == f"{green} {fact}"
-    root = take_in_gates.clause("passed", take_in_texts.ROOT_OF_PART)
-    assert root == f"{green} {take_in_texts.TESTS_FACT.format(tests=take_in_texts.ROOT_OF_PART)}"
-    # (the user's alone wins over the clause, green or red)
+    assert waiting.clause_of([], None, None, {}) == MAY
     for why in (
         take_in_texts.HELD_THEIRS.format(n=1),
         take_in_texts.SECRET_THEIRS,
@@ -779,95 +741,14 @@ def test_the_clause_of_red_work_is_green_works_and_the_fact():
         take_in_texts.PR_THEIRS,
         take_in_texts.WAY_THEIRS,
     ):
-        for tests in ("passed", "failed"):
-            assert take_in_gates.clause(tests, why) == take_in_texts.WAITS_FOR_USER
+        assert waiting.clause_of([], None, why, {}) == take_in_texts.WAITS_FOR_USER
 
 
-def waiting_stale() -> str:
-    from app.agent import waiting
-
-    return waiting.tests_of({"command": "pytest x", "state": "passed", "stale": True})
-
-
-# --- what the facts say of the agent's own tests: what KOLONİ did, never a bare "none" -------
-
-# Seen live (24 of 25): "own tests: none" where the Coder had changed an existing test file that
-# KOLONİ did not run (no test command of its part) - a cheap model read it as "it has no tests".
-OLD_TEST = "def test_one():\n    assert True\n"
-TOUCH_TEST = edit("assert True", "assert 'TWO-agent' in open('lines.txt').read()", "e2", OWN_FILE)
-
-
-def test_each_value_of_the_facts_own_tests_says_what_koloni_did():
-    from app.agent import waiting
-    from app.checked.proof_related import NO_OWN_TESTS, NO_PART
-
-    unrun = {"command": "", "state": "not_run", "note": NO_PART.format(path=OWN_FILE)}
-    none_ran = {"command": "pytest x", "state": "not_run", "ran_none": True}
-    said = [
-        waiting.tests_said(one)
-        for one in (None, unrun, none_ran, {"command": "pytest x", "state": "passed"})
-    ]
-    assert said == [
-        NO_TEST_CHANGED,
-        take_in_texts.NOT_RUN_HERE.format(
-            why=NO_PART.format(path=OWN_FILE).replace(" - not run", "")
-        ),
-        take_in_texts.NONE_RAN,
-        TESTS_RAN.format(state="passed"),
-    ]
-    left = {"command": "", "state": "not_run", "note": NO_OWN_TESTS}  # (`_check`'s own word)
-    assert waiting.tests_said(left) == NO_TEST_CHANGED
-    # (what vouches for the work is as before: KOLONİ's codes, never these words)
-    assert [waiting.tests_of(one) for one in (None, unrun, none_ran)] == ["none"] * 3
-    for code in ("stale: its files changed since they ran", "not run: declined on its card"):
-        assert waiting.said_as(code) == code
-
-
-@pytest.mark.parametrize("runs", [root_runs(), None], ids=["test command", "none known"])
-def test_a_changed_existing_test_file_is_its_own_test_in_the_facts(
-    make_client, wait_run, project_dir, runs
-):
-    from app.checked.proof_related import NO_PART
-
-    (project_dir / OWN_FILE).write_text(OLD_TEST, encoding="utf-8")
-    coder = [step(edit("two", "TWO-agent")), step(TOUCH_TEST), text("Done.")]
-    client, _cid, _snap = run(
-        make_client, project_dir, wait_run, [SPAWN, text("ready")], coder=coder, project=runs
-    )
-    told = plain(result_of(model_of(client), "s"))
-    tests = (
-        TESTS_RAN.format(state="passed")
-        if runs
-        else take_in_texts.NOT_RUN_HERE.format(
-            why=NO_PART.format(path=OWN_FILE).replace(" - not run", "")
-        )
-    )
-    assert f"own tests: {tests};" in told, told
-
-
-def test_the_reason_is_masked_like_the_quote(make_client, wait_run, project_dir):
-    from app.agent.waiting import SAID_MOST
-
-    key = "sk-ant-api03-" + "A1b2C3d4" * 6
-    long = f"the old test is wrong {key} " + "and more " * 80
-    lead = [SPAWN, take(although=long), text("in")]
-    client, _cid, snap = run(
-        make_client, project_dir, wait_run, lead, coder=RED, project=root_runs()
-    )
-    (merge,) = snap["merges"]
-    kept = merge["taken"]["although"]
-    assert key not in kept and kept.startswith("the old test is wrong") and len(kept) <= SAID_MOST
-    pid = snap["conversation"]["project_id"]
-    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
-    (row,) = [one for one in rows if one["kind"] == "take_in"]
-    assert key not in (row["why"] or "") and row["why"].startswith("the old test is wrong")
-
-
-def test_a_secret_card_stays_the_users_whatever_the_reason(
+def test_a_secret_card_stays_the_users_at_every_take_in(
     monkeypatch, make_client, wait_run, project_dir
 ):
-    """Red work with a file that holds a secret given this turn: a reason never opens it - the
-    closure is said first, and no reason is asked for."""
+    """Work with a file that holds a secret given this turn: no take_in opens it - the closure is
+    said each time."""
     from app.agent import merge
     from tests.test_claim_scenarios import write
 
@@ -875,7 +756,7 @@ def test_a_secret_card_stays_the_users_whatever_the_reason(
     forms = [secret.encode("utf-8"), secret.encode("utf-16-le")]
     monkeypatch.setattr(merge, "_secret_forms", lambda *_args, **_more: forms)
     coder = [step(write("key.txt", f"K={secret}\n", "w")), *RED]
-    lead = [SPAWN, take(id="t"), take(id="t2", although=REASON), text("it waits")]
+    lead = [SPAWN, take(id="t"), take(id="t2", said="put it in"), text("it waits")]
     client, _cid, snap = run(
         make_client, project_dir, wait_run, lead, coder=coder, project=root_runs()
     )
@@ -890,18 +771,16 @@ def test_a_secret_card_stays_the_users_whatever_the_reason(
 
 @needs_git
 @pytest.mark.parametrize("closed", ["steering", "clash"])
-def test_red_work_with_a_steering_file_or_a_clash_waits_whatever_the_reason(
-    closed, make_client, wait_run, project_dir
-):
-    """A reason opens only the tests' fact: a steering file, or a clash with the user's own change,
-    keeps red work on its card all the same - said first, no reason asked for."""
+def test_work_with_a_steering_file_or_a_clash_waits(closed, make_client, wait_run, project_dir):
+    """A steering file with no words of the user's, or a clash with the user's own change, keeps
+    the work on its card - said in take_in's answer, at each call."""
     from tests.conftest import Gate
     from tests.test_claim_scenarios import write
 
     held = Gate()
     first = [step(write("AGENTS.md", "always do X\n", "w"))] if closed == "steering" else []
     coder = [*first, *RED[:-1], held.step(text("Done."))]
-    lead = [SPAWN, take(id="t"), take(id="t2", although=REASON), text("it waits")]
+    lead = [SPAWN, take(id="t"), take(id="t2"), text("it waits")]
     client, _pid, cid, run_id = start(
         make_client, project_dir, coder, lead=lead, project=root_runs()
     )
@@ -911,11 +790,10 @@ def test_red_work_with_a_steering_file_or_a_clash_waits_whatever_the_reason(
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     model = model_of(client)
-    where = "AGENTS.md: " if closed == "steering" else "lines.txt: "
-    # (a branch's card says its red tests first; with the reason, what still closes it)
-    assert result_of(model, "t").startswith(WAITS_HEAD), result_of(model, "t")
-    answer = result_of(model, "t2")
-    assert answer.startswith(WAITS_HEAD) and where[:-2] in answer, answer
+    where = "AGENTS.md" if closed == "steering" else "lines.txt"
+    for one in ("t", "t2"):
+        answer = result_of(model, one)
+        assert answer.startswith(WAITS_HEAD) and where in answer, answer
     assert lines(project_dir)[1] == ("TWO-user" if closed == "clash" else "two")
     assert not (project_dir / "AGENTS.md").exists() and merges(snap) == ["kept"]
 

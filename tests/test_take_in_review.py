@@ -1,27 +1,17 @@
 """0.1.14 take_in, after its two security reviews: a call names ONE card - by its handle, or by a
 name that fits one takeable card and no other agent of this turn - an agent told to go on is no
-card to take, a Stop never drops waiting work nor splits a take-in from its record, tests that did
-not vouch for the work want the Orchestrator's reason (0.1.14's S1: once a lock), take_in is a plain chat turn's the user started, and every
-Orchestrator kind is offered it (its sub-agents never). Each written failing first: the reviews'
+card to take, a Stop never drops waiting work nor splits a take-in from its record, take_in is a
+plain chat turn's the user started, and every Orchestrator kind is offered it (its sub-agents never). Each written failing first: the reviews'
 probes (`scratchpad/rev-t1`, `rev-t1b`) on `fca4e2da` and `48ff7476`."""
 
 import asyncio
-import pathlib
 import re
 from functools import partial
 
-import pytest
-
-from app.agent import take_in_gates, waiting
 from app.agent.take_in_texts import (
     ALREADY_IN,
-    MAY,
-    NEEDS_WHY,
     NOTHING_WAITS,
-    ROOT_OF_PART,
     TAKE_IN_SCHEMA,
-    TAKEN_ON_REASON,
-    TESTS_FACT,
     WAITS,
 )
 from tests.conftest import Gate
@@ -37,9 +27,7 @@ from tests.test_take_in_scenarios import (
     edit,
     lines,
     needs_git,
-    own_test,
     repository,
-    root_runs,
     start,
 )
 from tests.test_take_in_tool import (
@@ -268,133 +256,6 @@ def test_a_stop_during_a_kept_pieces_take_in_leaves_it_in_and_on_record(
     assert [one["kind"] for one in rows].count("take_in") == 1
 
 
-def test_a_stop_as_the_agents_tests_run_keeps_its_work_on_its_card(
-    make_client, wait_run, project_dir
-):
-    """The review's probe: a Stop while the agent's own tests ran, 5 s - answered, and the work
-    went in after. Now nothing is taken in on that path, the tests are cut short and say so, and
-    the work waits on its card - takeable only with the Orchestrator's reason (S1)."""
-    body = "import time\ntime.sleep(5)\nassert True"
-    coder = [step(edit("two", "TWO-agent")), own_test(body=body), text("Done.")]
-    client, _pid, cid, run_id = start(
-        make_client, project_dir, coder, lead=[SPAWN, take(id="t"), text("in")], project=root_runs()
-    )
-    until(client, cid, lambda s: any(c["status"] == "running" for c in s["commands"]), timeout=LONG)
-    client.post(f"/api/runs/{run_id}/cancel")
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert lines(project_dir)[1] == "two"
-    (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and merge["taken"]["waits"] is True
-    tests = waiting.tests_of(merge["check"])
-    assert tests.startswith("not run") and pathlib.Path(merge["kept_in"]).exists()
-    model = model_of(client)
-    # (the stopped turn's steps gone)
-    model.by_agent["Lead"] = [
-        take(id="t2"),
-        take(id="t3", although="I read the change"),
-        text("in"),
-    ]
-    snap = again(client, cid, "take it in", wait_run)
-    assert result_of(model, "t2") == NEEDS_WHY.format(tests=tests)
-    fact = TAKEN_ON_REASON.format(fact="its own tests did not run")
-    assert plain(result_of(model, "t3")) == taken() + fact
-    assert lines(project_dir)[1] == "TWO-agent"
-    (merge,) = snap["merges"]
-    assert (
-        merge["taken"]["tests"] == "not_run" and merge["taken"]["although"] == "I read the change"
-    )
-
-
-@pytest.mark.parametrize("where", ["_own_check"])  # (`_copy_changes`: gone, K3b-2)
-def test_a_stop_before_its_tests_run_keeps_the_work_on_its_card(
-    where, monkeypatch, make_client, wait_run, project_dir
-):
-    """The third review's probe: a Stop inside the facts' first looks left no card and the
-    changes "discarded" - where 0.1.13's own way in keeps the copy. Now it is on its card."""
-    from app.agent import AgentRunner
-
-    real, armed = getattr(AgentRunner, where), [1]
-
-    async def hooked(self, ctx, *args, **more):
-        if armed and ctx.depth:
-            armed.clear()
-            self.cancel(ctx.run_id)  # (what the Stop button's route calls)
-            await asyncio.sleep(0.05)
-        return await real(self, ctx, *args, **more)
-
-    monkeypatch.setattr(AgentRunner, where, hooked)
-    client, _pid, cid, run_id = start(make_client, project_dir, CODER, lead=[SPAWN, text("ready")])
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert lines(project_dir)[1] == "two"
-    (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and pathlib.Path(merge["kept_in"]).exists(), merge
-    assert {c["status"] for c in snap["file_changes"]} == {"in_copy"}
-
-
-def test_an_error_as_its_tests_run_keeps_the_work_on_its_card(
-    monkeypatch, make_client, wait_run, project_dir
-):
-    """The third review's probe: an error from `_check` (the copy unread, a disk error) - the work
-    ends on a card, as `_into_project` keeps one on an error."""
-    from app.agent import AgentRunner
-
-    async def broken(self, ctx, copy, files, check, *rest, **more):
-        raise OSError(5, "made-up: the copy could not be read")
-
-    monkeypatch.setattr(AgentRunner, "_check", broken)
-    coder = [step(edit("two", "TWO-agent")), own_test("TWO-agent"), text("Done.")]
-    client, _pid, cid, run_id = start(
-        make_client, project_dir, coder, lead=[SPAWN, text("ready"), text("x")], project=root_runs()
-    )
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    assert lines(project_dir)[1] == "two"
-    (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and pathlib.Path(merge["kept_in"]).exists(), merge
-
-
-# --- 3: what the tests said, as true; red work of an earlier turn --------------------------
-
-
-def test_tests_that_did_not_vouch_for_the_work_are_said_so_and_want_a_reason():
-    held = {"command": "pytest x", "state": "not_run", "note": "not run: declined on its card"}
-    stale = {"command": "pytest x", "state": "passed", "stale": True}
-    cut = {"command": "pytest x", "state": "failed", "note": "it was cut short before it ended"}
-    said = [waiting.tests_of(one) for one in (held, stale, cut)]
-    assert said[0] == "not run: declined on its card" and said[1].startswith("stale")
-    assert said[2] == "not run: it was cut short before it ended"
-    for tests in said:
-        assert take_in_gates.unvouched(tests, None) == tests
-        assert take_in_gates.clause(tests).endswith(TESTS_FACT.format(tests=tests))
-    assert (
-        waiting.tests_of({"command": "", "state": "not_run", "note": "none of its own"}) == "none"
-    )
-
-
-def test_red_work_of_an_earlier_turn_says_its_tests_failed_and_its_row_so(
-    make_client, wait_run, project_dir
-):
-    coder = [step(edit("two", "TWO-agent")), own_test("NEVER-THERE"), text("Done.")]
-    client, cid, _snap = run(
-        make_client, project_dir, wait_run, [SPAWN, text("red")], coder=coder, project=root_runs()
-    )
-    red = f"{MAY} {TESTS_FACT.format(tests='failed')}"
-    assert take_in_gates.clause("failed") == red
-    assert take_in_gates.clause("passed") == MAY
-    model = model_of(client)
-    words = "the user said to put it in even so"
-    model.by_agent["Lead"] += [take(id="t2"), take(id="t3", although=words), text("in")]
-    snap = again(client, cid, "put it in even so", wait_run)
-    assert red in model.calls_of["Lead"][-1][0]["content"]
-    assert result_of(model, "t2") == NEEDS_WHY.format(tests="failed")
-    fact = TAKEN_ON_REASON.format(fact="its own tests failed")
-    assert plain(result_of(model, "t3")) == taken() + fact
-    pid = snap["conversation"]["project_id"]
-    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
-    (row,) = [one for one in rows if one["kind"] == "take_in"]
-    assert "although its own tests failed - on its own judgement" in row["what"]
-    assert row["why"] == words
-
-
 # --- D: what the tool says is what it does ------------------------------------------------
 
 
@@ -500,8 +361,8 @@ def test_a_part_agents_root_file_goes_in_with_its_branch_and_needs_no_reason(
     make_client, wait_run, tmp_path
 ):
     """A part's agent that changes a root file: once a part copy's file its part's check did not
-    vouch for (`ROOT_OF_PART`, a reason asked) - since K2 the agent works on a branch of the whole
-    project, and the root file is on its card and merges with the rest, as any agent's."""
+    vouch for (a reason asked) - since K2 the agent works on a branch of the whole project, and
+    the root file is on its card and merges with the rest, as any agent's."""
     from tests.test_claim_scenarios import write
     from tests.test_copy_part import parts_repo
 
@@ -520,7 +381,7 @@ def test_a_part_agents_root_file_goes_in_with_its_branch_and_needs_no_reason(
     client.patch(f"/api/conversations/{cid}", json=settings)
     snap = again(client, cid, "go", wait_run)
     went = result_of(model_of(client), "t")
-    assert went.startswith("MERGED ") and ROOT_OF_PART not in went, went
+    assert went.startswith("MERGED "), went
     assert (root / "notes.txt").read_text() == "a root note\n"
     (merge,) = snap["merges"]
-    assert merge["status"] == "applied" and merge["taken"].get("tests") != "root"
+    assert merge["status"] == "applied" and merge["check"] is None

@@ -219,7 +219,7 @@ want to look first or that it should not go in yet
 ([Sub-agents](../use/permissions.md#sub-agents)); left alone, the work waits on its card for you.
 
 The Orchestrator is told the facts of each piece of work with its agent's report ("WAITS: Coder's work is
-not in the project - 2 files on koloni/coder-3f2a91; own tests: …"), and each later answer is told what
+not in the project - 2 files on koloni/coder-3f2a91; clashes: none. …"), and each later answer is told what
 still waits. `take_in` names the agent ("Coder", or "Coder #3f2a91" where two pieces bear one name), and may
 quote the words of yours it relies on (`said`). The first line of its answer says what happened:
 
@@ -227,7 +227,6 @@ quote the words of yours it relies on (`said`). The first line of its answer say
 |---|---|
 | `MERGED 3f2a91c: koloni/coder-3f2a91 is merged into main. To take it out again, call the git tool with action revert and sha 3f2a91c.` | the branch is in, as that one commit |
 | `MERGED: koloni/coder-3f2a91 brought nothing new - main holds all of its changes already, so no commit was made for it.` | your branch held all of it already: no commit, so none to revert |
-| `TAKEN: …` / `TAKEN IN PART: …` | work that waited in a copy rather than on a branch went in, not committed - all of it, or some files, the rest waiting on its card and why |
 | `ALREADY IN: …` | it went in already, earlier in this work |
 | `WAITS: …` | nothing went in, and why: it waits on its card - the Orchestrator says so in its answer. Where the name it gave matches no work that waits, it says why - an agent of that name is still at work, or its card was withdrawn when the agent went on with new work - and what does wait: "What waits now, each by the name take_in wants: Coder #3f2a91." |
 
@@ -245,13 +244,14 @@ your uncommitted changes are in the way, or where the branch does not merge clea
 to tell the agent to bring its branch up to date first
 ([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card-0114)).
 
-**Red work.** Where the work's own tests failed, ran on an older state, or were stopped or held back
-before they ran, `take_in` takes nothing in unless the Orchestrator gives its reason (`although`):
-"WAITS: its own tests do not vouch for it (…); nothing was taken in." Not where KOLONİ only did not run
-the changed tests itself - their runner cannot run just them: the facts say "KOLONİ did not run its
-changed tests itself (…) - the agent's own report says what it ran", and no reason is asked. With a reason the work goes in, and the card says **Taken in by the
-Orchestrator although its tests failed · it said:** and the reason. Such work still counts as red: it
-moves no test count.
+**Tests** (0.2.0). KOLONİ runs no test before work goes in: the agent's own report, above its facts,
+says which tests it ran and how they went, and `run_checks` runs your project's tests on the project as
+it stands - on this work only once it is in. Red work is no harder to take in than green: it is the
+Orchestrator's judgement, as in your own Claude Code session. Where you asked for it to go in only if
+the tests pass, the Orchestrator leaves work whose report says they failed or did not run - it sends it
+back to its agent or tells you; otherwise it takes it in, calls `run_checks`, and where that is red takes
+it out again with the git tool's revert of the `MERGED` commit, and says so. Where you stopped the agent
+or its team, its facts say "the user stopped it before it finished".
 
 **Taking it back out.** Say "take that back": the Orchestrator calls the git tool's `revert` with the
 commit a `MERGED` answer named - one new commit that takes the work out again, a card at

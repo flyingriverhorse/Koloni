@@ -32,7 +32,8 @@ RUN_CHECKS_SCHEMA = _fn(
     "`CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`. When the user tied a step to "
     'a condition ("if the tests pass" ... commit / push / merge), call this first, wait for its '
     "answer and take that step only on `CHECKS: green`; otherwise fix the work or tell the "
-    "user. Never assume the condition holds.",
+    "user. Never assume the condition holds. Work still waiting on an agent's branch is not in the "
+    "project, so run_checks does not test it: take_in says how to go about it.",
     {
         "tests": {
             "type": "array",

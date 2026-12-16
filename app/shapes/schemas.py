@@ -1394,19 +1394,12 @@ class MergeTakenOut(BaseModel):
     """Who took a card's work in where it was not the user's click: `waits` while it waits for the
     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
-    Work whose own tests did not vouch for it: `tests` - "failed", "not_run", "stale" (they ran on
-    an older state), "moved" (its branch moved since its card: `moved`, what it held then that the
-    card did not show) or "root" (a part copy's root file) - and `although`, its reason, kept as
-    `said` is; None otherwise."""
+    No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
+    development build's stored `tests` / `although` / `moved` are not read."""
 
     waits: bool = False
     by: Literal["orchestrator"] | None = None
     said: str | None = None
-    tests: Literal["failed", "not_run", "stale", "moved", "root"] | None = Field(
-        None, exclude_if=lambda value: value is None
-    )
-    although: str | None = Field(None, exclude_if=lambda value: value is None)
-    moved: str | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class MergeOut(Out):
@@ -1423,7 +1416,7 @@ class MergeOut(Out):
     files: list[MergeFileOut]
     # The folder a kept copy is in ("kept"), until it is decided; None otherwise.
     kept_in: str | None = None
-    # None: the agent wrote or changed no test file - none of its own was run.
+    # None: no check ran - none runs before take-in since 0.2.0; a 0.1.13 card keeps its own.
     check: MergeCheckOut | None = None
     # None: no commit of what was taken is offered.
     commit: MergeCommitOut | None = None

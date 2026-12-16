@@ -40,12 +40,11 @@ _CLOSES = re.compile(
     r"(?:(?:[\w.-]+/[\w.-]+)?#|gh-|https?://\S+?/issues/))(?=\d)"
 )
 # A team's pull request: its body (`AgentRunner._pull_request`). What an agent wrote - its task's
-# name, the files' names, the check, its notes, the role's name - goes in fenced (`fenced`): no
+# name, the files' names, its notes, the role's name - goes in fenced (`fenced`): no
 # @mention, closing keyword or link of it is read by GitHub.
 TEAM_PR_BODY = (
     "{task}\n\nMade by KOLONİ's agents ({name}) on the branch `{branch}`, pushed as one "
-    "commit.\n\n### Changed files\n{files}\n\n### Check\n{check}\n\n"
-    "### {name}'s notes\n{notes}\n"
+    "commit.\n\n### Changed files\n{files}\n\n### {name}'s notes\n{notes}\n"
 )
 TEAM_PR_NOTES = 4000
 
@@ -61,21 +60,20 @@ def fenced(text: str, inline: bool = False) -> str:
 
 
 def team_pr_body(
-    task: str, name: str, branch: str, files: dict, check: str, notes: str, secrets: list[str]
+    task: str, name: str, branch: str, files: dict, notes: str, secrets: list[str]
 ) -> str:
     """A team's pull request's body (`TEAM_PR_BODY`): `secrets` masked out of all it says - its
     notes before they are cut to `TEAM_PR_NOTES` -, what an agent wrote fenced, at most 200
     files listed."""
     listed = "\n".join(f"{path} ({letter})" for path, letter in list(files.items())[:200])
-    task, name, branch, listed, check, notes = (
-        raw.hide(one, secrets) for one in (task, name, branch, listed, check, notes)
+    task, name, branch, listed, notes = (
+        raw.hide(one, secrets) for one in (task, name, branch, listed, notes)
     )
     return TEAM_PR_BODY.format(
         task=fenced(task),
         name=fenced(name, inline=True),
         branch=branch,
         files=fenced(listed),
-        check=fenced(check),
         notes=fenced(notes[:TEAM_PR_NOTES] or "(none)"),
     )
 

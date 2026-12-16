@@ -20,7 +20,7 @@ from app import git as core
 # request is to be tried live once, with the user's OK.
 # shortcut: the repository's own `core.sshCommand`, credential helper, `insteadOf` and proxy run in
 # the push - that is how the user reaches GitHub, and blanking them would break it; a config
-# changed during the turn is asked about first (`_merge_branch`, as Take in's commit asks).
+# changed during the turn is asked about first (`take_in_mixin._pr_held`).
 GH_ENV = {
     "GH_PROMPT_DISABLED": "1",
     "GH_NO_UPDATE_NOTIFIER": "1",

@@ -810,7 +810,7 @@ class Merge(Base):
     # None: none is offered.
     commit: Mapped[dict | None] = mapped_column("commit_state", JSON, default=None)
     # Of a line's work on a git branch of its own - {"name", "into", "conflicts",
-    # "dirty", "note"} (`AgentRunner._merge_branch`). None: a copy's, taken in file by file.
+    # "dirty", "note", ...} (`take_in_mixin._branch_ready`). None: a copy's, taken in file by file.
     branch: Mapped[dict | None] = mapped_column("branch_state", JSON, default=None)
     # The Orchestrator's take_in (`take_in_mixin`): {"waits": True} until it decides, then {"by",
     # "said", "run"}. None: the user's card alone. The room whose copy this is: `room_id` (no key).

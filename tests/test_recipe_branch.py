@@ -75,27 +75,6 @@ def test_a_recipes_lead_gets_a_branch_and_its_helpers_write_in_it(
     ).copy
 
 
-def test_the_leads_card_counts_its_helpers_tests_as_own(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            **led(LEAD, spawn("Coder", "build a.py with its test", "c1")),
-            "Coder": [
-                step(write("a.py", "A = 1\n", "w1")),
-                step(write("test_a.py", "from a import A\n\n\ndef test_a():\n    assert A == 1\n")),
-                text("built, with its test"),
-            ],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = on_its_branch(client, project_dir, (web, one_step(client, "Just build", "Coder")))
-    wait_run(client, cid, run_id, LONG)
-    merge = waiting_card(client, run_id)
-    with client.app.state.session_factory() as session:
-        merge = session.get_one(Merge, merge.id)
-    assert merge.check and merge.check["state"] == "passed", merge.check
-    assert "test_a.py" in merge.check["command"], merge.check
-
-
 def cards(client, run_id):
     """The turn's cards that wait (a branch's work committed on it), by agent name."""
     with client.app.state.session_factory() as session:
@@ -215,7 +194,7 @@ def test_two_teams_are_two_branches_two_cards(make_client, wait_run, project_dir
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "web\n"
 
 
-def test_a_red_recipe_is_a_card_with_its_tests_failed_and_take_in_needs_although(
+def test_a_red_recipes_card_merges_by_take_in_with_no_check_of_koloni_s(
     make_client, wait_run, project_dir
 ):
     client, model = make_client(
@@ -228,16 +207,15 @@ def test_a_red_recipe_is_a_card_with_its_tests_failed_and_take_in_needs_although
             ],
         }
     )
-    model.by_agent["Lead"][1:1] = [take(LEAD, id="t1"), take(LEAD, id="t2", although="a test bug")]
+    model.by_agent["Lead"][1:1] = [take(LEAD, id="t1")]
     web = teams_of(client)["Web app"]
     cid, run_id = on_its_branch(client, project_dir, (web, one_step(client, "Just build", "Coder")))
     snap = wait_run(client, cid, run_id, LONG)
-    first, second = results(snap, "take_in")
-    assert first.startswith("WAITS: its own tests do not vouch for it (failed"), first
-    assert second.startswith("MERGED"), second
+    (first,) = results(snap, "take_in")
+    assert first.startswith("MERGED"), first  # (its failing test is its report's to say: 0.2.0)
     with client.app.state.session_factory() as session:
         (merge,) = session.query(Merge).filter(Merge.run_id == run_id).all()
-        assert merge.check["state"] == "failed", merge.check
+        assert merge.check is None, merge.check
 
 
 def test_no_ready_for_you_and_no_end_check_in_a_recipe(make_client, wait_run, project_dir):
@@ -373,7 +351,7 @@ def test_a_secret_named_file_in_a_recipes_branch_is_the_users(make_client, wait_
             ],
         }
     )
-    model.by_agent["Lead"][1:1] = [take(LEAD, id="t1", although="the user wants it")]
+    model.by_agent["Lead"][1:1] = [take(LEAD, id="t1")]
     web = teams_of(client)["Web app"]
     cid, run_id = on_its_branch(client, project_dir, (web, one_step(client, "Just build", "Coder")))
     snap = wait_run(client, cid, run_id, LONG)

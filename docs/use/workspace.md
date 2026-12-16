@@ -216,20 +216,17 @@ after a crash. Only your click takes it in; while it waits, the files it changed
 
 - **Take in** takes every file the card shows as ready: one your project did not change since the card
   was made. It never writes over a change of yours: a file your project changed since (or, of a copy
-  that does not say what it started from, one that differs from yours) stands under **Copy by hand**,
-  "Changed in your project since - Take in leaves these: copy what you want by hand from" the card's
-  folder. There is no side to choose, and no file to pick one by one. What was taken says it is in the
+  that does not say what it started from, or one with no diff to show, one that differs from yours)
+  stands under **Copy by hand**, "Changed in your project since - Take in leaves these: copy what you
+  want by hand from" the card's folder ("Differs from your project" where which side changed it cannot
+  be told). There is no side to choose, and no file to pick one by one. What was taken says it is in the
   project; the card stays for the rest, with its folder, until you **Discard** it - copy what you want
   first. Where a file moved since you looked, the card is shown again as it is now and your next click
   decides. A file that cannot be written says why, and the rest go in. What Take in wrote is in your
-  folder, not committed: commit it with git ([Committing](#committing)). The card says "The test is
-  not run on a kept copy: its dependency folders are no longer linked."
-- **Test**: before the card asks, the tests the agent wrote or changed run on the copy - only those, each of
-  the project's test commands narrowed to them -, as every test line runs: yours and your CI's at every
-  level; one the Orchestrator named through Full auto's judge at Full auto, on its own card below it. Where one is held, the card says why ("not run:
-  declined on its card - …"); there is no button to run it (since 0.1.11). One that wrote no test has none
-  to run: "No tests of its own to run before it is added - every test runs when the Orchestrator calls
-  run_checks." See [Checked](checked.md#when-the-tests-fail).
+  folder, not committed: commit it with git ([Committing](#committing)).
+- **Test**: no test runs before the card (0.2.0) - the agent's own report says what it ran, and the
+  Orchestrator runs your project's tests with `run_checks` once the work is in. A card from 0.1.13 that
+  stored the check KOLONİ ran then still shows it, as it was. See [Checked](checked.md#what-run_checks-runs).
 - **Discard** deletes the card's folder. What Take in took before stays in your project.
 - **Held back for a secret**: a file of the copy that holds a secret you gave on a card in that work - in its
   content (UTF-8 or UTF-16 little-endian) or its name - or that could not be read to look for one, is not taken
@@ -331,8 +328,8 @@ the branch can be opened again from its card: the next click only opens it, with
 The Orchestrator can merge it with `take_in` - the same one step, under the same rules as a copy's
 ([Sub-agents](permissions.md#sub-agents)), and never where a steering file, a lockfile or anything else
 waits for your click - but an instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) or a file under
-`.github/` your own message asked for, which it may take in with your words quoted. A branch whose own tests failed, or did not run on the commit it is at now, goes in
-only with the Orchestrator's reason, shown on its card. Where the branch does not merge cleanly, `take_in` says so and what to do: the
+`.github/` your own message asked for, which it may take in with your words quoted. No test runs before
+it goes in: the Orchestrator judges by the agent's report and runs `run_checks` once it is in. Where the branch does not merge cleanly, `take_in` says so and what to do: the
 Orchestrator tells the agent to go on, KOLONİ merges your branch into the agent's branch first, the agent
 puts the files that clash together, and its next card merges. Told to go on, an agent goes on in its own worktree,
 nothing in it touched - its card is withdrawn until it is done.

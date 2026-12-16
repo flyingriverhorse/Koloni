@@ -832,34 +832,6 @@ class Copy:
             write_bytes(target, data)
         self._based(path, data)
 
-    def behind(
-        self, base: dict[str, str] | None = None, names: dict[str, str] | None = None
-    ) -> list[str]:
-        """The files the project has changed, got or lost since the copy was made from
-        them, in path order: where the copy left such a file alone, `refresh` gives it
-        the project's. Every file of the project is read: for a thread, with `base` and
-        `names` as `changes` takes them."""
-        base = self.base if base is None else base
-        names = self.names if names is None else names
-        # As the copy was made: of what git would track - and, where git does not answer now,
-        # of the copy's own files alone, not of all that it ignores.
-        listed = _git_listed(self.project) if self.git else None
-        files = (
-            []
-            if self.git and listed is None
-            else _scan(
-                self.project,
-                avoid=self.root.parent.parent.resolve(),
-                held=_held(self.project, self.part, listed),
-            )[0]
-        )
-        now = {_key(path): path for path in files}
-        return [
-            path
-            for key in sorted(set(base) | set(now))
-            if digest(self.project / (path := now.get(key) or names[key])) != base.get(key)
-        ]
-
     def snapshot(
         self, keep: Iterable[str] = ()
     ) -> tuple[dict[str, str | None], dict[str, bytes | None]]:
@@ -919,32 +891,6 @@ class Copy:
             keep_mode(source, target)
         else:
             target.unlink(missing_ok=True)
-
-    def refresh(self, path: str) -> bool:
-        """The project's file has just changed (another agent's changes were taken in):
-        where this copy has not changed the file, it gets the new one and that is what
-        the copy was made from. False where the copy has its own change: left as it is,
-        and found to be a conflict when this copy is taken in."""
-        # (Not a branch's worktree: the user's uncommitted work would go onto the branch.)
-        if self.branch or not self.holds(path) or _apart(path, None, (self.project, self.root)):
-            return False
-        key, target, source = _key(path), self.here(path), self.there(path)
-        # Not through a link a command made in this copy, nor one the project has.
-        if target is None or source is None or digest(target) != self.base.get(key):
-            return False
-        try:
-            if source.is_file():
-                data = source.read_bytes()
-                target.parent.mkdir(parents=True, exist_ok=True)
-                write_bytes(target, data)
-                keep_mode(source, target)
-                self._based(path, data)
-            else:
-                target.unlink(missing_ok=True)
-                self._based(path, None)
-        except OSError:
-            return False
-        return True
 
 
 def free(runtime_root: Path, name: str) -> str:

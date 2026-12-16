@@ -11,7 +11,7 @@ from tests.test_take_in_tool import SPAWN, again, model_of, result_of, run, take
 def test_run_checks_of_red_work_taken_in_later_is_red_and_this_turns(
     make_client, wait_run, project_dir
 ):
-    """G7, red: work taken in on the Orchestrator's reason whose test fails in the project - the
+    """G7, red: work taken in whose test fails in the project (no test runs before take-in) - the
     main check is red, and the failure is not "failing before this turn": it came in with it."""
     red = [step(edit("two", "TWO-agent")), own_test("NEVER-THERE"), text("Done.")]
     client, cid, _snap = run(
@@ -23,7 +23,7 @@ def test_run_checks_of_red_work_taken_in_later_is_red_and_this_turns(
         project={"check_command": RUNS},
     )
     model = model_of(client)
-    model.by_agent["Lead"] += [take(id="t2", although="the user wants it in"), checks()]
+    model.by_agent["Lead"] += [take(id="t2"), checks()]
     model.by_agent["Lead"] += [text("in; a test fails")]
     again(client, cid, "take it in even so and run the tests", wait_run)
     assert result_of(model, "t2").startswith("MERGED")

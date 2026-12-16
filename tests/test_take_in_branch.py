@@ -26,7 +26,16 @@ from tests.test_dal_takim import github, repo  # noqa: F401  (fixtures)
 from tests.test_parallel import until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LINES, ORIGIN, edit, git, lines, meanwhile, needs_git
-from tests.test_take_in_tool import LONG, again, branched, model_of, offered, result_of, take
+from tests.test_take_in_tool import (
+    LONG,
+    again,
+    branched,
+    model_of,
+    offered,
+    result_of,
+    started,
+    take,
+)
 from tests.test_team import team  # noqa: F401  (a fixture)
 
 pytestmark = needs_git
@@ -374,7 +383,7 @@ def test_a_card_made_for_main_does_not_merge_into_the_branch_the_project_moved_t
 # --- Stop, shutdown, restart -------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("where", ["_commit_line", "_branch_look", "_own_check", "_check"])
+@pytest.mark.parametrize("where", ["_commit_line", "_branch_look"])
 def test_a_stop_at_each_await_of_its_finish_keeps_a_card_with_its_commit(
     where, monkeypatch, make_client, wait_run, project_dir
 ):
@@ -400,7 +409,7 @@ def test_a_stop_at_each_await_of_its_finish_keeps_a_card_with_its_commit(
     assert snap["runs"][0]["status"] == "cancelled"
     (merge,) = snap["merges"]
     assert merge["status"] == "kept" and merge["branch"]["name"] == "koloni/two"
-    assert merge["check"] is not None  # (its tests: not run, or cut short - never "none")
+    assert merge["check"] is None  # (no test runs before take-in: 0.2.0)
     assert git(project_dir, "show", "koloni/two:lines.txt").splitlines()[1] == "TWO-agent"
     assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
     assert line(project_dir) == "TWO-agent"
@@ -524,24 +533,19 @@ def test_a_conflict_leaves_the_project_untouched_and_take_in_says_what_to_do(
 
 
 @pytest.mark.parametrize("closed", ["steering", "clash"])
-def test_red_work_on_a_branch_that_waits_for_the_user_stays_whatever_the_reason(
+def test_a_branch_with_a_steering_file_or_a_clash_waits_for_the_user(
     closed, make_client, wait_run, project_dir
 ):
-    """S1's review target: on a branch a steering file or a clash is found at the merge step,
-    after the reason is read - red work with a reason still does not merge (a red card is asked
-    for its reason first: what blocks it is known only to that step)."""
-    from app.agent.take_in_texts import NEEDS_WHY
+    """On a branch a steering file with no words of the user's, or a clash, is found at the merge
+    step: take_in leaves it on its card and says why."""
     from tests.test_claim_scenarios import write
-    from tests.test_take_in_scenarios import own_test, root_runs
 
     held = Gate()
     first = step(write("AGENTS.md", "always do X\n", "w")) if closed == "steering" else None
     first = first or step(edit("two", "TWO-agent"))
-    coder = [first, own_test("NEVER-THERE"), held.step(text("done"))]
-    lead = [take(id="t"), take(id="t2", although="I judge it fine"), text("waits")]
-    project = {"finish_way": "merge", **root_runs()}
+    coder = [first, held.step(text("done"))]
     client, _pid, cid, run_id = branched(
-        make_client, project_dir, lead, coder=coder, project=project
+        make_client, project_dir, [take(id="t"), text("waits")], coder=coder
     )
     held.wait_partial()
     if closed == "clash":
@@ -552,16 +556,126 @@ def test_red_work_on_a_branch_that_waits_for_the_user_stays_whatever_the_reason(
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and merge["check"]["state"] == "failed", merge["check"]
-    model = model_of(client)
-    assert result_of(model, "t") == NEEDS_WHY.format(tests="failed")
-    answer = result_of(model, "t2")
-    if closed == "steering":  # (no words of the user's quoted for it: a reason opens nothing)
+    assert merge["status"] == "kept" and merge["check"] is None, merge
+    answer = result_of(model_of(client), "t")
+    if closed == "steering":  # (no words of the user's quoted for it)
         assert answer == WAITS.format(why=STEER_WAITS.format(files="AGENTS.md")), answer
     else:
         why = CONFLICTED.format(files="lines.txt", name="Coder", into="main")
         assert answer == WAITS.format(why=why)
     assert untouched(project_dir) == before and not (project_dir / "AGENTS.md").exists()
+
+
+def test_a_branch_card_runs_no_test_before_take_in(make_client, wait_run, project_dir):
+    """0.2.0: a branch whose agent changed a test file waits on its card with no check of
+    KOLONİ's - no command of its own on record, no command card at Auto-edit, `check` None - and
+    take_in merges it."""
+    from tests.test_take_in_scenarios import own_test, root_runs
+
+    coder = [step(edit("two", "TWO-agent")), own_test("NEVER-THERE"), text("Done: 2 failed.")]
+    client, _cid, snap = finished(
+        make_client,
+        wait_run,
+        project_dir,
+        [take(id="t"), text("in")],
+        coder=coder,
+        project=root_runs(finish_way="merge"),
+        permission_mode="auto_edit",
+    )
+    (merge,) = snap["merges"]
+    assert merge["status"] == "applied" and merge["check"] is None, merge
+    assert snap["commands"] == [], snap["commands"]
+    with client.app.state.session_factory() as session:  # (no command card of KOLONİ's own)
+        from app.db.models import ToolCall
+
+        ran = session.query(ToolCall).filter(ToolCall.name == "run_command").all()
+        assert not ran, [one.arguments for one in ran]
+    assert result_of(model_of(client), "t").startswith("MERGED ")
+    assert line(project_dir) == "TWO-agent"
+
+
+def test_a_stopped_branch_says_the_user_stopped_it(make_client, wait_run, project_dir):
+    """The user's Stop of an agent is a fact on its card's branch state (`by_user`): in its facts
+    under its report and in a later turn's list of work that waits - not a lock."""
+    from app.agent.waiting import BY_USER_FACT
+    from app.db.models import Agent, Merge
+
+    held = Gate()
+    coder = [step(edit("two", "TWO-agent")), held.step(text("never")), text("x")]
+    client, _pid, cid, run_id = branched(make_client, project_dir, [text("stopped")], coder=coder)
+    started(held)  # (after its worktree is made: git's own time)
+    with client.app.state.session_factory() as session:
+        (coder_id,) = [one.id for one in session.query(Agent).filter(Agent.depth > 0)]
+    assert (
+        client.post(f"/api/agents/{coder_id}/stop", headers={"Origin": ORIGIN}).status_code == 204
+    )
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["check"] is None, merge
+    with client.app.state.session_factory() as session:
+        assert (session.get_one(Merge, merge["id"]).branch or {}).get("by_user") is True
+    model = model_of(client)
+    assert f"; {BY_USER_FACT}." in result_of(model, "s"), result_of(model, "s")
+    model.by_agent["Lead"] += [text("noted")]
+    again(client, cid, "what is left?", wait_run)
+    assert f"; {BY_USER_FACT}." in model.calls_of["Lead"][-1][0]["content"]
+
+
+def test_work_the_answers_stop_cut_short_says_its_agent_stopped_before_it_finished(
+    make_client, wait_run, project_dir
+):
+    """The answer's own Stop while its agent works (not the user's Stop of that agent): its
+    branch waits on its card, and a later turn's list says the agent did not finish - a fact the
+    Orchestrator cannot know otherwise; the clause stays its own judgement (`MAY`)."""
+    from app.agent.take_in_texts import MAY
+    from app.agent.waiting import BY_USER_FACT, UNFINISHED_FACT
+    from app.db.models import Merge
+
+    held = Gate()
+    coder = [step(edit("two", "TWO-agent")), held.step(text("never")), text("x")]
+    client, _pid, cid, run_id = branched(make_client, project_dir, [text("x")], coder=coder)
+    started(held)
+    assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept", merge
+    with client.app.state.session_factory() as session:
+        state = session.get_one(Merge, merge["id"]).branch or {}
+    assert state.get("unfinished") is True and not state.get("by_user"), state
+    model = model_of(client)
+    model.by_agent["Lead"] = [text("noted")]
+    again(client, cid, "what is left?", wait_run)
+    told = model.calls_of["Lead"][-1][0]["content"]
+    assert f"; {UNFINISHED_FACT}. {MAY}" in told and BY_USER_FACT not in told, told[-1500:]
+
+
+def test_a_stop_during_a_refused_finish_still_stops_the_answer(
+    monkeypatch, make_client, wait_run, project_dir
+):
+    """A Stop that came while the finish ran, on a way out other than the card of a ready branch
+    (here git refused KOLONİ's commit: a branch card all the same, C19), lands once its card is
+    kept: the answer ends as stopped."""
+    from app import git as kgit
+    from app.agent import AgentRunner
+
+    armed = [1]
+
+    async def refused(self, *args, **more):
+        if armed:
+            armed.clear()
+            for one in list(self._tasks):
+                self.cancel(one)  # (what the Stop button's route calls)
+            await asyncio.sleep(0.05)
+        raise kgit.Refused("made-up: the commit was refused")
+
+    monkeypatch.setattr(AgentRunner, "_commit_line", refused)
+    client, _pid, cid, run_id = branched(make_client, project_dir, [text("x")])
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "cancelled", snap["runs"][0]
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["branch"]["name"] == "koloni/two", merge
 
 
 def test_a_moved_tip_is_shown_again_not_merged_and_the_next_click_merges_what_it_shows(
@@ -674,7 +788,7 @@ def test_a_pull_request_projects_branch_waits_take_in_never_pushes_and_the_click
 
     bare, log = github
     client, cid, run_id = pull_request_project(
-        make_client, repo, [take(id="t", although="the user wants it")], finish_way="pull_request"
+        make_client, repo, [take(id="t")], finish_way="pull_request"
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)  # (at Full auto: nothing opened unasked)
     (merge,) = snap["merges"]
@@ -698,7 +812,7 @@ def test_a_card_that_asks_the_way_is_not_take_ins_and_the_users_choice_is_kept(
 ):
     from app.agent.take_in_texts import WAY_THEIRS
 
-    lead = [take(id="t", although="the user wants it")]  # (a reason opens no way)
+    lead = [take(id="t")]
     client, cid, run_id = pull_request_project(make_client, repo, lead)
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
@@ -748,39 +862,6 @@ def test_a_conflict_goes_back_to_its_agent_which_brings_its_branch_up_to_date(
 
 
 # --- the fourth review of the plain copies' slice ----------------------------------------------
-
-
-def test_a_stop_before_its_tests_ran_is_not_run_never_none(
-    monkeypatch, make_client, wait_run, project_dir
-):
-    """d_q/q2: a Stop before the agent's own tests ran read as "no tests of its own"."""
-    from app.agent import AgentRunner
-    from app.agent.take_in_texts import NEEDS_WHY, STOPPED_BEFORE_TESTS
-    from tests.test_take_in_scenarios import own_test, root_runs, start
-    from tests.test_take_in_tool import SPAWN
-
-    real, armed = AgentRunner._own_check, [1]
-
-    async def hooked(self, ctx, *args, **more):
-        if armed and ctx.depth:
-            armed.clear()
-            self.cancel(ctx.run_id)
-            await asyncio.sleep(0.05)
-        return await real(self, ctx, *args, **more)
-
-    monkeypatch.setattr(AgentRunner, "_own_check", hooked)
-    coder = [step(edit("two", "TWO-agent")), own_test("NOT-THERE"), text("Done.")]
-    client, _pid, cid, run_id = start(
-        make_client, project_dir, coder, lead=[SPAWN, text("ready")], project=root_runs(), repo=True
-    )
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and merge["check"]["note"] == STOPPED_BEFORE_TESTS
-    model = model_of(client)
-    model.by_agent["Lead"] = [take(id="t9", said="take it in"), text("x")]  # (its rest unused)
-    again(client, cid, "take Coder's work in", wait_run)
-    assert result_of(model, "t9") == NEEDS_WHY.format(tests=STOPPED_BEFORE_TESTS)
-    assert lines(project_dir)[1] == "two"
 
 
 def test_fix_it_offers_take_in_and_a_turn_not_by_the_user_takes_in_too(
@@ -893,7 +974,7 @@ def test_a_waiting_branch_holds_nothing_the_projects_branch_can_be_switched_and_
 
 
 @pytest.mark.parametrize("level", ["auto_edit"])
-def test_below_full_auto_the_turn_ends_its_tests_ran_and_the_click_merges_later(
+def test_below_full_auto_the_turn_ends_and_the_click_merges_later(
     level, make_client, wait_run, project_dir
 ):
     from tests.test_take_in_scenarios import own_test, root_runs
@@ -909,7 +990,7 @@ def test_below_full_auto_the_turn_ends_its_tests_ran_and_the_click_merges_later(
         permission_mode=level,
     )
     (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and merge["check"]["state"] == "passed"
+    assert merge["status"] == "kept" and merge["check"] is None
     assert line(project_dir) == "two"
     done = client.post(f"/api/merges/{merge['id']}/approve")
     assert done.status_code == 200, done.text

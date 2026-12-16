@@ -436,7 +436,7 @@ class CandidatesMixin:
         """A candidate that finished, scored: the project's measure command run in its own copy
         - KOLONİ's call, on the candidate's record - asked about as any command of its own is
         (`self.commands.run`'s card, the level, the rules; never in the project). What it writes
-        there is put back, as the check's is (`_check`). Returns its score (None: none), the line
+        there is put back (`Copy.put_back`). Returns its score (None: none), the line
         it was read from, its exit code, why there is none, and its last lines.
         shortcut: a candidate may change in its copy what the command reads (a test, the
         measure script) and so print 100 - as an agent may with its tests for the check; read

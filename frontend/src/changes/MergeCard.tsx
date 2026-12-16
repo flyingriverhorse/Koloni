@@ -10,6 +10,9 @@ import { worthALook } from './worthALook'
 
 // B-189: `copies.IGNORED`, the note of a new file git ignores.
 const IGNORED_BY_GIT = 'not offered: ignored by git - it is not kept'
+// `merge.NO_DIFF`: a kept file with no diff to show (too large, not UTF-8, binary) where the project holds another file
+// - which side changed it is not known.
+const NO_DIFF = 'there is no diff to show of it, and the project holds another file there'
 
 const KIND: Record<MergeFile['kind'], string> = { new: 'new', changed: 'edit', deleted: 'deleted' }
 const files = (count: number) => `${count} file${count === 1 ? '' : 's'}`
@@ -73,53 +76,19 @@ function howItWent(check: NonNullable<Merge['check']>, ran: boolean) {
 }
 
 /**
- * The project's check command, run in the agent's copy on what the card would take, before the card asks (slice 3b:
- * by the rule each test line runs by - no button starts it): how it went, as far as that is known, and where it runs.
+ * The check a card of 0.1.13 stored - the agent's own tests, run by KOLONİ before Take in: shown as it was, read-only.
+ * No check runs before a take-in since 0.2.0; a card without one shows nothing here.
  */
-function Check({ merge, onBranch = false }: { merge: Merge; onBranch?: boolean }) {
-  const check = merge.check
-  if (!check)
-    return (
-      <div className="muted cmd-approval-note">
-        No tests of its own to run before it is added - every test runs when the Orchestrator calls run_checks.
-      </div>
-    )
-  // (0.1.7: tests it wrote that no part's command can run alone - why, and nothing to run)
-  if (!check.command)
-    return (
-      <div className="merge-files" role="group" aria-label="Test">
-        <div className="kicker">Test</div>
-        <div className="muted cmd-approval-note">
-          {check.note} - every test runs when the Orchestrator calls run_checks.
-        </div>
-      </div>
-    )
+function Check({ check }: { check: NonNullable<Merge['check']> }) {
   const ran = check.state === 'passed' || check.state === 'failed'
-
-  /** Where it runs, or why a kept copy's is not run. */
-  const where = isKept(merge) ? (
-    <div className="muted cmd-approval-note">
-      The test is not run on a kept copy: its dependency folders are no longer linked.
-    </div>
-  ) : (
-    <div className="muted cmd-approval-note">
-      {onBranch
-        ? "It runs in the branch's worktree, on what is committed there; what it writes is not merged. "
-        : "It runs in the copy, on what Take in would take. What it writes to the copy's own files is put back afterwards; "}
-      the dependency folders linked into {onBranch ? 'the worktree' : 'the copy'} (node_modules, .venv, venv) are the
-      project's own, and what it writes there stays.
-    </div>
-  )
-
   return (
     <div className="merge-files" role="group" aria-label="Test">
       <div className="kicker">Test</div>
-      <pre className="cmd-approval-command mono">{check.command}</pre>
+      {check.command && <pre className="cmd-approval-command mono">{check.command}</pre>}
       {howItWent(check, ran)}
       {ran && check.stale && (
         <div className="muted cmd-approval-note">
           This result is of an earlier state: the files have changed since the test ran.
-          {!isKept(merge) && ' Take in runs it again first.'}
         </div>
       )}
       {check.output && (
@@ -128,10 +97,6 @@ function Check({ merge, onBranch = false }: { merge: Merge; onBranch?: boolean }
           <pre className="cmd-approval-command mono">{check.output}</pre>
         </details>
       )}
-      {check.state === 'running' && (
-        <div className="muted cmd-approval-note">Take in and Discard wait until the test is over.</div>
-      )}
-      {where}
     </div>
   )
 }
@@ -236,8 +201,11 @@ function notMergedYet(branch: Branch, pr: boolean, name: string) {
 
 /** The files Take in leaves: each differs from your project's file as it is now - copy by hand what you want. */
 function byHandFiles(byHand: MergeFile[], keptIn: string | null | undefined) {
-  // (A copy that does not say what it started from: which side changed a file cannot be told.)
-  const why = byHand.every(f => f.two_way) ? 'Differs from your project' : 'Changed in your project since'
+  // (A copy that does not say what it started from, or a file with no diff to show: which side changed it cannot be told
+  // - "changed in your project" only where that is so of every file.)
+  const why = byHand.every(f => !f.two_way && f.note !== NO_DIFF)
+    ? 'Changed in your project since'
+    : 'Differs from your project'
   return (
     <div className="merge-files" role="group" aria-label="Copy by hand">
       <div className="kicker">Copy by hand</div>
@@ -364,42 +332,26 @@ const approveOf = (kept: boolean, open: number, branch: Branch | null, pr: boole
  * or the pull request it went in as.
  */
 /** 0.1.14: the work the Orchestrator took in with take_in - and the words it quoted as the user's, as it gave them:
- * never checked as theirs (KOLONİ masked them; shown as text, never markup). Work whose own tests did not vouch for
- * it: the fact in its own words, and the reason it gave. Each model text in an element of its own, its label outside
- * it: a quote mark inside one cannot make it read as the other. */
+ * never checked as theirs (KOLONİ masked them; shown as text, never markup), in an element of its own, its label
+ * outside it. */
 function TakenBy({ taken, step }: { taken: NonNullable<Merge['taken']>; step: ReactNode }) {
-  const { said, tests, although, moved } = taken
-  const red = tests && redWords(tests, moved)
+  const { said } = taken
   return (
     <>
       <div className="muted cmd-approval-note merge-note" role="note" aria-label="Taken in">
-        Taken in by the Orchestrator{red && ` although ${red}`}
-        {red && (
-          <>
-            {' · it said: '}
-            <q className="taken-reason">{although}</q>
-          </>
-        )}
-        {said && (
+        Taken in by the Orchestrator
+        {said ? (
           <>
             {' · it quoted: '}
             <q className="taken-quote">{said}</q>
           </>
+        ) : (
+          ' · on its own judgement'
         )}
-        {!said && !red && ' · on its own judgement'}
       </div>
       {step}
     </>
   )
-}
-
-/** What a take-in on a reason went in although (`Merge.taken.tests`), each fact in its own words. */
-function redWords(tests: string, moved: string | null | undefined): string {
-  if (tests === 'failed') return 'its tests failed'
-  if (tests === 'stale') return 'its tests ran on an older state'
-  if (tests === 'moved') return `its branch had moved since its card: + ${moved ?? 'no file'} · not run on this tip`
-  if (tests === 'root') return "it changes a root file from a part's copy"
-  return 'its tests did not run'
 }
 
 export function MergeCard({ merge, name: given, unfinished = false, also = '', onDecide }: Props) {
@@ -492,7 +444,6 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
       kicker={kickerOf(name, kept, branch, pr, got)}
       // (A branch's Merge and Open pull request are their own acts: what reaches git, not a copy taken in.)
       approve={approveOf(kept, open, branch, pr)}
-      off={merge.check?.state === 'running'}
       reject="Discard"
       onDecide={decision =>
         decision !== 'approve'
@@ -505,7 +456,7 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
       {heads()}
       {groups()}
       {notOffered(got)}
-      {open > 0 && <Check merge={merge} onBranch={!!branch} />}
+      {open > 0 && merge.check && <Check check={merge.check} />}
       {branch && branchParts(branch)}
       {copyNote(merge, name, kept, !!branch)}
     </DecisionCard>

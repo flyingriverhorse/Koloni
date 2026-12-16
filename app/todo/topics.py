@@ -290,7 +290,7 @@ def continuable(session: Session, run_id: str) -> list[Earlier]:
     Only agents of earlier turns of this turn's own topic, in this turn's own conversation; only
     those opened directly below the lead of their turn; only those that ran and ended by themselves
     (`FINISHED`), or were stopped with their work kept on a branch of their own, in a turn the user
-    watches (a tip on its record, `_merge_branch`; the branch is opened again for it,
+    watches (a tip on its record, `_branch_waits`; the branch is opened again for it,
     `_branch_again`). Of an agent that was gone on with before, only the newest link, and if that
     one was cut short, none. Never one whose name an agent of the turn at hand has, in whatever
     state: the name means that one.

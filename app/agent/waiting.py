@@ -22,31 +22,19 @@ from app.agent.take_in_texts import (
     CLICK_ONLY,
     FILES_MANY,
     FILES_ONE,
-    IN_COPY,
-    NO_FILE,
-    NO_TEST_CHANGED,
-    NONE_RAN,
-    NOT_RUN_HERE,
+    MAY,
     NOTHING_WAITS,
     ON_BRANCH,
-    RED_SAID,
+    ON_CARD,
+    STEER_MAY,
     STEER_WAITS,
-    STOPPED_BEFORE_TESTS,
     STORED_WORD,
-    TESTS_RAN,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS_FACTS,
+    WAITS_FOR_USER,
 )
-from app.agent.words import (
-    AGENT_TERMINAL,
-    CHECK_CUT_SHORT,
-    SECRET_IN_COPY,
-    SECRET_NOT_SHOWN,
-    STOPPED_BY,
-    TEAM_STOPPED,
-)
-from app.checked.proof_related import NO_OWN_TESTS
+from app.agent.words import AGENT_TERMINAL, SECRET_IN_COPY, SECRET_NOT_SHOWN
 from app.db.models import Agent, Merge, Run
 from app.git.merge import GIT_OWN
 from app.judge import masking
@@ -58,12 +46,14 @@ TAKEN_ALONE = ("ready", "merged")  # (a file KOLONİ takes in with nobody asked)
 STEERS = INSTRUCTION_FILES | {".github"}
 SAID_MOST = 300  # characters of the user's words kept beside a take-in
 TASK_MOST = 80  # characters of an agent's task its waiting line shows
-NOTE_MOST = 160  # characters of KOLONİ's reason its tests did not run, in its facts
 NAME_MOST = 120  # characters of a path KOLONİ's own sentence names to a model (`paths_said`)
-STALE = "stale: its files changed since they ran"
-# Beside its tests in the facts, where the user stopped the work's agent or its team (G38, live:
-# the Orchestrator took the half-done branch in, in the same answer): a fact, not a lock.
+# In the facts, where the user stopped the work's agent or its team (G38, live: the Orchestrator
+# took the half-done branch in, in the same answer): a fact, not a lock - its card's
+# `branch["by_user"]` (`take_in_mixin._branch_waits`).
 BY_USER_FACT = "the user stopped it before it finished"
+# ...and where its agent stopped otherwise before it finished (the answer's Stop, an error, a limit,
+# KOLONİ's own stop): the Orchestrator cannot know it from its list (`branch["unfinished"]`).
+UNFINISHED_FACT = "its agent stopped before it finished"
 # take_in of a name no waiting card bears (G25, live: "WAITS: nothing named ... Nothing was taken
 # in: tell the user it waits on its card" five times - no reason, and a card it named had been
 # withdrawn as its agent went on): so, plainly, and what does wait, by the handle take_in wants.
@@ -119,35 +109,7 @@ def files_said(files: list[dict]) -> str:
 
 
 def place(branch: str | None) -> str:
-    return ON_BRANCH.format(branch=branch) if branch else IN_COPY
-
-
-def tests_of(check: dict | None) -> str:
-    """The agent's own tests as KOLONİ ran them - never its own claim: "passed", "failed", "none"
-    (it wrote none, or none ran - pytest's exit 5), "stale: ..." (the files changed since they ran)
-    or "not run: <KOLONİ's reason>" (declined on its card, held by a judge, cut short, unread)."""
-    if check is not None and (check.get("not_known") or check.get("note") == STOPPED_BEFORE_TESTS):
-        return check.get("note") or STOPPED_BEFORE_TESTS  # (never "none": `take_in_mixin`)
-    if check is None or check.get("ran_none") or not check.get("command"):
-        return "none"
-    if check.get("stale"):
-        return STALE
-    cut = check.get("note") == CHECK_CUT_SHORT  # (Stop or a restart as they ran: not run)
-    if (state := check.get("state")) in ("passed", "failed") and not cut:
-        return state
-    note = _note(check)
-    return note if note.startswith("not run") else f"not run: {note or 'it did not run'}"
-
-
-def _note(check: dict) -> str:
-    return masking.masked(" ".join((check.get("note") or "").split()))[:NOTE_MOST]
-
-
-def said_as(tests: str) -> str:
-    """A `tests_of` word as the facts say it, where that word says enough alone."""
-    if tests in ("passed", "failed"):
-        return TESTS_RAN.format(state=tests)
-    return NO_TEST_CHANGED if tests == "none" else tests
+    return ON_BRANCH.format(branch=branch) if branch else ON_CARD
 
 
 def nothing_in(session, cid: str, name: tuple, at: tuple, handles: list[str]) -> str:
@@ -180,38 +142,6 @@ def nothing_named(named: str, went: bool, busy: list[str], handles: list[str]) -
     now = [STILL_AT_WORK.format(name=one) for one in busy]
     now.append(WAITS_NOW.format(handles=", ".join(handles)) if handles else NONE_WAITS)
     return NOTHING_NAMED.format(why=why, now=" ".join(now))
-
-
-def users_mark(check: dict | None, finished: bool, why: tuple) -> dict | None:
-    """A stopped branch's check, marked `by_user` where `why` - its agent's own stop, its halt's -
-    says the user stopped it or its team (its own Stop, its team's, Stop everything), never KOLONİ,
-    the Orchestrator or a limit: its facts say so beside its tests (`tests_said`), on its card."""
-    users = STOPPED_BY.format(who="the user")
-    if check is not None and not finished and (why[0] == users or why[1] in (users, TEAM_STOPPED)):
-        check["by_user"] = True
-    return check
-
-
-def tests_said(check: dict | None) -> str:
-    """`_tests_said`, and `BY_USER_FACT` after it where the card's check says the user stopped its
-    agent, or its team (`by_user`, `users_mark`)."""
-    said = _tests_said(check)
-    return f"{said}; {BY_USER_FACT}" if check and check.get("by_user") else said
-
-
-def _tests_said(check: dict | None) -> str:
-    """`tests_of` in the facts' words (`WAITS_FACTS`, `WAITING_LINE`): its "none" split into what
-    KOLONİ did - the agent changed no test file, its changed tests ran none, or KOLONİ did not run
-    them and why (no test command of their part, one that cannot be narrowed: `_own_check`)."""
-    said = tests_of(check)
-    if said != "none" or check is None:
-        return said_as(said)
-    if check.get("ran_none"):
-        return NONE_RAN
-    why = _note(check)
-    if not why or why == NO_OWN_TESTS:
-        return NO_TEST_CHANGED
-    return NOT_RUN_HERE.format(why=why.replace(" - not run", ""))
 
 
 def paths_said(paths: list[str]) -> str:
@@ -253,22 +183,31 @@ def clashes_of(files: list[dict]) -> str:
     return paths_said(clash) if clash else "none"
 
 
+def stopped(state: dict) -> str:
+    """The facts' {stopped}, from a card's branch state: `BY_USER_FACT` where the user stopped the
+    work's agent or its team (`by_user`), `UNFINISHED_FACT` where it stopped otherwise before it
+    finished (`unfinished`); "" where it finished."""
+    if state.get("by_user"):
+        return f"; {BY_USER_FACT}"
+    return f"; {UNFINISHED_FACT}" if state.get("unfinished") else ""
+
+
 def facts_line(
     name: str,
     files: list[dict],
     branch: str | None,
-    check: dict | None,
     may: str,
     clash: list[str] | None = None,
+    stopped_said: str = "",
 ):
     """`WAITS_FACTS`: under the agent's report, where its work waits. `clash`: of a branch, the
-    files git does not put together with the project's."""
+    files git does not put together with the project's; `stopped_said`: `stopped`'s words."""
     return WAITS_FACTS.format(
         name=name,
         files=files_said(files),
         place=place(branch),
-        tests=tests_said(check),
         clashes=paths_said(clash) if clash else clashes_of(files),
+        stopped=stopped_said,
         may=may,
     )
 
@@ -278,12 +217,12 @@ def waiting_line(
     task: str | None,
     files: list[dict],
     branch: str | None,
-    check: dict | None,
     may: str,
     clash: list[str] | None = None,
+    stopped_said: str = "",
 ) -> str:
     """`WAITING_LINE`: a piece of an earlier turn, in the list each turn's instructions hold
-    (`clash`: as `facts_line`'s)."""
+    (`clash`, `stopped_said`: as `facts_line`'s)."""
     first = masking.masked(" ".join((task or "").split()))
     task = first if len(first) <= TASK_MOST else first[: TASK_MOST - 1] + "…"
     return WAITING_LINE.format(
@@ -291,8 +230,8 @@ def waiting_line(
         task=task or "its task",
         files=files_said(files),
         place=place(branch),
-        tests=tests_said(check),
         clashes=paths_said(clash) if clash else clashes_of(files),
+        stopped=stopped_said,
         may=may,
     )
 
@@ -343,19 +282,20 @@ def steering(files: list[dict], project: str | Path | None) -> list[str]:
     ]
 
 
-def clause_of(
-    tests: str, files: list[dict], project: str | Path | None, why: str | None, state: dict
-) -> str:
-    """A piece's facts' clause (`take_in_gates.clause`): its instruction files said (`steering`)
-    where they are its only hold; beside another - or what a branch's merge never takes unasked,
-    its `special` (git's own reading of the tree, a link, a submodule) - the card is the user's
-    (that hold, as why), as take_in then says. Blocking: a few paths followed in the project."""
-    from app.agent.take_in_gates import clause
-
+def clause_of(files: list[dict], project: str | Path | None, why: str | None, state: dict) -> str:
+    """What a piece's facts say of taking it in - one clause at every level and in every turn, so
+    the line and the tool never disagree: `WAITS_FOR_USER` where its card is the user's alone
+    (`why`), or where its instruction files (`steering`) stand beside another hold - or beside what
+    a branch's merge never takes unasked, its `special` (git's own reading of the tree, a link, a
+    submodule); else `MAY` - `STEER_MAY` where an instruction file or a file under .github is its
+    only hold. The user's words are the model's to read. Blocking: a few paths followed in the
+    project."""
     steer, others = steer_holds(files, project)
     special = state.get("special") or []
     others = (others if steer else None) or (paths_said(special) if special else None)
-    return clause(tests, others or why, None if others or not steer else paths_said(steer))
+    if others or why:
+        return WAITS_FOR_USER
+    return STEER_MAY.format(files=paths_said(steer)) if steer else MAY
 
 
 def steer_holds(files: list[dict], project: str | Path | None) -> tuple[list[str], str | None]:
@@ -421,13 +361,6 @@ def said_kept(said: str | None) -> str | None:
         return None
     line = masking.masked(" ".join(said.split()))
     return line if len(line) <= SAID_MOST else line[: SAID_MOST - 1] + "…"
-
-
-def red_said(taken: dict) -> str:
-    """The fact a take-in on the Orchestrator's reason went in although (`Merge.taken`'s "tests"
-    and "moved"), in its own words (`RED_SAID`): its answer, Decided for you, the next agent."""
-    said = RED_SAID.get(str(taken.get("tests")), RED_SAID["not_run"])
-    return said.format(moved=taken.get("moved") or NO_FILE)
 
 
 def _unsaved_names(tree: Path) -> list[str]:

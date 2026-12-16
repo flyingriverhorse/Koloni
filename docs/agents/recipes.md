@@ -166,12 +166,10 @@ or **Discard** - not one the Orchestrator takes in, and nothing wakes.
 
 **At its end the branch waits on one card.** When the recipe reaches its end the lead reports what
 each step found and which tests ran, and its work waits on **one** card - the lead's - with the
-branch's files and its own tests (the tests the steps' agents wrote or changed, run on the card:
-passed, failed, or none). The Orchestrator reads the report and decides: it takes the branch in with
+branch's files. The Orchestrator reads the report and decides: it takes the branch in with
 `take_in` (one commit into your branch; git's revert takes it out), sends it back to the lead
-(`message_agent`: the lead goes on on the same branch), or asks you. Work whose own tests failed is a
-card that says so; `take_in` then needs the Orchestrator's reason, as for any agent's red work. A
-branch that holds a file named as a secret is yours alone: only your **Merge** on its card takes it.
+(`message_agent`: the lead goes on on the same branch), or asks you - judging by the report, as for any
+agent's work: no test runs on the card. A branch that holds a file named as a secret is yours alone: only your **Merge** on its card takes it.
 You can always merge or discard the card yourself on [Ready for you](../use/ready.md). Nothing is
 pushed. Once the work is in, the Orchestrator runs the main check, `run_checks`, where it judges the
 tests worth running ([Checked](../use/checked.md)).
