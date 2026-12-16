@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from app import git as core
-from app.workspace import far_or_device, in_scratch, is_secret
+from app.workspace import far_or_device, in_scratch, is_secret, standing_names, steering_wrote
 
 
 def merge_file(
@@ -830,7 +830,17 @@ def merge_branch(
         raise core.Refused(f"{', '.join(way[:5])} would be written over: move it aside first")
     off = core._no_filters(project, git, core.SHORT_SECONDS, merges=True)
     no_hooks.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty:
+    # (Git writes the files that steer agents, not `write_bytes`: under way while it merges, for as
+    # long as git may run - then on record as the squash left them: `_vouched`.)
+    steering = {
+        rel: steering_wrote.key_of(project / rel)
+        for rel in touched
+        if standing_names(rel.split("/"))
+    }
+    with (
+        steering_wrote.writing_all(list(steering.values()), 3 * core.COMMIT_SECONDS) as vouched,
+        tempfile.TemporaryDirectory(prefix="no-hooks-", dir=no_hooks) as empty,
+    ):
         own = (
             "-c",
             f"core.hooksPath={empty}",
@@ -876,6 +886,9 @@ def merge_branch(
             with contextlib.suppress(OSError):
                 (folder / "SQUASH_MSG").unlink()
             return ""
+        # (What KOLONİ vouches for: the branch's pinned tip, never the folder or the index a
+        # command may `git add` to - on record only once the commit is made.)
+        left = core._vouched(project, ref, touched, steering)
         if code == 0:
             code, out, said = core._fed(
                 project,
@@ -900,8 +913,30 @@ def merge_branch(
             raise core.Refused(
                 f"git commit failed{core.HALF_SAID}: {core._text(out, said)[-core.TAIL :]}"
             )
+        vouched.update(left)
     _code, out, _said = core._in(project, git, "rev-parse", "HEAD")
     return out.decode("ascii", "replace").strip()
+
+
+# What of a steering file a merge's commit is read up to, to vouch for it (`_vouched`).
+VOUCHED_BYTES = 2**20
+
+
+def _vouched(
+    project: Path, tip: str, touched: dict[str, tuple[str, str]], steering: dict[str, str]
+) -> dict[str, bytes | None]:
+    """What KOLONİ vouches git left of each steering file the merge brought in (`steering`: their
+    keys): the merged branch's pinned `tip` holds it, as git checks it out (`blob_at`) - never
+    what the folder or the index holds - one it deleted as none. One not read (too large, git
+    silent) is left out: no record says it. A file both sides changed, merged by git line by line,
+    is not the tip's, so a command's look meanwhile asks Keep / Take back of KOLONİ's own merge."""
+    found: dict[str, bytes | None] = {}
+    for rel, key in steering.items():
+        if touched[rel][0] == "D":
+            found[key] = None
+        elif (held := core.blob_at(project, tip, rel, core.VOUCHED_BYTES)) is not None:
+            found[key] = held
+    return found
 
 
 def branch_tip(project: Path, branch: str) -> tuple[str | None, bool]:

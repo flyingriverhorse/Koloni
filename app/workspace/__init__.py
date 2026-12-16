@@ -1128,12 +1128,14 @@ def write_bytes(target: Path, data: bytes) -> None:
     write KOLONİ makes into a project, or into a working copy, goes through here. The
     file is opened without being emptied and its names are counted on that very handle,
     so that a link made between a look and the write is not written through either. A file that
-    steers agents is on record around the write (`steering_wrote`)."""
-    flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0)
-    key = str(target.resolve()) if standing_names(target.parts) else None
+    steers agents is on record around the write (`steering_wrote`). Never a FIFO: none waited on."""
+    flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
+    key = steering_wrote.key_of(target) if standing_names(target.parts) else None
     # A new file is 0o666 less the umask (0644), not 0o777's runnable; one there keeps its mode.
     with steering_wrote.writing(key, data), os.fdopen(os.open(target, flags, 0o666), "wb") as file:
-        if os.fstat(file.fileno()).st_nlink > 1:
+        if not stat.S_ISREG((held := os.fstat(file.fileno())).st_mode):  # (a FIFO: O_NONBLOCK)
+            raise OSError("it is no plain file (a FIFO, a device): nothing is written into it")
+        if held.st_nlink > 1:
             raise OSError(HARD_LINK)
         file.truncate(0)
         file.write(data)

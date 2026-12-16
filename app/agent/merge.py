@@ -78,7 +78,7 @@ from app.workspace import (
 from app.workspace.project_view import LINK as STANDING_LINK
 from app.workspace.project_view import _is_link, hooks_folder
 from app.workspace.project_view import standing as standing_files
-from app.workspace.steering_wrote import koloni_wrote
+from app.workspace.steering_wrote import koloni_wrote, put_back, settled
 
 # Measured 29 Oct: `npm ci` / `uv venv` in a copy empty the project's own node_modules /
 # .venv through the junction (`commands._REBUILDERS` asks them); a root lockfile rewritten from
@@ -1054,7 +1054,7 @@ def _put_back(
     # Git ignores an agent's scratch now - KOLONİ's own write, which this look lets
     # stand. (In the thread, in a caller's shield: no await a Stop could cut before the put-back.)
     koloni.scratch(str(root), made=True)
-    now = standing_files(root)
+    now = settled(root, lambda: standing_files(root))  # (never a write of KOLONİ's half done)
     taken: list[Taken] = []
     let: set[str] = set()
     here = str(root.resolve())
@@ -1138,7 +1138,7 @@ def _take_back(
             if other.known
             else "put back to before the run"
         )
-    return _restore(root, rel, back), "; ".join(said) or None, back
+    return put_back(_restore, root, rel, back), "; ".join(said) or None, back
 
 
 def _keep_aside(keep_in: Path, rel: str, data: bytes) -> str:
