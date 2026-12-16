@@ -423,7 +423,7 @@ def test_a_stop_with_its_card_up_ends_the_turn_at_once_and_the_card_still_merges
     client, _pid, cid, run_id = branched(
         make_client, project_dir, [held.step(text("still thinking")), text("x")]
     )
-    held.wait_partial()
+    started(held)  # (after its worktree is made: git's own time)
     assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -442,7 +442,7 @@ def test_shutdown_with_its_card_up_returns_at_once_and_the_card_waits_after(
     client, _pid, cid, run_id = branched(
         make_client, project_dir, [held.step(text("still thinking")), text("x")]
     )
-    held.wait_partial()
+    started(held)  # (after its worktree is made: git's own time)
     runner = client.app.state.runner
     loop = runner._tasks[run_id].get_loop()
     done = threading.Event()
@@ -1093,7 +1093,7 @@ def test_at_ask_a_shutdown_with_its_card_up_returns_at_once(make_client, wait_ru
         [held.step(text("still thinking")), text("x")],
         permission_mode="auto_edit",
     )
-    held.wait_partial()
+    started(held)  # (after its worktree is made: git's own time)
     runner = client.app.state.runner
     loop = runner._tasks[run_id].get_loop()
     done = threading.Event()

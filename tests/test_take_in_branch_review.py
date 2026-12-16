@@ -18,7 +18,7 @@ from tests.test_take_in_branch import (
     untouched,
 )
 from tests.test_take_in_scenarios import ORIGIN, edit, git, needs_git
-from tests.test_take_in_tool import LONG, again, branched, model_of, result_of, take
+from tests.test_take_in_tool import LONG, again, branched, model_of, result_of, started, take
 
 pytestmark = needs_git
 
@@ -331,7 +331,7 @@ def secret_card(make_client, wait_run, project_dir, more_coder=(), notes=False):
         *more_coder,
     ]
     client, _pid, cid, run_id = branched(make_client, project_dir, [text("waits")], coder=coder)
-    held.wait_partial()
+    started(held)  # (after its worktree is made: git's own time)
     if notes:
         (project_dir / "notes.txt").write_text("the user's own\n")
     client.app.state.runner._secrets_given.setdefault(run_id, {})["TOKEN"] = TOKEN
