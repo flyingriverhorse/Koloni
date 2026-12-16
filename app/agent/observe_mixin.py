@@ -47,6 +47,7 @@ from app.shell.commands import (
 from app.teams.team import quoted
 from app.workspace import copies, koloni, secret_in_project, sha256_text, unified_diff
 from app.workspace.changes import DELETED_SHA
+from app.workspace.steering_wrote import put_back
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -470,7 +471,10 @@ class ObserveMixin:
                     result=f"taken back: {rel} (the user's choice)",
                 )
                 return
-            failed = await asyncio.to_thread(_restore, Path(ctx.folder), rel, theirs)
+            # (the user's Keep: KOLONİ's write on record - `put_back`)
+            failed = await asyncio.to_thread(
+                put_back, _restore, Path(ctx.folder), rel, theirs, True
+            )
             if failed is None:
                 # (It stands now for every agent at work there: KOLONİ wrote it.)
                 await self.seen_in_project(ctx.folder, {rel})
