@@ -836,7 +836,9 @@ class ProofMixin:
         if project is None or not (any(one.in_project for one in found) or ran):
             return []
         if self._living.get(run_id):  # (its agents still at work: their work is not in yet)
-            return [proof.row("not_checked", "note", proof.NOT_CHECKED_AT_WORK)]
+            # (a drop its run_checks said stays on record: the count has moved already)
+            counted = [one for one in (held.rows if held else []) if one["kind"] == "count"]
+            return [proof.row("not_checked", "note", proof.NOT_CHECKED_AT_WORK), *counted]
         waiting = self._waiting_rows(session, found)
         if held is None or not held.rows:  # (run_checks was not called: Take in's own checks said)
             said = proof.row("not_checked", "note", checks_now.NOT_CHECKED_ASKED)

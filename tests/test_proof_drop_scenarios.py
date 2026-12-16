@@ -456,3 +456,29 @@ def test_a_second_rename_carries_the_count_the_chain_began_with(make_client, wai
     with client.app.state.session_factory() as session:
         _fact, (leave, why) = _pushed_on_tests(runner, session, ctx)
     assert leave is None and "196 → 20" in why, why
+
+
+def test_an_answer_that_ends_with_agents_at_work_keeps_its_drop_on_record(
+    make_client, wait_run, project_dir
+):
+    # (the review: its Checked note held the "at work" row alone while the count had moved - the
+    # drop was on no record a later push reads)
+    from app.agent.proof_mixin import Proof
+    from app.checked import proof
+
+    client, _model = make_client([text("done")])
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    runner = client.app.state.runner
+    drop = {"key": f". {PYTEST}", "what": "ran", "was": 196, "now": 184, "at": "x"}
+    row = {**proof.row("count", "note", "196 → 184: drop", PYTEST), "count": drop}
+    runner._proofs[run_id] = Proof(rows=[row], whole=True)
+    runner._living[run_id] = {"an-agent"}
+    try:
+        with client.app.state.session_factory() as session:
+            rows = runner._checked_rows(session, cid, run_id, "completed")
+    finally:
+        runner._living.pop(run_id, None)
+        runner._proofs.pop(run_id, None)
+    assert [one["kind"] for one in rows] == ["not_checked", "count"], rows
+    assert rows[1]["count"] == drop, rows

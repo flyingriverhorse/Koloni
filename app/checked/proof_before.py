@@ -251,15 +251,18 @@ def drop_said(drop: dict) -> str:
     return MORE_SKIPPED.format(n=drop["now"] - drop["was"])
 
 
-def drops_now(rows: list, green: dict) -> list[str]:
-    """The drops in a count the "count" rows on record (`BeforeMixin._green`'s numbers) still
-    say against the last passing runs now (`green`, by key): each suite's highest count that ran
-    above its count now, its lowest skipped below it - in `drop_said`'s words. A suite whose
-    count came back, or that is no longer kept, says none."""
+def drops_now(rows: list, green: dict, since: datetime) -> list[str]:
+    """The drops in a count the "count" rows on record (`BeforeMixin._green`'s numbers) of
+    passes since `since` (their own time, "at": a note is written at its answer's end, after the
+    answer's own commit) still say against the last passing runs now (`green`, by key): each
+    suite's highest count that ran above its count now, its lowest skipped below it - in
+    `drop_said`'s words. A suite whose count came back, or that is no longer kept, says none."""
     worst: dict[tuple, int] = {}
     for row in rows:
         got = row.get("count") if isinstance(row, dict) and row.get("kind") == "count" else None
         if not isinstance(got, dict) or not isinstance(got.get("was"), int):
+            continue
+        if not _after(got.get("at"), since):
             continue
         at, pick = (got.get("key"), got.get("what")), max if got.get("what") == "ran" else min
         worst[at] = pick(worst.get(at, got["was"]), got["was"])
@@ -270,6 +273,16 @@ def drops_now(rows: list, green: dict) -> list[str]:
         if isinstance(at, int) and (was > at if what == "ran" else at > was):
             said.append(drop_said({"what": what, "was": was, "now": at}))
     return said
+
+
+def _after(at: object, since: datetime) -> bool:
+    """Whether a pass's time (`at`, ISO) is at or after `since` (UTC, with or without its zone);
+    one that cannot be read: after."""
+    try:
+        when = datetime.fromisoformat(str(at))
+    except ValueError:
+        return True
+    return _utc(when) >= _utc(since)
 
 
 def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:

@@ -289,7 +289,8 @@ class JudgeMixin:
     def _drops_on_record(self: "AgentRunner", session, ctx: Ctx, since) -> list[str]:
         """The drops in a count a push sends (`since`: what its commits were made on; None: it
         sends none), from the record, not from the turn: the "count" rows of the project's
-        Checked notes since then, and this turn's not yet written - each suite's highest count
+        Checked notes of passes since then (their own time: `proof_before.drops_now`), and this
+        turn's not yet written - each suite's highest count
         that ran (lowest skipped) against its last passing run now. A drop put back since is no
         drop; a suite Forget it dropped is none."""
         project = self._project(session, ctx.cid)
@@ -307,7 +308,7 @@ class JudgeMixin:
         held = self._proofs.get(ctx.run_id)
         rows = [*(row for blocks in notes for row in (blocks or {}).get("rows") or [])]
         return proof_before.drops_now(
-            [*rows, *(held.rows if held is not None else [])], project.tests_green or {}
+            [*rows, *(held.rows if held is not None else [])], project.tests_green or {}, since
         )
 
     def _day_eligible(self: "AgentRunner", ctx: Ctx) -> bool:

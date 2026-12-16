@@ -39,10 +39,11 @@ def take_in_on(monkeypatch):
     monkeypatch.setattr(take_in_gates, "ON", True)
 
 
-def on_record(holder, was, now):
+def on_record(holder, was, now, current=None, at=None):
     """The Lead's first step: an earlier answer of this chat on record - its Checked note says
-    `was` → `now` ("count", as `BeforeMixin._green` writes it) - and the project's last passing
-    run of the suite is `now`; then the push."""
+    `was` → `now` ("count", as `BeforeMixin._green` writes it; its pass at `at`, unsaid: none
+    kept) - and the project's last passing run of the suite is `current` (unsaid: `now`); then the
+    push."""
 
     async def step(_on_delta):
         runner = holder[0].app.state.runner
@@ -51,7 +52,7 @@ def on_record(holder, was, now):
             earlier = Run(conversation_id=chat.id, status="completed", by_user=True)
             session.add(earlier)
             session.flush()
-            drop = {"key": KEY, "what": "ran", "was": was, "now": now}
+            drop = {"key": KEY, "what": "ran", "was": was, "now": now, **({"at": at} if at else {})}
             row = {
                 "kind": "count",
                 "state": "note",
@@ -71,7 +72,8 @@ def on_record(holder, was, now):
                 )
             )
             project = session.get_one(Project, chat.project_id)
-            project.tests_green = {KEY: {"ran": now, "skipped": 0, "at": "x", "ids": None}}
+            ran = now if current is None else current
+            project.tests_green = {KEY: {"ran": ran, "skipped": 0, "at": "x", "ids": None}}
             session.commit()
         return cmd("git push")
 
@@ -143,3 +145,70 @@ def test_a_push_with_nothing_gone_goes_on_the_judges_yes(
     _pid, cid, run_id = go(client, pushed, WAITS)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "exited" and sent_on_word(pushed), ran
+
+
+def test_a_wanted_drop_pushed_in_its_turn_holds_no_later_push(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (the review: a wanted drop, 196 → 184, committed and pushed in its turn - its note is written
+    # at the answer's end, after that commit; the next push, which only adds tests (190), is read by
+    # the pass's own time, before that commit: no card)
+    git(pushed, "push", "-q", "origin", BRANCH)  # (the first push: the drop's commit is on origin)
+    (pushed / "tests").mkdir()
+    commit(pushed, "tests/test_new.py", "def test_new():\n    pass\n", "add tests")
+    holder: list = []
+    first = on_record(holder, 196, 184, current=190, at="2000-01-01T00:00:00+00:00")
+    client = answered(measured, holder, first)
+    _pid, cid, run_id = go(client, pushed, WAITS)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and sent_on_word(pushed), ran
+
+
+def test_a_git_read_that_fails_holds_the_push(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (the review: a log git does not answer never reads as "it sends nothing")
+    from app import git as app_git
+    from app.judge import push_judge
+
+    def failing(root, exe, *args, **more):
+        return (
+            (1, b"", b"")
+            if "log" in args and "--name-status" in args
+            else real(root, exe, *args, **more)
+        )
+
+    real = app_git._in
+    monkeypatch.setattr(app_git, "_in", failing)
+    with pytest.raises(app_git.Refused):
+        push_judge.sent_tests(pushed, "HEAD")
+    client = answered(measured, [], cmd("git push"))
+    _pid, cid, run_id = go(client, pushed, WAITS)
+    card(client, cid)
+    wait_run(client, cid, run_id, 30)
+    assert not sent_on_word(pushed)
+
+
+def test_a_moved_test_is_no_removal_and_a_name_in_any_script_is_read(pushed):  # noqa: F811
+    # (the review: `--no-renames` read a moved test as removed; git quoted "test_ş.py" and the test
+    # file's name was missed)
+    from app.judge import push_judge
+
+    (pushed / "tests").mkdir()
+    commit(pushed, "tests/test_a.py", "def test_a():\n    pass\n", "a")
+    (pushed / "tests" / "test_ş.py").write_text("def test_s():\n    pass\n", encoding="utf-8")
+    commit(pushed, "tests/test_b.py", "def test_b():\n    pass\n", "b and ş")
+    git(pushed, "push", "-q", "origin", BRANCH)
+    git(pushed, "mv", "tests/test_a.py", "tests/test_moved.py")
+    git(pushed, "rm", "-q", "tests/test_ş.py")
+    git(pushed, "mv", "tests/test_b.py", "helper_b.py")
+    git(pushed, "commit", "-q", "-m", "move, drop, demote")
+    sent = push_judge.sent_tests(pushed, "HEAD")
+    assert sorted(sent.removed) == ["tests/test_b.py", "tests/test_ş.py"], sent

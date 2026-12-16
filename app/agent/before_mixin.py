@@ -271,15 +271,16 @@ class BeforeMixin:
             first = self._chain_counts(session, ctx.run_id)
             if first.get(key) is None:  # (the first count of it the chain met)
                 first[key] = (project.tests_green or {}).get(key)
+            at = now().isoformat()  # (the pass's own time: what a push's range is read by)
             for one in proof_before.green_drops(first[key], ran, skipped):
                 row = proof.row("count", "note", proof_before.drop_said(one), run.command)
-                self._said_once(held, {**row, "count": {"key": key, **one}})
+                self._said_once(held, {**row, "count": {"key": key, "at": at, **one}})
             project.tests_green = {
                 **(project.tests_green or {}),
                 key: {
                     "ran": ran,
                     "skipped": skipped,
-                    "at": now().isoformat(),
+                    "at": at,
                     "ids": self._passed_now(session, ctx, run),
                 },
             }
