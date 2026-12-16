@@ -182,3 +182,39 @@ def test_an_api_orchestrator_answering_the_word_keeps_its_tools(make_client, wai
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     ((status, said),) = results(snap, "run_command")
     assert status == "succeeded" and REFUSED not in said, said
+
+
+def test_a_word_ends_the_wait_for_an_agent_that_works_in_the_project_itself(
+    make_client, wait_run, project_dir
+):
+    # (16 Dec, the guide's pictures: in a folder with no git an API Orchestrator's spawn_agent, as
+    # called by default, waits for its Coder - which works in the project itself - inside the call,
+    # and Send now went unanswered for 20 s; with background: true the same wait woke)
+    from tests.conftest import Gate
+    from tests.test_background_spawn import said_in
+    from tests.test_claim_scenarios import setup
+    from tests.test_parallel import statuses
+
+    coder_end = Gate()
+    spawned = call("spawn_agent", {"role": "Coder", "task": "do A", "background": None}, "s1")
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {
+            "Lead": [step(spawned), text("Coder is still at work."), text("Coder is done")],
+            "Coder": [coder_end.step(text("A done"))],
+        },
+        spawn_max_parallel=1,
+    )
+    until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
+    assert now(client, cid, "how is it going?").json()["run"]["id"] == run_id
+    said = lambda s: [m["content"] for m in s["messages"]][-1:] == ["Coder is still at work."]  # noqa: E731
+    until(client, cid, said)
+    assert not coder_end.released  # (answered while the Coder works)
+    assert said_in(model.calls_of["Lead"][1], "how is it going?") == 1
+    coder_end.release()
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert [m["content"] for m in snap["messages"]][-1] == "Coder is done"
+    assert len(model.calls_of["Lead"]) == 3  # (the word, then the Coder's report: a step each)
+    assert said_in(model.calls_of["Lead"][2], "A done") == 1

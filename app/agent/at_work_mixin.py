@@ -1116,8 +1116,12 @@ class AtWorkMixin:
         if unless and not self._outlives(ctx, self._ctxs.get(child_id)):
             # Waited for, as a plain spawn ever was - its place free meanwhile, for its card and
             # its work (`_see_through` took the way of one that goes on: it steps aside nowhere).
+            # A word of the user's ends the wait, as `_held_for_work`'s: the call is answered as a
+            # background one's and the answer waits for the agent at its end (no git, 16 Dec).
             async with self._handing_over(ctx):
-                return await work
+                if not await self._word_first(ctx, work):
+                    return await work
+                self._listening.add(ctx.agent_id)  # (its next step answers the word)
         later = asyncio.ensure_future(self._comes_later(ctx, child_id, name, work))
 
         def settled(done: asyncio.Future) -> None:
@@ -1142,6 +1146,21 @@ class AtWorkMixin:
             self._went_on_calls.add(call_id)
             self._set_call(ctx.cid, call_id, status="succeeded", result=told.result())
         return "succeeded", told.result()
+
+    async def _word_first(self: "AgentRunner", ctx: Ctx, work: asyncio.Future) -> bool:
+        """Wait for `work` till it ends or a word of the user's comes into the turn (looked at and
+        armed with nothing awaited between): whether the word came first. The turn's Stop stops
+        the work too, as awaiting it does."""
+        while not work.done() and not self._word_in(ctx):
+            word = self._word_comes(ctx)
+            try:
+                await asyncio.wait((work, word), return_when=asyncio.FIRST_COMPLETED)
+            except asyncio.CancelledError:
+                work.cancel()
+                raise
+            finally:
+                word.cancel()
+        return not work.done()
 
     async def _said_at_once(
         self: "AgentRunner",
