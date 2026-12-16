@@ -24,8 +24,10 @@ let sending: Promise<unknown> = Promise.resolve()
 
 /** One word at a time, in order: the server keeps the last to arrive, so a slow "on screen" sent first must not land after the "not on screen" sent after it - the chat would count as seen. */
 function tell(conversationId: string, looking: boolean) {
-  const said = () => api.post(`/conversations/${conversationId}/looking`, { client: CLIENT, looking }).catch(() => {})
-  sending = sending.then(said)
+  // (caught on the chain: a word that fails, even before it is sent, never stops the words after it)
+  sending = sending
+    .then(() => api.post(`/conversations/${conversationId}/looking`, { client: CLIENT, looking }))
+    .catch(() => {})
 }
 
 /** As the chat's stream opens: said again, the server's own record of it is new - "not on screen" too, as the page may have left the chat while its stream opened as on screen. */
