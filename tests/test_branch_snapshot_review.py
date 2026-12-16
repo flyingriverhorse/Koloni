@@ -25,7 +25,7 @@ from tests import test_dal_takim
 from tests.conftest import Gate, scaled
 from tests.test_branch_snapshot import has_object, held_at_first_click, needs_merge_base, porcelain
 from tests.test_chat_flow import text
-from tests.test_dal_takim import on_branch, pr_run, pushed_main, run
+from tests.test_dal_takim import PR, on_branch, pr_run, pushed_main, run
 from tests.test_parallel import until
 from tests.test_spawn import step
 from tests.test_take_in_scenarios import LONG, card, edit, needs_git
@@ -1247,7 +1247,7 @@ def test_with_commits_of_yours_not_on_github_full_auto_asks_before_a_pull_reques
     unpushed = PR_UNPUSHED.format(commits="1 commit", where="origin")
     merge = held_at_first_click(client, cid, log, unpushed)
     assert run(bare, "for-each-ref", "refs/heads/koloni/") == ""
-    done = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    done = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert done.status_code == 200, done.text
     assert done.json()["commit"]["state"] == "pull_request"
     pushed = run(bare, "rev-parse", "refs/heads/koloni/fix")
@@ -1282,7 +1282,7 @@ def test_a_stash_or_a_detached_commit_copied_onto_the_branch_is_asked_and_never_
         )
 
     merge = held_at_first_click(client, cid, log, unpushed)
-    again = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    again = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert again.status_code == 409, again.text
     assert "private.txt in it is your work not pushed yet" in again.json()["detail"]
     assert "not pushed yet" in card(client, cid, "kept")["branch"]["note"]
@@ -1311,7 +1311,7 @@ def test_your_uncommitted_work_copied_under_another_name_is_asked_and_an_exact_c
     client, cid, run_id = pr_run(make_client, repo, copied, wip={"draft.txt": draft})
     wait_run(client, cid, run_id, timeout=LONG)
     merge = held_at_first_click(client, cid, log, PR_SNAPSHOT)
-    again = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    again = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     if changed:  # (not the user's bytes: theirs to judge, and they said yes)
         assert again.status_code == 200, again.text
         assert again.json()["commit"]["state"] == "pull_request"
@@ -1360,7 +1360,7 @@ def test_at_full_auto_a_write_into_your_shared_git_by_a_built_path_waits_and_the
             held.step(step(call("run_command", {"command": SHARED_LINES[how]}, "c"))),
             text("A done"),
         ],
-        project={"finish_way": "pull_request", "check_command": "python check.py TWO-agent"},
+        project={"check_command": "python check.py TWO-agent"},
     )
     held.wait_partial()
     pushed_main(repo)

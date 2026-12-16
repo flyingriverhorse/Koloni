@@ -334,9 +334,7 @@ test('Check by kind of work: on by default but Pages; unticking Documents saves 
         ? { compact_at: 75 }
         : path.endsWith('/sites')
           ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
+          : { paths: [], more: 0, partial: false }) as never,
   )
   renderApp(onSave)
   await choose(/^How agents work/) // (its More since 0.2.0)
@@ -365,9 +363,7 @@ test('Check by kind of work: Pages, off unless ticked, saves true; ticked, it sh
         ? { compact_at: 75 }
         : path.endsWith('/sites')
           ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
+          : { paths: [], more: 0, partial: false }) as never,
   )
   const { unmount } = renderApp(onSave)
   await choose(/^How agents work/) // (its More since 0.2.0)
@@ -392,9 +388,7 @@ test('Check by kind of work: Config is on, said, and unticking it saves check_ki
         ? { compact_at: 75 }
         : path.endsWith('/sites')
           ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
+          : { paths: [], more: 0, partial: false }) as never,
   )
   renderApp(onSave)
   await choose(/^How agents work/) // (its More since 0.2.0)
@@ -414,9 +408,7 @@ test('Check by kind of work: Scripts is on, said, and unticking it saves check_k
         ? { compact_at: 75 }
         : path.endsWith('/sites')
           ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
+          : { paths: [], more: 0, partial: false }) as never,
   )
   renderApp(onSave)
   await choose(/^How agents work/) // (its More since 0.2.0)
@@ -438,9 +430,7 @@ test('Check by kind of work: Code style and types is on, said, and unticking it 
         ? { compact_at: 75 }
         : path.endsWith('/sites')
           ? []
-          : path.endsWith('/pull-request')
-            ? { why_not: null }
-            : { paths: [], more: 0, partial: false }) as never,
+          : { paths: [], more: 0, partial: false }) as never,
   )
   renderApp(onSave)
   await choose(/^How agents work/) // (its More since 0.2.0)

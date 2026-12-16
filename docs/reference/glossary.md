@@ -56,8 +56,8 @@ KOLONİ's own words, as they appear on screen.
   each agent the Orchestrator opens works on, in a worktree of its own under your project's
   `.koloni/worktrees/`. It starts from your folder as it is, your uncommitted files too. What the agent
   changes is committed there and waits on its card, **Merge koloni/coder-3f2a91 into main?**, with each
-  file's diff: **Merge** (or **Open pull request**, where the project's work goes that way), **Keep this
-  branch** after merging, or **Discard**. Stopped, the agent's work stays committed there; told to go on,
+  file's diff: **Merge**, **Open pull request** beside it where the project's origin is on GitHub,
+  **Keep this branch** after merging, or **Discard**. Stopped, the agent's work stays committed there; told to go on,
   it goes on on the same branch. Where git can hold no branch, the agent works in the project itself.
   See [Working copies](../use/workspace.md#working-copies) and [Branches](../use/workspace.md#branches).
 

@@ -92,8 +92,8 @@ WhenAway = Literal["waits", "lead"]
 JudgeRisky = Literal["refuse", "ask"]
 # The kinds of work KOLONİ checks after it wrote them (`proof_kinds.KINDS`, and the pages "ui").
 CheckKind = Literal["docs", "ui", "config", "scripts", "style"]
-# How a team's finished branch reaches the user's: merged here, or pushed as a
-# pull request on GitHub - which KOLONİ never merges.
+# How a branch card's work reaches the user's branch on a click: merged here, or pushed as a
+# pull request on GitHub - which KOLONİ never merges (`MergeChoices.way`).
 FinishWay = Literal["merge", "pull_request"]
 MAX_AWAY_MINUTES = 1440
 SpawnApproval = Literal["auto", "always", "never"]
@@ -208,8 +208,6 @@ class ProjectOut(RunsNowOut, Out):
     docker_network: bool
     # The command whose last line of output scores a candidate (0-100); None: none.
     measure_command: str | None
-    # How a team's finished branch reaches the user's; None: not chosen yet.
-    finish_way: FinishWay | None
     # What KOLONİ said when it made the folder a git repository, or why not; None: never tried.
     git_start: str | None = None
     # Other projects whose memory and earlier turns `recall` also looks in (ids), read only.
@@ -262,9 +260,6 @@ class ProjectPatch(BaseModel):
     docker_network: bool | None = None
     # Left out: kept as it is. Empty: none.
     measure_command: str | None = Field(default=None, max_length=500)
-    # Left out: kept as it is. "pull_request" is the user's consent to push the project's
-    # finished branches: refused where gh cannot open one.
-    finish_way: FinishWay | None = None
     # Left out: kept as it is. The whole list of project ids, as it is to be.
     memory_links: list[str] | None = Field(default=None, max_length=50)
     # Left out: kept as it is. The whole list, as it is to be.
@@ -1353,22 +1348,28 @@ class MergeBranchOut(BaseModel):
     """A line's work on its own git branch, on its way into the project's: the branch, the one it
     merges into (None where git did not say), the files both changed that git does not put
     together, the user's files in the way (uncommitted where the branch changes them, or any
-    staged), and why git did not say or merge. Merge waits while any. `way`: "pull_request" where
-    the project's finished work goes as one; `ask_way`: the card asks which way (the project's
-    first finished branch with a GitHub remote) - `pr_off` says why a pull request cannot be
-    chosen now. `taken_in`: whose Take in, in the folder and not committed, is among what is in
+    staged), and why git did not say or merge. Merge waits while any. `pr_offered`: the project's
+    origin is on GitHub (git's config): the card offers Open pull request beside Merge - a card
+    stored before 0.2.0 with `ask_way` or `way` "pull_request" reads so (`way_is_gone`).
+    `taken_in`: whose Take in, in the folder and not committed, is among what is in
     the way; `started`: that the branch began from the user's last commit, not their folder as it
     was, and why; `not_taken`: what of theirs its snapshot left out (a secret, a link) - both
     said, never in the way (not in `note`, which the card counts so)."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def way_is_gone(cls, data):
+        if isinstance(data, dict) and (data.get("ask_way") or data.get("way") == "pull_request"):
+            return {**data, "pr_offered": True}
+        return data
 
     name: str
     into: str | None = None
     conflicts: list[str] = Field(default_factory=list)
     dirty: list[str] = Field(default_factory=list)
     note: str | None = None
-    way: Literal["pull_request"] | None = Field(None, exclude_if=lambda value: value is None)
-    ask_way: bool | None = Field(None, exclude_if=lambda value: not value)
-    pr_off: str | None = Field(None, exclude_if=lambda value: value is None)
+    # The project's origin is on GitHub: the card offers Open pull request.
+    pr_offered: bool | None = Field(None, exclude_if=lambda value: not value)
     taken_in: str | None = Field(None, exclude_if=lambda value: value is None)
     started: str | None = Field(None, exclude_if=lambda value: value is None)
     not_taken: str | None = Field(None, exclude_if=lambda value: value is None)
@@ -1383,10 +1384,10 @@ class MergeChoices(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     shown: dict[str, list[str | None]] | None = Field(default=None, max_length=copies.MAX_FILES)
-    # Of a branch's Merge: keep the branch after it ("Keep this branch after merging") -
-    # and, where the card asks which way finished work goes, the user's choice, saved to the
-    # project (a pull request is their consent to push its branches).
+    # Of a branch's Merge: keep the branch after it ("Keep this branch after merging").
     keep_branch: bool = False
+    # Open pull request on this card: the user's click, their consent to push this branch -
+    # nothing is saved to the project. Left out or "merge": Merge.
     way: FinishWay | None = None
 
 

@@ -151,7 +151,6 @@ beforeEach(() => {
     '/api/projects/p/others-instructions': { paths: [], more: 0, partial: false },
     // (the Project page's, 0.1.11)
     '/api/projects/p/map': { parts: [], git: true, partial: false, not_copied: [], big: false },
-    '/api/projects/p/pull-request': { why_not: null },
     '/api/projects/p/decisions': { rows: [], judge_fine: 0, more: false },
   }
   asked = []

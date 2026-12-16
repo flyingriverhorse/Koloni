@@ -514,8 +514,7 @@ nothing waits on a card.
   git reads the tree by (`.gitattributes`).
 - Always your card, whatever the Orchestrator reads: a clash with your own
   change, a secret, a file the card held back, any other steering file (`.claude/`, `.git/`,
-  `.koloni/`, …) or a lockfile - an instruction file beside one of these too -, a pull request's
-  project, and a kept card (one kept on disk: [Taking work in](workspace.md#taking-work-in)).
+  `.koloni/`, …) or a lockfile - an instruction file beside one of these too -, and a kept card (one kept on disk: [Taking work in](workspace.md#taking-work-in)).
 - While the work waits, each file the card offers stays held for it: an agent that
   wants one is told at once that the change is not in the project, and goes on - nobody waits on
   a card ([Two agents and one file](workspace.md#two-agents-and-one-file)). Whether you said to wait is the

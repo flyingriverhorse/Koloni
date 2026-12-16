@@ -14,7 +14,7 @@ from app import git
 from app.agent.ctx import Ctx
 from app.agent.merge import _branch_files, _secret_forms
 from app.agent.waiting import gone_whole, paths_said
-from app.db.models import Agent, Conversation, Merge, Message, Project
+from app.db.models import Agent, Conversation, Merge, Message
 from app.git import pr_words
 from app.shapes.serialize import merge_out
 from app.workspace import copies
@@ -143,7 +143,6 @@ class StoryBranchMixin:
         with self._factory() as session:
             conversation = session.get_one(Conversation, owner.cid)
             mode, project_id = conversation.permission_mode, conversation.project_id
-            way = session.get_one(Project, project_id).finish_way
         branch, start = copy.branch or "", copy.start
         held, secrets = self._held_before(branch, project_id)
         secrets = max(secrets, len(self._secrets_given.get(owner.run_id, {})))
@@ -168,7 +167,8 @@ class StoryBranchMixin:
             "conflicts": (look or {}).get("conflicts") or [],
             "dirty": (look or {}).get("dirty") or [],
             "note": _named_first(named, why),
-            "way": "pull_request" if way == "pull_request" else None,
+            # (Open pull request beside Merge where origin is on GitHub: git's config, no gh.)
+            "pr_offered": await asyncio.to_thread(git.github_remote, copy.project),
             "held": held,
             "secrets": secrets,
             "named": named,

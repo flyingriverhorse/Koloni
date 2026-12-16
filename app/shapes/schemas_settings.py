@@ -185,4 +185,16 @@ COMMIT_GONE_SAID = (
     "gone in 0.2.0 - an agent works on a branch and taking its work in is a commit; no commit is "
     "offered after it (reload a page left open from before)"
 )
-GONES = ((GONE, GONE_SAID), (CHECKS_GONE, CHECKS_GONE_SAID), (COMMIT_GONE, COMMIT_GONE_SAID))
+# The Project page's "How a team's finished branch reaches yours", gone in 0.2.0: the Orchestrator
+# merges, a card's Open pull request opens one; a stored "pull_request" is told as a sentence.
+WAY_GONE = frozenset({"finish_way"})
+WAY_GONE_SAID = (
+    "gone in 0.2.0 - the Orchestrator merges a finished branch; a card's Open pull request opens "
+    "one, and a message of yours can ask for either (reload a page left open from before)"
+)
+GONES = (
+    (GONE, GONE_SAID),
+    (CHECKS_GONE, CHECKS_GONE_SAID),
+    (COMMIT_GONE, COMMIT_GONE_SAID),
+    (WAY_GONE, WAY_GONE_SAID),
+)

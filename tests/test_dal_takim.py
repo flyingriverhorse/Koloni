@@ -23,7 +23,6 @@ from app.agent.take_in_texts import (
     HELD_THEIRS,
     STORED_WORD,
     WAITS,
-    WAY_THEIRS,
 )
 from app.llm.model_client import ModelUnavailable
 from app.shell.commands import SHARED_GIT
@@ -1700,21 +1699,25 @@ def pushed_main(repo):
     run(repo, "push", "-q", "origin", "main")
 
 
-def test_the_first_finished_branch_on_github_asks_which_way_and_a_pull_request_is_pushed(
+# The card's Open pull request (0.2.0): the user's click, `way` in its approve body.
+PR = {"way": "pull_request", "shown": {}}
+
+
+def test_a_github_branch_card_offers_open_pull_request_and_its_click_pushes_it(
     make_client, wait_run, repo, github
 ):
     bare, log = github
     client, cid, run_id = on_branch(
-        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], then=[take(id="t")]
+        make_client,
+        repo,
+        [step(edit("two", "TWO-agent")), text("A done")],
+        permission_mode="auto_edit",
     )
-    merge = kept(client, cid, wait_run, run_id)  # (at Full auto too: the way is the user's)
-    assert merge["branch"]["ask_way"] and "pr_off" not in merge["branch"]
-    assert result_of(model_of(client), "t") == WAITS.format(why=WAY_THEIRS)
+    merge = kept(client, cid, wait_run, run_id)
+    assert merge["branch"]["pr_offered"] is True and gh_calls(log) == []  # (git's config alone)
     pushed_main(repo)
     main = run(repo, "rev-parse", "HEAD")
-    went = client.post(
-        f"/api/merges/{merge['id']}/approve", json={"way": "pull_request", "shown": {}}
-    )
+    went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert went.status_code == 200, went.text
     snap = client.get(f"/api/conversations/{cid}").json()
     (merge,) = snap["merges"]
@@ -1737,21 +1740,20 @@ def test_the_first_finished_branch_on_github_asks_which_way_and_a_pull_request_i
     body = log.with_name("gh.log.body").read_text(encoding="utf-8")
     assert "```\nlines.txt (M)\n```" in body and "```\nA done\n```" in body  # (L-3: fenced)
     assert run(repo, "branch", "--list", "koloni/*") == "" and len(worktrees(repo)) == 1
-    project = client.get("/api/projects").json()[0]
-    assert project["finish_way"] == "pull_request"
+    assert "finish_way" not in client.get("/api/projects").json()[0]  # (nothing saved)
 
 
 def pr_run(make_client, repo, meanwhile, wip=None, tests=(), **conversation):
-    """A Coder on `koloni/fix` in a project whose finished work goes as a pull request; the user
-    does `meanwhile` while it works (`wip`: as `on_branch`; `tests`: steps of the Coder's after
-    its change - its own test, for Take in's check)."""
+    """A Coder on `koloni/fix` in a project whose origin is on GitHub, its card's Open pull request
+    clicked (`PR`); the user does `meanwhile` while it works (`wip`: as `on_branch`; `tests`:
+    steps of the Coder's after its change)."""
     held = Gate()
     client, cid, run_id = on_branch(
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), *tests, held.step(text("A done"))],
         wip=wip,
-        project=root_runs(finish_way="pull_request"),
+        project=root_runs(),
         **conversation,
     )
     started(held)  # (after its worktree is made: git's own time)
@@ -1772,14 +1774,14 @@ def test_a_config_changed_during_the_turn_holds_the_push_for_a_click(
 
     client, cid, run_id = pr_run(make_client, repo, meanwhile)
     merge = kept(client, cid, wait_run, run_id)
-    first = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    first = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert first.status_code == 409, first.text
     assert ".git/config changed since this work began" in first.text
     assert (
         ".git/config changed since this work began" in card(client, cid, "kept")["branch"]["note"]
     )
     assert run(bare, "branch", "--list", "koloni/*") == ""
-    went = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert went.status_code == 200, went.text
     assert went.json()["commit"]["state"] == "pull_request"
 
@@ -1797,10 +1799,10 @@ def test_a_pull_request_that_failed_after_its_push_is_opened_again_without_a_sec
     monkeypatch.setenv("FAKE_GH_FAIL_ONCE", str(once))
     client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
     merge = kept(client, cid, wait_run, run_id)
-    first = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    first = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert first.status_code == 409 and "no pull request was opened" in first.text, first.text
     sha = run(bare, "rev-parse", "refs/heads/koloni/fix")
-    went = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert went.status_code == 200, went.text
     assert went.json()["commit"]["state"] == "pull_request" and went.json()["commit"]["sha"] == sha
     assert run(bare, "rev-parse", "refs/heads/koloni/fix") == sha  # (pushed once)
@@ -1873,51 +1875,39 @@ def test_no_pull_request_where_origin_is_not_the_repository_gh_names(repo, githu
     assert git.pr_ready(repo)[0] == "owner/repo"
 
 
-def test_a_way_said_on_a_card_that_did_not_ask_it_pushes_nothing(
-    make_client, wait_run, repo, github
+def test_open_pull_request_where_gh_cannot_open_one_pushes_nothing_and_says_why(
+    make_client, wait_run, repo, github, monkeypatch
 ):
+    """A click of Open pull request on any branch card reaches the push (no project setting holds
+    it any more): gh is asked first (`_pr_now`), and where it cannot open one nothing goes up."""
     bare, log = github
     client, cid, run_id = on_branch(
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), text("A done")],
-        project={"finish_way": "merge"},
         permission_mode="auto_edit",
     )
     merge = kept(client, cid, wait_run, run_id)
-    assert not merge["branch"].get("ask_way") and not merge["branch"].get("way")
-    assert (
-        client.post(
-            f"/api/merges/{merge['id']}/approve", json={"way": "pull_request", "shown": {}}
-        ).status_code
-        == 200
-    )
-    snap = client.get(f"/api/conversations/{cid}").json()
-    assert snap["merges"][0]["commit"]["state"] == "committed" and lines(repo)[1] == "TWO-agent"
-    assert run(bare, "for-each-ref") == "" and gh_calls(log) == []
-
-
-def test_a_pull_request_cannot_be_chosen_where_gh_is_logged_out_and_says_why(
-    make_client, repo, github, monkeypatch
-):
+    pushed_main(repo)
     monkeypatch.setenv("FAKE_GH_IN", "0")
+    went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+    assert went.status_code == 409 and "gh is not logged in" in went.text, went.text
+    assert run(bare, "branch", "--list", "koloni/*") == ""
+    assert not [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
+    assert lines(repo)[1] == "two" and card(client, cid, "kept")["branch"]["pr_offered"]
+
+
+def test_finish_way_patch_is_refused_with_why(make_client, repo):
+    from app.shapes.schemas_settings import WAY_GONE_SAID
+
     client, _model = make_client({})
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
-    assert client.get(f"/api/projects/{pid}/pull-request").json() == {
-        "why_not": "gh is not logged in: run gh auth login"
-    }
-    answer = client.patch(f"/api/projects/{pid}", json={"finish_way": "pull_request"})
-    assert answer.status_code == 422 and "not logged in" in answer.json()["detail"]
-    assert client.patch(f"/api/projects/{pid}", json={"finish_way": "merge"}).status_code == 200
-    monkeypatch.setenv("FAKE_GH_IN", "1")
-    assert client.get(f"/api/projects/{pid}/pull-request").json() == {"why_not": None}
-    assert (
-        client.patch(f"/api/projects/{pid}", json={"finish_way": "pull_request"}).json()[
-            "finish_way"
-        ]
-        == "pull_request"
-    )
+    for way in ("pull_request", "merge", None):
+        answer = client.patch(f"/api/projects/{pid}", json={"finish_way": way})
+        assert answer.status_code == 422 and WAY_GONE_SAID in answer.text, answer.text
+    assert client.get(f"/api/projects/{pid}/pull-request").status_code == 404
+    assert "finish_way" not in client.get("/api/projects").json()[0]
 
 
 def test_a_secret_amended_away_is_still_found_in_the_branchs_reflog(repo, runtime):
@@ -2002,10 +1992,10 @@ def test_a_config_changed_between_the_look_and_the_push_pushes_nothing(
     merge = kept(client, cid, wait_run, run_id)
     # (its look at the turn's end changed the config since the turn began: said at the first click)
     armed.clear()
-    first = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    first = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert first.status_code == 409 and "changed since this work began" in first.text, first.text
     armed.append(True)  # (and the next click's look changes it again, after it was read)
-    went = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert went.status_code == 409 and "changed just now" in went.text, went.text
     assert "changed just now" in card(client, cid, "kept")["branch"]["note"]
     assert run(bare, "branch", "--list", "koloni/*") == ""

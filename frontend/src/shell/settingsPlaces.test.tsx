@@ -28,7 +28,6 @@ const project: Project = {
   test_commands: {},
   test_runs: [],
   memory_links: [],
-  finish_way: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',
@@ -59,11 +58,7 @@ beforeEach(() => {
       '/experimental-clis': { show: true },
     }
     return (read[path] ??
-      (path.endsWith('/others-instructions')
-        ? { paths: [], more: 0, partial: false }
-        : path.endsWith('/pull-request')
-          ? { why_not: null }
-          : [])) as never
+      (path.endsWith('/others-instructions') ? { paths: [], more: 0, partial: false } : [])) as never
   })
   useApp.setState({ conv: convState(), projects: [project, other], teams: [], settingsAsked: null })
 })
@@ -203,8 +198,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Image', 'Project page'],
   ['Allow network access', 'Project page'],
   ['Secret variables commands may see', 'Project page'],
-  [/Merge here/, 'Project page'],
-  [/Open a pull request/, 'Project page'],
   ['Measure command', 'Project page'],
   ['Also look in the memory of other', 'Project page'],
 ]

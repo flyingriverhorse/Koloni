@@ -5,38 +5,24 @@ import { useApp } from '../../state/store'
 import { GUIDE } from '../guide'
 import { ProjectMap } from '../ProjectMap'
 import { useForget } from './FoundTests'
-import { fromOf, Marked, part, Row } from './part'
-import { USUAL } from './usual'
+import { part, Row } from './part'
 
 /**
  * The Project page › Tests and git (0.1.11; This folder and When the work is done before): the project map and its test
- * commands (saved row by row), the test command KOLONİ found, the measure command, and how a team's finished branch
- * reaches yours - with, read once, why a pull request cannot be chosen.
+ * commands (saved row by row), the test command KOLONİ found and the measure command. (How a team's finished branch
+ * reaches yours is gone in 0.2.0: the Orchestrator merges, a branch card's Open pull request opens one.)
  */
 export function useTestsAndGit(project: Project) {
   const forget = useForget(project)
   const measure = useMeasure(project)
-  const [finishWay, setFinishWay] = useState(project.finish_way ?? null)
-  const [prOff, setPrOff] = useState<string | null | undefined>(undefined)
-  useEffect(() => {
-    api.get<{ why_not: string | null }>(`/projects/${project.id}/pull-request`).then(
-      read => setPrOff(read.why_not),
-      err => setPrOff(errorText(err)),
-    )
-  }, [project.id])
   return part(
-    {
-      ...forget.patch,
-      ...measure.patch,
-      ...(finishWay && finishWay !== project.finish_way && { finish_way: finishWay }),
-    },
+    { ...forget.patch, ...measure.patch },
     true,
     <>
       <GitStart project={project} />
       <ProjectMap project={project} />
       {forget.row}
       {measure.row}
-      <FinishWay finishWay={finishWay} setFinishWay={setFinishWay} prOff={prOff} saved={project.finish_way ?? null} />
     </>,
   )
 }
@@ -133,51 +119,4 @@ function useMeasure(project: Project) {
       </Row>
     ),
   }
-}
-
-/** How a team's finished branch reaches yours; a pull request greyed out with why, where it cannot be one. */
-function FinishWay({
-  finishWay,
-  setFinishWay,
-  prOff,
-  saved,
-}: {
-  finishWay: Project['finish_way']
-  saved: Project['finish_way']
-  setFinishWay: (way: 'merge' | 'pull_request') => void
-  prOff: string | null | undefined
-}) {
-  return (
-    <Marked from={fromOf(finishWay, saved, USUAL.finish_way)}>
-      <fieldset className="choice" aria-label="How finished work reaches main">
-        <legend>How a team’s finished branch reaches yours</legend>
-        <label>
-          <input
-            type="radio"
-            name="finish-way"
-            checked={finishWay === 'merge'}
-            onChange={() => setFinishWay('merge')}
-          />{' '}
-          Merge here
-        </label>{' '}
-        <label title={prOff ?? undefined}>
-          <input
-            type="radio"
-            name="finish-way"
-            checked={finishWay === 'pull_request'}
-            disabled={prOff !== null}
-            onChange={() => setFinishWay('pull_request')}
-          />{' '}
-          Open a pull request
-          {prOff && <span className="choice-note"> Not now: {prOff}.</span>}
-        </label>
-        <span className="choice-note">
-          {finishWay === null ? 'Not chosen yet: the first finished branch on a GitHub project asks. ' : ''}A pull
-          request lets KOLONİ push this project’s finished <span className="mono">koloni/</span> branches to GitHub and
-          open one with gh; it never merges it. Only once your branch is on GitHub: none of your own commits go up with
-          it. A pushed branch runs the repository’s own CI (<span className="mono">on: push</span>).
-        </span>
-      </fieldset>
-    </Marked>
-  )
 }

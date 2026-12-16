@@ -403,7 +403,7 @@ def test_a_stop_at_each_await_of_its_finish_keeps_a_card_with_its_commit(
     monkeypatch.setattr(AgentRunner, where, hooked)
     coder = [step(edit("two", "TWO-agent")), own_test("TWO-agent"), text("Done.")]
     client, _pid, cid, run_id = branched(
-        make_client, project_dir, [text("x")], coder=coder, project=root_runs(finish_way="merge")
+        make_client, project_dir, [text("x")], coder=coder, project=root_runs()
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "cancelled"
@@ -579,7 +579,7 @@ def test_a_branch_card_runs_no_test_before_take_in(make_client, wait_run, projec
         project_dir,
         [take(id="t"), text("in")],
         coder=coder,
-        project=root_runs(finish_way="merge"),
+        project=root_runs(),
         permission_mode="auto_edit",
     )
     (merge,) = snap["merges"]
@@ -780,24 +780,37 @@ def pull_request_project(make_client, repo, lead, **project):
     )
 
 
-def test_a_pull_request_projects_branch_waits_take_in_never_pushes_and_the_click_opens_it(
+def test_on_a_stored_pull_request_project_take_in_merges_locally_and_nothing_goes_up(
     make_client, wait_run, repo, github
 ):
-    from app.agent.take_in_texts import PR_THEIRS
-    from tests.test_dal_takim import gh_calls, pushed_main
+    """0.2.0: a project that had chosen pull requests (a database from before) is told so in a
+    sentence; take_in itself merges here - no push, no gh."""
+    from tests.test_dal_takim import gh_calls
 
     bare, log = github
     client, cid, run_id = pull_request_project(
         make_client, repo, [take(id="t")], finish_way="pull_request"
     )
-    snap = wait_run(client, cid, run_id, timeout=LONG)  # (at Full auto: nothing opened unasked)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and merge["branch"]["way"] == "pull_request"
-    assert result_of(model_of(client), "t") == WAITS.format(why=PR_THEIRS)
-    assert not [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
-    assert git(bare, "branch", "--list") == ""
+    assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
+    assert merge["status"] == "applied" and merge["commit"]["state"] == "committed"
+    assert lines(repo)[1].rstrip("\r") == "TWO-agent"
+    assert git(bare, "for-each-ref") == "" and gh_calls(log) == []
+
+
+def test_a_stored_pull_request_projects_card_opens_one_on_the_users_click(
+    make_client, wait_run, repo, github
+):
+    from tests.test_dal_takim import PR, pushed_main
+
+    bare, _log = github
+    client, cid, run_id = pull_request_project(make_client, repo, [], finish_way="pull_request")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    assert merge["status"] == "kept" and merge["branch"]["pr_offered"]
     pushed_main(repo)
-    done = client.post(f"/api/merges/{merge['id']}/approve")
+    done = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert done.status_code == 200, done.text
     merge = done.json()
     assert merge["status"] == "applied" and merge["commit"]["state"] == "pull_request"
@@ -807,21 +820,83 @@ def test_a_pull_request_projects_branch_waits_take_in_never_pushes_and_the_click
     assert git(repo, "branch", "--list", "koloni/*") == ""
 
 
-def test_a_card_that_asks_the_way_is_not_take_ins_and_the_users_choice_is_kept(
-    make_client, wait_run, repo, github
-):
-    from app.agent.take_in_texts import WAY_THEIRS
+def test_take_in_merges_a_github_project_with_no_way_chosen(make_client, wait_run, repo, github):
+    from tests.test_dal_takim import gh_calls
 
-    lead = [take(id="t")]
-    client, cid, run_id = pull_request_project(make_client, repo, lead)
+    bare, log = github
+    client, cid, run_id = pull_request_project(make_client, repo, [take(id="t")])
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
-    assert merge["status"] == "kept" and merge["branch"]["ask_way"]
-    assert result_of(model_of(client), "t") == WAITS.format(why=WAY_THEIRS)
-    done = client.post(f"/api/merges/{merge['id']}/approve", json={"way": "merge", "shown": {}})
-    assert done.status_code == 200, done.text
+    assert result_of(model_of(client), "t").startswith("MERGED ")
+    assert merge["status"] == "applied" and lines(repo)[1].rstrip("\r") == "TWO-agent"
+    assert git(bare, "for-each-ref") == "" and gh_calls(log) == []
+    assert "finish_way" not in client.get("/api/projects").json()[0]
+
+
+@pytest.mark.parametrize("stored", ["pull_request", "merge", None])
+def test_a_pull_request_project_tells_the_orchestrator_a_sentence(
+    make_client, wait_run, repo, stored
+):
+    """0.2.0 (K5): a stored "pull_request" is no rule in code - the Orchestrator is told it, each
+    answer; "merge" and none say nothing."""
+    from app.agent.take_in_texts import PR_WAY_TOLD
+
+    client, cid, run_id = pull_request_project(make_client, repo, [], finish_way=stored)
+    wait_run(client, cid, run_id, timeout=LONG)
+    system = model_of(client).calls_of["Lead"][0][0]["content"]
+    assert (PR_WAY_TOLD in system) == (stored == "pull_request")
+
+
+def test_open_pull_request_stays_the_users_click(make_client, wait_run, repo, github):
+    """Nothing but the user's click on the app's own page reaches the push: take_in of an old card
+    that stored a pull request's way merges it here, and a click without the page's origin is
+    refused - nothing goes up, gh is never called."""
+    from app.db.models import Merge
+    from tests.test_dal_takim import PR, gh_calls, pushed_main
+
+    bare, log = github
+    client, cid, run_id = pull_request_project(make_client, repo, [], finish_way="pull_request")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (merge,) = snap["merges"]
+    pushed_main(repo)
+    went = client.post(
+        f"/api/merges/{merge['id']}/approve",
+        json=PR,
+        headers={"Origin": "http://elsewhere.example"},
+    )
+    assert went.status_code == 403, went.text
+    own = client.headers.pop("Origin")  # (and one that says nothing of where it is from)
+    went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+    client.headers["Origin"] = own
+    assert went.status_code == 403, went.text
+    with client.app.state.session_factory() as session:  # (a card made before 0.2.0)
+        row = session.get_one(Merge, merge["id"])
+        row.branch = {**row.branch, "way": "pull_request", "ask_way": True, "pr_off": None}
+        session.commit()
+    shown = client.get(f"/api/conversations/{cid}").json()["merges"][0]["branch"]
+    assert shown["pr_offered"] is True and not {"way", "ask_way", "pr_off"} & set(shown)
+    model_of(client).by_agent["Lead"] += [take(id="t"), text("in")]
+    again(client, cid, "take it in", wait_run)
+    assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
     assert lines(repo)[1].rstrip("\r") == "TWO-agent"
-    assert client.get("/api/projects").json()[0]["finish_way"] == "merge"
+    assert git(bare, "branch", "--list", "koloni/*") == "" and gh_calls(log) == []
+    # (merged here: the turn's git line counts it KOLONİ's merge, whatever the card stored)
+    assert "koloni/fix" in client.app.state.runner._koloni_git(run_id)[1]
+
+
+def test_a_sent_branch_is_not_counted_merged(make_client, wait_run, repo, github):
+    """`record_mixin._koloni_git`: a card sent as a pull request merged nothing here - told by its
+    commit's state, not by a way the card stored."""
+    from tests.test_dal_takim import PR, pushed_main
+
+    _bare, _log = github  # (origin on GitHub, gh faked)
+    client, cid, run_id = pull_request_project(make_client, repo, [])
+    (merge,) = wait_run(client, cid, run_id, timeout=LONG)["merges"]
+    assert "way" not in merge["branch"]
+    pushed_main(repo)
+    done = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+    assert done.status_code == 200 and done.json()["commit"]["state"] == "pull_request", done.text
+    assert client.app.state.runner._koloni_git(run_id)[1] == {}
 
 
 # --- a clash after the turn: the branch goes back to its writer --------------------------------
@@ -986,7 +1061,7 @@ def test_below_full_auto_the_turn_ends_and_the_click_merges_later(
         project_dir,
         [text("it waits")],
         coder=coder,
-        project=root_runs(finish_way="merge"),
+        project=root_runs(),
         permission_mode=level,
     )
     (merge,) = snap["merges"]
@@ -1039,41 +1114,23 @@ def test_a_pull_requests_ask_is_said_on_the_card_and_nothing_goes_up_before_a_cl
 ):
     """0.1.13's ask before a push (your commits origin does not have), at the click's moment: said
     on the card, nothing pushed; the push still waits for theirs, then a click opens it."""
-    from tests.test_dal_takim import gh_calls, pushed_main
+    from tests.test_dal_takim import PR, gh_calls, pushed_main
 
     bare, log = github
-    client, cid, run_id = pull_request_project(make_client, repo, [], finish_way="pull_request")
+    client, cid, run_id = pull_request_project(make_client, repo, [])
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
-    first = client.post(f"/api/merges/{merge['id']}/approve")
+    first = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert first.status_code == 409 and "not on" in first.text, first.text
     assert not [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
     assert git(bare, "branch", "--list") == ""
     (shown,) = snap_of(client, cid)["merges"]
     assert shown["status"] == "kept" and "not on" in shown["branch"]["note"]
     # (Said once; the push itself still never carries the user's own commits: 0.1.13's gate.)
-    second = client.post(f"/api/merges/{merge['id']}/approve")
+    second = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert second.status_code == 409 and "push main first" in second.text, second.text
     assert git(bare, "branch", "--list") == ""
     pushed_main(repo)
-    third = client.post(f"/api/merges/{merge['id']}/approve")
+    third = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert third.status_code == 200, third.text
     assert third.json()["commit"]["state"] == "pull_request"
-
-
-def test_a_way_chosen_on_a_card_whose_branch_moved_is_not_saved(
-    make_client, wait_run, repo, github
-):
-    from pathlib import Path
-
-    client, cid, run_id = pull_request_project(make_client, repo, [])
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    (merge,) = snap["merges"]
-    tree = Path(merge["kept_in"])
-    (tree / "lines.txt").write_bytes((tree / "lines.txt").read_bytes().replace(b"three", b"3"))
-    git(tree, "commit", "-q", "-am", "later")
-    done = client.post(
-        f"/api/merges/{merge['id']}/approve", json={"way": "pull_request", "shown": {}}
-    )
-    assert done.status_code == 409 and "moved since this card was shown" in done.text
-    assert client.get("/api/projects").json()[0]["finish_way"] is None

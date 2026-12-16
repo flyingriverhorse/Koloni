@@ -2700,16 +2700,16 @@ class AgentRunner(
         repo: str,
         first: str,
         sent: dict[str, str],
-        seen: tuple[str | None, str | None],
+        seen: str | None,
     ) -> dict:
-        """A finished branch goes as a pull request (the project's `finish_way`, the user's consent
-        to push): what `_sent` gives is pushed to "origin" as one commit by KOLONİ (`git.push_one`;
-        once a tip, `sent`), and `gh pr create` opens one into the project's branch (`git.open_pr`)
-        - titled with the task, the body its files and the agent's notes, each secret
-        KOLONİ knows masked (in the title, by its shape too). Both in KOLONİ's process; never
-        merged here. Returns the card's commit step. `git.Refused`, with why: git's config, or the
-        project's way the card did not say (`seen`), changed since the card's look; what the
-        branch was made from is not known; `_sent` or the push refuses; no pull request opened."""
+        """A finished branch goes as a pull request (the user's click of Open pull request, their
+        consent to push): what `_sent` gives is pushed to "origin" as one commit by KOLONİ
+        (`git.push_one`; once a tip, `sent`), and `gh pr create` opens one into the project's branch
+        (`git.open_pr`) - titled with the task, the body its files and the agent's notes, each
+        secret KOLONİ knows masked (in the title, by its shape too). Both in KOLONİ's process; never
+        merged here. Returns the card's commit step. `git.Refused`, with why: git's config changed
+        since the click's look (`seen`, its digest); what the branch was made from is not known;
+        `_sent` or the push refuses; no pull request opened."""
         branch = copy.branch or ""
         with self._factory() as session:
             notes = (session.get_one(Agent, ctx.agent_id).report or "").strip()
@@ -2719,17 +2719,10 @@ class AgentRunner(
         if sent.get("tip") == look["tip"]:
             sha = sent["sha"]  # (pushed already: only the pull request failed - opened again)
         else:
-            # Looked again right before the push (`seen`: git's config, and the project's way
-            # where the card did not say it, as they were read before the merge lock).
-            with self._factory() as session:
-                way = session.get_one(
-                    Project, session.get_one(Conversation, ctx.cid).project_id
-                ).finish_way
+            # Looked again right before the push (`seen`: git's config as read before the lock).
             config = await asyncio.to_thread(push_judge.config_digest, copy.project)
-            if config != seen[0] or seen[1] is not None and way != seen[1]:
-                raise git.Refused(
-                    "git's config or the project's way changed just now: look at the card again"
-                )
+            if config != seen:
+                raise git.Refused("git's config changed just now: look at the card again")
             if copy.start is None:
                 raise git.Refused("what the branch was made from is not known")
             # (Held to the branch's own tip too: what it took in that origin does not hold.)

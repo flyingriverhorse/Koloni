@@ -75,7 +75,6 @@ const project: Project = {
   test_commands: {},
   test_runs: [],
   memory_links: [],
-  finish_way: null,
   also_in: [],
   read_in: [],
   teams_mode: 'none',

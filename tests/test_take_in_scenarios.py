@@ -106,12 +106,25 @@ def start(
     )
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    set_settings(client, pid, **(project or {}))
+    project = dict(project or {})
+    if way := project.pop("finish_way", None):
+        stored_way(client, pid, way)
+    set_settings(client, pid, **project)
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     settings = {"permission_mode": "full_auto", "spawn_approval": "never", **conversation}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": content}).json()["run"]
     return client, pid, cid, run["id"]
+
+
+def stored_way(client, pid, way):
+    """The Project page's "how a team's finished branch reaches yours" as a database from before
+    0.2.0 holds it: no PATCH sets it any more (`WAY_GONE`)."""
+    from app.db.models import Project
+
+    with client.app.state.session_factory() as session:
+        session.get_one(Project, pid).finish_way = way
+        session.commit()
 
 
 def meanwhile(project_dir, old, new, path="lines.txt"):

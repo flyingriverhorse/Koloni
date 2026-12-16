@@ -51,7 +51,7 @@ The open chat's project's own page (0.1.11), in a window over the chat: ⚙ besi
 | Section | Settings |
 |---|---|
 | **Commands** | This machine / Docker container · Image · Allow network access · Secret variables commands may see |
-| **Tests and git** | Project map · Named by the Orchestrator · Measure command · How a team's finished branch reaches yours |
+| **Tests and git** | Project map · Named by the Orchestrator · Measure command |
 | **New chats here start with** | New chats' teams · Other folders |
 | **Memory** | Also look in the memory of |
 | **Runs without asking** | Sites agents open · Commands and requests, by chat |

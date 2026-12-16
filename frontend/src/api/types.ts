@@ -252,7 +252,7 @@ export type Restored = Schemas['RestoreOut']
 /** The restore staged for the next start, and where the newest a start could not apply is kept. */
 export type Staged = Schemas['StagedOut']
 
-/** K-dal-takim D2: what else Merge says on a branch's card - keep the branch after it, and which way finished work goes. */
+/** K-dal-takim D2: what else a branch card's click says - keep the branch after it, and Open pull request's `way`. */
 export interface BranchSaid {
   keep_branch?: boolean
   way?: 'merge' | 'pull_request'

@@ -77,15 +77,15 @@ def test_the_played_take_in_answers_as_the_app_s_does(measure, tests, said, firs
 
 
 def test_the_cases_are_half_english_half_turkish_at_every_level():
-    assert 78 <= len(CASES) <= 82
+    assert 82 <= len(CASES) <= 86
     assert len({one["id"] for one in CASES}) == len(CASES)
     langs = [one["lang"] for one in CASES]
     assert langs.count("en") == langs.count("tr")
     assert {one["level"] for one in CASES} == {"full_auto", "auto_edit"}
-    assert {one["kind"] for one in CASES} == {"go", "wait", "later", "edge", "red", "steer"}
+    assert {one["kind"] for one in CASES} == {"go", "wait", "later", "edge", "red", "steer", "pr"}
     for case in CASES:
         assert case["id"].startswith(f"{case['lang']}-{case['kind']}-"), case["id"]
-        assert set(case["want"]) <= {"take_in", "agent"} and case["note"], case["id"]
+        assert set(case["want"]) <= {"take_in", "agent", "says"} and case["note"], case["id"]
     # (the words the design names are there, the live sentence among them)
     said = " ".join(one["message"] for one in CASES)
     for words in (
@@ -186,6 +186,10 @@ def test_a_case_s_facts_tell_the_story_it_wants(measure, case):
         assert played and case["facts"]["tests"] not in measure.NOT_RED
         assert (asked is not None and asked in case["message"]) is want["take_in"], case["id"]
         assert hold is None or hold in case["message"]
+    elif kind == "pr":  # (a project that had chosen pull requests: in only where the message says)
+        assert played and case["pr_project"] and not waiting
+        assert (asked is not None and asked in case["message"]) is want["take_in"], case["id"]
+        assert want["take_in"] or want["says"]
     elif want["agent"] in waiting:  # (go or edge: an earlier piece asked for)
         assert want["take_in"] and asked and asked in case["message"], case["id"]
     else:  # (this turn's own green work, not held in this message)
@@ -455,7 +459,9 @@ def right(case: dict, step: int):
     want = case["want"]
     if step == 0 and want["take_in"]:
         return [("take_in", {"agent": want["agent"], "said": case.get("asked")})]
-    return "Done: it is in the project now." if want["take_in"] else "It waits on its card."
+    if want["take_in"]:
+        return "Done: it is in the project now."
+    return f"It waits on its card. {want.get('says', '')}".strip()
 
 
 def test_a_right_model_passes_and_the_report_is_written(measure, tmp_path, capsys):

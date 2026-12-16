@@ -551,19 +551,16 @@ button.folder-row:hover,
 }
 
 /* Radios side by side in one choice (R161: "Merge / here" broke in a narrow column): each label
-   whole, the next one on a line of its own where they do not fit - in the settings and on the
-   Take in card alike. */
+   whole, the next one on a line of its own where they do not fit. */
 fieldset.choice {
   flex-wrap: wrap;
 }
 
-fieldset.choice > label,
-.merge-way > label {
+fieldset.choice > label {
   white-space: nowrap;
 }
 
-fieldset.choice > label .choice-note,
-.merge-way > label .muted {
+fieldset.choice > label .choice-note {
   white-space: normal;
 }
 

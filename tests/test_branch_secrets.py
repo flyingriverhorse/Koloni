@@ -25,6 +25,7 @@ from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write as write_file  # (as a call: `step`)
 from tests.test_dal_takim import (
+    PR,
     gh_calls,
     github,  # noqa: F401  (a fixture)
     on_branch,
@@ -55,13 +56,13 @@ TOKEN = "tok-0123456789abcdef-mcp-value"
 
 
 def clicked(client, cid):
-    """The user's Merge on the kept card of a pull-request project's branch (0.1.14: its work waits
-    there; the click opens the pull request): the card as the click left it."""
+    """The user's Open pull request on a branch's kept card (0.1.14: its work waits there;
+    0.2.0: the click is the button's, `way` in its body): the card as the click left it."""
     merge = card(client, cid, "kept")
-    done = client.post(f"/api/merges/{merge['id']}/approve")
+    done = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     if done.status_code == 409:  # (a card that held a file back asks once more, `HELD_CARD`)
         assert done.json()["detail"] == HELD_CARD.format(n=1), done.text
-        done = client.post(f"/api/merges/{merge['id']}/approve")
+        done = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert done.status_code == 200, done.text
     return done.json()
 
@@ -345,12 +346,12 @@ def test_a_file_named_as_a_secret_for_a_push_is_said_before_a_teams_pull_request
     assert coder["copy"]["state"] == "own", coder["copy"]
     merge = card(client, cid, "kept")
     named = PR_NAMED_SECRET.format(files="credentials.py")
-    first = client.post(f"/api/merges/{merge['id']}/approve")
+    first = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert first.status_code == 409 and first.json()["detail"] == named, first.text
     assert card(client, cid, "kept")["branch"]["note"] == named
     assert [one for one in gh_calls(log) if one[:2] == ["pr", "create"]] == []
     assert "credentials.py" not in run(bare, "log", "--all", "--name-only", "--format=").split()
-    again = client.post(f"/api/merges/{merge['id']}/approve")
+    again = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert again.status_code == 200, again.text
     assert [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
     assert "credentials.py" in run(bare, "log", "--all", "--name-only", "--format=").split()
@@ -382,7 +383,7 @@ def test_a_token_by_its_shape_never_goes_up_in_a_teams_commit_or_its_title(
         repo,
         coder,
         lead=[step(call("spawn_agent", task, "s")), text("done")],
-        project=root_runs(finish_way="pull_request"),
+        project=root_runs(),
     )
     held.wait_partial()
     pushed_main(repo)

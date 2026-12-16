@@ -62,18 +62,19 @@ ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
 # Measured with `scripts/measure_take_in.py` to make these words right and to say honestly where a
 # model went wrong - never to close a situation for a model (the owner, 11 Dec 2026: every
 # Orchestrator takes work in; a wrong take-in shows on its card and git's revert takes it out).
-# What KOLONİ itself closes is apart: a clash, a secret, a steering file, a lockfile, a pull
-# request's project (`WAITS_FOR_USER`). A failing test is no lock (the owner, 12 Dec 2026: it never
-# locks a merge in his own session; the session judges and says so) - and since 0.2.0 KOLONİ runs
-# none before take_in: the Orchestrator takes work in on its judgement and runs the project's tests
-# (run_checks) once it is in, as his session merges and then tests.
+# What KOLONİ itself closes is apart: a clash, a secret, a steering file, a lockfile
+# (`WAITS_FOR_USER`); a pull request is the user's click on the card, never take_in's. A failing
+# test is no lock (the owner, 12 Dec 2026: it never locks a merge in his own session; the session
+# judges and says so) - and since 0.2.0 KOLONİ runs none before take_in: the Orchestrator takes work
+# in on its judgement and runs the project's tests (run_checks) once it is in, as his session merges
+# and then tests.
 MAY = (
     "You may take it in yourself when you judge it ready, unless the user said they want to look "
     "at it first or that it should not go in yet. take_in puts it in; left alone it waits on its "
     "card."
 )
-# Where the card is the user's alone (a secret, its own file held back, a pull request's project,
-# a way not chosen): take_in never puts it in.
+# Where the card is the user's alone (a secret, its own file held back, a file named as a secret on
+# its branch): take_in never puts it in.
 WAITS_FOR_USER = (
     "It waits for the user on its card: take_in cannot put it in this turn. Say so in your answer."
 )
@@ -113,9 +114,6 @@ MERGED = (
 MERGED_NOTHING = (
     "MERGED: {branch} brought nothing new - {into} holds all of its changes already, so no commit "
     "was made for it."
-)
-PULL_REQUEST = (
-    "PULL REQUEST {url}: {branch} is pushed and waits there for review; nothing is merged here."
 )
 WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card."
 # ...of a kept card that is no branch's (K3b-2: a plain copy's, from before - take_in takes none).
@@ -195,10 +193,13 @@ FROM_HEAD_FACT = (
 )
 # ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
 WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
-# ...and where its project's work goes as a pull request, or which way is not chosen yet: never
-# take_in's - a push leaves the machine, and the way is the user's (the owner, 12 Dec 2026).
-PR_THEIRS = "a pull request is the user's to open, from its card"
-WAY_THEIRS = (
-    "which way its work goes - merged here or sent as a pull request - is the user's to choose, "
-    "on its card"
+# Each answer, in the Orchestrator's instructions where take_in is offered, of a project whose
+# stored `finish_way` is "pull_request" (the Project page's row, gone in 0.2.0): a choice told, not
+# a rule kept - the user's message overrides it, and take_in merges locally whatever it says. A
+# pull request stays the user's click on the card: it pushes (`_pr_waiting`).
+PR_WAY_TOLD = (
+    "Earlier, the user chose that this project's finished work goes in as pull requests. Unless "
+    "their message says otherwise, do not take an agent's finished work in with take_in: leave it "
+    "on its card and tell them it waits there - its Open pull request pushes the branch and opens "
+    "the pull request; you cannot open one for an agent's branch yourself."
 )

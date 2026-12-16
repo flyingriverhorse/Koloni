@@ -928,7 +928,6 @@ def test_a_reviewer_refused_git_beside_a_secret_reads_the_waiting_branch_where_i
     # lines. Read the changed files with read_file instead." - but a Reviewer's read_file reads
     # the project's tree, where waiting work is not: it reviewed a quote the Coder sent it. The
     # refusal names the worktree the branch's files wait in; read_file reads them there, no git.
-    from tests.conftest import set_settings
     from tests.test_take_in_scenarios import CHECK, LINES, ORIGIN, edit
 
     (project_dir / "lines.txt").write_bytes(LINES.encode())
@@ -958,7 +957,6 @@ def test_a_reviewer_refused_git_beside_a_secret_reads_the_waiting_branch_where_i
     )
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    set_settings(client, pid, finish_way="merge")
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
