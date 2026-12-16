@@ -1245,7 +1245,8 @@ level, Full auto included. So is a push KOLONİ cannot read as one it knows - gi
 feature/login to origin - on your word: 'Push it.'", with "(force)" or "(standing)" where it was. One
 whose command then failed or timed out has its row too - "A push of feature/login to origin on your
 word: 'Push it.' - its command failed (exit 1); this repository's record of origin's branch shows it
-there", or "whether it reached origin is not known: look there" where that record does not.
+there", or "whether it reached origin is not known: look there" where that record does not. In the
+chat, the push's own row says "Ran on your word: “Push it.” (your message)".
 
 ### A read outside the project
 
