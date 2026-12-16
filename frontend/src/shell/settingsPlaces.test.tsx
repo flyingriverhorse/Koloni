@@ -198,8 +198,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Image', 'Project page'],
   ['Allow network access', 'Project page'],
   ['Secret variables commands may see', 'Project page'],
-  [/Merge here/, 'Project page'],
-  [/Open a pull request/, 'Project page'],
   ['Measure command', 'Project page'],
   ['Also look in the memory of other', 'Project page'],
 ]
