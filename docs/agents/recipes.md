@@ -248,8 +248,10 @@ chat](../use/candidates.md#in-a-recipes-step)). The picked work goes into the le
 recipe goes on from it. A pick's line is no check: it is not in the answer's Checked section. Where none
 passes, Evolve's next round starts (or the work kept goes on); else nothing goes in and the recipe stops
 at the step. A candidate whose work was picked takes no more messages. Nothing on disk is deleted by
-itself: a candidate's copy no pick took in stays where it is, the line says where ("Coder's copy stays
-at …: nothing takes it in"), and nothing takes it in for you.
+itself: a candidate's copy no pick took in - or one that stopped before its end - stays where it is,
+the line says where ("Coder's copy stays at …: nothing takes it in"), and nothing takes it in for you.
+Where the team works in the project itself (no git branch), the picked one's copy is left on disk the
+same way, for you to copy from by hand ([A candidate no pick took in](../use/candidates.md#a-candidate-no-pick-took-in)).
 
 Candidates work apart: none is given another candidate's notes, messages, report or findings - nor what a
 helper one of them opened wrote -, a message from one to another is refused, and none joins a discussion

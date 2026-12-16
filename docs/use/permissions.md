@@ -474,15 +474,17 @@ covers a delete either way.
 
 ## Sub-agents
 
-Sub-agents work in a working copy of your project, not in your folder. Their edits there never
-get a card, at any level. You decide once, when their work comes back:
+Sub-agents work on a git branch of their own ([Working copies](workspace.md#working-copies)), not in
+your folder. Their edits there never get a card, at any level. You decide once, when their work comes
+back. Where git holds no branch (a folder with no git, a detached HEAD, no commit yet), a sub-agent works
+in the project itself instead: its writes are asked at your level as the Orchestrator's own are, and
+nothing waits on a card.
 
-- At both levels, the changes come in without a card when the sub-agent
-  finished, its changes do not clash with yours, and the tests it wrote passed - each part's test
-  command narrowed to them ([Checked](checked.md#when-the-tests-fail)). Those tests are its own
-  code. Your own command and your CI's test lines run them at every level. A line that is not
-  yours - one the Orchestrator named, or one KOLONİ kept before 0.1.11 - goes to Full auto's judge
-  at **Full auto** (unless it is ordinary work, which runs), and waits on its own card below it (**Run once** or **Reject**). Declined, or
+- Before the card, the tests the sub-agent wrote run - each part's test command narrowed to them
+  ([Checked](checked.md#when-the-tests-fail)). Those tests are its own code. Your own command and your
+  CI's test lines run them at every level. A line that is not yours - one the Orchestrator named, or
+  one KOLONİ kept before 0.1.11 - goes to Full auto's judge at **Full auto** (unless it is ordinary
+  work, which runs), and waits on its own card below it (**Run once** or **Reject**). Declined, or
   refused by the judge, it is not run, and the work's card says so. There is no **Run the test**
   button.
 - **In every answer** - the one to your message, the work of a plan you approved, and the answer your
@@ -529,8 +531,7 @@ get a card, at any level. You decide once, when their work comes back:
 - Always your card, whatever the Orchestrator reads or gives as a reason: a clash with your own
   change, a secret, a file the card held back, any other steering file (`.claude/`, `.git/`,
   `.koloni/`, …) or a lockfile - an instruction file beside one of these too -, a pull request's
-  project. (Its **Take in** of the sides you chose does not run the agent's own test on them:
-  "The test is not run on a kept copy".)
+  project, and a kept card (one kept on disk: [Taking work in](workspace.md#taking-work-in)).
 - While the work waits, each file the card offers stays held for it: an agent that
   wants one is told at once that the change is not in the project, and goes on - nobody waits on
   a card ([Two agents and one file](workspace.md#two-agents-and-one-file)). Whether you said to wait is the
@@ -547,9 +548,11 @@ get a card, at any level. You decide once, when their work comes back:
   commit takes it out (ask the Orchestrator to take it back); work still waiting is discarded from its
   card. Work stopped before its own tests ran
   says "not run: stopped before its tests ran" - never "no tests of its own" - and goes in only
-  with the Orchestrator's reason, as above. Only the agents the Orchestrator itself opened wait
-  for it: an agent KOLONİ opens by itself or one a sub-agent opened reports to whoever opened
-  it, who has no `take_in` - its work goes in as above. `take_in` is there too in the work of a plan
+  with the Orchestrator's reason, as above. Every agent's finished work waits on a card, whoever
+  opened it - the Orchestrator, a team's lead, an agent that only reads, or KOLONİ itself: an agent
+  another agent opened works on its opener's branch and waits on that card, or on a card of its own
+  where its opener has no branch to lend; the Orchestrator sees each in its list and takes it in by
+  the agent's name. `take_in` is there too in the work of a plan
   you approved and in the answer **Change and redo** starts - your click started them; the plan's words
   are the model's, never yours for a push, a role or a preference. A recipe's answers keep the way above.
 
@@ -1488,8 +1491,8 @@ install folder, while the file still holds it - is never run.
   sandbox is on; a CLI run **Native** runs its commands on this machine, outside Docker.
 
 In a folder that is no git repository an agent writes into the project itself: nothing asks before a
-write - a new secret-named file (`.env`, `id_rsa`, `credentials.json`) too, as in a plain copy taken
-in, as a plain Claude Code session writes it; an existing secret file is never written over without
+write - a new secret-named file (`.env`, `id_rsa`, `credentials.json`) too, as a plain Claude Code
+session writes it; an existing secret file is never written over without
 its card, and a file holding a secret value KOLONİ knows is held
 ([Secrets](../security/model.md#secrets)). Each change's own **Revert** on its row takes it back; Undo is gone, and git's revert needs a
 repository. (Until 0.2.0 a third level, Ask before changes, put a card before every write; chats that had

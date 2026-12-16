@@ -191,7 +191,7 @@ more of its agents waits for your **Take in** (on its card, or kept in its copy)
 a test command of its own - the one you set on the project map, or one the Orchestrator named. Before you
 take the work in, it answers "do these agents' changes also work together?": KOLONİ makes a
 temporary copy of the project, as it makes a working copy, brings each named agent's work into it in
-the order given - file by file as Take in brings it, a file two of them changed merged line by line;
+the order given - file by file, a file two of them changed merged line by line by git;
 what Take in leaves out or refuses (a file holding a secret given in the work on this message - as UTF-8 or UTF-16,
 whatever its size, or in its name -, a link out of the copy) is not brought, and named - and runs the project's
 test commands there, as `run_checks` runs them (one the Orchestrator named, or one that would run a

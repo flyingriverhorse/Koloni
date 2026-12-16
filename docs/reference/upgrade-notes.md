@@ -35,6 +35,9 @@ top to bottom before you upgrade from 0.1.13.
 - **KOLONİ's end check is gone**: no answer runs the tests, a fix round or a Reviewer of KOLONİ's by itself,
   and a chat takes no agent's work in by itself, at any level. **Fix rounds** and **Fix it** are gone with it.
 - **A recipe's Ready for you card is gone**: a recipe's work waits on its team lead's branch card.
+- **A kept card is Take in and Discard**: no side to choose, no file to pick, no agent to resolve a clash and no
+  commit step; a file changed in your project since is copied by hand from the card's folder. Reload a page left
+  open from before.
 - **Two permission levels**: Ask before changes is gone. A chat at it, and Settings › How agents work › A new
   chat starts with set to it, are at **Auto-edit files** after the upgrade: a write goes at once and can be
   reverted on its row; a file that steers agents and every command still ask
@@ -335,6 +338,19 @@ it. An older card whose commit was offered and never made says, in one line, "No
 A saved choice stays in the database, read by nothing. A script that sends `git_commit` to `PATCH /api/settings`, or to a project's or a
 chat's PATCH, is refused (422, naming it); so is a KOLONİ page left open from before the upgrade where it sends that
 row: reload it. Ctrl+K no longer lists the section; an old link to it opens Settings at its top.
+
+**A kept card is Take in and Discard.** A card's side choice (**Take …'s file** / **Keep the project's file**),
+taking in some of its files, **Let an agent resolve the conflicts** and the commit step after a Take in are
+gone. A card kept from before the upgrade - and one 0.2.0 keeps, where a branch's worktree could not be read,
+on an error, when KOLONİ closed while the work was under way, or after a crash - offers **Take in** and
+**Discard**: Take in writes every file your project did not change since the card was made, and lists the
+rest under **Copy by hand**, with the card's folder: copy what you want of them from there before you
+**Discard** it. A file such a card had put together line by line before the upgrade is copied by hand too.
+A commit the card offered and you never made is gone: commit those files with git. A branch's card keeps
+**Merge** (or **Open pull request**) and **Discard**; a branch that does not merge cleanly goes back to its
+agent when the Orchestrator sends it on. A KOLONİ page left open from before the upgrade still offers the old
+buttons, and the server refuses them (`choices` or `files` sent to `POST /api/merges/{id}/approve` is a 422;
+`/resolve` and `/commit` are gone): reload it ([Taking work in](../use/workspace.md#taking-work-in)).
 
 **No bug-fix check by your words.** A turn whose request said fix, bug, broken or error no longer runs its
 new test alone on the old code: ask for a test that fails first, or use the ready **Bugfix** recipe, whose
