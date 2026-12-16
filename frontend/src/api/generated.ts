@@ -887,7 +887,7 @@ export interface paths {
          * Choose
          * @description Take the chosen side's changes into the project and throw the other's copy away.
          *     Where a file of the chosen side clashes with the project as it is now, nothing is chosen
-         *     for the user: that side's kept card stays, asking whose side is taken of each.
+         *     for the user: that side's kept card stays - the file is copied by hand from it, or Discarded.
          */
         post: operations["choose_api_compares__compare_id__choose_post"];
         delete?: never;
