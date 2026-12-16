@@ -22,6 +22,10 @@ def executor_for(location: str, project: Project, runtime_root: Path, hide: bool
         # (A container is given none of this machine's variables: only its files are hidden.)
         empty = runtime_root / "empty" if hide else None
         return DockerExecutor(
-            Path(project.root_path), project.docker_image, project.docker_network, empty
+            Path(project.root_path),
+            project.docker_image,
+            project.docker_network,
+            empty,
+            runtime_root / "empty-git",  # (git's hooks and config read-only: `git_locked`)
         )
     raise StartError(f"unknown execution location: {location}")

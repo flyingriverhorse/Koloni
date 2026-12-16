@@ -60,7 +60,9 @@ way, and where that ends.
   count that fell on record since what they start from, whichever answer or command did it
   ([The last passing run](../use/checked.md#the-last-passing-run)).
 - For a wall against a deliberate attacker on your own account, run agents' commands in Docker, or run
-  KOLONİ as another user.
+  KOLONİ as another user. In Docker, git's hooks and config (`.git/hooks`, `.git/config` and the folder
+  `core.hooksPath` names) are read-only to an agent's command; on the host, without Docker, a command can
+  write them, and a hook then runs at your next commit with what that command could already do.
 
 ## The page key
 

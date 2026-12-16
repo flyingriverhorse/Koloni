@@ -61,7 +61,7 @@ says it in a line of its own.
 | Reading a secret file (`.env`, keys, …) | Card | Card |
 | A command that names a secret file, or searches a folder that holds one | Card | Card |
 | Writing a file that steers agents' later work or runs by itself (`.claude/`, `.codex/`, `.git/`, `.github/`, `.vscode/`, `.idea/`, `.devcontainer/`, `.cargo/`, `.gitmodules`, `.mcp.json`, … - [all of them](../security/model.md#files-that-steer-later-turns)) | Card | Card |
-| Writing `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` | Card - an agent's that your message asked for goes in on the Orchestrator's `take_in` with your words ([which](#sub-agents)) | Runs |
+| Writing `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` | Card - an agent's on its branch goes in on the Orchestrator's own `take_in`, as any file ([which](#sub-agents)) | Runs |
 | Writing in the folder's `.koloni/` - or a command that names it - but in its scratch `tmp/`, and a look into `worktrees/` or `copies/` ([which](#the-folders-koloni)) | Card | Card |
 | A web search | Card, unless you allowed searching in this chat | Runs |
 | A web request that only fetches a page (a plain GET) | Card, unless you allowed that site | Runs |

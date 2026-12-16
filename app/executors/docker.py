@@ -7,11 +7,13 @@ import subprocess
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath, PurePosixPath
+from typing import NamedTuple
 
 from app.executors.base import StartError
 from app.executors.host import NO_COPY_PATH, ProcessCommand
 from app.shell.commands import secret_files
+from app.workspace.project_view import hooks_path
 
 CONTAINER_PREFIX = "koloni-"
 STATUS_TTL_SECONDS = 10.0
@@ -80,6 +82,77 @@ def container_name(command_id: str) -> str:
     return f"{CONTAINER_PREFIX}{command_id}"
 
 
+class GitParts(NamedTuple):
+    """What of a mounted folder's git a command in the container could write to have the host run a
+    program at its next git command (a commit of the git tool's or the page's): its git folder's
+    `hooks` and `config` - whether each is there - and the folder `core.hooksPath` names in the
+    folder (as written, from it; None: none) and whether that is there."""
+
+    hooks: bool
+    config: bool
+    hooks_path: str | None = None
+    hooks_path_there: bool = False
+
+
+def git_parts(root: Path) -> GitParts | None:
+    """`GitParts` of the folder a container gets; None where it holds no git folder of its own: no
+    repository, or a worktree's `.git` file, whose git folder is not in the container. Blocking."""
+    git = root / ".git"
+    if not git.is_dir() or git.is_symlink():
+        return None
+    held = None
+    with contextlib.suppress(OSError):
+        held = (git / "config").read_bytes()
+    named = _inside(root, hooks_path(held))
+    return GitParts(
+        (git / "hooks").is_dir(),
+        held is not None,
+        named,
+        bool(named) and (root / named).is_dir(),
+    )
+
+
+def _inside(root: Path, path: str | None) -> str | None:
+    """The folder `core.hooksPath` names, by its path from `root` (as written: never casefolded -
+    the container's path is spelt so), where it is in it; else None (one outside it is not in the
+    container). Git's own `.git/hooks` is none: it is covered as that. (A config written with CRLF
+    leaves `hooks_path` a CR.)"""
+    path = (path or "").strip()
+    if not path:
+        return None
+    if Path(path).is_absolute():
+        try:
+            path = Path(path).relative_to(root).as_posix()
+        except ValueError:
+            return None
+    parts = [part for part in path.replace("\\", "/").split("/") if part not in ("", ".")]
+    rel = "/".join(parts)
+    return None if not parts or ".." in parts or rel.casefold() == ".git/hooks" else rel
+
+
+def git_locked(root: PurePath, parts: GitParts | None, blank: PurePath | None) -> list[str]:
+    """The `docker run` mounts that keep a container from writing what of git runs a program on the
+    host (`git_parts`): each read-only - the folder itself where it is there, else an empty one of
+    `blank`'s, so that none can be made either (since 0.2.0 no look after a command puts them back:
+    the owner, 18 Dec 2026). Git in the container still reads them. Nothing where there is no git
+    folder.
+    shortcut: a submodule's (`.git/modules/*/hooks`) and a nested repository's are not covered - the
+    git tool and the page commit the project's own; cover them if KOLONİ commits there."""
+    if parts is None:
+        return []
+
+    def ro(rel: str, there: bool, kind: str) -> list[str]:
+        source = root.joinpath(*rel.split("/")) if there else blank and blank / kind
+        return ["-v", f"{source}:{PurePosixPath('/workspace', rel)}:ro"] if source else []
+
+    named = parts.hooks_path
+    return [
+        *ro(".git/hooks", parts.hooks, "folder"),
+        *ro(".git/config", parts.config, "file"),
+        *(ro(named, parts.hooks_path_there, "folder") if named else []),
+    ]
+
+
 def docker_argv(
     name: str,
     image: str,
@@ -92,6 +165,7 @@ def docker_argv(
     empty: Path | None = None,
     named: tuple[str, ...] = (),
     env: Mapping[str, str] | None = None,
+    blank: Path | None = None,
 ) -> list[str]:
     """The `docker run` command line for one command, as a list.
     `root`: what the container gets as its /workspace - the project folder, or an
@@ -105,7 +179,8 @@ def docker_argv(
     what KOLONİ sets besides, no secret, with its value (its test runs' processes). The
     container is removed when it ends (`--rm`) and has no network unless `network` (then
     `bridge`). Where the system has user ids, it runs as the user that runs KOLONİ, with
-    `/tmp` as its home."""
+    `/tmp` as its home. Git's hooks and config of `root` are read-only in it (`git_locked`; `blank`:
+    the empty file and folder put where one is not there)."""
     places = {"": root, **{f"/{at}": target for at, target in (links or {}).items()}}
 
     def inside(path: Path) -> str | None:
@@ -153,6 +228,7 @@ def docker_argv(
         f"{root}:/workspace",
         *shared,
         *covered,
+        *git_locked(root, git_parts(root), blank),
         "-w",
         workdir,
         "--env",
@@ -215,11 +291,20 @@ class DockerExecutor:
 
     location = "docker"
 
-    def __init__(self, root: Path, image: str, network: bool, empty: Path | None = None):
+    def __init__(
+        self,
+        root: Path,
+        image: str,
+        network: bool,
+        empty: Path | None = None,
+        blank: Path | None = None,
+    ):
         """`empty`: where the empty file and folder put over its secrets are; None where the
         app's Hide secret files from commands (`AppSettings.hide_secrets`) is off: commands see
-        them."""
+        them. `blank`: where the empty file and folder put where git's hooks or config is not
+        there are, always (`git_locked`)."""
         self._root, self._image, self._network, self._empty = root, image, network, empty
+        self._blank = blank
 
     async def start(
         self,
@@ -263,6 +348,9 @@ class DockerExecutor:
         # For an agent that works in a copy the container gets the copy, not the project.
         top = copy or self._root
         hidden: tuple[Path, ...] = ()
+        for one in [self._blank] if self._blank is not None else []:
+            (one / "folder").mkdir(parents=True, exist_ok=True)
+            (one / "file").touch()
         if self._empty is not None:
             (self._empty / "folder").mkdir(parents=True, exist_ok=True)
             (self._empty / "file").touch()
@@ -281,6 +369,7 @@ class DockerExecutor:
             self._empty,
             tuple(secrets or ()),
             {k: v for k, v in (env or {}).items() if k != NO_COPY_PATH},
+            self._blank,
         )
         try:
             process = await asyncio.create_subprocess_exec(
