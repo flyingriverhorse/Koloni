@@ -121,7 +121,7 @@ async def approve(
     body: MergeChoices | None = None,
     session: Session = Depends(get_session),
 ):
-    """Take the card's changes in: all it can, or nothing."""
+    """Take the card's changes in: each file still as the card showed it (Take in)."""
     return await _decide(merge_id, "approve", request, session, body)
 
 
