@@ -116,8 +116,14 @@ MERGED_NOTHING = (
     "was made for it."
 )
 WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card."
-# ...of a kept card that is no branch's (K3b-2: a plain copy's, from before - take_in takes none).
-USERS_CARD = "it is the user's card - Take in all or Discard on the card itself"
+# ...of a kept card that is no branch's (K3b-2: a plain copy's - work kept as KOLONİ closed or died,
+# by an error, or from before - take_in takes none): where it is and how much (G56, live: the model
+# was told nothing named it waited, and rewrote the work by another agent). {files}: `FILES_ONE`,
+# `FILES_MANY`; {folder}: the card's.
+USERS_CARD = (
+    "{name}'s work is kept on a card of the user's ({files}, in {folder}): only the user takes it "
+    "in, with Take in on the card, or discards it"
+)
 # ...and what a branch that moved since its card holds that the card did not show (after MOVED).
 MOVED_HOLDS = ": + {files} ({commits})"
 NO_FILE = "no file changed"

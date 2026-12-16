@@ -463,6 +463,27 @@ test('k-al-dal: a finished branch waiting on a kept card is merged from there - 
   expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Take in', 'Discard'])
 })
 
+test('G55: a waiting branch card whose files read "changed in your project since" still offers Merge - git decides - and no Copy by hand', async () => {
+  const onDecide = vi.fn().mockResolvedValue(undefined)
+  const branch = { name: 'koloni/fix', into: 'main', conflicts: [], dirty: [], note: null }
+  const waiting = merge({
+    status: 'interrupted',
+    kept_in: KEPT,
+    // (as a restart of an older build stored them: compared file by file, as a plain copy's)
+    files: [file('lines.txt', { state: 'conflict' }), file('b.txt', { state: 'conflict' })],
+    branch,
+    taken: { waits: true, by: null, said: null },
+  })
+  render(<MergeCard merge={waiting} name="Coder" onDecide={onDecide} />)
+  expect(screen.getByText('Merge koloni/fix into main? · 2 files')).toBeInTheDocument()
+  expect(screen.getAllByRole('button').map(b => b.textContent)).toEqual(['Merge', 'Discard'])
+  expect(screen.queryByRole('group', { name: 'Copy by hand' })).toBeNull()
+  expect(screen.queryByText(/Take in leaves/)).toBeNull()
+  expect(within(screen.getByRole('group', { name: 'Files to take in' })).getByText('lines.txt')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
+  expect(onDecide).toHaveBeenCalledWith('approve', {})
+})
+
 test("W-1: whose Take in is in a branch's way is said under what is in the way; a branch from your last commit says so, in nobody's way", async () => {
   const taken = "lines.txt: Coder's Take in is in your folder, not committed - commit it on its card first, then Merge"
   const started =

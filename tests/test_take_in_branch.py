@@ -118,6 +118,134 @@ def test_the_same_merge_works_after_a_restart(make_client, wait_run, project_dir
     assert branches(project_dir) == "" and worktrees(project_dir) == 1
 
 
+def test_after_a_restart_with_the_project_moved_the_card_still_shows_the_branch_and_merges(
+    make_client, wait_run, project_dir
+):
+    """G55 (live): main changed another line of the branch's file, the app restarted - the card's
+    file read "conflict" as a plain copy's whole file does, and the page lost its Merge; git merges
+    it cleanly."""
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    meanwhile(project_dir, "six", "SIX-user")
+    git(project_dir, "commit", "-q", "-am", "the user's own line")
+    client.__exit__(None, None, None)
+    client, model = make_client({"Lead": [text("noted")]})
+    client.headers["Origin"] = ORIGIN
+    (kept,) = snap_of(client, cid)["merges"]
+    assert kept["branch"]["name"] == "koloni/two"
+    assert {f["path"]: f["state"] for f in kept["files"]} == {"lines.txt": "ready"}, kept["files"]
+    again(client, cid, "what is left?", wait_run)
+    assert "clashes: none" in model.calls_of["Lead"][-1][0]["content"]  # (its waiting line)
+    done = client.post(f"/api/merges/{merge['id']}/approve")
+    assert done.status_code == 200, done.text
+    assert (line(project_dir), line(project_dir, 5)) == ("TWO-agent", "SIX-user")
+
+
+def test_a_waiting_card_an_older_restart_stamped_as_a_copys_still_merges_on_what_the_page_sends(
+    make_client, wait_run, project_dir
+):
+    """G55: the live cards already hold "conflict" rows (with their `shown` digests) - the page
+    shows them Merge now and sends those digests: git merges; and the Orchestrator's list says the
+    clashes git says (none), not the stamped rows."""
+    from app.db.models import Merge
+
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    (merge,) = snap["merges"]
+    shown = {"lines.txt": ["p1", "a1"]}
+    with client.app.state.session_factory() as session:
+        row = session.get_one(Merge, merge["id"])
+        row.files = [
+            {**one, "state": "conflict", "whole": True, "shown": shown[one["path"]]}
+            for one in row.files
+        ]
+        session.commit()
+    model = model_of(client)
+    model.by_agent["Lead"] += [text("noted")]
+    again(client, cid, "what is left?", wait_run)
+    assert "clashes: none" in model.calls_of["Lead"][-1][0]["content"]
+    done = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": shown})
+    assert done.status_code == 200, done.text
+    assert line(project_dir) == "TWO-agent"
+
+
+def test_a_take_in_of_another_name_says_the_users_kept_cards_never_that_nothing_waits():
+    """G56: with no work waiting for take_in, the chat's kept cards of the user's are said - never
+    "No work waits to be taken in now" while one waits."""
+    from app.agent.waiting import (
+        KEPT_NOW,
+        NONE_WAITS,
+        NOTHING_NAMED,
+        TELL_KEPT,
+        nothing_named,
+        users_card,
+    )
+
+    card = users_card("Coder 2", [{"path": "a.txt"}, {"path": "b.txt"}], "/wt/tree")
+    other = nothing_named("Tester", False, [], [], ([], [card]))
+    assert other == NOTHING_NAMED.format(
+        why=NOTHING_WAITS.format(name="Tester"), now=KEPT_NOW.format(cards=card)
+    )
+    assert NONE_WAITS not in other and "(2 files, in /wt/tree)" in card
+    mine = nothing_named("Coder 2", False, [], [], ([card], []))
+    assert mine == NOTHING_NAMED.format(why=card, now=TELL_KEPT)
+    assert nothing_named("Tester", False, [], []).endswith(NONE_WAITS)
+
+
+def test_after_a_crash_while_its_agent_worked_the_orchestrator_and_the_chat_hear_of_its_kept_card(
+    make_client, wait_run, project_dir
+):
+    """G56 (live): KOLONİ died while a Coder worked; at the next start its worktree was a kept card
+    of the user's - and take_in said "nothing named Coder waits ... No work waits to be taken in
+    now", read_status "Cards: none.", and the chat said nothing of it."""
+    from app.agent.merge import CLOSED_KEPT
+    from app.agent.take_in_texts import USERS_CARD
+    from app.agent.waiting import NONE_WAITS
+    from app.db.models import Agent
+    from app.workspace import copies
+
+    client, cid, snap = finished(
+        make_client, wait_run, project_dir, [text("ok")], coder=[text("nothing yet")]
+    )
+    (coder,) = [a for a in snap["agents"] if a["name"] == "Coder"]
+    root = client.app.state.settings.runtime_root
+    copy = copies.make_branch(project_dir, root, coder["id"], "coder-x")  # (at work: a crash)
+    with client.app.state.session_factory() as session:
+        agent = session.get_one(Agent, coder["id"])
+        agent.copy = {
+            "state": "own",
+            "tree": str(copy.root),
+            "on_branch": copy.branch,
+            "start": list(copy.start),
+            "snapshot": copy.snapshot_sha,
+        }
+        agent.status, agent.ended_at = "running", None
+        session.commit()
+    meanwhile(copy.root, "two", "TWO-agent")
+    (copy.root / "new.txt").write_bytes(b"new\n")
+    client.__exit__(None, None, None)
+    status = step(call("read_status", {}, "r"))
+    client, model = make_client({"Lead": [take(id="t"), status, text("told")]})
+    client.headers["Origin"] = ORIGIN
+    (card,) = [m for m in snap_of(client, cid)["merges"] if m["status"] == "kept"]
+    assert card["branch"] is None and not (card.get("taken") or {}).get("waits"), card
+    folder = card["kept_in"]
+    again(client, cid, "KOLONİ closed while Coder worked. Where is its work? Bring it in", wait_run)
+    said = result_of(model, "t")
+    assert USERS_CARD.format(name="Coder", files="2 files", folder=folder) in said, said
+    assert NONE_WAITS not in said and line(project_dir) == "two"
+    read = result_of(model, "r")
+    assert f'"Coder"\'s kept work (2 files, in {folder})' in read, read
+
+    def closed(client):
+        line_ = CLOSED_KEPT.format(name="Coder", folder=folder)
+        return [m for m in snap_of(client, cid)["messages"] if m["content"] == line_]
+
+    assert [m["role"] for m in closed(client)] == ["koloni"]
+    client.__exit__(None, None, None)
+    client, _model = make_client({})
+    assert len(closed(client)) == 1  # (once a card, not at every start)
+
+
 def test_take_in_in_the_same_turn_merges_it(make_client, wait_run, project_dir):
     client, _cid, snap = finished(
         make_client, wait_run, project_dir, [take(said="merge it"), text("merged")]
@@ -423,7 +551,7 @@ def test_a_stop_with_its_card_up_ends_the_turn_at_once_and_the_card_still_merges
     client, _pid, cid, run_id = branched(
         make_client, project_dir, [held.step(text("still thinking")), text("x")]
     )
-    held.wait_partial()
+    started(held)  # (after its worktree is made: git's own time)
     assert client.post(f"/api/runs/{run_id}/cancel").status_code in (200, 202)
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
@@ -442,7 +570,7 @@ def test_shutdown_with_its_card_up_returns_at_once_and_the_card_waits_after(
     client, _pid, cid, run_id = branched(
         make_client, project_dir, [held.step(text("still thinking")), text("x")]
     )
-    held.wait_partial()
+    started(held)  # (after its worktree is made: git's own time)
     runner = client.app.state.runner
     loop = runner._tasks[run_id].get_loop()
     done = threading.Event()
@@ -1093,7 +1221,7 @@ def test_at_ask_a_shutdown_with_its_card_up_returns_at_once(make_client, wait_ru
         [held.step(text("still thinking")), text("x")],
         permission_mode="auto_edit",
     )
-    held.wait_partial()
+    started(held)  # (after its worktree is made: git's own time)
     runner = client.app.state.runner
     loop = runner._tasks[run_id].get_loop()
     done = threading.Event()

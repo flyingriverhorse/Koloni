@@ -29,6 +29,7 @@ from app.agent.take_in_texts import (
     STEER_MAY,
     STEER_WAITS,
     STORED_WORD,
+    USERS_CARD,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS_FACTS,
@@ -65,6 +66,10 @@ WENT_ON = (
 STILL_AT_WORK = "{name} is still at work: its work waits once it is done."
 WAITS_NOW = "What waits now, each by the name take_in wants: {handles}."
 NONE_WAITS = "No work waits to be taken in now."
+# ...where the name is on a kept card of the user's (`USERS_CARD`, G56): what to do with that fact.
+TELL_KEPT = "Tell the user it waits there."
+# ...and, nothing waiting for take_in, the chat's other kept cards of the user's (`USERS_CARD`).
+KEPT_NOW = "Nothing waits for take_in now; {cards}."
 HELD_KEY = re.compile(r"#[0-9a-f]{32}")  # (a held path as its card keeps it: `held_key`)
 # A finished branch's look (`_branch_ready`): nothing on it to merge, nothing in its worktree.
 NOTHING_TO_MERGE = "nothing to merge"
@@ -132,15 +137,50 @@ def nothing_in(session, cid: str, name: tuple, at: tuple, handles: list[str]) ->
         )
     )
     busy = [one for one in dict.fromkeys(busy) if one.casefold() == key]
-    return nothing_named(named, went, busy, handles)
+    kept = session.execute(
+        select(Merge, Agent.name)
+        .join(Run, Run.id == Merge.run_id)
+        .join(Agent, Agent.id == Merge.agent_id)
+        .where(
+            Run.conversation_id == cid, Merge.status == "interrupted", Merge.kept_in.is_not(None)
+        )
+        .order_by(Merge.created_at)
+    ).all()
+    cards = [  # (the user's kept cards: never take_in's - `_waiting` lists those that wait)
+        (who.casefold(), users_card(who, card.files, card.kept_in))
+        for card, who in kept
+        if not (card.taken or {}).get("waits")
+    ]
+    mine = [said for who, said in cards if who == key]
+    others = [said for who, said in cards if who != key]
+    return nothing_named(named, went, busy, handles, (mine, others))
 
 
-def nothing_named(named: str, went: bool, busy: list[str], handles: list[str]) -> str:
+def users_card(name: str, files: list[dict], folder: str | None) -> str:
+    """`USERS_CARD` of a kept card that is no waiting branch's: its agent, files and folder."""
+    return USERS_CARD.format(name=name, files=files_said(files), folder=folder)
+
+
+def nothing_named(
+    named: str,
+    went: bool,
+    busy: list[str],
+    handles: list[str],
+    kept: tuple[list[str], list[str]] = ([], []),
+) -> str:
     """`NOTHING_NAMED`: `named`'s card was withdrawn as its agent went on (`went`), or none bears
-    it; the agents of that name still at work (`busy`); the `handles` of what waits."""
-    why = (WENT_ON if went else NOTHING_WAITS).format(name=named)
-    now = [STILL_AT_WORK.format(name=one) for one in busy]
-    now.append(WAITS_NOW.format(handles=", ".join(handles)) if handles else NONE_WAITS)
+    it - or its work is on a kept card of the user's (`kept`: those of that name, then the chat's
+    others, each `users_card`); the agents of that name still at work (`busy`); the `handles` of
+    what waits."""
+    mine, others = kept
+    why = "; ".join(mine) or (WENT_ON if went else NOTHING_WAITS).format(name=named)
+    now = [STILL_AT_WORK.format(name=one) for one in busy] + ([TELL_KEPT] if mine else [])
+    if handles:
+        now.append(WAITS_NOW.format(handles=", ".join(handles)))
+    elif others:
+        now.append(KEPT_NOW.format(cards="; ".join(others)))
+    elif not mine:
+        now.append(NONE_WAITS)
     return NOTHING_NAMED.format(why=why, now=" ".join(now))
 
 
@@ -177,6 +217,15 @@ def held_name(path: str, held) -> bool:
     return held_key(path) in {held_key(one) for one in held}
 
 
+def clashes_said(files: list[dict], branch: str | None, clash: list[str] | None) -> str:
+    """The facts' {clashes}: of a branch, the files git does not put together with the project's
+    (`clash`) - never its files' own states, which an older restart stamped as a copy's (G55);
+    of a card with no branch, the files the project changed too."""
+    if clash:
+        return paths_said(clash)
+    return "none" if branch else clashes_of(files)
+
+
 def clashes_of(files: list[dict]) -> str:
     """The files the project changed too where the two clash; "none"."""
     clash = [one["path"] for one in files if one["state"] == "conflict"]
@@ -206,7 +255,7 @@ def facts_line(
         name=name,
         files=files_said(files),
         place=place(branch),
-        clashes=paths_said(clash) if clash else clashes_of(files),
+        clashes=clashes_said(files, branch, clash),
         stopped=stopped_said,
         may=may,
     )
@@ -230,7 +279,7 @@ def waiting_line(
         task=task or "its task",
         files=files_said(files),
         place=place(branch),
-        clashes=paths_said(clash) if clash else clashes_of(files),
+        clashes=clashes_said(files, branch, clash),
         stopped=stopped_said,
         may=may,
     )

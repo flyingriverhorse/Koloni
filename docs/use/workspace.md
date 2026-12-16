@@ -82,7 +82,9 @@ and waits on a card, **Merge koloni/coder-3f2a91 into main?**, until you or the 
 change until then. An agent you stop, an answer you stop while it works, an agent ended by an error and
 one at work as KOLONİ closes leave the work committed on its branch and on that card too; a worktree
 that still holds what is not committed (a secret's file KOLONİ held back) stays behind its card, never
-removed unseen.
+removed unseen. Where KOLONİ did not close but stopped dead while an agent worked (a crash, the process
+killed, the machine off), nothing could commit it: at the next start its worktree is a
+[kept card](#taking-work-in) of yours - **Take in** or **Discard** - and the chat says so.
 Such a card is merged whole: to take one file of it, ask the Orchestrator - it uses git. To take merged
 work back out, ask it too: the git tool reverts its commit.
 An agent on a CLI run **Native** with its own tools - Claude Code, Codex, and since 0.1.14 GitHub
@@ -212,7 +214,10 @@ A **kept card** - "…'s changes did not reach the project - take in what it had
 and **Discard** - holds work kept on disk instead: a card from before 0.2.0, or one kept now where a
 branch's worktree could not be read, on an error, when KOLONİ closed while the work was under way, or
 after a crash. Only your click takes it in; while it waits, the files it changed stay its own (see
-[Two agents and one file](#two-agents-and-one-file)).
+[Two agents and one file](#two-agents-and-one-file)). Where KOLONİ closed or crashed while the work was under
+way, the chat says so once at the next start ("KOLONİ closed while Coder 2 was at work: its changes so far are
+kept on a card (…): Take in or Discard it there."), and the Orchestrator is told the card too - its `take_in` of
+that agent and its `read_status` say where the work is and how many files, and that only you take it in.
 
 - **Take in** takes every file the card shows as ready: one your project did not change since the card
   was made. It never writes over a change of yours: a file your project changed since (or, of a copy
@@ -276,9 +281,11 @@ Each agent the Orchestrator opens works on a branch of its own ([above](#working
 Orchestrator can name the branch. A finished branch's card offers **Merge** - and, where the project's
 `origin` is on GitHub (as git's config says it), **Open pull request** beside it: each click is its own, nothing is
 saved to the project (0.2.0: the Project page's **How a team's finished branch reaches yours** is gone). A pull
-request lets KOLONİ push the branch; it never merges one. **Keep this branch after merging** keeps the branch. Before the card asks, the
-tests the agent wrote run on the branch as before a sub-agent's work is added: your own command at every
-level, **Auto-edit files** too ([Checked](checked.md#when-the-tests-fail)).
+request lets KOLONİ push the branch; it never merges one. **Merge** is always on a branch's card, whatever its files
+say - after a restart, or with your project changed since, too: git decides, and where it does not merge the card says
+why (**Copy by hand** is a [kept card's](#taking-work-in) alone). **Keep this branch after merging** keeps the branch. No test of KOLONİ's runs
+before the card asks (0.2.0): the agent's report says which tests it ran, and the Orchestrator runs your
+project's tests with `run_checks` once the work is in ([Checked](checked.md#what-run_checks-runs)).
 In every answer but a plan's a finished branch always waits on its card and holds nothing open
 ([below](#a-finished-branch-waits-on-its-card-0114)) - also in one KOLONİ starts on your click (a noted
 decision's Change applied later, Not done's Allow) and in an older version's To-do task's: KOLONİ merges no
@@ -351,7 +358,7 @@ branch's card; either way the agent's opener is told what became of the work. **
 branch moved since - the agent went on, another agent committed there, a rebase - nothing is merged, pushed or
 discarded on that click, the card is shown again as the branch is now,
 saying so ("koloni/login-form moved since this card was shown (a1b2c3d → 9f8e7d6): nothing was merged or
-discarded - look again at what it holds now"), its tests run again on it, and your next click decides.
+discarded - look again at what it holds now"), and your next click decides.
 
 Opening a pull request needs **gh** (GitHub's CLI) installed and signed in (`gh auth login`), and the
 project's `origin` must be the GitHub repository gh sees. Until then the card says why it cannot open one.
@@ -486,7 +493,7 @@ branch: its earlier commits are there, and new work goes on top. Its merge is st
 branch was first made from: if the project is on another branch now, or that commit is gone from it, the
 merge waits for you, at Full auto too. Its work is still measured from your folder as the branch began.
 
-A branch's worktree kept on a kept card (KOLONİ closed or crashed while its agent worked, or git could not
+A branch's worktree kept on a kept card (KOLONİ crashed, or closed before its work could be committed, while its agent worked, or git could not
 read it) comes back as that card: its **Take in** takes the worktree's files your project did not change
 since, and says which to copy by hand ([Taking work in](#taking-work-in)). **Discard** deletes its branch
 and git's record of its worktree; so does a **Take in** that took all of it, unless the agent may still go
