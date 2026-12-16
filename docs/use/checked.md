@@ -128,7 +128,8 @@ alone: "Tests passed (by exit code, no count)". Such a pass is green only for yo
 on the project map, or an approved CI line. For one the Orchestrator named, "KOLONİ read no count from
 this runner, so the checks are not complete". A summary that counts no test that ran ("0 passed") is
 not complete either. Where the same command already ran after the last change and passed - the
-Orchestrator's own run, or one of its agents' - KOLONİ takes that run and does not run it again; the
+Orchestrator's own run, or that of an agent of the answer that works where it does (not on a branch of
+its own) - KOLONİ takes that run and does not run it again; the
 line keeps the count it read from that run and says who ran it: "Tests passed: node --test - 56 passed,
 run by Coder after the last change".
 

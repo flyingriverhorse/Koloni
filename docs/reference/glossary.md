@@ -47,7 +47,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Bell**
 : The top bar's list of what happened out of sight - something began to wait in another chat, an answer
-  ended, a queued message started, the budget reached 80%, a plan neared its limit -, **Recent
+  ended, a queued message started, the budget reached 80%, a CLI's plan neared its limit -, **Recent
   notifications**, newest first, each with **Open**. Its number counts the notes since you last opened it.
   Nothing pops up at the corner of the screen since 0.2.0. See [Chat and canvas](../use/chat-and-canvas.md#writing-a-message).
 

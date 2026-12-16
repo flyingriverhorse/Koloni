@@ -52,8 +52,8 @@ opens Ready for you with **Decided for you** in view. See
 box, with the same **OK** and **Change →**.
 
 At **Full auto** the Orchestrator also answers questions in a chat you watch, at once, and some of
-KOLONİ's own cards - a recipe's "Who checks?", kept work before a recipe starts again, an expert's
-"Add this to the guide?"; those answers are in the same list.
+KOLONİ's own cards - a recipe's "Who checks?", an expert's "Add this to the guide?"; those answers are
+in the same list.
 Full auto alone does not let it open a sub-agent for you, and none of KOLONİ's own cards is decided
 while you're away. An Orchestrator on a CLI answers at Full auto only where **When you're away** is set
 to **The Orchestrator answers what it safely can**.
