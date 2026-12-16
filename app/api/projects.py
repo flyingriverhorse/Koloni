@@ -133,7 +133,10 @@ def create_project(
 # make it now, that it does (`first_wanted`, asked again after the failure).
 NOT_MADE = "KOLONİ made no first commit in this folder: {why}."
 WHY_MOST = 500
-TRY_AGAIN = " Its agents work in copies of it until then; “Make this a git repository” tries again."
+TRY_AGAIN = (
+    " Until then its agents work in the project itself, with no branch of their own; “Make this a"
+    " git repository” tries again."
+)
 
 
 def _first_commit(project: Project, request: Request) -> None:

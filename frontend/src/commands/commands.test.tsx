@@ -413,7 +413,7 @@ test('a test command the Orchestrator named asks “Use it?” with two answers,
   expect(screen.getAllByRole('button').map(one => one.textContent)).toEqual(['Use it', 'Not this'])
   expect(
     screen.getByText(
-      'Use it: KOLONİ runs it after every change from now on, in every chat of this project, without asking. You can change that on the Project page.',
+      'Use it: it becomes this project’s test command, and runs without asking whenever the tests are run, in every chat of this project. You can change that on the Project page.',
     ),
   ).toBeInTheDocument()
   expect(screen.queryByText(/Always run|Run once|Reject/)).toBeNull()

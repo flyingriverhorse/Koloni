@@ -147,7 +147,7 @@ class RoleSpec:
 # The roles that are always there: no team holds them back, and they are never off.
 ALWAYS = frozenset({LEAD, "Planner"})
 # Some roles must always be there: the built-in roles that do
-# KOLONİ's checks and recipes' work are never off, and keep the tools their job needs - a team's
+# KOLONİ's ready recipes' work are never off, and keep the tools their job needs - a team's
 # door still holds them back, as any role's (not `ALWAYS`). Migration 0161 for installs.
 CORE: dict[str, tuple[str, ...]] = {
     "Coder": (*READ, *WRITE, "run_command"),

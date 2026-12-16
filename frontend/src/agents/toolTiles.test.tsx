@@ -139,7 +139,7 @@ test("a locked tool's tile is ticked, disabled and says why", async () => {
   const onPatch = await open(core)
   expect(tile('Run commands')).toHaveAttribute('aria-pressed', 'true')
   expect(tile('Run commands')).toBeDisabled()
-  expect(tile('Run commands')).toHaveAttribute('title', "Kept: KOLONİ's checks and recipes need it")
+  expect(tile('Run commands')).toHaveAttribute('title', "Kept: KOLONİ's ready recipes need it")
   await userEvent.click(tile('Run commands'))
   expect(onPatch).not.toHaveBeenCalled()
   // Its other tools are the user's.

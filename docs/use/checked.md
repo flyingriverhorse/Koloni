@@ -59,7 +59,7 @@ Orchestrator took in now. Where nothing changed ("run the tests"), it runs the p
 the same.
 
 A change made only by a command (`sed -i`, a formatter, a script that writes) is on no record, so
-the line "A command of this turn may have changed files KOLONİ did not record: …" says so, and the
+the line "A command of this answer may have changed files KOLONİ did not record: …" says so, and the
 tests run. What KOLONİ's own git tool did is on record in git and not said.
 
 ### What run_checks runs

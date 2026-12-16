@@ -931,7 +931,7 @@ test.describe('proven finish (0.1.6)', () => {
     await expect(checked).toContainText(`Tests passed: ${PASSING} - 2 passed`, { timeout: 20_000 })
     await picture(checked, 'checked-section')
     await settled(page)
-    // (The node's lines: in checks-running with its ⋯ menu, in checks-loop with its rounds.)
+    // (The node's lines: in checks-running with its ⋯ menu.)
     await page.getByRole('button', { name: 'Checks: more' }).click()
     await expect(page.getByRole('menu', { name: 'Checks: more' })).toBeVisible()
   })

@@ -395,7 +395,7 @@ def test_a_core_roles_locked_tool_cannot_be_taken_away(client):
     refused = client.patch(f"/api/roles/{tester['id']}", json={"tools": kept}, headers=OWN)
     assert refused.status_code == 422, refused.text
     assert refused.json()["detail"] == (
-        "the Tester keeps run_command: KOLONİ's checks and recipes need them"
+        "the Tester keeps run_command: KOLONİ's ready recipes need them"
     )
     assert roles(client)["Tester"]["tools"] == tester["tools"]
     # Its other tools are the user's: one taken away, one given.
@@ -407,7 +407,7 @@ def test_a_core_roles_locked_tool_cannot_be_taken_away(client):
     refused = client.patch(f"/api/roles/{coder['id']}", json={"tools": ["read_file"]}, headers=OWN)
     assert refused.json()["detail"] == (
         "the Coder keeps list_dir, search, view_image, write_file, edit_file, run_command: "
-        "KOLONİ's checks and recipes need them"
+        "KOLONİ's ready recipes need them"
     )
 
 
@@ -420,7 +420,7 @@ def test_a_core_role_cannot_be_switched_off(client):
         off = client.patch(f"/api/roles/{role['id']}", json={"enabled": False}, headers=OWN)
         assert off.status_code == 422, off.text
         assert off.json()["detail"] == (
-            f"the {name} role is always on: KOLONİ's checks and recipes use it"
+            f"the {name} role is always on: KOLONİ's ready recipes use it"
         )
         assert roles(client)[name]["enabled"] is True
     # (On, as it is: no change, no refusal - the page's form sends it unchanged.)

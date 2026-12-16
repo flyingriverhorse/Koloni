@@ -344,7 +344,7 @@ export function RolePanel({
                     disabled={keep}
                     title={
                       locked
-                        ? "Kept: KOLONİ's checks and recipes need it"
+                        ? "Kept: KOLONİ's ready recipes need it"
                         : keep
                           ? 'A role needs at least one tool: turn another on first'
                           : `${tool.name}: ${tool.hint}`
