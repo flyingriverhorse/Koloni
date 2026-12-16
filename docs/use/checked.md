@@ -131,7 +131,9 @@ not complete either. Where the Orchestrator itself already ran the same command 
 and it passed, `run_checks` takes that run and does not run it again; the line keeps the count it read
 and says so: "Tests passed: node --test - 56 passed, run by the Orchestrator after the last change".
 Such a run counts only once `run_checks` is called: with no call after the change, Checked says "Not
-checked: no check ran after this answer's change (run_checks was not called)", whatever ran.
+checked: no check ran after this answer's change (run_checks was not called)" - or, where it was
+called before the last change, "Tests not run on the last change: run_checks was not called after it" -
+whatever ran.
 
 ## Asking
 
