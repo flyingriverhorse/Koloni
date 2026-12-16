@@ -753,12 +753,12 @@ def commit_own(
     id. `amend` changes the last commit instead (its message, and whatever is staged into it) -
     only while it is on no remote. `no_hooks`: the user's choice to commit without the
     repository's hooks - git's hooks folder is then an empty one, made in that folder of
-    KOLONİ's for this commit alone (as `status.commit` has it). Refused with no message, nothing
+    KOLONİ's for this commit alone. Refused with no message, nothing
     staged (but an amend), no identity, a rebase or the like under way, or by git and its hooks,
     in their words.
     shortcut: the hooks run unless the user says not; a hook an agent changed is not pointed out
-    here as the Take in commit points it out (`status.commit`) - an agent's write of one is
-    asked about when it is made (`workspace.standing_names`). Ask here too if that is not enough."""
+    here - an agent's write of one is asked about when it is made (`workspace.standing_names`).
+    Ask here too if that is not enough."""
     if not message.strip():
         raise core.Refused(core.NO_MESSAGE)
     git, folder = core.repository(project)
