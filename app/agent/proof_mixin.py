@@ -89,7 +89,7 @@ class Proof:
     style_set_up: bool = False
     # The turn's first command that may have changed files off the record, and
     # how many more (`proof.unrecorded`, shortened); None: none. And the test files they
-    # deleted (git's word): "Test removed" each.
+    # deleted (git's word): named in the "Test file removed" note.
     unrecorded: str | None = None
     # ...where each is an action of KOLONİ's own `git` tool (a revert): on record in git (G22).
     git_tool_only: bool = False
@@ -127,8 +127,8 @@ class Proof:
     changed_by: list[str] = field(default_factory=list)
     # run_checks (`ChecksToolMixin`): the call a pass runs for now.
     asked_call: str | None = None
-    # run_checks' newest answer as it gave it - its verdict, rows, tests deleted - and its pass's
-    # look: what the day's push question states (`_tests_fact`).
+    # run_checks' newest answer as it gave it - its verdict, rows, test files deleted - and its
+    # pass's look: what the day's push question states (`_tests_fact`).
     answered: tuple | None = None
     # run_checks' other turns (`_checked_scope`); its pass with nothing changed there: tests run.
     also: tuple = ()
@@ -273,8 +273,8 @@ class ProofMixin:
         since the first of them started (or committed since the turn began) - then the first said
         with up to MOST_TOUCHED of them ("a.py, b.py - python gen.py"); None: they changed
         nothing (a question's `python main.py`). Not a git project: the command alone, as it may
-        have changed anything. A deleted test file is a "Test removed" row, as one a change on
-        record deleted."""
+        have changed anything. A deleted test file is named in the "Test file removed" note, as one
+        a change on record deleted."""
         command, since = ran
         head = (self._git_at.get(ctx.run_id) or {}).get("head")  # (`_git_start`)
         touched = await asyncio.to_thread(
@@ -313,7 +313,7 @@ class ProofMixin:
     async def _proof_tests(self: "AgentRunner", ctx: Ctx, held: Proof) -> str | None:
         """The project's tests on the work as it stands: a fresh run on record stands for it, else
         each is run; what failed is said, as data, nothing sent back."""
-        held.rows = [one for one in held.rows if one["kind"] not in ("tests", "coverage")]
+        held.rows = [one for one in held.rows if one["kind"] not in ("tests", "coverage", "count")]
         held.look = None  # (this pass's own look, taken as its first run starts)
         # (A command's change is on no record: what it changed is not known - tested. Tests the
         # call named run on documents too: live, "No tests: only documents" sent the Orchestrator
@@ -339,7 +339,8 @@ class ProofMixin:
             if one["kind"] == "tests" and one["state"] == "failed" and one["command"] in excused:
                 one["before"] = True
         if not failed:
-            return await self._after_pass(ctx, held, runs)  # (the green state)
+            await self._after_pass(ctx, held, runs)  # (the last passing run: facts, no failure)
+            return None
         tail = "\n\n".join(
             "\n".join(output.rstrip().splitlines()[-TESTS_TAIL_LINES:]) for _run, output in failed
         ).replace("```", "'''")[-TESTS_TAIL_CHARS:]
@@ -835,7 +836,9 @@ class ProofMixin:
         if project is None or not (any(one.in_project for one in found) or ran):
             return []
         if self._living.get(run_id):  # (its agents still at work: their work is not in yet)
-            return [proof.row("not_checked", "note", proof.NOT_CHECKED_AT_WORK)]
+            # (a drop its run_checks said stays on record: the count has moved already)
+            counted = [one for one in (held.rows if held else []) if one["kind"] == "count"]
+            return [proof.row("not_checked", "note", proof.NOT_CHECKED_AT_WORK), *counted]
         waiting = self._waiting_rows(session, found)
         if held is None or not held.rows:  # (run_checks was not called: Take in's own checks said)
             said = proof.row("not_checked", "note", checks_now.NOT_CHECKED_ASKED)

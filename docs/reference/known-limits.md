@@ -256,6 +256,17 @@ messages.
 - A command row that names an agent's own tree by its full path may still say "Names .koloni…" on
   the page, though it ran with no card: the page reads the line again without knowing whose tree it
   is.
+- A push that waits for the tests ("push it when the tests pass") waits for your card where tests
+  went away in what it sends ([The last passing run](../use/checked.md#the-last-passing-run)). What
+  it sends is read from this repository's own record of the remote (its `origin/…` branches), not
+  from the remote itself: a command that rewrites that record can hide what went away. The push
+  itself still asks the remote.
+- After a rebase onto a newer commit of the remote, a fall in the count of tests that was noted
+  before that commit is no longer said to the push. Test files removed are still said: they are
+  read from the commits themselves.
+- Tests deleted inside a file, before any passing run KOLONİ recorded, leave no count that fell:
+  only a removed test file says so. Answers from before this release recorded no numbers for a
+  fall in the count, so a push reads nothing from them.
 
 ### An agent's branch that is yours alone { #an-agents-branch-that-is-yours-alone }
 
@@ -380,7 +391,7 @@ messages.
       by its line alone, as an agent's: a test run executes the project's test code, which an agent
       may have written, and an ordinary line (`python -m pytest -q`) runs it with no judge.
       A test command the Orchestrator named is what it read in the project: it may be wrong, or
-      narrower than the project's tests - its count is held to the last green run, not to what the
+      narrower than the project's tests - its count is held to the last passing run, not to what the
       project holds.
     - Three refusals in a row ask you; any command of the answer that starts ends a row - an agent
       that runs something harmless between refusals is asked only at 20 refusals in the answer.

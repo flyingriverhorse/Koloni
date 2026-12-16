@@ -25,7 +25,8 @@ class CheckedCounts(BaseModel):
 class CheckedRow(BaseModel):
     """One line of a turn's Checked section (`app.checked.proof.Row`)."""
 
-    # "tests", "rounds", "waiting", "not_checked", and others.
+    # "tests", "rounds", "waiting", "not_checked", "count" and "test_removed" (facts of a whole
+    # suite that passed: fewer tests, more skipped, a test file removed), and others.
     kind: str
     state: Literal["passed", "failed", "running", "not_run", "timed_out", "note"]
     text: str
@@ -43,9 +44,9 @@ class CheckedRow(BaseModel):
     merge_id: str | None = None
     question: str | None = None
     # The row's code Fix it reads (`Reason`): "on_hold" on a "not_taken" row a look still holds,
-    # "removed" where fewer tests ran, "kinds" on the closing row or the "not_taken" row of a
-    # kind's check that still fails, "undone", "left_alone" on the request's change put back, its
-    # tests left alone; None on any other, one kept before codes, or the fix ladder's (gone).
+    # "kinds" on the closing row or the "not_taken" row of a kind's check that still fails,
+    # "undone", "left_alone" on the request's change put back, its tests left alone; None on any
+    # other, one kept before codes, or a gone one (the fix ladder's, "removed").
     reason: Annotated[
         Reason | None, BeforeValidator(lambda one: _known(one, get_args(Reason), None))
     ] = None

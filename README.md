@@ -99,7 +99,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   is in. **Checked** under the answer says what
   passed, what did not, and "Not checked" where nothing ran. It runs your own test command, your CI's
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
-  needs a count of tests that ran, unless the command is yours or an approved CI line. Fewer tests than at the last green run is a failure whatever the agent says - the new count is kept on your click. [What KOLONİ checked](docs/use/checked.md)
+  needs a count of tests that ran, unless the command is yours or an approved CI line. Fewer tests than at the last passing run is said by KOLONİ as a fact, whatever the agent says. [What KOLONİ checked](docs/use/checked.md)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
   delete out of the project or of all of it ask at every level (at Full auto a push goes only on your word: a sentence
   you typed asking for it, read by a judge model measured for that question, beside the judge's "fine"); below Full auto a delete asks too, unless you let

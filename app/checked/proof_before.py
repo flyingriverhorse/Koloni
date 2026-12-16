@@ -16,7 +16,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.checked import ledger, proof
-from app.checked.proof_related import PYTEST_FILES
 from app.db.models import Conversation, Merge, Message, Run, now, project_of
 
 _PYTEST = re.compile(r"^(?:FAILED|ERROR) (\S+?)(?: - .*)?$", re.MULTILINE)
@@ -27,35 +26,6 @@ _FILE_TOOLS = frozenset({"vitest", "jest", "npm test", "pnpm test", "yarn test",
 TEST_FILE = re.compile(
     r"(?:^|/)(?:test_[^/]+\.py|[^/]+_test\.(?:py|go)|[^/]+\.(?:test|spec)\.[cm]?[jt]sx?)$"
 )
-# What steers which tests run, besides the tests (`steers_tests`): read where a count fell -
-# a change to one of them may make fewer tests run.
-# (pytest's own, as `proof_related` reads them: pytest.toml first in pytest 9)
-TEST_CONFIGS = frozenset(
-    {"conftest.py", *PYTEST_FILES, "noxfile.py", "package.json", "Makefile", "makefile"}
-)
-TEST_CONFIG = re.compile(
-    r"(?:vitest|vite|jest|playwright|cypress)\.config\.|vitest\.(?:workspace|projects)\.|"
-    r"jest\.setup\.|karma\.conf\.|\.mocharc\.|GNUmakefile$"
-)
-# ...and a file in a tests folder that is no test module itself - its `__init__.py`, a plugin, a
-# helper a conftest loads (pytest_collection_modifyitems, collect_ignore), the data a parametrize
-# reads (`tests/data/cases.json`): conservative.
-_IN_TESTS = re.compile(r"(?:^|/)tests?/(?:[^/]+/)*[^/]+$")
-
-
-def steers_tests(path: str) -> bool:
-    """Whether a file says which tests run, or how: a conftest anywhere, a test runner's config or
-    setup, a Makefile (`TEST_CONFIGS`, `TEST_CONFIG`), a file in a tests folder that is no test
-    module (`_IN_TESTS`: a helper, a plugin, its data) - conservative."""
-    path = path.replace("\\", "/")
-    name = path.rsplit("/", 1)[-1]
-    return (
-        name in TEST_CONFIGS
-        or bool(TEST_CONFIG.match(name))
-        or bool(_IN_TESTS.search(path) and not TEST_FILE.search(path))
-    )
-
-
 # The passes a run lists: pytest's "<id> PASSED" (with -v / -rA), jest's "PASS <file>", vitest's
 # " ✓ <file>". A run that lists none keeps only its counts.
 # (a node id is a word with `::` inside it, kept by `passed_ids`: `\S+::\S+` split a long word
@@ -254,39 +224,75 @@ def new_tests(created: Iterable[str]) -> list[str]:
     return [path for path in created if proof.is_test(path)]
 
 
-def _added(was: str, now: str) -> list[str] | None:
-    """The lines of `now` that are not `was`'s, where all of `was` is in it, in order (one walk:
-    linear); None where a line of `was` was taken out or changed."""
-    old, added, at = was.splitlines(), [], 0
-    for line in now.splitlines():
-        if at < len(old) and line == old[at]:
-            at += 1
-        else:
-            added.append(line)
-    return added if at == len(old) else None
+# What a whole suite that passed says against the project's last passing run of it: facts for the
+# Orchestrator and the user to judge, never a failure (the owner, 16 Dec 2026).
+FEWER = "{was} → {ran}: {n} fewer tests ran than at the last passing run"
+MORE_SKIPPED = "{n} more skipped than at the last passing run"
 
 
-def kept_lines(was: str, now: str) -> bool:
-    """Whether `now` keeps every line of `was`, in order, with lines added only (a record of another
-    turn's that took lines out of a test file: `BeforeMixin._tests_cut_since`)."""
-    return _added(was, now) is not None
-
-
-def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
-    """What a whole suite that passed says against the project's last green run: fewer tests that
-    ran, more skipped. [] where it holds or none is known yet."""
+def green_drops(was: dict | None, ran: int, skipped: int) -> list[dict]:
+    """A whole suite that passed against the project's last passing run (`was`): its drops, each
+    {"what": "ran" | "skipped", "was", "now"} - fewer tests that ran, more skipped. [] where it
+    holds or none is known yet."""
     if not was:
         return []
-    said = []
+    drops = []
     if ran < was["ran"]:
-        said.append(f"Tests went from {was['ran']} to {ran} ({was['ran'] - ran} removed)")
+        drops.append({"what": "ran", "was": was["ran"], "now": ran})
     if skipped > was["skipped"]:
-        said.append(f"Skipped rose from {was['skipped']} to {skipped}")
+        drops.append({"what": "skipped", "was": was["skipped"], "now": skipped})
+    return drops
+
+
+def drop_said(drop: dict) -> str:
+    """A drop (`green_drops`) in words: `FEWER` or `MORE_SKIPPED`."""
+    if drop["what"] == "ran":
+        return FEWER.format(was=drop["was"], ran=drop["now"], n=drop["was"] - drop["now"])
+    return MORE_SKIPPED.format(n=drop["now"] - drop["was"])
+
+
+def drops_now(rows: list, green: dict, since: datetime) -> list[str]:
+    """The drops in a count the "count" rows on record (`BeforeMixin._green`'s numbers) of
+    passes since `since` (their own time, "at": a note is written at its answer's end, after the
+    answer's own commit) still say against the last passing runs now (`green`, by key): each
+    suite's highest count that ran above its count now, its lowest skipped below it - in
+    `drop_said`'s words. A suite whose count came back, or that is no longer kept, says none."""
+    worst: dict[tuple, int] = {}
+    for row in rows:
+        got = row.get("count") if isinstance(row, dict) and row.get("kind") == "count" else None
+        if not isinstance(got, dict) or not isinstance(got.get("was"), int):
+            continue
+        if not _after(got.get("at"), since):
+            continue
+        at, pick = (got.get("key"), got.get("what")), max if got.get("what") == "ran" else min
+        worst[at] = pick(worst.get(at, got["was"]), got["was"])
+    said = []
+    for (key, what), was in worst.items():
+        now_of = green.get(key)
+        at = now_of.get(what) if isinstance(now_of, dict) else None
+        if isinstance(at, int) and (was > at if what == "ran" else at > was):
+            said.append(drop_said({"what": what, "was": was, "now": at}))
     return said
 
 
-# A drop row the user kept: its words after (`_keep`) - and why a click keeps nothing. (A row of
-# before 0.1.14 may end "- then put back when the turn was undone": Undo turn's, read as it is.)
+def _after(at: object, since: datetime) -> bool:
+    """Whether a pass's time (`at`, ISO) is at or after `since` (UTC, with or without its zone);
+    one that cannot be read: after."""
+    try:
+        when = datetime.fromisoformat(str(at))
+    except ValueError:
+        return True
+    return _utc(when) >= _utc(since)
+
+
+def green_said(was: dict | None, ran: int, skipped: int) -> list[str]:
+    """`green_drops` in words."""
+    return [drop_said(one) for one in green_drops(was, ran, skipped)]
+
+
+# An old record's drop row (before 16 Dec 2026, when a drop was red) kept by the user's Take in
+# anyway on work held for it (`green_taken_in`): its words after (`_keep`) - and why it keeps
+# nothing. shortcut: no row is held for a drop any more; this goes with its caller in take_in.
 KEPT = "{said} - kept as the count at your word"
 NO_DROP = "this turn's Checked says no drop in its tests to keep"
 CHANGED = "the count has changed since this row: it no longer says what the count is"
@@ -295,13 +301,6 @@ FOLDERS = (
 )
 # ...a Take in anyway that took the work in and kept no count: said on its turn's Checked.
 NOT_KEPT = "Taken in - the count of tests was not kept: {why}"
-
-
-def measured_against(row: proof.Row, was: dict | None) -> proof.Row:
-    """A drop row with the time of the count it was measured against (`was["at"]`): the user's
-    keep holds while the count is still that one (`_still`)."""
-    cast(dict, row)["against"] = (was or {}).get("at")
-    return row
 
 
 def _note(session: Session, run_id: str) -> Message | None:
@@ -321,7 +320,7 @@ def _project(session: Session, run_id: str):
 
 def _still(row: proof.Row, was: dict, ran: int, skipped: int, note: Message) -> bool:
     """Whether the count `was` is still the one the drop row says it fell from: its words
-    (`green_said`) and the time of the count it was measured against (`measured_against`) - a
+    (`green_said`) and the time of the count it was measured against (its "against") - a
     count written anew since, even with the same numbers' words, is another; a row from before
     that time was kept, by a count written no later than its note."""
     if row["text"] not in green_said(was, ran, skipped):
@@ -426,20 +425,3 @@ def green_taken_in(session: Session, merge: Merge) -> Message | None:
     if why:
         _rows(note, [*rows, proof.row("not_taken", "note", NOT_KEPT.format(why=why))])
     return note
-
-
-def green_kept(session: Session, run_id: str) -> tuple[Message | None, str]:
-    """The user's "Keep N as the count" on a turn whose work is in the project (no "not_taken"
-    row: work held in a copy goes by Take in anyway): `_keep`, the turn on record. The note - also
-    where it was kept before (the same click twice) - or None and why not. Not committed."""
-    note = _note(session, run_id)
-    rows = ((note.blocks or {}).get("rows") or []) if note else []
-    if not note or any(one["kind"] == "not_taken" for one in rows):
-        return None, NO_DROP
-    project = _project(session, run_id)
-    # (the same click again: its word on record, the row said so already)
-    kept = (project.tests_green or {}).values() if project else []
-    if any((one.get("taken_in") or {}).get("run") == run_id for one in kept):
-        return note, ""
-    why = _keep(session, note, {"by": "user", "run": run_id})
-    return (note, "") if why is None else (None, why)

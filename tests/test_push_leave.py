@@ -797,7 +797,9 @@ def test_when_the_tests_pass_is_the_judge_model_s_reading_of_the_tests_fact(
     client, _lead, judged, executor = measured(
         [cmd("git push"), text("x")], [said("fine"), answer], []
     )
-    monkeypatch.setattr(client.app.state.runner, "_tests_fact", lambda _s, _ctx, _sends: fact)
+    monkeypatch.setattr(
+        client.app.state.runner, "_tests_fact", lambda _s, _ctx, _sends, _sent: fact
+    )
     pid, cid, run_id = go(client, pushed, words)
     if asks == "no":
         asked = card(client, cid)
@@ -1253,14 +1255,16 @@ def test_the_tests_fact_is_this_work_s_newest_run_checks_answer(monkeypatch):
     seen = datetime(2026, 12, 12, tzinfo=UTC)
     later: list = [None]
     monkeypatch.setattr(proof, "last_change", lambda _s, _r, also=(): later[0])
-    runner = SimpleNamespace(_proofs={}, _checked_scope=lambda _s, _r: ())
+    runner = SimpleNamespace(
+        _proofs={}, _checked_scope=lambda _s, _r: (), _drops_on_record=lambda _s, _c, _at: []
+    )
     ctx = SimpleNamespace(run_id="r1")
     fact = lambda: AgentRunner._tests_fact(runner, None, ctx, "c" * 40)  # noqa: E731
     assert fact() == push_ask.TESTS_NOT_RUN
     row = {"kind": "tests", "state": "passed", "command": "pytest -q", "counts": None, "own": True}
     look = (proof.Before("a" * 40, {}, True), seen)
-    runner._proofs["r1"] = Proof(seen=seen, answered=("red", [row], 1, look))
-    ran = {"verdict": "red", "rows": [row], "gone": 1}
+    runner._proofs["r1"] = Proof(seen=seen, answered=("red", [row], ["tests/test_a.py"], look))
+    ran = {"verdict": "red", "rows": [row]}
     ran |= {"head": "a" * 40, "dirty": True}
     assert fact() == push_ask.tests_fact(ran, "c" * 40, False)
     later[0] = seen + timedelta(seconds=1)
@@ -1270,8 +1274,8 @@ def test_the_tests_fact_is_this_work_s_newest_run_checks_answer(monkeypatch):
         != push_ask.tests_fact(ran, "c" * 40, False)
     )
     later[0] = seen - timedelta(seconds=1)
-    runner._proofs["r1"].answered = ("green", [row], 0, None)  # (no look: unknown)
-    ran = {"verdict": "green", "rows": [row], "gone": 0}
+    runner._proofs["r1"].answered = ("green", [row], [], None)  # (no look: unknown)
+    ran = {"verdict": "green", "rows": [row]}
     assert fact() == push_ask.tests_fact({**ran, "head": None, "dirty": None}, "c" * 40, False)
 
 

@@ -134,7 +134,9 @@ the tests and the checks passed, nothing more. Say "if the tests pass, commit it
 commits only on green. A red answer says which tests failed, where and on what assertion (pytest,
 Playwright), and when the failure looks like the environment rather than the code; in a chat it is a
 fact for the Orchestrator to judge ("What failed (data):"), and nothing is sent back by itself. A test
-file the work deleted makes it red ("Test removed: …"). Nothing else checks the work at the end of an
+file the work deleted, and a whole suite that ran fewer tests than at the last passing run, are said
+as facts ("Test file removed: …", "196 → 184: 12 fewer tests ran than at the last passing run"):
+the answer stays green. Nothing else checks the work at the end of an
 answer, so **Checked** under the answer shows what `run_checks` found, and says
 so where it did not run: "Not checked: no check ran after this answer's change (run_checks was not
 called)", or "Tests not run on the last change: run_checks was not called after it". Its review line

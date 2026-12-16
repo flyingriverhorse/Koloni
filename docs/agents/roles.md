@@ -49,7 +49,7 @@ changed: one that names an old role is renamed there, by hand.
 The **Roles** list on the **Teams & roles** tab shows them all. **Filter roles…** searches it, and the
 buttons **All**, **In no team** and **Off** narrow it. Each role has an on / off switch. The
 Orchestrator and the Planner are always on. So are the Coder, Tester, Reviewer, Debugger and Security
-reviewer: KOLONİ's checks and recipes use them, so they have no switch (a chat's teams still decide
+reviewer: KOLONİ's ready recipes use them, so they have no switch (a chat's teams still decide
 whether they are opened there).
 
 In a window narrower than 1280 px the list folds to a **Roles ▸ N** button over the teams, which opens it
@@ -67,7 +67,7 @@ Click a role to open its panel. It has four tabs:
   click switches a tool on or off and saves at once. A role needs at least one tool. The Coder, Tester,
   Reviewer, Debugger and Security reviewer keep the tools their job needs: reading files for all five,
   writing files for the Coder and the Debugger, **Run commands** for the Coder, the Tester and the
-  Debugger. Those tiles stay on, greyed: "Kept: KOLONİ's checks and recipes need it". Their other tools
+  Debugger. Those tiles stay on, greyed: "Kept: KOLONİ's ready recipes need it". Their other tools
   are yours to change, and **Reset to default** still works. A Reviewer or Security reviewer an agent opens is also given
   **Run commands**, held to commands that only read (a read piped into `head` or `Select-Object` too) and
   the project's test command - your approved one, or one `run_checks` ran in the chat. Give the role a tool

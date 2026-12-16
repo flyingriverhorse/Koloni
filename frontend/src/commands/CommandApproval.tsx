@@ -107,8 +107,8 @@ function UseIt({ command, onDecide }: Props) {
         . Use it?
       </div>
       <p className="card-said">
-        Use it: KOLONİ runs it after every change from now on, in every chat of this project, without asking. You can
-        change that on the Project page.
+        Use it: it becomes this project’s test command, and runs without asking whenever the tests are run, in every
+        chat of this project. You can change that on the Project page.
       </p>
       <div className="change-actions">
         <button type="button" className="btn btn-small btn-primary" disabled={busy} onClick={() => decide('always')}>
