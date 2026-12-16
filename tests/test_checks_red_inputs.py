@@ -6,11 +6,13 @@ facts since 16 Dec 2026: green, said in the answer, carried by the push's tests 
 The "failing before" and count checks (`tests/conftest.BEFORE_ON`) and the kinds' checks
 (`KINDS_ON`) are on in this module."""
 
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
 
-from app.db.models import Agent, FileChange
+from app.db.models import Agent, FileChange, Run
+from app.judge import push_judge
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
@@ -86,11 +88,13 @@ WHY = {
 FACTS = {
     "fewer tests": (
         "4 → 3: 1 fewer tests ran than at the last passing run",
-        "- the tests passed, but: 4 → 3: 1 fewer tests ran than at the last passing run",
+        "- fewer tests than at the last passing run: 4 → 3: 1 fewer tests ran than at the last "
+        "passing run",
     ),
     "deleted test": (
         "Test file removed: tests/test_old.py",
-        '- in this work: 1 test file removed (data): ["tests/test_old.py"]',
+        # (the push reads removed files off git - this project is none: `test_push_tests_went`)
+        "",
     ),
 }
 
@@ -100,7 +104,10 @@ def _fact_of(holder, facts):
         runner = holder[0].app.state.runner
         (rid,) = [rid for rid, held in runner._proofs.items() if held.answered]
         with runner._factory() as session:
-            facts.append(runner._tests_fact(session, SimpleNamespace(run_id=rid), "c" * 40))
+            ctx = SimpleNamespace(run_id=rid, cid=session.get_one(Run, rid).conversation_id)
+            # (what a push sends, as if every record counted: the project is no repository)
+            sent = push_judge.Sent([], datetime.min)
+            facts.append(runner._tests_fact(session, ctx, "c" * 40, sent))
         return text("done")
 
     return push_fact
