@@ -931,7 +931,7 @@ test.describe('proven finish (0.1.6)', () => {
     await expect(checked).toContainText(`Tests passed: ${PASSING} - 2 passed`, { timeout: 20_000 })
     await picture(checked, 'checked-section')
     await settled(page)
-    // (The node's lines: in checks-running with its ⋯ menu, in checks-loop with its rounds.)
+    // (The node's lines: in checks-running with its ⋯ menu.)
     await page.getByRole('button', { name: 'Checks: more' }).click()
     await expect(page.getByRole('menu', { name: 'Checks: more' })).toBeVisible()
   })
@@ -947,9 +947,9 @@ test.describe('proven finish (0.1.6)', () => {
     await picture(checked, 'checked-run-by')
   })
 
-  // 0.1.14: a whole suite that passes with fewer tests than the last green run fails, whatever the answer says;
-  // Keep N as the count is the user's word. (Not clicked: the green count stays 3 for the next run.)
-  test('Checked: fewer tests than the last green run, with Keep N as the count', async ({ page }) => {
+  // 16 Dec 2026: a whole suite that passes with fewer tests than at the last passing run stays green and says so - a fact
+  // for the Orchestrator and you to judge, no button; that run is the last passing one from then on.
+  test('Checked: fewer tests than at the last passing run, said as a fact', async ({ page }) => {
     test.setTimeout(120_000)
     // (3 tests until kanit.py is written, then 2: the k-kanit answer's drop.)
     writeFileSync(
@@ -965,9 +965,10 @@ test.describe('proven finish (0.1.6)', () => {
     await settled(page)
     await say(page, 'write the checked file, k-kanit', 'Wrote kanit.py.')
     const checked = chat.getByRole('region', { name: 'Checked' }).last()
-    await expect(checked.getByRole('button', { name: 'Keep 2 as the count' })).toBeVisible({ timeout: 60_000 })
-    await expect(checked).toContainText('Tests went from 3 to 2 (1 removed)')
-    await picture(checked, 'checked-keep-count')
+    await expect(checked).toContainText('3 → 2: 1 fewer tests ran than at the last passing run', { timeout: 60_000 })
+    await expect(checked.getByRole('button', { name: /as the count/ })).toHaveCount(0)
+    await expect(checked.locator('[data-state="failed"]')).toHaveCount(0)
+    await picture(checked, 'checked-fewer-tests')
   })
 
   test('a check at work: the node runs, its ⋯ menu stops it', async ({ page }) => {

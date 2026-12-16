@@ -273,43 +273,25 @@ test('two runs of green link checks apart are two Links lines, each opened on it
   expect(screen.getByRole('region', { name: 'Checked' })).not.toHaveTextContent('d.md')
 })
 
-test('0.1.14: Keep N as the count - on the drop of work in the project alone, the user’s word, gone once kept', async () => {
-  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never)
-  try {
-    const passed = row('passed', 'Tests passed: pytest -q - 3 passed', {
-      command: 'pytest -q',
-      counts: { passed: 3, failed: 0, skipped: 0, unit: null },
-    })
-    const drop = row('failed', 'Tests went from 4 to 3 (1 removed)', { command: 'pytest -q', reason: 'removed' })
-    const { rerender } = render(<CheckedSection message={checked([passed, drop])} over latest />)
-    await userEvent.click(screen.getByRole('button', { name: 'Keep 3 as the count' }))
-    expect(post).toHaveBeenCalledWith('/runs/r/green/keep')
-    // (an old record's work kept in a copy: no Keep N as the count)
-    const held = row('failed', 'Not taken in: fewer of its tests run', {
-      kind: 'not_taken',
-      merge_id: 'm1',
-      reason: 'removed',
-    })
-    rerender(<CheckedSection message={checked([passed, drop, held])} over latest />)
-    expect(screen.queryByRole('button', { name: /as the count/ })).toBeNull()
-    // (an old record's work held in a copy: no button - nothing of it is offered now)
-    expect(screen.queryByRole('button', { name: 'Take in anyway' })).toBeNull()
-    // (kept: the row says so, a note - no button left)
-    const kept = {
-      ...drop,
-      state: 'note' as const,
-      text: 'Tests went from 4 to 3 (1 removed) - kept as the count at your word',
-    }
-    rerender(<CheckedSection message={checked([passed, kept])} over latest />)
-    expect(screen.queryByRole('button', { name: /as the count/ })).toBeNull()
-    // (a failing test is no drop; and not on a turn before the latest)
-    rerender(<CheckedSection message={checked([passed, FAILED])} over latest />)
-    expect(screen.queryByRole('button', { name: /as the count/ })).toBeNull()
-    rerender(<CheckedSection message={checked([passed, drop])} over latest={false} />)
-    expect(screen.queryByRole('button', { name: /as the count/ })).toBeNull()
-  } finally {
-    vi.restoreAllMocks()
-  }
+test('16 Dec 2026: fewer tests, more skipped and a removed test file are facts in sight - no button, no failure', () => {
+  const passed = row('passed', 'Tests passed: pytest -q - 184 passed', {
+    command: 'pytest -q',
+    counts: { passed: 184, failed: 0, skipped: 3, unit: null },
+  })
+  const fewer = row('note', '196 → 184: 12 fewer tests ran than at the last passing run', {
+    kind: 'count',
+    command: 'pytest -q',
+  })
+  const skipped = row('note', '3 more skipped than at the last passing run', { kind: 'count', command: 'pytest -q' })
+  const gone = row('note', 'Test file removed: tests/test_x.py', { kind: 'test_removed' })
+  const notes = Array.from({ length: 8 }, (_, n) => row('note', `Other note ${n}`, { kind: 'misc' }))
+  render(<CheckedSection message={checked([passed, fewer, skipped, gone, ...notes])} over latest />)
+  const section = screen.getByRole('region', { name: 'Checked' })
+  // (in sight, not folded among the other notes)
+  for (const one of [fewer, skipped, gone]) expect(within(section).getByText(one.text)).toBeVisible()
+  expect(section).not.toHaveTextContent('Other note 0')
+  expect(screen.queryByRole('button', { name: /as the count/ })).toBeNull()
+  expect(section.querySelector('[data-state="failed"]')).toBeNull()
 })
 
 test('0.2.0: an old chat’s end check - its rounds, work not taken in - reads as history: no Fix it, no Take in anyway', () => {

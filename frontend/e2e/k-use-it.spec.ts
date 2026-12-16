@@ -33,7 +33,7 @@ async function theCard(page: Page) {
   const card = page.getByRole('region', { name: 'Chat' }).locator('.cmd-approval').filter({ hasText: 'Use it?' })
   await expect(card.locator('.cmd-approval-kicker')).toHaveText(ASKED, { timeout: END_WAIT })
   await expect(card.getByRole('button')).toHaveText(['Use it', 'Not this'])
-  await expect(card).toContainText('KOLONİ runs it after every change from now on, in every chat of this project')
+  await expect(card).toContainText('runs without asking whenever the tests are run, in every chat of this project')
   return card
 }
 

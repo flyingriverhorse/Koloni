@@ -53,11 +53,12 @@ way, and where that ends.
   team lead's worktree; the Orchestrator decides what of it goes into the project. With Plan first on, a
   `/candidates` answer writes a plan: its candidates may only read, and its Orchestrator only read and
   open, watch and stop them.
-- Since 0.1.14 an agent is never the witness of its own drop in tests: a whole suite that passes with
-  fewer tests, or more skipped, than the last green run fails whatever the agent's answer says. The
-  count moves only on your click on KOLONİ's own page (**Keep N as the count**),
-  or by itself where KOLONİ shows, test by test, that the drop is not the turn's
-  ([The last green state](../use/checked.md#the-last-green-state)).
+- A drop in tests is said by KOLONİ, never by the agent: a whole suite that passes with fewer tests,
+  or more skipped, than at the last passing run says so in its own line, whatever the agent's answer
+  says. It is a fact, not a failure - the Orchestrator and you judge it. A push that waits for the
+  tests gets its card where tests went away in what it sends: test files its commits remove, or a
+  count that fell on record since what they start from, whichever answer or command did it
+  ([The last passing run](../use/checked.md#the-last-passing-run)).
 - For a wall against a deliberate attacker on your own account, run agents' commands in Docker, or run
   KOLONİ as another user.
 

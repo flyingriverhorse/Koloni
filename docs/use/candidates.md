@@ -224,8 +224,8 @@ Reviewer step after them, where that matters.
 #### The Judge
 
 The built-in **Judge** role's model is asked once, where no measured fact decides (above). It is shown
-your request (the words of your message; where nobody typed any - a trigger's work, a To-do task's:
-the step's task, said to be an agent's words, never called yours), and for each candidate that passed
+your request (the words of your message; where nobody typed any: the step's task, said to be an
+agent's words, never called yours), and for each candidate that passed
 - or, in a tie at the top, each one tied - its change as a diff and KOLONİ's evidence line, flags and
 all, under a letter in a shuffled order: never an agent's, model's or provider's name, never a score.
 Each diff is cut where the judge's model's window asks (as the model catalogue gives it; unknown:

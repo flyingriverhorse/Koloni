@@ -184,8 +184,8 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   test command the Orchestrator named, wherever KOLONİ itself runs it in a turn you watch below
   **Full auto** (`run_checks`, `try_changes_together`'s run) - offers
   **Use it** and **Not this**. **Use it** makes it the project's own test command (on the project
-  map): KOLONİ runs it after every change from now on, in every chat of the project, without
-  asking - no rule is added to the chat. **Not this** turns it down: it is not run nor asked about
+  map): from now on it runs without asking whenever the tests are run, in every chat of the
+  project - no rule is added to the chat. **Not this** turns it down: it is not run nor asked about
   again until the Orchestrator names another. See [Checked › Asking](checked.md#asking).
 - A delete KOLONİ found disposable also offers **Allow such deletes in every project** - the app's switch,
   every project's since 0.1.11 (see [Disposable deletes](#disposable-deletes)).
@@ -485,14 +485,13 @@ get a card, at any level. You decide once, when their work comes back:
   at **Full auto** (unless it is ordinary work, which runs), and waits on its own card below it (**Run once** or **Reject**). Declined, or
   refused by the judge, it is not run, and the work's card says so. There is no **Run the test**
   button.
-- At **Full auto**, if the test fails, the work goes back to the Orchestrator a few times before the card
-  asks you.
-- **In every answer but a plan's** (0.1.14) - the one to your message, and the one your Change or
-  Allow click starts too -, whatever model is the Orchestrator,
-  none of the above goes in by itself, at any level: the sub-agent's work is kept on its card
+- **In every answer** - the one to your message, the work of a plan you approved, and the answer your
+  Change, Allow or Change and redo click starts -, whatever model is the Orchestrator, no sub-agent's
+  work goes in by itself, at any level: the sub-agent's work is kept on its card
   at once - its tests run first as before - and the Orchestrator is told the facts, each piece
   named by its card (`Coder #3f2a91`): its files, its own tests as KOLONİ ran them ("KOLONİ ran
-  its changed tests: they passed" or "failed"; "it changed no file named like a test"; "KOLONİ did not run its
+  its changed tests: they passed" or "failed"; "it changed no test file" - a test file is one named like a test or in a `tests/`, `test/`,
+  `__tests__/` or `e2e/` folder; "KOLONİ did not run its
   changed tests itself (…: no test command of its part) - the agent's own report says what it ran" -
   nothing is missing there, and `take_in` asks no reason for it; "KOLONİ ran its changed test files
   and no test ran in them"; not run and why; or stale), clashes. The Orchestrator takes it in with `take_in`, which presses the
@@ -549,7 +548,7 @@ get a card, at any level. You decide once, when their work comes back:
   card. Work stopped before its own tests ran
   says "not run: stopped before its tests ran" - never "no tests of its own" - and goes in only
   with the Orchestrator's reason, as above. Only the agents the Orchestrator itself opened wait
-  for it: an agent KOLONİ opens by itself (a reviewer's fixer) or one a sub-agent opened reports to whoever opened
+  for it: an agent KOLONİ opens by itself or one a sub-agent opened reports to whoever opened
   it, who has no `take_in` - its work goes in as above. `take_in` is there too in the work of a plan
   you approved and in the answer **Change and redo** starts - your click started them; the plan's words
   are the model's, never yours for a push, a role or a preference. A recipe's answers keep the way above.
@@ -1244,7 +1243,8 @@ level, Full auto included. So is a push KOLONİ cannot read as one it knows - gi
 feature/login to origin - on your word: 'Push it.'", with "(force)" or "(standing)" where it was. One
 whose command then failed or timed out has its row too - "A push of feature/login to origin on your
 word: 'Push it.' - its command failed (exit 1); this repository's record of origin's branch shows it
-there", or "whether it reached origin is not known: look there" where that record does not.
+there", or "whether it reached origin is not known: look there" where that record does not. In the
+chat, the push's own row says "Ran on your word: “Push it.” (your message)".
 
 ### A read outside the project
 

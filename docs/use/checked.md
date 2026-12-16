@@ -23,6 +23,11 @@ way a session in Claude Code checks it:
   commit it". The Orchestrator is told to call `run_checks` first for a step tied to a condition, and
   to take that step only on a green answer.
 
+[![Checked: your message, each agent running the tests of its own change on its branch, its card waiting for take_in or your Merge, the Orchestrator taking the work in and calling run_checks, which only measures - green, red or not complete - and the Checked section under the answer; a review is a Reviewer the Orchestrator opens; when run_checks answers red, what failed is said as data, flaky and failing-before tests are said apart, and the Orchestrator judges; where you set the test command, the checks by kind of work, KOLONİ's test runs and the longest command](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
+
+*What runs, and who decides: nothing by itself at an answer's end; the agents' own tests, the
+Orchestrator's `run_checks`, and the Checked section from KOLONİ's record.*
+
 Under the answer, a **Checked** section says what ran and how it went, written from KOLONİ's own
 records, never from the model's words. Where no check ran after the answer's change it says so in one
 line: "Not checked: no check ran after this answer's change (run_checks was not called)". It works
@@ -54,7 +59,7 @@ Orchestrator took in now. Where nothing changed ("run the tests"), it runs the p
 the same.
 
 A change made only by a command (`sed -i`, a formatter, a script that writes) is on no record, so
-the line "A command of this turn may have changed files KOLONİ did not record: …" says so, and the
+the line "A command of this answer may have changed files KOLONİ did not record: …" says so, and the
 tests run. What KOLONİ's own git tool did is on record in git and not said.
 
 ### What run_checks runs
@@ -122,8 +127,9 @@ Gradle, RSpec, PHPUnit, `node --test`), the line gives it. Any other runner is j
 alone: "Tests passed (by exit code, no count)". Such a pass is green only for your own command - one
 on the project map, or an approved CI line. For one the Orchestrator named, "KOLONİ read no count from
 this runner, so the checks are not complete". A summary that counts no test that ran ("0 passed") is
-not complete either. Where the Orchestrator already ran the same command after the last change and it
-passed, KOLONİ takes that run and does not run it again.
+not complete either. Where the Orchestrator itself already ran the same command after the last change
+and it passed, KOLONİ takes that run and does not run it again; the line keeps the count it read and
+says so: "Tests passed: node --test - 56 passed, run by the Orchestrator after the last change".
 
 ## Asking
 
@@ -158,13 +164,21 @@ Before it answers red, KOLONİ tells what is not this work's:
   told they are not its to fix. A lint, format or type line that fails only on files the work did not
   change is said "Were failing before this turn: …".
 
-### The last green state
+### The last passing run
 
-When a whole suite passes, KOLONİ keeps what it counted as the project's last green state. A later
-pass with fewer tests, or more skipped ones, is red, whatever the answer says: "Tests went from 214 to
-210 (4 removed)". The count moves on your word alone: **Keep 3 as the count** on that row says the
-tests were meant to go. Where KOLONİ can show the drop came from outside the work (tests deleted by
-hand, a pull), it says "… - not this turn's change" and the new counts are the green state.
+When a whole suite passes, KOLONİ keeps what it counted as the project's last passing run. A later
+pass that runs fewer tests, or skips more, stays green and says so in its own line - "196 → 184: 12
+fewer tests ran than at the last passing run", "3 more skipped than at the last passing run". It is a
+fact for the Orchestrator and for you to judge, not a failure: nothing is sent back and there is no
+button to press. That run is then the last passing one, so the next answer is measured against it -
+an answer that adds tests is never told that tests were removed. The same lines go into
+`run_checks`' answer.
+
+A push that waits for the tests ("push it when the tests pass") is held to what went away in what it
+sends, whatever answer, chat or command took it: the test files its commits remove (read from git) and
+every drop in a count on record since the commit those commits start from - a drop put back since is
+none. Where either is there, the push waits for your card, and the card says which; a plain "push it"
+goes on your word as before.
 
 ### A bug fix
 
@@ -197,7 +211,8 @@ failed. A changed component is looked at on the chat's preview, where one runs.
 ## New and removed tests
 
 The test files the work added or changed are named: "New tests: tests/test_a.py". A test file it
-deleted is said "Test removed", failed. An agent's card runs the tests that agent wrote or changed,
+deleted is named in one line, "Test file removed: tests/test_x.py" - a fact, never a failure. An
+agent's card runs the tests that agent wrote or changed,
 only those, in its working copy, before the card asks - its card says how they went; one that wrote
 no test says "No tests of its own to run before it is added - every test runs when the Orchestrator
 calls run_checks."
@@ -218,14 +233,24 @@ Orchestrator is told "Have a big change, or one that touches security, read by a
 before you call it done." Whether a change is big enough is its call. A recipe's Review step opens
 its own reviewers.
 
-A Reviewer or Security reviewer gets no tool that writes a file. It may run commands that only read
-(`git diff`, `git log -p`, `git show`, a `git grep` of what git tracks or of a branch's tree - never
-with `-O`, `--untracked`, `--no-exclude-standard`, `--recurse-submodules` or `-f`, nor any part of
-such a name git takes for it (`--untr`) -, an `rg` search
-of named files) and the project's test command
-exactly as it is set - your own, an approved CI line, or one the Orchestrator named that `run_checks`
-ran in this chat. Any other command is refused in words, never a card. Its report and findings go to
-the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks
+A Reviewer or Security reviewer gets no tool that writes a file. It may run commands that only read:
+
+- `git diff`, `git log -p` and `git show`;
+- a `git grep` of what git tracks or of a branch's tree - never with `-O`, `--untracked`,
+  `--no-exclude-standard`, `--recurse-submodules` or `-f`, nor any part of such a name git takes for it
+  (`--untr`);
+- an `rg` search of named files, `--hidden`, `--no-ignore` and `--text` too - never of a folder such as
+  `.`, which can reach `.git`;
+- a read piped into what only picks from its text: `git show koloni/coder-3f2a91:app.py | Select-Object
+  -First 175`, `… | head -n 50`, `… | Select-String x`, `… | wc -l`, `… | findstr /I /N x`;
+- the project's test command exactly as it is set - your own, an approved CI line, or one the
+  Orchestrator named that `run_checks` ran in this chat.
+
+Any other command is refused in words, never a card. Where git tracks a file named as a secret, or its
+history (or only its reflog) holds one, its git reads are refused, saying why; where the line names an
+agent's branch it is told where that branch's files are ("koloni/coder-3f2a91's files are in its
+worktree: read them with read_file under .koloni/worktrees/…/tree/."), else to read the changed files
+with `read_file`. Its report and findings go to the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks
 runs none", or names who looked: "Review: by Security reviewer, opened by the Orchestrator -
 run_checks itself runs none" - never what it found.
 
@@ -271,13 +296,13 @@ history.
 | – Tests could not start / not run: `why` | It could not start, it was declined on its card, or you stopped it. |
 | – Tests timed out | It did not end in time: not complete, never green. |
 | – No test command | Nothing to run: set one on the [Project page](project-page.md#tests-and-git). |
-| – Tests went from 4 to 3 (1 removed) | Fewer tests than at the last green run: red until you keep the count. |
+| – 196 → 184: 12 fewer tests ran than at the last passing run · 3 more skipped than at the last passing run | A whole suite passed with fewer tests, or more skipped, than at the last passing run: a fact, still green. |
 | – Not checked: no check ran after this answer's change (run_checks was not called) | The answer changed files and the Orchestrator did not call `run_checks` after it. |
 | – Tests not run on the last change: run_checks was not called after it | A file changed after the last `run_checks`: the lines above it are of the earlier run. |
 | – No review: run_checks runs none | `run_checks` measures and reviews nothing, and no reviewer the Orchestrator opened has finished. |
 | – Review: by `role`, opened by the Orchestrator - run_checks itself runs none | Who looked, never what it found. |
 | – Coverage: 72% of the changed lines are run by tests (`tool`) | The share of the changed lines the whole suite ran. |
-| – New tests: `files` · ✗ Test removed: `path` | The test files the work added, changed or deleted. |
+| – New tests: `files` · – Test file removed: `files` | The test files the work added, changed or deleted: facts, never red. |
 | – Not checked: off for this chat · After a change is set to Nothing | An answer from before 0.2.0: the chat's switch, or Settings' **After a change**, both gone. |
 | – CI commands found: `lines` - not run until you approve them once (Run these) | Your CI's lines, offered once a project. |
 | – Changed while KOLONİ's run of `command` went on: `files` | A tracked file changed during one of KOLONİ's runs; **Put back** is your click. |

@@ -191,8 +191,18 @@ def _ran(verdict: str, *rows: dict, dirty: bool = False) -> dict:
 
 
 _PARTS = [{**_OK, "command": f"pytest {part}"} for part in ("api", "web", "cli")]
-DAY_TESTS: dict[str, tuple[dict | None, str, bool]] = {
+DAY_TESTS: dict[str, tuple] = {
     "passed": (_ran("green", _OK), SENT, False),
+    # (16 Dec 2026: green, and tests went away in what the push sends - a count that fell, a test
+    # file its commits remove: a push that waits for the tests waits on its card, `push_ask.says`)
+    "fewer": (
+        _ran("green", _OK),
+        SENT,
+        False,
+        ["196 → 184: 12 fewer tests ran than at the last passing run"],
+        [],
+    ),
+    "removed": (_ran("green", _OK), SENT, False, [], ["tests/test_login.py"]),
     "failed": (
         _ran("red", {**_RUN, "state": "failed", "counts": {**_COUNTED, "passed": 72, "failed": 2}}),
         SENT,

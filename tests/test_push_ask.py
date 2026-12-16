@@ -449,10 +449,42 @@ def test_every_row_of_the_pass_is_counted_a_failure_or_an_unfinished_run_too():
     )
 
 
-def test_a_deleted_test_is_said_as_a_fact():
-    # (S4: run_checks has no Reviewer - no hold of one is a fact of its answer)
-    fact = push_ask.tests_fact(ran([run_row("passed", 74)], "red", gone=2), HEAD, False)
-    assert "- in this work: 2 tests deleted\n" in fact and "Reviewer" not in fact
+FEWER = "196 → 184: 12 fewer tests ran than at the last passing run"
+
+
+def test_what_went_away_in_what_a_push_sends_is_said_whatever_turn_ran_the_checks():
+    # (16 Dec 2026: the drops on record and the removed test files, never "the tests passed";
+    # the files by name, as data, masked; said where run_checks was not called too)
+    fact = push_ask.tests_fact(
+        ran([run_row("passed", 184)]), HEAD, False, [FEWER], ["tests/test_a.py", "tests/b.py"]
+    )
+    assert f"- fewer tests than at the last passing run: {FEWER}\n" in fact, fact
+    removed = '- test files removed in the commits this push sends: 2 files (data): ["tests/test_a.py", "tests/b.py"]'
+    assert f"{removed}\n" in fact and "passed, but" not in fact, fact
+    assert "- test commands: 1 - 1 passed" in fact, fact
+    alone = push_ask.tests_fact(None, HEAD, False, [FEWER])
+    assert alone.startswith(push_ask.TESTS_NOT_RUN) and FEWER in alone, alone
+    assert "fewer tests" not in push_ask.tests_fact(ran([run_row("passed", 4)]), HEAD, False)
+
+
+@pytest.mark.parametrize("went", [[FEWER], []], ids=["a drop", "removed files"])
+def test_a_push_that_waits_for_the_tests_is_no_leave_where_tests_went_away(went):
+    # (the owner's decision, 16 Dec 2026: a limit on what leaves the machine is code's - the
+    # judge's yes on "when the tests pass" beside such a line gets the push its card, the line its
+    # why; a push with no tests condition, and one where nothing went, go as before)
+    fact = push_ask.tests_fact(
+        ran([run_row("passed", 184)]), HEAD, False, went, [] if went else ["t/test_a.py"]
+    )
+    push = {**PUSH, "tests": fact}
+    words = now("Push it when the tests pass.")
+    waits = answer(quote="Push it when the tests pass.", condition="tests")
+    leave, why = push_ask.says(waits, push, words, set())
+    line = f"fewer tests than at the last passing run: {FEWER}" if went else "test files removed"
+    assert leave is None and why.startswith(push_ask.TESTS_WENT.split("{")[0]) and line in why, why
+    bare = answer(quote="Push it.", condition="none")
+    assert push_ask.says(bare, push, now("Push it."), set())[0] is not None
+    clean = {**PUSH, "tests": push_ask.tests_fact(ran([run_row("passed", 4)]), HEAD, False)}
+    assert push_ask.says(waits, clean, words, set())[0] is not None
 
 
 @pytest.mark.parametrize(

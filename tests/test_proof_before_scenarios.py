@@ -277,9 +277,11 @@ def test_a_command_that_changed_the_project_means_no_before_run(make_client, wai
     assert len(executor.started) == 3  # (the agent's, the suite, alone: no run on the old code)
 
 
-def test_the_last_green_state_holds_a_drop_in_tests_and_a_rise_in_skipped(
+def test_a_drop_in_tests_and_a_rise_in_skipped_are_facts_and_the_count_moves(
     make_client, wait_run, project_dir
 ):
+    # (16 Dec 2026, the owner: whatever the answer says, a drop is said as a fact - a note, the
+    # answer green - and that run is the last passing one from then on)
     executor = ScriptedExecutor([passing(4), passing(3, skipped=2)])
     client, model = make_client(
         [
@@ -288,40 +290,8 @@ def test_the_last_green_state_holds_a_drop_in_tests_and_a_rise_in_skipped(
             text("done"),
             write("pytest.ini", "[pytest]\n", "w2"),
             asked("k9"),
-            text("done"),
+            text("I removed the obsolete test of the old parser"),
             text("I left it so"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST)
-    wait_run(client, cid, run_id)
-    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
-    rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
-    assert "Tests went from 4 to 3 (1 removed)" in rows and "Skipped rose from 0 to 2" in rows
-    assert "Tests went from 4 to 3 (1 removed)" in told(model, 4)
-
-
-def green_ran(client):
-    with client.app.state.session_factory() as session:
-        from app.db.models import Project
-
-        (green,) = session.scalars(select(Project.tests_green)).all()
-    return next(iter(green.values()))["ran"]
-
-
-def test_a_drop_the_answer_says_why_is_still_a_failure(make_client, wait_run, project_dir):
-    # (0.1.14: the agent's own sentence is no witness of its drop - failed, sent back, the green
-    # state kept; the user decides whether the tests that went may go)
-    executor = ScriptedExecutor([passing(4), passing(3), passing(3)])
-    client, model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            asked("k10"),
-            text("done"),
-            write("pytest.ini", "[pytest]\n", "w2"),
-            asked("k11"),
-            text("I removed the obsolete test of the old parser"),
-            text("I removed the obsolete test of the old parser"),
         ],
         executor=executor,
     )
@@ -330,66 +300,26 @@ def test_a_drop_the_answer_says_why_is_still_a_failure(make_client, wait_run, pr
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     snap = wait_run(client, cid, posted["run"]["id"])
     rows = [
-        (r["text"], r["state"])
+        (r["kind"], r["state"], r["text"])
         for m in snap["messages"]
         if m["role"] == "checked" and m["run_id"] == posted["run"]["id"]
         for r in m["checked"]
     ]
-    assert ("Tests went from 4 to 3 (1 removed)", "failed") in rows, rows
-    assert not any("the answer says why" in text_ for text_, _state in rows), rows
-    assert "Tests went from 4 to 3 (1 removed)" in told(model, 4)
-    assert green_ran(client) == 4
+    fewer = "4 → 3: 1 fewer tests ran than at the last passing run"
+    skipped = "2 more skipped than at the last passing run"
+    assert ("count", "note", fewer) in rows and ("count", "note", skipped) in rows, rows
+    assert not any(state == "failed" for _kind, state, _text in rows), rows
+    said = told(model, 4)
+    assert "CHECKS: green" in said and fewer in said and "Put back" not in said, said
+    assert green_ran(client) == 3
 
 
-def test_an_excuse_that_names_no_test_hides_nothing(make_client, wait_run, project_dir):
-    # (Review of S7's probe: 4 green, then 1 passed and 3 skipped - "Removed a stray debug
-    # print." is no reason for either: both said, sent back, the green state kept.)
-    executor = ScriptedExecutor([passing(4), passing(1, skipped=3), passing(1, skipped=3)])
-    client, model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            asked("k12"),
-            text("done"),
-            write("pytest.ini", "[pytest]\n", "w2"),
-            asked("k13"),
-            text("Removed a stray debug print."),
-            text("left as it is"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST)
-    wait_run(client, cid, run_id)
-    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
-    rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
-    assert "Tests went from 4 to 1 (3 removed)" in rows and "Skipped rose from 0 to 3" in rows, rows
-    assert "Put back what was taken away." in told(model, 4)
-    assert "names the tests" not in told(model, 4)  # (no sentence of the agent's lets it by)
-    assert green_ran(client) == 4
+def green_ran(client):
+    with client.app.state.session_factory() as session:
+        from app.db.models import Project
 
-
-def test_a_drop_and_a_rise_in_skipped_are_held_whatever_the_answer_says(
-    make_client, wait_run, project_dir
-):
-    # (One removed and one skipped, the answer saying why the one went: both held.)
-    executor = ScriptedExecutor([passing(4), passing(3, skipped=1), passing(3, skipped=1)])
-    client, model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            asked("k14"),
-            text("done"),
-            write("pytest.ini", "[pytest]\n", "w2"),
-            asked("k15"),
-            text("I removed the obsolete test of the old parser"),
-            text("left as it is"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command=PYTEST)
-    wait_run(client, cid, run_id)
-    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
-    rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
-    assert "Skipped rose from 0 to 1" in rows and "Tests went from 4 to 3 (1 removed)" in rows, rows
-    assert "Tests went from 4 to 3 (1 removed); Skipped rose from 0 to 1" in told(model, 4)
+        (green,) = session.scalars(select(Project.tests_green)).all()
+    return next(iter(green.values()))["ran"]
 
 
 def test_a_test_that_passed_at_the_last_green_run_and_fails_now_is_a_regression(
@@ -550,7 +480,7 @@ def test_a_removed_test_file_is_said_whatever_the_answer_says(
     wait_run(client, cid, run_id)
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     rows = rows_of(wait_run(client, cid, posted["run"]["id"]), posted["run"]["id"])
-    assert "Tests went from 4 to 3 (1 removed)" in rows, rows
+    assert "4 → 3: 1 fewer tests ran than at the last passing run" in rows, rows
     assert not any("the answer says why" in one for one in rows), rows
 
 
@@ -769,11 +699,10 @@ def test_a_ci_check_failing_only_where_the_turn_did_not_change_is_no_round(
         assert note not in rows and len(model.calls) == 6, rows  # (said: the turn's own)
 
 
-def test_tests_deleted_outside_koloni_are_no_turns_drop(make_client, wait_run, project_dir):
+def test_tests_deleted_outside_koloni_are_the_same_fact(make_client, wait_run, project_dir):
     # (R, CL-345: 4 green; a test file deleted by hand before the next turn, which changes app
-    # code only - 3 run: not its change. Said, nothing sent back, the green state moves to 3.
-    # Before: "Tests went from 48 to 45" sent back twice, the work not taken in. Third round: by
-    # test id - the one missing lives in a file the turn did not touch.)
+    # code only - 3 run. Said as a fact like any drop (16 Dec 2026: who took them is not KOLONİ's
+    # to tell), nothing sent back, the last passing run moves to 3.)
     (project_dir / "tests").mkdir()
     (project_dir / "tests" / "test_old.py").write_text("def test_old(): pass\n", encoding="utf-8")
     four = ["tests/test_old.py::test_old", *(f"tests/test_a.py::test_{n}" for n in range(3))]
@@ -800,7 +729,7 @@ def test_tests_deleted_outside_koloni_are_no_turns_drop(make_client, wait_run, p
         if m["role"] == "checked" and m["run_id"] == posted["run"]["id"]
         for r in m["checked"]
     ]
-    said = before_mixin.NOT_OURS.format(said="Tests went from 4 to 3 (1 removed)")
+    said = "4 → 3: 1 fewer tests ran than at the last passing run"
     assert (said, "note") in rows and not any(state == "failed" for _t, state in rows), rows
     assert len(model.calls) == 6 and green_ran(client) == 3  # (nothing sent back)
 
@@ -880,13 +809,12 @@ def second_turn(
     return rows, taken.exists() and taken.read_text(encoding="utf-8") == "x = 2\n", model
 
 
-def test_a_turn_that_adds_a_test_to_a_file_takes_on_tests_deleted_by_hand_in_0_1_7(
+def test_a_turn_that_adds_a_test_beside_tests_deleted_by_hand_says_the_drop_as_a_fact(
     make_client, wait_run, project_dir
 ):
     # (R, the live shape: 48 green, test_old.py's 3 tests deleted by hand, the turn adds a test to
-    # test_calc.py and fixes the code - 46 run. Every test missing lives in a file it did not
-    # touch - but it touched a test file: conservative in 0.1.7, the drop is its own (the ids
-    # collected at the turn's start tell the two apart in 0.1.8))
+    # test_calc.py and fixes the code - 46 run. 16 Dec 2026: a fact, never a failure - whose the
+    # drop is, the Orchestrator and the user judge)
     rows, _taken, _model = second_turn(
         make_client,
         wait_run,
@@ -896,26 +824,28 @@ def test_a_turn_that_adds_a_test_to_a_file_takes_on_tests_deleted_by_hand_in_0_1
         by_hand=lambda: (project_dir / "tests" / "test_old.py").unlink(),
         ids=[one for one in GREEN if "test_old" not in one] + ["tests/test_calc.py::test_three"],
     )
-    assert ("Tests went from 48 to 46 (2 removed)", "failed") in rows, rows
-    assert before_mixin.NOT_OURS.format(said="Tests went from 48 to 46 (2 removed)") not in [
-        text for text, _state in rows
-    ], rows
+    said = "48 → 46: 2 fewer tests ran than at the last passing run"
+    assert (said, "note") in rows and not any(state == "failed" for _t, state in rows), rows
 
 
 @pytest.mark.parametrize(
     ("edited", "counts", "said"),
     [
-        ("def test_one():\n    pass\n", (47,), "Tests went from 48 to 47 (1 removed)"),
+        (
+            "def test_one():\n    pass\n",
+            (47,),
+            "48 → 47: 1 fewer tests ran than at the last passing run",
+        ),
         (
             CALC_TESTS.replace("def test_two", "@pytest.mark.skip\ndef test_two"),
             (48, 1),
-            "Skipped rose from 0 to 1",
+            "1 more skipped than at the last passing run",
         ),
     ],
     ids=["a_test_removed", "a_skip_added"],
 )
-def test_a_turn_that_takes_a_test_away_or_skips_one_is_still_said_failed(
+def test_a_turn_that_takes_a_test_away_or_skips_one_says_it_as_a_fact(
     make_client, wait_run, project_dir, edited, counts, said
 ):
     rows, _taken, _model = second_turn(make_client, wait_run, project_dir, edited, counts)
-    assert (said, "failed") in rows, rows
+    assert (said, "note") in rows and not any(state == "failed" for _t, state in rows), rows

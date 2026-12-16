@@ -17,6 +17,7 @@ import asyncio
 import hashlib
 import os
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlsplit, urlunsplit
@@ -1015,6 +1016,81 @@ def subjects_here(root: Path, tip: str, remote: str = "origin") -> list[str]:
         **git.UNASKED_ENV,
     )
     return out.decode("utf-8", "replace").splitlines() if code == 0 else []
+
+
+# What a push sends, as the push question's tests fact reads it (`sent_tests`): the test files
+# its commits removed, and since when a drop in a count may be in it. `since` None: it sends no
+# commit; `datetime.min`: no ref of the remote holds any of it (every record counts).
+# shortcut: at most MOST_REMOVED removed test files are read; a push that removes more says the
+# first of them.
+MOST_REMOVED = 200
+
+
+class Sent(NamedTuple):
+    removed: list[str]
+    since: datetime | None
+
+
+def sent_tests(root: Path, tip: str, remote: str = "origin") -> Sent:
+    """The test files (`proof.is_test`) the commits to `tip` that no ref of `remote` holds removed
+    and `tip` does not hold - whatever turn, chat or command made the cut; a test moved to another
+    test's path is no removal -, and the newest time of what they were made on (the commits the
+    remote holds where they begin: the earliest of them), read off git with nothing reaching the
+    remote. Not a repository: nothing. git.Refused where a log git should answer does not: the
+    push waits on its card, never reads as sending nothing."""
+    try:
+        exe, _folder = git.repository(root)
+    except git.Refused:
+        return Sent([], None)
+
+    def read(*args: str, must: bool = True) -> str:
+        code, out, _said = git._in(
+            root, exe, *git.UNASKED, *args, seconds=git.SHORT_SECONDS, **git.UNASKED_ENV
+        )
+        if code != 0 and must:
+            raise git.Refused(f"git did not answer its {args[0]} for the push's tests")
+        return out.decode("utf-8", "replace") if code == 0 else ""
+
+    sends = ("--not", f"--remotes={remote}", "--")
+    marks = read("log", *git.READ_PLAIN, "--boundary", "--format=%m %ct", tip, *sends)
+    times = [line.split() for line in marks.splitlines() if line.strip()]
+    if not any(mark == ">" for mark, _at in times):
+        return Sent([], None)
+    bases = [int(at) for mark, at in times if mark == "-" and at.isdigit()]
+    since = datetime.fromtimestamp(min(bases), UTC).replace(tzinfo=None) if bases else datetime.min
+    # (-z: a name as it is, never quoted - "test_ş.py" too)
+    cut = read(
+        "log",
+        *git.READ_PLAIN,
+        "-z",
+        "-M",
+        "--diff-filter=DR",
+        "--name-status",
+        "--format=",
+        tip,
+        *sends,
+    )
+    gone = _removed_tests(cut)[:MOST_REMOVED]
+    held = read("ls-tree", "-r", "-z", "--name-only", tip, "--", *gone, must=False) if gone else ""
+    there = set(held.split("\0"))
+    return Sent([one for one in gone if one not in there], since)
+
+
+def _removed_tests(said: str) -> list[str]:
+    """The test files a `log -z --name-status` names deleted, or moved to a path that is no test's
+    (`proof.is_test`), once each in its order."""
+    from app.checked.proof import is_test  # (here: proof reaches the judge's modules)
+
+    words = iter(one.strip("\n") for one in said.split("\0"))
+    gone: dict[str, None] = {}
+    for status in words:
+        if status[:1] in ("R", "C"):
+            old, new = next(words, ""), next(words, "")
+            if status[:1] == "R" and is_test(old) and not is_test(new):
+                gone[old] = None
+        elif status[:1] == "D" and is_test(path := next(words, "")):
+            gone[path] = None
+    return list(gone)
 
 
 def _subjects(root: Path, exe: str, base: str, tip: str) -> list[str]:

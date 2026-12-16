@@ -88,7 +88,8 @@ USD). It is all of KOLONİ's: it counts this calendar month's messages in every 
 folder, and what KOLONİ asks a model for itself, by this machine's clock. (Before 0.1.11 each project had its own;
 the upgrade added them up - see the [upgrade notes](../reference/upgrade-notes.md#0111).)
 
-- At 80%, KOLONİ tells you once - "KOLONİ has used 80% of its monthly budget" -, the top bar shows it, and an
+- At 80%, KOLONİ tells you once - "KOLONİ has used 80% of its monthly budget", a note on the top bar's
+  bell ([The bell](../use/chat-and-canvas.md#writing-a-message)) -, the top bar's pill shows it, and an
   agent at work is told to do what its task needs and no more.
 - At 100%, a new message asks first, in any chat: "Over this month's budget. Send it anyway?" Press **Go on
   anyway** or **Cancel**. **Learn** on a knowledge asks the same way. A recipe's draft on the Agents page counts
@@ -99,8 +100,8 @@ the upgrade added them up - see the [upgrade notes](../reference/upgrade-notes.m
   80% note and Usage go by the currency nearest the budget, and say that each is held on its own. Where any price of your own is not in USD, work on a model at the catalogue's (USD) price counts as work with no price and is not held (Usage shows "ran on a model with no price"): give those models a price of your own to have them held.
 
 The Usage page shows **This month's budget (all of KOLONİ)** under All projects as ten cells, how much is used, the
-days left in the month, and **Change in Settings →**. The top bar's pill and the 80% note open Usage there, on All
-projects.
+days left in the month, and **Change in Settings →**. The top bar's pill and the 80% note's **Open** on the bell open Usage
+there, on All projects.
 
 ## A job's budget
 

@@ -280,7 +280,7 @@ def test_the_head_messages_word_pushes_in_its_woken_answer_when_its_check_passed
         "own": True,
     }
     fact = push_ask.tests_fact({"verdict": "green", "rows": [passed]}, "", False)
-    monkeypatch.setattr(runner, "_tests_fact", lambda _s, _ctx, _sends: fact)
+    monkeypatch.setattr(runner, "_tests_fact", lambda _s, _ctx, _sends, _sent: fact)
     gate.release()
     settled(client, cid, 30)
     woken = woken_one(client, cid, 30)
