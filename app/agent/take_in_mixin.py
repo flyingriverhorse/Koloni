@@ -617,7 +617,7 @@ class TakeInMixin:
         from app.judge.push_judge import config_digest
 
         config = await asyncio.to_thread(config_digest, copy.project)
-        pr = {"repo": None, "off": None, "config": config, "asks": None}
+        pr: dict[str, str | None] = {"repo": None, "off": None, "config": config, "asks": None}
         if not await asyncio.to_thread(git.github_remote, copy.project):
             pr["off"] = NOT_ON_GITHUB
         elif config in (state.get("config"), state.get("config_shown")):
