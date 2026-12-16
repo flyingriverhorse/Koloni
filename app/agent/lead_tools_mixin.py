@@ -44,6 +44,7 @@ from app.toolbox.tools_at_work import (
     NOTED,
     NOTED_FULL,
     NOTED_MOST,
+    OWN_SENTENCE,
     PLAN_SHOWN,
     QUOTE_LEAST,
     READS_AS_ORDERS,
@@ -450,7 +451,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
         with the Orchestrator named as its origin."""
         quote = args.get("quote")
         if not isinstance(quote, str) or len(preference_words.plain(quote)) < QUOTE_LEAST:
-            raise ToolError("quote: the user's own sentence that states it, word for word")
+            raise ToolError(f"quote: {OWN_SENTENCE}")
         standing, scope = args.get("standing"), args.get("scope")
         if not isinstance(standing, bool) or scope not in preference_words.SCOPES:
             raise ToolError(STANDING_SCOPE)
