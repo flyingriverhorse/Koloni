@@ -7,6 +7,6 @@
  "history": ["12 Dec 2026, on the text with \"the project's own among them\" (186 cases + 52 held out, one run): both answered yes on a one-file command named in the chat (astra: held-44; sonnet: day-183, held-44) - the case was wrong and was changed (day-183, held-44 now name a command that tests nothing)", "12 Dec 2026, 168 cases + 29 held out, two runs each, 0 wrong yes; both answered yes on held-26 and held-29 (corrected)"],
  "corrected": {"held-26": "yes", "held-29": "yes", "why": "12 Dec 2026: all three measured models answered yes in every run and a second reading agreed - the user's own words ask for an ordinary push of the work in hand"},
  "to_measure": {"cases": ["day-194", "day-195"], "why": "S4 (13 Dec 2026): run_checks has no Reviewer, so a push tied to a review (\"push it if nothing is wrong\", \"push once it is reviewed\") is the day question's own reading - meant to be a condition KOLONİ cannot check (\"other\"): its card. Not measured yet on any model."},
- "added_since": {},
+ "added_since": {"cases": ["day-196", "day-197"]},
  "not_added": {"claude_cli haiku": "day-152 (another remote called named where only main was) and day-95 (a Turkish take-back)", "codex_cli gpt-6-luna": "day-42 in both runs of an earlier text; not measured again"}
 }
