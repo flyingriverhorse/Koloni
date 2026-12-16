@@ -833,6 +833,7 @@ def test_a_refused_commit_at_its_end_is_kept_on_a_card_and_never_pushed(
     assert not [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
     assert git(bare, "branch", "--list", "koloni/*") == ""
     assert [m["status"] for m in snap["merges"]] == ["kept"]
+    assert snap["merges"][0]["branch"]["pr_offered"]  # (C19's card offers it too, 0.2.0)
 
 
 # --- the fifth look (k-al-dal-2) ---------------------------------------------------------------

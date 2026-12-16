@@ -787,7 +787,6 @@ def test_open_pull_request_stays_the_users_click(make_client, wait_run, repo, gi
     that stored a pull request's way merges it here, and a click without the page's origin is
     refused - nothing goes up, gh is never called."""
     from app.db.models import Merge
-    from tests.keyed import NO_ORIGIN
     from tests.test_dal_takim import PR, gh_calls, pushed_main
 
     bare, log = github
@@ -795,7 +794,11 @@ def test_open_pull_request_stays_the_users_click(make_client, wait_run, repo, gi
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
     pushed_main(repo)
-    went = client.post(f"/api/merges/{merge['id']}/approve", json=PR, headers=NO_ORIGIN)
+    went = client.post(
+        f"/api/merges/{merge['id']}/approve",
+        json=PR,
+        headers={"Origin": "http://elsewhere.example"},
+    )
     assert went.status_code == 403, went.text
     with client.app.state.session_factory() as session:  # (a card made before 0.2.0)
         row = session.get_one(Merge, merge["id"])
