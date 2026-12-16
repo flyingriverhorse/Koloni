@@ -227,7 +227,7 @@ quote the words of yours it relies on (`said`). The first line of its answer say
 | `MERGED: koloni/coder-3f2a91 brought nothing new - main holds all of its changes already, so no commit was made for it.` | your branch held all of it already: no commit, so none to revert |
 | `TAKEN: …` / `TAKEN IN PART: …` | work that waited in a copy rather than on a branch went in, not committed - all of it, or some files, the rest waiting on its card and why |
 | `ALREADY IN: …` | it went in already, earlier in this work |
-| `WAITS: …` | nothing went in, and why: it waits on its card - the Orchestrator says so in its answer |
+| `WAITS: …` | nothing went in, and why: it waits on its card - the Orchestrator says so in its answer. Where the name it gave matches no work that waits, it says why - an agent of that name is still at work, or its card was withdrawn when the agent went on with new work - and what does wait: "What waits now, each by the name take_in wants: Coder #3f2a91." |
 
 A take-in shows on the card: **Taken in by the Orchestrator** and either "on its own judgement" or "it
 quoted:" and your words - which KOLONİ does not check - and it is a row of

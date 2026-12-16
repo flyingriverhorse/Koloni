@@ -169,7 +169,8 @@ passed, failed, or none). The Orchestrator reads the report and decides: it take
 card that says so; `take_in` then needs the Orchestrator's reason, as for any agent's red work. A
 branch that holds a file named as a secret is yours alone: only your **Merge** on its card takes it.
 You can always merge or discard the card yourself on [Ready for you](../use/ready.md). Nothing is
-pushed. After its run the Orchestrator runs the main check, `run_checks`.
+pushed. Once the work is in, the Orchestrator runs the main check, `run_checks`, where it judges the
+tests worth running ([Checked](../use/checked.md)).
 
 A recipe drawn to end **Ask me, then in** - as most ready recipes are - says so to the Orchestrator in words, below Full auto
 and where the lead's branch waits on its card - "This recipe's end is drawn "Ask me, then in": unless the user's message
@@ -228,7 +229,7 @@ A step cannot take one, and the tool says why, where:
 Each candidate's work is scored by the project's **Measure command** ([the Project page](../use/project-page.md#tests-and-git)):
 a command whose last line of output is a number from 0 to 100. In its own copy KOLONİ also runs the
 project's test lines for that change, asked about as `run_checks` asks (your own test
-command with no card; one the Orchestrator named, on its card once a turn), one run at a time; where
+command with no card; one the Orchestrator named, on its card once an answer), one run at a time; where
 that needs no card, a failure is run again on the work the round started from, and one that fails
 there too is not held against it.
 

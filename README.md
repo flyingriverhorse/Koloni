@@ -45,7 +45,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/talk-while-agents-work.png" alt="The chat while its Coder works in the background: the line &quot;1 agent at work&quot; over the chat, opened to At work on this message with the Coder, since when, and its Stop and Message; the Orchestrator's answer to &quot;how is it going?&quot;; and the message box with After this answer and Send now"><br><sub><b>Talk while agents work.</b> The Orchestrator's answer ends while its agents work; you go on writing, and each agent's report wakes its next answer.</sub></td>
-<td width="50%"><img src="docs/images/checks-loop.png" alt="The canvas: right of the Orchestrator's three Coders, the Checks · KOLONİ loop - Reviewer ×3, Security reviewer ×3 and Coder · fix ×2, 3 looks, 2 fix rounds, on hold - and its panel listing each round"><br><sub><b>KOLONİ's checks.</b> KOLONİ's looks and the fixes it sent back, one box on the canvas; click it for each round.</sub></td>
+<td width="50%"><img src="docs/images/checked-section.png" alt="The Checked section under an answer: Tests passed: python check.py - 2 passed, and under it a folded line of notes"><br><sub><b>Checked.</b> Under each answer, what ran, what passed and what did not, from KOLONİ's own record - never from the model's words.</sub></td>
 </tr>
 </table>
 
@@ -62,8 +62,9 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 4. **Agents work on; the work waits on its card.** Each agent works on a git branch of its own, and the
    Orchestrator's answer can end while it works: you go on writing, and its report wakes the Orchestrator.
    The work waits on a card, **Merge koloni/coder-3f2a91 into main?**, with the diff and how its own tests
-   went. The Orchestrator takes it in (`take_in`) where you asked - at Full auto also on its own judgement -
-   and runs your tests with `run_checks`; **Merge** and **Discard** on the card are yours. **Checked** under
+   went. The Orchestrator takes it in (`take_in`) when it judges it ready, at every level - unless you said
+   you want to look first - and runs your tests with `run_checks` where it judges them worth running (say
+   "run the tests" to have them run); **Merge** and **Discard** on the card are yours. **Checked** under
    the answer says what passed, what failed and what did not run.
 
 ## What is in the box
@@ -72,9 +73,9 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   ones, Web app, Quality and Docs, and the Orchestrator opens any built-in role the work needs beside
   them -, recipes (draw, copy, or describe in a sentence; a team's lead runs one on its own git branch, and
   its work waits on the lead's card for the Orchestrator's `take_in` or your **Merge**), discussions, Candidates from the chat
-  (`/candidates`: the Orchestrator has a role try your message several ways, each in its own copy, and the
-  best goes on; where no score tells them apart, or an Evolve has no measure command, the built-in Judge
-  reads their changes; with Plan first on, each writes a plan and you pick one); a sub-agent that goes round in circles, or moves nothing for 10 minutes under
+  (`/candidates`: the Orchestrator has a role try your message several ways, each on a branch of its own;
+  KOLONİ measures each and tells their order, and the Orchestrator takes in the one it judges best and says
+  why; with Plan first on, each writes a plan and the Orchestrator proposes one for you to approve); a sub-agent that goes round in circles, or moves nothing for 10 minutes under
   an answer still at work, is told, then stopped. [Roles](docs/agents/roles.md) · [Teams](docs/agents/teams.md) · [Recipes](docs/agents/recipes.md) · [What stops an agent](docs/agents/step-limits.md)
 - **Talk while agents work**: the Orchestrator's answer ends while its agents work, and each agent's
   report wakes its next answer; **Send now** puts your message into the answer at work and the
@@ -98,10 +99,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   is in. **Checked** under the answer says what
   passed, what did not, and "Not checked" where nothing ran. It runs your own test command, your CI's
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
-  needs a count of tests that ran, unless the command is yours or an approved CI line. In the turns KOLONİ
-  checks itself, a fix round that undoes the change you asked for is no pass and "leave the tests alone"
-  in your message starts none; everywhere,
-  fewer tests than at the last green run is a failure whatever the agent says - the new count is kept on your click. [What KOLONİ checked](docs/use/checked.md)
+  needs a count of tests that ran, unless the command is yours or an approved CI line. Fewer tests than at the last green run is a failure whatever the agent says - the new count is kept on your click. [What KOLONİ checked](docs/use/checked.md)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
   delete out of the project or of all of it ask at every level (at Full auto a push goes only on your word: a sentence
   you typed asking for it, read by a judge model measured for that question, beside the judge's "fine"); below Full auto a delete asks too, unless you let
@@ -124,7 +122,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   every project in your preferences, for this project in its rules on your click. [Memory](docs/memory.md) · [Sources](docs/knowledge.md)
 - **Work**: one page of two tabs - **Ready for you**, one list
   of what waits for your word and what was decided for you; and your **To-do**; the Chats, Memory, Tools, Usage and
-  Settings pages say how each thing stands in the same honeycomb cells. [Ready for you](docs/use/ready.md)
+  Settings pages say how each thing stands in the same honeycomb cells, and the bell in the top bar lists what
+  happened out of sight. [Ready for you](docs/use/ready.md)
 - **Project page**: what belongs to one project - where its commands run, its map and tests, what runs
   without asking, its rules - in a window over the chat (⚙ beside the folder button); everything else is
   one Settings list for every project. [The Project page](docs/use/project-page.md) · [Settings](docs/settings.md)
@@ -138,9 +137,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Git and GitHub**: a branch per agent, started from your folder as it is (uncommitted work too), its
   worktree in your project's `.koloni/worktrees/`, and merged or sent as a pull request from the card,
   carrying the agent's work alone; "take that back" and the Orchestrator's git tool reverts the commit; a
-  push or a pull request you asked for in your message is one click on a card that quotes you, and at Full
-  auto a push you typed for goes with no card where your judge model was measured for that question; a
-  chat started from
+  push or a pull request is a card, and at Full auto a push you typed for goes with no card where your
+  judge model was measured for that question; a chat started from
   a GitHub issue with your own `gh`. [Branches](docs/use/workspace.md#branches)
 - **Money**: tokens and credits per run, plan meters for each CLI, and one monthly budget for all of KOLONİ.
   [Usage and budgets](docs/money/usage.md)

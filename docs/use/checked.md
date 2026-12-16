@@ -23,6 +23,11 @@ way a session in Claude Code checks it:
   commit it". The Orchestrator is told to call `run_checks` first for a step tied to a condition, and
   to take that step only on a green answer.
 
+[![Checked: your message, each agent running the tests of its own change on its branch, its card waiting for take_in or your Merge, the Orchestrator taking the work in and calling run_checks, which only measures - green, red or not complete - and the Checked section under the answer; a review is a Reviewer the Orchestrator opens; when run_checks answers red, what failed is said as data, flaky and failing-before tests are said apart, and the Orchestrator judges; where you set the test command, the checks by kind of work, KOLONİ's test runs and the longest command](../diagrams/proven-finish.svg)](../diagrams/proven-finish.svg)
+
+*What runs, and who decides: nothing by itself at an answer's end; the agents' own tests, the
+Orchestrator's `run_checks`, and the Checked section from KOLONİ's record.*
+
 Under the answer, a **Checked** section says what ran and how it went, written from KOLONİ's own
 records, never from the model's words. Where no check ran after the answer's change it says so in one
 line: "Not checked: no check ran after this answer's change (run_checks was not called)". It works
@@ -122,8 +127,9 @@ Gradle, RSpec, PHPUnit, `node --test`), the line gives it. Any other runner is j
 alone: "Tests passed (by exit code, no count)". Such a pass is green only for your own command - one
 on the project map, or an approved CI line. For one the Orchestrator named, "KOLONİ read no count from
 this runner, so the checks are not complete". A summary that counts no test that ran ("0 passed") is
-not complete either. Where the Orchestrator already ran the same command after the last change and it
-passed, KOLONİ takes that run and does not run it again.
+not complete either. Where the Orchestrator itself already ran the same command after the last change
+and it passed, KOLONİ takes that run and does not run it again; the line keeps the count it read and
+says so: "Tests passed: node --test - 56 passed, run by the Orchestrator after the last change".
 
 ## Asking
 
@@ -218,14 +224,24 @@ Orchestrator is told "Have a big change, or one that touches security, read by a
 before you call it done." Whether a change is big enough is its call. A recipe's Review step opens
 its own reviewers.
 
-A Reviewer or Security reviewer gets no tool that writes a file. It may run commands that only read
-(`git diff`, `git log -p`, `git show`, a `git grep` of what git tracks or of a branch's tree - never
-with `-O`, `--untracked`, `--no-exclude-standard`, `--recurse-submodules` or `-f`, nor any part of
-such a name git takes for it (`--untr`) -, an `rg` search
-of named files) and the project's test command
-exactly as it is set - your own, an approved CI line, or one the Orchestrator named that `run_checks`
-ran in this chat. Any other command is refused in words, never a card. Its report and findings go to
-the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks
+A Reviewer or Security reviewer gets no tool that writes a file. It may run commands that only read:
+
+- `git diff`, `git log -p` and `git show`;
+- a `git grep` of what git tracks or of a branch's tree - never with `-O`, `--untracked`,
+  `--no-exclude-standard`, `--recurse-submodules` or `-f`, nor any part of such a name git takes for it
+  (`--untr`);
+- an `rg` search of named files, `--hidden`, `--no-ignore` and `--text` too - never of a folder such as
+  `.`, which can reach `.git`;
+- a read piped into what only picks from its text: `git show koloni/coder-3f2a91:app.py | Select-Object
+  -First 175`, `… | head -n 50`, `… | Select-String x`, `… | wc -l`, `… | findstr /I /N x`;
+- the project's test command exactly as it is set - your own, an approved CI line, or one the
+  Orchestrator named that `run_checks` ran in this chat.
+
+Any other command is refused in words, never a card. Where git tracks a file named as a secret, or its
+history (or only its reflog) holds one, its git reads are refused, saying why; where the line names an
+agent's branch it is told where that branch's files are ("koloni/coder-3f2a91's files are in its
+worktree: read them with read_file under .koloni/worktrees/…/tree/."), else to read the changed files
+with `read_file`. Its report and findings go to the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks
 runs none", or names who looked: "Review: by Security reviewer, opened by the Orchestrator -
 run_checks itself runs none" - never what it found.
 
