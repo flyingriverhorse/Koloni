@@ -146,6 +146,37 @@ def test_a_kept_card_of_the_users_is_among_the_cards_a_waiting_branch_is_not(cli
     assert "only the user can" in cards and kept_in + "2" not in cards
 
 
+def test_a_kept_card_with_nothing_to_take_in_is_said_as_discard_alone(client, tmp_path):
+    """k-canli-7's review, note 3: read_status counts a card's files as take_in does (a file git
+    ignores is none) and says what the card offers."""
+    from app.workspace import copies
+
+    pid, cid = chat(client, tmp_path / "a")
+    with client.app.state.session_factory() as session:
+        run = Run(conversation_id=cid, status="interrupted")
+        session.add(run)
+        session.flush()
+        coder = Agent(run_id=run.id, role_name="Coder", name="Coder", tools=[], depth=1)
+        session.add(coder)
+        session.flush()
+        files = [
+            {"path": "a.txt", "state": "refused", "note": "kept"},
+            {"path": "b.log", "state": "refused", "note": copies.IGNORED},
+        ]
+        session.add(
+            Merge(
+                run_id=run.id,
+                agent_id=coder.id,
+                status="interrupted",
+                files=files,
+                kept_in=str(tmp_path / "wt"),
+            )
+        )
+        session.commit()
+    cards = read(client, pid).split("Cards (1):")[1].split("\n")[1]
+    assert cards.startswith('- discard "Coder"\'s kept work (1 file, in '), cards
+
+
 def test_a_secret_is_masked_and_words_that_read_like_orders_are_marked_as_data(
     client, tmp_path, monkeypatch
 ):

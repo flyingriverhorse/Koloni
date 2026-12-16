@@ -1,6 +1,6 @@
 """A copy's files against the project's: merging one file (`_merge_file`), what a Take in card
-shows and keeps on record (`kept_on_record`, `_kept_files`), putting files back
-(`_put_back`, `_restore`), and recovery at start-up (`recover_copies`, `recover_interrupted`).
+shows and keeps on record (`kept_on_record`, `_kept_files`), and recovery at start-up
+(`recover_copies`, `recover_interrupted`).
 
 Its code reads `_merge_file` here; `AgentRunner` reads the one `app.agent` imports. A test that
 replaces it patches both.
@@ -9,15 +9,11 @@ replaces it patches both.
 import contextlib
 import hashlib
 import os
-import re
 import shutil
-import tempfile
-import threading
 import time
-import uuid
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
-from typing import Literal, NamedTuple
+from typing import Literal
 
 from sqlalchemy import and_, literal_column, or_, select
 from sqlalchemy.orm import object_session
@@ -53,8 +49,8 @@ from app.db.models import (
     WebRequest,
     now,
 )
+from app.judge import masking
 from app.shapes.schemas import ChatTeamOut
-from app.shell.commands import PATCH, names_standing, writes_git_config
 from app.teams import recipe_run
 from app.todo import backlog
 from app.toolbox import web
@@ -66,17 +62,12 @@ from app.workspace import (
     copies,
     for_change,
     in_scratch,
-    koloni,
-    project_view,
     sha256_text,
     standing_asks,
     stands_over_later_turns,
     unified_diff,
 )
-from app.workspace.project_view import LINK as STANDING_LINK
-from app.workspace.project_view import _is_link, hooks_folder
-from app.workspace.project_view import standing as standing_files
-from app.workspace.steering_wrote import koloni_wrote, put_back, settled
+from app.workspace.project_view import hooks_folder
 
 # Measured 29 Oct: `npm ci` / `uv venv` in a copy empty the project's own node_modules /
 # .venv through the junction (`commands._REBUILDERS` asks them); a root lockfile rewritten from
@@ -111,13 +102,6 @@ CHECK_PRESS_RUN_WAS = (
 # A card shows the diffs of this many of a branch's files; the rest by name.
 # shortcut: one git each (`git.branch_diffs`); one `git diff` split by file for hundreds of files.
 MOST_BRANCH_DIFFS = 30
-
-# A Python install, whose `.pth` files stand at Full auto (`_command_names`).
-PIP_INSTALLS = re.compile(
-    r"(?i)(?:^|[\s;&|(])(?:\S*[\\/])?(?:(?:python[\d.]*|py)(?:\.exe)?\s+-m\s+)?"
-    r"(?:pip3?|uv|poetry)(?:\.exe)?\s+(?:install|add|sync|pip\s+install)\b"
-)
-
 
 MAX_PLANNED_BYTES = 1024 * 1024  # larger files are asked about in words, not as a diff
 
@@ -457,10 +441,12 @@ def kept_on_record(
 
 
 def _branch_waits(merge: Merge) -> bool:
-    """Whether a card is a finished branch's that waits (`taken.waits`, a branch on it): its files
-    are what the branch changes, as its card was made - never compared as a plain copy's, file by
-    file with the project (whether it merges is git's to say, at its Merge)."""
-    return bool((merge.taken or {}).get("waits") and merge.branch)
+    """Whether a card is a finished branch's that waits (`taken.waits`, a branch on it, with the
+    commit it began from: a refused commit's card has none, and no Merge - as
+    `take_in_mixin.waiting_branch` reads it): its files are what the branch changes, as its card was
+    made - never compared as a plain copy's, file by file with the project (whether it merges is
+    git's to say, at its Merge)."""
+    return bool((merge.taken or {}).get("waits") and (merge.branch or {}).get("start"))
 
 
 def _shown_at_start(merge: Merge, fresh: dict[str, dict]) -> None:
@@ -780,7 +766,9 @@ def _closed_said(session, merge: Merge) -> None:
     agent = session.get_one(Agent, merge.agent_id)
     if agent.status != "interrupted" or _branch_waits(merge):
         return
-    text = CLOSED_KEPT.format(name=agent.name, folder=merge.kept_in)
+    # (Its files are not looked at yet - each held until the card's next look: what it offers is
+    # the card's to say; the folder masked, as read_status says it.)
+    text = CLOSED_KEPT.format(name=agent.name, folder=masking.masked(merge.kept_in or ""))
     cid = session.get_one(Run, merge.run_id).conversation_id
     said = select(Message.id).where(
         Message.conversation_id == cid, Message.role == "koloni", Message.content == text
@@ -845,173 +833,9 @@ def _line_on_record(session, owner: str) -> list[str]:
     return line
 
 
-Taken = tuple[str, bytes | None, str | None, str | None]  # (`_put_back`)
-# What one turn keeps of what it took back (`_keep_aside`), and for how long, in days.
-TAKEN_BACK_BYTES = 64 * 1024 * 1024
+# How long the turns' copies of what a look took back before 0.2.0 are kept, in days
+# (`_prune_taken_back`).
 TAKEN_BACK_DAYS = 14
-# A command with more in it than one program: a chain, a pipe, a substitution, a redirection.
-MORE_THAN_ONE = re.compile(r"[;&|<>\r\n`]|\$\(")
-# A turn's folder of copies (`_keep_aside`) -> the bytes kept in it so far.
-# shortcut: one small entry a turn, never dropped; drop it with the turn if that matters.
-_KEPT: dict[Path, int] = {}
-_KEPT_LOCK = threading.Lock()  # (it is counted in the threads `_put_back` runs in)
-
-
-def _command_names(
-    command: str, approved: bool, full_auto: bool
-) -> tuple[set[str], frozenset[str]]:
-    """What a command lets stand at the one look just after it, as paths and names for `_put_back`,
-    where the user `approved` it: the standing name its card showed (`names_standing`) - of git's
-    folder its config alone, never its hooks; `.git/config` where it is git's own that rewrites it
-    as it works (`writes_git_config`), with `.gitmodules` for a `git submodule` verb that writes it;
-    and, at `full_auto`, the `.pth` files a Python install alone adds - whether it ran was its
-    approval's, and taken back they would leave it half undone. Never npm's install, which runs its
-    packages' own scripts. A `.pth` file not let stand is taken back on a card that names the
-    install (`ObserveMixin._keep_or_not`). What any other git command changes there - a checkout, a
-    pull - is a card like any write (one that brings in other standing files: each)."""
-    if not approved:
-        return set(), frozenset()
-    key = names_standing(command)
-    paths = {".git/config"} if key == ".git" else set()
-    paths |= writes_git_config(command)
-    names = {key} if key and key not in (".git", PATCH) else set()
-    if full_auto and PIP_INSTALLS.search(command) and not MORE_THAN_ONE.search(command):
-        names.add("*.pth")
-    return paths, frozenset(names)
-
-
-def _put_back(
-    root: Path,
-    before: dict[str, bytes],
-    paths: set[str],
-    names: frozenset[str] = frozenset(),
-    since: float = 0.0,
-    keep_in: Path | None = None,
-    stand: "Mapping[str, Written] | None" = None,
-) -> tuple[list[Taken], set[str]]:
-    """The project's standing files (`standing_files`) that differ from `before` are put back as
-    they were - deleted, where there was none; and where there was a link, what is there instead is
-    taken away, as KOLONİ makes no link - but for what the user's yes named: `paths` (casefolded),
-    and for this one look `names` (of `NOT_WRITTEN_UNATTENDED`, anywhere in a path; "*.pth": an
-    install's), and what KOLONİ itself wrote in `.koloni/` since `since`; and a path of `stand`
-    (casefolded) while it holds what others' recorded writes left there - by the bytes, never the
-    path alone (a test run outliving its turn) - and, written over, put back to what the last of
-    those left where that is known (else to before the run, as any other). What an agent - or the
-    user, by hand - wrote there is kept in `keep_in` first, where it can be (`_keep_aside`). Returns
-    what was put back - its path, what it held (None: it was deleted), why it could not be (then it
-    stands as it is), what is said of it - and the paths let stand; `before`: on disk now."""
-    # Git ignores an agent's scratch now - KOLONİ's own write, which this look lets
-    # stand. (In the thread, in a caller's shield: no await a Stop could cut before the put-back.)
-    koloni.scratch(str(root), made=True)
-    now = settled(root, lambda: standing_files(root))  # (never a write of KOLONİ's half done)
-    taken: list[Taken] = []
-    let: set[str] = set()
-    here = str(root.resolve())
-    # (Deepest first: a folder's files go before the folder that took a link's place.)
-    for rel in sorted(before.keys() | now.keys(), reverse=True):
-        was, theirs = before.get(rel), now.get(rel)
-        if was == theirs:
-            continue
-        wrote = koloni.WROTE.get((here, rel))
-        if (
-            rel.casefold() in paths
-            or any(_name(part) in names for part in rel.split("/"))
-            or ("*.pth" in names and rel.endswith(".pth") and "/site-packages/" in rel.casefold())
-            or (wrote is not None and wrote[1] >= since and wrote[0] == theirs)
-            or (_left_there(stand, rel, theirs))
-            or koloni_wrote(root / rel, theirs, since)
-        ):
-            let.add(rel)
-            failed: str | None = "named"
-        else:
-            failed, said, back = _take_back(
-                root, rel, was, theirs, keep_in, (stand or {}).get(rel.casefold())
-            )
-            taken.append((rel, theirs, failed, said))
-            if not failed:  # (what is on disk now)
-                if back is None:
-                    before.pop(rel, None)
-                else:
-                    before[rel] = back
-        if failed:
-            if theirs is None:
-                before.pop(rel, None)
-            else:
-                before[rel] = theirs
-    return taken, let
-
-
-class Written(NamedTuple):
-    """What others' recorded writes left at a path while a test run went on (`_put_back`'s
-    `stand`): the digest of each (None: no file); and what the last of them left - its bytes
-    (None: no file) where `known`."""
-
-    left: frozenset[str | None]
-    last: bytes | None
-    known: bool
-
-
-def _digest(data: bytes | None) -> str | None:
-    return None if data is None else hashlib.sha256(data).hexdigest()
-
-
-def _left_there(stand: Mapping[str, Written] | None, rel: str, theirs: bytes | None) -> bool:
-    """Whether `rel` holds what a recorded write of another's left (`_put_back`'s `stand`)."""
-    found = stand.get(rel.casefold()) if stand is not None else None
-    return found is not None and _digest(theirs) in found.left
-
-
-def _take_back(
-    root: Path,
-    rel: str,
-    was: bytes | None,
-    theirs: bytes | None,
-    keep_in: Path | None,
-    other: Written | None,
-) -> tuple[str | None, str | None, bytes | None]:
-    """Put `rel` back: to `was` (before the command) - or, written over a recorded write of
-    another's (`other`), to what that left where known. Why it could not be (None: it is), what
-    is said of it, and what it holds now."""
-    said = [_keep_aside(keep_in, rel, theirs)] if theirs is not None and keep_in else []
-    link = was is not None and was.startswith(STANDING_LINK)
-    if link and was is not None:
-        said.append(
-            f"this was a link to {os.fsdecode(was[len(STANDING_LINK) :])}; KOLONİ "
-            "does not make links: make it again yourself"
-        )
-    back = None if link else was
-    if other is not None:
-        back = other.last if other.known else back
-        said.append(
-            "put back to what the last recorded change left there"
-            if other.known
-            else "put back to before the run"
-        )
-    return put_back(_restore, root, rel, back), "; ".join(said) or None, back
-
-
-def _keep_aside(keep_in: Path, rel: str, data: bytes) -> str:
-    """Keep a copy of what a project file `rel` holds in `keep_in`, its turn's folder: named
-    by a digest of its path (a long one would not fit), the path beside it in `paths.txt`, at
-    most TAKEN_BACK_BYTES a turn. What is said of it: where it is, or why there is none."""
-    with _KEPT_LOCK:  # (room taken first, given back where the copy fails)
-        if _KEPT.get(keep_in, 0) + len(data) > TAKEN_BACK_BYTES:
-            return (
-                f"no copy of the agent's version was kept (this turn's copies are "
-                f"{TAKEN_BACK_BYTES // 2**20} MiB already)"
-            )
-        _KEPT[keep_in] = _KEPT.get(keep_in, 0) + len(data)
-    try:
-        keep_in.mkdir(parents=True, exist_ok=True)
-        copy = keep_in / f"{hashlib.sha256(rel.encode()).hexdigest()[:16]}-{uuid.uuid4().hex[:6]}"
-        copy.write_bytes(data)
-        with open(keep_in / "paths.txt", "a", encoding="utf-8") as listed:
-            listed.write(f"{copy.name}\t{rel}\n")
-    except OSError as exc:
-        with _KEPT_LOCK:
-            _KEPT[keep_in] -= len(data)
-        return f"no copy of the agent's version was kept ({exc.strerror or exc})"
-    return f"what it held is kept in {copy}"
 
 
 def prune_commit_sides(runtime_root: Path, session) -> None:
@@ -1026,73 +850,13 @@ def prune_commit_sides(runtime_root: Path, session) -> None:
 
 
 def _prune_taken_back(runtime_root: Path) -> None:
-    """Take away the turns' copies of what was taken back (`_keep_aside`) older than
-    TAKEN_BACK_DAYS."""
+    """Take away the turns' copies of what a command's look took back (before 0.2.0) older than
+    TAKEN_BACK_DAYS: no look writes there now, so the folder empties itself."""
     old = time.time() - TAKEN_BACK_DAYS * 86400
     with contextlib.suppress(OSError):
         for turn in (runtime_root / "taken-back").iterdir():
             if turn.stat().st_mtime < old:
                 shutil.rmtree(turn, ignore_errors=True)
-
-
-def _restore_no_link(path: Path) -> None:
-    """`_restore`'s first step: a link or a junction at `path` is taken away itself."""
-    if _is_link(path):
-        if os.name == "nt" and path.is_dir():
-            os.rmdir(path)  # (a junction, or a link to a folder: itself only)
-        else:
-            os.unlink(path)
-
-
-def _restore(root: Path, rel: str, held: bytes | None) -> str | None:
-    """Make a project file hold `held` again - None: there is none (nor a folder that took a
-    link's place, emptied first) -, by a new file put in its place (a hard link to it stays
-    as it was); a link or a junction there now is taken away itself, never what it leads to.
-    Why it could not be, or None."""
-    path, parts = root / rel, Path(rel).parts
-    real = os.path.realpath(root)
-
-    def outside(at: Path | str) -> bool:
-        # (Looked at again just before each write: a folder may have become a link meanwhile.)
-        # shortcut: a folder swapped for a link between this look and the write is not seen -
-        # that takes a process racing KOLONİ on purpose; open the folder by handle if it must.
-        try:
-            return os.path.commonpath([real, os.path.realpath(at)]) != real
-        except ValueError:
-            return True
-
-    if any(_is_link(root.joinpath(*parts[:n])) for n in range(1, len(parts))):
-        return "a folder in its path is a link now"
-    if held is not None and held.startswith(STANDING_LINK):
-        return "KOLONİ makes no links: make it again yourself"  # (Keep of a link an agent made)
-    try:
-        _restore_no_link(path)
-        if outside(path.parent):
-            return "its folder leads out of the project now"
-        if held is None:
-            if path.is_dir():
-                path.rmdir()
-            else:
-                path.unlink(missing_ok=True)
-            return None
-        path.parent.mkdir(parents=True, exist_ok=True)
-        handle, spare = tempfile.mkstemp(dir=path.parent, prefix=".koloni-")
-        try:
-            with os.fdopen(handle, "wb") as out:
-                out.write(held)
-            # As runnable as it was with these bytes (a hook), not mkstemp's 0600 - on Linux
-            # and macOS; a version never seen keeps 0600.
-            if os.name != "nt" and (mode := project_view.mode_of(path, held)) is not None:
-                os.chmod(spare, mode)
-            if outside(spare) or outside(path.parent):
-                return "its folder leads out of the project now"
-            os.replace(spare, path)
-        finally:
-            with contextlib.suppress(OSError):
-                os.unlink(spare)
-    except OSError as exc:
-        return exc.strerror or str(exc)
-    return None
 
 
 def _git_parts(files: dict[str, bytes], root: Path) -> dict[str, str]:

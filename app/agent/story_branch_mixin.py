@@ -167,8 +167,9 @@ class StoryBranchMixin:
             "conflicts": (look or {}).get("conflicts") or [],
             "dirty": (look or {}).get("dirty") or [],
             "note": _named_first(named, why),
-            # (Open pull request beside Merge where origin is on GitHub: git's config, no gh.)
-            "pr_offered": await asyncio.to_thread(git.github_remote, copy.project),
+            # (Open pull request beside Merge where origin is on GitHub: git's config, no gh - and
+            # never with no commit it began from, where the click could only be refused.)
+            "pr_offered": bool(start) and await asyncio.to_thread(git.github_remote, copy.project),
             "held": held,
             "secrets": secrets,
             "named": named,

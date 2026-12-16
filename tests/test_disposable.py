@@ -759,15 +759,15 @@ def test_a_delete_whose_folder_changed_while_the_turn_waited_is_asked(
 ):
     client, _ = make_client([cmd(OWN_DELETE), text("done")], executor=ScriptedExecutor([]))
     runner = client.app.state.runner
-    looked = runner._keeps_answered
+    looked = runner._looked_again
     (tmp_path / "elsewhere").mkdir()
 
-    async def meanwhile(ctx, own=False):
-        # (a card of the turn waited for: another agent's link in the folder meanwhile)
+    async def meanwhile(*args, **kwargs):
+        # (while the turn waited: another agent's link in the folder meanwhile)
         junction(at_git / "build" / "in", tmp_path / "elsewhere")
-        await looked(ctx, own)
+        return await looked(*args, **kwargs)
 
-    runner._keeps_answered = meanwhile
+    runner._looked_again = meanwhile
     allowing(client, at_git, True)
     cid, run_id = start_in_mode(client, at_git, "full_auto")
     card = proposed(client, cid, OWN_DELETE)

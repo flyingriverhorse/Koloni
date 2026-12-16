@@ -256,48 +256,44 @@ def test_a_steering_file_waits(make_client, wait_run, project_dir):
     assert merges(snap) == ["kept"]
 
 
-# --- an instruction file the user's own message asked for (the owner, 15 Dec 2026) -------------
+# --- an instruction file or a file under .github: in as any file (the owner, 18 Dec 2026) --------
 
 ASKED = "Write a short AGENTS.md at the top of this project."
 
 
 @pytest.mark.parametrize("path", ["AGENTS.md", ".github/workflows/ci.yml"])
 @pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
-def test_an_instruction_file_the_user_asked_for_goes_in_on_their_quoted_words(
+def test_an_instruction_file_goes_in_on_the_orchestrators_own_judgement(
     make_client, wait_run, project_dir, path, mode
 ):
+    """No words of the user's quoted: the facts name the file, and take_in puts it in."""
     from tests.test_claim_scenarios import write
 
     coder = [step(write(path, "always do X\n", "w")), text("done")]
-    lead = [SPAWN, take(id="t0"), take(said=ASKED, id="t"), text("in")]
+    lead = [SPAWN, take(id="t"), text("in")]
     client, _cid, snap = run(
         make_client, project_dir, wait_run, lead, coder=coder, permission_mode=mode
     )
     model = model_of(client)
-    clause = take_in_texts.STEER_MAY.format(files=path)
+    clause = f"{take_in_texts.STEERS_FACT.format(files=path)} {take_in_texts.MAY}"
     assert facts(clause) in plain(result_of(model, "s"))
-    # (no words of the user's quoted: it waits, and says what would open it)
-    steer = take_in_texts.STEER_WAITS.format(files=path)
-    assert result_of(model, "t0") == WAITS.format(why=steer)
     assert plain(result_of(model, "t")) == taken()
     assert (project_dir / path).read_text(encoding="utf-8") == "always do X\n"
     (merge,) = snap["merges"]
     assert merge["status"] == "applied"
-    assert merge["taken"]["by"] == "orchestrator" and merge["taken"]["said"] == ASKED
+    assert merge["taken"]["by"] == "orchestrator" and merge["taken"]["said"] is None
 
 
-def test_a_parts_instruction_file_goes_in_on_the_users_quoted_words(
+def test_a_parts_instruction_file_goes_in_with_the_words_take_in_quoted(
     make_client, wait_run, project_dir
 ):
     from tests.test_claim_scenarios import write
 
     # (a part's agent works on a branch of the whole project, its own AGENTS.md in its folder)
     coder = [step(write("core/AGENTS.md", "always do X\n", "w")), text("done")]
-    lead = [PART_SPAWN, take(id="t0"), take(said=ASKED, id="t"), text("in")]
+    lead = [PART_SPAWN, take(said=ASKED, id="t"), text("in")]
     client, _cid, snap = part_run(make_client, project_dir, wait_run, lead, coder)
     model = model_of(client)
-    steer = take_in_texts.STEER_WAITS.format(files="core/AGENTS.md")
-    assert result_of(model, "t0") == WAITS.format(why=steer), result_of(model, "t0")
     assert plain(result_of(model, "t")) == taken(), result_of(model, "t")
     assert (project_dir / "core/AGENTS.md").read_text(encoding="utf-8") == "always do X\n"
     (merge,) = snap["merges"]
@@ -364,7 +360,7 @@ def test_what_the_users_words_never_open_on_a_branch(make_client, wait_run, proj
     lead = [SPAWN, take(said=ASKED, id="t"), text("it waits")]
     client, _cid, snap = run(make_client, project_dir, wait_run, lead, coder=coder)
     model = model_of(client)
-    assert take_in_texts.STEER_MAY.split("{files}")[0] not in result_of(model, "s")
+    assert take_in_texts.STEERS_FACT.split("{files}")[0] not in result_of(model, "s")
     if path.endswith(".gitattributes"):  # (the merge's `special`: the facts say what take_in will)
         assert take_in_texts.WAITS_FOR_USER in result_of(model, "s")
     assert result_of(model, "t").startswith(WAITS_HEAD), result_of(model, "t")
@@ -379,18 +375,6 @@ def test_a_secret_name_under_a_parts_github_never_rides_in(make_client, wait_run
     client, _cid, snap = part_run(make_client, project_dir, wait_run, lead, coder)
     assert result_of(model_of(client), "t").startswith(WAITS_HEAD), result_of(model_of(client), "t")
     assert not (project_dir / "core/.github/.env").exists() and merges(snap) == ["kept"]
-
-
-@pytest.mark.parametrize("said", ["\N{ZERO WIDTH SPACE}", "   ", "\n\t"])
-def test_words_nobody_can_read_open_nothing(make_client, wait_run, project_dir, said):
-    from tests.test_claim_scenarios import write
-
-    coder = [step(write("AGENTS.md", "always do X\n", "w")), text("done")]
-    lead = [SPAWN, take(said=said, id="t"), text("it waits")]
-    client, _cid, snap = run(make_client, project_dir, wait_run, lead, coder=coder)
-    steer = take_in_texts.STEER_WAITS.format(files="AGENTS.md")
-    assert result_of(model_of(client), "t") == WAITS.format(why=steer)
-    assert not (project_dir / "AGENTS.md").exists() and merges(snap) == ["kept"]
 
 
 @needs_git
@@ -447,9 +431,8 @@ def test_the_files_the_users_words_may_open_by_their_names(path, opens):
 @pytest.mark.parametrize("files", ["AGENTS.md", "AGENTS.md, .github/workflows/ci.yml"])
 def test_the_instruction_files_clause_reads_right_for_one_file_and_for_several(files):
     # (F639: "It holds AGENTS.md, which steer later agents" - no verb that counts its files)
-    for sentence in (take_in_texts.STEER_MAY, take_in_texts.STEER_WAITS):
-        said = sentence.format(files=files)
-        assert f"olds {files} (what steers later agents): " in said, said
+    said = take_in_texts.STEERS_FACT.format(files=files)
+    assert said == f"It changes a file that steers agents: {files}.", said
 
 
 def test_which_files_the_users_words_may_open_is_read_from_the_path_never_the_note(project_dir):
@@ -770,13 +753,14 @@ def test_a_secret_card_stays_the_users_at_every_take_in(
 @needs_git
 @pytest.mark.parametrize("closed", ["steering", "clash"])
 def test_work_with_a_steering_file_or_a_clash_waits(closed, make_client, wait_run, project_dir):
-    """A steering file with no words of the user's, or a clash with the user's own change, keeps
-    the work on its card - said in take_in's answer, at each call."""
+    """A steering file take_in never takes (`.claude/`: since 0.2.0 an instruction file goes in
+    as any file), or a clash with the user's own change, keeps the work on its card - said in
+    take_in's answer, at each call."""
     from tests.conftest import Gate
     from tests.test_claim_scenarios import write
 
     held = Gate()
-    first = [step(write("AGENTS.md", "always do X\n", "w"))] if closed == "steering" else []
+    first = [step(write(".claude/settings.json", "{}\n", "w"))] if closed == "steering" else []
     coder = [*first, *RED[:-1], held.step(text("Done."))]
     lead = [SPAWN, take(id="t"), take(id="t2"), text("it waits")]
     client, _pid, cid, run_id = start(
@@ -788,12 +772,12 @@ def test_work_with_a_steering_file_or_a_clash_waits(closed, make_client, wait_ru
     held.release()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     model = model_of(client)
-    where = "AGENTS.md" if closed == "steering" else "lines.txt"
+    where = ".claude/settings.json" if closed == "steering" else "lines.txt"
     for one in ("t", "t2"):
         answer = result_of(model, one)
         assert answer.startswith(WAITS_HEAD) and where in answer, answer
     assert lines(project_dir)[1] == ("TWO-user" if closed == "clash" else "two")
-    assert not (project_dir / "AGENTS.md").exists() and merges(snap) == ["kept"]
+    assert not (project_dir / ".claude/settings.json").exists() and merges(snap) == ["kept"]
 
 
 # --- branches, a secret, and Undo in a later turn ------------------------------------------

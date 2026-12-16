@@ -25,7 +25,6 @@ import logging
 import os
 import re
 import shlex
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -45,7 +44,6 @@ from app.shell.commands import held_back, web_off_reason
 from app.todo import stories
 from app.toolbox.tools import ToolError
 from app.workspace import is_secret
-from app.workspace.project_view import standing as standing_files
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -435,14 +433,8 @@ class GitToolMixin:
         command_id: str,
         run: Callable[[], str],
     ) -> tuple[str, str]:
-        """An action that may run, done: its call's status and what git said, its command's
-        row closed, and the look at the project's standing files after it."""
-        # The write audit, as for a command: the project's standing files as they are before it,
-        # and after it what it wrote of them (a pull brings a remote's `.claude/settings.json`) is
-        # put back until the user has said whether to keep it.
-        await self._keeps_answered(ctx)
-        since = time.monotonic()
-        before = await asyncio.to_thread(standing_files, ctx.root or ".")
+        """An action that may run, done: its call's status and what git said, and its command's
+        row closed."""
         passed = self._git_passed(ctx)
         withheld = self._git_withheld(passed, action)
         # (a switch and a stash hold the project's one way in, as the git map's and the bar's
@@ -460,7 +452,7 @@ class GitToolMixin:
             finally:
                 git.WITHHELD.reset(token)
 
-        ran, code, done = False, 1, WENT_WRONG
+        code, done = 1, WENT_WRONG
         try:
             # (what git and the repository's programs said, masked as a command's output is:
             # the secrets KOLONİ knows, the values of the environment's secret variables and of
@@ -470,9 +462,8 @@ class GitToolMixin:
                     raise git.Refused(why)
                 said = await asyncio.to_thread(do)
             code, done = 0, stories.masked(said, passed)
-            ran = True
         except git.Refused as refused:
-            ran, done = True, stories.masked(str(refused), passed)
+            done = stories.masked(str(refused), passed)
             if action in ("fetch", "pull", "push") and withheld:
                 done += NOT_SIGNED_IN
         except Exception:  # (an error of KOLONİ's own: the call fails, not the turn)
@@ -482,7 +473,6 @@ class GitToolMixin:
             # pull goes on to its end while the turn stops. Run it as a command's process is run
             # (killable by its job) if that bites.
             self._git_ended(ctx, command_id, code, done)
-            await self._own_command_looked(ctx, call_id, line, before, since, ran, True)
         return ("succeeded" if code == 0 else "failed"), done
 
     def _git_busy(self: "AgentRunner", ctx: Ctx) -> str | None:

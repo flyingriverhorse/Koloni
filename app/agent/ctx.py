@@ -290,15 +290,6 @@ class _Watch:
         # Its CLI (agy) never took KOLONİ's bridge, so it runs the old way: with none of
         # KOLONİ's tools, an Orchestrator that hands code on cannot, and writes itself.
         self.unbridged = False
-        # The project's standing files (`standing_files`) as they were let
-        # stand - in the project, wherever it works - since `since` (monotonic), the paths of
-        # them the user's yes to a write of its named (casefolded), and its commands the user
-        # said yes to, by item id (what they name stands at the look after them): any other
-        # change there is put back (`_standing_look`).
-        self.standing: dict[str, bytes] = {}
-        self.since = 0.0
-        self.named: set[str] = set()
-        self.approved: set[str] = set()
         # An Orchestrator whose own writes are refused was told what its command changed.
         self.told_hands_on = False
         self.commands: dict[str, tuple[str, str]] = {}  # item id -> (call id, command id)

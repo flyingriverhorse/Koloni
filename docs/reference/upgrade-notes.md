@@ -49,6 +49,12 @@ needs that copy - put it back in place of `runtime/data/koloni.db` under the old
   reverted on its row; a file that steers agents and every command still ask
   ([Choosing a level](../use/permissions.md#choosing-a-level)). A tab left open from before that still sends
   the old level is refused once and keeps your words: reload it.
+- **Nothing is put back after a command**: the **Keep it?** / **Take back** card after a command that
+  changed a file that steers agents (`AGENTS.md`, `.github/`, `.claude/`, git's hooks…) without naming it is
+  gone. Such a change stays, as any file's does; a command that names one still asks first
+  ([Files that steer later work](../security/model.md#files-that-steer-later-turns)). A card left open by
+  0.1.13 is closed at the first start; the file it took back stays as it is, and the agent's version it kept
+  in `runtime/taken-back/` is deleted after 14 days.
 - **A message from outside KOLONİ's page is refused**, at every level: "KOLONİ takes a message only from its
   own page: send it from there." A script or an agent's command that posted into a chat at Ask before changes
   gets a 403 now.
@@ -121,7 +127,8 @@ words it quoted as yours. No test of KOLONİ's runs before it goes in: the agent
 tests it ran, and the Orchestrator runs `run_checks` once the work is in - and takes it out again with
 git's revert where that is red and you asked for green work only. A card from 0.1.13 keeps showing the
 check it stored, read-only. A secret, a clash with your own change, a steering file and a lockfile always
-wait for your click ([Sub-agents](../use/permissions.md#sub-agents)).
+wait for your click - but an instruction file (`AGENTS.md`, …) or a file under `.github/`, which it takes in as
+any file, its facts naming it ([Sub-agents](../use/permissions.md#sub-agents)).
 
 **No end check.** At the end of the Orchestrator's answer KOLONİ runs nothing by itself:
 no tests, no fix round, no stronger model, no Reviewer. Each agent runs the tests of its own change; the

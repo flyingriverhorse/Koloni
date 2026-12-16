@@ -387,9 +387,9 @@ FILTER_KEYS = ("clean", "smudge", "process")
 # core.excludesFile, core.attributesFile, objects/info/alternates, a worktree's gitdir,
 # core.worktree -, and one on a network path makes it reach that host; no setting turns that
 # off. Writing such a file takes writing .git/, which agents are kept from
-# (NOT_WRITTEN_UNATTENDED, `copies.NOT_COPIED`) - by name; written unnamed, .git/config and
-# .git/hooks are put back after the command, but objects/info/alternates is
-# not looked at; look at those files first if that changes.
+# (NOT_WRITTEN_UNATTENDED, `copies.NOT_COPIED`) - by name; a command that writes one unnamed is
+# not seen (since 0.2.0 no look after a command puts anything back); look at those files first
+# if that changes.
 UNASKED = ("-c", "protocol.allow=never")
 # What the push's ancestry is read without: a commit-graph file anything in the repository may write
 # (its parents are taken from it as they are) - `push_one`, `_said_or_refused`.
@@ -720,7 +720,6 @@ from app.git.merge import (  # noqa: E402, F401
     NOT_OWN_TREE,
     SHARE_MESSAGE,
     TEXT_MODES,
-    VOUCHED_BYTES,
     _carried,
     _commit_of,
     _entries_at,
@@ -743,7 +742,6 @@ from app.git.merge import (  # noqa: E402, F401
     _theirs_stand,
     _touched,
     _unmerged,
-    _vouched,
     _without,
     agents_share,
     blob_at,

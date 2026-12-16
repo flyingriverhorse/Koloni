@@ -26,10 +26,11 @@ from app.agent.take_in_texts import (
     NOTHING_WAITS,
     ON_BRANCH,
     ON_CARD,
-    STEER_MAY,
-    STEER_WAITS,
+    STEERS_FACT,
     STORED_WORD,
     USERS_CARD,
+    USERS_DISCARDS,
+    USERS_TAKES,
     WAITING_HEAD,
     WAITING_LINE,
     WAITS_FACTS,
@@ -42,8 +43,8 @@ from app.judge import masking
 from app.workspace import INSTRUCTION_FILES, _name, copies, secret_in_branch, standing_names
 
 TAKEN_ALONE = ("ready", "merged")  # (a file KOLONİ takes in with nobody asked)
-# What steers later agents and may go in on the user's own words (`steering`): an instruction file,
-# a file under .github - never .claude, .git, .koloni, a secret or a lockfile.
+# What steers later agents and goes in on take_in like any file, said in its facts (`steering`): an
+# instruction file, a file under .github - never .claude, .git, .koloni, a secret or a lockfile.
 STEERS = INSTRUCTION_FILES | {".github"}
 SAID_MOST = 300  # characters of the user's words kept beside a take-in
 TASK_MOST = 80  # characters of an agent's task its waiting line shows
@@ -156,9 +157,18 @@ def nothing_in(session, cid: str, name: tuple, at: tuple, handles: list[str]) ->
     return nothing_named(named, went, busy, handles, (mine, others))
 
 
+def takes_in(files: list[dict]) -> bool:
+    """Whether a kept card offers Take in: a file of it is ready (as the page's card counts)."""
+    return any(one.get("state") == "ready" for one in counted(files))
+
+
 def users_card(name: str, files: list[dict], folder: str | None) -> str:
-    """`USERS_CARD` of a kept card that is no waiting branch's: its agent, files and folder."""
-    return USERS_CARD.format(name=name, files=files_said(files), folder=folder)
+    """`USERS_CARD` of a kept card that is no waiting branch's: its agent, files, folder (masked, as
+    read_status says it) and what the card offers."""
+    offers = USERS_TAKES if takes_in(files) else USERS_DISCARDS
+    return USERS_CARD.format(
+        name=name, files=files_said(files), folder=masking.masked(folder or ""), offers=offers
+    )
 
 
 def nothing_named(
@@ -294,10 +304,8 @@ def held_why(files: list[dict], but: Collection[str] = ()) -> str | None:
     asked - a clash with the project's own change, one refused (a secret, a path through a link),
     left out, a steering file or a lockfile (its card's note) - each reason once with its files, a
     secret's file by none; a stored "on the user's word" said as their click (`CLICK_ONLY`). None
-    where every file goes in by itself. `but`: paths left out - an instruction file the user's
-    message asked for (`steering`).
-    shortcut: stricter than `_taken_now` - an instruction file alone, which Full auto takes in by
-    itself, waits here too unless take_in quotes the user's words for it (`steering`)."""
+    where every file goes in by itself. `but`: paths left out - an instruction file or a file under
+    .github, which take_in puts in like any other (`steering`)."""
     by: dict[str, list[str]] = {}
     hidden = 0
     for one in counted(files):
@@ -317,11 +325,12 @@ def held_why(files: list[dict], but: Collection[str] = ()) -> str | None:
 
 def steering(files: list[dict], project: str | Path | None) -> list[str]:
     """The paths of a piece's files that steer later agents only as an instruction file or a file
-    under `.github` does (`STEERS`; the owner, 15 Dec 2026): what the user's own message may
-    have asked for, so take_in may put it in on their words. Decided from each path and where it
-    leads in the project now - never from its card's note, which old cards word otherwise: every
-    standing name in it one of `STEERS`, no `..`, no link on the way (a link may lead to
-    `.git/hooks`). A file in a clash, refused or left out is not one: it stays a hold. Blocking."""
+    under `.github` does (`STEERS`): what take_in puts in on the Orchestrator's judgement like any
+    file, its facts naming it (`STEERS_FACT`; the owner, 18 Dec 2026). Decided from each path and
+    where it leads in the project now - never from its card's note, which old cards word
+    otherwise: every standing name in it one of `STEERS`, no `..`, no link on the way (a link may
+    lead to `.git/hooks`). A file in a clash, refused or left out is not one: it stays a hold.
+    Blocking."""
     return [
         one["path"]
         for one in counted(files)
@@ -336,15 +345,15 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     the line and the tool never disagree: `WAITS_FOR_USER` where its card is the user's alone
     (`why`), or where its instruction files (`steering`) stand beside another hold - or beside what
     a branch's merge never takes unasked, its `special` (git's own reading of the tree, a link, a
-    submodule); else `MAY` - `STEER_MAY` where an instruction file or a file under .github is its
-    only hold. The user's words are the model's to read. Blocking: a few paths followed in the
+    submodule); else `MAY` - after `STEERS_FACT` where it changes an instruction file or a file
+    under .github: a fact, the judgement the model's. Blocking: a few paths followed in the
     project."""
     steer, others = steer_holds(files, project)
     special = state.get("special") or []
     others = (others if steer else None) or (paths_said(special) if special else None)
     if others or why:
         return WAITS_FOR_USER
-    return STEER_MAY.format(files=paths_said(steer)) if steer else MAY
+    return f"{STEERS_FACT.format(files=paths_said(steer))} {MAY}" if steer else MAY
 
 
 def steer_holds(files: list[dict], project: str | Path | None) -> tuple[list[str], str | None]:
@@ -353,18 +362,13 @@ def steer_holds(files: list[dict], project: str | Path | None) -> tuple[list[str
     return steer, held_why(files, but=steer)
 
 
-def steer_why(steer: list[str]) -> str:
-    """take_in's WAITS for instruction files no words of the user's were quoted for."""
-    return STEER_WAITS.format(files=paths_said(steer))
-
-
 def unheld(
     files: dict[str, dict], steer: list[str] | None, project: str | Path | None
 ) -> dict[str, dict]:
-    """A waiting branch's files as its merge on the user's quoted words sees them: the instruction
-    files those words opened (`steer`) wait no more - only where they still are ones, as the branch
-    holds them now (`steering`). A new mapping: `files` stay as they are, what a refused merge's
-    card shows again. Blocking."""
+    """A waiting branch's files as take_in's merge sees them: its instruction files and files under
+    .github (`steer`, as take_in found them) wait no more - only where they still are ones, as the
+    branch holds them now (`steering`). A new mapping: `files` stay as they are, what a refused
+    merge's card shows again. Blocking."""
     opened = set(steer or ()) & set(steering(list(files.values()), project))
     return {path: {**one, "note": None} if path in opened else one for path, one in files.items()}
 

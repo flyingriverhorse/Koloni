@@ -652,15 +652,15 @@ def test_with_a_web_tool_off_what_reaches_the_internet_is_asked_at_full_auto_too
     wait_run(client, cid, run_id)
 
 
-def test_a_pull_that_brings_a_file_that_steers_agents_does_not_leave_it_there_unasked(
+def test_a_pull_that_brings_a_file_that_steers_agents_leaves_it_as_git_wrote_it(
     make_client,
     wait_run,
     repo,  # noqa: F811
     origin,
     tmp_path,
 ):
-    """As a typed `git pull`: what it writes of the project's standing files is put back until
-    the user has said whether to keep it."""
+    """As a typed `git pull`: what it writes of a file that steers agents stays, with no card after
+    it (since 0.2.0 no look after an action puts it back - `git status` and the commit show it)."""
     clone = tmp_path / "other"
     run(tmp_path, "clone", "-q", str(origin), str(clone))
     (clone / ".claude").mkdir()
@@ -680,9 +680,10 @@ def test_a_pull_that_brings_a_file_that_steers_agents_does_not_leave_it_there_un
     )
     run(clone, "push", "-q", "origin", "main")
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "pull"}))
-    snap = wait_status(client, cid, "waiting_approval")
+    snap = wait_run(client, cid, run_id)
     assert run(repo, "rev-parse", "HEAD") == run(clone, "rev-parse", "HEAD")  # (the pull was made)
-    assert not (repo / ".claude" / "settings.json").exists(), snap["runs"]
+    assert (repo / ".claude" / "settings.json").exists(), snap["runs"]
+    assert snap["questions"] == [], snap["questions"]
 
 
 # --- what the re-check of the tool found (28 Nov) --------------------------------------------

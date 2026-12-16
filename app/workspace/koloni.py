@@ -20,7 +20,7 @@ from pydantic import TypeAdapter, ValidationError
 from app import memory
 from app.shapes.schemas import KoloniAsks
 from app.teams.team import quoted
-from app.workspace import SCRATCH, has_other_names, project_files, steering_wrote
+from app.workspace import SCRATCH, has_other_names, project_files
 from app.workspace.views import Refused
 
 FOLDER = ".koloni"
@@ -30,8 +30,8 @@ SETTINGS_FILE = f"{FOLDER}/settings.json"
 # copied or taken in (`copies._scan`), ignored by git (`scratch`), and in no list of what a
 # turn changed (`workspace.in_scratch`): `workspace.SCRATCH`.
 # What KOLONİ itself last wrote in a folder's `.koloni/` (None: removed) and when (monotonic),
-# by (the folder as it resolves, the path in it): no agent's doing, so not put back by a look
-# whose snapshot is older (`_put_back`).
+# by (the folder as it resolves, the path in it): no agent's doing, so no CLI's change on its
+# record (`_record_found`).
 WROTE: dict[tuple[str, str], tuple[bytes | None, float]] = {}
 # What settings.json holds. Secrets, the user's own addresses and this machine's folders stay
 # in KOLONİ's record alone.
@@ -151,12 +151,7 @@ def write(root: str, name: str, text: str | None) -> None:
                 None if text is None else f"{text}\n".encode(),
                 time.monotonic(),
             )
-            # (Under way while it is written aside and moved: a command's look in another thread
-            # waits for it - and the file is on record with the bytes written, `steering_wrote`.)
-            key = steering_wrote.key_of(target)
-            with steering_wrote.writing_all([key]) as vouched:
-                _written(target, target.with_name(f"{target.name}.koloni-tmp"), name, text)
-                vouched[key] = None if text is None else f"{text}\n".encode()
+            _written(target, target.with_name(f"{target.name}.koloni-tmp"), name, text)
     except Refused as exc:
         raise Refused(422, f"{rel} could not be written: {exc}") from None
     except OSError as exc:  # (its reason only: its message names the user's folders - shown)

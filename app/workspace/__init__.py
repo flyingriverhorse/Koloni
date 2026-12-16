@@ -18,7 +18,6 @@ import time
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
-from app.workspace import steering_wrote
 from app.workspace.browser_profile import BROWSER_OWN, browser_own
 
 MAX_READ_BYTES = 256 * 1024
@@ -39,8 +38,8 @@ SKIP_DIRS = frozenset({".git", "node_modules", ".venv", "__pycache__"})
 # writes one only on the user's word, at every level.
 # A command that names one is asked the same way (`commands.names_standing`).
 # shortcut: a command by the names written in it - a wildcard, a variable or a script that
-# writes one is not seen; what it writes is put back after it
-# (`project_view.standing`).
+# writes one is not seen; what it writes stays, a change like any other (since 0.2.0 no look
+# after a command puts one back: the user, 18 Dec 2026).
 NOT_WRITTEN_UNATTENDED = {
     ".claude": "Claude Code's settings, hooks, agents and commands: what it may do unasked",
     ".codex": "Codex's settings: what it may run without asking",
@@ -53,7 +52,7 @@ NOT_WRITTEN_UNATTENDED = {
     ".git": "git's hooks and config: programs that run by themselves at the next git command",
     ".github": "workflows and actions: they run by themselves once pushed",
     ".vscode": "the editor's tasks and settings: they can run when the folder is opened",
-    # (A write or a command naming it asks; the write audit does not look into it: the IDE
+    # (A write or a command naming it asks; `project_view.standing` does not walk it: the IDE
     # rewrites `.idea/workspace.xml` itself - `project_view.UNLOOKED`.)
     ".idea": "a JetBrains IDE's run configurations and settings: they can run in the folder",
     **dict.fromkeys(
@@ -66,9 +65,9 @@ NOT_WRITTEN_UNATTENDED = {
     # a project's own script, run by its name - `./gradlew test` would ask at every level; nor
     # `.ripgreprc`, which rg reads only where RIPGREP_CONFIG_PATH names it, nor
     # `pyrightconfig.json`: paths and rule levels, no program it runs.)
-    # shortcut: a `.cargo` that is cargo's home (CARGO_HOME in the project) is looked at whole
-    # (`project_view.standing`), and what cargo downloads or installs there is put back; leave
-    # its registry/, git/ and bin/ out of the look if that is met.
+    # shortcut: a `.cargo` that is cargo's home (CARGO_HOME in the project) is read whole at a
+    # turn's start (`project_view.standing`); leave its registry/, git/ and bin/ out if that is
+    # met.
     ".cargo": "cargo's settings: a runner or a compiler wrapper it runs at the next build",
     ".mvn": "Maven's extensions and wrapper: code it loads, and the Maven it downloads and runs",
     **dict.fromkeys(
@@ -1127,12 +1126,11 @@ def write_bytes(target: Path, data: bytes) -> None:
     """Write a file - never one with another name (`HARD_LINK`): OSError says so. Every
     write KOLONİ makes into a project, or into a working copy, goes through here. The
     file is opened without being emptied and its names are counted on that very handle,
-    so that a link made between a look and the write is not written through either. A file that
-    steers agents is on record around the write (`steering_wrote`). Never a FIFO: none waited on."""
+    so that a link made between a look and the write is not written through either. Never a FIFO:
+    none waited on."""
     flags = os.O_WRONLY | os.O_CREAT | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
-    key = steering_wrote.key_of(target) if standing_names(target.parts) else None
     # A new file is 0o666 less the umask (0644), not 0o777's runnable; one there keeps its mode.
-    with steering_wrote.writing(key, data), os.fdopen(os.open(target, flags, 0o666), "wb") as file:
+    with os.fdopen(os.open(target, flags, 0o666), "wb") as file:
         if not stat.S_ISREG((held := os.fstat(file.fileno())).st_mode):  # (a FIFO: O_NONBLOCK)
             raise OSError("it is no plain file (a FIFO, a device): nothing is written into it")
         if held.st_nlink > 1:

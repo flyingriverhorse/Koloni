@@ -84,7 +84,9 @@ one at work as KOLONİ closes leave the work committed on its branch and on that
 that still holds what is not committed (a secret's file KOLONİ held back) stays behind its card, never
 removed unseen. Where KOLONİ did not close but stopped dead while an agent worked (a crash, the process
 killed, the machine off), nothing could commit it: at the next start its worktree is a
-[kept card](#taking-work-in) of yours - **Take in** or **Discard** - and the chat says so.
+[kept card](#taking-work-in) of yours - **Take in** or **Discard** - and the chat says so. A candidate's
+copy, or a copy on no branch (a project with no git), at work as KOLONİ closes is such a kept card on a
+normal close too.
 Such a card is merged whole: to take one file of it, ask the Orchestrator - it uses git. To take merged
 work back out, ask it too: the git tool reverts its commit.
 An agent on a CLI run **Native** with its own tools - Claude Code, Codex, and since 0.2.0 GitHub
@@ -217,7 +219,7 @@ after a crash. Only your click takes it in; while it waits, the files it changed
 [Two agents and one file](#two-agents-and-one-file)). Where KOLONİ closed or crashed while the work was under
 way, the chat says so once at the next start ("KOLONİ closed while Coder 2 was at work: its changes so far are
 kept on a card (…): Take in or Discard it there."), and the Orchestrator is told the card too - its `take_in` of
-that agent and its `read_status` say where the work is and how many files, and that only you take it in.
+that agent and its `read_status` say where the work is, how many files, and what only you can do with it.
 
 - **Take in** takes every file the card shows as ready: one your project did not change since the card
   was made. It never writes over a change of yours: a file your project changed since (or, of a copy
@@ -337,7 +339,7 @@ the branch can be opened again from its card: the next click only opens it, with
 The Orchestrator can merge it with `take_in` - the same one step as **Merge**
 ([Sub-agents](permissions.md#sub-agents)), and never where a steering file, a lockfile or anything else
 waits for your click - but an instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) or a file under
-`.github/` your own message asked for, which it may take in with your words quoted. No test runs before
+`.github/`, which it takes in on its own judgement as any file, its facts naming it. No test runs before
 it goes in: the Orchestrator judges by the agent's report and runs `run_checks` once it is in. Where the branch does not merge cleanly, `take_in` says so and what to do: the
 Orchestrator tells the agent to go on, KOLONİ merges your branch into the agent's branch first, the agent
 puts the files that clash together, and its next card merges. Told to go on, an agent goes on in its own worktree,

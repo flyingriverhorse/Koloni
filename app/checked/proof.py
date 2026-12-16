@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple, NotRequired, TypedDict
 
-from sqlalchemy import literal_column, or_, select
+from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app import git, workspace
@@ -1032,33 +1032,6 @@ def load_of(session: Session) -> tuple[int, int]:
         read(TEST_RUNS_FLAG, TEST_RUNS_RANGE, TEST_RUNS),
         read(TEST_WORKERS_FLAG, TEST_WORKERS_RANGE, TEST_WORKERS),
     )
-
-
-def written_since(
-    session: Session, project_id: str, since: datetime
-) -> dict[str, list[tuple[datetime, str | None]]]:
-    """The project's paths a recorded change wrote after `since` - written there, taken in from a
-    copy, or taken back (Undo), by any chat's turn - each with when, and what those changes
-    left there (None: no file)."""
-    left: dict[str, list[tuple[datetime, str | None]]] = {}
-    for change in session.scalars(
-        select(FileChange)
-        .join(Run, Run.id == FileChange.run_id)
-        .join(Conversation, Conversation.id == Run.conversation_id)
-        .where(
-            Conversation.project_id == project_id,
-            FileChange.status.in_(("applied", MERGED, "reverted")),
-            or_(FileChange.created_at > since, FileChange.decided_at > since),
-        )
-    ):
-        # (Undo puts back what it replaced - nothing where it made the file: `revert_change`.)
-        held = (
-            (None if change.kind == "create" else change.before_content or "")
-            if (change.status == "reverted")
-            else (None if change.kind == "delete" else change.after_content)
-        )
-        left.setdefault(change.path, []).append((change.decided_at or change.created_at, held))
-    return left
 
 
 def new_pass(passes: list[dict], kind: str, **more) -> dict:

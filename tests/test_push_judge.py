@@ -892,8 +892,8 @@ def test_an_agents_origin_change_is_a_card_in_the_turn_it_makes_it(judging, wait
 def test_a_branch_moved_between_the_fine_and_the_run_is_the_lists_card(
     judging, wait_run, pushed, monkeypatch
 ):
-    # (`_keeps_answered` may hold the command on another card after the judge's fine: the gate
-    # looks at the branch and its commit again just before it runs - `push_judge.moved`)
+    # (the command may wait after the judge's fine: the gate looks at the branch and its commit
+    # again just before it runs - `push_judge.moved`)
     client, _lead, judge, executor = judging([cmd("git push"), text("left")], [said("fine")], [])
     your_word(client, monkeypatch, lambda: commit(pushed, "late.py", "x = 1\n", "meanwhile"))
     _, cid, run_id = go(client, pushed)

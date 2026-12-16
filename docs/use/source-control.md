@@ -346,9 +346,8 @@ token in the environment is not theirs, and where a sign-in fails for it the Orc
 push yourself, here in the bar. A pull request is opened with your whole environment: `gh` runs no
 program of the repository's. With a
 web tool switched off on the Tools page, `fetch`, `pull`, `push` and `pull_request` are cards at every
-level, as a command that reaches the internet is. After an action, a file that steers agents which it
-wrote (a pull that brings a `.claude/settings.json`) is put back until you say whether to keep it, as
-after a command.
+level, as a command that reaches the internet is. What an action writes stays, a file that steers
+agents too (a pull that brings a `.claude/settings.json`): `git status` and the commit show it.
 
 Its `stash` runs none of your repository's hooks - `save`, `apply`, `pop` and `drop` alike (a drop
 writes a ref: a `reference-transaction` hook would run) - and never sets aside or brings back anything

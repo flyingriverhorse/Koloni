@@ -28,7 +28,6 @@ from app.shell.read_edges import (
     SINKS,
     bare,
     chained,
-    git_writes,
     globs_an_option,
     looks_bare,
     sets_git_config,
@@ -3555,7 +3554,7 @@ def _as_word(text: str) -> str:
 # where it is or hands a path on: `$(dirname "$PWD")`, `(gi .).Parent`, `%cd%`, `.?/x`.
 # shortcut: by these words, each a word of its own (`test_parent.py`, `--parents` are none), as the
 # rest here - code or a script that builds the path, or cmd's `%~dpi`, is not seen (a path built
-# from pieces is not from the project's folder either: `names_standing`); the write audit ends it.
+# from pieces is not from the project's folder either: `names_standing`).
 # (`parents` not after a `-`: pathlib's `.parents[0]`, not `mkdir --parents`.)
 _WHERE = re.compile(
     r"\.[?*\[]|(?<!\w)(?i:pwd|oldpwd|cwd|getcwd|dirname|parent|location|gl"
@@ -4016,30 +4015,6 @@ def _sets_git_config(command: str) -> bool:
     splits it, and as written, its quotes kept: `"ori"gin` is origin to the shell, not `ori`."""
     written = [_git_sub(_words(piece.strip())) for piece in _CHAIN.split(command)]
     return sets_git_config([*(_git_sub(words) for words in _parts(command)), *written])
-
-
-def _git_alone(command: str) -> list[tuple[str | None, list[str]]]:
-    """Each part's git command and its words, where a command is git's own alone - every
-    part of it; [] where it is not: a part that is no git command, a substitution in it
-    (another program inside) or a redirection, or git told something before its command
-    (`-c core.hooksPath=` runs a hook of anywhere)."""
-    parts = [words for words in _parts(command) if words]
-    if (
-        not parts
-        or re.search(r"\$\(|`|[<>]", command)
-        or any(_git_sub(words)[0] is None or words[1].startswith("-") for words in parts)
-    ):
-        return []
-    return [_git_sub(words) for words in parts]
-
-
-def writes_git_config(command: str) -> frozenset[str]:
-    """What of git's own files a command rewrites as it works, where it is git's own alone
-    (`_git_alone`): `.git/config` (`git init`, `git remote add`, `git push -u`, `git checkout
-    --track`, `git config` not `--global`), `.gitmodules` too (`git submodule add`); nothing
-    where one runs a command (`foreach`: `read_edges.git_writes`); across `_readings`, the least
-    any reading lets stand (`git init # `⏎`rm .git/config` is not git's own alone as written)."""
-    return frozenset.intersection(*[git_writes(_git_alone(line)) for line in _readings(command)])
 
 
 PATCH = "a patch"

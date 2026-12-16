@@ -279,9 +279,7 @@ class ApprovalsMixin:
         """Answer a permission request of a CLI working with its own tools, as its protocol takes
         it: allow (what is allowed goes back exactly as it came: what was approved is what runs) or
         deny with words for the CLI. The role's limits first, then the conversation's permission
-        level, the user where it says so. A standing file one of its commands wrote unnamed is put
-        back before anything more is let run, and nothing is answered while a card of its turn asks
-        whether to keep one.
+        level, the user where it says so.
         Refused with no card, in this order: a request KOLONİ cannot read; a tool of a role run
         inside the CLI that its role does not give - KOLONİ's own tools among them. A tool of
         KOLONİ's own (`koloni_tool`) is then allowed, announced or not: it is judged where it runs.
@@ -298,11 +296,6 @@ class ApprovalsMixin:
         own, is allowed with no further question if it is a read of the CLI's own or the level is
         Full auto (not for an Orchestrator that hands code on); else the user is asked in words
         (`_ask_leave`)."""
-        # A standing file one of its commands wrote unnamed is put back
-        # before anything more is let run (a hook, before `git commit`) - and nothing is
-        # answered while a card of its turn asks whether to keep one.
-        await self._standing_look(ctx, transcript, watch)
-        await self._keeps_answered(ctx)
         try:
             asked = json.loads(arguments or "{}")
         except ValueError:
@@ -723,12 +716,6 @@ class ApprovalsMixin:
         if (earlier := watch.commands.get(use_id)) is not None:
             self._close_asked_again(ctx, *earlier)
         watch.commands[use_id] = (call_id, command_id)
-        # What it names was on its card (asked at every level): what it writes under that
-        # name stands at the look after it, that one (`_command_names`).
-        # shortcut: Copilot's possiblePaths are not named so - a write there is a card to
-        # keep; name them too if that is asked twice.
-        if copy is None:
-            watch.approved.add(use_id)
         return allow
 
     def _close_asked_again(self: "AgentRunner", ctx: Ctx, call_id: str, command_id: str) -> None:
@@ -844,28 +831,20 @@ class ApprovalsMixin:
         # (outside the project: wherever in that folder's path).
         standing = stands_over_later_turns(Workspace(root), relative)
 
-        def stands(verdict: dict) -> dict:
-            # (A yes to a write of a standing file of the project names it: it stands.)
-            if verdict is allow and standing and copy is None and not outside:
-                watch.named.add(relative.casefold())
-            return verdict
-
         if standing in (".claude", ".mcp.json", ".claude.json"):
             # What it is allowed to do next time is decided there: never without asking.
             whose = "its own" if who == "Claude Code" else "Claude Code's"
-            return stands(
-                await self._ask_leave(
-                    ctx,
-                    transcript,
-                    watch,
-                    use_id,
-                    tool,
-                    given,
-                    allow,
-                    deny,
-                    f"{who} wants to change {whose} settings ({relative}), which decide "
-                    f"what it may do without asking: {json.dumps(given, ensure_ascii=False)}",
-                )
+            return await self._ask_leave(
+                ctx,
+                transcript,
+                watch,
+                use_id,
+                tool,
+                given,
+                allow,
+                deny,
+                f"{who} wants to change {whose} settings ({relative}), which decide "
+                f"what it may do without asking: {json.dumps(given, ensure_ascii=False)}",
             )
         # Why it asks (Codex: for more than its sandbox gives, say): shown with it, and
         # it makes the change one to ask about at every level.
@@ -885,8 +864,7 @@ class ApprovalsMixin:
         if not asks and not outside:
             # Written by the CLI; recorded when it reports it done. In a working copy
             # at every level: the user is asked once, when the copy is taken in.
-            # (`stands`: an instruction file let through at Full auto stands at the look.)
-            return stands(allow)
+            return allow
         planned = await asyncio.to_thread(_planned_edit, target, tool, given)
         if planned is None and not asks:
             # shortcut: a change outside the project that cannot be worked out from
@@ -899,19 +877,17 @@ class ApprovalsMixin:
             )
             # shortcut: Codex's patch to a file that is there is asked here, in words
             # with its whole diff; apply the diff to show it as a change if that is wanted.
-            return stands(
-                await self._ask_leave(
-                    ctx,
-                    transcript,
-                    watch,
-                    use_id,
-                    tool,
-                    given,
-                    allow,
-                    deny,
-                    f"{who} wants to use its {tool} tool on {relative} (KOLONİ cannot "
-                    f"show this one as a diff): {shown}",
-                )
+            return await self._ask_leave(
+                ctx,
+                transcript,
+                watch,
+                use_id,
+                tool,
+                given,
+                allow,
+                deny,
+                f"{who} wants to use its {tool} tool on {relative} (KOLONİ cannot "
+                f"show this one as a diff): {shown}",
             )
         before, after = planned
         call_id = self._note(
@@ -959,7 +935,7 @@ class ApprovalsMixin:
         # makes the change itself, and may be a while about it - or never do.
         self._mark_change(ctx, change_id, "approved")
         watch.asked[use_id] = (call_id, change_id)
-        return stands(allow)
+        return allow
 
     def _write_by_role(
         self: "AgentRunner",
