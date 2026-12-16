@@ -175,5 +175,11 @@ def branch_held(
     if merge:
         whose = title_of(merge[1].name or merge[1].role_name)
         held = "finished work waits" if merge[0].status == "pending" else "work is kept in its copy"
-        return whose, f"{whose}'s {held} — Take in or Discard it first"
+        # (Take in finishes only a card with a file ready to take; one whose files are all to be
+        # copied by hand is finished by Discard alone.)
+        ready = any(one.get("state") == "ready" for one in merge[0].files or [])
+        act = (
+            "Take in or Discard it first" if ready else "copy what you want from it, or Discard it"
+        )
+        return whose, f"{whose}'s {held} — {act}"
     return None

@@ -721,7 +721,9 @@ PART_OUT = (
     "(npm, pnpm, yarn, uv, poetry): the other parts are missing here."
 )
 MOST_LEFT = 5
-TAKEN_LATER = "the changes are taken into the project when {when} work is over"
+# (A copy no turn takes in from a branch card - none is made since K3b-2: its work is kept whole on
+# a card for the user's click, `_into_project`.)
+TAKEN_LATER = "the changes wait on a card for the user when {when} work is over"
 BRANCH_WAITS = "the changes are committed on {branch} and wait on a card until they are taken in"
 KEPT = (
     "{name}'s working copy could not be gone through ({why}): what the user was shown "
@@ -1964,7 +1966,7 @@ class AgentRunner(
             if left:
                 where["tip"] = left["tip"] or left["start"][1]
             # (git's config as its work begins, if no watch took it yet: a pull
-            # request's push asks where it changed - `_merge_branch`.)
+            # request's push asks where it changed - `_pr_held`.)
             if ctx.run_id not in self._git_at_start:
                 self._git_at_start[ctx.run_id] = _git_parts(
                     await asyncio.to_thread(standing_files, str(made.project)), made.project
@@ -2324,6 +2326,9 @@ class AgentRunner(
                 found = [path for path, *_ in copy.changes() if _secret_in(copy, path)]
                 # (an earlier turn's stay held: its value is gone from memory, nothing can look)
                 copy.secret_held = tuple(dict.fromkeys((*copy.secret_held, *found)))
+        # shortcut: where this save fails, `secret_held` found above is not on disk - after a
+        # restart such a file is looked at again (`_secret_in` needs the turn's value, gone by
+        # then) and may read "ready"; keep the card's own refused row as the hold if that is seen.
         with contextlib.suppress(OSError):
             copy.save()  # what it was made from as it is known here, not as its folder has it
         with contextlib.suppress(Exception), self._factory() as session:
@@ -2607,13 +2612,16 @@ class AgentRunner(
         if (waits := await self._waits_aside(owner, copy, status, ended)) is not None:
             return waits  # (finished work that waits for the Orchestrator's take_in)
         ended()
+        # (No take-in turn reaches here since K3b-2; kept as a net: whatever comes unforeseen is
+        # kept whole on a card, never dropped.)
         self._keep_copy(owner.agent_id, STOPPED_KEPT if status != "completed" else NOT_WAITING)
         return ""
 
     def _way_in(self, project: Path | str) -> asyncio.Lock:
-        """The lock that is the one way into a project's folder: a Take in (`_merge`, `_kept_taken`)
-        and a branch's merge (`_merge_branch`) write there in turn, never while another is under
-        way. Held only around the last look and the writes - never while a card waits."""
+        """The lock that is the one way into a project's folder: an old card's Take in
+        (`_kept_taken`) and a branch's merge (`_merge_waiting`) write there in turn, never while
+        another is under way. Held only around the last look and the writes - never while a card
+        waits."""
         return self._merging_in.setdefault(_project_key(project), asyncio.Lock())
 
     async def _commit_line(self, ctx: Ctx, copy: copies.Copy, first: str) -> dict[str, str]:
@@ -2910,7 +2918,7 @@ class AgentRunner(
         own, the reason on it - KOLONİ's check), "refuse" (not run). Not run, or declined on that
         card: `_GateRefused` - as where that card has no call to go under (`call_id` None: the
         Lead's own copy, a recipe's at Ready for you), never run unasked so (`_card_on`); the
-        work's card says why (`_card_said`). And what it writes of
+        caller says why. And what it writes of
         the project's standing files unnamed is put back (`_own_command_looked`).
         `once`: as `commands.run`'s (the measure's yes, for its run). `cwd`: the folder it runs
         in, from the root (a part's tests, `ProofMixin`); `seconds`: its time limit, held to the
@@ -3148,6 +3156,9 @@ class AgentRunner(
         there, here = copy.there(path), copy.here(path)
         if there is None or here is None:
             return copies.OUTSIDE  # never through a link, whatever was found before
+        # shortcut: the project's file is read again here, after `_apply` compared its digest with
+        # the card's - a write between the two reads goes on record as the change's start; compare
+        # this text's digest with the one just checked if such a race is ever seen.
         (as_text, before), (is_text, after) = _text_of(there), _text_of(here)
         # (The very text that goes on record is looked in too: the file may change meanwhile.)
         if path in copy.secret_held or _secret_in(copy, path, seen=after):

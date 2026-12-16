@@ -22,10 +22,10 @@ from app.agent.take_in_texts import (
     CLICK_ONLY,
     FILES_MANY,
     FILES_ONE,
-    IN_COPY,
     MAY,
     NOTHING_WAITS,
     ON_BRANCH,
+    ON_CARD,
     STEER_MAY,
     STEER_WAITS,
     STORED_WORD,
@@ -106,7 +106,7 @@ def files_said(files: list[dict]) -> str:
 
 
 def place(branch: str | None) -> str:
-    return ON_BRANCH.format(branch=branch) if branch else IN_COPY
+    return ON_BRANCH.format(branch=branch) if branch else ON_CARD
 
 
 def nothing_in(session, cid: str, name: tuple, at: tuple, handles: list[str]) -> str:

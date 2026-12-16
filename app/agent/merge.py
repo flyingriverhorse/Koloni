@@ -964,9 +964,9 @@ def _keep_aside(keep_in: Path, rel: str, data: bytes) -> str:
 
 
 def prune_commit_sides(runtime_root: Path, session) -> None:
-    """Take away what was kept of taken files for their commit (`_keep_sides`: copies of the
-    project's files) where none will be offered by a kept card: gone, committed - or offered before
-    0.2.0, which no card offers any more."""
+    """Take away what was kept of taken files for their commit (copies of the project's files,
+    kept before 0.2.0) where none will be offered by a kept card: gone, committed - or offered
+    before 0.2.0, which no card offers any more."""
     with contextlib.suppress(OSError):
         for folder in (runtime_root / "commit-sides").iterdir():
             m = session.get(Merge, folder.name)

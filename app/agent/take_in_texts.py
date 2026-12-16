@@ -40,7 +40,7 @@ TAKE_IN_SCHEMA = _fn(
 )
 
 # Under a sub-agent's report, where its work waits (the spawn result); {files}: `FILES_ONE` or
-# `FILES_MANY`, {place}: `ON_BRANCH` or `IN_COPY`, {clashes}: none or the files, {stopped}: "" or
+# `FILES_MANY`, {place}: `ON_BRANCH` or `ON_CARD`, {clashes}: none or the files, {stopped}: "" or
 # "; " and `waiting.BY_USER_FACT` (the user stopped its agent), {may}: the one clause (`MAY`,
 # `STEER_MAY`), `WAITS_FOR_USER` where the card is the user's alone (`waiting.clause_of`). No word
 # on tests: KOLONİ runs none before take_in (0.2.0) - the agent's report above says what it ran.
@@ -51,7 +51,7 @@ WAITS_FACTS = (
 FILES_ONE = "1 file"
 FILES_MANY = "{n} files"
 ON_BRANCH = "on {branch}"
-IN_COPY = "in its copy"
+ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
 # The one clause, at every level, the turn the work began to wait and every later one (the owner,
 # 13 Dec 2026): taking it in is the Orchestrator's judgement, as in his own session - unless the
 # user said they want to look first or that it should not go in yet. Whether they said so is the

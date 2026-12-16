@@ -155,7 +155,7 @@ async def choose(
 ):
     """Take the chosen side's changes into the project and throw the other's copy away.
     Where a file of the chosen side clashes with the project as it is now, nothing is chosen
-    for the user: that side's kept card stays, asking whose side is taken of each."""
+    for the user: that side's kept card stays - the file is copied by hand from it, or Discarded."""
     compare = _decided(session, compare_id)
     if body.run_id not in [side["run_id"] for side in compare.sides]:
         raise HTTPException(422, "that answer is not a side of this comparison")

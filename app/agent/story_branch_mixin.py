@@ -1,6 +1,6 @@
 """A branch's work kept unmerged, and a branch's end: what its opener is told, its worktree and
-branch dropped in git, its commit's message (`AgentRunner._merge_branch`, the cards that keep or
-discard a branch). (Until 0.1.14 this file held a To-do story's branch and Close the story's turn
+branch dropped in git, its commit's message (`_merge_waiting`, the cards that keep or discard a
+branch). (Until 0.1.14 this file held a To-do story's branch and Close the story's turn
 too, whence its name: the story's branch went, its helpers here stay for the agents' branches.)"""
 
 import asyncio
@@ -244,8 +244,8 @@ class StoryBranchMixin:
         )
 
     def _first_line(self: "AgentRunner", ctx: Ctx, copy: copies.Copy) -> str:
-        """A branch's task line, for its commit and its merge's (`_merge_branch`, a waiting
-        branch's step): its agent's task - the Orchestrator's whole turn on a branch: what the
+        """A branch's task line, for its commit and its merge's (a waiting branch's step,
+        `_merge_waiting`): its agent's task - the Orchestrator's whole turn on a branch: what the
         user asked of it - first line, no secret KOLONİ checks nor a mention in it, cut."""
         from app.agent import COMMIT_LINE  # (it imports this)
 
@@ -269,7 +269,7 @@ class StoryBranchMixin:
         secret: list[str],
         project_id: str,
     ) -> tuple[str | None, str | None, bool, dict]:
-        """What a branch's card says beside git's look (`_merge_branch`, `_merge_waiting`): what
+        """What a branch's card says beside git's look (`_merge_waiting`): what
         blocks its merge at any word - git did not say, a squash left half way, a secret KOLONİ
         knows in what it would bring (`secret`) -, the card's note else - the user's uncommitted
         work under it, the project moved off what the branch was made from, a change of how git

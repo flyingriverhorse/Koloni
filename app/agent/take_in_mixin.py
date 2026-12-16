@@ -345,7 +345,7 @@ class TakeInMixin:
         branch card all the same
         (`_refused_card`, C19); its worktree not read: kept whole as 0.1.13 kept it, taken only by
         the user's click (`_branch_unread`). Nothing to merge and nothing unsaved: the branch goes
-        as 0.1.13's did - never by `_merge_branch` (K3b-1)."""
+        as 0.1.13's did - never merged by KOLONİ (K3b-1)."""
         try:
             ready = await to_its_end(self._branch_ready(owner, copy))
         except git.Refused as exc:  # (KOLONİ's commit refused: a waiting branch card all the same)
@@ -459,8 +459,8 @@ class TakeInMixin:
         self: "AgentRunner", copy: copies.Copy, look: dict, files: dict, project_id: str
     ) -> tuple[str | None, list[str], str | None, str | None, bool, dict]:
         """What a branch's merge would bring in - of one that began from the user's folder, its
-        agents' work alone (`look`'s "share") -, a secret KOLONİ knows in it, as `_merge_branch`
-        looks for one, and `_merge_asks` of it."""
+        agents' work alone (`look`'s "share") -, a secret KOLONİ knows in it (`git.holding`),
+        and `_merge_asks` of it."""
         merged = look.get("share") if copy.snapshot_sha else look["tip"]
         changed = [path for path, letter in look["files"].items() if letter != "D"]
         secret = (
@@ -667,7 +667,7 @@ class TakeInMixin:
         done: str | dict,
     ) -> bool:
         """`_merge_waiting`'s end where git merged the branch (`done`: its commit's id) or sent it
-        as a pull request (`done`: the card's commit step), as `_branch_went_in` ends 0.1.13's (but
+        as a pull request (`done`: the card's commit step), as 0.1.13's merge ended (but
         for its agent's copy, which is never touched: it may be at work again): the card closed as
         applied with its commit, its line's records "merged" (`_kept_closed`), the worktree
         removed - by its name - and the branch deleted, unless the user ticked "Keep this branch"
