@@ -8,20 +8,27 @@ from pathlib import Path
 
 import pytest
 
+from app.agent import take_in_gates
 from app.shell import commands
 from app.workspace import project_map
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import agent, calls, setup
+from tests.test_claim_scenarios import agent, calls, git_project, setup
 from tests.test_command_safety_scenarios import waiting
-from tests.test_copy_runner import here
+from tests.test_copy_runner import tree_of
 from tests.test_project_map import _link, _put, map_ready  # noqa: F401  (a fixture)
 from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import LONG
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 WHERE = "python -c \"import os;print('AT='+os.getcwd())\""
 CORE_RULES = "Core rules: tests live in core/tests."
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 def two_parts(root: Path) -> Path:
@@ -66,9 +73,12 @@ def system(model, name):
 
 @pytest.mark.usefixtures("map_ready")
 def test_a_sub_agent_given_a_part_runs_its_commands_there_in_its_copy_and_is_told_the_part(
-    make_client, wait_run, tmp_path
+    make_client, wait_run, tmp_path, monkeypatch
 ):
     root = two_parts(tmp_path / "repo")
+    # (a git repository: the part's agent works on a branch of the whole project - K2 -, its
+    # commands in the part's folder of its worktree; the secret is no file git holds)
+    git_project(root, monkeypatch, ignore=".env\n")
     client, model, cid, run_id = setup(
         make_client,
         root,
@@ -81,11 +91,12 @@ def test_a_sub_agent_given_a_part_runs_its_commands_there_in_its_copy_and_is_tol
             ],
         },
     )
-    snap = wait_run(client, cid, run_id, timeout=15)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed"
+    assert agent(snap, "Coder")["copy"]["state"] == "own"
     ((status, said),) = calls(snap, "Coder", "run_command")
     assert status == "succeeded"
-    assert at(said) == (here(client, snap) / "core").resolve()
+    assert at(said) == (tree_of(client, snap) / "core").resolve()
     # Another part is in its copy too: a part's agent's copy is of the whole project (K2).
     ((status, said),) = calls(snap, "Coder", "read_file")
     assert status == "succeeded" and "web notes" in said

@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.agent import take_in_gates
 from app.config import load_settings
 from app.main import create_app
 from tests.conftest import Gate
@@ -10,6 +11,12 @@ from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_spawn import begin, call, new_role, reported, role_id, step
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
+
 
 # (What agents may pick is the user's to change, from the app's own page: slice 81a.)
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -589,11 +596,15 @@ def test_each_agent_sees_the_others_with_their_model_state_and_task(team, wait_r
     assert "message_agent" not in [t["function"]["name"] for t in first]
     assert described(first, "discuss") == was["discuss"]["function"]["description"]
 
+    # (the Lead's: under take_in the Coder is "proposed" a moment while its place is decided, so
+    # it may take its first step after the Reviewer has finished - served by the same model, it
+    # then sees the Reviewer too, but never itself)
     lead_then = next(
         tools
         for tools in default.tool_args
         if "message_agent" in [t["function"]["name"] for t in tools]
         and "- Reviewer" in described(tools, "message_agent")
+        and "- Coder" in described(tools, "message_agent")
     )
     listed = described(lead_then, "message_agent")
     assert (

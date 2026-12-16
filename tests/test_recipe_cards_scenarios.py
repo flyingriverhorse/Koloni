@@ -9,11 +9,13 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 import app.agent
+from app.agent import take_in_gates
 from app.llm.model_client import ModelUnavailable
 from tests.conftest import over, scaled
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import write
+from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import (
     FOUND,
@@ -27,6 +29,7 @@ from tests.test_recipe_run_scenarios import (
     row,
 )
 from tests.test_spawn import begin, call, opens, spawn, step
+from tests.test_take_in_scenarios import LONG
 
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
@@ -45,6 +48,11 @@ def hit(seconds=None, words="model server returned 429: slow down"):
 
 def other(card):
     return lambda s: asked(s) is not None and asked(s)["id"] != card["id"]
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture(autouse=True)
@@ -200,7 +208,14 @@ def test_stop_ends_the_wait_for_a_reset_and_the_agent_does_not_go_on(
     assert row(snap)["status"] == "stopped" and len(model.calls_of["Coder"]) == 1
 
 
-def test_finish_now_ends_a_loop_with_what_was_found(make_client, wait_run, project_dir, gate):
+def test_finish_now_ends_a_loop_with_what_was_found(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    gate,
+):
+    # (a git project: the lead works on its branch, its steps' agents in its worktree)
+    project_dir = repo
     client, _model = make_client(
         {
             "Lead": opens(LEAD),
@@ -224,20 +239,26 @@ def test_finish_now_ends_a_loop_with_what_was_found(make_client, wait_run, proje
     web = teams_of(client)["Web app"]
     cid, run_id = manual(client, project_dir, (web, build_review_ship(client)))
     finish = f"/api/conversations/{cid}/teams/{web['id']}/finish"
+    # (the lead's worktree is made before it starts: git's own time, past the gate's 5 s)
+    until(client, cid, lambda s: any(a["name"] == "Coder 2" for a in s["agents"]), timeout=LONG)
     gate.wait_partial()
     assert client.post(finish).status_code == 403
     assert client.post(finish, headers=OWN).status_code == 200
     gate.release()
-    snap = until(client, cid, over)
+    snap = until(client, cid, over, timeout=LONG)
     assert row(snap)["status"] == "done"
     assert (
         row(snap)["why"]
         == "finished by you at its Build it step: what was found so far is left to you"
     )
-    snap = wait_run(client, cid, run_id)
-    # (Its work waits on its lead's card - T2: no Take in of Ready for you.)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    # (Its work waits on its lead's branch's kept card for take_in - T2: no Take in of Ready for
+    # you; nothing in the project)
     lead = next(a for a in snap["agents"] if a["name"] == LEAD)
+    assert lead["copy"]["state"] == "own"
+    snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
     assert [m["agent_id"] for m in snap["merges"]] == [lead["id"]], snap["merges"]
+    assert snap["merges"][0]["branch"] and not (repo / "greet.py").exists()
     assert "Tester" not in [a["role_name"] for a in snap["agents"]]
     # Only while its recipe runs.
     refused = client.post(finish, headers=OWN)

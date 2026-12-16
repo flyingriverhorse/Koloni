@@ -409,3 +409,97 @@ def test_a_branch_in_the_way_of_an_old_cards_take_in_names_it_and_merges_after_i
         done = client.post(f"/api/merges/{merge['id']}/approve")
         assert done.status_code == 200 and done.json()["status"] == "applied", done.text
         assert read(project_dir, "a.txt") == "ONE-b\n"
+
+
+# --- K3a piece 3: what an old card's Take in all keeps after the plain take-in goes (A.3: only
+# where both sides are still as shown) - re-homed from tests of 0.1.13's own kept copies
+
+
+def shown_of(card):
+    return {f["path"]: f["shown"] for f in card["files"] if f["state"] == "ready"}
+
+
+def test_an_old_cards_file_changed_after_it_was_shown_is_shown_again_not_taken(
+    settings, project_dir, monkeypatch
+):
+    """(From test_take_in's `..._kept_copys_file_that_moved_since_its_card_is_shown_again_not_taken`,
+    whole files: an old card is never merged line by line.)"""
+    old_card(settings, project_dir)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        assert files(card)["a.txt"] == "ready"
+        (project_dir / "a.txt").write_bytes(b"THE USER'S, SINCE THE CARD\n")
+        said = client.post(f"/api/merges/{card['id']}/approve")
+        assert said.status_code == 409 and said.json()["detail"].startswith("a.txt changed")
+        card = card_of(client)
+        assert card["status"] == "kept" and files(card)["a.txt"] == "conflict"
+        assert read(project_dir, "a.txt") == "THE USER'S, SINCE THE CARD\n"
+
+
+def test_an_old_cards_file_that_moved_from_what_the_page_showed_is_not_written_over(
+    settings, project_dir, monkeypatch
+):
+    """(The "moved since it was shown" half of test_take_in's
+    `..._nothing_of_a_kept_card_is_taken_once_a_file_of_it_moved_since`: the page sends what it
+    showed. Its all-or-none half is not kept: K3b's Take in all writes the files still as shown -
+    `test_take_in_all_on_an_old_card_writes_what_is_unchanged_and_leaves_the_other`.)"""
+    old_card(settings, project_dir)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        shown = shown_of(card)
+        (project_dir / "a.txt").write_bytes(b"mine\n")
+        said = client.post(f"/api/merges/{card['id']}/approve", json={"shown": shown})
+        assert said.status_code == 409 and said.json()["detail"].startswith("a.txt changed")
+        assert read(project_dir, "a.txt") == "mine\n"
+        assert card_of(client)["status"] == "kept"
+
+
+def test_an_old_cards_file_the_project_keeps_rewriting_is_never_written_over(
+    settings, project_dir, monkeypatch
+):
+    """(The first half of test_take_in's `..._kept_cards_file_the_project_keeps_rewriting_...`:
+    each Take in all looks again; its side choice that followed goes with the plain take-in.)"""
+    old_card(settings, project_dir)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        (project_dir / "a.txt").write_bytes(b"v1\n")
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        assert files(card_of(client))["a.txt"] == "conflict"
+        (project_dir / "a.txt").write_bytes(b"v2\n")  # and again
+        assert client.post(f"/api/merges/{card['id']}/approve").status_code == 409
+        assert read(project_dir, "a.txt") == "v2\n" and card_of(client)["status"] == "kept"
+
+
+@pytest.mark.parametrize(
+    "chosen, said",
+    [([], "choose at least one file"), (["c.txt"], "not on this card to take: c.txt")],
+)
+def test_files_sent_to_an_old_card_that_are_not_its_to_take_are_refused_not_ignored(
+    settings, project_dir, monkeypatch, chosen, said
+):
+    """(From test_take_in_some's `test_files_that_are_not_the_cards_to_take_are_refused_not_ignored`,
+    on an old card.)"""
+    held = old_card(settings, project_dir)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        refused = client.post(
+            f"/api/merges/{card['id']}/approve", json={"files": chosen, "shown": shown_of(card)}
+        )
+        assert refused.status_code == 409 and said in refused.json()["detail"], refused.text
+        assert read(project_dir, "a.txt") == "one\n" and not (project_dir / "new.txt").exists()
+        assert card_of(client)["status"] == "kept" and held.exists()
+
+
+@pytest.mark.xfail(
+    strict=True, reason="K3b (A.3, C6): an old card is Take in all / Discard - `files` is refused"
+)
+def test_some_files_of_an_old_card_are_refused_not_taken_alone(settings, project_dir, monkeypatch):
+    old_card(settings, project_dir)
+    with upgraded(settings, monkeypatch) as client:
+        card = card_of(client)
+        said = client.post(
+            f"/api/merges/{card['id']}/approve",
+            json={"files": ["new.txt"], "shown": shown_of(card)},
+        )
+        assert said.status_code in (409, 422), said.text
+        assert not (project_dir / "new.txt").exists() and read(project_dir, "a.txt") == "one\n"

@@ -12,6 +12,7 @@ import pytest
 from alembic import command
 
 import app.toolbox.web
+from app.agent import take_in_gates
 from app.agent.words import UNFINISHED
 from app.config import load_settings
 from app.llm.model_session import ClaudeSessionClient
@@ -25,12 +26,17 @@ from tests.test_board import written
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_model_cli import gone
-from tests.test_parallel import statuses, until
+from tests.test_parallel import agent_copy, in_project, statuses, until
 from tests.test_questions import OWN
 from tests.test_spawn import begin, call, reported, role_id, spawn, step
 from tests.test_team_requests_scenarios import API, LEADS, WEB, two_teams
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_session_cli.py"))]
+
+
+@pytest.fixture(autouse=True)
+def take_in_on(monkeypatch):
+    monkeypatch.setattr(take_in_gates, "ON", True)
 
 
 @pytest.fixture
@@ -158,6 +164,7 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
         "ask_advisor",  # (0.1.11: a second model's advice)
         "note_decision",  # (0.1.11: a row of Decided for you)
         "suggest_preference",  # (the user's words, a line for their preferences)
+        "take_in",  # (0.1.14: an agent's work goes into the project by the Orchestrator's word)
         "recall_output",
         "command_output",  # (0.1.8: a session is given its tools once, before it serves any)
         "stop_command",
@@ -941,10 +948,12 @@ def test_a_session_opens_two_sub_agents_at_once(session_app, wait_run, project_d
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     # Their reports came after, as notes, read in a run of the CLI after its turn.
+    # (no git here: each works in the project itself, and its report says so)
     assert sorted(reported(m["content"]) for m in snap["messages"] if m["role"] == "agent") == [
-        "Coder finished.\n\nA done",
-        "Tester finished.\n\nB done",
+        "Coder finished.\n\nA done" + in_project("Coder"),
+        "Tester finished.\n\nB done" + in_project("Tester"),
     ]
+    assert agent_copy(snap, "Coder") == agent_copy(snap, "Tester") == {"state": "no_branch"}
     assert snap["messages"][-1]["content"] == "Both done."
 
 
