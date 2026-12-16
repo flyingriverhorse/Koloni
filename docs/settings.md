@@ -33,7 +33,7 @@ its sections, always in this order (**When the work is done** is gone since 0.2.
 | **How agents work** | Who changes the files, the language agents answer in; under **More**, when a long context is summarised, the checks by kind of work, the Advisor model, new preferences from your words, experimental features and your slash commands. |
 | **When you're asked** | Full auto's judge and its Judge model, when you're away, opening a sub-agent; under **More**, what the judge does with a command it finds risky, disposable deletes, how long a command may take, secret files and the planted test key. |
 | **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, how many of KOLONİ's test runs go at once, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, and the unattended limits. |
-| **Memory and web** | Where a web search asks; under **More**, how much knowledge reads at most. (**Note what the work found, by itself** is gone since 0.2.0: [Memory](memory.md#who-writes-what).) |
+| **Memory and web** | Where a web search asks; under **More**, how much knowledge reads at most. (**Note what the work found, by itself** is gone since 0.1.14: [Memory](memory.md#who-writes-what).) |
 | **Notifications** | Desktop notifications. |
 | **Voice** | This browser's: how answers are read aloud and dictation. |
 | **Your data** | Export, Restore, what KOLONİ's data takes, kept copies, the places no agent opens. |

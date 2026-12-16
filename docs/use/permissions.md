@@ -485,11 +485,9 @@ get a card, at any level. You decide once, when their work comes back:
   at **Full auto** (unless it is ordinary work, which runs), and waits on its own card below it (**Run once** or **Reject**). Declined, or
   refused by the judge, it is not run, and the work's card says so. There is no **Run the test**
   button.
-- At **Full auto**, if the test fails, the work goes back to the Orchestrator a few times before the card
-  asks you.
-- **In every answer but a plan's** (0.1.14) - the one to your message, and the one your Change or
-  Allow click starts too -, whatever model is the Orchestrator,
-  none of the above goes in by itself, at any level: the sub-agent's work is kept on its card
+- **In every answer** - the one to your message, the work of a plan you approved, and the answer your
+  Change, Allow or Change and redo click starts -, whatever model is the Orchestrator, no sub-agent's
+  work goes in by itself, at any level: the sub-agent's work is kept on its card
   at once - its tests run first as before - and the Orchestrator is told the facts, each piece
   named by its card (`Coder #3f2a91`): its files, its own tests as KOLONİ ran them ("KOLONİ ran
   its changed tests: they passed" or "failed"; "it changed no test file" - a test file is one named like a test or in a `tests/`, `test/`,
@@ -550,7 +548,7 @@ get a card, at any level. You decide once, when their work comes back:
   card. Work stopped before its own tests ran
   says "not run: stopped before its tests ran" - never "no tests of its own" - and goes in only
   with the Orchestrator's reason, as above. Only the agents the Orchestrator itself opened wait
-  for it: an agent KOLONİ opens by itself (a reviewer's fixer) or one a sub-agent opened reports to whoever opened
+  for it: an agent KOLONİ opens by itself or one a sub-agent opened reports to whoever opened
   it, who has no `take_in` - its work goes in as above. `take_in` is there too in the work of a plan
   you approved and in the answer **Change and redo** starts - your click started them; the plan's words
   are the model's, never yours for a push, a role or a preference. A recipe's answers keep the way above.

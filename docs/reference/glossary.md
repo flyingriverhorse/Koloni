@@ -49,7 +49,7 @@ KOLONİ's own words, as they appear on screen.
 : The top bar's list of what happened out of sight - something began to wait in another chat, an answer
   ended, a queued message started, the budget reached 80%, a CLI's plan neared its limit -, **Recent
   notifications**, newest first, each with **Open**. Its number counts the notes since you last opened it.
-  Nothing pops up at the corner of the screen since 0.2.0. See [Chat and canvas](../use/chat-and-canvas.md#writing-a-message).
+  No note pops up in KOLONİ's page since 0.2.0. See [Chat and canvas](../use/chat-and-canvas.md#writing-a-message).
 
 **Branch (an agent's) and its card**
 : The git branch `koloni/<role>-<id>` (`koloni/coder-3f2a91`, or a name the Orchestrator gives it) that
@@ -163,7 +163,8 @@ KOLONİ's own words, as they appear on screen.
 
 **Measure command**
 : A command, set on the [Project page](../use/project-page.md#tests-and-git), whose last line of output is a score from 0 to
-  100. It scores candidates. With none, an Evolve runs one round, the **Judge** reading its candidates once.
+  100. It scores candidates. With none, an Evolve runs one round: in a recipe's step the **Judge** reads its candidates once; in the
+  chat the Orchestrator takes in the one it judges best.
 
 **Memory**
 : What a project remembers between chats: your preferences, the project's rules and Project notes,

@@ -95,7 +95,7 @@ passed, what failed and what was not run. See
 
 If you let the Orchestrator change the files itself (Settings › How agents work › **Who
 changes the files**), or git can hold no branch here (a repository with no commit yet, a very large
-project), each change goes into your folder as it is written - at **Auto-edit files** with no card, but for a
+project), each change goes into your folder as it is written - at **Auto-edit files** with no card, except for a
 file that steers agents (`AGENTS.md`, `.github/`, …) - and **Revert** on its row in **Changes** puts it
 back.
 

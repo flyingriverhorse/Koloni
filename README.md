@@ -63,7 +63,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
    Orchestrator's answer can end while it works: you go on writing, and its report wakes the Orchestrator.
    The work waits on a card, **Merge koloni/coder-3f2a91 into main?**, with the diff and how its own tests
    went. The Orchestrator takes it in (`take_in`) when it judges it ready, at every level - unless you said
-   you want to look first - and runs your tests with `run_checks`; **Merge** and **Discard** on the card are yours. **Checked** under
+   you want to look first - and runs your tests with `run_checks` where it judges them worth running (say
+   "run the tests" to have them run); **Merge** and **Discard** on the card are yours. **Checked** under
    the answer says what passed, what failed and what did not run.
 
 ## What is in the box
