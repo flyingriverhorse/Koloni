@@ -94,7 +94,7 @@ export function copyStands(state: Pick<ConvState, 'merges'>, agent: Agent): 'wai
  */
 export const keptToTake = (merge: Merge) => isKept(merge) && merge.files.length > 0
 
-/** A merge that has a card to show: its changes wait for you, its copy was kept, or what was taken of it has a commit on record - offered or made. */
+/** A merge that has a card to show: its changes wait for you, its copy was kept, or what was taken of it has a commit on record (made, a pull request, or why none). */
 export const hasCard = (merge: Merge) =>
   merge.status === 'pending' || isKept(merge) || merge.commit != null || merge.taken?.by === 'orchestrator'
 

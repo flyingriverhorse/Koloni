@@ -40,7 +40,7 @@ import { linksIn } from './attachments'
 import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
 import { WAITS_FOR_A_PLACE } from '../changes/changeLabel'
 import { hasCard, pendingMerge } from '../changes/copies'
-import { type Choices, MergeCard, type Shown } from '../changes/MergeCard'
+import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied } from '../changes/NotApplied'
 import { callWaits } from '../claims/claims'
 import { CommandApproval, type CommandDecision } from '../commands/CommandApproval'
@@ -97,16 +97,8 @@ interface Props {
   ) => Promise<void>
   /** Approve a plan turn's plan (as edited) or turn it down (with why). */
   onDecidePlan?: (runId: string, decision: SpawnDecision, text?: string, overBudget?: boolean) => Promise<void>
-  /** Take an agent's changes into the project - with whose side is taken of each file that clashes - or discard them. */
-  onDecideMerge?: (
-    mergeId: string,
-    decision: SpawnDecision,
-    choices?: Choices,
-    shown?: Shown,
-    said?: BranchSaid,
-  ) => Promise<void>
-  /** Commit the files that were taken from an agent, with this message. */
-  onCommitMerge?: (mergeId: string, message: string, hooks?: 'with' | 'without') => Promise<void>
+  /** Take an agent's changes into the project (a branch's Merge, a kept copy's Take in all) or discard them. */
+  onDecideMerge?: (mergeId: string, decision: SpawnDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
   onAnswer?: (questionId: string, answer: string) => Promise<void>
   onOpenDiscussion?: (discussionId: string) => void
   /**
@@ -418,7 +410,6 @@ export function SubtreeRequests({
             name={inside.get(m.agent_id)?.name || 'Agent'}
             unfinished={inside.get(m.agent_id)?.status === 'failed'}
             onDecide={(...said) => on.onDecideMerge(m.id, ...said)}
-            onCommit={(message, hooks) => on.onCommitMerge(m.id, message, hooks)}
           />
         ))}
       {/* Settled, and not all of it reached the project: said here, in a turn nobody watched too. */}
@@ -628,7 +619,6 @@ function turnCard(
           merge={row.item}
           {...mergeSaid(state, row.item)}
           onDecide={(...said) => on.onDecideMerge(row.item.id, ...said)}
-          onCommit={(message, hooks) => on.onCommitMerge(row.item.id, message, hooks)}
         />
       )
   }
@@ -843,7 +833,6 @@ export function MessageList({
   onDecideRole = async () => {},
   onDecidePlan = async () => {},
   onDecideMerge = async () => {},
-  onCommitMerge = async () => {},
   onAnswer = async () => {},
   onOpenDiscussion = () => {},
   roles = NONE,
@@ -865,7 +854,6 @@ export function MessageList({
     onDecideSpawn,
     onDecideRole,
     onDecideMerge,
-    onCommitMerge,
     onAnswer,
   }
   const scroller = useRef<HTMLDivElement>(null)
@@ -986,7 +974,6 @@ export function MessageList({
             merge={clash}
             {...mergeSaid(state, clash)}
             onDecide={(...said) => onDecideMerge(clash.id, ...said)}
-            onCommit={(message, hooks) => onCommitMerge(clash.id, message, hooks)}
           />
         )}
       </Fragment>
@@ -1275,7 +1262,6 @@ export function MessageList({
           onLoad={loadCompare}
           onDecide={decideCompare}
           onDecideMerge={onDecideMerge}
-          onCommitMerge={onCommitMerge}
         />
       )}
     </>

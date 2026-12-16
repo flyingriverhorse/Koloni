@@ -1,0 +1,54 @@
+import type { Merge } from '../api/types'
+
+const files = (count: number) => `${count} file${count === 1 ? '' : 's'}`
+
+type Offer = NonNullable<Merge['commit']>
+
+// K-dal-takim D2: the branch went to GitHub as a pull request - what was pushed, and where it is.
+const pullRequest = (offer: Offer, name: string) => (
+  <div className="muted cmd-approval-note" role="group" aria-label={`Pull request of ${name}'s changes`}>
+    Pushed to <span className="mono">{offer.pushed}</span> as one commit (
+    <span className="mono">{offer.sha?.slice(0, 10)}</span>) and opened a pull request:{' '}
+    <a href={offer.url ?? undefined} target="_blank" rel="noreferrer">
+      {offer.url}
+    </a>
+    . Nothing was merged here, and KOLONİ never merges it.
+    {offer.notes?.map(note => (
+      <div key={note}>{note}.</div>
+    ))}
+  </div>
+)
+
+/** A commit that was made: which one it is, of how many files, and what it holds - none where a
+ * branch's merge brought nothing new (no sha: no commit was made, HEAD is not the merge's). */
+const committed = (offer: Offer, name: string, taken: number) => (
+  <div className="muted cmd-approval-note" role="group" aria-label={`Commit of ${name}'s changes`}>
+    {offer.sha ? (
+      <>
+        Committed {files(taken)} of {name}'s as <span className="mono">{offer.sha.slice(0, 10)}</span>: {offer.message}
+      </>
+    ) : (
+      `Nothing new of ${name}'s: the project held all of it already, so no commit was made.`
+    )}
+    {offer.notes?.map(note => (
+      <div key={note}>{note}.</div>
+    ))}
+    {offer.holds && <pre className="cmd-approval-command mono">{offer.holds}</pre>}
+  </div>
+)
+
+/**
+ * What the work went in as: a branch's merge commit, or a pull request - said; nothing to do. A card whose commit was
+ * offered before 0.2.0, or could not be, says why in one line (0.2.0 offers none: commit it with git).
+ */
+export function Committed({ merge, name }: { merge: Merge; name: string }) {
+  const offer = merge.commit
+  if (!offer) return null
+  if (offer.state === 'pull_request') return pullRequest(offer, name)
+  if (offer.state === 'committed') return committed(offer, name, merge.files.filter(f => f.state === 'applied').length)
+  return (
+    <div className="muted cmd-approval-note" role="group" aria-label={`Commit of ${name}'s changes`}>
+      Not offered as a commit: {offer.message}.
+    </div>
+  )
+}

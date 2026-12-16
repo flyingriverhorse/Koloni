@@ -345,7 +345,7 @@ test('while both work their files stay in their copies; a pick that clashes says
   }
   const { unmount: gone } = render(view(vi.fn().mockResolvedValue(chosen), { ...state, merges: [clash] }))
   expect(await screen.findByRole('status')).toHaveTextContent(
-    /^The project changed meanwhile: say whose side is taken where they clash\.$/,
+    /^The project changed meanwhile: Take in takes what it did not change; copy the rest by hand\.$/,
   )
   expect(screen.queryByRole('button', { name: 'Undo these changes' })).toBeNull()
   expect(screen.queryByText('Files they write stay in their own copies until you pick one.')).toBeNull()

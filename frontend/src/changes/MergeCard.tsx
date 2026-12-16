@@ -2,7 +2,7 @@ import { type ReactNode, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { DecisionCard, type SpawnDecision } from '../agents/SpawnApproval'
 import type { Merge, MergeFile } from '../api/types'
-import { CommitStep } from './CommitStep'
+import { Committed } from './Committed'
 import { isKept } from './copies'
 import { DiffView } from './DiffView'
 import { type BranchSaid, useApp } from '../state/store'
@@ -16,26 +16,8 @@ const files = (count: number) => `${count} file${count === 1 ? '' : 's'}`
 /** A few of the paths, and how many more. */
 const few = (paths: string[]) => paths.slice(0, 3).join(', ') + (paths.length > 3 ? ` +${paths.length - 3} more` : '')
 
-/** Whose side is taken of each file whose two sides clash, by its path. */
-export type Choices = Record<string, 'agent' | 'project'>
-/** What the card shows of each file it asks about, by path: Apply takes nothing where one moved since. */
+/** What the card shows of each file it asks about, by path: Take in takes nothing where one moved since. */
 export type Shown = Record<string, NonNullable<MergeFile['shown']>>
-
-type Side = Choices[string]
-/** The choices made on the card, by `picked`: each of a file as it was when it was made. */
-type Picks = Record<string, Side>
-
-// A choice is of the file as it was when made: shown again since (it moved), it is asked again - but for keeping the
-// project's whole file, which writes nothing whatever the project holds now, and so holds for the file as it is.
-const picked = (file: MergeFile, side?: Side) =>
-  JSON.stringify(side === 'project' && file.whole !== false ? [file.path] : [file.path, file.shown])
-const pickOf = (picks: Picks, file: MergeFile): Side | undefined =>
-  picks[picked(file)] ?? (file.whole !== false ? picks[picked(file, 'project')] : undefined)
-/** One choice of a file in place of any made of it before, of whatever it was then. */
-function pick(picks: Picks, file: MergeFile, side: Side): Picks {
-  const kept = Object.entries(picks).filter(([key]) => JSON.parse(key)[0] !== file.path)
-  return { ...Object.fromEntries(kept), [picked(file, side)]: side }
-}
 
 function FileRow({ file }: { file: MergeFile }) {
   return (
@@ -66,114 +48,6 @@ function FileRow({ file }: { file: MergeFile }) {
         )}
       </details>
     </>
-  )
-}
-
-const at = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
-
-/** When one side last changed a file, and whether that was the later of the two. Not known: said so. */
-function Side({ label, changedAt, newer }: { label: string; changedAt: string | null | undefined; newer: boolean }) {
-  return (
-    <span>
-      {label}: {changedAt ? <time dateTime={changedAt}>{at(changedAt)}</time> : 'not known'}
-      {newer && (
-        <>
-          {' '}
-          <span className="tag tag-warn">newer</span>
-        </>
-      )}
-    </span>
-  )
-}
-
-/**
- * A file both sides changed that did not go together by itself: what stands against what, when each
- * side last changed it, and the choice - which is yours, file by file. Nothing is chosen for you:
- * "newer" is only said.
- */
-function Clash({
-  file,
-  name,
-  choice,
-  onChoose,
-}: {
-  file: MergeFile
-  name: string
-  choice: Choices[string] | undefined
-  onChoose: (side: Choices[string]) => void
-}) {
-  const whole = file.whole !== false
-  const what = whole ? 'file' : 'lines'
-  const sides = file.sides
-  return (
-    <div className="merge-clash" role="group" aria-label={file.path}>
-      {whole ? (
-        <FileRow file={file} />
-      ) : (
-        <>
-          <div className="cmd-approval-where">
-            <span className="mono merge-file-path">{file.path}</span>
-            <span className="tag">{KIND[file.kind]}</span>
-          </div>
-          <div className="muted cmd-approval-note">
-            The same lines changed on both sides: <span style={{ color: 'var(--del)' }}>−</span> the project's lines,{' '}
-            <span style={{ color: 'var(--ok)' }}>+</span> {name}'s.
-          </div>
-          <div className="merge-file-diff">
-            <DiffView diff={file.clash ?? ''} />
-          </div>
-        </>
-      )}
-      {sides && (
-        <div className="muted cmd-approval-where">
-          <Side label="The project's file" changedAt={sides.project.changed_at} newer={sides.newer === 'project'} />
-          <Side label={`${name}'s change`} changedAt={sides.agent.changed_at} newer={sides.newer === 'agent'} />
-        </div>
-      )}
-      <div className="merge-choice" role="radiogroup" aria-label={`Whose ${what} of ${file.path}`}>
-        <label className="choice">
-          <input
-            type="radio"
-            name={`side:${file.path}`}
-            checked={choice === 'agent'}
-            onChange={() => onChoose('agent')}
-          />
-          <span>
-            Take {name}'s {what}
-          </span>
-        </label>
-        <label className="choice">
-          <input
-            type="radio"
-            name={`side:${file.path}`}
-            checked={choice === 'project'}
-            onChange={() => onChoose('project')}
-          />
-          <span>Keep the project's {what}</span>
-        </label>
-      </div>
-      {!whole && (file.additions ?? 0) + (file.deletions ?? 0) > 0 && file.diff != null && (
-        <details className="merge-file">
-          <summary>
-            The rest of {name}'s changes to it is taken either way, and what else the project changed in it stays{' '}
-            <span className="mono">
-              <span style={{ color: 'var(--ok)' }}>+{file.additions}</span>{' '}
-              <span style={{ color: 'var(--del)' }}>−{file.deletions}</span>
-            </span>
-          </summary>
-          <div className="merge-file-diff">
-            <DiffView diff={file.diff} />
-          </div>
-        </details>
-      )}
-    </div>
   )
 }
 
@@ -281,31 +155,19 @@ function copyNote(merge: Merge, name: string, kept: boolean, branch: boolean) {
 
 type Branch = NonNullable<Merge['branch']>
 
-/** The card's files by how each stands, and how many are open: offered to take in. */
+/** The card's files by how each stands, and how many are open: what Take in takes. */
 function filesOf(files: MergeFile[]) {
   const ready = files.filter(f => f.state === 'ready')
-  const merged = files.filter(f => f.state === 'merged')
-  const clashes = files.filter(f => f.state === 'conflict' && !f.two_way)
-  // Of a kept copy that does not say what it started from: nothing is known but that they differ.
-  const differing = files.filter(f => f.state === 'conflict' && f.two_way)
+  // A file your project changed since too (or, of a copy that does not say what it started from, one that differs; or
+  // one a card older than 0.2.0 put together line by line): never written by Take in - copied by hand, if wanted.
+  const byHand = files.filter(f => f.state === 'conflict' || f.state === 'merged')
   const applied = files.filter(f => f.state === 'applied')
   const refused = files.filter(f => f.state === 'refused')
   // Of such a copy too: files that differ and that nothing says the agent changed - your own later work, as likely.
   // B-189: a new file git ignores in the project (generated output) is not offered either, and says so in its note.
   const ignored = files.filter(f => f.state === 'left_out' && f.note === IGNORED_BY_GIT)
   const leftOut = files.filter(f => f.state === 'left_out').length - ignored.length
-  const open = ready.length + merged.length + clashes.length + differing.length
-  return { ready, merged, clashes, differing, applied, refused, ignored, leftOut, open }
-}
-
-/** What you chose of a file that is no longer asked about, or not as it was then, says nothing. */
-function saidOf(clashes: MergeFile[], choices: Picks): Choices {
-  const said: Choices = {}
-  for (const file of clashes) {
-    const side = pickOf(choices, file)
-    if (side) said[file.path] = side
-  }
-  return said
+  return { ready, byHand, applied, refused, ignored, leftOut, open: ready.length }
 }
 
 /** K-dal-takim: a line's work on a git branch of its own, merged whole - not while anything clashes or is in the way.
@@ -323,7 +185,7 @@ function kickerOf(
   kept: boolean,
   branch: Branch | null,
   pr: boolean,
-  { open, differing, applied }: ReturnType<typeof filesOf>,
+  { open, applied }: ReturnType<typeof filesOf>,
 ) {
   // The copy was kept on disk: no agent is at work and no file is held. Why it was kept is not
   // on record - its turn broke off, or it holds files that were not taken - so the heading says
@@ -337,12 +199,12 @@ function kickerOf(
     : !kept
       ? `Take in ${name}'s work? · ${files(open)}`
       : open > 0
-        ? `${before} — take in what ${differing.length > 0 ? 'its copy holds' : 'it had changed'}? · ${files(open)}`
+        ? `${before} — take in what it had changed? · ${files(open)}`
         : `${before} — nothing ${applied.length > 0 ? 'more ' : ''}of it can be taken in from here`
 }
 
-/** What a branch's merge waits for: conflicts, your changes in the way, git's note, and who may resolve them. */
-function notMergedYet(branch: Branch, pr: boolean, name: string) {
+/** What a branch's merge waits for: conflicts, your changes in the way, and git's note. */
+function notMergedYet(branch: Branch, pr: boolean) {
   return (
     <div className="muted cmd-approval-note merge-note" role="note" aria-label="Not merged yet">
       {branch.conflicts.length > 0 && (
@@ -362,50 +224,23 @@ function notMergedYet(branch: Branch, pr: boolean, name: string) {
       {!pr && branch.conflicts.length + branch.dirty.length > 0 && (
         <div>Merge looks again first: nothing is merged while any of this stands.</div>
       )}
-      {branch.resolve && (
-        <div>
-          Let an agent resolve the conflicts: KOLONİ merges {branch.into ?? 'your branch'} into {branch.name} in the
-          branch's own folder - your branch is not touched - and {name} puts the files together there; you see the
-          result here first.
-        </div>
-      )}
     </div>
   )
 }
 
-/** The files that went together with the project's changes, and whose side each clash it had is on. */
-function mergedFiles(merged: MergeFile[], name: string) {
+/** The files Take in leaves: each differs from your project's file as it is now - copy by hand what you want. */
+function byHandFiles(byHand: MergeFile[], keptIn: string | null | undefined) {
+  // (A copy that does not say what it started from: which side changed a file cannot be told.)
+  const why = byHand.every(f => f.two_way) ? 'Differs from your project' : 'Changed in your project since'
   return (
-    <div className="merge-files" role="group" aria-label="Merged with the project's changes">
-      <div className="kicker">Merged with the project's changes</div>
-      {merged.map(file => (
+    <div className="merge-files" role="group" aria-label="Copy by hand">
+      <div className="kicker">Copy by hand</div>
+      {byHand.map(file => (
         <FileRow key={file.path} file={file} />
       ))}
       <div className="muted cmd-approval-note">
-        The project changed these too. {name}'s changes and the project's are put together line by line: each diff shows
-        what that does to the project's file as it is now.
-        {merged.some(f => f.chose) &&
-          ` Where the same lines had changed on both sides, they are as you chose: ${merged
-            .filter(f => f.chose)
-            .map(f => `${f.path} — ${f.chose === 'agent' ? `${name}'s` : "the project's"}`)
-            .join(', ')}.`}
-      </div>
-    </div>
-  )
-}
-
-/** Of a kept copy that does not say what it started from: the files that differ from the project. */
-function differingFiles(differing: MergeFile[], name: string) {
-  return (
-    <div className="merge-files" role="group" aria-label="Differs from the project">
-      <div className="kicker">Differs from the project</div>
-      {differing.map(file => (
-        <FileRow key={file.path} file={file} />
-      ))}
-      <div className="muted cmd-approval-note">
-        What {name}'s copy started from is not known, so these are shown against the project as it is now: each differs,
-        and whether the copy or the project changed it cannot be told. Take in puts the copy's file in the project, over
-        the project's where it has one; it deletes nothing. Discard keeps the project's.
+        {why} - Take in leaves {byHand.length === 1 ? 'it' : 'these'}: copy what you want by hand from{' '}
+        {keptIn ? <span className="mono cmd-approval-path">{keptIn}</span> : 'its copy'}, before you Discard.
       </div>
     </div>
   )
@@ -507,29 +342,20 @@ interface Props {
   unfinished?: boolean
   /** A recipe's kept copy: how its teams that ended early ended, and what Take in takes in with it (G1.3, B-84). */
   also?: string
-  /** Take in (with whose side is taken of each file that clashes, and what the card shows) or Discard. */
+  /** Take in (with what the card shows) or Discard. */
   /** `said`: of a branch's card, keep the branch, and which way it goes (K-dal-takim D2) - only where there is one. */
-  onDecide: (decision: SpawnDecision, choices?: Choices, shown?: Shown, said?: BranchSaid) => Promise<void>
-  /** Commit the files that were taken, with this message. */
-  onCommit?: (message: string, hooks?: 'with' | 'without') => Promise<void>
+  onDecide: (decision: SpawnDecision, shown?: Shown, said?: BranchSaid) => Promise<void>
 }
 
 /** The card's own button: none on a kept copy with nothing left to take, Merge or Open pull request on a branch, else Take in. */
 const approveOf = (kept: boolean, open: number, branch: Branch | null, pr: boolean) =>
   kept && open === 0 ? undefined : branch ? (pr ? 'Open pull request' : 'Merge') : 'Take in'
 
-/** Beside it: let an agent resolve a branch's conflicts. */
-const alsoOf = (merge: Merge, branch: Branch | null) =>
-  branch?.resolve
-    ? { label: 'Let an agent resolve the conflicts', run: () => useApp.getState().resolveMerge(merge.id) }
-    : undefined
-
 /**
- * One card for everything an agent changed in its working copy: the files, each with its
- * diff against the project as it is now; apart from them the ones the project changed too -
- * those that went together by themselves, and those of which you say whose side is taken.
- * Take in takes what the card shows; Discard throws the copy away. Once it is in the project,
- * the card goes on with the commit of those files, where that is offered.
+ * One card for everything an agent changed: on a branch, Merge or Open pull request; in a kept copy, the files, each
+ * with its diff against the project as it is now - Take in takes those your project did not change since, and the
+ * rest are said, to copy by hand. Discard throws the branch or the copy away. Once it is in, the card says the commit
+ * or the pull request it went in as.
  */
 /** 0.1.14: the work the Orchestrator took in with take_in - and the words it quoted as the user's, as it gave them:
  * never checked as theirs (KOLONİ masked them; shown as text, never markup). Work whose own tests did not vouch for
@@ -570,8 +396,7 @@ function redWords(tests: string, moved: string | null | undefined): string {
   return 'its tests did not run'
 }
 
-export function MergeCard({ merge, name: given, unfinished = false, also = '', onDecide, onCommit }: Props) {
-  const [choices, setChoices] = useState<Picks>({})
+export function MergeCard({ merge, name: given, unfinished = false, also = '', onDecide }: Props) {
   // K-dal-takim D2: "Keep this branch after merging", and - where the card asks - which way finished work goes.
   const [keep, setKeep] = useState(false)
   const [way, setWay] = useState<'merge' | 'pull_request'>('merge')
@@ -584,16 +409,12 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
   const name = titleOf(given, teams)
   const kept = isKept(merge)
   if (merge.status !== 'pending' && !kept) {
-    const step = merge.commit ? <CommitStep merge={merge} name={name} onCommit={onCommit ?? (async () => {})} /> : null
+    const step = merge.commit ? <Committed merge={merge} name={name} /> : null
     return merge.taken?.by === 'orchestrator' ? <TakenBy taken={merge.taken} step={step} /> : step
   }
   const got = filesOf(merge.files)
-  const { ready, merged, clashes, differing, open } = got
-  const said = saidOf(clashes, choices)
-  const shown = Object.fromEntries(
-    [...ready, ...merged, ...clashes, ...differing].flatMap(f => (f.shown ? [[f.path, f.shown]] : [])),
-  )
-  const unsaid = clashes.length - Object.keys(said).length
+  const { ready, byHand, open } = got
+  const shown = Object.fromEntries([...ready, ...byHand].flatMap(f => (f.shown ? [[f.path, f.shown]] : [])))
   const look = worthALook(merge.files)
   const { branch, inTheWay, pr } = branchOf(merge, kept, way)
 
@@ -619,7 +440,7 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
           {branch.not_taken}
         </div>
       )}
-      {branch && inTheWay > 0 && notMergedYet(branch, pr, name)}
+      {branch && inTheWay > 0 && notMergedYet(branch, pr)}
       {look.length > 0 && (
         <div className="muted cmd-approval-note merge-note" role="note" aria-label="Worth a look">
           <span className="tag tag-warn">Worth a look</span>{' '}
@@ -634,29 +455,7 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
     </>
   )
 
-  /** The files both sides changed, whose side of each you say: nothing is taken in until you have. */
-  const clashFiles = () => (
-    <div className="merge-files" role="group" aria-label="Changed on both sides">
-      <div className="kicker">Changed on both sides</div>
-      {clashes.map(file => (
-        <Clash
-          key={file.path}
-          file={file}
-          name={name}
-          choice={pickOf(choices, file)}
-          onChoose={side => setChoices(c => pick(c, file, side))}
-        />
-      ))}
-      <div className="muted cmd-approval-note">
-        {unsaid > 0
-          ? `Say whose side is taken of ${unsaid === 1 ? 'this file' : `each of these, ${unsaid} still`}: until then nothing is taken in${merge.check && !kept ? ', and Take in runs its test on what you chose first' : ''}.`
-          : 'Take in takes what you chose.'}{' '}
-        Nothing is chosen for you; which side is newer is only said.
-      </div>
-    </div>
-  )
-
-  /** The files offered: to take in, merged with the project's changes, changed on both sides, and differing from the project. */
+  /** The files to take in, and those to copy by hand. */
   const groups = () => (
     <>
       {ready.length > 0 && (
@@ -666,9 +465,7 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
           ))}
         </div>
       )}
-      {merged.length > 0 && mergedFiles(merged, name)}
-      {clashes.length > 0 && clashFiles()}
-      {differing.length > 0 && differingFiles(differing, name)}
+      {byHand.length > 0 && byHandFiles(byHand, merge.kept_in)}
     </>
   )
 
@@ -689,17 +486,15 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
       kicker={kickerOf(name, kept, branch, pr, got)}
       // (A branch's Merge and Open pull request are their own acts: what reaches git, not a copy taken in.)
       approve={approveOf(kept, open, branch, pr)}
-      approveOff={unsaid > 0}
       off={merge.check?.state === 'running'}
       reject="Discard"
       onDecide={decision =>
         decision !== 'approve'
           ? onDecide(decision)
           : branch && (keep || branch.ask_way)
-            ? onDecide(decision, said, shown, { keep_branch: keep, ...(branch.ask_way && { way }) })
-            : onDecide(decision, said, shown)
+            ? onDecide(decision, shown, { keep_branch: keep, ...(branch.ask_way && { way }) })
+            : onDecide(decision, shown)
       }
-      also={alsoOf(merge, branch)}
     >
       {heads()}
       {groups()}

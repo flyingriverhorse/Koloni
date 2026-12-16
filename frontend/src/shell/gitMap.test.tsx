@@ -110,21 +110,15 @@ test('each copy says how it stands in words, and how it gets back to the project
     ],
     ['copies', 'Tester', 'kept', 'in its copy · nothing was taken · goes in only once it is taken in', 'Look'],
   ])
-  // A chat that does not ask (0.1.14): in a turn you started it waits on its card when it finishes - the
-  // Orchestrator or you take it in; a To-do task's turn takes it in by itself.
+  // Whatever the chat's level or the turn - a To-do task's, one where a team's recipe ran - it waits on its card when
+  // it finishes: KOLONİ takes nothing in by itself.
   const unasked = { ...state, conversation: { ...conversation, permission_mode: 'full_auto' as const } }
-  expect(gitRows(git(), unasked)[0].small).toBe(
-    '2 files so far · works in its own copy (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
-  )
   const task = { ...unasked, runs: [run('r', 'running', { task_id: 't' })] }
-  expect(gitRows(git(), task)[0].small).toBe(
-    '2 files so far · works in its own copy (Codex) · goes into main when it finishes',
-  )
-  // (and so does a turn where a team's recipe ran)
   const recipe = { ...unasked, runs: [run('r', 'running', { teams: [{} as NonNullable<Run['teams']>[number]] })] }
-  expect(gitRows(git(), recipe)[0].small).toBe(
-    '2 files so far · works in its own copy (Codex) · goes into main when it finishes',
-  )
+  for (const one of [unasked, task, recipe])
+    expect(gitRows(git(), one)[0].small).toBe(
+      '2 files so far · works in its own copy (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
+    )
 })
 
 test('other branches are compared with the project’s, and what an agent said is held against git', () => {

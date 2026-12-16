@@ -102,7 +102,6 @@ const on = {
   onDecideSpawn: vi.fn(),
   onDecideRole: vi.fn(),
   onDecideMerge: vi.fn(async () => {}),
-  onCommitMerge: vi.fn(),
   onAnswer: vi.fn(async () => {}),
 }
 const known = { roles: [], providers: [] }
@@ -161,8 +160,10 @@ test('each is answered from the list, at its own card; a question no longer aske
   const decisions = questions
   await userEvent.click(within(decisions).getByRole('button', { name: 'Run once' }))
   expect(on.onDecideCommand).toHaveBeenCalledWith('cmd', 'once')
-  // B-128: the clash's card is here, with whose file to take.
-  expect(within(decisions).getByRole('radiogroup', { name: /config\/app\.yaml/ })).toBeInTheDocument()
+  // B-128: the clash's card is here, its file to copy by hand.
+  expect(
+    within(within(decisions).getByRole('group', { name: 'Copy by hand' })).getByText('config/app.yaml'),
+  ).toBeVisible()
 
   const ready = screen.getByRole('region', { name: 'Ready to take in' })
   await userEvent.click(within(ready).getByRole('button', { name: 'Take in' }))

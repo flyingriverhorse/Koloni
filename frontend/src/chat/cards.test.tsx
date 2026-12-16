@@ -152,7 +152,7 @@ test('a copy’s card says Take in, as the recipe’s card and the counts do; Di
   // (what the copy holds and what Discard deletes stays in sight)
   expect(folded(/made these in a working copy of its own/)).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Take in' }))
-  expect(onDecide).toHaveBeenCalledWith('approve', {}, {})
+  expect(onDecide).toHaveBeenCalledWith('approve', {})
   expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument()
 })
 
@@ -239,7 +239,6 @@ const on = {
   onDecideSpawn: vi.fn(),
   onDecideRole: vi.fn(),
   onDecideMerge: vi.fn(async () => {}),
-  onCommitMerge: vi.fn(),
   onAnswer: vi.fn(async () => {}),
 }
 const chat = convState({

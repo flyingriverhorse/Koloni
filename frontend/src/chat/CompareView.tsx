@@ -4,7 +4,7 @@ import type { Compare, CompareSide, Provider } from '../api/types'
 import type { SpawnDecision } from '../agents/SpawnApproval'
 import { isKept } from '../changes/copies'
 import { DiffView } from '../changes/DiffView'
-import { type Choices, MergeCard, type Shown } from '../changes/MergeCard'
+import { MergeCard, type Shown } from '../changes/MergeCard'
 import { modelName } from '../shell/modelName'
 import type { ConvState } from '../state/applyEvent'
 import { money } from '../usage/cost'
@@ -18,8 +18,7 @@ interface Props {
   /** Take one side's work into the project (its turn), or throw both away (null). */
   onDecide: (compareId: string, runId: string | null) => Promise<Compare>
   /** The chosen side's card, where files of it clash with the project as it is now. */
-  onDecideMerge: (mergeId: string, decision: SpawnDecision, choices?: Choices, shown?: Shown) => Promise<void>
-  onCommitMerge: (mergeId: string, message: string, hooks?: 'with' | 'without') => Promise<void>
+  onDecideMerge: (mergeId: string, decision: SpawnDecision, shown?: Shown) => Promise<void>
 }
 
 const WAITING: Record<string, string> = {
@@ -59,7 +58,7 @@ const sideMeta = (side: CompareSide) => (
  * it changed in its own copy (with their diffs), its time, tokens and cost. Nothing of either is in
  * the project until you pick one; the other's work is thrown away.
  */
-export function CompareView({ compareId, state, providers, onLoad, onDecide, onDecideMerge, onCommitMerge }: Props) {
+export function CompareView({ compareId, state, providers, onLoad, onDecide, onDecideMerge }: Props) {
   const [compare, setCompare] = useState<Compare | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -125,14 +124,13 @@ export function CompareView({ compareId, state, providers, onLoad, onDecide, onD
       <>
         <div role="status" className="muted cmd-approval-note">
           {left.files.some(f => f.state === 'conflict')
-            ? 'The project changed meanwhile: say whose side is taken where they clash.'
+            ? 'The project changed meanwhile: Take in takes what it did not change; copy the rest by hand.'
             : 'Not all of it could be taken yet: decide on its card.'}
         </div>
         <MergeCard
           merge={left}
           name={short(chosen)}
-          onDecide={(decision, choices, shown) => onDecideMerge(left.id, decision, choices, shown)}
-          onCommit={(message, hooks) => onCommitMerge(left.id, message, hooks)}
+          onDecide={(decision, shown) => onDecideMerge(left.id, decision, shown)}
         />
       </>
     )

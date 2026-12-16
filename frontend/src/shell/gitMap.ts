@@ -1,4 +1,4 @@
-import type { Agent, GitStatus } from '../api/types'
+import type { GitStatus } from '../api/types'
 import { since } from '../board/columns'
 import { copyFiles, copyLine, copyStands } from '../changes/copies'
 import type { ConvState } from '../state/applyEvent'
@@ -63,17 +63,10 @@ export function team(state: ConvState | null, branch: string): string | null {
 const folder = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase()
 
 /**
- * How an agent at work's copy reaches the project's branch: in a chat turn you started (0.1.14), it waits on its card
- * when it finishes - the Orchestrator's take_in or your Take in puts it in; a To-do task's or ☾ Away job's turn takes it
- * in by itself when it finishes.
- * A turn where a team's recipe ran (`teams`) keeps that way too: its copy goes in by itself.
+ * How an agent at work's copy reaches the project's branch: it waits on its card when it finishes - the Orchestrator's
+ * take_in or your Merge puts it in. KOLONİ takes nothing in by itself, whatever the turn.
  */
-function wayIn(state: ConvState, agent: Agent, trunk: string) {
-  const run = state.runs.find(r => r.id === agent.run_id)
-  return run?.by_user && !run.task_id && !run.unattended && !run.teams?.length
-    ? `waits on its card when it finishes: the Orchestrator or you take it into ${trunk}`
-    : `goes into ${trunk} when it finishes`
-}
+const wayIn = (trunk: string) => `waits on its card when it finishes: the Orchestrator or you take it into ${trunk}`
 
 /**
  * The open chat's working copies (`state`, of this project), each by how it stands (`copyStands`). A copy goes into the
@@ -110,7 +103,7 @@ function copyRows(git: GitStatus, state: ConvState): Row[] {
     else if (stands === 'at work') {
       const n = copyFiles(state, agent)
       const how = `${where}${agent.provider_name ? ` (${agent.provider_name})` : ''}`
-      const small = line(n && `${many(n, 'file')} so far`, how, wayIn(state, agent, trunk))
+      const small = line(n && `${many(n, 'file')} so far`, how, wayIn(trunk))
       rows.push({
         key,
         section: 'copies',

@@ -455,20 +455,16 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   /** Open or decline a sub-agent that waits for a decision. Throws ApiError. */
   decideSpawn(agentId: string, decision: 'approve' | 'reject'): Promise<void>
   /**
-   * Take an agent's changes into the project - with whose side is taken of each file that clashes, and what its card
-   * showed of each file (nothing is taken where one moved since: a 409) - or discard them. Throws ApiError.
+   * Take an agent's changes into the project - a branch's Merge or pull request (`said`), or a kept copy's Take in all,
+   * with what its card showed of each file (nothing is taken where one moved since: a 409) - or discard them. Throws
+   * ApiError.
    */
   decideMerge(
     mergeId: string,
     decision: 'approve' | 'reject',
-    choices?: Record<string, 'agent' | 'project'>,
     shown?: Record<string, (string | null)[]>,
     said?: BranchSaid,
   ): Promise<void>
-  /** K-dal-takim D2: an agent puts a branch's conflicts together in its worktree; the card asks again. Throws ApiError. */
-  resolveMerge(mergeId: string): Promise<void>
-  /** Commit the files that were taken from an agent, they alone, with this message. Throws ApiError. */
-  commitMerge(mergeId: string, message: string, hooks?: 'with' | 'without'): Promise<void>
   /** Create or decline a role an agent asked for; or let a path outside the project be opened once, for its folder, or not. Throws ApiError. */
   decideRole(
     toolCallId: string,
@@ -1870,20 +1866,9 @@ export const useApp = create<AppStore>()((set, get) => {
       await api.post(`/agents/${agentId}/${decision}`)
     },
 
-    async decideMerge(mergeId, decision, choices, shown, said) {
-      await api.post(
-        `/merges/${mergeId}/${decision}`,
-        decision === 'approve' ? { choices: choices ?? {}, shown, ...said } : undefined,
-      )
-      // (What comes of it - the files taken, the commit offered - arrives as events.)
-    },
-
-    async resolveMerge(mergeId) {
-      await api.post(`/merges/${mergeId}/resolve`)
-    },
-
-    async commitMerge(mergeId, message, hooks) {
-      await api.post(`/merges/${mergeId}/commit`, { message, hooks })
+    async decideMerge(mergeId, decision, shown, said) {
+      await api.post(`/merges/${mergeId}/${decision}`, decision === 'approve' ? { shown, ...said } : undefined)
+      // (What comes of it - the files taken, the merge's commit - arrives as events.)
     },
 
     async decideRole(toolCallId, decision, scope) {
