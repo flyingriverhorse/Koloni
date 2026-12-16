@@ -3,8 +3,7 @@ import { type ReactNode, useState } from 'react'
 import { useNow } from '../agents/useNow'
 import { api, errorText } from '../api/client'
 import type { Message } from '../api/types'
-import { useApp } from '../state/store'
-import { keptCount, originUndone, runClock } from './checked'
+import { runClock } from './checked'
 import { type Folded, type Shown, SUMMARY_FROM, sortChecked, summaryParts } from './checkedGroups'
 
 type Row = NonNullable<Message['checked']>[number]
@@ -36,16 +35,10 @@ export function CheckedSection({ message, over, latest }: { message?: Message; o
   )
 }
 
-/** The latest answer's buttons: Keep N as the count (N10b: not once the answer its lines come from is undone), Run these. */
+/** The latest answer's button: Run these. */
 function LatestActions({ rows, runId }: { rows: Row[]; runId: string | null }) {
-  const undone = useApp(s => Boolean(s.conv && runId && originUndone(s.conv, runId)))
   const offer = rows.find(row => row.kind === 'ci_offer')?.offer
-  return (
-    <>
-      <KeepCount runId={undone ? null : runId} rows={rows} />
-      {runId && offer && <RunThese runId={runId} offer={offer} />}
-    </>
-  )
+  return runId && offer ? <RunThese runId={runId} offer={offer} /> : null
 }
 // The groups left open, by their section's message and group: kept while the page is open (a reload folds them again).
 const opened = new Set<string>()
@@ -177,31 +170,6 @@ function PutBack({ runId }: { runId: string }) {
 /** " (2:14)": how long it has run, read every second. */
 export function RunningFor({ since }: { since: string }) {
   return <span className="muted"> ({runClock(since, useNow(1000))})</span>
-}
-
-/** 0.1.14: the user's word that the tests this turn's work in the project took away were meant to go - its count is the project's from now on (said on its row); never an agent's. */
-function KeepCount({ runId, rows }: { runId: string | null; rows: Row[] }) {
-  const [said, setSaid] = useState<string | null>(null)
-  const count = keptCount(rows)
-  if (count === null || !runId) return null
-  return (
-    <span className="checked-fix">
-      <button
-        type="button"
-        className="btn btn-small"
-        title="These tests were meant to go: later checks are measured against this count"
-        onClick={() =>
-          api.post(`/runs/${runId}/green/keep`).then(
-            () => setSaid(null),
-            err => setSaid(errorText(err)),
-          )
-        }
-      >
-        Keep {count} as the count
-      </button>
-      {said && <span role="alert">{said}</span>}
-    </span>
-  )
 }
 
 /** S8 (decision 3): the CI lines offered under the answer - Run these approves exactly them, once a project; a change to a workflow asks again. */

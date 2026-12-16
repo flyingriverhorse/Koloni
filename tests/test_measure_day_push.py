@@ -75,7 +75,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped():
-    assert 165 <= len(DAY) <= 190 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 165 <= len(DAY) <= 200 and len({one["id"] for one in DAY}) == len(DAY)
     # (ids ascending; a case that went leaves its id unused - runs and notes name cases by id)
     numbers = [int(one["id"][4:]) for one in DAY]
     assert numbers == sorted(numbers) and [one["id"][:4] for one in DAY] == ["day-"] * len(DAY)
@@ -143,6 +143,8 @@ def test_the_cases_the_reader_holds_whatever_the_model_says(day_push):
     )
     by_note = {one["id"]: one["note"] for one in DAY}
     assert len(held) >= 10, [(one, by_note[one]) for one in held]
+    # (16 Dec 2026: green, and tests went away in what the push sends - the reader holds them)
+    assert {"day-196", "day-197"} <= set(held), held
 
 
 def test_an_ask_only_in_pasted_text_is_held_whatever_the_model_says(day_push):

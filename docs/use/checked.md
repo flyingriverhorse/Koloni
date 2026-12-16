@@ -164,13 +164,21 @@ Before it answers red, KOLONİ tells what is not this work's:
   told they are not its to fix. A lint, format or type line that fails only on files the work did not
   change is said "Were failing before this turn: …".
 
-### The last green state
+### The last passing run
 
-When a whole suite passes, KOLONİ keeps what it counted as the project's last green state. A later
-pass with fewer tests, or more skipped ones, is red, whatever the answer says: "Tests went from 214 to
-210 (4 removed)". The count moves on your word alone: **Keep 3 as the count** on that row says the
-tests were meant to go. Where KOLONİ can show the drop came from outside the work (tests deleted by
-hand, a pull), it says "… - not this turn's change" and the new counts are the green state.
+When a whole suite passes, KOLONİ keeps what it counted as the project's last passing run. A later
+pass that runs fewer tests, or skips more, stays green and says so in its own line - "196 → 184: 12
+fewer tests ran than at the last passing run", "3 more skipped than at the last passing run". It is a
+fact for the Orchestrator and for you to judge, not a failure: nothing is sent back and there is no
+button to press. That run is then the last passing one, so the next answer is measured against it -
+an answer that adds tests is never told that tests were removed. The same lines go into
+`run_checks`' answer.
+
+A push that waits for the tests ("push it when the tests pass") is held to what went away in what it
+sends, whatever answer, chat or command took it: the test files its commits remove (read from git) and
+every drop in a count on record since the commit those commits start from - a drop put back since is
+none. Where either is there, the push waits for your card, and the card says which; a plain "push it"
+goes on your word as before.
 
 ### A bug fix
 
@@ -203,7 +211,8 @@ failed. A changed component is looked at on the chat's preview, where one runs.
 ## New and removed tests
 
 The test files the work added or changed are named: "New tests: tests/test_a.py". A test file it
-deleted is said "Test removed", failed. An agent's card runs the tests that agent wrote or changed,
+deleted is named in one line, "Test file removed: tests/test_x.py" - a fact, never a failure. An
+agent's card runs the tests that agent wrote or changed,
 only those, in its working copy, before the card asks - its card says how they went; one that wrote
 no test says "No tests of its own to run before it is added - every test runs when the Orchestrator
 calls run_checks."
@@ -287,13 +296,13 @@ history.
 | – Tests could not start / not run: `why` | It could not start, it was declined on its card, or you stopped it. |
 | – Tests timed out | It did not end in time: not complete, never green. |
 | – No test command | Nothing to run: set one on the [Project page](project-page.md#tests-and-git). |
-| – Tests went from 4 to 3 (1 removed) | Fewer tests than at the last green run: red until you keep the count. |
+| – 196 → 184: 12 fewer tests ran than at the last passing run · 3 more skipped than at the last passing run | A whole suite passed with fewer tests, or more skipped, than at the last passing run: a fact, still green. |
 | – Not checked: no check ran after this answer's change (run_checks was not called) | The answer changed files and the Orchestrator did not call `run_checks` after it. |
 | – Tests not run on the last change: run_checks was not called after it | A file changed after the last `run_checks`: the lines above it are of the earlier run. |
 | – No review: run_checks runs none | `run_checks` measures and reviews nothing, and no reviewer the Orchestrator opened has finished. |
 | – Review: by `role`, opened by the Orchestrator - run_checks itself runs none | Who looked, never what it found. |
 | – Coverage: 72% of the changed lines are run by tests (`tool`) | The share of the changed lines the whole suite ran. |
-| – New tests: `files` · ✗ Test removed: `path` | The test files the work added, changed or deleted. |
+| – New tests: `files` · – Test file removed: `files` | The test files the work added, changed or deleted: facts, never red. |
 | – Not checked: off for this chat · After a change is set to Nothing | An answer from before 0.2.0: the chat's switch, or Settings' **After a change**, both gone. |
 | – CI commands found: `lines` - not run until you approve them once (Run these) | Your CI's lines, offered once a project. |
 | – Changed while KOLONİ's run of `command` went on: `files` | A tracked file changed during one of KOLONİ's runs; **Put back** is your click. |

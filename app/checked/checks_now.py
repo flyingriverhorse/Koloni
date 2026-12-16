@@ -71,18 +71,18 @@ def verdict(
     said: str | None,
     *,
     review: str | None,
-    gone_tests: list[str],
 ) -> str:
     """What a pass of the checks says.
-    Red: what failed is said (`said`), a row failed (also one that failed before this turn),
-    the Reviewer holds, or a test was deleted. Green: none of that, a test command
+    Red: what failed is said (`said`), a row failed (also one that failed before this turn), or
+    the Reviewer holds - fewer tests, more skipped or a test file removed are notes, facts for
+    whoever reads them (the owner, 16 Dec 2026). Green: none of that, a test command
     passed, no row that `tests_row` made for a command not the user's own (`own` False) passed
     without a count of tests that ran read from its output (`test_found.ran_some`: its exit code
     alone is not enough), and no row is not run, still running or timed out. Anything else is not
     complete: only documents changed, no test command, such an uncounted pass, a run that did not
     end or could not start."""
     states = {one["state"] for one in rows}
-    if said is not None or "failed" in states or review == "HOLD" or gone_tests:
+    if said is not None or "failed" in states or review == "HOLD":
         return RED
     passed = [one for one in rows if one["kind"] == "tests" and one["state"] == "passed"]
     # (only `tests_row`'s "not the user's own" bars: a row that says nothing of it reads as before)

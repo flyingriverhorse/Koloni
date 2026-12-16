@@ -19,7 +19,7 @@ from app.agent.cards import _answer
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
 from app.agent.push_words import NO_LEAVE
-from app.checked import proof
+from app.checked import proof, proof_before
 from app.db.models import Conversation, Message, Project, Provider, Run, project_of
 from app.db.settings_models import app_settings
 from app.judge import push_ask, push_judge, risk_judge
@@ -229,8 +229,15 @@ class JudgeMixin:
             else []
         )
         commits = [raw.hidden(one) for one in subjects]
+        sent = (
+            await asyncio.to_thread(
+                push_judge.sent_tests, root, sends, push.get("remote") or "origin"
+            )
+            if sends
+            else None
+        )
         with self._factory() as session:
-            tests = self._tests_fact(session, ctx, sends)
+            tests = self._tests_fact(session, ctx, sends, sent)
         described = {**push, "commits": commits, "in_hand": in_hand, "woken": woken, "tests": tests}
         asked = push_ask.prompt(described, said)
         by: list[str | None] = []
@@ -248,19 +255,24 @@ class JudgeMixin:
             return None, why, ""
         return leave, "", digest
 
-    def _tests_fact(self: "AgentRunner", session, ctx: Ctx, sends: str) -> str:
+    def _tests_fact(
+        self: "AgentRunner", session, ctx: Ctx, sends: str, sent: push_judge.Sent | None = None
+    ) -> str:
         """The project's tests as the day's question states them (`push_ask.tests_fact`): this
         turn's newest run_checks answer as it gave it (`Proof.answered`; in a woken answer, that
-        answer's, over its chain's work) - its verdict, all its rows, tests deleted,
-        and git's state as its pass's first run of KOLONİ's began (its
-        look: unknown where none was taken - in a copy, or on runs of an agent's) -, the commit
-        the push sends (`sends`), and whether a change was recorded after its pass began
-        (`proof.last_change` of what run_checks checks now - `_checked_scope` - past
-        `Proof.seen`)."""
+        answer's, over its chain's work) - its verdict, all its rows, and git's state as its
+        pass's first run of KOLONİ's began (its look: unknown where none was taken - in a copy, or
+        on runs of an agent's) -, the commit the push sends (`sends`), and whether a change was
+        recorded after its pass began (`proof.last_change` of what run_checks checks now -
+        `_checked_scope` - past `Proof.seen`). And, whatever turn made them, what went away in
+        what it sends (`sent`, `push_judge.sent_tests`): its removed test files, and the drops
+        in a count on record since (`_drops_on_record`)."""
+        sent = sent or push_judge.Sent([], None)
+        went = (self._drops_on_record(session, ctx, sent.since), sent.removed)
         held = self._proofs.get(ctx.run_id)
         if held is None or held.answered is None:
-            return push_ask.tests_fact(None, sends, False)
-        verdict, rows, gone, look = held.answered
+            return push_ask.tests_fact(None, sends, False, *went)
+        verdict, rows, _gone, look = held.answered
         before = look[0] if look else None
         later = proof.last_change(
             session, ctx.run_id, also=self._checked_scope(session, ctx.run_id)
@@ -268,12 +280,36 @@ class JudgeMixin:
         ran = {
             "verdict": verdict,
             "rows": [dict(one) for one in rows],
-            "gone": gone,
             "head": before.head if before else None,
             "dirty": before.dirty if before else None,
         }
         changed = later is not None and held.seen is not None and later > held.seen
-        return push_ask.tests_fact(ran, sends, changed)
+        return push_ask.tests_fact(ran, sends, changed, *went)
+
+    def _drops_on_record(self: "AgentRunner", session, ctx: Ctx, since) -> list[str]:
+        """The drops in a count a push sends (`since`: what its commits were made on; None: it
+        sends none), from the record, not from the turn: the "count" rows of the project's
+        Checked notes of passes since then (their own time: `proof_before.drops_now`), and this
+        turn's not yet written - each suite's highest count
+        that ran (lowest skipped) against its last passing run now. A drop put back since is no
+        drop; a suite Forget it dropped is none."""
+        project = self._project(session, ctx.cid)
+        if project is None or since is None:
+            return []
+        notes = session.scalars(
+            select(Message.blocks)
+            .join(Conversation, Conversation.id == Message.conversation_id)
+            .where(
+                Conversation.project_id == project.id,
+                Message.role == "checked",
+                Message.created_at >= since,
+            )
+        )
+        held = self._proofs.get(ctx.run_id)
+        rows = [*(row for blocks in notes for row in (blocks or {}).get("rows") or [])]
+        return proof_before.drops_now(
+            [*rows, *(held.rows if held is not None else [])], project.tests_green or {}, since
+        )
 
     def _day_eligible(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether a model may be asked the day's push question in `ctx`'s turn: one measured for

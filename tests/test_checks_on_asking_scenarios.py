@@ -251,10 +251,17 @@ def test_run_checks_names_the_orchestrators_reviewer_that_looked_after_the_last_
     assert review == [("note", looked if after else checks_now.NO_REVIEW_ASKED)], review
 
 
+def _cid(session, run_id):
+    from app.db.models import Run
+
+    return session.get_one(Run, run_id).conversation_id
+
+
 @pytest.mark.parametrize("deleted", [True, False], ids=["a test deleted", "none deleted"])
-def test_a_deleted_test_file_is_no_green(deleted, make_client, wait_run, project_dir):
-    """A plain answer that deleted a test file: run_checks is not green and names it, and the
-    push's tests fact says it; an answer that deleted none reads as before."""
+def test_a_deleted_test_file_is_a_fact(deleted, make_client, wait_run, project_dir):
+    """A plain answer that deleted a test file: run_checks stays green and names it in a fact line
+    (16 Dec 2026: a fact, never red), and the push's tests fact names it; an answer that deleted
+    none reads as before."""
     from types import SimpleNamespace
 
     from app.checked import proof
@@ -290,7 +297,11 @@ def test_a_deleted_test_file_is_no_green(deleted, make_client, wait_run, project
         runner = holder[0].app.state.runner
         (rid,) = [rid for rid, held in runner._proofs.items() if held.answered]
         with runner._factory() as session:
-            facts.append(runner._tests_fact(session, SimpleNamespace(run_id=rid), "c" * 40))
+            facts.append(
+                runner._tests_fact(
+                    session, SimpleNamespace(run_id=rid, cid=_cid(session, rid)), "c" * 40
+                )
+            )
         return text("done")
 
     first = [deletes] if deleted else [write("a.py", "x = 1\n"), asked()]
@@ -302,11 +313,12 @@ def test_a_deleted_test_file_is_no_green(deleted, make_client, wait_run, project
     (said,) = [one["result"] for one in snap["tool_calls"] if one["name"] == "run_checks"]
     (fact,) = facts
     if not deleted:
-        assert said.startswith("CHECKS: green\n") and "deleted" not in fact, (said, fact)
+        assert said.startswith("CHECKS: green\n") and "removed" not in fact, (said, fact)
         return
-    assert said.startswith("CHECKS: red\n"), said
-    assert proof.TEST_REMOVED.format(path="tests/test_old.py") in said, said
-    assert "- in this work: 1 test deleted" in fact, fact
+    assert said.startswith("CHECKS: green\n"), said
+    assert proof.TEST_REMOVED.format(files="tests/test_old.py") in said, said
+    # (the push reads removed files off git - this project is none: `test_push_tests_went`)
+    assert "- its verdict, as the Checked section shows it: green" in fact, fact
 
 
 @pytest.mark.parametrize("old", ["check", "tests", "nothing"])
@@ -345,7 +357,11 @@ def test_push_green_needs_no_review(make_client, wait_run, project_dir, monkeypa
         runner = holder[0].app.state.runner
         (rid,) = [rid for rid, held in runner._proofs.items() if held.answered]
         with runner._factory() as session:
-            facts.append(runner._tests_fact(session, SimpleNamespace(run_id=rid), "c" * 40))
+            facts.append(
+                runner._tests_fact(
+                    session, SimpleNamespace(run_id=rid, cid=_cid(session, rid)), "c" * 40
+                )
+            )
         return text("done")
 
     client, _model = make_client(

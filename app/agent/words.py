@@ -294,7 +294,9 @@ REVIEW_YOURS = (
 RUN_CHECKS_LEAD = (
     'When the user ties a step to a condition ("if the tests pass, commit / push / merge"), call '
     "run_checks, wait for its answer, and take that step only on `CHECKS: green`; otherwise fix "
-    "the work or tell the user - never assume the condition holds."
+    "the work or tell the user - never assume the condition holds. A green answer may say that "
+    "fewer tests ran than at the last passing run, or that a test file was removed: a fact for "
+    "you to judge and to say in your answer."
 )
 # What the work turn of an approved plan is told (`api.runs.start_work`): KOLONİ's words, never
 # the user's - the plan follows it, word for word (`chain.plan_work` reads the turn by it).
