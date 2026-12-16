@@ -18,8 +18,6 @@ Each is pinned nowhere else in that order:
   commits are not on origin. With take_in a pull request is the user's click alone
   (test_take_in_branch::test_a_pull_request_projects_branch_waits_take_in_never_pushes_and_the_click_opens_it,
   ::test_a_pull_requests_ask_is_said_on_the_card_and_nothing_goes_up_before_a_click_may).
-- A pull request whose `gh pr create` failed after its push, opened again by the next click with no
-  second push: parked for a FINDING (its docstring), not with the plain code.
 - A go-on where the stopped agent's branch is checked out elsewhere gets a plain copy, its work
   taken in from it. NOTHING PINS THAT ROUTE WITH TAKE_IN ON: the stopped work keeps its worktree,
   which holds the branch; with that worktree deleted by hand and the branch checked out elsewhere
@@ -39,7 +37,6 @@ from tests.test_dal_takim import (
     RESOLVING,
     STOP_ON_BRANCH,
     clashing,
-    gh_calls,
     keeping,
     on_branch,
     pr_run,
@@ -305,28 +302,6 @@ def test_the_users_own_commits_not_on_origin_never_go_up_with_a_pull_request(
     assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["merges"][0]["commit"]["state"] == "pull_request"
-
-
-def test_a_pull_request_that_failed_after_its_push_is_opened_again_without_a_second_push(
-    make_client, wait_run, repo, github, tmp_path, monkeypatch
-):
-    """FINDING F3b-2 (K3a piece 3b, parked for it - not with the plain take-in code): from a kept
-    card the retry never comes - `_pr_waiting` hands `_pull_request` a new `{}` as `sent` at each
-    click, so the second click pushes again and is refused ("origin already has a branch named
-    koloni/fix: nothing was pushed"), every click after the same."""
-    bare, log = github
-    once = tmp_path / "fail-once"
-    once.write_text("x")
-    monkeypatch.setenv("FAKE_GH_FAIL_ONCE", str(once))
-    client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
-    merge = card(client, cid)
-    assert "was pushed to origin, but gh pr create failed" in merge["branch"]["note"]
-    sha = run(bare, "rev-parse", "refs/heads/koloni/fix")
-    assert client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}}).status_code == 200
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    (merge,) = snap["merges"]
-    assert merge["commit"]["state"] == "pull_request" and merge["commit"]["sha"] == sha
-    assert len([one for one in gh_calls(log) if one[:2] == ["pr", "create"]]) == 2
 
 
 def test_told_to_go_on_where_its_branch_is_checked_out_elsewhere_an_agent_gets_a_copy(

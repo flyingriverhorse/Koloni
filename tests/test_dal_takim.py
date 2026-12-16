@@ -1794,6 +1794,29 @@ def test_a_config_changed_during_the_turn_holds_the_push_for_a_click(
     assert went.json()["commit"]["state"] == "pull_request"
 
 
+def test_a_pull_request_that_failed_after_its_push_is_opened_again_without_a_second_push(
+    make_client, wait_run, repo, github, tmp_path, monkeypatch
+):
+    """F3b-2 (moved from test_dal_takim_old_order, K3b-1): the click pushes, `gh pr create` fails -
+    the card keeps what was pushed (`sent`), and the next click only opens the pull request.
+    Before, each click pushed again and was refused ("origin already has a branch named
+    koloni/fix"), every click after the same."""
+    bare, log = github
+    once = tmp_path / "fail-once"
+    once.write_text("x")
+    monkeypatch.setenv("FAKE_GH_FAIL_ONCE", str(once))
+    client, cid, run_id = pr_run(make_client, repo, lambda: pushed_main(repo))
+    merge = kept(client, cid, wait_run, run_id)
+    first = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    assert first.status_code == 409 and "no pull request was opened" in first.text, first.text
+    sha = run(bare, "rev-parse", "refs/heads/koloni/fix")
+    went = client.post(f"/api/merges/{merge['id']}/approve", json={"shown": {}})
+    assert went.status_code == 200, went.text
+    assert went.json()["commit"]["state"] == "pull_request" and went.json()["commit"]["sha"] == sha
+    assert run(bare, "rev-parse", "refs/heads/koloni/fix") == sha  # (pushed once)
+    assert len([one for one in gh_calls(log) if one[:2] == ["pr", "create"]]) == 2
+
+
 def test_a_push_carries_no_tag_nor_unpushed_commit_and_runs_gits_own_receive_pack(
     repo, runtime, tmp_path
 ):

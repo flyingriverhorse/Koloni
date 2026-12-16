@@ -699,9 +699,10 @@ class TakeInMixin:
             check = session.get_one(Merge, merge_id).check
             way = session.get_one(Project, session.get_one(Conversation, ctx.cid).project_id)
             seen = (pr["config"], None if said.get("way") else way.finish_way)
+        sent = state.setdefault("sent", {})  # (pushed, `gh pr create` failed: the next only opens)
         try:
             opened = await self._pull_request(
-                ctx, copy, look, pr["repo"] or "", state.get("line") or "", check, {}, seen
+                ctx, copy, look, pr["repo"] or "", state.get("line") or "", check, sent, seen
             )
         except git.Refused as exc:
             state["note"] = f"no pull request was opened: {exc}"
