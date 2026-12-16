@@ -7,11 +7,15 @@ me step: a failure's card and the recipe's drawn end (`ASK_FIRST_END`, words) ar
 the user's Stop still stops the row. Seen live: "... don't ask me, decide yourselves" - two teams sat
 at their Ask me cards till morning."""
 
+import pytest
+
 from app.agent import take_in_gates
 from app.agent.chat_rows_mixin import ASK_FIRST_END, NOT_ASKED
 from app.db.models import Project
+from app.toolbox.tools_at_work import NOT_THEIRS as TURN_NOT_THEIRS
 from tests.conftest import over
-from tests.test_chat_flow import text
+from tests.fakes import ScriptedExecutor
+from tests.test_chat_flow import not_the_users, text
 from tests.test_chat_teams_scenarios import OWN, pick, teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
@@ -141,27 +145,76 @@ def test_without_the_users_sentence_the_ask_me_card_asks_as_before(
     assert not [one for one in lines(snap) if "not asked" in one], lines(snap)
 
 
+@pytest.mark.parametrize(
+    "said, content, refused",
+    [
+        # (Words of the Orchestrator's own, or of an agent's report: never the user's leave.)
+        ("decide everything yourselves", "Build the greeting page.", NOT_THEIRS),
+        # (A word or two is in any message: as suggest_preference's quote, at least QUOTE_LEAST.)
+        ("ask", MESSAGE, NOT_THEIRS),
+        # (A turn KOLONİ started itself: its message is not the user's.)
+        (SAID, None, TURN_NOT_THEIRS),
+    ],
+)
 def test_a_sentence_that_is_not_the_users_is_refused_and_the_lead_is_not_opened(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, said, content, refused
 ):
-    # (Words of the Orchestrator's own, or of an agent's report: never the user's leave.)
     client, _model = make_client(
-        {
-            "Lead": [opens(said="decide everything yourselves"), text("refused")],
-            LEAD: [text("never opened")],
-        }
+        {"Lead": [opens(said=said), text("refused")], LEAD: [text("never opened")]}
     )
     web = teams_of(client)["Web app"]
-    cid, run_id = chat(
+    rows = (web, asks_after(client, "Spec", "Spec writer", "Write the spec"))
+    if content is None:
+        pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+        cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+        teams = [{"team_id": web["id"], "recipe_id": rows[1]["id"]}]
+        patched = client.patch(
+            f"/api/conversations/{cid}",
+            json={"spawn_approval": "never", "teams_mode": "manual", "teams": teams},
+            headers=OWN,
+        )
+        assert patched.status_code == 200, patched.text
+        run_id = not_the_users(client, cid, MESSAGE)
+    else:
+        cid, run_id = chat(client, project_dir, rows, content=content)
+    snap = wait_run(client, cid, run_id)
+    opened = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent" and t["run_id"] == run_id]
+    assert [(t["status"], refused in t["result"]) for t in opened] == [("failed", True)], opened
+    assert not [a for a in snap["agents"] if a["name"] == LEAD], snap["agents"]
+
+
+def test_a_card_of_a_step_that_showed_no_bug_still_asks(make_client, wait_run, project_dir):
+    # (Bugfix's Reproduce it with no failing test: KOLONİ's card of the same options, not a drawn
+    # Ask me - whether to go on to Fix it with nothing shown is asked all the same.)
+    from tests.test_bugfix_reproduce_scenarios import GREEN, card_at_reproduce, passing
+    from tests.test_bugfix_reproduce_scenarios import LEAD as BACKEND_LEAD
+    from tests.test_chat_teams_scenarios import former
+    from tests.test_recipe_cost_scenarios import THIN, fixed
+
+    client, _model = make_client(
+        {
+            "Lead": [opens(lead=BACKEND_LEAD), text("its lead reports")],
+            BACKEND_LEAD: [*THIN, text("done again")],
+            "Debugger": passing(),
+            "Coder": fixed(),
+        },
+        executor=ScriptedExecutor([GREEN]),
+    )
+    backend = former(client, "Backend / API")["Backend / API"]
+    cid, run_id = begin(
         client,
         project_dir,
-        (web, asks_after(client, "Spec", "Spec writer", "Write the spec")),
-        content="Build the greeting page.",
+        content=MESSAGE,
+        spawn_approval="never",
+        teams_mode="manual",
+        teams=[{"team_id": backend["id"], "recipe_id": None}],
     )
+    card = asked(card_at_reproduce(client, cid))
+    assert "Go on to Fix it" in card["question"], card
+    answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id)
-    (opened,) = by_call(snap)
-    assert opened[0] == "failed" and NOT_THEIRS in opened[1], opened
-    assert not [a for a in snap["agents"] if a["name"] == LEAD], snap["agents"]
+    assert row(snap)["status"] == "stopped", row(snap)
+    assert not [one for one in lines(snap) if "not asked" in one], lines(snap)
 
 
 def test_the_sentence_does_not_answer_a_failed_steps_card_and_stop_still_stops(

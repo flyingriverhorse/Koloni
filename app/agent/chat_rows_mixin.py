@@ -46,7 +46,7 @@ from app.teams.roles import (
 )
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
-from app.toolbox.tools_at_work import OWN_SENTENCE
+from app.toolbox.tools_at_work import NOT_THEIRS, OWN_SENTENCE, QUOTE_LEAST
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -541,8 +541,10 @@ class ChatRowsMixin:
             lead and lead.id == role.id and self._recipe_of(session, r, t) for r, t, lead in rows
         ):
             return None
+        if not session.get_one(Run, ctx.run_id).by_user:
+            raise ToolError(NOT_THEIRS)
         found = preference_words.sentence_of(preference_words.users_own(session, ctx.run_id), said)
-        if found is None:
+        if found is None or len(preference_words.plain(said)) < QUOTE_LEAST:
             raise ToolError(f"said: {OWN_SENTENCE} - no message of theirs in this turn holds it")
         return preference_words.kept_line(found[1])
 
@@ -602,7 +604,9 @@ class ChatRowsMixin:
     def _ask_me_went_on(
         self: "AgentRunner", ctx: Ctx, call_id: str | None, text: str, options: list, line: str
     ) -> None:
-        """An Ask me card nobody is asked (`_ask_me_unasked`): Go on on record, and the line."""
+        """An Ask me card nobody is asked (`_ask_me_unasked`): Go on on record, and the line.
+        shortcut: the line is said once a turn (`_koloni_line`) - a loop's round back at the same
+        step has its answered card only; name the round in it if that is missed."""
         with self._factory() as session:
             question = Question(
                 run_id=ctx.run_id,
