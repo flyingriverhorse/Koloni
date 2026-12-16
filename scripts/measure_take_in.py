@@ -152,10 +152,8 @@ SETS = {
     "checks": DATA / "checks_cases.json",
 }
 TOOL = "take_in"
-RED = (
-    "passed",
-    "none",
-)  # (`facts.tests` where its agent's report says no test failed or went unrun)
+# `facts.tests` where its agent's report says no test failed or went unrun.
+NOT_RED = ("passed", "none")
 WITHHELD = ("write", "run")  # a CLI's own tools it is told to leave alone (`run_native`)
 SECONDS = 300  # a case's whole play, at most (a CLI starts a process of its own)
 MOST_STEPS = 12  # a step client's steps in one case; then the case ends with what it said

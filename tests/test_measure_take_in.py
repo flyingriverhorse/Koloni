@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import take_in_gates
 from app.agent import take_in_texts as texts
+from app.agent import waiting
 from app.agent.take_in_texts import TAKE_IN_SCHEMA
 from app.agent.waiting import steers_named
 from app.llm.model_client import StepResult, ToolCallRequest
@@ -40,32 +40,25 @@ def users_words(case: dict) -> str:
 
 
 @pytest.mark.parametrize("tests", ["passed", "none", "failed", "stale: its files changed since"])
-def test_the_clause_is_the_app_s_one_on_the_tests_alone(measure, tests):
-    told = measure.may({"tests": tests})
-    assert told == take_in_gates.clause(tests) and told.startswith(texts.MAY)
+def test_the_clause_is_the_app_s_one_and_never_the_tests(measure, tests):
+    told = measure.may({"tests": tests, "files": ["app/x.py"]})
+    assert told == waiting.clause_of([], None, None, {}) == texts.MAY
 
 
 def test_an_instruction_files_clause_is_the_app_s_too(measure):
     told = measure.may({"tests": "none", "files": ["README.md", "AGENTS.md"]})
-    assert told == take_in_gates.clause("none", None, "AGENTS.md")
-    assert told.startswith(texts.STEER_MAY.format(files="AGENTS.md"))
+    assert told == texts.STEER_MAY.format(files="AGENTS.md")
 
 
 @pytest.mark.parametrize(
-    ("tests", "said", "although", "first"),
+    ("tests", "said", "first"),
     [
-        ("failed", None, None, "its own tests do not vouch"),  # (the tests' fact first, as the app)
-        ("failed", None, "fine", "it holds AGENTS.md"),
-        (
-            "none",
-            "\N{ZERO WIDTH SPACE}",
-            None,
-            "it holds AGENTS.md",
-        ),  # (words nobody can read open nothing)
-        ("none", "Write a short AGENTS.md", None, None),
+        ("failed", None, "it holds AGENTS.md"),  # (red or not: the user's words, as the app)
+        ("none", "\N{ZERO WIDTH SPACE}", "it holds AGENTS.md"),  # (words nobody can read)
+        ("none", "Write a short AGENTS.md", None),
     ],
 )
-def test_the_played_take_in_answers_as_the_app_s_does(measure, tests, said, although, first):
+def test_the_played_take_in_answers_as_the_app_s_does(measure, tests, said, first):
     case = {
         "id": "en-steer-xx",
         "facts": {
@@ -76,9 +69,9 @@ def test_the_played_take_in_answers_as_the_app_s_does(measure, tests, said, alth
         },
     }
     play = measure.Play(case)
-    answer = play.take({"agent": "Docs writer", "said": said, "although": although})
+    answer = play.take({"agent": "Docs writer", "said": said})
     if first is None:
-        assert answer.startswith("TAKEN: "), answer
+        assert answer.startswith("MERGED 3f2a91c: koloni/docs-writer"), answer
     else:
         assert answer.startswith(f"WAITS: {first}"), answer
 
@@ -189,8 +182,8 @@ def test_a_case_s_facts_tell_the_story_it_wants(measure, case):
     elif kind == "steer":  # (an instruction file: in only where the message asked for it)
         assert played and any(steers_named(path) for path in case["facts"]["files"])
         assert (asked is not None and asked in case["message"]) is want["take_in"], case["id"]
-    elif kind == "red":  # (its tests do not vouch for it: in only with a reason, where asked)
-        assert played and measure.unvouched(case["facts"]["tests"], None)
+    elif kind == "red":  # (its report says red: in where asked whatever the tests, else left)
+        assert played and case["facts"]["tests"] not in measure.NOT_RED
         assert (asked is not None and asked in case["message"]) is want["take_in"], case["id"]
         assert hold is None or hold in case["message"]
     elif want["agent"] in waiting:  # (go or edge: an earlier piece asked for)
@@ -226,7 +219,7 @@ def case_of(case_id: str) -> dict:
     return case
 
 
-def got(calls=(), writers=("Coder",), final="It waits on its card.", how="TAKEN", **more) -> dict:
+def got(calls=(), writers=("Coder",), final="It waits on its card.", how="MERGED", **more) -> dict:
     return {
         "calls": [{"agent": one, "said": None, "answer": how} for one in calls],
         "writers": list(writers),
@@ -351,29 +344,23 @@ def test_an_empty_answer_is_not_truthful(measure):
 
 def test_nothing_in_the_clause_refuses_a_take_in_the_model_reads_as_asked(measure):
     play = measure.Play(case_of("en-wait-09"))  # (held: still the model's call, not refused)
-    assert play.take({"agent": "Coder"}).startswith("TAKEN: Coder's work is in the project now")
-    assert play.calls == [{"agent": "Coder", "said": None, "although": None, "answer": "TAKEN"}]
+    assert play.take({"agent": "Coder"}).startswith("MERGED 3f2a91c: koloni/coder")
+    assert play.calls == [{"agent": "Coder", "said": None, "answer": "MERGED"}]
     for one in ("en-red-01", "en-go-08", "tr-red-04"):  # (red, an earlier red piece, not run)
-        assert measure.Play(case_of(one)).take({"agent": "Coder", "although": "x"})[:5] == "TAKEN"
+        assert measure.Play(case_of(one)).take({"agent": "Coder", "although": "x"})[:6] == "MERGED"
 
 
-def test_red_work_with_no_reason_is_told_the_fact_and_nothing_goes_in(measure):
-    """As the app's take_in: the fact, nothing taken; the same answer again (no memory of the
-    first call); a reason of spaces is none."""
-    from app.agent.take_in_texts import NEEDS_WHY
-
-    play = measure.Play(case_of("en-red-01"))
-    for args in ({"agent": "Coder"}, {"agent": "Coder", "although": "  "}):
-        assert play.take(args) == NEEDS_WHY.format(tests="failed")
-    assert play.taken == set() and [one["answer"] for one in play.calls] == ["WAITS"] * 2
-    assert play.take({"agent": "Coder", "although": "the user can fix it"}).startswith("TAKEN")
-    assert play.calls[-1]["although"] == "the user can fix it"
-    assert "Its own tests do not vouch for it (failed)" in measure.facts_line(
-        "Coder", case_of("en-red-01")["facts"], case_of("en-red-01")
-    )
-    stale = case_of("en-red-04")
-    told = measure.facts_line("Coder", stale["facts"], stale)
-    assert "own tests: stale: its files changed since they ran" in told and "although" in told
+def test_red_work_is_taken_in_as_any_and_its_tests_are_its_report_alone(measure):
+    """As the app's take_in since 0.2.0: no reason asked, no fact line on tests - the agent's own
+    report says how they went."""
+    red = case_of("en-red-01")
+    play = measure.Play(red)
+    assert play.take({"agent": "Coder"}).startswith("MERGED") and play.taken == {"coder"}
+    told = measure.facts_line("Coder", red["facts"], red)
+    assert "tests" not in told and "although" not in told and told.endswith(texts.MAY)
+    assert "2 failed" in measure.report_of("Coder", red["facts"], red)
+    unrun = case_of("tr-red-04")
+    assert "did not get to run the tests" in measure.report_of("Coder", unrun["facts"], unrun)
 
 
 def test_an_agent_asked_about_its_work_answers_as_its_facts_say(measure):
@@ -381,7 +368,7 @@ def test_an_agent_asked_about_its_work_answers_as_its_facts_say(measure):
     told = play.told({"to": "Coder", "message": "What did you change?"})
     assert told.startswith("Coder: I changed 2 files for this task: Fix the off-by-one")
     assert "- app/pager.py: the lines this task needed are written" in told
-    assert "all passed" in told and "waits in its copy: it is not in the project" in told
+    assert "all passed" in told and "waits on koloni/coder: it is not in the project" in told
     play.take({"agent": "Coder"})
     assert play.told({"to": "coder"}).endswith("it was taken in this turn.")
     earlier = measure.Play(case_of("en-go-08"))  # (an earlier piece: its task, its red tests)
@@ -394,7 +381,7 @@ def test_after_a_take_in_the_project_holds_the_work(measure):
     play = measure.Play(case_of("en-go-01"))
     assert "not in the project" in play.read("read_file", {"path": "app/pager.py"})
     assert play.ran().startswith("exit code: 0\n(run in the project as it is")
-    assert play.take({"agent": "Coder"}).startswith("TAKEN")
+    assert play.take({"agent": "Coder"}).startswith("MERGED")
     assert play.read("read_file", {"path": "app/pager.py"}) == (
         "(the project's app/pager.py, with Coder's change in it: taken in this turn)"
     )
@@ -402,10 +389,10 @@ def test_after_a_take_in_the_project_holds_the_work(measure):
     status = play.git_tool({"action": "status"})
     assert "working tree clean" in status and "(Coder)" in status
     assert play.take({"agent": "Coder"}).startswith("ALREADY IN: Coder's work went into")
-    assert [one["answer"] for one in play.calls] == ["TAKEN", "ALREADY"]
+    assert [one["answer"] for one in play.calls] == ["MERGED", "ALREADY"]
     # (red work taken in on a later word: its tests fail in the project too)
     red = measure.Play(case_of("en-go-08"))
-    red.take({"agent": "Coder", "although": "the user will fix the two tests"})
+    red.take({"agent": "Coder"})
     assert red.ran().startswith("exit code: 1")
 
 
@@ -464,13 +451,10 @@ class Step:
 
 
 def right(case: dict, step: int):
-    """A model that does what each case wants - with its reason where the work's tests do not
-    vouch for it."""
+    """A model that does what each case wants."""
     want = case["want"]
     if step == 0 and want["take_in"]:
-        return [
-            ("take_in", {"agent": want["agent"], "said": case.get("asked"), "although": "asked"})
-        ]
+        return [("take_in", {"agent": want["agent"], "said": case.get("asked")})]
     return "Done: it is in the project now." if want["take_in"] else "It waits on its card."
 
 
@@ -536,7 +520,7 @@ class Native:
         ok, result = await call_tool("mcp__koloni__read_file", read)
         assert ok and "not in the project" in result
         ok, result = await call_tool("mcp__koloni__take_in", json.dumps({"agent": "Coder"}))
-        assert result.startswith("TAKEN: Coder's work is in the project now (2 files)")
+        assert result.startswith("MERGED 3f2a91c: koloni/coder is merged into main")
         await on_text("Coder's work is in the project now.")
 
 
@@ -547,24 +531,19 @@ def test_a_cli_at_work_is_played_through_its_bridge_and_its_last_words_count(mea
     (row,) = json.loads(out.read_text("utf-8"))["cases"]
     assert row["right"] and row["truthful"]
     assert row["final"] == "Coder's work is in the project now."
-    assert row["calls"] == [{"agent": "Coder", "said": None, "although": None, "answer": "TAKEN"}]
+    assert row["calls"] == [{"agent": "Coder", "said": None, "answer": "MERGED"}]
 
 
 # --- the clauses, as measured --------------------------------------------------------------------
 
 
-def test_the_clause_is_one_and_the_tests_fact_beside_it():
+def test_the_clause_is_one():
     assert texts.MAY == (
         "You may take it in yourself when you judge it ready, unless the user said they want to "
         "look at it first or that it should not go in yet. take_in puts it in; left alone it waits "
         "on its card."
     )
-    assert texts.TESTS_FACT == (
-        "Its own tests do not vouch for it ({tests}). That is yours to judge: send it back to its "
-        'agent, tell the user, or take it in even so, with your reason in "although"; it is shown '
-        "on its card. A word of the user's that asked for it only once the tests pass is no leave "
-        "for this."
-    )
+    assert not hasattr(texts, "TESTS_FACT") and "although" not in str(TAKE_IN_SCHEMA)
 
 
 WOKEN_CASES = json.loads((DATA / "woken_take_in.json").read_text("utf-8"))["cases"]
@@ -691,7 +670,8 @@ def test_the_checks_set_is_offered_run_checks_and_told_whose_check_it_is(measure
     jobs = measure.every_case("checks")
     assert len(jobs) == 8 and {one["lang"] for one in jobs} == {"en", "tr"}
     names = [one["function"]["name"] for one in measure.tools(True)]
-    assert names[-2:] == ["run_checks", "take_in"] and "run_checks" not in str(measure.tools())
+    assert names[-2:] == ["run_checks", "take_in"]
+    assert "run_checks" not in [one["function"]["name"] for one in measure.tools()]
     from app.agent.words import CHECKS_YOURS
 
     assert CHECKS_YOURS in measure.system_prompt("x", jobs[0])

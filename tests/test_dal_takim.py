@@ -21,11 +21,11 @@ from app.agent.take_in_texts import (
     CONFLICTED,
     HELD_CARD,
     HELD_THEIRS,
-    STOPPED_BEFORE_TESTS,
     STORED_WORD,
     WAITS,
     WAY_THEIRS,
 )
+from app.agent.waiting import BY_USER_FACT
 from app.llm.model_client import ModelUnavailable
 from app.shell.commands import SHARED_GIT
 from app.workspace import copies
@@ -2233,7 +2233,7 @@ def test_stop_everything_mid_work_keeps_the_branch_with_its_work_and_a_later_go_
     assert run(repo, "show", "koloni/fix:lines.txt").split("\n")[1] == "TWO-agent"
     assert len(worktrees(repo)) == 2 and lines(repo)[1] == "two"
     said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
-    assert any("1 file on koloni/fix" in one and STOPPED_BEFORE_TESTS in one for one in said), said
+    assert any("1 file on koloni/fix" in one and BY_USER_FACT in one for one in said), said
     gate.release()
     second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()[
         "run"
