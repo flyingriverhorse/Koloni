@@ -83,7 +83,8 @@ at most (hours)** under Settings › Limits and money
 **Each agent works on a git branch of its own**, such as `koloni/coder-3f2a91`, in a worktree under your
 project's `.koloni/worktrees/`. What it changes is committed there and waits on a card, **Merge
 koloni/coder-3f2a91 into main?**, until you or the Orchestrator take it in. An agent you stop, or one at
-work as KOLONİ closes, leaves its work committed there, on that card. Such a card is merged whole: to take
+work as KOLONİ closes, leaves its work committed there, on that card (after a crash, its worktree is a kept
+card of yours instead: **Take in** or **Discard**). Such a card is merged whole: to take
 one file of it, ask the Orchestrator. Two agents that change one file no longer wait for each other: they
 meet at the merge, and a branch that does not merge cleanly goes back to its agent. Where git can hold no
 branch - a repository with no commit yet, a subfolder of a repository, a detached HEAD, a path too long for
