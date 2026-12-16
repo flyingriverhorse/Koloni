@@ -122,8 +122,10 @@ Gradle, RSpec, PHPUnit, `node --test`), the line gives it. Any other runner is j
 alone: "Tests passed (by exit code, no count)". Such a pass is green only for your own command - one
 on the project map, or an approved CI line. For one the Orchestrator named, "KOLONİ read no count from
 this runner, so the checks are not complete". A summary that counts no test that ran ("0 passed") is
-not complete either. Where the Orchestrator already ran the same command after the last change and it
-passed, KOLONİ takes that run and does not run it again.
+not complete either. Where the same command already ran after the last change and passed - the
+Orchestrator's own run, or one of its agents' - KOLONİ takes that run and does not run it again; the
+line keeps the count it read from that run and says who ran it: "Tests passed: node --test - 56 passed,
+run by Coder after the last change".
 
 ## Asking
 
@@ -222,10 +224,15 @@ A Reviewer or Security reviewer gets no tool that writes a file. It may run comm
 (`git diff`, `git log -p`, `git show`, a `git grep` of what git tracks or of a branch's tree - never
 with `-O`, `--untracked`, `--no-exclude-standard`, `--recurse-submodules` or `-f`, nor any part of
 such a name git takes for it (`--untr`) -, an `rg` search
-of named files) and the project's test command
+of named files - `--hidden`, `--no-ignore` and `--text` too, never of a folder such as `.`, which can reach
+`.git` -, and a read piped into what only picks from its text: `git show koloni/coder-3f2a91:app.py |
+Select-Object -First 175`, `… | head -n 50`, `… | Select-String x`, `… | wc -l`, `… | findstr /I /N x`)
+and the project's test command
 exactly as it is set - your own, an approved CI line, or one the Orchestrator named that `run_checks`
-ran in this chat. Any other command is refused in words, never a card. Its report and findings go to
-the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks
+ran in this chat. Any other command is refused in words, never a card. Where git tracks a file named
+as a secret, or its history (or only its reflog) holds one, its git reads are refused, saying so, and it
+is told where the work's files wait: "koloni/coder-3f2a91's files are in its worktree: read them with
+read_file under .koloni/worktrees/…/tree/." Its report and findings go to the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks
 runs none", or names who looked: "Review: by Security reviewer, opened by the Orchestrator -
 run_checks itself runs none" - never what it found.
 

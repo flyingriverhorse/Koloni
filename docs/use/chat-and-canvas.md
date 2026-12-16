@@ -59,6 +59,13 @@ unread and how many things wait for you.
   starts by itself: no agent's report wakes an answer. It asks first, saying
   what runs and what will be held. Then the button reads **Held · Resume**; its panel lists the chats it
   stopped and what is held, with **Resume**. Your own messages still run while it holds.
+- **The bell**, in the top bar, holds what happens out of sight: something begins to wait in another chat
+  ("Coder asks you · Shop", "Changes wait for you · Shop"), an answer ends, a queued message starts, the
+  monthly budget reaches 80%, or a plan nears its limit. Nothing pops up on the screen: each note goes on
+  the bell's **Recent notifications**, newest first, with **Open** (to its chat, or to Usage), and the bell
+  counts the notes that came since you last opened it. It shows once the first note has come; the list
+  holds the last 50 and is empty again after a reload. A screen reader hears each note once. Nothing is
+  said of the chat you have on screen.
 - On **Stop** or **Stop everything**, an agent on a branch of its own keeps its work committed there, on
   its card, and a team's recipe keeps its work on its lead's branch and card. A sub-agent's plain working
   copy with changes is kept on a card for **Take in** or **Discard**. See
@@ -96,7 +103,7 @@ unread and how many things wait for you.
   every chat.
 - In a narrow chat the model shows as its arrow alone (its tooltip and its window say the whole name); while the
   row under the box has no room for all its words, what waits reads "2 wait"; at the narrowest **New topic** and **More** keep only their icon. The level always shows its name
-  ("Ask", "Auto-edit", "Full auto").
+  ("Auto-edit", "Full auto").
 - Type `/` for slash commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/candidates` and `/evolve`
   ([Candidates from the chat](candidates.md)), a role's name to hand it a task, and your own commands (Settings › How agents work › More).
 

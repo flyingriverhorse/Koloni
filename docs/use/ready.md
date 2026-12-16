@@ -29,7 +29,8 @@ question off.
 
 The top bar no longer has a pill for what waits (it said "2 wait" or "5 decided" until 0.1.11): the
 count of what waits is on the rail's **Work**, and "5 decided for you" beside the chat's tabs is now
-where you see that something was decided for you.
+where you see that something was decided for you. The top bar's **bell** lists what began to wait in a
+chat you were not looking at, with **Open** ([The bell](chat-and-canvas.md#writing-a-message)).
 - Ctrl+K lists **Work › Ready for you** and **Work › To-do** - "work", "ready" or "to-do" finds them -,
   each opening Work on its tab.
 
@@ -121,8 +122,6 @@ What waits:
 - An older night's jobs (☾ Away, before 0.1.14) have no row of their own: work one left in a copy is a
   card of its chat, under **Chats**. What a night parked is on record only and never runs: run it
   yourself, or ask in its chat.
-
-A Project notes offer waits only in its own chat unless that chat has something else waiting.
 
 ## A team's work: its lead's branch card
 

@@ -150,8 +150,8 @@ stopped twice in this answer for going round in circles or moving nothing. Open 
   names a provider paid per token, this no is not taken as your no to that provider.
 - The Orchestrator never answers this card for you - at **Full auto** too, you there or not.
 
-Each stop counts once. The steps of a team's recipe and KOLONİ's own looks (a review, a try) are not
-counted, and the count ends with the answer.
+Each stop counts once. The steps of a team's recipe are not counted, and the count ends with the
+answer.
 
 #### What the Orchestrator sees before that
 

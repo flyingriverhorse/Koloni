@@ -88,15 +88,16 @@ Orchestrator's next answer. The first message asks you on cards in the chat:
 finished. It lists the files it changed; click a file to see its diff. Nothing is in your folder yet.
 The Orchestrator takes the work in when it judges it ready, unless you said you want to look first ("I'll
 look first"); or press **Merge** to bring the changes into your project, or **Discard** to throw the
-branch away. To have the tests run, say so: **Checked** under the answer says what passed, what failed
-and what was not run. See
+branch away. Once the work is in, the Orchestrator runs your tests with `run_checks` where it judges
+them worth running - say "run the tests" to have them run: **Checked** under the answer says what
+passed, what failed and what was not run. See
 [Working copies and Take in](../use/workspace.md).
 
 If you let the Orchestrator change the files itself (Settings › How agents work › **Who
 changes the files**), or git can hold no branch here (a repository with no commit yet, a very large
-project), each change comes on a card
-with its diff and **Approve** or **Reject** instead, and after it is written you can still
-**Revert** it.
+project), each change goes into your folder as it is written - at **Auto-edit files** with no card, but for a
+file that steers agents (`AGENTS.md`, `.github/`, …) - and **Revert** on its row in **Changes** puts it
+back.
 
 While something waits for you, the project's tab above the canvas turns orange, and **Work** on the
 rail counts it, so you can do something else meanwhile.

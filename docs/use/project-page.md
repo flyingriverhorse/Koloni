@@ -63,6 +63,12 @@ Settings › [When you're asked › More](../settings.md#commands-and-secrets).
 
 ## Tests and git
 
+Where KOLONİ made the folder a git repository as you opened it, its line stays at the top of this part:
+"KOLONİ made this folder a git repository and committed 12 files as its first commit (1a2b3c4); left
+untracked: .env (a secret by its name; …)" - or why no first commit was made. A project opened before
+0.2.0 that is no git repository is not touched: here it offers **Make this a git repository**, which does
+the same on your click ([Source Control](source-control.md)).
+
 | Setting | What it does |
 |---|---|
 | **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator is asked for it again; **Refresh** looks again. A command you write there runs in its part's folder without a card, at every level; saved empty, the part has no test. A part with none of yours reads "the Orchestrator names one when it checks", or shows the command kept for it (marked **named**, the Orchestrator's - **turned down** where you said Not this on its card -, or **kept**, KOLONİ's own of before 0.1.11): KOLONİ never guesses one from the files (since 0.1.11). Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands ([Which tests](checked.md#which-tests)). Each row is saved on its own, not by the page's Save. |

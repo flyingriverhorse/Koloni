@@ -492,7 +492,8 @@ get a card, at any level. You decide once, when their work comes back:
   none of the above goes in by itself, at any level: the sub-agent's work is kept on its card
   at once - its tests run first as before - and the Orchestrator is told the facts, each piece
   named by its card (`Coder #3f2a91`): its files, its own tests as KOLONİ ran them ("KOLONİ ran
-  its changed tests: they passed" or "failed"; "it changed no file named like a test"; "KOLONİ did not run its
+  its changed tests: they passed" or "failed"; "it changed no test file" - a test file is one named like a test or in a `tests/`, `test/`,
+  `__tests__/` or `e2e/` folder; "KOLONİ did not run its
   changed tests itself (…: no test command of its part) - the agent's own report says what it ran" -
   nothing is missing there, and `take_in` asks no reason for it; "KOLONİ ran its changed test files
   and no test ran in them"; not run and why; or stale), clashes. The Orchestrator takes it in with `take_in`, which presses the

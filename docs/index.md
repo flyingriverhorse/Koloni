@@ -18,5 +18,5 @@ KOLONİ listens only on `127.0.0.1`, on your own machine. It sends no telemetry.
 - [Install](getting-started/install.md): Windows, macOS, Linux and Docker.
 - [Permission levels](use/permissions.md): what agents may do without asking you.
 - [Memory](memory.md): what a project remembers, and how agents use it.
-- [Settings](settings.md): every setting for the app and for a project.
+- [Settings](settings.md): every setting, the same in every project; a project's own are on its [Project page](use/project-page.md).
 - [Glossary](reference/glossary.md): KOLONİ's own words.
