@@ -145,7 +145,7 @@ unread and how many things wait for you.
   judgement or with the words of yours it quoted, and which commit it made ("Committed 2 files of
   Coder's as 3f2a91c0d1: …"). Where the folder is no git repository the agent writes in the project
   itself, and no card comes. See
-  [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card-0114).
+  [A finished branch waits on its card](workspace.md#a-finished-branch-waits-on-its-card).
 - Nothing of To-do starts in a chat by itself: tell the Orchestrator which tasks to work on
   ([To-do](../automation/todo.md#working-through-to-do)). A To-do task's work an older version ran still
   shows as its task (**From To-do**, with **Done? - "…"** under it).

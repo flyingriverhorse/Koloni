@@ -114,7 +114,7 @@ is what the candidate's code printed: it is shown only where it is plain (letter
 `_ . - [ ] / :`), quoted and cut - else "(a name held back)".
 
 The pick's line is the lead's to read and is kept in the chat with the step's result; it is no check,
-so it is not in the turn's [Checked](checked.md) section and draws no Checks box on the Canvas. A
+so it is not in the answer's [Checked](checked.md) section and draws no Checks box on the Canvas. A
 pick on the Judge's word is a row of [Decided for you](decisions.md) too.
 
 #### KOLONİ's gate

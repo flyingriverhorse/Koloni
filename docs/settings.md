@@ -218,8 +218,7 @@ moved: **Check by kind of work** is under [How agents work › More](#how-agents
 [Limits and money › More limits](#test-runs); **After a change** and a chat's **Test and review changes** are gone - when
 to call `run_checks`, and whether a change is worth a review, is the Orchestrator's judgement ([What run_checks
 runs](use/checked.md#what-run_checks-runs)); **Save each sub-agent's work as a git commit** is gone - an agent works on
-a branch, and taking its work in is a commit ([upgrade notes](reference/upgrade-notes.md#020)). What runs before a
-sub-agent's work is added is said on its card ([Workspace](use/workspace.md)). **Named by the Orchestrator**
+a branch, and taking its work in is a commit ([upgrade notes](reference/upgrade-notes.md#020)). **Named by the Orchestrator**
 and **Measure command** are on the [Project page](use/project-page.md#tests-and-git); **How a team's finished branch
 reaches yours** is gone since 0.2.0 - the Orchestrator merges, a branch card's **Open pull request** opens one
 ([upgrade notes](reference/upgrade-notes.md#020)).

@@ -94,7 +94,7 @@ Instructions for the agent.
 | `shared/` | Files teams share while they work; kept out of git. |
 | `tmp/` | The agents' scratch space; kept out of git. The copies of images an agent looked at (`tmp/images/`) and the browser's screenshots go after a week, as new ones come. The browser's own profile there (`tmp/browser/profile-…`: its cookies) is never read by an agent's tools ([why](../security/model.md#places-agents-never-open)). |
 | `worktrees/` | KOLONİ's git worktrees for a branch's agents (a team on a branch; a ☾ Away job's, before 0.1.14), each KOLONİ's in a folder of its own; kept out of git by the repository's `.git/info/exclude` and by `.koloni/.gitignore` ([where](../use/workspace.md#where-copies-and-worktrees-are)). |
-| `copies/` | Sub-agents' working copies, in a project with no git only; likewise. |
+| `copies/` | A recipe step's candidates' copies where the project has no git, and copies an older KOLONİ kept; likewise. |
 
 `settings.json` holds only these keys:
 

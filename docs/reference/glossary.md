@@ -106,7 +106,9 @@ KOLONİ's own words, as they appear on screen.
   commands KOLONİ's judge refused (with **Refuse and go on**) and the reads outside the project that were not read,
   with **Allow and go on** and **Leave**; an answer's commands that ran as with the judge off where every
   judge's provider had no room ("Judge could not be asked …"); the reads outside the project it let
-  through at Full auto; and the candidates it picked with no card on the Judge's word. The project's whole list is on Work's Ready
+  through at Full auto; the candidates it picked with no card on the Judge's word; the Orchestrator's take-ins
+  (`take_in`); a recipe's **Ask me** that went on not asked, on your words; the tasks it added to or changed on
+  To-do; and a push that went on your word. The project's whole list is on Work's Ready
   for you tab, with OK and Change; a chat says it in one line: [Decisions](../use/decisions.md).
 
 **Discussion**
@@ -139,6 +141,13 @@ KOLONİ's own words, as they appear on screen.
 **Journal**
 : The notes in a project's memory: what agents wrote while they worked. Agents find notes only
   when they look.
+
+**Kept card**
+: A card that holds an agent's work kept on disk, not on a branch: "…'s changes did not reach the project -
+  take in what it had changed?", with **Take in** and **Discard**. It comes from before 0.2.0, or is kept
+  where a branch's worktree could not be read, on an error, as KOLONİ closed while the work went on, or after
+  a crash. Only your click takes it in: **Take in** writes every file your project did not change since, and
+  lists the rest under **Copy by hand**. See [Taking work in](../use/workspace.md#taking-work-in).
 
 **Knowledge**
 : The Memory page's second part, **Sources to look things up in**: expert topics, each read once from
@@ -255,6 +264,13 @@ KOLONİ's own words, as they appear on screen.
   gone: a [discussion](../agents/discussions.md) lets agents talk a question through, and sub-agents
   (or a recipe's **All at once** step) work at the same time, each on its own part. An old chat's room
   is one line where it was; what was said in it is kept in KOLONİ's record.
+
+**run_checks**
+: The Orchestrator's tool that runs the project's main check - your test command and the checks by kind of
+  work that are on - on the work as it is, and answers green, red or not complete. It only measures: it
+  holds nothing back, sends nothing back, takes nothing in and opens no Reviewer. The Orchestrator calls it
+  once the work is together; its lines are the answer's **Checked** section. See
+  [What run_checks runs](../use/checked.md#what-run_checks-runs).
 
 **Scout**
 : The built-in role that keeps watch on the To-do list: it splits vague tasks, asks what is

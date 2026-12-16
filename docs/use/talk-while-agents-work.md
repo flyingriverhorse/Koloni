@@ -261,7 +261,7 @@ An agent that waits for its own sub-agents is at work too: a message to it - its
 included - is handed to it at its next step, in its work, where it acts on it with all its tools and
 replies by messaging, if it does. It takes no side turn to answer (until 0.1.14 it answered there
 "read-only", which another team once took for its own state). Only a finished agent, asked by one
-not above it, still replies in one turn of its own that changes nothing.
+not above it, still replies in one answer of its own that changes nothing.
 
 Work an agent takes up on a message left waits for its other work and for a place, as any agent's
 work does; while it only answers another agent's question it is not handed it - its own work is.
@@ -402,7 +402,7 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   preferences from your words** at **Ask me first** - on the same card). See
   [Memory](../memory.md#who-writes-what).
 - **try_changes_together** - an API model's, only while the work of two or more of its agents waits for
-  your Take in and the project has a test command of its own: their changes tried together in a
+  your Take in on kept cards (a branch goes in by its merge) and the project has a test command of its own: their changes tried together in a
   temporary copy of the project, its tests run there - "TOGETHER: green", "red", "conflict" or "not
   complete". Nothing of your project or of their copies changes, and their cards wait on. See
   [Trying several agents' work together](workspace.md#trying-several-agents-work-together).
