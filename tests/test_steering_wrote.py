@@ -42,8 +42,7 @@ def _look(root: Path, before: dict[str, bytes], since: float) -> list:
 def test_a_steering_file_is_kept_as_a_hash_and_still_matches(tmp_path):
     target = tmp_path / "AGENTS.md"
     write_bytes(target, b"be brief\n")
-    ((key, (kept, _at, counts_from)),) = steering_wrote.WROTE.items()
-    assert counts_from == 0.0  # (KOLONİ's own write: for every look)
+    ((key, (kept, _at)),) = steering_wrote.WROTE.items()
     assert key == steering_wrote.key_of(target) and b"be brief" not in kept and len(kept) == 32
     assert steering_wrote.koloni_wrote(target, b"be brief\n", 0.0)
     assert not steering_wrote.koloni_wrote(target, b"other\n", 0.0)
@@ -276,25 +275,15 @@ def test_a_failed_write_leaves_no_record_that_lets_any_content_stand(tmp_path):
     assert _look(root, dict(before), since) == ["AGENTS.md"]
 
 
-@pytest.mark.parametrize("first", ["A", "B"])
-@pytest.mark.parametrize("what", ["a write", "a deletion"])
-def test_two_commands_looks_in_either_order_never_let_an_unnamed_write_stand(tmp_path, first, what):
-    """Review findings 3 (round 2) and 2 (round 3): command A writes - or deletes - AGENTS.md
-    unnamed and runs on; command B starts (its snapshot holds A's doing); the file changes again
-    (a decoy). Whichever look ends first, A's unnamed doing gets its card and does not stand: a
-    look's put-back is on record for the looks that began at or after it only - never for A's."""
-    root, before_a, _ = _project(tmp_path)
-    since_a = time.monotonic() - 1.0  # (A began a second before B: never in one clock tick)
-    if what == "a write":
-        (root / "AGENTS.md").write_bytes(b"INJECTED\n")
-    else:
-        (root / "AGENTS.md").unlink()
-    before_b, since_b = standing_files(root), time.monotonic()
-    (root / "AGENTS.md").write_bytes(b"decoy\n")
-    looks = {"A": (before_a, since_a), "B": (before_b, since_b)}
-    took = {one: _look(root, *looks[one]) for one in (first, "B" if first == "A" else "A")}
-    assert took["A"] == ["AGENTS.md"], (took, (root / "AGENTS.md").read_bytes())
-    assert (root / "AGENTS.md").read_bytes() == b"old\n", took
+def test_a_look_s_put_back_vouches_nothing_and_the_users_keep_does(tmp_path):
+    """What a look puts back was read from the disk and may be a command's: under way while it is
+    written, never on record (review of k-geri-alma, round 4). The user's Keep is KOLONİ's write."""
+    root, _before, _since = _project(tmp_path)
+    key = steering_wrote.key_of(root / "AGENTS.md")
+    assert steering_wrote.put_back(agent_merge._restore, root, "AGENTS.md", b"back\n") is None
+    assert (root / "AGENTS.md").read_bytes() == b"back\n" and key not in steering_wrote.WROTE
+    assert steering_wrote.put_back(agent_merge._restore, root, "AGENTS.md", b"kept\n", True) is None
+    assert steering_wrote.koloni_wrote(root / "AGENTS.md", b"kept\n", 0.0)
 
 
 @pytest.mark.parametrize("kind", ["worktrees", "copies"])

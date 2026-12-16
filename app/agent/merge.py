@@ -1041,7 +1041,7 @@ def _put_back(
             failed: str | None = "named"
         else:
             failed, said, back = _take_back(
-                root, rel, was, theirs, keep_in, (stand or {}).get(rel.casefold()), since
+                root, rel, was, theirs, keep_in, (stand or {}).get(rel.casefold())
             )
             taken.append((rel, theirs, failed, said))
             if not failed:  # (what is on disk now)
@@ -1084,12 +1084,10 @@ def _take_back(
     theirs: bytes | None,
     keep_in: Path | None,
     other: Written | None,
-    since: float,
 ) -> tuple[str | None, str | None, bytes | None]:
     """Put `rel` back: to `was` (before the command) - or, written over a recorded write of
-    another's (`other`), to what that left where known - KOLONİ's write for the looks that began at
-    `since` or after (`put_back`). Why it could not be (None: it is), what is said of it, and what
-    it holds now."""
+    another's (`other`), to what that left where known. Why it could not be (None: it is), what
+    is said of it, and what it holds now."""
     said = [_keep_aside(keep_in, rel, theirs)] if theirs is not None and keep_in else []
     link = was is not None and was.startswith(STANDING_LINK)
     if link and was is not None:
@@ -1105,7 +1103,7 @@ def _take_back(
             if other.known
             else "put back to before the run"
         )
-    return put_back(_restore, root, rel, back, since), "; ".join(said) or None, back
+    return put_back(_restore, root, rel, back), "; ".join(said) or None, back
 
 
 def _keep_aside(keep_in: Path, rel: str, data: bytes) -> str:

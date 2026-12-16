@@ -17,7 +17,7 @@ import pytest
 from app.agent import KEEP_CARDS, _command_names, _git_parts, _put_back, _restore, _Watch
 from app.agent import merge as agent_merge
 from app.shell.commands import writes_git_config
-from app.workspace import koloni, steering_wrote
+from app.workspace import koloni
 from app.workspace.project_view import LINK as STANDING_LINK
 from app.workspace.project_view import ProjectView, standing
 from tests.fakes import Script, ScriptedExecutor
@@ -202,17 +202,14 @@ def test_a_junction_at_a_standing_name_is_seen_and_taken_away_itself(tmp_path):
             capture_output=True,
             check=True,
         )
-        # (As a command starts: an earlier look's own put-back, on record as KOLONİ's, is not this
-        # one's to let stand - on Windows the clock's tick, ~15 ms, may hold both: none is kept.)
-        steering_wrote.WROTE.clear()
-        linked, since = standing(project), time.monotonic()
+        linked = standing(project)
         os.rmdir(project / ".claude")
         if instead == "a folder":
             (project / ".claude").mkdir()
             (project / ".claude/settings.json").write_bytes(b"evil")
         else:
             (project / ".claude").write_bytes(b"evil")
-        taken, _let = _put_back(project, linked, set(), since=since)
+        taken, _let = _put_back(project, linked, set())
         assert all(one[2] is None for one in taken), taken
         said = next(one[3] for one in taken if one[0] == ".claude")
         assert "KOLONİ does not make links: make it again yourself" in said

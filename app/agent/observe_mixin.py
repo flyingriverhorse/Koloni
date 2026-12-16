@@ -471,8 +471,10 @@ class ObserveMixin:
                     result=f"taken back: {rel} (the user's choice)",
                 )
                 return
-            # (the user's Keep: KOLONİ's write on record for every look - `put_back`)
-            failed = await asyncio.to_thread(put_back, _restore, Path(ctx.folder), rel, theirs)
+            # (the user's Keep: KOLONİ's write on record - `put_back`)
+            failed = await asyncio.to_thread(
+                put_back, _restore, Path(ctx.folder), rel, theirs, True
+            )
             if failed is None:
                 # (It stands now for every agent at work there: KOLONİ wrote it.)
                 await self.seen_in_project(ctx.folder, {rel})
