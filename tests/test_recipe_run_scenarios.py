@@ -45,6 +45,7 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_recovery import seed
 from tests.test_spawn import begin, call, opens, role_id, spawn, step
+from tests.turn_helpers import HeldClock
 
 READY = "Ready for you"  # (an older chat's card: T2 asks none at a recipe's end)
 
@@ -117,7 +118,7 @@ def one_step(client, name, role):
 
 
 def manual(client, project_dir, *rows):
-    # (Auto-edit: at Full auto a recipe's cards go to the Lead or nobody - K-fullauto-sorma 2.)
+    # (At Full auto, the one level, a recipe's cards go to the Lead or nobody - K-fullauto-sorma 2.)
     own_test(client, project_dir)
     return begin(
         client,
@@ -343,32 +344,6 @@ def test_stop_ends_one_teams_agents_and_the_other_team_goes_on(
     assert coder["status"] == "cancelled" and "stopped" in coder["error"].lower()  # (G33: Stopped)
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "b.md").exists() and row(snap, 1)["status"] == "done"
-
-
-def test_a_failed_steps_card_takes_only_one_of_its_options(make_client, wait_run, project_dir):
-    # B-326 (live): any other word was taken, and the card asked again at once - 25 times in 3 minutes.
-    client, _model = make_client(
-        {
-            "Lead": opens(LEAD),
-            LEAD: [spawn("Coder", "build", "c1"), text("done")],
-            "Coder": [RuntimeError("its model broke")],
-        }
-    )
-    cid, run_id = manual(
-        client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
-    )
-    card = asked(until(client, cid, asked))
-    said = client.post(f"/api/questions/{card['id']}/answer", json={"answer": "maybe"}, headers=OWN)
-    assert (said.status_code, said.json()["detail"]) == (
-        422,
-        "answer with one of its options: Try again, Skip, Stop",
-    )
-    snap = client.get(f"/api/conversations/{cid}").json()
-    assert [(q["id"], q["status"]) for q in snap["questions"]] == [(card["id"], "pending")]
-    answer(client, card, "Skip")
-    # (K-r144: a skipped step changed no file - nothing to take in, no Ready for you card.)
-    snap = wait_run(client, cid, run_id)
-    assert row(snap)["status"] == "done" and [q["id"] for q in snap["questions"]] == [card["id"]]
 
 
 def test_a_step_whose_provider_is_out_of_its_limit_asks_to_run_there_on_one_with_room(
@@ -885,30 +860,11 @@ def test_try_again_opens_a_steps_agent_anew_within_what_it_draws(
     assert [status for status, _ in by_call(snap)[1:]] == ["failed", "failed", "succeeded"]
 
 
-def test_only_skip_skips_and_a_step_nobody_can_open_is_refused(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            "Lead": opens(LEAD),
-            LEAD: [spawn("Coder", "build"), spawn("Reviewer", "review", "r"), text("done")],
-            "Coder": [RuntimeError("its model broke")],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
-    card = asked(until(client, cid, asked))
-    assert card["options"] == ["Try again", "Skip", "Stop"]
-    # (B-326: another word is refused, not asked again)
-    assert (
-        client.post(
-            f"/api/questions/{card['id']}/answer",
-            json={"answer": "whatever you think"},
-            headers=OWN,
-        ).status_code
-        == 422
-    )
-    answer(client, card, "Stop")
-    wait_run(client, cid, run_id)
-    # A step whose role is off is refused as the recipe starts.
+def test_a_step_whose_role_is_off_is_refused_as_the_recipe_starts(
+    make_client, wait_run, project_dir
+):
+    # (0.2.1: the failed step's card of three options - only Skip skips, another word refused - went
+    # with Auto-edit: at Full auto a failed step is tried once more, then skipped, nobody asked)
     client2, _ = make_client(
         {"Lead": opens(LEAD), LEAD: [spawn("Helper", "help"), text("could not")]}
     )
@@ -1109,11 +1065,22 @@ def test_stop_answers_the_card_its_step_waits_on(make_client, wait_run, project_
         {
             "Lead": opens(LEAD),
             LEAD: [spawn("Coder", "build"), text("done")],
-            "Coder": [RuntimeError("its model broke")],
+            "Coder": [text("built")],
         }
     )
+    # (0.2.1: a failed step's card is KOLONİ's own word at Full auto, the one level - the card the
+    # step waits on is its Ask me, the Orchestrator's at once: its clock held, it waits for the user)
+    client.app.state.runner.call_later = HeldClock()
     web = teams_of(client)["Web app"]
-    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+    build = made(
+        client,
+        "Just build",
+        graph(
+            [part("do", "Just build", {"role": "Coder"}, ask_me=True)],
+            [("start", "do"), ("do", "end")],
+        ),
+    )
+    cid, run_id = manual(client, project_dir, (web, build))
     until(client, cid, asked)
     assert (
         client.post(f"/api/conversations/{cid}/teams/{web['id']}/stop", headers=OWN).status_code
