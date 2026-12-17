@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Board, ListedConversation, Project, Run } from '../api/types'
 import { type ReadyItem, readyItems } from '../ready/ready'
+import { resetStoreForTests, scopeOf, useApp } from '../state/store'
 import { boardTurn, command, conversation, convState, question, run } from '../test-fixtures'
 import { ConversationList, dayOf } from './ConversationList'
 
@@ -1105,4 +1106,116 @@ test('Now puts what needs you first: what waits for your word, then what ended w
     .map(cell => cell.getAttribute('aria-label'))
   expect(cells.slice(2, 5)).toEqual(['“Unseen”: done · not seen', '“Working”: at work', '“Seen”: done today'])
   expect(now).toHaveTextContent('1 chat ended where you have not looked since.')
+})
+
+describe('by the open project', () => {
+  // (The store's switch and open project: put back for the next file's tests.)
+  afterEach(resetStoreForTests)
+  const projects = [folder('p', 'koloni'), folder('q', 'oyun')]
+  const chats = [
+    inFolder('p one', 'p', '2026-10-24T10:00:00Z'),
+    inFolder('p two', 'p', '2026-10-22T10:00:00Z'),
+    inFolder('q one', 'q', '2026-10-24T11:00:00Z'),
+    inFolder('plain', null, '2026-10-24T12:00:00Z'),
+  ]
+  // As the app passes it: the scope the store's switch and open project make.
+  function Page({ currentId }: { currentId: string }) {
+    const scope = useApp(scopeOf)
+    return (
+      <ConversationList
+        conversations={chats}
+        projects={projects}
+        scope={scope}
+        currentId={currentId}
+        onOpen={() => {}}
+        onNew={() => {}}
+        onArchive={async () => {}}
+      />
+    )
+  }
+  const groups = () => screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent)
+  const offered = () =>
+    within(screen.getByRole('combobox', { name: 'Projects' }))
+      .getAllByRole('option')
+      .map(o => o.textContent)
+
+  test('Chats lists the open project’s chats; All projects lists every folder, the open one first', async () => {
+    useApp.setState({ projectId: 'p' })
+    render(<Page currentId="p one" />)
+    expect(groups()).toEqual(['Now this project', 'koloni 2 chats'])
+    expect(screen.queryByRole('button', { name: 'No folder' })).toBeNull()
+    expect(offered()).toEqual(['This project', 'All projects'])
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Projects' }), 'All projects')
+    expect(useApp.getState().everyProject).toBe(true)
+    expect(groups()).toEqual(['Now every folder', 'koloni 2 chats', 'oyun 1 chat', 'No folder 1 chat'])
+    expect(screen.getByRole('button', { name: 'koloni' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'oyun' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('button', { name: 'No folder' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('a plain chat or no project open is every project: This project is not offered', () => {
+    expect(scopeOf({ everyProject: false, projectId: 'p' })).toBe('p')
+    expect(scopeOf({ everyProject: true, projectId: 'p' })).toBeNull()
+    expect(scopeOf({ everyProject: false, projectId: null })).toBeNull()
+    render(<Page currentId="plain" />)
+    expect(offered()).toEqual(['All projects'])
+    expect(groups()).toEqual(['Now every folder', 'No folder 1 chat', 'oyun 1 chat', 'koloni 2 chats'])
+  })
+
+  test('Now counts the project shown', () => {
+    const at = new Date().toISOString()
+    // A card waits in "q waits", of the other project: neither shown nor counted while p is.
+    const waiting = readyItems({
+      conv: null,
+      chats: {
+        qw: convState({
+          conversation: { ...conversation, id: 'qw', title: 'q waits', project_id: 'q' },
+          runs: [run('rq', 'waiting_approval', { conversation_id: 'qw' })],
+          commands: [command('cmd', 'rq', { status: 'proposed', created_at: at })],
+        }),
+      },
+      projectId: 'p',
+      backlog: null,
+      memory: null,
+    })
+    const board: Board = {
+      backlog_waiting: 0,
+      limit: null,
+      running: 1,
+      conflicts: [],
+      conversations: [
+        onBoard('pd', { turn: boardTurn('r1', 'completed', at) }),
+        onBoard('qr', { agents: [{ ...asking, status: 'running' }], turn: boardTurn('r2', 'running', null) }),
+        onBoard('qd', { turn: boardTurn('r3', 'completed', at) }),
+      ],
+    }
+    const list = (scope: string | null) => (
+      <ConversationList
+        conversations={[
+          { ...inFolder('pd', 'p', at), title: 'p done' },
+          { ...inFolder('qw', 'q', at), title: 'q waits' },
+          { ...inFolder('qr', 'q', at), title: 'q works' },
+          { ...inFolder('qd', 'q', at), title: 'q done' },
+        ]}
+        projects={projects}
+        board={board}
+        waiting={waiting}
+        readChats={['qw']}
+        scope={scope}
+        currentId="pd"
+        onOpen={() => {}}
+        onNew={() => {}}
+        onArchive={async () => {}}
+      />
+    )
+    const { rerender } = render(list('p'))
+    let now = screen.getByRole('complementary', { name: 'Now this project' })
+    expect(now).toHaveTextContent('Nothing at work; nothing waits for your word. Today 1 done.')
+    expect(within(now).queryByRole('img', { name: 'Command in “q waits”: waits for your word' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^q waits/ })).toBeNull()
+    rerender(list(null))
+    now = screen.getByRole('complementary', { name: 'Now every folder' })
+    expect(now).toHaveTextContent('1 chat at work; 1 thing waits for your word. Today 2 done.')
+    expect(within(now).getByRole('img', { name: 'Command in “q waits”: waits for your word' })).toBeInTheDocument()
+  })
 })

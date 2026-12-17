@@ -55,6 +55,8 @@ for (const theme of ['light', 'dark'] as const) {
     const twoId = await namedChat(page, two, null)
     await rail(page, 'Chats').click()
     const list = page.locator('.conv-page')
+    // (Chats lists the open project's chats: every folder's under All projects.)
+    await list.getByLabel('Projects', { exact: true }).selectOption({ label: 'All projects' })
     // (The open chat waits for you: it stands above the groups.)
     const plain = list.getByRole('button', { name: 'No folder', exact: true })
     await expect(plain).toHaveAttribute('aria-expanded', 'false')

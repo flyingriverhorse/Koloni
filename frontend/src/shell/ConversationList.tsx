@@ -5,7 +5,8 @@ import { errorText } from '../api/client'
 import type { Board, ConversationsDeleted, ListedConversation, Project } from '../api/types'
 import { count } from '../board/columns'
 import { CELL, type Stands } from '../ready/cells'
-import { type ReadyItem, chatOf } from '../ready/ready'
+import { ProjectsChoice } from '../ready/ProjectsChoice'
+import { type ReadyItem, chatOf, inScope } from '../ready/ready'
 import { Cell } from './Cell'
 import { CHAT_WORD, type ChatSaid, type ChatStands, chatStands, standingFor } from './chatStands'
 import { ChatsNow } from './ChatsNow'
@@ -41,6 +42,8 @@ interface Props {
   /** A folder's Project page, from its heading: through this chat of it, opened first where it is not the open one.
    *  Its failure is said over the list. */
   onProjectPage?: (chatId: string) => Promise<void> | void
+  /** The project shown (`scopeOf`): its chats only, and Now over them; null: every folder. */
+  scope?: string | null
 }
 
 /** A chat made or changed elsewhere (another window, the To-do list) shows up without a click. */
@@ -236,7 +239,7 @@ function Said({ c, said, archived }: { c: ListedConversation; said: ChatSaid | n
 }
 
 export function ConversationList({
-  conversations,
+  conversations: every,
   projects = [],
   currentId,
   onOpen,
@@ -245,11 +248,17 @@ export function ConversationList({
   onDelete,
   board,
   onRefresh,
-  waiting = [],
+  waiting: waitingEverywhere = [],
   readChats = [],
   onReady,
   onProjectPage,
+  scope = null,
 }: Props) {
+  // The project's chats, once, for everything below; its To-do and Memory rows are the open project's already.
+  const conversations = every.filter(c => inScope(c.project_id, scope))
+  const waiting = waitingEverywhere.filter(
+    item => item.what !== 'card' || inScope(item.state.conversation.project_id, scope),
+  )
   const [by, setBy] = useState<'date' | 'name'>('date')
   // The folders whose group was opened or closed here by hand, by their project's id ('none': the chats with no folder).
   const [turned, setTurned] = useState<string[]>([])
@@ -554,6 +563,7 @@ export function ConversationList({
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
+          <ProjectsChoice />
           <select className="input" aria-label="Show" value={show} onChange={e => setShow(e.target.value as Show)}>
             {SHOW.map(([key, label]) => (
               <option key={key} value={key}>
@@ -581,7 +591,13 @@ export function ConversationList({
         Each chat with how it stands: what is at work, what waits for your word, how it ended.
       </p>
       {/* Now on top, in sight while the list scrolls (0.1.10); the list the whole width under it. */}
-      <ChatsNow items={waiting} {...nowOf(conversations, said, on)} read={!!board} onReady={onReady} />
+      <ChatsNow
+        items={waiting}
+        {...nowOf(conversations, said, on)}
+        read={!!board}
+        onReady={onReady}
+        scoped={scope !== null}
+      />
       <div className="conv-main">{listPart()}</div>
     </div>
   )
