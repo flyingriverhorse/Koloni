@@ -67,8 +67,9 @@ export function balance(written: string): string {
 }
 
 /** A plan with a window used up that its account's credits carry on (Codex's `has_credits` or `unlimited`), as each
- *  face of its fill says it: "on credits: 15,476.37 left", "on credits: unlimited"; null where no window is used up or
- *  no credits to run on are known (the credits a woken answer runs on too: agent/living_mixin.py `_lead_wakes`). */
+ *  face of its fill says it (the top bar's meter "on credits" alone, this on hover): "on credits: 15,476.37 left",
+ *  "on credits: unlimited"; null where no window is used up or no credits to run on are known (the credits a woken
+ *  answer runs on too: agent/living_mixin.py `_lead_wakes`). */
 export function onCredits({ windows, credits }: Limits): string | null {
   const full = windows.some(w => !w.stale && w.used_percent !== null && w.used_percent >= 100)
   if (!full || !(credits?.has_credits === true || credits?.unlimited === true)) return null

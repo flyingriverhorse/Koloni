@@ -112,7 +112,7 @@ test('a plan from 80% used on is marked to be shown in the warning colour; one u
   expect(Array.from(button.querySelectorAll('.plan-use-hot'), meter => meter.textContent)).toEqual(['Codex80%'])
 })
 
-test('a plan used up that its credits carry on says how many are left in the top bar; one without credits does not', async () => {
+test('a plan used up that its credits carry on says so in the top bar, how many are left on hover; one without credits does not', async () => {
   const week = (credits: Limits['credits']) => ({
     ...reading([{ name: null, minutes: 10080, used_percent: 100, resets_at: null, stale: false }]),
     credits,
@@ -125,7 +125,8 @@ test('a plan used up that its credits carry on says how many are left in the top
   const button = await screen.findByRole('button', {
     name: 'Plan use: Claude Code 100% of the week, Codex 100% of the week, on credits: 15,476.37 left; open Usage',
   })
-  expect(button).toHaveTextContent('Claude Code100%Codex100% · on credits: 15,476.37 left')
+  // (In sight without its number: the bar keeps to one line.)
+  expect(button.textContent).toBe('Claude Code100%Codex100% · on credits')
   expect(button.title).toContain('Codex: 100% of the week used, on credits: 15,476.37 left, read just now')
 })
 

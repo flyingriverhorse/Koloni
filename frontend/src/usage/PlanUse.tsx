@@ -96,8 +96,10 @@ export function PlanUse({ providers, onLimits, every, onOpen, onNear }: Props) {
           <span className="plan-use-bar" aria-hidden="true">
             <span style={{ width: `${Math.min(used, 100)}%` }} />
           </span>
-          {used}%{/* A plan used up that its credits carry on: how many are left, in sight. */}
-          {on && ` · ${on}`}
+          {used}%
+          {/* A plan used up that its credits carry on: said, how many left on hover - the number would take the
+              bar's one line from 1800 px up (B-174, B-195); the Models card and Usage show it. */}
+          {on && ' · on credits'}
         </span>
       ))}
     </button>

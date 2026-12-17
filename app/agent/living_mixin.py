@@ -883,6 +883,9 @@ class LivingMixin:
         A woken CLI answer goes on in its session where KOLONİ keeps it (`resumes`), else it is a
         new run sent the chat, as the user's next message would be. None: not woken - no
         Orchestrator, none it could run on (`client` refuses it), agy.
+        shortcut: Codex's credits are as old as its last reading (a run's own word, Read now):
+        credits gone since still wake one answer per report, which fails in sight; age them once a
+        Codex run with its credits gone is measured.
         shortcut: agy is never woken, and its agents are waited for (`_outlives`): reading only, its
         default, it has no hook, and its own reads (a secret file, outside the project, the web)
         would run unasked in an answer nobody typed for. Measure a woken agy run, then admit it."""
