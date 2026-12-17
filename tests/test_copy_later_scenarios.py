@@ -32,6 +32,7 @@ ORIGIN = "http://127.0.0.1:8790"
 MAKES = "python -c \"open('made.txt','w').write('by a command')\""
 
 
+@pytest.mark.usefixtures("this_python_first")  # (its python runs unasked at Full auto)
 def test_a_command_run_before_any_write_runs_in_the_copy_too(
     make_client, wait_run, project_dir, monkeypatch
 ):

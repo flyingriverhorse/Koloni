@@ -49,6 +49,7 @@ def picks(snap) -> list[tuple[str, str, str]]:
     return [(names[p["agent"]], p["by"], names[p["goes_on"]]) for p in row(snap)["pick_rounds"]]
 
 
+@pytest.mark.usefixtures("this_python_first")  # (its python runs unasked at Full auto)
 def test_a_pick_a_number_made_is_koloni_s_and_no_judge_is_on_record(make, wait_run, project_dir):
     judge = Judge()
     client = make(two(), judge)
