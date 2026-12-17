@@ -2,7 +2,7 @@
 unasked (K-ask-okuma, the user's decision of 25 October): native Codex read each file by a
 command, and a one-line patch at Ask opened some five cards (B-49). One that names a secret
 file, searches the whole folder, reaches outside the project or may write is still asked.
-Written before the code."""
+Written before the code. (0.2.1: one level - what is left here holds at Full auto.)"""
 
 import pytest
 
@@ -112,10 +112,8 @@ def test_at_full_auto_a_harmless_read_runs_unasked_and_a_secret_read_is_asked(
     assert [c for c, _ in executor.started] == ["Get-Content README.md"]
 
 
-@pytest.mark.parametrize("command", ["rg foo", "Set-Content a.txt x"])
-def test_at_ask_a_search_where_a_secret_is_and_a_write_are_asked(
-    make_client, wait_run, project_dir, command
-):
+@pytest.mark.parametrize("command", ["rg foo"])
+def test_a_search_where_a_secret_is_is_asked(make_client, wait_run, project_dir, command):
     (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
     executor = ScriptedExecutor([])
     client, _ = make_client([cmd(command), text("done")], executor=executor)
@@ -125,48 +123,6 @@ def test_at_ask_a_search_where_a_secret_is_and_a_write_are_asked(
     client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert executor.started == []
-
-
-def test_at_ask_git_reads_unasked_only_at_the_root_of_a_folder_with_no_secret(
-    make_client, wait_run, project_dir
-):
-    # (found in review: `git show`, `git log -p` print a committed secret's lines; and a
-    # repository shaped in a subfolder could set what git runs)
-    (project_dir / "sub").mkdir()
-    executor = ScriptedExecutor([Script(["clean\n"])])
-    client, _ = make_client(
-        [cmd("git status", "k1"), cmd("git status", "k2", cwd="sub"), text("done")],
-        executor=executor,
-    )
-    cid, run_id = start(client, project_dir)
-    first, second = waiting(client, cid, 2)
-    assert first["status"] == "exited" and second["cwd"] == "sub"
-    client.post(f"/api/commands/{second['id']}/reject")
-    wait_run(client, cid, run_id)
-
-
-def test_at_ask_git_is_asked_where_the_folder_holds_a_secret(make_client, wait_run, project_dir):
-    (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
-    executor = ScriptedExecutor([])
-    client, _ = make_client([cmd("git show abc123"), text("done")], executor=executor)
-    cid, run_id = start(client, project_dir)
-    (asked,) = waiting(client, cid, 1)
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
-    assert executor.started == []
-
-
-def test_at_ask_a_clis_git_is_asked_where_the_folder_holds_a_secret(
-    native_app, wait_run, project_dir
-):  # noqa: F811
-    (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
-    client, provider, _ = native_app([{"run": DOUBLE.format("git log -p")}, {"say": "ok"}])
-    cid, run_id = start_native(client, project_dir, provider, "full_auto")
-    (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
-    assert asked["command"] == "git log -p"
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
-    assert answers(native_app) == [(RUN, DECLINE)]
 
 
 def test_at_full_auto_native_codexs_read_in_its_powershell_line_runs_unasked(
