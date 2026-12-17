@@ -15,6 +15,7 @@ from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_recovery import seed
 from tests.test_spawn import begin, call, names, reported, role_id, spawn, step
+from tests.turn_helpers import HeldClock
 
 # An answer is taken only from the app's own page: a request says where it is from.
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -247,6 +248,9 @@ def test_a_sub_agent_asks_under_its_own_name_and_gets_the_answer_itself(
             text("done"),
         ]
     )
+    # (0.2.1: the Orchestrator answers a sub-agent's question at once; its clock held, the
+    # question waits for the user, whose answer the Reviewer gets)
+    client.app.state.runner.call_later = HeldClock()
     cid, run_id = begin(client, project_dir)
     snap = wait_status(client, cid, "waiting_approval")
     reviewer = snap["agents"][1]

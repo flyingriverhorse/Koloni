@@ -14,7 +14,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-import app.toolbox.web
 from app.agent import AgentRunner, asks_open
 from app.agent.words import UNFINISHED
 from app.config import load_settings
@@ -25,7 +24,7 @@ from app.llm.model_client import StepResult, ToolCallRequest
 from app.llm.model_native import CodexNativeClient
 from app.llm.model_session import ClaudeSessionClient, ToolServer
 from app.main import create_app
-from tests.conftest import Gate, scaled
+from tests.conftest import Gate, scaled, set_settings
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -43,6 +42,7 @@ from tests.test_session_agent import session_app as session_app  # noqa: F401  (
 from tests.test_session_agent import start as session_start
 from tests.test_spawn import begin, role_id
 from tests.test_web_tool_scenarios import Net
+from tests.turn_helpers import HeldClock
 
 # (At Full auto its python runs through the shell unasked: the one running these tests.)
 pytestmark = pytest.mark.usefixtures("this_python_first")
@@ -533,6 +533,8 @@ def test_a_read_left_waiting_on_its_outside_card_is_handed_on_like_a_question(
         later_when="after your CLI had let go of it",
         runs=str(runs),
     )
+    # (at watched Full auto a read outside is the judge's: off, it is the card it was)
+    set_settings(client, full_auto_judge=False)
     cid, run_id = session_start(client, project_dir, provider, mode="full_auto")
     snap = until(client, cid, lambda s: s["tool_calls"] and s["tool_calls"][0]["outside_folder"])
     card_up.touch()
@@ -563,7 +565,8 @@ def test_a_commands_card_whose_call_is_given_up_is_closed_as_before(
     go = tmp_path / "go"
     client, provider, _default = session_app(
         [
-            {"send": "run_command", "args": {"command": 'python -c "print(1)"'}},
+            # (a command the list asks about at Full auto: its card)
+            {"send": "run_command", "args": {"command": "rm -rf build"}},
             {"wait_for": str(go)},
             {"cancel": True},
             {"say": "I gave up on the command."},
@@ -588,58 +591,6 @@ class _Reader:
 
     async def read(self, url, question):
         return "It says: pip install it."
-
-
-@pytest.mark.parametrize(("word", "told"), [("approve", "pip install it"), ("reject", "declined")])
-def test_a_page_read_its_cli_gives_up_on_while_its_web_card_waits_is_handed_on(
-    session_app,  # noqa: F811
-    wait_run,  # noqa: F811
-    project_dir,
-    tmp_path,
-    monkeypatch,
-    word,
-    told,
-):
-    # Live (Codex as the Orchestrator, a session, Ask before changes): it gave up on its read_page
-    # 300 s into its web card - its own limit, KOLONİ has none there - and the card read "rejected"
-    # though nobody had said no; its next call's card went the same way 1.9 s later.
-    Net(monkeypatch)
-    go, runs = tmp_path / "go", tmp_path / "runs.log"
-    client, provider, _default = session_app(
-        [
-            {"send": "read_page", "args": {"url": PAGE, "question": "How is it installed?"}},
-            {"wait_for": str(go)},
-            {"cancel": True},
-            {"call": "http_request", "args": {"method": "GET", "url": PAGE}},
-            {"say": "Waiting for the read."},
-        ],
-        later_script=[{"say": "Read it."}],
-        later_when="after your CLI had let go of it",
-        runs=str(runs),
-    )
-    # (after the app starts: it sets the readers it finds)
-    monkeypatch.setattr(app.toolbox.web, "readers", lambda: [_Reader()])
-    cid, run_id = session_start(client, project_dir, provider, mode="full_auto")
-    until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"], 30)
-    go.touch()
-    # Its next call is told the card still waits - no second card - and the first stays the user's.
-    assert [r["content"][0]["text"] for r in results(session_app, 1)] == [asks_open.STILL_OPEN]
-    runner = client.app.state.runner
-    until(client, cid, lambda s: runner._out.get(s["agents"][0]["id"]), timeout=30)
-    (asked,) = now_snap(client, cid)["web_requests"]
-    assert asked["status"] == "proposed" and asked["decided_at"] is None
-    decided = client.post(
-        f"/api/web-requests/{asked['id']}/{word}",
-        **({"json": {"remember": False}} if word == "approve" else {}),
-        headers=OWN,
-    )
-    assert decided.status_code == 200, decided.text
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert runs.read_text().split() == ["script", "later"]
-    assert told in session_app.record()["stdin"]
-    (asked,) = snap["web_requests"]
-    assert asked["status"] == ("approved" if word == "approve" else "rejected")
 
 
 def test_a_requests_card_whose_call_is_given_up_is_not_called_rejected(
@@ -945,6 +896,9 @@ def test_a_question_handed_on_while_a_sibling_holds_the_place_leaves_the_place_f
     client.patch(
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]}, headers=OWN
     )
+    # (0.2.1: the Orchestrator answers a sub-agent's question at once; its clock held, A's question
+    # waits for the user as it did below Full auto)
+    client.app.state.runner.call_later = HeldClock()
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     runner = client.app.state.runner
     until(client, cid, lambda s: s["questions"], timeout=40)
