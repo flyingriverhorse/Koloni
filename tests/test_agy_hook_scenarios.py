@@ -119,13 +119,15 @@ def write_file(path, content, **more):
     }
 
 
-# --- 1. Ask: a command is a card --------------------------------------------------------------
+# --- 1. A command that harms is a card ---------------------------------------------------------
 
 
-def test_at_ask_agys_command_is_a_card_and_runs_once_approved(hooked_app, wait_run, project_dir):
+def test_agys_command_that_harms_is_a_card_and_runs_once_approved(
+    hooked_app, wait_run, project_dir
+):
     client, provider = hooked_app(
         [
-            run_command("python made.py", output="made\n", touches={"made.txt": "x"}),
+            run_command("rm -rf build", output="made\n", touches={"made.txt": "x"}),
             {"say": "Done."},
         ]
     )
@@ -133,7 +135,7 @@ def test_at_ask_agys_command_is_a_card_and_runs_once_approved(hooked_app, wait_r
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert (asked["status"], asked["command"], asked["origin"]) == (
         "proposed",
-        "python made.py",
+        "rm -rf build",
         "cli",
     )
     assert not (project_dir / "made.txt").exists()  # nothing ran before the yes
@@ -147,9 +149,9 @@ def test_at_ask_agys_command_is_a_card_and_runs_once_approved(hooked_app, wait_r
     assert SKIP in hooked_app.record()["argv"]  # the hook is the gate, not agy's own prompt
 
 
-def test_at_ask_a_rejected_command_is_denied_and_never_runs(hooked_app, wait_run, project_dir):
+def test_a_rejected_command_is_denied_and_never_runs(hooked_app, wait_run, project_dir):
     client, provider = hooked_app(
-        [run_command("python made.py", touches={"made.txt": "x"}), {"say": "Left it."}]
+        [run_command("rm -rf build", touches={"made.txt": "x"}), {"say": "Left it."}]
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
@@ -229,7 +231,7 @@ def test_agys_recursive_delete_in_the_scratch_is_asked_its_cwd_being_the_models_
 def test_a_card_left_open_longer_than_the_silence_limit_does_not_end_agy(
     hooked_app, wait_run, project_dir
 ):
-    client, provider = hooked_app([run_command("python made.py"), {"say": "ok"}], timeout=2)
+    client, provider = hooked_app([run_command("rm -rf build"), {"say": "ok"}], timeout=2)
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     time.sleep(5)  # the user is thinking: agy waits on its hook, and says nothing
