@@ -65,7 +65,7 @@ def system(model, name):
     return model.calls_of[name][0][0]["content"]
 
 
-@pytest.mark.usefixtures("map_ready")
+@pytest.mark.usefixtures("map_ready", "this_python_first")  # (WHERE: `python` through the shell)
 def test_a_sub_agent_given_a_part_runs_its_commands_there_in_its_copy_and_is_told_the_part(
     make_client, wait_run, tmp_path, monkeypatch
 ):
@@ -152,6 +152,7 @@ def test_a_part_that_turned_into_a_link_is_refused(tmp_path, monkeypatch):
     assert project_map.part_of(str(root), ".") is None
 
 
+@pytest.mark.usefixtures("this_python_first")  # (WHERE: `python` through the shell)
 def test_the_chats_part_is_the_leads_and_its_sub_agents_unless_the_lead_says(
     make_client, wait_run, tmp_path
 ):

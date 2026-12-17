@@ -152,6 +152,7 @@ def copy_that_shows(make_client, project_dir, gate, monkeypatch, note=None):
     return made
 
 
+@pytest.mark.usefixtures("this_python_first")  # (MADE runs `python` through the shell)
 def test_a_picture_a_sub_agent_makes_and_shows_in_its_copy_is_served_from_there_then_from_the_project(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -176,6 +177,7 @@ def test_a_picture_a_sub_agent_makes_and_shows_in_its_copy_is_served_from_there_
     assert client.get(line["url"]).content == NEW
 
 
+@pytest.mark.usefixtures("this_python_first")  # (MADE runs `python` through the shell)
 def test_a_picture_shown_from_a_copy_that_was_stopped_is_the_projects_again(
     make_client, wait_run, project_dir, monkeypatch
 ):
