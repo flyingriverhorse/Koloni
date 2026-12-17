@@ -29,6 +29,7 @@ from app.agent.words import (
     NO_TRIGGER_ALLOWS,
     OPEN,
     SECRET_IN_COPY,
+    STEERS_NOTE,
 )
 from app.checked import ledger, proof, request_kept
 from app.db.models import (
@@ -56,6 +57,7 @@ from app.todo import backlog
 from app.toolbox import web
 from app.workspace import (
     MAX_WRITE_BYTES,
+    NOT_WRITTEN_UNATTENDED,
     Workspace,
     WorkspaceError,
     _name,
@@ -217,7 +219,7 @@ def _merge_file(
         "diff": diff,
         "additions": added,
         "deletions": removed,
-        "note": why.get(state) or standing and ASKED_AT_EVERY_LEVEL.format(name=standing),
+        "note": why.get(state) or standing and _standing_note(copy.project, path, standing),
         "shown": [there, here],
         # Compared with the project alone: the card says so, and does not say "meanwhile".
         **({"two_way": True} if copy.two_way else {}),
@@ -299,8 +301,8 @@ def _branch_files(
             "path": path,
             "kind": {"A": "new", "D": "deleted"}.get(letter, "changed"),
             "state": "ready",
-            "note": ASKED_AT_EVERY_LEVEL.format(name=standing)
-            if standing_asks(standing, level)
+            "note": _standing_note(copy.project, path, standing)
+            if standing and standing_asks(standing, level)
             else None,
             "diff": "\n".join(lines[hunk - 2 :]) if body and hunk is not None else None,
             "additions": sum(line.startswith("+") for line in body) if body else None,
@@ -531,6 +533,17 @@ def _is_stale(check: dict, files: dict[str, dict]) -> bool:
     return checked is not None and any(
         checked.get(path) != shown for path, shown in as_shown(files).items()
     )
+
+
+def _standing_note(project: Path, path: str, standing: str) -> str:
+    """A card's note on a file that stands over later turns (`standing`, its name): the fact alone
+    of one the Orchestrator takes in on its judgement - an instruction file, a file under .github
+    (`waiting._steers`) -, else why it is taken only on the user's word."""
+    from app.agent.waiting import _steers  # (it imports this module)
+
+    if standing in NOT_WRITTEN_UNATTENDED and _steers(Path(project), path):
+        return STEERS_NOTE.format(name=standing, what=NOT_WRITTEN_UNATTENDED[standing])
+    return ASKED_AT_EVERY_LEVEL.format(name=standing)
 
 
 def _kept_the_projects(one: dict) -> bool:

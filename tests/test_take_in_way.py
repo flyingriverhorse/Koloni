@@ -246,3 +246,27 @@ def test_a_pull_request_where_origin_is_not_on_github_waits_and_asks_nobody(
     answer = result_of(model_of(client), "t")
     assert answer.startswith("WAITS: a pull request cannot be opened"), answer
     assert snap["commands"] == [] and card(snap)["status"] == "kept"
+
+
+def test_a_steering_files_row_says_the_fact_and_a_claude_settings_row_the_users_word(
+    make_client, wait_run, project_dir
+):
+    """G63 (live, 0.2.1): an AGENTS.md row said "taken only on the user's word" though the
+    Orchestrator takes it in on its own judgement - now the fact alone; `.claude/` keeps it."""
+    from app.agent.words import ASKED_AT_EVERY_LEVEL, STEERS_NOTE
+    from app.workspace import NOT_WRITTEN_UNATTENDED
+    from tests.test_claim_scenarios import write
+
+    coder = [step(write("AGENTS.md", "x\n", "w"), write(".claude/settings.json", "{}\n", "w2"))]
+    client, _cid, snap = finished(
+        make_client,
+        wait_run,
+        project_dir,
+        [text("it waits")],
+        coder=[*coder, text("done")],
+        permission_mode="auto_edit",
+    )
+    notes = {one["path"]: one["note"] for one in card(snap)["files"]}
+    what = NOT_WRITTEN_UNATTENDED["agents.md"]
+    assert notes["AGENTS.md"] == STEERS_NOTE.format(name="agents.md", what=what), notes
+    assert notes[".claude/settings.json"] == ASKED_AT_EVERY_LEVEL.format(name=".claude"), notes
