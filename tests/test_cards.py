@@ -10,6 +10,7 @@ from alembic import command as alembic
 from app.db.models import Agent, Command, Conversation, Project, Run, ToolCall, now
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.shell import cards
+from app.shell.commands import harms
 from tests.fakes import ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
@@ -114,8 +115,7 @@ def test_kolonis_own_reasons_are_a_kind_of_their_own_never_another_reason():
         ("rm -rf build", "delete"),
         ("git push origin main", "send"),
         ("cat .env", "secret"),
-        ("echo hi > AGENTS.md", "standing"),
-        ("pytest -q", "rule"),
+        ("echo hi > .github/AGENTS.md", "standing"),  # (AGENTS.md alone: unasked at Full auto)
     ],
 )
 def test_a_card_says_why_it_was_asked_and_when_the_user_answered(
@@ -186,8 +186,10 @@ def test_a_clis_card_says_why_too(tmp_path):
         session.get_one(ToolCall, "t3").why_asked = "Deletes the build folder"
         session.commit()
     shell = {"always": True, "why": "It runs another command through a shell"}
+    # (a CLI's delete comes with its harm, as `_approve_command` gives it at Full auto)
+    delete = {"always": True, "why": harms("rm -rf build")}
     for call, line, given, reason in (
-        ("t0", "rm -rf build", {}, "delete"),
+        ("t0", "rm -rf build", delete, "delete"),
         ("t1", "make build", shell, "shell"),
         ("t2", "cat .env", {}, "secret"),
         ("t3", "python x.py", {"always": True}, "rule"),
