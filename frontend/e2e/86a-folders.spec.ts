@@ -69,6 +69,8 @@ test('KOLONİ opens with no setup page; a plain chat is given no file tools; a f
   // 5. The list has the new chat under its folder's name, open, and the plain one under "No folder", closed.
   await rail(page, 'Chats').click()
   const list = page.locator('.conv-page')
+  // (Chats lists the open project's chats: every folder's under All projects.)
+  await list.getByLabel('Projects', { exact: true }).selectOption({ label: 'All projects' })
   await expect(
     list
       .getByRole('region', { name: 'project', exact: true })

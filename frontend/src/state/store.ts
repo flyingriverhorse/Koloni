@@ -181,6 +181,8 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   showReady(open: boolean, at?: string): void
   /** The Work page's tab shown (0.1.10): Ready for you or To-do - kept while you go to other pages, not over a reload. */
   readyTab: 'ready' | 'todo'
+  /** "All projects" picked over the open project's (`scopeOf`): not over a reload, which starts on the project. */
+  everyProject: boolean
   /** A place in Settings asked for (Ctrl+K, a page's link), each time with a new count: Settings opens on it. */
   settingsAsked: { section: SettingsPlace; n: number } | null
   askSettings(section: SettingsPlace): void
@@ -541,6 +543,11 @@ const typed = new Map<string, number>()
 const readyRows = new Map<string, string>()
 let readyReads = 0
 
+/** The project a page shows: the open one's, or every project (null) - picked, or with a plain chat or none open. */
+export function scopeOf(state: Pick<AppStore, 'everyProject' | 'projectId'>): string | null {
+  return state.everyProject || !state.projectId ? null : state.projectId
+}
+
 /** Put the store and its connection back to the initial state (tests only). */
 export function resetStoreForTests(): void {
   closeEvents?.()
@@ -764,6 +771,7 @@ export const useApp = create<AppStore>()((set, get) => {
       set({ readyPanel: { open, at: at ?? null } })
     },
     readyTab: 'ready',
+    everyProject: false,
     settingsAsked: null,
     askSettings(section) {
       set(s => ({ settingsAsked: { section, n: (s.settingsAsked?.n ?? 0) + 1 } }))

@@ -466,6 +466,8 @@ test('a folder’s heading on Chats opens that folder’s Project page - another
   await screen.findByRole('button', { name: 'Folder: demo' })
   const rail = (name: string) => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name })
   await userEvent.click(rail('Chats'))
+  // (Chats lists the open project's chats: other's folder is under All projects.)
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Projects' }), 'All projects')
   // The open chat is demo's: other's page opens through other's last chat, and is other's.
   const page = await screen.findByRole('button', { name: 'Project page of other' })
   expect(page).toHaveAttribute('title', 'Opens other’s last chat and its Project page')
@@ -535,6 +537,7 @@ test('two Project page clicks on Chats: only the last one’s page opens, and wh
   render(<App />)
   await screen.findByRole('button', { name: 'Folder: demo' })
   await userEvent.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Chats' }))
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Projects' }), 'All projects')
   await userEvent.click(await screen.findByRole('button', { name: 'Project page of other' }))
   await userEvent.click(screen.getByRole('button', { name: 'Project page of demo' }))
   const page = await screen.findByRole('dialog', { name: 'Project · demo' })

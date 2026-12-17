@@ -6,6 +6,9 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+### Changed
+- **Chats**: the Chats page lists the open project's chats, and **Now** over them counts what is at work, not seen, stuck, done today and what waits for your word in that project ("Now this project"). **Projects** beside **Show** switches to **All projects**: every folder as before, the open chat's first and open, the others folded, chats with no folder under **No folder**. In a plain chat, or with no chat open, the page shows every folder and **This project** is not offered. The choice is not kept over a reload: the page starts on the project again ([docs](use/chats.md)).
+
 ### Fixed
 
 - **Workspace**: KOLONİ starts in seconds again where many finished branches wait on their cards. Seen live, with about 20 waiting cards the app took 5 to 10 minutes to open: at every start it read each waiting branch's worktree file by file against your project, several git processes for each file your project changed since (8 a file: 800 for 5 cards of 20 files), though a waiting card shows what its branch changes and its **Merge** looks at the branch again. The start no longer reads a waiting card's worktree; a card of work cut short by a crash is still read as before, and so is a waiting card of a trigger's turn from before 0.1.10, whose protected paths stay held back.
