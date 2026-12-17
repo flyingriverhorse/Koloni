@@ -56,23 +56,27 @@ def hello(project_dir):
     return (project_dir / "hello.py").read_text(encoding="utf-8")
 
 
-# --- 1. Ask: a command is a card -----------------------------------------------------------
+# --- 1. A command that harms is a card ----------------------------------------------------
 
 
-def test_at_ask_codexs_command_is_a_card_and_runs_once_approved(
+def test_codexs_command_that_harms_is_a_card_and_runs_once_approved(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
     client, provider, _ = native_app(
         [
-            {"run": "pytest -q", "output": "2 passed\n", "touches": {"ran.txt": "x"}},
+            {"run": "rm -rf build", "output": "2 passed\n", "touches": {"ran.txt": "x"}},
             {"say": "Tests pass."},
         ]
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["status"], asked["command"], asked["origin"]) == ("proposed", "pytest -q", "cli")
+    assert (asked["status"], asked["command"], asked["origin"]) == (
+        "proposed",
+        "rm -rf build",
+        "cli",
+    )
     assert not (project_dir / "ran.txt").exists()  # nothing ran before the yes
     assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -88,13 +92,13 @@ def test_at_ask_codexs_command_is_a_card_and_runs_once_approved(
     ]
 
 
-def test_at_ask_a_rejected_command_is_declined_and_never_runs(
+def test_a_rejected_command_is_declined_and_never_runs(
     native_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
     client, provider, _ = native_app(
-        [{"run": "pytest -q", "touches": {"ran.txt": "x"}}, {"say": "Left it."}]
+        [{"run": "rm -rf build", "touches": {"ran.txt": "x"}}, {"say": "Left it."}]
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
@@ -112,7 +116,7 @@ def test_a_card_left_open_longer_than_the_silence_limit_does_not_end_codex(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    client, provider, _ = native_app([{"run": "pytest -q"}, {"say": "ok"}], timeout=2)
+    client, provider, _ = native_app([{"run": "rm -rf build"}, {"say": "ok"}], timeout=2)
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     time.sleep(5)  # the user is thinking: Codex waits for the answer, and says nothing
@@ -267,20 +271,22 @@ def test_a_standing_files_each_file_of_a_patch_is_its_own_card(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    other = project_dir / "GEMINI.md"
+    # (under .github: an instruction file alone is written unasked at Full auto)
+    (project_dir / ".github").mkdir()
+    other = project_dir / ".github" / "GEMINI.md"
     client, provider, _ = native_app(
-        [{"write": "CLAUDE.md", "content": "made\n", "also": [str(other)]}, {"say": "ok"}]
+        [{"write": ".github/CLAUDE.md", "content": "made\n", "also": [str(other)]}, {"say": "ok"}]
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    for path in ("CLAUDE.md", "GEMINI.md"):
+    for path in (".github/CLAUDE.md", ".github/GEMINI.md"):
         card = proposed(client, cid, path)
         assert "+made" in card["diff"]
         client.post(f"/api/file-changes/{card['id']}/approve")
     snap = wait_run(client, cid, run_id)
     assert answers(native_app) == [(PATCH, ACCEPT)]
     assert sorted((c["path"], c["status"]) for c in snap["file_changes"]) == [
-        ("CLAUDE.md", "applied"),
-        ("GEMINI.md", "applied"),
+        (".github/CLAUDE.md", "applied"),
+        (".github/GEMINI.md", "applied"),
     ]
 
 
@@ -289,13 +295,14 @@ def test_a_standing_files_a_change_to_a_file_is_asked_in_words_with_its_diff(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    (project_dir / ".github").mkdir()
+    (project_dir / ".github/AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
     client, provider, _ = native_app(
-        [{"write": "AGENTS.md", "content": "changed\n"}, {"say": "ok"}]
+        [{"write": ".github/AGENTS.md", "content": "changed\n"}, {"say": "ok"}]
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "Codex wants to use its Edit tool on AGENTS.md" in question["question"]
+    assert "Codex wants to use its Edit tool on .github/AGENTS.md" in question["question"]
     assert "+changed" in question["question"]  # what it would change, as Codex said it
     client.post(
         f"/api/questions/{question['id']}/answer",
@@ -304,8 +311,10 @@ def test_a_standing_files_a_change_to_a_file_is_asked_in_words_with_its_diff(
     )
     snap = wait_run(client, cid, run_id)
     assert answers(native_app) == [(PATCH, ACCEPT)]
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "changed\n"
-    assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [("AGENTS.md", "applied")]
+    assert (project_dir / ".github/AGENTS.md").read_text(encoding="utf-8") == "changed\n"
+    assert [(c["path"], c["status"]) for c in snap["file_changes"]] == [
+        (".github/AGENTS.md", "applied")
+    ]
 
 
 # --- 4. A turn nobody is watching ----------------------------------------------------------
@@ -936,20 +945,19 @@ def test_a_standing_files_a_patch_rejected_after_one_of_its_files_was_approved_r
     wait_run,
     project_dir,  # noqa: F811
 ):
+    (project_dir / ".github").mkdir()
+    other = str(project_dir / ".github" / "GEMINI.md")
     client, provider, _ = native_app(
-        [
-            {"write": "CLAUDE.md", "content": "made\n", "also": [str(project_dir / "GEMINI.md")]},
-            {"say": "ok"},
-        ]
+        [{"write": ".github/CLAUDE.md", "content": "made\n", "also": [other]}, {"say": "ok"}]
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    client.post(f"/api/file-changes/{proposed(client, cid, 'CLAUDE.md')['id']}/approve")
-    client.post(f"/api/file-changes/{proposed(client, cid, 'GEMINI.md')['id']}/reject")
+    client.post(f"/api/file-changes/{proposed(client, cid, '.github/CLAUDE.md')['id']}/approve")
+    client.post(f"/api/file-changes/{proposed(client, cid, '.github/GEMINI.md')['id']}/reject")
     snap = wait_run(client, cid, run_id)
     assert answers(native_app) == [(PATCH, DECLINE)]
     (first,) = [t for t in snap["tool_calls"] if "CLAUDE.md" in t["arguments"]]
     assert "the patch it was part of was declined" in first["result"]
-    assert not (project_dir / "CLAUDE.md").exists()
+    assert not (project_dir / ".github/CLAUDE.md").exists()
 
 
 # --- 89d: words into its turn while it works -------------------------------------------------
