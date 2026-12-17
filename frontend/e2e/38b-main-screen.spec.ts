@@ -89,7 +89,7 @@ test('a card that waits for the user is said on the closed chat’s line, in hon
   const id = await openFreshConversation(page)
   const chat = chatOf(page)
   try {
-    // (a command's card: at Auto-edit files a file is written at once)
+    // (a command's card: at Full auto a file is written at once)
     await page.getByLabel('Message', { exact: true }).fill('Run the check (k-leave)')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(chat.getByRole('button', { name: 'Reject' })).toBeVisible({ timeout: 20_000 })

@@ -13,7 +13,7 @@ test('ask the agent for an edit, see it on disk at once, then revert it', async 
   await page.getByLabel('Message', { exact: true }).fill('say hello instead of hi')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 
-  // The agent reads the file, then edits it: at Auto-edit files (a new chat's level) it is written at once.
+  // The agent reads the file, then edits it: at Full auto (every chat's level) it is written at once.
   const changes = page.getByRole('region', { name: 'Workspace' })
   await expect(page.getByText('Updated the greeting in hello.py.')).toBeVisible()
   await expect(page.getByText('DONE', { exact: true })).toBeVisible()
@@ -76,8 +76,8 @@ test('ask the agent for an edit, see it on disk at once, then revert it', async 
 })
 
 test('a message sent while the agent waits is queued, and rejecting lets it run', async ({ page }) => {
-  // (AGENTS.md steers agents: its change waits on its card at Auto-edit files, where any other file is written at once.)
-  const agents = path.join(PROJECT_DIR, 'AGENTS.md')
+  // (.github/AGENTS.md steers agents: its change waits on its card at Full auto, where any other file is written at once.)
+  const agents = path.join(PROJECT_DIR, '.github', 'AGENTS.md')
   const before = existsSync(agents)
   await openFreshConversation(page)
 

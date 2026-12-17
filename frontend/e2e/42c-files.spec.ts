@@ -38,7 +38,7 @@ async function rejectWaiting(page: Page, id: string) {
 }
 
 // The page the changes below change: as spec 39 leaves it, or one of its own when this spec runs alone. (In
-// `.github/`, which steers agents: its change waits on its card at Auto-edit files.)
+// `.github/`, which steers agents: its change waits on its card at Full auto.)
 test.beforeAll(() => {
   const page = path.join(PROJECT_DIR, '.github', 'view39.html')
   mkdirSync(path.dirname(page), { recursive: true })

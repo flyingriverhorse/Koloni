@@ -1027,7 +1027,7 @@ function nextStep(all, tools = [], model = '') {
     if (/write the checked file, k-kanit/i.test(last.content))
       return toolCall('ckanit', 'write_file', { path: 'kanit.py', content: 'x = 1\n' })
     // 0.2.0: the same pages and note in `.github/`, a folder that steers agents - so their change waits on its card at
-    // Auto-edit files, where any other file is written at once.
+    // Full auto, where any other file is written at once.
     if (/make a view page in \.github/i.test(last.content))
       return toolCall('c391g', 'write_file', { path: '.github/view39.html', content: viewPage('one') })
     if (/change the view page in \.github/i.test(last.content))
@@ -1036,9 +1036,10 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c394g', 'write_file', { path: '.github/move39.html', content: movingPage })
     if (/write the diagram note in \.github/i.test(last.content))
       return toolCall('c681g', 'write_file', { path: '.github/diagram68.md', content: DIAGRAM_NOTE })
-    // ...and AGENTS.md, which steers agents too: a change that waits, its file held meanwhile.
+    // ...and an AGENTS.md under .github, which steers agents too: a change that waits, its file held meanwhile. (Under
+    // .github: an AGENTS.md at the top is written at once at Full auto, the one level since 0.2.1.)
     if (/flip the agents file/i.test(last.content))
-      return toolCall('cagents', 'write_file', { path: 'AGENTS.md', content: `${last.content}\n` })
+      return toolCall('cagents', 'write_file', { path: '.github/AGENTS.md', content: `${last.content}\n` })
     // Slice 39: a page written to be seen beside the chat, written again; a picture shown.
     if (/make a view page/i.test(last.content))
       return toolCall('c391', 'write_file', { path: 'view39.html', content: viewPage('one') })
