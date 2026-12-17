@@ -201,18 +201,31 @@ def test_no_answer_may_be_put_in_another_pages_frame(make_client):
 def test_reading_a_line_of_a_large_file_does_not_take_the_file_into_memory(
     make_client, wait_run, project_dir
 ):
+    # The file was never read whole (a probe found no read of it over 100 KB): the fixed 8 MB bound
+    # broke on the app's first answer, which pays its lazy imports and caches - 8.4 MB for a 17-byte
+    # file on Windows, 10.3 MB on macOS CI. So a small file's answer warms the app first, and the
+    # big file's answer is held to a small one's: reading the 11.9 MB whole would add 11.9 MB or more
+    # (17 Dec, Windows: warm answers 0.9-1.3 MB at the most, the big file's within that).
+    (project_dir / "small.txt").write_bytes(b"0123456789abcdef\n")
     (project_dir / "big.txt").write_bytes(b"0123456789abcdef\n" * 700_000)  # 11.9 MB
-    client, model = make_client(
-        [step(call("read_file", {"path": "big.txt", "limit": 1}, "r")), text("done")]
-    )
-    tracemalloc.start()
-    try:
-        cid, run_id = begin(client, project_dir, mode="full_auto")
-        snap = wait_run(client, cid, run_id, timeout=60)
-        peak = tracemalloc.get_traced_memory()[1]
-    finally:
-        tracemalloc.stop()
-    (tool,) = snap["tool_calls"]
-    assert tool["status"] == "succeeded" and "0123456789abcdef" in tool["result"]
-    assert len(tool["result"]) < 500  # one line, and what it says of the rest
-    assert peak < 8_000_000, f"{peak:,} bytes at the most"
+    names = ("small.txt", "small.txt", "big.txt")  # warm-up, baseline, the one measured
+    steps = []
+    for i, name in enumerate(names):
+        steps += [step(call("read_file", {"path": name, "limit": 1}, f"r{i}")), text("done")]
+    client, _model = make_client(steps)
+    peaks, tools = [], []
+    for _ in names:
+        tracemalloc.start()
+        try:
+            cid, run_id = begin(client, project_dir, mode="full_auto")
+            snap = wait_run(client, cid, run_id, timeout=60)
+            peaks.append(tracemalloc.get_traced_memory()[1])
+        finally:
+            tracemalloc.stop()
+        (tool,) = snap["tool_calls"]
+        tools.append(tool)
+    for tool in tools:
+        assert tool["status"] == "succeeded" and "0123456789abcdef" in tool["result"], tool
+    assert len(tools[2]["result"]) < 500  # one line, and what it says of the rest
+    grew = peaks[2] - peaks[1]
+    assert grew < 4_000_000, f"{grew:,} bytes more than a small file's answer ({peaks})"

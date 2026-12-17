@@ -602,7 +602,10 @@ def test_two_teams_candidates_bring_each_winner_into_its_own_leads_worktree(
         (teams["Docs"], tries(client, "Docs tries", "Docs writer")),
     ]
     cid, run_id = on_its_branch(client, project_dir, *rows, mode="full_auto")
-    gate.wait_partial()  # (Web app's candidates have started)
+    # (Web app's candidates have started. Not `gate.wait_partial()`: its 5 s ran out in 4 of 7 runs
+    # alone under load - the Coder's step comes only after both leads' and its own worktrees are
+    # made, git's work of seconds on a busy machine. `started` waits as long as the run may.)
+    started(gate)
     started(docs)  # (Docs' pick is made: its lead's last step, its worktree still its own)
     # (The turn's one holdout last-wins, as when Docs' candidates were made after Web app's: no
     # reader of Web app's pick may go by it - T4's review, nine readers of `_recipe_copy`.)
