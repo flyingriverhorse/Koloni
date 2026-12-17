@@ -321,9 +321,7 @@ def leads(chat):
         )
 
 
-def test_the_next_turns_lead_goes_on_in_the_session(
-    chat, fake, project_dir
-):
+def test_the_next_turns_lead_goes_on_in_the_session(chat, fake, project_dir):
     # Resumed, its own write is asked about and done as in a new session.
     fake(
         script=[

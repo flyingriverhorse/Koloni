@@ -200,7 +200,7 @@ def test_a_change_codex_made_can_be_reverted(native_app, wait_run, project_dir):
     assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"
 
 
-def test_native_codex_runs_below_full_auto_now_that_it_asks(native_app, wait_run, project_dir):
+def test_native_codex_runs_at_full_auto_now_that_it_asks(native_app, wait_run, project_dir):
     # (At Ask its change is shown first: tests/test_codex_app_server_scenarios.py.)
     client, provider, _ = native_app([{"write": "hello.py", "content": "x"}])
     cid, run_id = start(client, project_dir, provider, mode="full_auto")

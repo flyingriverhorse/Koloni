@@ -299,7 +299,7 @@ def test_a_second_secret_file_kept_with_its_text_before_the_fix_is_not_read(
     assert "secret file" in call["result"] and "abcdef1234567890" not in call["result"]
 
 
-def test_saving_into_the_project_is_koloni_s_own_change_unasked_at_ask_and_undone_as_any(
+def test_saving_into_the_project_is_koloni_s_own_change_unasked_at_full_auto_and_undone_as_any(
     make_client, wait_run, project_dir
 ):
     client, model, _pid, cid = began(make_client, project_dir, [text("seen")])
@@ -395,7 +395,7 @@ def test_saving_where_later_turns_obey_is_still_asked_at_every_level(
     assert list((project_dir / ".claude").iterdir()) == []
 
 
-def test_saving_at_auto_edit_asks_nothing_and_writes_over_nothing(
+def test_saving_at_full_auto_asks_nothing_and_writes_over_nothing(
     make_client, wait_run, project_dir
 ):
     client, _model, _pid, cid = began(make_client, project_dir, [text("seen")])

@@ -199,7 +199,7 @@ def test_a_report_that_comes_while_a_woken_answer_waits_on_its_card_is_not_lost(
     assert proposed(client, cid) == [] and not origin_has(pushed)
 
 
-def test_a_woken_command_at_auto_edit_waits_on_its_card_and_runs_once_approved(
+def test_a_woken_command_at_full_auto_waits_on_its_card_and_runs_once_approved(
     measured,  # noqa: F811
     pushed,  # noqa: F811
 ):

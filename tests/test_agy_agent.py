@@ -1097,7 +1097,9 @@ def test_native_is_started_with_the_flag_and_what_it_did_is_on_record(
     told_of_kolonis(prompt)
 
 
-def test_an_agent_can_pick_native_agy_at_ask_now_that_it_asks_first(agy_app, wait_run, project_dir):
+def test_an_agent_can_pick_native_agy_at_full_auto_now_that_it_asks_first(
+    agy_app, wait_run, project_dir
+):
     pick = spawn("Coder", "Change it")
     pick = type(pick)(
         pick.content,

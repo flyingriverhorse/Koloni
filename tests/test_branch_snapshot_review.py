@@ -1322,7 +1322,7 @@ def test_your_uncommitted_work_copied_under_another_name_is_asked_and_an_exact_c
 
 
 @needs_merge_base
-def test_at_ask_the_pull_requests_card_says_you_have_commits_not_on_github(
+def test_at_full_auto_the_pull_requests_card_says_you_have_commits_not_on_github(
     make_client, wait_run, repo, github
 ):
     def meanwhile():

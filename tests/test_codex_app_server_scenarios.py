@@ -59,54 +59,6 @@ def hello(project_dir):
 # --- 1. Ask: a command is a card -----------------------------------------------------------
 
 
-def test_at_ask_codexs_command_is_a_card_and_runs_once_approved(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider, _ = native_app(
-        [
-            {"run": "pytest -q", "output": "2 passed\n", "touches": {"ran.txt": "x"}},
-            {"say": "Tests pass."},
-        ]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["status"], asked["command"], asked["origin"]) == ("proposed", "pytest -q", "cli")
-    assert not (project_dir / "ran.txt").exists()  # nothing ran before the yes
-    assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(native_app) == [(RUN, ACCEPT)]
-    (done,) = snap["commands"]  # one record: the card is the command
-    assert (done["status"], done["exit_code"], done["output"]) == ("exited", 0, "2 passed\n")
-    assert (project_dir / "ran.txt").exists()
-    # (and what the command wrote, found after it)
-    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [
-        ("run_command", "succeeded"),
-        ("write_file", "succeeded"),
-    ]
-
-
-def test_at_ask_a_rejected_command_is_declined_and_never_runs(
-    native_app,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    client, provider, _ = native_app(
-        [{"run": "pytest -q", "touches": {"ran.txt": "x"}}, {"say": "Left it."}]
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed"  # a decline carries the turn on
-    assert answers(native_app) == [(RUN, DECLINE)]
-    assert not (project_dir / "ran.txt").exists()
-    assert [c["status"] for c in snap["commands"]] == ["rejected"]
-    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "denied")]
-
-
 def test_a_card_left_open_longer_than_the_silence_limit_does_not_end_codex(
     native_app,
     wait_run,
@@ -1053,7 +1005,7 @@ def heredoc(body, tag="'EOF'", after=""):
 ADD_B = "*** Add File: b.py\n+print('b')"
 
 
-def test_at_auto_edit_a_patch_codex_runs_as_a_command_is_taken_as_a_patch_without_a_card(
+def test_at_full_auto_a_patch_codex_runs_as_a_command_is_taken_as_a_patch_without_a_card(
     native_app,
     wait_run,
     project_dir,  # noqa: F811

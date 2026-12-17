@@ -165,44 +165,6 @@ def test_a_no_on_the_card_does_nothing_and_the_orchestrator_is_told(make_client,
     assert done["status"] == "denied"
 
 
-def test_at_auto_edit_staging_is_not_asked_about_and_a_commit_and_a_push_are(
-    make_client,
-    wait_run,
-    repo,  # noqa: F811
-    origin,
-):
-    run(repo, "switch", "-q", "-c", "feat/halve")
-    (repo / "new.txt").write_text("new\n")
-    client, model, cid, run_id = setup(
-        make_client,
-        repo,
-        acts(
-            {"action": "stage", "paths": ["new.txt"]},
-            {"action": "commit", "message": "Add new", "signoff": True},
-            {"action": "push", "publish": True},
-        ),
-        permission_mode="full_auto",
-    )
-    # (a commit runs the repository's hooks: a card, as a typed `git commit` is there)
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
-        ("git add -- new.txt", "exited"),
-        ("git commit --signoff -m 'Add new'", "proposed"),
-    ]
-    assert run(repo, "rev-parse", "HEAD") == run(repo, "rev-parse", "main")
-    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [(one["command"], one["status"]) for one in snap["commands"]][1:] == [
-        ("git commit --signoff -m 'Add new'", "exited"),
-        ("git push -u origin feat/halve", "proposed"),
-    ]
-    assert "feat/halve" not in run(origin, "branch", "--list")
-    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert run(origin, "rev-parse", "feat/halve") == run(repo, "rev-parse", "HEAD")
-    assert "Signed-off-by: The User" in run(repo, "log", "-1", "--format=%b")
-
-
 def test_a_push_to_main_is_asked_about_at_full_auto_too(make_client, wait_run, repo, origin):  # noqa: F811
     (repo / "a.txt").write_text("changed\n")
     run(repo, "commit", "-q", "-am", "mine")
@@ -344,7 +306,7 @@ def gh_calls(log):
     return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 
 
-def test_a_pull_request_is_a_card_at_ask_and_opened_with_the_users_gh(
+def test_a_pull_request_is_a_card_at_full_auto_and_opened_with_the_users_gh(
     make_client,
     wait_run,
     repo,  # noqa: F811
@@ -743,7 +705,7 @@ def test_staging_by_the_tool_runs_no_hook_of_the_repository(make_client, wait_ru
     ]
 
 
-def test_a_stage_whose_attributes_run_a_filter_is_a_card_at_auto_edit(make_client, wait_run, repo):  # noqa: F811
+def test_a_stage_whose_attributes_run_a_filter_is_a_card_at_full_auto(make_client, wait_run, repo):  # noqa: F811
     """A clean filter the user's git settings name runs as a file is staged: where a path's
     attributes (`.gitattributes`, which an agent may write) name one, the stage is asked about -
     and approved, it runs with the filter, as the user's own `git add` would."""

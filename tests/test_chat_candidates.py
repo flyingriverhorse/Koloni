@@ -371,7 +371,7 @@ def test_a_failure_there_at_the_start_is_checked_against_the_branchs_start(
         assert 'tests failed: 1 new ("test_last_two")' in lines, lines
 
 
-def test_below_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
+def test_at_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
     make_client, wait_run, project_dir
 ):
     # (Auto-edit, no measure command: no card to answer; the user's message asked for the work)

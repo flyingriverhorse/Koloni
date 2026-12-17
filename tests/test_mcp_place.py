@@ -213,7 +213,7 @@ def test_migration_0112_and_back(tmp_path):
         assert conn.execute("SELECT name FROM mcp_servers").fetchall() == [("fake",)]
 
 
-def test_in_ask_mode_the_call_is_asked_about_and_then_the_start(
+def test_at_full_auto_the_call_is_asked_about_and_then_the_start(
     make_client, wait_run, project_dir, tmp_path
 ):
     client, _ = make_client([step(call("fake__echo", {"text": "hi"})), text("done")])

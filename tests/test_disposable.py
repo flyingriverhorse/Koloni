@@ -706,9 +706,7 @@ def test_a_clis_delete_where_its_folder_is_its_models_word_or_not_known_is_never
 
 
 @needs_git
-def test_only_a_watched_turn_of_its_own_at_auto_edit_or_full_auto_gets_it_unasked(
-    make_client, at_git
-):
+def test_only_a_watched_turn_of_its_own_at_full_auto_gets_it_unasked(make_client, at_git):
     client, _ = make_client([])
     runner = client.app.state.runner
     pid = allowing(client, at_git, True)

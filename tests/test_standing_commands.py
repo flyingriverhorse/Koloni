@@ -677,7 +677,7 @@ def test_at_full_auto_an_ordinary_command_is_not_asked(make_client, wait_run, pr
 
 
 @pytest.mark.parametrize("mode", ["full_auto"])
-def test_below_full_auto_a_read_of_agents_md_runs_unasked_as_any_read(
+def test_at_full_auto_a_read_of_agents_md_runs_unasked_as_any_read(
     make_client, wait_run, project_dir, mode
 ):
     executor = ScriptedExecutor([Script(["x\n"])])

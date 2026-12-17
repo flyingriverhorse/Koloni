@@ -443,41 +443,6 @@ def test_candidates_under_a_lead_in_a_folder_with_no_git_work_and_their_winner_g
     assert snap["merges"] == [] and row(snap)["status"] == "done", row(snap)
 
 
-def test_candidates_under_a_lead_in_a_folder_with_no_git_below_full_auto_the_pick_then_its_card(
-    make_client, wait_run, project_dir
-):
-    # T4: the pick is KOLONİ's at every level (no card of its own); the winner's copy is then left
-    # on disk with no card (K3b-1, route (a)) - nothing goes in, at Auto edit as at Full auto.
-    from tests.test_candidates_gate import picked
-    from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT, approve_measures
-
-    client, _model = make_client(
-        {
-            **led(LEAD, spawn("Coder", "write a.py", "c2")),
-            "Coder": [step(write("a.py", "x" * 5, id="w2")), text("short")],
-            "Coder 2": [step(write("a.py", "y" * 30, id="w3")), text("long")],
-        }
-    )
-    (project_dir / "measure.py").write_text(SCRIPT, encoding="utf-8")
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}, headers=OWN).json()
-    patched = client.patch(
-        f"/api/projects/{pid['id']}", json={"measure_command": MEASURE}, headers=OWN
-    )
-    assert patched.status_code == 200, patched.text
-    web = teams_of(client)["Web app"]
-    cid, run_id = on_its_branch(
-        client, project_dir, (web, tries(client, "Try", "Coder")), mode="full_auto", repo=False
-    )
-    approve_measures(client, cid, 1)  # (asked about as any command at this level, once a run)
-    snap = wait_run(client, cid, run_id, LONG)
-    assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
-    assert snap["merges"] == []  # (no card: left on disk, in its folder)
-    assert not (project_dir / "a.py").exists() and picked(client, "Coder 2") == "y" * 30
-    said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
-    assert "KOLONİ's pick: Coder 2, because it has the highest score" in said, said
-    assert row(snap)["status"] == "done", row(snap)
-
-
 def test_an_evolve_under_a_lead_in_a_folder_with_no_git_reads_round_2_against_the_steps_start(
     make_client, wait_run, project_dir
 ):

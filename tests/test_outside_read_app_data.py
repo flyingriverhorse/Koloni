@@ -608,7 +608,7 @@ def test_a_judge_that_does_not_say_fine_reads_nothing(
 
 
 @pytest.mark.parametrize("mode", ["full_auto"])
-def test_below_full_auto_nothing_of_the_file_is_read_before_the_card(
+def test_at_full_auto_nothing_of_the_file_is_read_before_the_card(
     judging, wait_run, project_dir, data, monkeypatch, mode
 ):
     target = data / "settings.toml"

@@ -269,7 +269,7 @@ def test_a_standing_files_a_rejected_write_is_denied_and_not_made(
     assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
 
 
-def test_at_ask_an_ordinary_read_inside_the_project_is_no_card(
+def test_at_full_auto_an_ordinary_read_inside_the_project_is_no_card(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
@@ -290,7 +290,7 @@ def test_at_ask_an_ordinary_read_inside_the_project_is_no_card(
     assert verdicts(claude_app) == ["allow", "allow", "allow"]
 
 
-def test_at_ask_reading_a_background_commands_output_is_no_card(
+def test_at_full_auto_reading_a_background_commands_output_is_no_card(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811

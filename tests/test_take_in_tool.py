@@ -200,7 +200,7 @@ def test_a_later_turns_take_in_closes_the_standing_card_as_answered(
     assert merge["taken"]["by"] == "orchestrator" and merge["taken"]["said"] == "tamam, al"
 
 
-def test_at_ask_a_later_turns_take_in_goes_in_where_the_family_has_gate_b(
+def test_at_full_auto_a_later_turns_take_in_goes_in_where_the_family_has_gate_b(
     make_client, wait_run, project_dir
 ):
     client, cid, _snap = run(
@@ -444,7 +444,6 @@ def test_a_refused_take_in_on_the_users_words_leaves_the_card_as_it_was(
     assert not (project_dir / "AGENTS.md").exists()
 
 
-
 @pytest.mark.parametrize(
     ("path", "opens"),
     [
@@ -671,7 +670,7 @@ def test_a_claude_code_orchestrator_gets_the_facts_in_its_later_message_and_the_
 # --- the one clause at every level (S3), and red work ----------------------------------------
 
 
-def test_at_ask_the_facts_say_the_one_clause_and_take_in_puts_it_in(
+def test_at_full_auto_the_facts_say_the_one_clause_and_take_in_puts_it_in(
     make_client, wait_run, project_dir
 ):
     client, _cid, snap = run(
@@ -689,7 +688,7 @@ def test_at_ask_the_facts_say_the_one_clause_and_take_in_puts_it_in(
     assert merge["status"] == "applied" and merge["taken"]["said"] == "and put it in"
 
 
-def test_at_auto_edit_a_model_that_leaves_it_leaves_it_waiting(make_client, wait_run, project_dir):
+def test_at_full_auto_a_model_that_leaves_it_leaves_it_waiting(make_client, wait_run, project_dir):
     """take_in cannot know whether the user said to look first: the clause is in the facts, and
     leaving the piece is the model's. Played here as the model that leaves it."""
     client, _cid, snap = run(

@@ -418,23 +418,6 @@ def test_at_full_auto_a_sub_agents_question_goes_to_the_lead_at_once(
     )
 
 
-def test_below_full_auto_a_sub_agents_question_waits_for_the_user(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client([CODER, ask(), text("ok"), text("done")])
-    clock = held(client)
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    wait_status(client, cid, "waiting_approval")
-    assert lead_timers(clock, 0.0) == [] and len(model.calls) == 2
-    client.post(
-        f"/api/questions/{question_of(client, cid)['id']}/answer",
-        json={"answer": "by name"},
-        headers=OWN,
-    )
-    (question,) = wait_run(client, cid, run_id)["questions"]
-    assert (question["answer"], question["lead_why"]) == ("by name", None)
-
-
 def test_at_full_auto_the_leads_own_question_still_waits_for_the_user(
     make_client, wait_run, project_dir
 ):

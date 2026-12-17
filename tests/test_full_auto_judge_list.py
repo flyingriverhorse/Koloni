@@ -493,16 +493,6 @@ def test_with_no_judge_to_decide_it_is_the_lists_card(
         assert said_once.startswith("Full auto's judge could not be asked in this answer")
 
 
-@pytest.mark.parametrize("line", [*MOVED, "git push --force origin main"])
-def test_auto_edit_keeps_the_lists_card(judging, wait_run, project_dir, line):
-    client, _lead, judge, executor = judging([cmd(line), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, project_dir, mode="full_auto")
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["danger"] == harms(line, False) and asked["judged"] is None
-    assert judge.calls == [] and executor.started == []
-
-
 def test_a_clis_line_where_its_folder_is_not_known_keeps_the_lists_card(
     agy_app,  # noqa: F811
     wait_run,

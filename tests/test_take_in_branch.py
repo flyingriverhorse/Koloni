@@ -1214,7 +1214,7 @@ def test_a_waiting_branch_holds_nothing_the_projects_branch_can_be_switched_and_
 
 
 @pytest.mark.parametrize("level", ["full_auto"])
-def test_below_full_auto_the_turn_ends_and_the_click_merges_later(
+def test_at_full_auto_the_turn_ends_and_the_click_merges_later(
     level, make_client, wait_run, project_dir
 ):
     from tests.test_take_in_scenarios import own_test, root_runs
@@ -1237,7 +1237,7 @@ def test_below_full_auto_the_turn_ends_and_the_click_merges_later(
     assert line(project_dir) == "TWO-agent" and branches(project_dir) == ""
 
 
-def test_at_ask_take_in_merges_on_the_users_up_front_word(make_client, wait_run, project_dir):
+def test_at_full_auto_take_in_merges_on_the_users_up_front_word(make_client, wait_run, project_dir):
     client, _cid, snap = finished(
         make_client,
         wait_run,
@@ -1249,7 +1249,9 @@ def test_at_ask_take_in_merges_on_the_users_up_front_word(make_client, wait_run,
     assert line(project_dir) == "TWO-agent"
 
 
-def test_at_ask_a_shutdown_with_its_card_up_returns_at_once(make_client, wait_run, project_dir):
+def test_at_full_auto_a_shutdown_with_its_card_up_returns_at_once(
+    make_client, wait_run, project_dir
+):
     """d_q/q6 below Full auto: 0.1.13's card held the turn and the app's close waited on it."""
     held = Gate()
     client, _pid, cid, run_id = branched(

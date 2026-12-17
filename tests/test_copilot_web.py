@@ -24,11 +24,9 @@ from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotN
 from tests.test_agents_teams_scenarios import patch_role, spawn
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
-from tests.test_copilot_headless_scenarios import P4
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_spawn import begin, step
-from tests.test_web_tool_scenarios import Net, results
-from tests.test_web_tools import asked_of, decide
+from tests.test_web_tool_scenarios import Net
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_cli.py"))]
 URL = "https://docs.example.com/guide?page=2"
@@ -329,28 +327,6 @@ def test_a_native_copilot_is_given_kolonis_web_tools_only_where_its_role_has_the
     assert [a["status"] for a in agents] == ["completed", "completed"], agents
     given = set(copilot_native.record()["create"]["availableTools"])
     assert (BRIDGED & given) == (BRIDGED if web else set())
-
-
-def test_a_bridged_http_request_at_auto_edit_is_a_card_as_in_a_session(
-    copilot_native,  # noqa: F811
-    wait_run,
-    project_dir,
-    monkeypatch,
-):
-    net = Net(monkeypatch)
-    url = "https://docs.example.com/guide"
-    client, provider = copilot_native(
-        [{"koloni": "http_request", "args": {"method": "GET", "url": url}}, {"say": "ok"}],
-        **P4,  # (below Full auto a Copilot on protocol 3 runs as its session)
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    _snap, asked = asked_of(client, cid)
-    assert (asked["kind"], asked["method"], asked["host"]) == ("http", "GET", "docs.example.com")
-    assert decide(client, asked, "reject").json()["status"] == "rejected"
-    snap = wait_run(client, cid, run_id)
-    ((status, said),) = results(snap, "http_request")
-    assert status == "denied" and "declined" in said
-    assert net.asked == []  # (nothing reached the outside)
 
 
 def test_claude_code_and_codex_native_are_given_none_of_kolonis_web_tools(

@@ -334,7 +334,7 @@ def lead_work(client, project_dir, path="a.py"):
     return git(project_dir, "show", f"{named}:{path}")
 
 
-def test_row_1_below_full_auto_no_card_and_with_no_judge_kolonis_order_picks(
+def test_row_1_at_full_auto_no_card_and_with_no_judge_kolonis_order_picks(
     make_client, wait_run, project_dir
 ):
     # (No score, no Judge to ask - no Fast tier here: KOLONİ's own order, a flag after none.)

@@ -315,7 +315,7 @@ def test_a_secret_folder_named_by_the_user_is_not_opened(make_client, wait_run, 
 
 
 @pytest.mark.parametrize("mode", ["full_auto"])
-def test_another_path_outside_is_asked_for_below_full_auto(
+def test_another_path_outside_is_asked_for_at_full_auto(
     make_client, wait_run, project_dir, other, mode
 ):
     client, _model = make_client([read(other / "notes.md"), text("ok")])

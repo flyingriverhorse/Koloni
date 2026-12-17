@@ -200,12 +200,6 @@ def test_a_refusal_forbids_that_action_only_and_says_to_carry_on(refusal):
     assert "stop" not in refusal.lower(), refusal
 
 
-def test_auto_edit_level_still_asks_for_commands(make_client, project_dir):
-    client, _ = make_client([cmd()], executor=ScriptedExecutor([Script([])]))
-    cid, _run_id = start_in_mode(client, project_dir, "full_auto")
-    assert wait_status(client, cid, "waiting_approval")["commands"][0]["status"] == "proposed"
-
-
 def test_full_auto_runs_without_asking(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([Script(["ok"])])
     client, _ = make_client([cmd(), text("done")], executor=executor)

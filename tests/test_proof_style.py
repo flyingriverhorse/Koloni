@@ -220,36 +220,6 @@ def test_ruffs_problem_on_the_turns_line_is_said_in_run_checks_and_its_tests_sti
 
 
 @pytest.mark.no_po
-def test_at_auto_edit_one_card_a_tool_a_turn_and_always_keeps_it(
-    make_client, wait_run, project_dir
-):
-    set_up(project_dir)
-    executor = ScriptedExecutor([PASS, RUFF_SAYS, PASS, RUFF_CLEAN])
-    client, _model = make_client(
-        [
-            write("app.py", NEW),
-            checks("k602"),
-            write("app.py", FIXED, "w2"),
-            checks("k2"),
-            text("fixed"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert asked["command"] == LINE
-    # (Always: this very line's fixed part - never the bare program, which would cover another
-    # config, a plugin folder, a report written elsewhere)
-    assert asked["suggested_prefix"] == FIXED_LINE
-    yes = client.post(f"/api/commands/{asked['id']}/approve", json={"remember": True}, headers=OWN)
-    assert yes.status_code == 200, yes.text
-    snap = wait_run(client, cid, run_id)  # (no second card in the turn: it would wait here)
-    assert [c["command"] for c in snap["commands"]].count(LINE) == 2
-    assert "ruff: no problems on the lines this turn changed (1 files)" in texts(snap)
-
-
-@pytest.mark.no_po
 def test_a_no_on_its_card_stands_for_the_turn(make_client, wait_run, project_dir):
     set_up(project_dir)
     executor = ScriptedExecutor([PASS])

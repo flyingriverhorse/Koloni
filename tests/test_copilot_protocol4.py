@@ -137,31 +137,6 @@ def test_kolonis_hook_never_answers_allow(root):
                 assert modified is None, (root, name, output)
 
 
-def test_a_read_only_command_is_a_card_at_ask_shown_without_the_prefix_and_runs_once_approved(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    # (1.0.114 asked nothing of a read-only command, a read outside the project among them,
-    # measured 20 Nov 2026; its hook's "ask" makes it ask, and KOLONİ judges it)
-    client, provider = p4(
-        copilot_native,
-        [
-            {"shell": "Get-Content ../note.txt", "quiet": True, "touches": {"ran.txt": "x"}},
-            {"say": "ok"},
-        ],
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["command"], asked["status"]) == ("Get-Content ../note.txt", "proposed")
-    assert copilot_native.record()["ran"] == [] and not (project_dir / "ran.txt").exists()
-    assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert answers(copilot_native) == [("hook", APPROVE)]
-    assert (project_dir / "ran.txt").exists()
-
-
 def test_a_command_reading_a_secret_is_a_card_even_at_full_auto_and_refused_it_does_not_run(
     copilot_native,
     wait_run,

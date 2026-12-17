@@ -313,7 +313,7 @@ def test_asked_a_merge_waits_for_the_users_files_in_the_way_and_discard_drops_th
     assert len(worktrees(repo)) == 1 and (repo / "notes.txt").read_text() == "mine\n"
 
 
-def test_below_full_auto_the_card_waits_with_no_test_run_and_the_merge_goes_in_on_their_yes(
+def test_at_full_auto_the_card_waits_with_no_test_run_and_the_merge_goes_in_on_their_yes(
     make_client, wait_run, repo
 ):
     client, cid, run_id = on_branch(
