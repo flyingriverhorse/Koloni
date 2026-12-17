@@ -192,9 +192,17 @@ WAY_GONE_SAID = (
     "gone in 0.2.0 - the Orchestrator merges a finished branch; a card's Open pull request opens "
     "one, and a message of yours can ask for either (reload a page left open from before)"
 )
+# The Project page's "Run commands on" (Docker, its image and network), gone in 0.2.1: a page left
+# open from before must not be told it set a container that nothing runs in.
+DOCKER_GONE = frozenset({"exec_location", "docker_image", "docker_network"})
+DOCKER_GONE_SAID = (
+    "gone in 0.2.1 - an agent's commands run on this machine, as you; nothing runs them in Docker "
+    "(reload a page left open from before)"
+)
 GONES = (
     (GONE, GONE_SAID),
     (CHECKS_GONE, CHECKS_GONE_SAID),
     (COMMIT_GONE, COMMIT_GONE_SAID),
     (WAY_GONE, WAY_GONE_SAID),
+    (DOCKER_GONE, DOCKER_GONE_SAID),
 )

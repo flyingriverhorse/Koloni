@@ -67,11 +67,6 @@ IMAGE_SHOWN = "it is shown to you with your next step"
 IMAGE_HERE = "it is shown to you with this result"
 IMAGE_MIME = {ext: mime for mime, ext in IMAGE_EXT.items()}
 
-NETWORK_OFF = (
-    "this project's network access is off (its commands run in Docker without "
-    "a network): only the user can switch it on, in the project's settings"
-)
-
 WEB_REJECTED = (
     "rejected: the user declined this {what}. This is their decision, not a tool error: do "
     "not make it another way. " + CARRY_ON

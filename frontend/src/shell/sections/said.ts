@@ -136,11 +136,9 @@ export function notifySaid(now: AppNow<'notify_desktop'>, available: boolean) {
 /** The Project page (This folder before 0.1.11): what of the project the folder’s .koloni/ keeps. */
 export function folderSaid(koloni: Project['koloni'] | undefined) {
   if (!koloni) return 'This folder’s .koloni/ is not read by this server.'
-  const settings = koloni.settings_kept
-    ? 'Some of this project’s settings are kept in .koloni/settings.json in this folder, in git.'
+  return koloni.rules_kept
+    ? 'Every agent here is given the rules in .koloni/rules.md, kept in this folder, in git.'
     : 'No setting of this project is kept in this folder.'
-  const rules = koloni.rules_kept ? ' Every agent here is given the rules in .koloni/rules.md.' : ''
-  return settings + rules
 }
 
 /** Settings › Voice: this browser’s. */

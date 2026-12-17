@@ -913,16 +913,6 @@ def _digest_now(ws: Workspace, path: str) -> str | None:
         return "unreadable"
 
 
-def running_docker_commands(session_factory) -> list[str]:
-    """Ids of commands recorded as running in a container; ask this before recovery."""
-    with session_factory() as session:
-        return list(
-            session.scalars(
-                select(Command.id).where(Command.status == "running", Command.location == "docker")
-            )
-        )
-
-
 def recover_interrupted(session_factory) -> int:
     """Settle work a previous process left open; nothing is ever re-run. The number of runs marked
     interrupted."""

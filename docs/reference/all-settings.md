@@ -50,15 +50,14 @@ The open chat's project's own page (0.1.11), in a window over the chat: ⚙ besi
 
 | Section | Settings |
 |---|---|
-| **Commands** | This machine / Docker container · Image · Allow network access · Secret variables commands may see |
+| **Commands** | Secret variables commands may see |
 | **Tests and git** | Project map · Named by the Orchestrator · Measure command |
 | **New chats here start with** | New chats' teams · Other folders |
 | **Memory** | Also look in the memory of |
 | **Runs without asking** | Sites agents open · Commands and requests, by chat |
 
 The project map has a test command for each part; **Named by the Orchestrator** has **Forget it**. Below them, **This folder's
-rules** (`.koloni/rules.md`, read only) and **Delete project…**; at the top, when the folder's `.koloni/settings.json`
-asks for something else, **Use them** / **Not now**.
+rules** (`.koloni/rules.md`, read only) and **Delete project…**.
 
 ## Next to the message box
 

@@ -458,8 +458,6 @@ that reaches your own repository - switching branches, stashing, reset, merge, p
 at every level, Full auto too. That rule is for the agent in its worktree: a git command run in your
 project itself, such as the Orchestrator's `git merge koloni/…`, is asked as any command there is
 ([what is held, and what is not](../reference/known-limits.md#an-agents-branch-that-is-yours-alone)).
-In a project that runs in Docker the agent is told that git does not work in its worktree: the worktree
-points to a folder on this machine, not in the container.
 
 Your repository's git hooks (pre-commit, commit-msg, post-commit, also those of a `core.hooksPath` such
 as husky's) do not run for an agent's own git commands in its copy - a commit on its branch included -

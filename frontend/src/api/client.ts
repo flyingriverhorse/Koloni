@@ -50,7 +50,7 @@ let held: string | null = null
  * The key the link in KOLONİ's window opened the page with (`#key=`, slice 94): kept, and taken out of the address.
  * shortcut: the key stops a plain or prompt-injected curl or script, not a deliberate agent running as the same OS user - that one can
  * read the console, Chrome's command line, its Local Storage on disk, process memory or koloni.db; upgrade by running agents under
- * another OS user or in the Docker executor.
+ * another OS user.
  * A page KOLONİ opened in the browser itself has `#open=` instead: a one-time code, exchanged here for the key (the browser's
  * command line keeps its address, where an agent's command can read it).
  */

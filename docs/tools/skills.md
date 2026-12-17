@@ -71,8 +71,7 @@ without asking** is on by default. "Saying yes to this is agreeing to run them. 
 asked about as before, and once a file of the skill has changed since it was added its scripts are
 asked about too."
 
-A skill's scripts need the role to be able to run commands, and they do not run in projects whose
-commands run in Docker.
+A skill's scripts need the role to be able to run commands.
 
 ## Giving a skill to roles
 

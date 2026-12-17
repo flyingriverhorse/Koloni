@@ -4,11 +4,7 @@ import type { Project } from '../api/types'
  *  changed. (0.1.11: the rest of what This project had - the checks, the limits and the budget, the search and the
  *  notifications - is the app's: `AppSettingsPatch`.) */
 export interface ProjectSettingsValues {
-  /** Where commands run: the three are sent together, and only by the Commands group's Save. */
-  exec_location?: Project['exec_location']
-  docker_image?: string | null
-  docker_network?: boolean
-  /** The secret variables commands are given all the same: sent only when changed, with the three above. */
+  /** The secret variables commands are given all the same: sent only when changed. */
   pass_env?: string
   /** K-evrim: the command that scores a candidate's work - the last line of its output, 0–100; empty: none. */
   measure_command?: string
@@ -27,9 +23,8 @@ export interface ProjectSettingsValues {
 /** "Answer in"'s short list; any other language is typed. Auto: the agents answer in the language you write in. */
 export const LANGUAGES = ['Auto', 'English', 'Türkçe', 'Deutsch', 'Español', 'Français', 'Italiano', 'Português']
 
-/** Said once, by the save that put a setting or the rules into the folder’s .koloni/ (slice 86c). */
+/** Said once, by the save that put the rules into the folder’s .koloni/ (slice 86c). */
 export const KEPT_IN_FOLDER = 'Saved in .koloni/ in this folder (kept in git)'
 
-/** Under a section's Save, once it is saved and not changed since: that it is - and, by the save that put the settings into the folder, that. */
-export const savedSaid = (saved: boolean, keptBefore: boolean, koloni: Project['koloni'] | undefined) =>
-  saved ? (!keptBefore && koloni?.settings_kept ? KEPT_IN_FOLDER : 'Saved') : ''
+/** Under a section's Save, once it is saved and not changed since: that it is. */
+export const savedSaid = (saved: boolean) => (saved ? 'Saved' : '')

@@ -34,7 +34,7 @@ export function commandStatus(
     case 'approved':
       // It has the user's yes - to this command, or given before (a rule, the level) - and has
       // not started: its agent waits for a place among the agents at work, or where it runs
-      // (a container, a working copy) is not ready yet.
+      // (a working copy) is not ready yet.
       return { label: 'approved — not started yet', tone: 'muted' }
     case 'running':
       return { label: 'working', tone: 'accent' }
@@ -108,6 +108,7 @@ export function stopsAfter(command: Pick<Command, 'timeout_seconds'>): string {
   return command.timeout_seconds ? `stops after ${command.timeout_seconds}s` : 'no time limit'
 }
 
+/** Where it ran: this machine - or, on a row from before 0.2.1, a Docker container. */
 export function placeLabel(command: Pick<Command, 'location' | 'image'>): string {
   return command.location === 'docker' ? `Docker · ${command.image ?? 'no image'}` : 'This machine'
 }

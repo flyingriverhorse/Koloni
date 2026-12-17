@@ -717,31 +717,6 @@ def test_what_no_leave_covers_is_refused_before_anybody_is_asked(
     assert "at most 300 characters" in snap["tool_calls"][3]["result"]
 
 
-def test_a_project_that_asked_for_no_network_reaches_nothing(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    net = Net(
-        monkeypatch,
-        {"duckduckgo.com": (200, "text/html", DDG_PAGE), "example.com": (200, "text/plain", "ok")},
-    )
-    asked = [search(), get("https://example.com/")]
-    client, model, pid, cid = setup(
-        make_client,
-        project_dir,
-        [step(*asked), text("done")] * 2,
-        project={"docker_image": "python:3.12", "exec_location": "docker"},
-    )
-    snap = wait_run(client, cid, go(client, cid)["id"])
-    assert [t["status"] for t in snap["tool_calls"]] == ["failed"] * 2
-    assert all("this project's network access is off" in t["result"] for t in snap["tool_calls"])
-    assert net.asked == []
-    assert client.patch(f"/api/projects/{pid}", json={"docker_network": True}).status_code == 200
-    again = go(client, cid)["id"]
-    snap = wait_run(client, cid, again)
-    # by its run: the snapshot lists calls run by run, not in the order of the runs
-    assert [t["status"] for t in snap["tool_calls"] if t["run_id"] == again] == ["succeeded"] * 2
-
-
 def test_half_a_character_in_the_arguments_does_not_end_the_turn(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -895,18 +870,6 @@ def test_at_most_six_desktop_notifications_a_minute(
     assert [status for status, _said in results(snap, "notify")] == ["succeeded"] * 6 + ["failed"]
     assert "at most 6 desktop notifications a minute" in results(snap, "notify")[-1][1]
     assert len(shown) == 6
-
-
-def test_with_the_network_off_the_desktop_still_shows(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    shown = desk(monkeypatch)
-    net = Net(monkeypatch)
-    docker = {"docker_image": "python:3.12", "exec_location": "docker", "notify_desktop": True}
-    client, model, pid, cid = setup(make_client, project_dir, [step(NOTE), text("done")], docker)
-    snap = wait_run(client, cid, go(client, cid)["id"])
-    assert results(snap, "notify") == [("succeeded", "shown on the user's desktop")]
-    assert len(shown) == 1 and net.asked == []
 
 
 def test_the_desktop_is_set_from_the_apps_own_page(client, project_dir, monkeypatch):

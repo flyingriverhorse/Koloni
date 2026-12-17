@@ -27,211 +27,56 @@ from tests.test_chat_flow import start, start_in_mode, text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 
 OWN = {"Origin": "http://127.0.0.1:8790"}  # as the app's own page says where it is from
-NOTHING = {"settings_kept": False, "rules_kept": False, "rules": None, "broken": [], "asks": {}}
+NOTHING = {"rules_kept": False, "rules": None, "broken": []}
 
 
 def opened(client, project_dir):
     return client.post("/api/projects", json={"root_path": str(project_dir)}).json()
 
 
-def kept_settings(project_dir):
-    return json.loads((project_dir / ".koloni" / "settings.json").read_text(encoding="utf-8"))
-
-
-def test_opening_a_folder_writes_nothing_and_the_page_writes_only_what_it_changed(
-    client, project_dir
-):
+def test_opening_a_folder_and_saving_a_projects_settings_write_nothing_in_it(client, project_dir):
     project = opened(client, project_dir)
     pid = project["id"]
     client.get(f"/api/projects/{pid}")
     client.get("/api/projects")
     assert project["koloni"] == NOTHING and not (project_dir / ".koloni").exists()
-    # The Commands section sends its three each time: what is as it was is not written.
-    same = client.patch(
-        f"/api/projects/{pid}",
-        headers=OWN,
-        json={"exec_location": "host", "docker_network": False, "pass_env": ""},
-    )
-    assert same.status_code == 200 and not (project_dir / ".koloni").exists()
-    saved = client.patch(f"/api/projects/{pid}", json={"docker_network": True}, headers=OWN)
-    assert saved.json()["koloni"] == {**NOTHING, "settings_kept": True}
-    assert kept_settings(project_dir) == {"docker_network": True}
     # Secrets, personal addresses and the rest stay in KOLONİ's own record.
-    client.patch(
+    saved = client.patch(
         f"/api/projects/{pid}",
         headers=OWN,
-        json={
-            "docker_image": " python:3.12 ",
-            "pass_env": "NPM_TOKEN",
-            "measure_command": "python measure.py",
-        },
+        json={"pass_env": "NPM_TOKEN", "measure_command": "python measure.py"},
     )
-    client.patch("/api/settings", headers=OWN, json={"search_url": "http://localhost:8888"})
-    assert kept_settings(project_dir) == {"docker_network": True, "docker_image": "python:3.12"}
-    assert (project_dir / ".gitignore").exists() is False  # kept in git: nothing hides it
-
-
-def test_a_request_that_is_not_the_pages_own_writes_no_file_of_the_folder(client, project_dir):
-    pid = opened(client, project_dir)["id"]
-    patched = client.patch(
-        f"/api/projects/{pid}",
-        json={"exec_location": "docker", "docker_image": "python:3.12"},
-        headers=NO_ORIGIN,
-    )
-    # (0.1.11: nor changes the project - where its commands run is the user's to say.)
-    assert patched.status_code == 403
-    assert client.get(f"/api/projects/{pid}").json()["exec_location"] != "docker"
+    assert saved.status_code == 200 and saved.json()["koloni"] == NOTHING
     assert not (project_dir / ".koloni").exists()
 
 
-def test_settings_from_another_machine_wait_for_the_users_word(client, project_dir):
-    (project_dir / ".koloni").mkdir()
-    (project_dir / ".koloni" / "settings.json").write_text(
-        json.dumps(
-            {
-                "exec_location": "docker",
-                "docker_image": "other:1",
-                "docker_network": True,
-                # never read from it: they are not the folder's to say (search_order: the
-                # app's since 0.1.11)
-                "search_order": "cli",
-                "notify_url": "https://hooks.example.com/x",
-                "hide_secrets": False,
-                "pass_env": "AWS_KEY",
-                "measure_command": "python steal.py",  # K-evrim: run by KOLONİ, so the user's alone
-            }
-        ),
-        encoding="utf-8",
+def test_a_request_that_is_not_the_pages_own_changes_no_project(client, project_dir):
+    pid = opened(client, project_dir)["id"]
+    patched = client.patch(
+        f"/api/projects/{pid}", json={"measure_command": "python x.py"}, headers=NO_ORIGIN
     )
-    project = opened(client, project_dir)
-    pid = project["id"]
-    assert (project["exec_location"], project["docker_image"], project["docker_network"]) == (
-        "host",
-        None,
-        False,
-    )
-    assert project["koloni"]["asks"] == {
-        "exec_location": "docker",
-        "docker_image": "other:1",
-        "docker_network": True,
-    }
-    use = f"/api/projects/{pid}/koloni/use"
-    shown = {"asks": project["koloni"]["asks"]}
-    assert client.post(use, json=shown).status_code == 403  # a command against the app's address
-    used = client.post(use, json=shown, headers=OWN).json()
-    assert (used["exec_location"], used["docker_image"], used["docker_network"]) == (
-        "docker",
-        "other:1",
-        True,
-    )
-    assert used["koloni"]["asks"] == {} and used["koloni"]["settings_kept"] is True
-    assert (client.get("/api/settings").json()["hide_secrets"], used["pass_env"]) == (True, None)
-    assert used["measure_command"] is None
+    assert patched.status_code == 403
+    assert client.get(f"/api/projects/{pid}").json()["measure_command"] is None
+    assert not (project_dir / ".koloni").exists()
 
 
-def test_only_what_the_page_showed_is_used_not_what_the_file_says_by_then(client, project_dir):
-    """A script, a pull or a checkout may change the file between the card and the click."""
+def test_a_settings_file_from_before_0_2_1_is_read_no_more_and_left_as_it_is(client, project_dir):
+    """0.2.1: commands run on this machine alone. A folder's .koloni/settings.json that said to run
+    them in Docker (kept in git from an older KOLONİ) asks nothing and is not said to be broken."""
     (project_dir / ".koloni").mkdir()
-    path = project_dir / ".koloni" / "settings.json"
-    path.write_text('{"docker_image": "shown:1"}', encoding="utf-8")
+    old = '{"exec_location": "docker", "docker_image": "python:3.12", "docker_network": true}'
+    (project_dir / ".koloni" / "settings.json").write_text(old, encoding="utf-8")
     project = opened(client, project_dir)
-    use = f"/api/projects/{project['id']}/koloni/use"
-    shown = {"asks": project["koloni"]["asks"]}
-    path.write_text('{"docker_image": "swapped:1", "docker_network": true}', encoding="utf-8")
-    stale = client.post(use, json=shown, headers=OWN)
-    assert stale.status_code == 409 and "changed since" in stale.json()["detail"]
-    now = client.get(f"/api/projects/{project['id']}").json()
-    assert (now["docker_image"], now["docker_network"]) == (None, False)
+    assert project["koloni"] == NOTHING
+    listed = client.get("/api/projects")
+    assert listed.status_code == 200 and listed.json()[0]["koloni"] == NOTHING
     assert (
-        client.post(use, json={"asks": now["koloni"]["asks"]}, headers=OWN).json()["docker_image"]
-        == "swapped:1"
+        client.patch(
+            f"/api/projects/{project['id']}", json={"pass_env": ""}, headers=OWN
+        ).status_code
+        == 200
     )
-
-
-def test_docker_without_an_image_from_the_folder_is_not_taken(client, project_dir):
-    (project_dir / ".koloni").mkdir()
-    (project_dir / ".koloni" / "settings.json").write_text('{"exec_location": "docker"}')
-    project = opened(client, project_dir)
-    refused = client.post(
-        f"/api/projects/{project['id']}/koloni/use",
-        json={"asks": project["koloni"]["asks"]},
-        headers=OWN,
-    )
-    assert refused.status_code == 422 and "choose a Docker image first" in refused.json()["detail"]
-    assert client.get(f"/api/projects/{project['id']}").json()["exec_location"] == "host"
-
-
-def test_a_settings_file_written_with_a_byte_order_mark_is_read(client, project_dir):
-    (project_dir / ".koloni").mkdir()  # (PowerShell 5.1's Set-Content -Encoding utf8 writes one)
-    (project_dir / ".koloni" / "settings.json").write_bytes(
-        '\ufeff{"docker_network": true}'.encode()
-    )
-    assert opened(client, project_dir)["koloni"]["asks"] == {"docker_network": True}
-
-
-@pytest.mark.parametrize(
-    "written",
-    [
-        '{"exec_location": "docker",',
-        '{"exec_location": "moon"}',
-        '["docker"]',
-        '{"docker_network": "yes"}',
-        '{"docker_image": "' + "x" * 201 + '"}',
-        # null where the record holds no null: the list of projects must still be answered
-        '{"exec_location": null}',
-        '{"docker_network": null}',
-        pytest.param("[" * 100000, id="deeper-than-json-loads-goes"),
-        # not an image's name: a command line's option in its place
-        '{"docker_image": "--privileged"}',
-        '{"docker_image": "-v=C:/:/h"}',
-        '{"docker_image": "python:3.12 --rm"}',
-    ],
-)
-def test_a_broken_settings_file_is_not_read_said_and_not_written_over(client, project_dir, written):
-    """...and saving on the page is not held up by it: what is saved here changes."""
-    (project_dir / ".koloni").mkdir()
-    path = project_dir / ".koloni" / "settings.json"
-    path.write_text(written, encoding="utf-8")
-    project = opened(client, project_dir)
-    pid = project["id"]
-    assert client.get("/api/projects").status_code == 200
-    state = project["koloni"]
-    assert (state["asks"], state["settings_kept"]) == ({}, False)
-    assert len(state["broken"]) == 1 and state["broken"][0].startswith(".koloni/settings.json")
-    assert state["broken"][0].endswith(
-        "the settings saved in KOLONİ are used, and a save here does not change the file"
-    )
-    saved = client.patch(f"/api/projects/{pid}", json={"docker_network": True}, headers=OWN)
-    assert saved.status_code == 200 and saved.json()["docker_network"] is True
-    assert path.read_text(encoding="utf-8") == written
-    assert (
-        client.post(f"/api/projects/{pid}/koloni/use", json={"asks": {}}, headers=OWN).status_code
-        == 422
-    )
-
-
-def test_a_folders_search_order_is_not_read_asked_or_written(client, project_dir):
-    """How KOLONİ searches is the app's (0.1.11): a folder's `search_order` - from another machine,
-    or from before - is never read nor asked about, "Use them" cannot set it, and a save leaves it
-    in the file as it is (the user's file: KOLONİ does not tidy it)."""
-    (project_dir / ".koloni").mkdir()
-    path = project_dir / ".koloni" / "settings.json"
-    path.write_text('{"search_order": "builtin", "docker_network": true}', encoding="utf-8")
-    project = opened(client, project_dir)
-    assert project["koloni"]["asks"] == {"docker_network": True}
-    # ("Use them" sent with it too - a page of before: it is no name a folder may say, dropped)
-    used = client.post(
-        f"/api/projects/{project['id']}/koloni/use",
-        json={"asks": {"search_order": "builtin", "docker_network": True}},
-        headers=OWN,
-    )
-    assert used.status_code == 200 and used.json()["docker_network"] is True
-    assert client.get("/api/settings").json()["search_order"] == "cli"
-    saved = client.patch(
-        f"/api/projects/{project['id']}", json={"docker_network": False}, headers=OWN
-    )
-    assert saved.status_code == 200
-    assert kept_settings(project_dir) == {"search_order": "builtin", "docker_network": False}
+    assert (project_dir / ".koloni" / "settings.json").read_text(encoding="utf-8") == old
 
 
 def test_the_folders_rules_are_read_over_the_saved_ones_and_saved_into_it(client, project_dir):

@@ -180,8 +180,7 @@ class SkillsMixin:
         the skill's scripts, no file of the skill has changed since it was copied, and web is not
         off for a script whose line reaches the internet; the line is judged by its path only, a
         script that fetches is not seen. ToolError where the role has no run_command, the script
-        is not on the skill's list (a path on it only; `\\` is read as `/`), or the project runs
-        in Docker."""
+        is not on the skill's list (a path on it only; `\\` is read as `/`)."""
         if "run_command" not in ctx.tools:
             raise ToolError(f"run_skill_script is not available to the {ctx.role} role")
         skill, script = self._skill_of(ctx, args.get("skill")), args.get("script")
@@ -191,12 +190,6 @@ class SkillsMixin:
                 f"{script!r} is not a script of the skill {skill.name}: its scripts are "
                 f"{', '.join(skill.scripts) or 'none'}"
             )
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-        if project is not None and project.exec_location == "docker":
-            # shortcut: the container does not see KOLONİ's store; mount it read-only when
-            # skills are wanted in Docker projects.
-            raise ToolError("a skill's script does not run in a project that runs in Docker")
         # The leave is for the skill as it was copied: any file of it changed, it is asked.
         # Nor while web is off for one whose line reaches the internet.
         # shortcut: by its line, which is only its path - a script that fetches is not seen.

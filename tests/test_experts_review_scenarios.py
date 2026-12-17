@@ -16,12 +16,10 @@ from tests.test_experts_scenarios import (
     OPEN,
     SITE,
     Site,
-    wait_learned,
 )
 from tests.test_experts_work_scenarios import docs, offered_to
 from tests.test_knowledge_page import expert
 from tests.test_spawn import begin, call, spawn, step
-from tests.test_web_tool_scenarios import go, setup
 
 # --- an agent and its expert ----------------------------------------------------------------
 
@@ -227,27 +225,3 @@ def test_a_model_that_does_not_answer_is_said_on_the_knowledge_tab(
     pid = snap["conversation"]["project_id"]
     state = client.get(f"/api/roles/{role['id']}/knowledge", params={"project_id": pid}).json()
     assert "isn't answering" in state["failed"]
-
-
-def test_a_project_with_no_network_learns_from_no_address(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    site = Site(monkeypatch, {})
-    client, _model, pid, cid = setup(
-        make_client,
-        project_dir,
-        {
-            "Lead": [spawn("Pay expert", "learn", "e"), text("done")],
-            "Pay expert": [step(call("learn", {}, "l1")), text("could not")],
-        },
-        project={"docker_image": "python:3.12", "exec_location": "docker"},
-        spawn_approval="never",
-    )
-    role = expert(client, project_dir, URL_EXPERT)
-    snap = wait_run(client, cid, go(client, cid)["id"])
-    learned = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "l1")
-    assert learned["status"] == "failed" and "network access is off" in learned["result"]
-    clicked = client.post(f"/api/roles/{role['id']}/learn", json={"project_id": pid}, headers=OWN)
-    assert clicked.status_code == 409 and "network access is off" in clicked.text
-    assert site.asked == []
-    assert wait_learned(client, role["id"], pid)["learned"] is None

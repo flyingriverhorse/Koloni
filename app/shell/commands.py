@@ -3397,7 +3397,7 @@ def names_secret(command: str) -> bool:
     hidden in its output (`OutputMask`), only when they are named like one.
     In PowerShell a variable's member (`$_.Key`, `$cfg.Env`) is no file's name; in sh `$n.env`
     is the file `<n's value>.env`, and asked.
-    shortcut: which shell runs a line is not known here (a host's, Docker's, a CLI's own), so
+    shortcut: which shell runs a line is not known here (KOLONİ's own, a CLI's own), so
     the member passes only on Windows, spelt as PowerShell's are (a capital first: `$n.Env`),
     on a line that names no POSIX shell; pass the executor's shell in if that misjudges one."""
     if names_koloni_key(command) or _HOME_VARIABLE.search(command):
@@ -4517,7 +4517,7 @@ def searches_folder(command: str) -> bool:
     a block or a loop's body is, with no scope where it is fed (`for f in *; do cat $f; done`,
     `foreach ($f in 'a.py') { gc $f }` ask beside a secret file, as `gc $f` does). shortcut: a
     script run (`python x.py`) reading .env is not seen - carding every script would end Full auto;
-    the OS-level answer is a sandbox (for Copilot, or in Docker)."""
+    the OS-level answer is a sandbox (Copilot's)."""
     return bool(_search_scopes(command))
 
 
@@ -6371,8 +6371,8 @@ def _runner_options(rest: list[str]) -> list[str]:
 # part runs it (`C:\Windows\System32\curl.exe`), .NET's web classes, or an address.
 # shortcut: words, not a parser or a sandbox: a script that fetches, an alias, a variable or an
 # encoded command is not seen; `curl localhost`, `pip uninstall`, `git submodule status` and a
-# word in a message (`git commit -m "nc"`) are carded too. The real cut is Docker's `--network
-# none`.
+# word in a message (`git commit -m "nc"`) are carded too. The real cut would be a sandbox with no
+# network: KOLONİ has none of its own.
 _NET_PROGRAMS = _SENDING_PROGRAMS | {
     "ssh",
     "telnet",
@@ -6491,5 +6491,5 @@ def web_off_reason(command: str, off: Iterable[str]) -> str:
 
 
 # The shells KOLONİ reads a line for (`disposable.disposable_targets`, `risk_judge.judges`):
-# its own command's - PowerShell on Windows, sh elsewhere and in Docker - or a CLI's.
+# its own command's - PowerShell on Windows, sh elsewhere - or a CLI's.
 POWERSHELL, POSIX = "powershell", "posix"

@@ -85,9 +85,8 @@ NO_PLACE = (
 )
 # A copy's folder holds the tree the agent works in and, beside it - not in it - what
 # every file held when it was copied: after a restart that is what its files are
-# compared by. Beside, so that neither the agent's file tools (confined to the tree),
-# nor a command in a container (only the tree is mounted), nor a command that cleans
-# or rewrites its working folder reaches it.
+# compared by. Beside, so that neither the agent's file tools (confined to the tree) nor
+# a command that cleans or rewrites its working folder reaches it.
 TREE = "tree"
 BASE_FILE = "base.json"
 # More than a copy of `MAX_FILES` files ever writes there (a path and a digest each).

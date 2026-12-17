@@ -59,9 +59,11 @@ way, and where that ends.
   tests gets its card where tests went away in what it sends: test files its commits remove, or a
   count that fell on record since what they start from, whichever answer or command did it
   ([The last passing run](../use/checked.md#the-last-passing-run)).
-- For a wall against a deliberate attacker on your own account, run agents' commands in Docker, or run
-  KOLONİ as another user. Docker has one gap there: the project is mounted with its `.git`, so a command
-  in the container can plant a git hook or change git's config, and git on this machine runs that hook at
+- KOLONİ has no sandbox of its own: an agent's commands run on this machine, as you (since 0.2.1 they
+  cannot be run in Docker). What stands in front of them is the command gate, the judge and the
+  permission level. KOLONİ has no wall at Full auto: a command reaches whatever the account KOLONİ runs as
+  can reach. A separate OS account, a virtual machine or KOLONİ's own Docker image narrows that; KOLONİ
+  does not set it up or check it. A command can plant a git hook in the project or change git's config, and git runs that hook at
   the next commit - the Orchestrator's git tool's, or your own **Commit** click with your full environment.
   KOLONİ's own merge, squash, stash, switch, revert and pull-request push still run with hooks off.
 
@@ -94,7 +96,7 @@ may still do only this - nothing that lets an agent do more:
 Everything else that changes something needs the app's own page (403 otherwise): a card's answer, a chat's
 level raised, its model or provider, a file for the next message, a provider added or changed (the
 program KOLONİ starts, the server its agents' words and its key go to), a role (its instructions, tools,
-model), a project opened or its settings (where its commands run, Docker or this machine), the app's
+model), a project opened or its settings (its secret variables, its folders, its teams), the app's
 settings, teams and categories - and a message.
 
 A chat refuses a message from elsewhere at every level ("KOLONİ takes a message only from its own page: send it
@@ -352,16 +354,15 @@ What is not framed:
   be your repository's own `.git` - is asked at every level. A pull request never pushes commits of
   yours that origin does not have, in any worktree of yours
   ([Branches](../use/workspace.md#branches)).
-- **Commands in Docker** (the [Project page](../use/project-page.md#commands) › **Run commands on**): a fresh container for each command, with only
-  the folder mounted and the network off unless you allow it. Since 0.2.0 KOLONİ's own git in an
+- **An agent's worktree's git**: since 0.2.0 KOLONİ's own git in an
   agent's worktree (its commit at the end of the agent's line, a merge of your branch into it, a look
   at what is not committed) runs only where the worktree's `.git` file still leads into your
   repository's own git folder, and each such git is told that folder, so a later rewrite of the file is
   not read: a script that rewrote it to a git folder of its own making cannot have that git run a
   program on this machine. The commit is refused, and the work stays on its card. This holds for an
-  agent's worktree, not for the project itself: a command in the container can still write the
-  project's own `.git` - its hooks, its config -, and git on this machine runs such a hook at the next
-  commit in the project ([The short version](#the-short-version)).
+  agent's worktree, not for the project itself: a command can still write the project's own `.git` -
+  its hooks, its config -, and git runs such a hook at the next commit in the project
+  ([The short version](#the-short-version)).
 - **Web searches and requests** reach only public addresses, never this machine or your local
   network. A page read through a CLI (**Read pages**) is asked about as a plain GET is, and its host is
   looked up and found public before any CLI is given the address; the CLI is started with its fetch tool
@@ -484,8 +485,8 @@ What is not framed:
   its newer protocol (1.0.114 on) asks nothing of a command it counts as read-only, a read of a secret
   among them: KOLONİ's own hook makes it ask before every tool, and a tool that still ran without KOLONİ
   being asked stops its run. A script
-  that opens a secret file without naming it is not caught. Only Docker and Copilot's sandbox hide secret
-  files from commands.
+  that opens a secret file without naming it is not caught. Only Copilot's sandbox hides secret files
+  from commands.
 - A command you approve can still print, encode or send a secret it was given.
 - A branch deleted because it held a secret you gave still has its commits in git's reflog, in the
   project's `.git`, until git prunes them.

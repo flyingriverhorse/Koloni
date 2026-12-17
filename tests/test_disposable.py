@@ -20,7 +20,6 @@ from app.shell import disposable, git_looks
 from app.shell.command_runner import CommandRunner
 from app.shell.commands import POSIX, POWERSHELL
 from app.shell.disposable import disposable_targets
-from app.workspace import koloni
 from tests.conftest import Gate, scaled, set_settings
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
@@ -222,8 +221,6 @@ def test_deletes_ask_as_before_until_the_user_allows_disposable_deletes_on_the_a
             ]
             is on
         )
-    # (the user's own, of this KOLONİ: never from the folder's .koloni/settings.json)
-    assert "disposable_deletes" not in koloni.SETTINGS
 
 
 BUILD = {"what": "build folder build", "allowed": True}

@@ -315,35 +315,6 @@ def test_python_scripts_run_without_writing_bytecode_into_the_store(tmp_path):
     assert skills.script_line(str(tmp_path), "check.py").startswith("python -B ")
 
 
-def test_a_script_does_not_run_in_a_project_that_runs_in_docker(
-    make_client, wait_run, project_dir, tmp_path
-):
-    executor = ScriptedExecutor([Script(["ok\n"])])
-    client, _model = make_client(
-        [step(call("run_skill_script", {"skill": "tidy", "script": "check.py"})), text("no")],
-        executor=executor,
-    )
-    client.headers["Origin"] = "http://127.0.0.1:8790"
-    add(client, folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD, "check.py": "1"}))
-    give(client, "Lead", "tidy")
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert (
-        client.patch(
-            f"/api/projects/{pid}", json={"exec_location": "docker", "docker_image": "alpine"}
-        ).status_code
-        == 200
-    )
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-        "run"
-    ]["id"]
-    snap = wait_run(client, cid, run_id)
-    (tried,) = [t for t in snap["tool_calls"] if t["name"] == "run_skill_script"]
-    assert tried["status"] == "failed" and "Docker" in tried["result"]
-    assert executor.started == []
-
-
 # --- the Lead's card ------------------------------------------------------------------------
 
 

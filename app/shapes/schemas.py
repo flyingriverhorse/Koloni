@@ -3,7 +3,7 @@
 import os
 import unicodedata
 from datetime import datetime
-from typing import Annotated, Literal, NotRequired, TypedDict
+from typing import Annotated, Literal
 
 from pydantic import (
     AfterValidator,
@@ -42,41 +42,15 @@ class ProjectIn(BaseModel):
     name: str | None = None
 
 
-ExecLocation = Literal["host", "docker"]
-
-
-# An image's name as Docker takes one (registry/name:tag@digest) - never an option of its
-# command line (`--privileged`, `-v=C:/:/h`).
-DockerImage = Annotated[str, Field(max_length=200, pattern=r"^[A-Za-z0-9][A-Za-z0-9._/:@-]*$")]
-
-
-class KoloniAsks(TypedDict):
-    """What a folder's .koloni/settings.json may say: checked by this very type as
-    it is read (`koloni.settings`), so what is shown and what is used cannot differ. A null
-    is not one: the record holds none for these."""
-
-    exec_location: NotRequired[ExecLocation]
-    docker_image: NotRequired[DockerImage | None]
-    docker_network: NotRequired[bool]
-
-
-class KoloniUseIn(BaseModel):
-    # What the page showed: used only while the file still says it.
-    asks: KoloniAsks
-
-
 class KoloniOut(BaseModel):
     """The folder's `.koloni/`, kept in git with it."""
 
-    # Whether its settings.json and rules.md are there and read.
-    settings_kept: bool
+    # Whether its rules.md is there and read.
     rules_kept: bool
     # The rules of rules.md, as agents are given them; None: none, or not read.
     rules: str | None
     # Why a file of it is not read, one line each: what is saved in KOLONİ is used instead.
     broken: list[str]
-    # What settings.json says that is not what is saved: used only once the user says so.
-    asks: KoloniAsks
 
 
 # Who picks a chat's teams: the Lead, the user ("manual"), or nobody ("none": any
@@ -203,9 +177,6 @@ class ProjectOut(RunsNowOut, Out):
     name: str
     root_path: str
     created_at: datetime
-    exec_location: ExecLocation
-    docker_image: str | None
-    docker_network: bool
     # The command whose last line of output scores a candidate (0-100); None: none.
     measure_command: str | None
     # What KOLONİ said when it made the folder a git repository, or why not; None: never tried.
@@ -255,9 +226,6 @@ class ProjectPatch(BaseModel):
     def refused_here(cls, data):
         return _refused(data, "project")
 
-    exec_location: ExecLocation | None = None
-    docker_image: str | None = Field(default=None, max_length=200)
-    docker_network: bool | None = None
     # Left out: kept as it is. Empty: none.
     measure_command: str | None = Field(default=None, max_length=500)
     # Left out: kept as it is. The whole list of project ids, as it is to be.
@@ -357,8 +325,6 @@ class HealthOut(BaseModel):
     error: str | None
     # The provider is there, but may not run with its default model ("Only these models").
     not_listed: bool
-    docker_available: bool
-    docker_error: str | None
     # Whether a desktop notification can be shown on this system at all.
     desktop_available: bool
     # A hash of the API this server's code has; a page built from other code has another.
@@ -955,7 +921,8 @@ class CommandOut(BaseModel):
     tool_call_id: str | None
     command: str
     cwd: str | None
-    location: ExecLocation
+    # "docker", and its image, only on a row from before 0.2.1: commands run on this machine.
+    location: Literal["host", "docker"]
     image: str | None
     status: CommandStatus
     exit_code: int | None
@@ -3223,10 +3190,8 @@ class ProviderOut(Out):
     # Copilot on GitHub's plan: what its account offered when last asked; None: not asked yet.
     offers: CopilotOffers | None = None
     # By each way it runs with its own tools, which of KOLONİ's rules nobody
-    # watches there (`providers.NOT_WATCHED`) - for an agent, by the mode it ran in; and the
-    # same where the agent's project runs its commands in Docker (`providers.ON_HOST`).
+    # watches there (`providers.NOT_WATCHED`) - for an agent, by the mode it ran in.
     not_watched: dict[str, list[str]] | None = None
-    not_watched_in_docker: dict[str, list[str]] | None = None
     position: int
     created_at: datetime
     updated_at: datetime
@@ -3250,7 +3215,6 @@ class ProviderOut(Out):
                 "most_at_once",
                 "version_note",
                 "not_watched",
-                "not_watched_in_docker",
             )
         }
         return {
@@ -3260,8 +3224,7 @@ class ProviderOut(Out):
             "key_warning": _key_warning(value.kind, value.api_key),
             "off_why": RETIRED.get(value.kind),
             "most_at_once": most_at_once(value),
-            "not_watched": not_watched(value.kind, docker=False),
-            "not_watched_in_docker": not_watched(value.kind, docker=True),
+            "not_watched": not_watched(value.kind),
             "version_note": cli_surface.note(value.kind, value.executable)
             if mode_of(value) in ("native", "reads")
             else None,

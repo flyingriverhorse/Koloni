@@ -12,8 +12,8 @@ messages.
 
 - A command that names a secret file, or searches the whole folder when the folder holds one (`grep -r`,
   `rg`, `gci | gc`), is asked about at every level, Full auto too. A script that opens a secret file
-  without naming it (it builds the name, say) is not caught. Only Docker and Copilot's sandbox hide secret
-  files from commands; KOLONİ's own commands on this machine, Claude Code, Codex and agy do not.
+  without naming it (it builds the name, say) is not caught. Only Copilot's sandbox hides secret files
+  from commands; KOLONİ's own commands on this machine, Claude Code, Codex and agy do not.
 - When it runs **Native**, Codex asks KOLONİ before its commands - a read of `.env` too (measured on 27 Nov
   2026 with Codex 0.172.0: it asked before both `Get-Content readme.txt` and `Get-Content .env`; this guide
   said it ran its own safe commands unasked, and older versions were not measured again). A command an
@@ -453,13 +453,7 @@ messages.
   command the Orchestrator named is what it read in the project, and may be wrong.
 - A test line you approved once on a card for `run_checks` can be run again by a Reviewer in that
   chat, unasked: it is the same line, to the letter.
-- In Docker on Linux and macOS, commands run as your user, not as root. A command that needs root in
-  the container, such as `apt-get install`, fails. On Linux, files an older version of KOLONİ made as
-  root in the project may no longer be writable; see
-  [Troubleshooting](../troubleshooting.md#commands-and-docker). Under rootless Docker, the files a
-  command makes belong to another user id on the host.
-- A command can write git's hooks and config of the project (`.git/hooks`, `.git/config`) - on the
-  host, and in Docker too, where the project is mounted with its `.git`. Nothing puts them back since
+- A command can write git's hooks and config of the project (`.git/hooks`, `.git/config`). Nothing puts them back since
   0.2.0, such a change shows in no record and not in `git status`, and git on this machine runs a
   planted hook at the next commit in the project: the Orchestrator's git tool's, or your own **Commit**
   click with your full environment. KOLONİ's own merge, squash, stash, switch, revert and pull-request

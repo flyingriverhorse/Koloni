@@ -23,7 +23,7 @@ SQLite, and runs agents as asyncio tasks.
   migration.
 - **`git/`**: running git - a file merged line by line, your commits, and a team's branch and
   worktree, made from a snapshot of your folder.
-- **`executors/`**: running a command on this machine or in Docker.
+- **`executors/`**: running a command on this machine.
 
 The rest of `app/` is in twelve packages, by what the code is for. A module keeps its own name in its
 package: `app/shell/commands.py` is imported as `from app.shell import commands`. In `judge/`, `memory/` and

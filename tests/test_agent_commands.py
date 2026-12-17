@@ -343,15 +343,13 @@ def test_a_command_runs_in_the_requested_subfolder(make_client, wait_run, projec
     assert executor.started == [("ls", str((project_dir / "pkg").resolve()))]
 
 
-def test_pending_command_keeps_its_recorded_location_and_still_needs_the_decision(
+def test_a_pending_command_still_needs_the_decision_after_the_level_goes_up(
     make_client, wait_run, project_dir
 ):
     executor = ScriptedExecutor([Script(["ok"])])
     client, _ = make_client([cmd(), text("done")], executor=executor)
     cid, run_id = start(client, project_dir)
     command = wait_status(client, cid, "waiting_approval")["commands"][0]
-    pid = client.get("/api/projects").json()[0]["id"]
-    client.patch(f"/api/projects/{pid}", json={"exec_location": "docker", "docker_image": "alpine"})
     assert (
         client.patch(
             f"/api/conversations/{cid}",
@@ -367,7 +365,6 @@ def test_pending_command_keeps_its_recorded_location_and_still_needs_the_decisio
     approve(client, command["id"])
     snap = wait_run(client, cid, run_id)
     assert snap["commands"][0]["location"] == "host"
-    assert executor.locations == ["host"]
 
 
 def test_removing_a_rule_makes_the_command_ask_again(make_client, wait_run, project_dir):
@@ -550,7 +547,9 @@ def test_a_real_command_runs_on_this_machine_through_the_agent(make_client, wait
     assert "koloni-says-hi" in model.calls[1][-1]["content"]
 
 
-def test_startup_stops_containers_of_commands_left_running(tmp_path, monkeypatch):
+def test_a_command_recorded_in_docker_before_021_is_settled_and_still_shown(tmp_path):
+    """0.2.1: commands run on this machine alone. A row from before, recorded as run in Docker,
+    is settled at start as any other and keeps what it says (`CommandOut.location`)."""
     from app.config import load_settings
     from app.main import create_app
     from tests.fakes import ScriptedModel
@@ -600,17 +599,14 @@ def test_startup_stops_containers_of_commands_left_running(tmp_path, monkeypatch
             )
         s.commit()
 
-    killed = []
-
-    async def fake_kill(ids):
-        killed.extend(ids)
-
-    monkeypatch.setattr("app.main.kill_containers", fake_kill)
     with TestClient(
         create_app(settings, model=ScriptedModel([])), base_url="http://127.0.0.1:8790"
-    ):
-        pass
-    assert killed == ["kd"]
+    ) as client:
+        shown = client.get("/api/conversations/c")
+    assert shown.status_code == 200, shown.text
+    commands = {one["id"]: one for one in shown.json()["commands"]}
+    assert (commands["kd"]["location"], commands["kh"]["location"]) == ("docker", "host")
+    assert "running" not in {one["status"] for one in commands.values()}
 
 
 def test_a_models_call_id_named_as_kolonis_own_is_never_kolonis(make_client, wait_run, project_dir):

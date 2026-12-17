@@ -13,9 +13,6 @@ const project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  exec_location: 'host',
-  docker_image: null,
-  docker_network: false,
   search_url: null,
   search_order: 'builtin',
   search_agy: false,
@@ -29,12 +26,10 @@ const project = {
   lead_work: 'delegates',
   pass_env: null,
   held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
+  koloni: { rules_kept: false, rules: null, broken: [] },
 }
 const health = {
   desktop_available: true,
-  docker_available: true,
-  docker_error: null,
   error: null,
   model_base_url: 'http://127.0.0.1:8080/v1',
   model_id: 'qwen',
@@ -367,7 +362,7 @@ test('0.1.10: a section folded into another is found by its old name, and opened
   await keys('{Control>}k{/Control}')
   await keys('commands and secrets', 'paste')
   await userEvent.click(within(palette()!).getByRole('option', { name: /^Project › Commands and secrets/ }))
-  expect(screen.getByLabelText(/^This machine/)).toBeVisible()
+  expect(screen.getByLabelText('Secret variables commands may see')).toBeVisible()
   await go('runs without asking', 'Project › Runs without asking')
   expect(screen.getByRole('button', { name: 'Hide the rules' })).toHaveAttribute('aria-expanded', 'true')
   await go('new chats start', 'Project › New chats start with')

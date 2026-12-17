@@ -61,37 +61,6 @@ def test_health_shows_no_password_or_key_of_the_address(client):
     assert not any(secret in body["error"] for secret in ("s3cret", "user", "k2"))
 
 
-def test_project_execution_settings(client, project_dir):
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    created = client.get("/api/projects").json()[0]
-    assert (created["exec_location"], created["docker_image"], created["docker_network"]) == (
-        "host",
-        None,
-        False,
-    )
-
-    no_image = client.patch(f"/api/projects/{pid}", json={"exec_location": "docker"})
-    assert (
-        no_image.status_code == 422 and "choose a Docker image first" in no_image.json()["detail"]
-    )
-
-    docker = client.patch(
-        f"/api/projects/{pid}",
-        json={"exec_location": "docker", "docker_image": " python:3.12 ", "docker_network": True},
-    )
-    assert docker.status_code == 200
-    assert (docker.json()["exec_location"], docker.json()["docker_image"]) == (
-        "docker",
-        "python:3.12",
-    )
-    assert docker.json()["docker_network"] is True
-
-    assert client.patch(f"/api/projects/{pid}", json={"exec_location": "moon"}).status_code == 422
-    assert client.patch("/api/projects/nope", json={"exec_location": "host"}).status_code == 404
-    back = client.patch(f"/api/projects/{pid}", json={"exec_location": "host"})
-    assert back.json()["exec_location"] == "host" and back.json()["docker_image"] == "python:3.12"
-
-
 def test_permission_levels(client, project_dir):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     conv = client.post(f"/api/projects/{pid}/conversations").json()

@@ -20,9 +20,6 @@ const project: Project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  exec_location: 'docker',
-  docker_image: 'python:3.12',
-  docker_network: false,
   measure_command: null,
   tests_found: {},
   test_commands: {},
@@ -34,7 +31,7 @@ const project: Project = {
   teams: [],
   pass_env: null,
   held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
+  koloni: { rules_kept: false, rules: null, broken: [] },
 }
 const other = { ...project, id: 'o', name: 'other' }
 
@@ -193,10 +190,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Pitch', 'Voice'],
   [/How the Orchestrator speaks/, 'Voice'],
   ['New chats’ teams', 'Project page'], // # This project › How agents work in 0.1.10
-  [/^This machine/, 'Project page'],
-  [/^Docker container/, 'Project page'],
-  ['Image', 'Project page'],
-  ['Allow network access', 'Project page'],
   ['Secret variables commands may see', 'Project page'],
   ['Measure command', 'Project page'],
   ['Also look in the memory of other', 'Project page'],
