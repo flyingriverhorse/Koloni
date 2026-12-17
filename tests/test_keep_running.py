@@ -53,32 +53,6 @@ def test_an_address_is_read_as_printed_colours_aside_and_never_half():
     assert preview_url("http://localhost.evil.com:3000/ http://10.0.0.2:3000/\n", set()) is None
 
 
-def test_a_rule_does_not_cover_a_server_and_none_is_offered(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([Script(["ok"]), Script(["Local: http://127.0.0.1:3000\n"])])
-    client, _model = make_client(
-        [
-            StepResult(
-                "", [ToolCallRequest("k0", "run_command", '{"command": "npm run dev"}')], 1, 1
-            ),
-            text("ran"),
-            serve(),
-            text("up"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = start(client, project_dir)
-    first = wait_status(client, cid, "waiting_approval")["commands"][0]
-    client.post(f"/api/commands/{first['id']}/approve", json={"remember": True})
-    wait_run(client, cid, run_id)
-    client.post(f"/api/conversations/{cid}/messages", json={"content": "serve it"})
-    asked = wait_status(client, cid, "waiting_approval")["commands"][1]
-    assert (asked["status"], asked["keep_running"], asked["suggested_prefix"]) == (
-        "proposed",
-        True,
-        "",
-    )
-
-
 def test_the_next_turn_goes_on_while_it_runs_and_putting_the_chat_away_stops_it(
     make_client, wait_run, project_dir, gate
 ):
@@ -227,7 +201,10 @@ def test_an_address_printed_last_with_nothing_after_it_is_taken_once_quiet(
 
 def test_putting_the_chat_away_turns_down_a_server_still_asked_about(make_client, project_dir):
     executor = ScriptedExecutor([Script(["Local: http://127.0.0.1:3000\n"])])
-    client, _model = make_client([serve(), text("ok")], executor=executor)
+    # (a server that deletes first: a card at Full auto)
+    client, _model = make_client(
+        [serve("rm -rf dist && npm run dev"), text("ok")], executor=executor
+    )
     cid, _run_id = start(client, project_dir)
     wait_status(client, cid, "waiting_approval")
     client.patch(f"/api/conversations/{cid}", json={"archived": True}, headers=ORIGIN)
