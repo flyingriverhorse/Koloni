@@ -44,6 +44,10 @@ from tests.test_session_agent import start as session_start
 from tests.test_spawn import begin, role_id
 from tests.test_web_tool_scenarios import Net
 
+# (At Full auto its python runs through the shell unasked: the one running these tests.)
+pytestmark = pytest.mark.usefixtures("this_python_first")
+
+
 OWN = {"Origin": "http://127.0.0.1:8790"}
 ASKED = {"question": "Median or mean for the next rounds?", "options": ["median", "mean"]}
 LEFT_OPEN = "Further rounds await your choice."

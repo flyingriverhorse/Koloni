@@ -37,6 +37,10 @@ from tests.test_take_in_scenarios import repository
 from tests.test_topic_scenarios import turn
 from tests.test_topics import db
 
+# (At Full auto its python runs through the shell unasked: the one running these tests.)
+pytestmark = pytest.mark.usefixtures("this_python_first")
+
+
 LEAD_OF_WEB = "Web app lead"
 
 

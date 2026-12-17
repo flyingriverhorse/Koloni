@@ -590,3 +590,12 @@ def gate():
     g = Gate()
     yield g
     g.release()
+
+
+@pytest.fixture
+def this_python_first(monkeypatch):
+    """`python` through the shell is the one running these tests (as
+    `test_candidates_evidence._this_python_first`): at Full auto a test line or a measure runs
+    unasked, and the first `python` on PATH may be another (a CI runner's own, the Store's alias)."""
+    here = str(Path(sys.executable).parent)
+    monkeypatch.setenv("PATH", os.pathsep.join([here, os.environ.get("PATH", "")]))

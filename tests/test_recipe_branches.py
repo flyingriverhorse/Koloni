@@ -5,6 +5,7 @@ candidates may be in a branch, one a group."""
 
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import select
 
 from app.db.models import ConversationTeam
@@ -26,6 +27,10 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, opens, step
 from tests.test_take_in_tool import take
+
+# (At Full auto its python runs through the shell unasked: the one running these tests.)
+pytestmark = pytest.mark.usefixtures("this_python_first")
+
 
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 

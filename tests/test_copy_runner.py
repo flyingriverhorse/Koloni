@@ -36,6 +36,10 @@ from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LONG, same
 from tests.test_take_in_tool import take
 
+# (At Full auto its python runs through the shell unasked: the one running these tests.)
+pytestmark = pytest.mark.usefixtures("this_python_first")
+
+
 ORIGIN = "http://127.0.0.1:8790"
 
 

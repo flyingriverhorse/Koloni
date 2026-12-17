@@ -23,6 +23,10 @@ from tests.test_recipe_run_scenarios import row, run_of
 from tests.test_spawn import call, step, under
 from tests.test_team import team  # noqa: F401  (a fixture)
 
+# (At Full auto its python runs through the shell unasked: the one running these tests.)
+pytestmark = pytest.mark.usefixtures("this_python_first")
+
+
 LEAD_OF_WEB = "Web app lead"
 
 

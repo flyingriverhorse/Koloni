@@ -24,6 +24,10 @@ from tests.test_claim_scenarios import agent, calls, git_project, setup, two, wr
 from tests.test_parallel import until  # noqa: E402
 from tests.test_spawn import call, step  # noqa: E402
 
+# (At Full auto its python runs through the shell unasked: the one running these tests.)
+pytestmark = pytest.mark.usefixtures("this_python_first")
+
+
 ORIGIN = "http://127.0.0.1:8790"
 LONG = 20.0  # (a worktree made and its commit: git's own time, as `start(repo=True)` waits)
 
