@@ -8,6 +8,7 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ### Changed
 
+- **Chats**: the Chats page lists the open project's chats, and **Now** over them counts what is at work, not seen, stuck, done today and what waits for your word in that project ("Now this project"). **Projects** beside **Show** switches to **All projects**: every folder as before, the open chat's first and open, the others folded, chats with no folder under **No folder**. In a plain chat, or with no chat open, the page shows every folder and **This project** is not offered. The choice is not kept over a reload: the page starts on the project again ([docs](use/chats.md)).
 - **Models**: a plan used up that your account's credits carry on says how many are left where its use is shown: on its Models card ("0% left this week · on credits: 15,476.37 left"), on the top bar's meter ("Codex 100% · on credits: 15,476.37 left") and in its row of **Plan limits** on Usage; "on credits: unlimited" where the credits have no end. Before, the balance was only behind the card's ⓘ while every turn ran on it. Nothing more is said while no window is used up, or where the reading knows no credits to run on ([docs](models/providers.md#plan-meters)).
 
 ### Fixed

@@ -50,7 +50,7 @@ import { GitStatus } from './shell/GitStatus'
 import { frontOf } from './shell/move'
 import type { ConvState } from './state/applyEvent'
 import { loadSettings } from './state/settings'
-import { useApp } from './state/store'
+import { scopeOf, useApp } from './state/store'
 import { getStoredTheme, toggleTheme, type Theme } from './theme/theme'
 import { ToolsPage } from './tools/ToolsPage'
 import { continuesFrom } from './topics/topics'
@@ -149,6 +149,8 @@ export function App() {
   const loadError = useApp(s => s.loadError)
   const projects = useApp(s => s.projects)
   const projectId = useApp(s => s.projectId)
+  // (The project Chats shows: followed here, so picking All projects shows at once.)
+  const scope = useApp(scopeOf)
   const conversations = useApp(s => s.conversations)
   const roles = useApp(s => s.roles)
   const teams = useApp(s => s.teams)
@@ -940,6 +942,7 @@ export function App() {
       conversations={conversations}
       projects={projects}
       board={everywhere}
+      scope={scope}
       onArchive={useApp.getState().archiveConversation}
       onDelete={useApp.getState().deleteConversations}
       currentId={conv?.conversation.id ?? null}
