@@ -170,26 +170,21 @@ class DiscussionsMixin:
     async def _discuss(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> tuple[str, str]:
         """The discuss tool: open a discussion, let its members speak in rounds, and return
         ("succeeded", what was said). Every invitation is checked before anything is opened or
-        written down: refused where another discussion is going on in this turn, where the caller
-        invites itself, where an invited agent of the turn is still at work, where a name is
-        neither an agent of the turn nor a role that may be opened, where a new member would be
-        opened after the turn's last answer, and where a new member would break the turn's
-        limits, need the user's approval or word, or run on a provider or model that cannot have
-        it (`_discuss_joins`, `_discuss_role`, `_discuss_within`, `_discuss_unasked`,
-        `_discuss_paid`, `_discuss_on`). Members from teams other than the caller's are invited
-        only by one that leads teams. In a recipe's step the members it opens are the step's
-        agents, as spawn_agent opens them: the step goes on as the discussion ends - it writes no
-        file. The discussion ends by agreement, the round limit, the budget, too few members
-        left, or the user (`WHY`)."""
+        written down: refused where the caller invites itself, where an invited agent of the turn
+        is still at work, where a name is neither an agent of the turn nor a role that may be
+        opened, where a new member would be opened after the turn's last answer, and where a new
+        member would break the turn's limits, need the user's approval or word, or run on a
+        provider or model that cannot have it (`_discuss_joins`, `_discuss_role`,
+        `_discuss_within`, `_discuss_unasked`, `_discuss_paid`, `_discuss_on`). Members from
+        teams other than the caller's are invited only by one that leads teams. In a recipe's
+        step the members it opens are the step's agents, as spawn_agent opens them: the step goes
+        on as the discussion ends - it writes no file. The discussion ends by agreement, the round
+        limit, the budget, too few members left, or the user (`WHY`). Another discussion of the
+        turn may go on beside it: a member of both speaks in one at a time (`_speak`: its turn's
+        lock)."""
         topic, invited, rounds = plan_discussion(args)
         with self._factory() as session:
             self._start_runs(session, ctx, None)
-            if session.scalar(
-                select(Discussion.id).where(
-                    Discussion.run_id == ctx.run_id, Discussion.status == "running"
-                )
-            ):
-                raise ToolError("another discussion is going on in this turn; wait for it")
             conversation = session.get_one(Conversation, ctx.cid)
             own = app_settings(session)
             approval = own.spawn_approval
@@ -344,7 +339,8 @@ class DiscussionsMixin:
                 with contextlib.suppress(Exception):
                     self._set_agent(ctx.cid, member.agent_id, ended_at=now(), status=status)
         with contextlib.suppress(Exception):
-            self._interrupt_talks(ctx.run_id, ctx.cid, ctx.agent_id, status=status)
+            # (its own alone: another this agent opened may go on)
+            self._interrupt_talks(ctx.run_id, ctx.cid, ctx.agent_id, [call_id], status=status)
         if cancelled:  # (any other raise: its call is closed by `_run_call` or the turn's end)
             with contextlib.suppress(Exception):
                 self._interrupt_open_calls(ctx.run_id, ctx.cid, ctx.agent_id, only={call_id})

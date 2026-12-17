@@ -304,6 +304,52 @@ def test_a_member_whose_model_fails_leaves_and_the_rest_go_on(make_client, wait_
     assert snap["agents"][1]["report"] == "coder ready"
 
 
+def test_a_second_discussion_runs_while_the_first_goes_on(make_client, wait_run, project_dir):
+    # (Refused once: "another discussion is going on in this turn; wait for it".) Two Planners at
+    # work side by side each open one; the first is held at its Researcher's speech while the
+    # second is opened, talked out and ended.
+    g = Gate()
+    planning = [step(spawn("Planner", "p1"), spawn("Planner", "p2")), text("done")]
+    client, model = make_client(
+        {
+            "Lead": planning,
+            "Planner": [
+                step(call("discuss", {"topic": "A?", "with": ["Researcher"], "rounds": 1}, "d1")),
+                text("ok"),
+                text("planned"),
+            ],
+            "Planner 2": [
+                step(call("discuss", {"topic": "B?", "with": ["Tester"], "rounds": 1}, "d2")),
+                text("ok"),
+                text("planned"),
+            ],
+            "Researcher": [g.step(text("Held."))],
+            "Tester": [text("Fine.")],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    try:
+        g.wait_partial()
+        snap = until(
+            client,
+            cid,
+            lambda s: [d["status"] for d in s["discussions"] if d["topic"] == "B?"] == ["ended"],
+            timeout=20,
+        )
+        (held,) = [d for d in snap["discussions"] if d["topic"] == "A?"]
+        assert held["status"] == "running"
+    finally:
+        g.release()
+    snap = wait_run(client, cid, run_id)
+    calls = {t["provider_call_id"]: t for t in snap["tool_calls"] if t["name"] == "discuss"}
+    assert [calls[one]["status"] for one in ("d1", "d2")] == ["succeeded"] * 2, calls
+    assert sorted((d["topic"], d["status"], d["outcome"]) for d in snap["discussions"]) == [
+        ("A?", "ended", "round_limit"),
+        ("B?", "ended", "round_limit"),
+    ]
+    assert snap["runs"][0]["status"] == "completed"
+
+
 def test_with_too_few_left_the_discussion_ends(make_client, wait_run, project_dir):
     client, model = make_client(
         {
