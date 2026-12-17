@@ -26,7 +26,6 @@ from tests.test_chat_flow import start, start_in_mode, text  # noqa: E402
 from tests.test_judge_scenarios import judging  # noqa: E402, F401  (a fixture)
 from tests.test_spawn import begin, call, step  # noqa: E402
 
-
 # --- a file with another name outside the project ---------------------------------------------
 
 
