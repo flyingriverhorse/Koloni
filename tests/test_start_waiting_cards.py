@@ -14,7 +14,9 @@ from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.main import create_app
 from app.workspace import copies
 from tests.keyed import TestClient
-from tests.test_take_in_scenarios import ORIGIN, git, needs_git, repository
+from tests.test_chat_flow import text
+from tests.test_take_in_branch import finished, snap_of
+from tests.test_take_in_scenarios import ORIGIN, git, meanwhile, needs_git, repository
 
 pytestmark = needs_git
 
@@ -172,3 +174,30 @@ def test_the_start_runs_no_git_for_each_file_of_a_waiting_card(settings, project
             **{f"f{k}.txt": "ready" for k in range(6)},
             "new.txt": "ready",
         }, card["files"]
+
+
+def test_a_card_a_real_turn_left_is_not_looked_at_either(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """The same of a card a turn made, not rows written here: main changed the very line the branch
+    changes (G55's restart). 10 git processes at start on 17 Dec's code (the look's 8 for the
+    file), the start's own 2 now; the card still shows the branch's file, ready to merge."""
+    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    meanwhile(project_dir, "two", "TWO-user")
+    git(project_dir, "commit", "-q", "-am", "the user's own line")
+    client.__exit__(None, None, None)
+    spawned: list[list[str]] = []
+    real = git_package._started
+
+    def counted(argv, *rest, **more):
+        spawned.append(argv)
+        return real(argv, *rest, **more)
+
+    monkeypatch.setattr(git_package, "_started", counted)
+    client, _model = make_client({})
+    monkeypatch.setattr(git_package, "_started", real)
+    assert len(spawned) <= 2, [argv[6:9] for argv in spawned]
+    client.headers["Origin"] = ORIGIN
+    (kept,) = snap_of(client, cid)["merges"]
+    assert kept["status"] == "kept" and kept["taken"]["waits"] is True, kept
+    assert {one["path"]: one["state"] for one in kept["files"]} == {"lines.txt": "ready"}
