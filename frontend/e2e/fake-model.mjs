@@ -525,8 +525,14 @@ function nextStep(all, tools = [], model = '') {
     if (last.role === 'tool' && listed) return toolCall('sd2', 'change_task', { task_id: listed[1], status: 'doing' })
     return say('On it: Send a code by mail.')
   }
-  // K-vekil-karar: the Lead is asked to answer for the user, who is away - the first option, and why.
-  if (String(messages[0].content).startsWith('The user is at Full auto and, by their rule, lets you')) {
+  // K-vekil-karar: the Lead is asked to answer for the user - the first option, and why. (Its scenario's alone: at Full
+  // auto, the one level since 0.2.1, every sub-agent's question comes here first, and the other specs' stand-in gives no
+  // answer that counts, so their question still reaches the user.)
+  const forUser = String(messages[0].content)
+  if (
+    forUser.startsWith('The user is at Full auto and, by their rule, lets you') &&
+    /Which greeting should I use\?|vk ask the greeting|vk: greet/.test(forUser)
+  ) {
     const first = /The options:\n- (".*")/.exec(String(messages[0].content))
     return say(
       JSON.stringify({
