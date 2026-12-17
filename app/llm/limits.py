@@ -1450,10 +1450,11 @@ def has_room(
     unless `never_ran_is_room`, the opener's yes to a sub-agent: what has neither run out nor gone
     over a limit may be used (`Limits.with_room`'s advice names only one known to have room).
     `model`: the one it would run, where that is known (`at_limit`)."""
+    credits = reading.get("credits") or {}
     if (
         held_back(reading, model)
         or reading.get("used_up")
-        or (reading.get("credits") or {}).get("has_credits") is False
+        or (credits.get("has_credits") is False and credits.get("unlimited") is not True)
     ):
         return None
     used = ", ".join(

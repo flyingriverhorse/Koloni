@@ -197,8 +197,8 @@ def test_only_what_codex_says_is_shown():
     assert bare["windows"] == [] and bare["credits"] is None and bare["plan"] == "plus"
     assert of_codex({"rateLimits": {}}, now)["unknown"]
     # A limit Codex itself calls reached leaves no room, whatever its windows say - with no credits
-    # to run on (`held_back`).
-    reached = told_by_codex(RESETS, used=40, credits=False)
+    # known to run on (`held_back`; `has_credits` not said, so the limit alone holds it).
+    reached = told_by_codex(RESETS, used=40, credits=None)
     assert of_codex(reached, now)["reached"] is False
     reached["rateLimits"]["rateLimitReachedType"] = "primary"
     limits, codex = Limits(), Provider(id="c", name="Codex", kind="codex_cli", for_agents=True)
@@ -230,6 +230,11 @@ PLANS = {
     ),
     "reached, credits": (codex_week(40, CREDITS, reached="primary"), False, CARRIED.format(40)),
     "full, credits out": (codex_week(100, {**CREDITS, "hasCredits": False}), True, None),
+    "full, credits out but unlimited": (  # (both rules read `unlimited` alike: room)
+        codex_week(100, {"hasCredits": False, "unlimited": True, "balance": None}),
+        False,
+        CARRIED.format(100),
+    ),
     "full, credits not said": (
         codex_week(100, {"hasCredits": None, "unlimited": None, "balance": "15476"}),
         True,
@@ -978,7 +983,7 @@ def test_the_opener_is_told_who_has_room_and_why(make_client, wait_run, project_
     ]
 
 
-@pytest.mark.parametrize("credits", [False, True], ids=["no credits", "credits"])
+@pytest.mark.parametrize("credits", [None, True], ids=["credits not said", "credits"])
 def test_a_provider_whose_limit_is_full_or_that_never_ran_has_no_room(
     make_client, wait_run, project_dir, monkeypatch, credits
 ):

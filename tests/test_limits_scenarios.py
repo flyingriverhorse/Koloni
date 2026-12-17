@@ -25,8 +25,8 @@ ACCOUNT = "2124e951-0000-4203-9983-37fbc3e8d981"
 
 
 def told_by_codex(resets_at, used=7, credits=True):
-    """What `account/rateLimits/read` answered, in the measured shape; `credits`: whether the
-    account has credits to run on."""
+    """What `account/rateLimits/read` answered, in the measured shape; `credits`: its `hasCredits`,
+    whether the account has credits to run on (None: not said)."""
     window = {"usedPercent": used, "windowDurationMins": 10080, "resetsAt": resets_at}
     limits = {
         "limitId": "codex",
