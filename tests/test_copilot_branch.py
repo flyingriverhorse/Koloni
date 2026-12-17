@@ -22,13 +22,13 @@ from tests.test_parallel import statuses, until
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import git, needs_git, repository
 from tests.test_wake_scenarios import woken_one
+from tests.turn_helpers import HeldClock
 
 pytestmark = needs_git
 
 # (held until the test answers it: the stand-in waits on KOLONİ's ask_user over the bridge)
 ASKED = {"koloni": "ask_user", "args": {"question": "which greeting?", "options": ["hello", "hey"]}}
-# (below Full auto: there the Orchestrator would answer the question for the user; and there a
-# Copilot asks first only on protocol 4 - `P4`)
+# (a Copilot asks first only on protocol 4 - `P4`)
 ASKS = "full_auto"
 # (its apply_patch at protocol 4's hook: its create and edit there write nothing in the stand-in)
 PATCH = {
@@ -61,6 +61,8 @@ def test_copilot_works_in_its_worktree(copilot_native, wait_run, project_dir):  
     client, provider = copilot_native(
         [ASKED, PATCH, {"say": "Changed the greeting."}], default_steps=lead, **P4
     )
+    # (its question held for the user: at Full auto the Orchestrator would answer it at once)
+    client.app.state.runner.call_later = HeldClock()
     cid, run_id = begin(client, project_dir, provider, mode=ASKS)
     # The answer ends while the Copilot Coder works (its question waits for the user).
     snap = until(
