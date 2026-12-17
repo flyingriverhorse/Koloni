@@ -29,6 +29,7 @@ from tests.test_parallel import agent_copy, in_project, statuses, until
 from tests.test_questions import OWN
 from tests.test_spawn import begin, call, reported, role_id, spawn, step
 from tests.test_team_requests_scenarios import API, LEADS, WEB, two_teams
+from tests.turn_helpers import HeldClock
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_session_cli.py"))]
 
@@ -171,23 +172,26 @@ def test_a_session_turn_is_recorded_like_any_other(session_app, wait_run, projec
 def test_a_change_waits_for_approval_and_the_cli_waits_with_it(session_app, wait_run, project_dir):
     client, provider, _ = session_app(
         [
-            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "new\n"}},
+            {"call": "write_file", "args": {"path": ".github/AGENTS.md", "content": "new\n"}},
             {"say": "Written."},
         ]
     )
+    # (.github/: a write that waits on its card at Full auto - AGENTS.md alone does not)
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     change = snap["file_changes"][0]
-    assert change["status"] == "proposed" and not (project_dir / "AGENTS.md").exists()
+    assert change["status"] == "proposed" and not (project_dir / ".github/AGENTS.md").exists()
     assert snap["messages"][-1]["content"] == ""  # a call with nothing said before it
     client.post(f"/api/file-changes/{change['id']}/approve")
     snap = wait_run(client, cid, run_id)
-    assert (project_dir / "AGENTS.md").read_bytes() == b"new\n"
-    assert session_app.record()["results"][0]["content"][0]["text"].startswith("applied: AGENTS.md")
+    assert (project_dir / ".github/AGENTS.md").read_bytes() == b"new\n"
+    assert session_app.record()["results"][0]["content"][0]["text"].startswith(
+        "applied: .github/AGENTS.md"
+    )
     # (Under the answer, KOLONİ's line on where the work is: B-205.)
     assert [m["content"] for m in snap["messages"] if m["role"] != "checked"][-2:] == [
         "Written.",
-        "In the project: AGENTS.md (+1 −0).",
+        "In the project: .github/AGENTS.md (+1 −0).",
     ]
 
 
@@ -196,7 +200,7 @@ def test_a_declined_change_goes_back_to_the_cli_as_the_users_decision(
 ):
     client, provider, _ = session_app(
         [
-            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x"}},
+            {"call": "write_file", "args": {"path": ".github/AGENTS.md", "content": "x"}},
             {"say": "Understood."},
         ]
     )
@@ -206,7 +210,10 @@ def test_a_declined_change_goes_back_to_the_cli_as_the_users_decision(
     snap = wait_run(client, cid, run_id)
     result = session_app.record()["results"][0]
     assert result["isError"] is True and "not a tool error" in result["content"][0]["text"]
-    assert snap["tool_calls"][0]["status"] == "denied" and not (project_dir / "AGENTS.md").exists()
+    assert (
+        snap["tool_calls"][0]["status"] == "denied"
+        and not (project_dir / ".github/AGENTS.md").exists()
+    )
 
 
 def test_a_tool_outside_the_role_is_neither_listed_nor_run(session_app, wait_run, project_dir):
@@ -231,7 +238,7 @@ def test_stop_ends_the_cli_and_settles_what_was_open(session_app, wait_run, proj
     client, provider, _ = session_app(
         [
             {"say": "Working."},
-            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x"}},
+            {"call": "write_file", "args": {"path": ".github/AGENTS.md", "content": "x"}},
             {"hang": True},
         ]
     )
@@ -513,7 +520,11 @@ def test_a_request_its_cli_gave_up_on_on_its_way_is_interrupted(
     monkeypatch.setattr(app.toolbox.web, "raw", hangs)
     client, provider, _ = session_app(
         [
-            {"send": "http_request", "args": {"method": "GET", "url": "https://example.com/x"}},
+            {
+                "send": "http_request",
+                # (a header of its own: asked at Full auto, where a bare GET goes unasked)
+                "args": {"method": "GET", "url": "https://example.com/x", "headers": {"X": "1"}},
+            },
             {"wait_for": str(go)},
             {"cancel": True},
             {"wait_for": str(on)},
@@ -746,7 +757,13 @@ def test_a_cli_that_dies_while_a_change_waits_leaves_nothing_open(
     session_app, wait_run, project_dir
 ):
     client, provider, _ = session_app(
-        [{"call_then_die": "write_file", "args": {"path": "AGENTS.md", "content": "x"}, "after": 1}]
+        [
+            {
+                "call_then_die": "write_file",
+                "args": {"path": ".github/AGENTS.md", "content": "x"},
+                "after": 1,
+            }
+        ]
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
@@ -756,7 +773,7 @@ def test_a_cli_that_dies_while_a_change_waits_leaves_nothing_open(
     assert snap["file_changes"][0]["status"] == "rejected"
     assert snap["tool_calls"][0]["status"] == "interrupted"
     assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 409
-    assert not (project_dir / "AGENTS.md").exists()
+    assert not (project_dir / ".github/AGENTS.md").exists()
 
 
 def test_a_bug_in_a_tool_fails_the_turn_with_the_bug_and_settles_the_call(
@@ -782,6 +799,9 @@ def test_a_session_sub_agent_that_dies_fails_alone_and_cleanly(session_app, wait
         default_steps=[spawn("Reviewer"), text("carrying on")],
     )
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
+    # (0.2.1: the Orchestrator answers a sub-agent's question at once; its clock held, the
+    # question waits for the user as it did below Full auto)
+    client.app.state.runner.call_later = HeldClock()
     cid, run_id = start(client, project_dir, None, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=20)
     reviewer = snap["agents"][1]
@@ -797,7 +817,7 @@ def test_a_server_shutdown_in_the_middle_of_a_session_settles_it(session_app, pr
     client, provider, _ = session_app(
         [
             {"say": "Working."},
-            {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x"}},
+            {"call": "write_file", "args": {"path": ".github/AGENTS.md", "content": "x"}},
             {"hang": True},
         ]
     )
@@ -972,6 +992,9 @@ def test_a_note_reaches_a_session_with_its_next_result(session_app, wait_run, pr
         },
     )
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
+    # (0.2.1: the Orchestrator answers a sub-agent's question at once; its clock held, the
+    # question waits for the user as it did below Full auto)
+    client.app.state.runner.call_later = HeldClock()
     cid, run_id = start(client, project_dir, None, mode="full_auto")
     for _ in range(400):
         snap = client.get(f"/api/conversations/{cid}").json()
@@ -1019,26 +1042,29 @@ def test_the_turn_stops_waiting_when_the_agent_that_asked_is_gone(
     from tests.test_spawn import call, step
 
     # A session Reviewer asks the user and dies before the answer. Later the Lead's own
-    # edit is approved: the turn is at work again, not still "waiting for approval".
+    # question is answered: the turn is at work again, not still "waiting for approval".
+    # (0.2.1: the Lead's own question in place of its edit's card - at Full auto its write of
+    # AGENTS.md waits on nothing)
     client, provider, default = session_app(
         [{"call_then_die": "ask_user", "args": {"question": "Strict?"}, "after": 1}],
         default_steps={
             "Lead": [
                 spawn("Reviewer", "Review hello.py"),
-                step(call("write_file", {"path": "AGENTS.md", "content": "x\n"}, "w")),
+                step(call("ask_user", {"question": "Ship it?"}, "q")),
                 gate.step(text("done")),
             ],
         },
     )
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
+    # (the Reviewer's question waits for the user, as the Lead's own does)
+    client.app.state.runner.call_later = HeldClock()
     cid, run_id = _begin(client, project_dir, None, "full_auto")
-    for _ in range(400):
-        snap = client.get(f"/api/conversations/{cid}").json()
-        if snap["file_changes"]:
-            break
-        time.sleep(0.02)
-    change = snap["file_changes"][0]
-    assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
+    snap = until(client, cid, lambda s: any(q["question"] == "Ship it?" for q in s["questions"]))
+    (mine,) = [q for q in snap["questions"] if q["question"] == "Ship it?"]
+    answered = client.post(
+        f"/api/questions/{mine['id']}/answer", json={"answer": "yes"}, headers=OWN
+    )
+    assert answered.status_code == 200, answered.text
     gate.wait_partial()
     snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["runs"][0]["status"] == "running"
@@ -1058,7 +1084,7 @@ def test_an_answer_that_fails_leaves_the_sessions_own_pending_change_alone(
             {
                 "parallel": [
                     {"call": "spawn_agent", "args": {"role": "Coder", "task": "Fix the greeting"}},
-                    {"call": "write_file", "args": {"path": "AGENTS.md", "content": "x\n"}},
+                    {"call": "write_file", "args": {"path": ".github/AGENTS.md", "content": "x\n"}},
                 ]
             },
             {"say": "All done."},
@@ -1088,7 +1114,7 @@ def test_an_answer_that_fails_leaves_the_sessions_own_pending_change_alone(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert snap["file_changes"][0]["status"] == "applied"
-    assert (project_dir / "AGENTS.md").read_text() == "x\n"
+    assert (project_dir / ".github/AGENTS.md").read_text() == "x\n"
 
 
 # --- discussions (slice 10) ---------------------------------------------------------
@@ -1159,6 +1185,9 @@ def test_a_note_on_the_notebook_reaches_a_session_with_its_next_result(
         },
     )
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
+    # (0.2.1: the Orchestrator answers a sub-agent's question at once; its clock held, the
+    # question waits for the user as it did below Full auto)
+    client.app.state.runner.call_later = HeldClock()
     cid, run_id = start(client, project_dir, None, mode="full_auto")
     for _ in range(400):
         snap = client.get(f"/api/conversations/{cid}").json()
