@@ -9,7 +9,8 @@ Settings › When you're asked › **When you're away** - the same in every proj
 no folder (0.1.11):
 
 - **A sub-agent to open waits for you**;
-- **The Orchestrator answers what it safely can**, after a number of minutes (0 to 1440).
+- **The Orchestrator answers what it safely can**: once a sub-agent to open has waited a number of minutes (0 to 1440)
+  it opens it in your place, and an Orchestrator on a CLI answers your agents' questions too.
 
 At either choice the Orchestrator answers, at once and in every chat, an agent's question to you, a recipe's "Ask me"
 and some of KOLONİ's own cards - a recipe's "Who checks?", an expert's "Add this to the guide?"; those answers are

@@ -35,7 +35,8 @@ a send off the machine and a push (its two keys), a delete out of the project, a
 outside it with the judge off (with the judge on, the judge decides), a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or
 payment in the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid
 model and Plan first's plan. A sub-agent's question and a recipe's Ask me step are answered by the Orchestrator at
-once; only the Orchestrator's own question waits for you. If you chose "Everything waits for you" (now **A sub-agent
+once (an Orchestrator on a CLI only where **When you're away** is **The Orchestrator answers what it safely can**);
+only the Orchestrator's own question waits for you. If you chose "Everything waits for you" (now **A sub-agent
 to open waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
 outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
 plain line runs, a harmful one goes to the judge. Cards that lived only at Auto-edit are gone: **Create this role?**

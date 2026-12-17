@@ -172,11 +172,11 @@ by the same level, command gate and Full auto's judge as when you are there
 ([Leaving work running](../automation/overnight.md)). A card waits for you and holds only its own
 agent. What those rules mean for a line that runs another program, an install, a CLI agent's own shell
 and an MCP tool is listed in
-[Known limits](../reference/known-limits.md#work-while-youre-away). With Settings › When you're asked ›
-**When you're away** at **The Orchestrator answers what it safely can**, an agent's question that has
-waited your minutes is answered by the Orchestrator, and the row under
-[Decided for you](../use/decisions.md) says what it chose and why
-([Answering for you](../automation/answering-for-you.md)). A push of a woken answer goes only on
+[Known limits](../reference/known-limits.md#work-while-youre-away). The Orchestrator answers an agent's question to
+you, and a recipe's Ask me, at once - an Orchestrator on a CLI only with Settings › When you're asked ›
+**When you're away** at **The Orchestrator answers what it safely can**; with that setting it also opens a
+sub-agent that has waited your minutes, and the row under [Decided for you](../use/decisions.md) says what
+it chose and why ([Answering for you](../automation/answering-for-you.md)). A push of a woken answer goes only on
 your own message's words, through the same measured check as when you are there. A judge that gives no
 verdict gives the card, so such work waits for you; where every judge's provider has no room, the command
 goes as with the judge switched off, and the chat says so. With

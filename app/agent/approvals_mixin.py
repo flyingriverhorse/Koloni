@@ -479,6 +479,9 @@ class ApprovalsMixin:
         # on: it may write, and that Orchestrator may not - but for its web tools
         # (`CLAUDE_REACHES`), which write nothing. So does a sub-agent the CLI opens by itself
         # where Settings' Opening a sub-agent is Always ask, read as it comes (`_inside_asks`).
+        # shortcut: that hold is a list of names (`CLAUDE_AGENTS`, Copilot's `task`): a CLI that
+        # opens a sub-agent under a new name opens it unasked, as before; an input over the card's
+        # size (`CARD_CHARS`) is refused, not asked. Add a name once a CLI is measured using one.
         if (
             not given.get("reason")
             and (tool in CLAUDE_READS or tool in CLAUDE_REACHES or not self._hands_code(ctx))

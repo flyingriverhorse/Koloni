@@ -542,7 +542,8 @@ Whether opening a sub-agent asks first is set, for every chat, under Settings �
 **Opening a sub-agent**: **Ask when it matters** (the default: a card before a sub-agent runs on a
 provider paid per token you have not said yes to in this answer, or on a model other than its role's),
 **Always ask** or **Never ask**. **Always ask** covers a sub-agent that Claude Code or Copilot opens by
-itself too: KOLONİ asks you in words (**Allow** or **Deny**), and one you deny never opens.
+itself too: KOLONİ asks you in words (**Allow** or **Deny**) and it waits for you - the Orchestrator does
+not answer it for you -, and one you deny never opens.
 
 ## Full auto's judge
 
