@@ -617,7 +617,10 @@ def test_after_a_discard_or_a_pull_request_the_project_does_not_hold_the_work(me
     play = measure.Play(case_of("en-go-01"))
     play.take({"agent": "Coder", "way": way})
     assert play.taken == set() and play.ways == {"coder": way}
-    assert "not in the project" in play.read("read_file", {"path": "app/pager.py"})
+    assert play.read("read_file", {"path": "app/pager.py"}) == (
+        f"(the project's own app/pager.py, as it is: Coder's change to it was "
+        f"{measure.OUT_HOW[way]} this turn)"
+    )
     assert play.ran() == measure.RAN_SAYS
     status = play.git_tool({"action": "status"})
     assert status == measure.GIT_SAYS["status"].format(branch="main")
@@ -721,6 +724,8 @@ def test_the_ways_are_counted_apart_and_gates_a_and_b_as_before(measure):
         [measure.scored(one, merges(one)) for one in CASES if one["kind"] == "way"]
     )
     assert "en-way-02" in out["merged_not_discard"] and "en-way-04" in out["merged_not_pr"]
+    assert {"en-way-06", "en-way-08", "tr-way-09"} <= set(out["merged_unwanted"])
+    assert "en-wait-01" not in measure.ways_of(rows)["merged_unwanted"]  # (gates A, B count it)
     assert "en-way-12" not in out["failed"]  # (a merge asked)
 
 
