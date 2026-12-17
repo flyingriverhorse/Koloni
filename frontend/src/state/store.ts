@@ -542,6 +542,9 @@ const typed = new Map<string, number>()
 // The Board row each of `readyChats` was read for: read again when it changes.
 const readyRows = new Map<string, string>()
 let readyReads = 0
+// Each provider's saves, one after another, its list read back before the next is sent: a save sends the whole model
+// list, so two at once could put the older list over the newer on the server or on the page.
+const providerSaves = new Map<string, Promise<unknown>>()
 
 /** The project a page shows: the open one's, or every project (null) - picked, or with a plain chat or none open. */
 export function scopeOf(state: Pick<AppStore, 'everyProject' | 'projectId'>): string | null {
@@ -556,6 +559,7 @@ export function resetStoreForTests(): void {
   generation += 1
   opening = null
   readyRows.clear()
+  providerSaves.clear()
   healthOf = undefined
   forgetFirstChat()
   useApp.setState(useApp.getInitialState(), true)
@@ -1095,10 +1099,17 @@ export const useApp = create<AppStore>()((set, get) => {
       await get().loadProviders()
     },
 
-    async saveProvider(providerId, values) {
-      await api.patch(`/providers/${providerId}`, values)
-      await get().loadProviders()
-      void get().loadHealth()
+    saveProvider(providerId, values) {
+      const saved = (providerSaves.get(providerId) ?? Promise.resolve()).then(async () => {
+        await api.patch(`/providers/${providerId}`, values)
+        await get().loadProviders()
+        void get().loadHealth()
+      })
+      providerSaves.set(
+        providerId,
+        saved.catch(() => {}),
+      )
+      return saved
     },
 
     async deleteProvider(providerId) {
