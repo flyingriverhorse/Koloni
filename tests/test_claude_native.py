@@ -316,17 +316,18 @@ def test_a_tool_koloni_cannot_show_as_a_diff_is_asked_about_in_words(
     client, provider, _ = claude_app(
         [
             {
-                "tool": "WebFetch",
-                # (a reason of the CLI's own makes it a card at Full auto, as native agy's does)
-                "input": {"url": f"https://example.com/{turned}txt.exe", "reason": "to read it"},
+                # (a tool of an MCP server of the user's: a card at Full auto for an Orchestrator
+                # that hands code on - it may write; its own WebFetch would not be)
+                "tool": "mcp__fetch__fetch",
+                "input": {"url": f"https://example.com/{turned}txt.exe"},
                 "result": "<html>",
             },
             {"say": "Fetched."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, "full_auto")
+    cid, run_id = start(client, project_dir, provider, "full_auto", hands_code=True)
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "WebFetch" in question["question"] and "example.com" in question["question"]
+    assert "mcp__fetch__fetch" in question["question"] and "example.com" in question["question"]
     # KOLONİ's own question, and said to be: not one the agent put to the user
     assert question["leave"] is True and question["options"] == ["Allow", "Deny"]
     # ...so what does not show in the CLI's words is written out in it, not left to act
@@ -340,7 +341,7 @@ def test_a_tool_koloni_cannot_show_as_a_diff_is_asked_about_in_words(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [
-        ("claude__WebFetch", "succeeded")
+        ("claude__mcp__fetch__fetch", "succeeded")
     ]
     assert claude_app.record()["asked"][0]["behavior"] == "allow"
 

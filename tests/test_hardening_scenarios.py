@@ -20,13 +20,11 @@ if "search_seconds" not in {field.name for field in dataclasses.fields(Settings)
     pytest.skip("slice 36 is not built yet", allow_module_level=True)  # written before the code
 
 from app.shell.commands import matches, suggest_prefix  # noqa: E402
-from tests.fakes import Script, ScriptedExecutor  # noqa: E402
 from tests.test_agent_commands import cmd  # noqa: E402
 from tests.test_agent_writes import edit, wait_status, write  # noqa: E402
 from tests.test_chat_flow import start, start_in_mode, text  # noqa: E402
+from tests.test_judge_scenarios import judging  # noqa: E402, F401  (a fixture)
 from tests.test_spawn import begin, call, step  # noqa: E402
-
-ORIGIN = "http://127.0.0.1:8790"
 
 
 # --- a file with another name outside the project ---------------------------------------------
@@ -129,22 +127,29 @@ def test_no_rule_is_offered_or_honoured_for_a_word_that_runs_what_it_is_given(co
     assert not matches(command, word) and not matches(command, word.lower())
 
 
-def test_a_rule_for_such_a_word_runs_nothing_unasked(make_client, project_dir):
-    executor = ScriptedExecutor([Script(["ran\n"])])
-    client, _model = make_client(
-        # (what it runs deletes: a card at Full auto, whatever rule there is)
-        [cmd("iex 'Remove-Item -LiteralPath only.txt'", id="k1"), text("done")],
-        executor=executor,
+@pytest.mark.judge  # (Full auto's judge stands aside in tests unless marked: conftest)
+def test_a_rule_for_such_a_word_does_not_let_its_line_past_the_judge(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    # (At Full auto a rule lifts no card; a narrow one lets its very line by the judge unjudged.
+    # Kept from before, for the word or for the very line, neither lets this one by: it is judged.)
+    from tests.test_full_auto_judge import card, go, said
+    from tests.test_full_auto_judge_asks import again, rule
+
+    line = "iex 'Get-Location'"
+    client, _lead, judge, executor = judging(
+        [text("ok"), cmd(line), text("left it")], [said("risky", "It runs what it is given.")], []
     )
-    client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    # (refused when it is written, or kept and matching nothing: either way it runs nothing)
-    written = client.post(f"/api/conversations/{cid}/allowed-commands", json={"prefix": "iex"})
-    assert written.status_code in (200, 201, 422), written.text
-    client.post(f"/api/conversations/{cid}/messages", json={"content": "set it"})
-    command = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (command["status"], command["suggested_prefix"]) == ("proposed", "")
+    pid, cid, first = go(client, project_dir, risky="ask")
+    wait_run(client, cid, first)
+    rule(client, pid, cid, "iex")
+    rule(client, pid, cid, line)
+    run_id = again(client, cid)
+    asked = card(client, cid)
+    wait_run(client, cid, run_id)
+    assert asked["danger"] == "KOLONİ's judge: It runs what it is given." and len(judge.calls) == 1
     assert executor.started == []
 
 

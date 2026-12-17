@@ -424,6 +424,10 @@ def test_a_force_push_is_asked_of_its_measured_judge_alone(
     assert [one[0].provider for one in free] == ["Fast", "Spare"]
 
 
+# --- rule 4: an answer with no verdict - the same judge once more, then the card -----------------
+# (tests/test_judge_room_review.py: never another judge)
+
+
 def test_garbage_then_a_verdict_is_the_verdict(chained, wait_run, project_dir):
     client, _lead, models, _executor = chained(
         [cmd(LOOKED[0]), text("left")],

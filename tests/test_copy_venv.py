@@ -13,11 +13,12 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import RUN_LINKED
+from app.agent import LINKED_IN, RUN_LINKED
 from app.shell import copy_venv
 from app.shell.commands import NAMES_PROJECT, copy_reason, installs
 from app.workspace import copies
 from tests.conftest import scaled
+from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
@@ -375,7 +376,7 @@ def test_a_card_offers_its_rule_unless_the_gate_gave_it_a_reason(monkeypatch, fa
 
 
 def coder_runs(make_client, project_dir, monkeypatch, *commands, executor=None):
-    """A Lead spawns a Coder that runs `commands`, at the Ask level, in a git project - the Coder
+    """A Lead spawns a Coder that runs `commands`, at Full auto, in a git project - the Coder
     on a branch of its own, in a worktree; the project's `.venv` is git's to ignore, so it is
     linked in where it is there: (client, cid)."""
     git_project(project_dir, monkeypatch, ignore=".venv/\n")
@@ -423,3 +424,20 @@ def test_without_links_it_names_the_project_and_its_card_offers_no_rule(
     client.post(f"/api/commands/{asked_['id']}/reject", headers={"Origin": ORIGIN})
     snap = wait_run(client, cid, snap["runs"][-1]["id"])
     assert all(RUN_LINKED not in (t["result"] or "") for t in snap["tool_calls"])
+
+
+def test_in_a_linked_copy_the_projects_venv_python_runs_in_the_copy_and_its_agent_is_told_so(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    python = venv_python(project_dir)
+    line = f"{python} -m pytest -q"
+    executor = ScriptedExecutor([Script(["1 passed\n"], exit_code=0)])
+    client, cid = coder_runs(make_client, project_dir, monkeypatch, line, executor=executor)
+    snap = wait_run(client, cid, client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"])
+    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (its worktree)
+    # no reason of its own: it runs, unasked, as the Coder's call
+    assert [one for one, _cwd in executor.started] == [line]
+    (ran,) = [t for t in snap["tool_calls"] if t["name"] == "run_command"]
+    assert agent(snap, "Coder")["id"] == ran["agent_id"] and not ran["why_asked"], ran
+    # its agent was told to run it from its copy, with the first thing it did there
+    assert LINKED_IN + RUN_LINKED in ran["result"], ran["result"]

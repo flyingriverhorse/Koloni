@@ -99,6 +99,7 @@ def test_status_reads_the_repository_and_asks_nobody(make_client, wait_run, repo
 
 
 def test_a_commit_is_a_card_with_the_line_koloni_wrote(make_client, wait_run, repo):  # noqa: F811
+    filtered(repo)  # (its commit a card)
     (repo / "new file.txt").write_text("new\n")
     head = run(repo, "rev-parse", "HEAD")
     client, model, cid, run_id = setup(
@@ -110,7 +111,7 @@ def test_a_commit_is_a_card_with_the_line_koloni_wrote(make_client, wait_run, re
         ),
         permission_mode="full_auto",
     )
-    # (At Auto-edit `stage` goes without a card, as a file's edit; the commit runs hooks: a card.)
+    # (`stage` goes without a card, as a file's edit; the commit runs the filter: a card.)
     snap = wait_status(client, cid, "waiting_approval")
     card = snap["commands"][-1]
     assert (card["status"], card["cwd"]) == ("proposed", ".")

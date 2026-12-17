@@ -144,29 +144,20 @@ def test_copilot_runs_natively_or_the_old_way_by_its_protocol_and_its_card_says(
     assert shown["version_note"] == said
 
 
-@pytest.mark.parametrize("mode, native", [("full_auto", True)])
-def test_below_full_auto_a_protocol_3_copilot_runs_as_its_session_and_its_card_says(
+def test_at_full_auto_a_protocol_3_copilot_runs_natively_and_its_card_says_nothing(
     copilot_native,
     wait_run,
-    project_dir,
-    mode,
-    native,  # noqa: F811
+    project_dir,  # noqa: F811
 ):
     # (Protocol 3 runs some tools of its own with no request: it asks first only on protocol 4,
-    # `team.ASKS_FIRST`. Below Full auto one measured on protocol 3 runs as KOLONİ's session.)
+    # `team.ASKS_FIRST`. At Full auto, the one level, that is no reason to run it the old way.)
     client, provider = copilot_native([{"say": "done"}], version="1.0.105")
-    cid, run_id = start(client, project_dir, provider, mode)
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert ("--headless" in copilot_native.record()["argv"]) is native
+    assert "--headless" in copilot_native.record()["argv"]
     (shown,) = [one for one in client.get("/api/providers").json() if one["id"] == provider["id"]]
-    assert shown["version_note"] == (
-        None
-        if native
-        else f"{COPILOT} 1.0.105 does not ask before each of its tools (protocol 3): natively only "
-        "at Full auto for a role that may write and run commands, or one that only reads; running "
-        "the old way"
-    )
+    assert shown["version_note"] is None
 
 
 def test_copilots_version_and_protocol_are_read_in_one_start_with_no_auto_update(

@@ -93,7 +93,8 @@ def test_at_full_auto_the_search_is_not_asked_and_the_lead_answers_add_this_to_t
         text("done"),
     ]
     client, model = make_client(script)
-    expert(client, project_dir, SEARCHING)
+    role = expert(client, project_dir, SEARCHING)
+    assert role["knowledge"]["search_answering"] is True
     cid, run_id = begin(
         client,
         project_dir,
@@ -103,8 +104,19 @@ def test_at_full_auto_the_search_is_not_asked_and_the_lead_answers_add_this_to_t
     )
     snap = wait_run(client, cid, run_id, timeout=10)
     assert "proposed" not in [w["status"] for w in snap["web_requests"]]
+    # Never the search the Anthropic API makes and is paid for.
     assert searched == [{"query": "pay webhook retries", "paid": False}]
+    by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
+    assert by_id["w1"]["status"] == "succeeded", by_id["w1"]["result"]
+    assert FOUND in by_id["w1"]["result"]
+    assert "Add this to the guide?" in by_id["m1"]["result"]
+    told = model.calls_of["Pay expert"][0][0]["content"]
+    assert "each search costs" in told and "end your answer with: Add this to the guide?" in told
+    # B-134 (live): its "Add this to the guide?" never reached the user - the Lead said "you did
+    # not ask, so it was not added". KOLONİ asks, and the word is its opener's and the Lead's.
     (card,) = snap["questions"]
+    assert card["question"].startswith("Pay expert found it on the web: Add this to the guide?")
+    assert card["options"] == ["Add", "Not now"]
     assert (card["answer"], card["lead_why"]) == ("Add", "A fact worth keeping.")
     word = {
         "role": "user",

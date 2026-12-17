@@ -187,7 +187,8 @@ def test_a_server_that_names_a_secret_file_is_read_for_that_once_only(
 def test_a_to_do_task_s_turn_reads_and_stops_the_server_it_started(
     make_client, wait_run, project_dir, gate
 ):
-    """A To-do task's turn is one the user watches: its server starts (at Full auto with no card)."""
+    """A To-do task's turn - one nobody watches - reads and stops the server it started (an
+    ordinary command: it starts with no card)."""
     executor = ScriptedExecutor([Script(LOG[:2], hold=gate)])
     client, model = make_client([serve()], executor=executor)
     model.steps.extend(

@@ -505,25 +505,24 @@ def test_a_site_unlisted_or_marked_while_the_browser_runs_is_out_from_the_next_c
         for n, host in enumerate(("site", "other", "third", "fourth"))
     ]
     client, _pid, cid = _setup(make_client, project_dir, [*opens, text("done")], "full_auto")
+    rule = _allow(client, cid, "site.test")
+    _allow(client, cid, "third.test", ask_first=True)
+    _allow(client, cid, "fourth.test", ask_first=True)
     run_id = _go(client, cid)
     approve = "/api/web-requests/{}/approve"
-    # site.test: Allow this site (a rule); other.test: This time (held by the browser).
-    card = _asked(client, cid)
-    client.post(approve.format(card["id"]), json={"remember": True})
-    card = _asked(client, cid)
-    assert card["host"] == "other.test"
-    (rule,) = client.get(f"/api/conversations/{cid}").json()["allowed_web"]
-    client.post(approve.format(card["id"]), json={"remember": False})
+    # site.test is listed, other.test is not: both open unasked and the browser holds them.
     card = _asked(client, cid)
     assert card["host"] == "third.test"
-    agent_id = card["agent_id"]
-    one = client.app.state.runner._browsers[agent_id]
+    one = client.app.state.runner._browsers[card["agent_id"]]
     assert one.sites == {"site.test", "other.test"}
-    # The user takes site.test off the list: gone from the next call, not kept as a yes.
+    # The user takes site.test off the list and marks other.test Ask first: both are gone
+    # from the next call, not kept as a yes.
     assert client.delete(f"/api/allowed-web/{rule['id']}").status_code == 204
+    _allow(client, cid, "other.test", ask_first=True)
     client.post(approve.format(card["id"]), json={"remember": False})
     card = _asked(client, cid)
-    assert one.sites == {"other.test", "third.test"}
+    assert card["host"] == "fourth.test"
+    assert one.sites == {"third.test"}, one.sites
     client.post(f"/api/web-requests/{card['id']}/reject")
     wait_run(client, cid, run_id)
 

@@ -50,7 +50,7 @@ def hello(project_dir):
 # --- 1. A command that harms is a card ----------------------------------------------------
 
 
-def test_at_ask_copilots_command_is_a_card_and_runs_once_approved(
+def test_a_copilot_command_that_deletes_is_a_card_and_runs_once_approved(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
@@ -80,7 +80,7 @@ def test_at_ask_copilots_command_is_a_card_and_runs_once_approved(
     assert (project_dir / "ran.txt").exists()
 
 
-def test_at_ask_a_rejected_command_is_rejected_and_never_runs(
+def test_a_copilot_command_that_deletes_rejected_on_its_card_never_runs(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
