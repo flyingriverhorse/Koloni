@@ -496,7 +496,7 @@ def test_a_limit_still_reached_at_go_ons_time_brings_the_card_back_with_its_next
 def test_a_limit_still_reached_at_go_ons_time_with_credits_to_run_on_goes_on(
     make_client, wait_run, project_dir
 ):
-    # The same, the account's credits to run on (`held_back`, 17 Dec 2026): it goes on on them.
+    # The same, the account's credits to run on (`plan_holds`, 17 Dec 2026): it goes on on them.
     client, model = make_client(
         {
             "Lead": opens(LEAD),

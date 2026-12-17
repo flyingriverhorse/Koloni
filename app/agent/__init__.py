@@ -313,7 +313,7 @@ from app.git import pr_words
 from app.judge import injection, push_judge
 from app.judge.outside_read import too_wide
 from app.llm import raw
-from app.llm.limits import held_back
+from app.llm.limits import plan_holds
 from app.llm.model_client import ModelClient, ToolCallRequest
 from app.llm.model_native import Steer
 from app.llm.providers import Providers
@@ -5581,8 +5581,9 @@ class AgentRunner(
     ) -> tuple[bool, str] | None:
         """The user's Go on at a step's limit's reset (`resets`), or Reconnect (None): the
         same agent goes on once, on the same model - never another. Go on waits for the reset;
-        its team's Stop or Finish now ends the wait (`_at_reset`); a limit still reached then is
-        not tried. Whether it ended well and what its opener is told; None: it did not go on.
+        its team's Stop or Finish now ends the wait (`_at_reset`); a limit still reached then, with
+        no credits to run on (`plan_holds`), is not tried. Whether it ended well and what its
+        opener is told; None: it did not go on.
         shortcut: the wait is in memory only - a restart ends it, and the row says it was
         interrupted, its work kept for Take in; keep it on record if a long wait is lost."""
 
@@ -5621,7 +5622,7 @@ class AgentRunner(
                     if (
                         woken.is_set()
                         or provider is not None
-                        and held_back(self.providers.limits.last(provider), child.model_name)
+                        and plan_holds(self.providers.limits.last(provider), child.model_name)
                     ):
                         return None
             if child.agent_id in self._halted:

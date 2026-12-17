@@ -530,7 +530,7 @@ def test_a_full_window_holds_the_question_only_with_no_credits_to_run_on(
     pushed,  # noqa: F811
     credits,
 ):
-    # (17 Dec 2026, `held_back`: what the user types runs on the account's credits; so does this)
+    # (17 Dec 2026, `plan_holds`: what the user types runs on the account's credits; so does this)
     client, _lead, judged, executor = measured(
         [cmd("git push"), text("pushed")], [said("fine"), day("yes", "Push it.")], [Script([])]
     )

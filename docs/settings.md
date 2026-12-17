@@ -194,7 +194,7 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 | Setting | What it does |
 |---|---|
-| **When you're away** | **Everything waits for you**, or **The Orchestrator answers what it safely can**, after a number of minutes (0 to 1440; a new KOLONİ: the second, after 5 minutes). With the second, once you haven't answered for that long the Orchestrator picks, says why, and you see it under "Decided for you". It opens a sub-agent on its role's own model unless that model is at its limit, out of credit, or over this month's budget; a move onto another model that may cost money, commands it may not run, deleting, reaching outside and Take in still wait. An Orchestrator on a CLI uses one request of your plan for each answer. |
+| **When you're away** | **Everything waits for you**, or **The Orchestrator answers what it safely can**, after a number of minutes (0 to 1440; a new KOLONİ: the second, after 5 minutes). With the second, once you haven't answered for that long the Orchestrator picks, says why, and you see it under "Decided for you". It opens a sub-agent on its role's own model unless that model is at its limit with no credits to run on, out of credit, or over this month's budget; a move onto another model that may cost money, commands it may not run, deleting, reaching outside and Take in still wait. An Orchestrator on a CLI uses one request of your plan for each answer. |
 | **Opening a sub-agent** | **Ask when it matters** (a card before a sub-agent runs on a provider paid per token you have not said yes to in this answer, or on a model other than its role's), **Always ask** or **Never ask**. With Never ask, sub-agents open on their own in every chat. |
 
 ### More { #commands-and-secrets }

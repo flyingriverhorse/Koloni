@@ -689,7 +689,7 @@ def test_the_advisor_tells_the_agent_no_reason_for_no_room(chained, wait_run, pr
 def test_the_advisor_is_asked_at_a_full_window_with_credits_to_run_on(
     chained, wait_run, project_dir, credits
 ):
-    # (17 Dec 2026, `held_back`: what the user types runs on the account's credits; so does this)
+    # (17 Dec 2026, `plan_holds`: what the user types runs on the account's credits; so does this)
     client, lead, models, _ = chained(
         [step(ask("a1")), text("went on")], {"Fast": [text("Do X.")]}, []
     )

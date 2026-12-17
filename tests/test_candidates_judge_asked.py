@@ -297,7 +297,7 @@ def test_a_limit_reached_the_judge_is_not_asked(
 def test_a_full_window_holds_the_judge_only_with_no_credits_to_run_on(
     make, wait_run, project_dir, credits
 ):
-    # (17 Dec 2026, `limits.held_back`: what the user types runs on the account's credits; so does
+    # (17 Dec 2026, `limits.plan_holds`: what the user types runs on the account's credits; so does
     # this Judge)
     judge = Judge()
     client = make(two(), judge)

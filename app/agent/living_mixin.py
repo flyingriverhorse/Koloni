@@ -43,7 +43,7 @@ from app.agent.words import (
 from app.checked.ledger import changed_nothing
 from app.db.models import Agent, Conversation, Merge, Message, Role, Run, now
 from app.db.settings_models import app_settings
-from app.llm.limits import held_back
+from app.llm.limits import plan_holds
 from app.llm.providers import CLI_KINDS
 from app.memory import earlier
 from app.shapes.serialize import agent_out, message_out, run_out
@@ -878,7 +878,7 @@ class LivingMixin:
     def _lead_wakes(self: "AgentRunner", session, conversation: Conversation) -> str | None:
         """Whether the chat's Orchestrator, as it would run now (`would_run`), may be woken: ""
         for an API model's; for a CLI's in any mode why its plan holds it - its own last word of
-        its limits says reached and no credits to run on (`limits.held_back`: the work the user
+        its limits says reached and no credits to run on (`limits.plan_holds`: the work the user
         types runs on Codex's credits too, 17 Dec 2026).
         A woken CLI answer goes on in its session where KOLONİ keeps it (`resumes`), else it is a
         new run sent the chat, as the user's next message would be. None: not woken - no
@@ -901,7 +901,7 @@ class LivingMixin:
             self.providers.client(would.provider, would.model_id)  # (refuses one it cannot run)
         except Exception:
             return None  # (none it could run on: the user's next message says why)
-        reached = held_back(self.providers.limits.last(would.provider), would.model_id)
+        reached = plan_holds(self.providers.limits.last(would.provider), would.model_id)
         return PLAN_REACHED.format(name=would.provider.name) if reached else ""
 
     def wake_held(self: "AgentRunner", cid: str | None = None) -> None:

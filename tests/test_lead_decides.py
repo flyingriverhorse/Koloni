@@ -580,7 +580,7 @@ NO_ROOM = [
         *(
             (plan, text("hi"), None, False) for plan in NO_ROOM
         ),  # (known: at its limit, used up, no credits)
-        # At its limit with the account's credits to run on (`held_back`): room, as for the user.
+        # At its limit with the account's credits to run on (`plan_holds`): room, as for the user.
         (
             {"reached": True, "windows": [], "credits": {"has_credits": True}, "read_at": READ_AT},
             text("hi"),

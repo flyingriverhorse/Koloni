@@ -362,7 +362,7 @@ def test_a_message_to_a_cli_lead_at_its_plans_limit_is_kept_and_the_agent_told_w
 ):
     from app.agent import living_mixin
 
-    monkeypatch.setattr(living_mixin, "held_back", lambda _reading, _model=None: True)
+    monkeypatch.setattr(living_mixin, "plan_holds", lambda _reading, _model=None: True)
     gate, held = Gate(), Gate()
     client, cid, _run_id, default = messaging_chat(
         session_app, project_dir, [{"say": "Here is the diff."}], gate, held

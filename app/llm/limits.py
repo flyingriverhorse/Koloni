@@ -873,7 +873,7 @@ def at_limit(reading: dict, model: str | None = None) -> bool:
     return bool(reading.get("reached")) or bool(full)
 
 
-def held_back(reading: dict, model: str | None = None) -> bool:
+def plan_holds(reading: dict, model: str | None = None) -> bool:
     """Whether a reading holds work back now: its limit reached (`at_limit`) and no credits to run
     on - Codex's `has_credits` or `unlimited` say so: the work the user types runs on them too
     (17 Dec 2026). Claude Code's, Copilot's and agy's readings say no credits: theirs hold.
@@ -1443,7 +1443,7 @@ def has_room(
 ) -> str | None:
     """Why a provider has room now, from its last reading (`Limits.last`), or None.
     It is what of its plan is used - at its limit, that the account's credits carry it
-    (`held_back`); or, where nothing of it is known (most API keys: their credit is not read), that
+    (`plan_holds`); or, where nothing of it is known (most API keys: their credit is not read), that
     its last run ended well. None where it is known to have none - its plan at its limit with no
     credits to run on, a plan key's quota used up, its credits out - and where nothing is known and
     its last run did not end well (a credit or rate-limit failure among others) or it has not run,
@@ -1452,7 +1452,7 @@ def has_room(
     `model`: the one it would run, where that is known (`at_limit`)."""
     credits = reading.get("credits") or {}
     if (
-        held_back(reading, model)
+        plan_holds(reading, model)
         or reading.get("used_up")
         or (credits.get("has_credits") is False and credits.get("unlimited") is not True)
     ):
@@ -1464,7 +1464,7 @@ def has_room(
         for w in reading.get("windows") or []
         if w["used_percent"] is not None
     )
-    if at_limit(reading, model):  # (not held: the account's credits carry it - `held_back`)
+    if at_limit(reading, model):  # (not held: the account's credits carry it - `plan_holds`)
         used = f"its plan is at its limit{f' ({used})' if used else ''}"
         used += "; the account's credits carry it"
     if used:

@@ -26,9 +26,9 @@ from app.llm.limits import (
     classify,
     claude_turn,
     has_room,
-    held_back,
     of_claude,
     of_codex,
+    plan_holds,
 )
 from app.llm.model_cli import ClaudeCliClient
 from app.llm.model_client import ModelUnavailable, OwnStop, _describe
@@ -197,7 +197,7 @@ def test_only_what_codex_says_is_shown():
     assert bare["windows"] == [] and bare["credits"] is None and bare["plan"] == "plus"
     assert of_codex({"rateLimits": {}}, now)["unknown"]
     # A limit Codex itself calls reached leaves no room, whatever its windows say - with no credits
-    # known to run on (`held_back`; `has_credits` not said, so the limit alone holds it).
+    # known to run on (`plan_holds`; `has_credits` not said, so the limit alone holds it).
     reached = told_by_codex(RESETS, used=40, credits=None)
     assert of_codex(reached, now)["reached"] is False
     reached["rateLimits"]["rateLimitReachedType"] = "primary"
@@ -218,7 +218,7 @@ def codex_week(used, credits=None, reached=None):
     return of_codex({"rateLimits": told}, datetime.now(UTC))
 
 
-# Each reading: whether it holds work back (`held_back`), and the start of `has_room`'s why (None:
+# Each reading: whether it holds work back (`plan_holds`), and the start of `has_room`'s why (None:
 # no room).
 PLANS = {
     # (seen live with Codex, 17 Dec 2026: the week at 100%, the account's credits carry it)
@@ -250,7 +250,7 @@ PLANS = {
 @pytest.mark.parametrize("plan", sorted(PLANS))
 def test_a_plan_at_its_limit_holds_work_back_only_with_no_credits_to_run_on(plan):
     reading, held, why = PLANS[plan]
-    assert held_back(reading) is held, reading
+    assert plan_holds(reading) is held, reading
     # (`session` None: a reading that says its windows looks up no run)
     said = has_room(None, Provider(id="p", name="P", kind="codex_cli"), reading)
     assert said is None if why is None else said is not None and said.startswith(why), said
@@ -983,10 +983,9 @@ def test_the_opener_is_told_who_has_room_and_why(make_client, wait_run, project_
     ]
 
 
-@pytest.mark.parametrize("credits", [None, True], ids=["credits not said", "credits"])
-def test_a_provider_whose_limit_is_full_or_that_never_ran_has_no_room(
-    make_client, wait_run, project_dir, monkeypatch, credits
-):
+def failed_once_beside_a_full_codex(make_client, wait_run, project_dir, monkeypatch, credits):
+    """What the opener is told of who has room as its Coder failed, Codex's week full - its account's
+    `hasCredits` as given - and nothing ended well on Local before."""
     client, cid = failing_coder(
         make_client,
         project_dir,
@@ -995,15 +994,25 @@ def test_a_provider_whose_limit_is_full_or_that_never_ran_has_no_room(
         codex_used=100,
         credits=credits,
     )
-    # No turn before it: nothing has ended well on Local.
     client.app.state.providers.override.by_agent["Lead"].pop(0)
     snap = turn(client, wait_run, cid)
     (spawned,) = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
-    said = spawned["result"]
-    if not credits:
-        assert said.endswith("Why it failed: other. No other provider is known to have room now.")
-        return
-    # Its week full, the account's credits carry it (`held_back`): named, and said so plainly.
+    return spawned["result"]
+
+
+def test_a_provider_whose_limit_is_full_or_that_never_ran_has_no_room(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # (its credits not said: the full week alone holds it)
+    said = failed_once_beside_a_full_codex(make_client, wait_run, project_dir, monkeypatch, None)
+    assert said.endswith("Why it failed: other. No other provider is known to have room now.")
+
+
+def test_a_provider_whose_full_plan_its_credits_carry_has_room_and_says_so(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    # Its week full, the account's credits carry it (`plan_holds`): named, and said so plainly.
+    said = failed_once_beside_a_full_codex(make_client, wait_run, project_dir, monkeypatch, True)
     assert (
         '"Codex" (its plan is at its limit (100% of its 10080-minute window used); '
         "the account's credits carry it; read "
