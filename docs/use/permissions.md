@@ -513,7 +513,13 @@ nothing waits on a card.
   (`.gitattributes`): those wait for your click.
 - Always your card, whatever the Orchestrator reads: a clash with your own
   change, a secret, a file the card held back, any other steering file (`.claude/`, `.git/`,
-  `.koloni/`, …) or a lockfile - an instruction file beside one of these too -, and a kept card (one kept on disk: [Taking work in](workspace.md#taking-work-in)).
+  `.koloni/`, …) - an instruction file beside one of these too -, and a kept card's Take in (one kept on disk: [Taking work in](workspace.md#taking-work-in)).
+  Not a lockfile at the project root since 0.2.1: it goes in, and the answer says an install in the agent's copy may
+  have emptied your linked dependency folders.
+- The Orchestrator can also send the work as a pull request or discard it (0.2.1, `take_in`'s `way`): a pull request's
+  push and `gh pr create` are asked about as the git tool's are; a discard keeps the branch in git and removes only
+  the worktree folder - never a folder that holds files git does not have, nor a project with no git's
+  ([take_in](../tools/built-in.md#take-in)).
 - While the work waits, each file the card offers stays held for it: an agent that
   wants one is told at once that the change is not in the project, and goes on - nobody waits on
   a card ([Two agents and one file](workspace.md#two-agents-and-one-file)). Whether you said to wait is the

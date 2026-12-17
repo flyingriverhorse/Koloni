@@ -178,7 +178,6 @@ from app.agent.merge import (
     _moved,
     _no_diff_no_trust,
     _prune_taken_back,
-    _root_lock,
     _secret_forms,
     _secret_in,
     _show_kept,
@@ -247,6 +246,7 @@ from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
 from app.agent.take_in_mixin import NO_BRANCH_ASK, held_name, paths_said, waiting_branch
+from app.agent.take_in_ways import origin_here
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
 from app.agent.talk_mixin import SENT_WHILE_IT_WORKS as SENT_WHILE_IT_WORKS
@@ -779,6 +779,8 @@ RESOLVE_WORDS = (
     "git. Say in a sentence what you did."
 )
 BRANCH_KEPT_TOLD = "The branch {branch} is kept, as you asked"
+# ...after take_in's pull request, which keeps it unasked (origin holds one squash commit of it).
+BRANCH_KEPT_HERE = "The branch {branch} is kept here"
 BRANCH_NOT_KEPT = (
     "The branch {branch} was not kept: one of its agents' commits holds a secret KOLONİ knows - "
     "or could not be read to tell"
@@ -795,6 +797,8 @@ PR_NAMED_SECRET = "{files}: named as a secret - it goes to GitHub only on your c
 PR_UNPUSHED = (  # ("GitHub" only where origin is GitHub's - `pr_words.origin_name`)
     "you have {commits} not on {where} yet: before a push, check its files are the agent's work"
 )
+# ...said by take_in's look before its asks, which reads no origin (`_pr_asks`'s `here`).
+PR_AS_FETCHED = "{said} (as this repository last fetched origin: fetch first if that is old)"
 # ... said with its commits where another worktree of the user's holds one (`git.unpushed_places`):
 # by its folder, and one deleted by hand is still git's until it is pruned.
 PR_HELD_IN = "in your worktree {folder}"
@@ -2664,7 +2668,8 @@ class AgentRunner(
         ):
             return [BRANCH_NOT_KEPT.format(branch=copy.branch)]
         self._keep_branches.add(copy.branch or "")
-        return [BRANCH_KEPT_TOLD.format(branch=copy.branch)]
+        kept = BRANCH_KEPT_HERE if said.get("take_in") else BRANCH_KEPT_TOLD
+        return [kept.format(branch=copy.branch)]
 
     async def _pull_request(
         self,
@@ -2685,11 +2690,7 @@ class AgentRunner(
         since the click's look (`seen`, its digest); what the branch was made from is not known;
         `_sent` or the push refuses; no pull request opened."""
         branch = copy.branch or ""
-        with self._factory() as session:
-            notes = (session.get_one(Agent, ctx.agent_id).report or "").strip()
-        known = copy.every_secret()  # (its files' names too)
-        body = pr_words.team_pr_body(first, ctx.name, branch, look["files"], notes, known)
-        title = pr_words.titled(first, known)  # (a secret by its shape alone too)
+        title, body = self._pr_words(ctx, copy, look, first)
         if sent.get("tip") == look["tip"]:
             sha = sent["sha"]  # (pushed already: only the pull request failed - opened again)
         else:
@@ -2735,7 +2736,19 @@ class AgentRunner(
             "pushed": f"origin/{branch}",
         }
 
-    async def _pr_asks(self, copy: copies.Copy) -> str | None:
+    def _pr_words(self, ctx: Ctx, copy: copies.Copy, look: dict, first: str) -> tuple[str, str]:
+        """A branch's pull request's title and body (`_pull_request`; take_in's ask shows them):
+        the task, its files and the agent's notes, each secret KOLONİ knows masked - in the title
+        by its shape too."""
+        with self._factory() as session:
+            notes = (session.get_one(Agent, ctx.agent_id).report or "").strip()
+        known = copy.every_secret()  # (its files' names too)
+        body = pr_words.team_pr_body(
+            first, ctx.name, copy.branch or "", look["files"], notes, known
+        )
+        return pr_words.titled(first, known), body
+
+    async def _pr_asks(self, copy: copies.Copy, here: bool = False) -> str | None:
         """Why a pull request of this branch waits for a click at every level, Full auto too - an
         agent may have copied the user's work into a commit of its own, which its history does not
         show: origin did not answer (`PR_NO_ORIGIN`); the user has commits origin lacks, or a stash
@@ -2744,7 +2757,9 @@ class AgentRunner(
         began from their uncommitted work (`PR_SNAPSHOT`). None where none of these is so."""
         under = copies.folders(self.settings.runtime_root)
         try:  # (origin asked once, for both)
-            origin = await asyncio.to_thread(git.origin_held, copy.project)
+            # (`here`: what this repository last fetched of origin - nothing reaches out)
+            held = origin_here if here else git.origin_held
+            origin = await asyncio.to_thread(held, copy.project)
         except git.Refused as exc:
             return PR_NO_ORIGIN.format(why=exc)
         try:
@@ -2772,7 +2787,8 @@ class AgentRunner(
         said += ["a stash" if stashes == 1 else f"{stashes} stashes"] if stashes else []
         if said:
             where = await asyncio.to_thread(pr_words.origin_name, copy.project)
-            return PR_UNPUSHED.format(commits=" and ".join(said), where=where)
+            told = PR_UNPUSHED.format(commits=" and ".join(said), where=where)
+            return PR_AS_FETCHED.format(said=told) if here else told
         return PR_SNAPSHOT if copy.snapshot_sha else None
 
     async def _sent(self, copy: copies.Copy, look: dict) -> str:
@@ -2982,10 +2998,8 @@ class AgentRunner(
             _shown_again(one, _merge_file(copy, path))
             return False
         # Nobody watched its turn: what no trigger lets such a turn change stays refused.
-        name = stands_over_later_turns(ws, path) if unattended else None
-        lock = _root_lock(copy, path) if unattended else None
-        if name or lock:
-            one["state"], one["note"] = "refused", lock or NO_TRIGGER_ALLOWS.format(name=name)
+        if unattended and (name := stands_over_later_turns(ws, path)):
+            one["state"], one["note"] = "refused", NO_TRIGGER_ALLOWS.format(name=name)
             return False
         return True
 
@@ -2996,10 +3010,10 @@ class AgentRunner(
         Take in all): a file that is as the card showed it, in the project and in the copy (its
         "shown": the two digests its diff was made from) - never a conflict (`_taken_now`). Not
         taken, and marked so: a file that is not as it was shown; one whose path leads out of
-        the project through a link; and, of a turn nobody watched (`unattended`), a lockfile at
-        the project root (`_root_lock`) or a file that tells later turns what they may do
-        (`stands_over_later_turns`), each with its reason. A file the copy no longer changes
-        leaves the list: nothing of it was taken. A file that could not be written - one holding
+        the project through a link; and, of a turn nobody watched (`unattended`), a file that
+        tells later turns what they may do (`stands_over_later_turns`), with its reason. A file
+        the copy no longer changes leaves the list: nothing of it was taken. A file that could
+        not be written - one holding
         a secret too (`_apply_file`) - stays to be taken, with why. Nothing here waits. Returns
         the paths written."""
         ws = Workspace(ctx.folder)

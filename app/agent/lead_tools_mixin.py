@@ -136,7 +136,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
         if name == "wait_for_ci":
             return await self._wait_for_ci(ctx, call_id, args)
         if name == "take_in":
-            return await self._take_in_call(ctx, args)
+            return await self._take_in_call(ctx, call_id, args)
         raise ToolError(f"unknown tool: {name}")
 
     def _update_plan(self: "AgentRunner", ctx: Ctx, args: dict) -> str:

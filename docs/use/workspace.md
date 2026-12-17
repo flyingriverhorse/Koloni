@@ -337,20 +337,27 @@ its agent's name. Nothing is deleted on either way. A pull request whose opening
 the branch can be opened again from its card: the next click only opens it, with no second push.
 
 The Orchestrator can merge it with `take_in` - the same one step as **Merge**
-([Sub-agents](permissions.md#sub-agents)), and never where a steering file, a lockfile or anything else
+([Sub-agents](permissions.md#sub-agents)), and never where a steering file or anything else
 waits for your click - but an instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) or a file under
-`.github/`, which it takes in on its own judgement as any file, its facts naming it. No test runs before
+`.github/`, which it takes in on its own judgement as any file, its facts naming it. A lockfile at the project root
+goes in as any file (0.2.1): `take_in`'s answer says an install in the agent's working copy may have emptied your
+linked `node_modules` or `.venv`. Ask it in words to open a pull request instead, or to drop the work: its
+`pull_request` way does what **Open pull request** does, its push and pull request asked about as the git tool's are
+(a card for each today); its `discard` way leaves the branch in git with all its commits and removes only the worktree
+folder - a worktree holding files git does not have keeps its folder on disk, and the answer says where
+([take_in](../tools/built-in.md#take-in)). Your own **Discard** is unchanged. No test runs before
 it goes in: the Orchestrator judges by the agent's report and runs `run_checks` once it is in. Where the branch does not merge cleanly, `take_in` says so and what to do: the
 Orchestrator tells the agent to go on, KOLONİ merges your branch into the agent's branch first, the agent
 puts the files that clash together, and its next card merges. Told to go on, an agent goes on in its own worktree,
 nothing in it touched - its card is withdrawn until it is done.
 
 Where origin is on GitHub the branch waits on the same card, with **Open pull request** beside **Merge**.
-A pull request leaves your machine: only your click opens one, with every question 0.1.13's card asks first
+A pull request leaves your machine: your click opens one - or the Orchestrator's `take_in`, past the cards its push asks (below) - with every question 0.1.13's card asks first
 (your commits origin lacks, git's config changed while the agents worked) said on the card once, and opened on your next
-click. `take_in` always merges here - on a GitHub project too - and never pushes or opens a pull request. Where a
-project had chosen pull requests before 0.2.0, the Orchestrator is told so in a sentence each answer: it leaves the
-work on its card for your **Open pull request**, unless your message says otherwise (no switch turns that sentence
+click. `take_in` merges here by default - on a GitHub project too; it opens a pull request only by its
+`pull_request` way, past the same questions, each said at every call (a model's next call is not your yes). Where a
+project had chosen pull requests before 0.2.0, the Orchestrator is told so in a sentence each answer: that is its
+`pull_request` way, unless your message says otherwise (no switch turns that sentence
 off - [upgrade notes](../reference/upgrade-notes.md#020)).
 KOLONİ's commit on a team's branch is titled with the agent and the branch's name ("Coder: login form"
 for `koloni/login-form`); the task its Orchestrator wrote is in the commit's body. Where the Orchestrator

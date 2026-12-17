@@ -15,13 +15,10 @@ import pytest
 
 from app import git
 from app.agent import BRANCH_NOT_KEPT, BRANCH_SPECIAL
-from app.agent.merge import ROOT_LOCK_ASKED
 from app.agent.take_in_texts import (
-    CLICK_ONLY,
     CONFLICTED,
     HELD_CARD,
     HELD_THEIRS,
-    STORED_WORD,
     WAITS,
 )
 from app.llm.model_client import ModelUnavailable
@@ -437,9 +434,13 @@ def test_nothing_is_committed_onto_another_branch_an_agent_switched_its_worktree
     assert run(repo, "log", "-1", "--format=%s", "feature") == "as it was"
 
 
-def test_at_full_auto_a_root_lockfile_on_the_branch_waits_for_the_users_word(
+def test_a_root_lockfile_on_the_branch_goes_in_on_take_in_and_its_fact_is_told(
     make_client, wait_run, repo
 ):
+    """0.2.1 (k-take-in-way): once a hold "taken only on the user's word", a root lockfile is
+    taken in on the Orchestrator's judgement - the fact of it said after MERGED."""
+    from app.agent.take_in_texts import LOCK_FACT
+
     client, cid, run_id = on_branch(
         make_client,
         repo,
@@ -448,17 +449,10 @@ def test_at_full_auto_a_root_lockfile_on_the_branch_waits_for_the_users_word(
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     (merge,) = snap["merges"]
-    head = run(repo, "rev-parse", "HEAD")
-    assert merge["status"] == "kept"
-    assert "a lockfile at the project root" in of(merge, "uv.lock")["note"]
-    answer = result_of(model_of(client), "t")  # (no take_in takes it: the user's click alone)
-    said = ROOT_LOCK_ASKED.format(path="uv.lock").replace(STORED_WORD, CLICK_ONLY)
-    assert answer.startswith("WAITS: uv.lock: ") and answer.endswith(said + WAITS_TAIL), answer
-    assert lines(repo)[1] == "two" and not (repo / "uv.lock").exists()
-    assert client.post(f"/api/merges/{merge['id']}/approve").status_code == 200
-    snap = client.get(f"/api/conversations/{cid}").json()
-    assert [m["status"] for m in snap["merges"]] == ["applied"]
-    assert run(repo, "rev-parse", "HEAD~1") == head and (repo / "uv.lock").exists()
+    assert merge["status"] == "applied" and of(merge, "uv.lock")["note"] is None, merge
+    answer = result_of(model_of(client), "t")
+    assert answer.startswith("MERGED ") and LOCK_FACT.format(files="uv.lock") in answer, answer
+    assert lines(repo)[1].rstrip("\r") == "TWO-agent" and (repo / "uv.lock").exists()
 
 
 def test_a_file_holding_a_secret_given_this_turn_is_not_committed_and_says_why(repo, runtime):

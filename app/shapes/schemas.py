@@ -1363,11 +1363,14 @@ class MergeTakenOut(BaseModel):
     Orchestrator's take_in; then `by` "orchestrator" and `said`, the user's words it relied on as it
     gave them - masked, on one line, cut: model text, never markup - None where it decided alone.
     No word on tests and no reason (`although`): none runs before a take-in since 0.2.0, and a
-    development build's stored `tests` / `although` / `moved` are not read."""
+    development build's stored `tests` / `although` / `moved` are not read. Which way it went is
+    the card's status and commit (0.2.1: take_in also sends a pull request or discards); `left`:
+    of its discard, the folder it kept on disk - one holding what git does not."""
 
     waits: bool = False
     by: Literal["orchestrator"] | None = None
     said: str | None = None
+    left: str | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class MergeOut(Out):

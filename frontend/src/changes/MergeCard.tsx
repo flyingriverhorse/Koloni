@@ -291,15 +291,36 @@ const approveOf = (open: number, branch: Branch | null) => (branch ? 'Merge' : o
  * rest are said, to copy by hand. Discard throws the branch or the copy away. Once it is in, the card says the commit
  * or the pull request it went in as.
  */
+/** 0.2.1: what the Orchestrator did with it - its way is the card's status and commit. */
+function decidedBy(merge: Merge) {
+  if (merge.status === 'discarded') return 'Discarded by the Orchestrator'
+  return merge.commit?.state === 'pull_request'
+    ? 'Sent as a pull request by the Orchestrator'
+    : 'Taken in by the Orchestrator'
+}
+
 /** 0.2.0: the work the Orchestrator took in with take_in - and the words it quoted as the user's, as it gave them:
  * never checked as theirs (KOLONİ masked them; shown as text, never markup), in an element of its own, its label
- * outside it. */
-function TakenBy({ taken, step }: { taken: NonNullable<Merge['taken']>; step: ReactNode }) {
-  const { said } = taken
+ * outside it. 0.2.1: or sent as a pull request, or discarded - then where the work is now. */
+function TakenBy({ merge, taken, step }: { merge: Merge; taken: NonNullable<Merge['taken']>; step: ReactNode }) {
+  const { said, left } = taken
+  const branch = merge.status === 'discarded' ? merge.branch?.name : undefined
   return (
     <>
       <div className="muted cmd-approval-note merge-note" role="note" aria-label="Taken in">
-        Taken in by the Orchestrator
+        {decidedBy(merge)}
+        {branch && (
+          <>
+            {' · left on branch '}
+            <span className="mono">{branch}</span>
+          </>
+        )}
+        {left && (
+          <>
+            {' · its folder stays in '}
+            <span className="mono cmd-approval-path">{left}</span>
+          </>
+        )}
         {said ? (
           <>
             {' · it quoted: '}
@@ -327,7 +348,7 @@ export function MergeCard({ merge, name: given, unfinished = false, also = '', o
   const kept = isKept(merge)
   if (merge.status !== 'pending' && !kept) {
     const step = merge.commit ? <Committed merge={merge} name={name} /> : null
-    return merge.taken?.by === 'orchestrator' ? <TakenBy taken={merge.taken} step={step} /> : step
+    return merge.taken?.by === 'orchestrator' ? <TakenBy merge={merge} taken={merge.taken} step={step} /> : step
   }
   const got = filesOf(merge.files)
   const { ready, byHand, open } = got

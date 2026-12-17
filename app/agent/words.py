@@ -44,6 +44,10 @@ ASKED_AT_EVERY_LEVEL = (
     "{name}: such a file tells later turns what they may do, or runs by itself: it is "
     "taken only on the user's word, at every permission level"
 )
+# ...but an instruction file or a file under .github (`waiting.steering`), which the Orchestrator
+# takes in on its own judgement since 0.2.0: its card's note says the fact alone (G63, 0.2.1).
+# {what}: `workspace.NOT_WRITTEN_UNATTENDED`'s words for its name.
+STEERS_NOTE = "{name}: {what}"
 
 CHECK_CUT_SHORT = "it was cut short before it ended"
 
