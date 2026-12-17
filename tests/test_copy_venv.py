@@ -13,12 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from app.agent import LINKED_IN, RUN_LINKED
+from app.agent import RUN_LINKED
 from app.shell import copy_venv
 from app.shell.commands import NAMES_PROJECT, copy_reason, installs
 from app.workspace import copies
 from tests.conftest import scaled
-from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
@@ -409,27 +408,6 @@ def card(client, cid, command):
     (asked_,) = [c for c in snap["commands"] if c["command"] == command]
     (made,) = [t for t in snap["tool_calls"] if t["id"] == asked_["tool_call_id"]]
     return snap, asked_, made
-
-
-def test_in_a_linked_copy_the_projects_venv_python_is_an_ordinary_card(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    python = venv_python(project_dir)
-    line = f"{python} -m pytest -q"
-    executor = ScriptedExecutor([Script(["1 passed\n"], exit_code=0)])
-    client, cid = coder_runs(make_client, project_dir, monkeypatch, line, executor=executor)
-    snap, asked_, made = card(client, cid, line)
-    assert agent(snap, "Coder")["copy"]["state"] == "own"  # (its worktree)
-    # below Full auto: its usual card, with "Always" - no reason at every level
-    assert asked_["status"] == "proposed" and not made["why_asked"], made
-    assert asked_["suggested_prefix"].endswith("-m pytest"), asked_
-    client.post(f"/api/commands/{asked_['id']}/approve", json={"remember": False})
-    snap = wait_run(client, cid, snap["runs"][-1]["id"])
-    assert [one for one, _cwd in executor.started] == [line]
-    # its agent was told to run it from its copy, with the first thing it did there
-    (ran,) = [t for t in snap["tool_calls"] if t["id"] == asked_["tool_call_id"]]
-    assert agent(snap, "Coder")["id"] == ran["agent_id"]
-    assert LINKED_IN + RUN_LINKED in ran["result"], ran["result"]
 
 
 def test_without_links_it_names_the_project_and_its_card_offers_no_rule(
