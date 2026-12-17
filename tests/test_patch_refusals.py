@@ -16,11 +16,6 @@ from app.shapes.schemas_settings import (
 
 OWN = {"Origin": "http://127.0.0.1:8790"}  # as the app's own page says where it is from
 NO_ORIGIN = (403, "origin not allowed")
-NATIVE = (
-    409,
-    "An agent is working with its own tools, which KOLONİ cannot stop to ask about. "
-    "Stop the turn before lowering the permission level.",
-)
 NO_PARTS = (422, "a chat with no folder has no parts")
 LINKS = (422, "a project to look in is another project of this KOLONİ")
 
@@ -136,16 +131,11 @@ def test_what_a_chat_follows_is_never_its_own(client, plain, chat, pid, name):
     assert client.get(plain).json()["conversation"]["project_id"] is None
 
 
-def test_a_chat_is_refused_for_the_first_rule_it_breaks(
-    client, app, plain, chat, missing, monkeypatch
-):
+def test_a_chat_is_refused_for_the_first_rule_it_breaks(client, plain, chat, missing):
+    # (0.2.1: no level is below Full auto - the refusal of a level lowered while a CLI works with
+    # its own tools went with Auto-edit)
     folder, not_there = missing
-    monkeypatch.setattr(app.state.runner, "native_active", lambda cid: True)
-    empty, moved, lowered = (
-        {"title": " \n "},
-        {"project_id": "nope"},
-        {"permission_mode": "full_auto"},
-    )
+    empty, moved = {"title": " \n "}, {"project_id": "nope"}
     teams = {"teams_mode": "manual", "teams": [{"team_id": "nope"}]}
     folders, part, choice = {"also_in": [folder]}, {"part": "core/"}, {"provider_id": "nope"}
     # Each alone, as it is refused; then each with the next one: the first one's refusal.
@@ -160,9 +150,7 @@ def test_a_chat_is_refused_for_the_first_rule_it_breaks(
     assert answer(client, plain, moved) == (404, "project not found")
     assert answer(client, plain, moved, own=False) == NO_ORIGIN
     assert answer(client, plain, {"project_id": None}, own=False)[0] == 200  # (where it is)
-    assert answer(client, plain, {**moved, **lowered}) == (404, "project not found")
-    assert answer(client, plain, lowered) == NATIVE
-    assert answer(client, plain, {**lowered, **teams}) == NATIVE
+    assert answer(client, plain, {**moved, **teams}) == (404, "project not found")
     assert answer(client, plain, teams) == (422, "unknown team")
     assert answer(client, plain, {**teams, **folders}) == (422, "unknown team")
     assert answer(client, plain, folders) == not_there
