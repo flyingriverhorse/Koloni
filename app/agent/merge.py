@@ -449,12 +449,25 @@ def _branch_waits(merge: Merge) -> bool:
     return bool((merge.taken or {}).get("waits") and (merge.branch or {}).get("start"))
 
 
+def _waits_watched(session, copy: copies.Copy, run: Run) -> bool:
+    """Whether a kept copy is a waiting branch's (`_branch_waits`) of a turn somebody watched: a
+    start does not look at it (`recover_copies`) - its Merge looks at the branch again, for its
+    asks and the secrets KOLONİ knows then. Only a turn nobody watched has a hold of the look's
+    own (`_shown_at_start`)."""
+    if not copy.branch or run.unattended:
+        return False
+    cards = session.scalars(select(Merge).where(Merge.kept_in == str(copy.root)))
+    return any(map(_branch_waits, cards))
+
+
 def _shown_at_start(merge: Merge, fresh: dict[str, dict]) -> None:
     """A kept card as a start looked at its folder (`recover_copies`): a plain copy's as it holds
-    now (`_show_kept`). A waiting branch's keeps its branch's files - a file the project changed
-    since is git's to merge, never stamped a copy's "conflict" (G55) - but takes every file the
-    look holds back for a reason of its own ("refused": a protected path of a turn nobody
-    watched, a secret, a link): its Merge never brings a path its card refuses (`_held_back`)."""
+    now (`_show_kept`). A waiting branch's - of a turn nobody watched, or one whose agent's record
+    no longer names its tree (`_kept_branch`, looked at as a plain copy): no other is looked at
+    (`_waits_watched`) - keeps its branch's files - a file the project changed since is git's to
+    merge, never stamped a copy's "conflict" (G55) - but takes every file the look holds back
+    for a reason of its own ("refused": a protected path, a secret, a link): its Merge never
+    brings a path its card refuses (`_held_back`)."""
     if not _branch_waits(merge):
         _show_kept(merge, fresh)
         return
@@ -658,7 +671,8 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
     that is not the project's is shown against that alone, as a conflict
     (`copies.kept`). The others are deleted, and what is on record of a copy that is
     not there is closed - but a waiting branch's whose branch git still has (C18: merged from
-    its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card."""
+    its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card.
+    A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays."""
     with session_factory() as session:
         # (C18's cards, looked at before the sweep below deletes anything: their lines stay too)
         still, kept = _on_ref(session)
@@ -682,9 +696,15 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
                     copies.kept(Path(project.root_path), runtime_root, name, tree, recorded, part),
                     _kept_branch(session, line[0], held),
                 )
-                # Looked at once: whether it holds anything, and what its card shows.
-                fresh = _kept_files(copy, run.unattended)
-                if not fresh:
+                # Looked at once: whether it holds anything, and what its card shows - but a
+                # waiting branch's card of a watched turn, which shows what its branch changes and
+                # whose Merge looks again (G55): its look ran git for each file, minutes at start.
+                fresh = (
+                    None
+                    if _waits_watched(session, copy, run)
+                    else _kept_files(copy, run.unattended)
+                )
+                if fresh == {}:
                     return False  # all it held is in the project
             except Exception:
                 # Whatever is wrong with this copy, the app starts: it is kept, only to discard.
