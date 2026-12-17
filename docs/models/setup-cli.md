@@ -253,8 +253,9 @@ the whole chat.
 
 ## Plan meters
 
-For Claude Code, Codex, agy and Copilot, the provider's card shows what is left of the plan, and
-**Read now** reads it again (for Claude Code, one short request). For Claude Code, the **Limits** tab also
+For Claude Code, Codex, agy and Copilot, the provider's card shows what is left of the plan - used up and
+carried on by your account's credits, how many credits are left - and **Read now** reads it again (for
+Claude Code, one short request). For Claude Code, the **Limits** tab also
 offers **Keep it fresh from your Claude Code sessions**: a status line you add to your own Claude Code
 settings, so that your sessions report what is left of your plan. Its command carries a key of its own,
 and KOLONİ takes a reading only with that key and only from a program on this machine - but the key sits on

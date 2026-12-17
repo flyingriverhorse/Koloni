@@ -172,7 +172,9 @@ Claude Code session does:
   provider's own limit stops a chain.** Nothing wakes while **Stop everything** holds (**Resume** wakes it), as
   KOLONİ closes, in a chat you put away (the chat list says "1 report waits"; it reaches the next answer
   once you write there again), or where the chat's Orchestrator is a CLI whose plan last said its limit is
-  reached ("Reports wait: over Claude Code's plan: its limit is reached, as it last said."). After a restart
+  reached and no credits to run on ("Reports wait: over Claude Code's plan: its limit is reached, as it last
+  said."). Where the account has credits that carry its turns on (Codex says so), the woken answer runs on
+  them as your own messages do. After a restart
   nothing wakes by itself: the line over the message box says how many reports wait for your next message.
   A command a woken answer was waiting on when KOLONİ closed reads "rejected" after the restart and its
   **Approve** is refused - nothing of it runs by itself: ask for it again in your next message.

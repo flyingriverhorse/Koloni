@@ -163,7 +163,9 @@ tried. Roles and their models are set on the Agents page.
 
 For Claude Code, Codex, agy and Copilot, the top bar shows how much of the plan is used, from what
 each CLI last reported. Click a meter to open Usage. On a provider's card, **Read now** reads the plan
-again; for Claude Code that is one short request.
+again; for Claude Code that is one short request. A plan used up that your account's credits carry on
+(Codex says so) says how many are left, on its card ("0% left this week · on credits: 15,476.37 left") and
+its meter ("Codex 100% · on credits: 15,476.37 left"); otherwise the balance is behind the card's ⓘ.
 
 ## A model server on this machine: the Server tab
 

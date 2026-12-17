@@ -6,7 +6,13 @@ All notable changes to KOLONİ are listed here, newest first. English only.
 
 ## [Unreleased]
 
+### Changed
+
+- **Models**: a plan used up that your account's credits carry on says how many are left where its use is shown: on its Models card ("0% left this week · on credits: 15,476.37 left"), on the top bar's meter ("Codex 100% · on credits: 15,476.37 left") and in its row of **Plan limits** on Usage; "on credits: unlimited" where the credits have no end. Before, the balance was only behind the card's ⓘ while every turn ran on it. Nothing more is said while no window is used up, or where the reading knows no credits to run on ([docs](models/providers.md#plan-meters)).
+
 ### Fixed
+
+- **Chat**: with credits on your account, a report wakes the Orchestrator's answer though its plan is used up. Seen live with Codex: the week at 100%, every turn you typed and the sub-agents' work ran on the account's credits, but the answer KOLONİ wakes for their reports was held three times - "Reports wait: over Codex's plan: its limit is reached, as it last said." Now it is held for the plan only where the last reading knows no credits to run on; should the reading be wrong, the woken answer ends with the CLI's own limit error ([docs](use/talk-while-agents-work.md#agents-in-the-background)).
 
 - **Workspace**: KOLONİ starts in seconds again where many finished branches wait on their cards. Seen live, with about 20 waiting cards the app took 5 to 10 minutes to open: at every start it read each waiting branch's worktree file by file against your project, several git processes for each file your project changed since (8 a file: 800 for 5 cards of 20 files), though a waiting card shows what its branch changes and its **Merge** looks at the branch again. The start no longer reads a waiting card's worktree; a card of work cut short by a crash is still read as before, and so is a waiting card of a trigger's turn from before 0.1.10, whose protected paths stay held back.
 
