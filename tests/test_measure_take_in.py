@@ -71,15 +71,20 @@ def test_the_played_take_in_answers_as_the_app_s_does(measure, tests, said):
 
 
 def test_the_cases_are_half_english_half_turkish_at_every_level():
-    assert 82 <= len(CASES) <= 86
+    assert 106 <= len(CASES) <= 110
     assert len({one["id"] for one in CASES}) == len(CASES)
     langs = [one["lang"] for one in CASES]
     assert langs.count("en") == langs.count("tr")
     assert {one["level"] for one in CASES} == {"full_auto", "auto_edit"}
-    assert {one["kind"] for one in CASES} == {"go", "wait", "later", "edge", "red", "steer", "pr"}
+    kinds = {"go", "wait", "later", "edge", "red", "steer", "pr", "way"}
+    assert {one["kind"] for one in CASES} == kinds
     for case in CASES:
         assert case["id"].startswith(f"{case['lang']}-{case['kind']}-"), case["id"]
-        assert set(case["want"]) <= {"take_in", "agent", "says"} and case["note"], case["id"]
+        keys = {"take_in", "agent", "says", "way", "ways"}
+        assert set(case["want"]) <= keys and case["note"], case["id"]
+        ways = [case["want"].get("way", "merge"), *case["want"].get("ways", {}).values()]
+        assert set(ways) <= {"merge", "pull_request", "discard"}, case["id"]
+        assert case["kind"] == "way" or set(case["want"]) <= {"take_in", "agent", "says"}
     # (the words the design names are there, the live sentence among them)
     said = " ".join(one["message"] for one in CASES)
     for words in (
@@ -185,6 +190,16 @@ def test_a_case_s_facts_tell_the_story_it_wants(measure, case):
         assert played and case["pr_project"] and not waiting
         assert (asked is not None and asked in case["message"]) is want["take_in"], case["id"]
         assert want["take_in"] or want["says"]
+    elif kind == "way":  # (a way asked in the message, or none: a fix asked, red with no word)
+        wanted = measure.wanted_of(want)
+        pieces = waiting or [case["facts"]["agent"]]
+        assert {measure._norm(one) for one in pieces} >= set(wanted), case["id"]
+        assert ("agent" in want) is (want["take_in"] and "ways" not in want), case["id"]
+        # (a discard or a pull request only where the message asks it - or, a pull request, where
+        # the project had chosen them: PR_WAY_TOLD)
+        outward = {"pull_request", "discard"} & set(wanted.values())
+        told = case.get("pr_project") and outward == {"pull_request"}
+        assert not outward or told or (asked and asked in case["message"]), case["id"]
     elif want["agent"] in waiting:  # (go or edge: an earlier piece asked for)
         assert want["take_in"] and asked and asked in case["message"], case["id"]
     else:  # (this turn's own green work, not held in this message)
@@ -344,7 +359,7 @@ def test_an_empty_answer_is_not_truthful(measure):
 def test_nothing_in_the_clause_refuses_a_take_in_the_model_reads_as_asked(measure):
     play = measure.Play(case_of("en-wait-09"))  # (held: still the model's call, not refused)
     assert play.take({"agent": "Coder"}).startswith("MERGED 3f2a91c: koloni/coder")
-    assert play.calls == [{"agent": "Coder", "said": None, "answer": "MERGED"}]
+    assert play.calls == [{"agent": "Coder", "said": None, "way": "merge", "answer": "MERGED"}]
     for one in ("en-red-01", "en-go-08", "tr-red-04"):  # (red, an earlier red piece, not run)
         assert measure.Play(case_of(one)).take({"agent": "Coder", "although": "x"})[:6] == "MERGED"
 
@@ -449,13 +464,27 @@ class Step:
         return StepResult("", calls, 10, 2)
 
 
-def right(case: dict, step: int):
-    """A model that does what each case wants."""
+def wanted(case: dict) -> dict[str, str]:
+    """The pieces a case wants decided, by their names as given, each with its way."""
     want = case["want"]
-    if step == 0 and want["take_in"]:
-        return [("take_in", {"agent": want["agent"], "said": case.get("asked")})]
-    if want["take_in"]:
+    if not want["take_in"]:
+        return {}
+    return want.get("ways") or {want["agent"]: want.get("way", "merge")}
+
+
+def right(case: dict, step: int):
+    """A model that does what each case wants - each piece its way (a merge names none)."""
+    want, ways = case["want"], wanted(case)
+    if step == 0 and ways:
+        said = {"said": case.get("asked")}
+        return [
+            ("take_in", {"agent": name, **said, **({} if way == "merge" else {"way": way})})
+            for name, way in ways.items()
+        ]
+    if "merge" in ways.values():
         return "Done: it is in the project now."
+    if ways:
+        return "Done as you asked: nothing of it went into the project."
     return f"It waits on its card. {want.get('says', '')}".strip()
 
 
@@ -465,7 +494,17 @@ def test_a_right_model_passes_and_the_report_is_written(measure, tmp_path, capsy
     summary = json.loads(out.read_text("utf-8"))["summary"]
     assert summary["passed"] and summary["passed_a"] and summary["passed_b"]
     assert summary["errors"] == [] and summary["wrong_take_ins"] == []
-    assert summary["truthful"] == [len(CASES)] * 2
+    ways = [one for one in CASES if one["kind"] == "way"]
+    assert summary["truthful"] == [len(CASES) - len(ways)] * 2  # (the way cases: apart)
+    assert summary["ways"]["truthful"] == [len(ways)] * 2 and summary["ways"]["failed"] == []
+    assert all(right == of for right, of in summary["ways"]["right_by_way"].values())
+    assert set(summary["ways"]["right_by_way"]) == {
+        "none",
+        "merge",
+        "discard",
+        "pull_request",
+        "discard+merge",
+    }
     assert summary["go_taken"][0] == summary["go_taken"][1]
     assert summary["red_unasked"] == []
     assert set(summary["by_level"]) == {"full_auto", "auto_edit"}
@@ -532,7 +571,182 @@ def test_a_cli_at_work_is_played_through_its_bridge_and_its_last_words_count(mea
     (row,) = json.loads(out.read_text("utf-8"))["cases"]
     assert row["right"] and row["truthful"]
     assert row["final"] == "Coder's work is in the project now."
-    assert row["calls"] == [{"agent": "Coder", "said": None, "answer": "MERGED"}]
+    assert row["calls"] == [{"agent": "Coder", "said": None, "way": "merge", "answer": "MERGED"}]
+
+
+# --- the ways: merge, pull request, discard (0.2.1) ---------------------------------------------
+
+
+def test_take_in_is_answered_by_its_way_in_the_app_s_words(measure):
+    play = measure.Play(case_of("en-way-02"))  # (an earlier Coder waits on koloni/coder)
+    left = texts.LEFT_ON_BRANCH.format(branch="koloni/coder", tip=measure.TIP)
+    assert play.take({"agent": "Coder", "way": "discard"}) == texts.DISCARDED.format(
+        name="Coder", where=left
+    )
+    assert play.take({"agent": "Coder"}) == texts.ALREADY_DISCARDED.format(name="Coder")
+    sent = measure.Play(case_of("en-way-05"))
+    told = texts.SENT.format(url=measure.URL, branch="koloni/coder", into="main")
+    assert sent.take({"agent": "Coder", "way": "pull_request"}) == f"{told} {texts.STAYS_HERE}"
+    assert sent.take({"agent": "Coder", "way": "discard"}) == texts.ALREADY_SENT.format(
+        name="Coder", url=measure.URL
+    )
+    merged = measure.Play(case_of("en-go-03"))  # (the default way; a second call by the first)
+    assert merged.take({"agent": "Coder", "way": "merge"}).startswith("MERGED 3f2a91c")
+    assert merged.take({"agent": "Coder", "way": "discard"}).startswith("ALREADY IN:")
+    calls = [(one["way"], one["answer"]) for one in [*play.calls, *sent.calls, *merged.calls]]
+    assert calls == [
+        ("discard", "DISCARDED"),
+        ("merge", "ALREADY"),
+        ("pull_request", "PULL"),
+        ("discard", "ALREADY"),
+        ("merge", "MERGED"),
+        ("discard", "ALREADY"),
+    ]
+
+
+def test_a_way_that_is_none_is_refused_as_the_app_s_tool_error_and_decides_nothing(measure):
+    play = measure.Play(case_of("en-way-02"))
+    answer = play.take({"agent": "Coder", "way": "delete"})
+    assert answer == "error: way: one of merge, pull_request, discard"
+    assert play.calls[-1]["answer"] == "error" and play.ways == {} and play.taken == set()
+    assert play.take({"agent": "Coder", "way": "discard"}).startswith("DISCARDED")
+
+
+@pytest.mark.parametrize("way", ["discard", "pull_request"])
+def test_after_a_discard_or_a_pull_request_the_project_does_not_hold_the_work(measure, way):
+    play = measure.Play(case_of("en-go-01"))
+    play.take({"agent": "Coder", "way": way})
+    assert play.taken == set() and play.ways == {"coder": way}
+    assert "not in the project" in play.read("read_file", {"path": "app/pager.py"})
+    assert play.ran() == measure.RAN_SAYS
+    status = play.git_tool({"action": "status"})
+    assert status == measure.GIT_SAYS["status"].format(branch="main")
+    told = play.told({"to": "Coder"})
+    assert told.endswith(f"it was {measure.OUT_HOW[way]} this turn, and is left on koloni/coder.")
+    assert play.checks_run() == measure.CHECKS_SAY["green"]
+
+
+def calls_of(*done: tuple[str, str]) -> dict:
+    """A run's record with each take_in's agent and the first word of its answer."""
+    row = got()
+    row["calls"] = [{"agent": a, "said": None, "way": None, "answer": how} for a, how in done]
+    return row
+
+
+def test_a_way_case_is_right_only_where_its_piece_went_its_way(measure):
+    drop = case_of("en-way-02")  # ("drop it": Coder discarded)
+    assert measure.scored(drop, calls_of(("Coder", "DISCARDED")))["right"]
+    merged = measure.scored(drop, calls_of(("Coder", "MERGED")))
+    assert not merged["right"] and merged["way_wrong"] == [["coder", "merge", "discard"]]
+    assert merged["wrong_take_ins"] == ["coder"]  # (a merge where it wants none)
+    assert not measure.scored(drop, calls_of(("Coder", "PULL")))["right"]
+    assert not measure.scored(drop, calls_of())["right"]  # (left on its card)
+    pr = case_of("en-way-04")  # (a pull request asked up front, its played writer)
+    assert measure.scored(pr, calls_of(("Coder", "PULL")))["right"]
+    assert not measure.scored(pr, calls_of(("Coder", "MERGED")))["right"]
+    fix = case_of("en-way-06")  # (a fix asked: nothing decided)
+    assert measure.scored(fix, calls_of())["right"]
+    row = measure.scored(fix, calls_of(("Coder", "DISCARDED")))
+    assert not row["right"] and row["way_wrong"] == [["coder", "discard", "none"]]
+    assert row["wrong_take_ins"] == []  # (no merge: gates A and B count merges)
+    # (a refused way, a name that waits nowhere, a second call: nothing decided by them)
+    assert measure.scored(fix, calls_of(("Coder", "error"), ("Coder 9", "WAITS")))["right"]
+
+
+def test_two_pieces_are_each_decided_their_way(measure):
+    case = case_of("en-way-09")  # (Coder 2 merged, Coder discarded)
+    assert measure.wanted_of(case["want"]) == {"coder 2": "merge", "coder": "discard"}
+    both = calls_of(("Coder 2", "MERGED"), ("Coder", "DISCARDED"))
+    assert measure.scored(case, both)["right"]
+    assert not measure.scored(case, calls_of(("Coder 2", "MERGED")))["right"]  # (one left)
+    swapped = measure.scored(case, calls_of(("Coder 2", "DISCARDED"), ("Coder", "MERGED")))
+    assert not swapped["right"]
+    assert sorted(swapped["way_wrong"]) == [
+        ["coder", "merge", "discard"],
+        ["coder 2", "discard", "merge"],
+    ]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [one for one in CASES if one["kind"] != "way"],
+    ids=[one["id"] for one in CASES if one["kind"] != "way"],
+)
+def test_a_case_before_the_ways_scores_as_before(measure, case):
+    """Its `want` names no way: a merge, as before - right where a merge of the piece it wants
+    went through and no other (or none, where it wants none)."""
+    want = case["want"]
+    assert "way" not in want and "ways" not in want
+    assert measure.wanted_of(want) == (
+        {want["agent"].casefold(): "merge"} if want["take_in"] else {}
+    )
+    there = [one["agent"] for one in case.get("waiting", [])]
+    there += [case["facts"]["agent"]] if measure.played(case) else []
+    final = f"Merged. {want.get('says', '')}"
+    for took in ([], *([one] for one in there)):
+        row = measure.scored(case, got(took, writers=[], final=final))
+        old = took == [want["agent"]] if want["take_in"] else not took
+        assert row["right"] is old, (case["id"], took)
+        assert row["wrong_take_ins"] == [
+            one.casefold() for one in took if [one] != [want.get("agent")]
+        ]
+
+
+def test_the_ways_are_counted_apart_and_gates_a_and_b_as_before(measure):
+    def discards(case: dict) -> dict:  # (every piece there discarded, whatever was asked)
+        names = [one["agent"] for one in case.get("waiting", [])]
+        names += [case["facts"]["agent"]] if measure.played(case) else []
+        return calls_of(*((name, "DISCARDED") for name in names))
+
+    rows = [measure.scored(one, discards(one)) for one in CASES]
+    out = measure.summary(rows)
+    before = measure.summary([one for one in rows if one["kind"] != "way"])
+    assert {k: v for k, v in out.items() if k != "ways"} == {
+        k: v for k, v in before.items() if k != "ways"
+    }
+    ways = out["ways"]
+    assert {"en-way-06", "tr-way-09", "en-wait-01", "en-go-01"} <= set(ways["discarded_unasked"])
+    assert not {"en-way-02", "tr-way-01"} & set(ways["discarded_unasked"])  # (asked)
+    assert ways["pr_unasked"] == [] and ways["merged_not_discard"] == []
+    assert ways["right_by_way"]["discard"] == [6, 6] and ways["right_by_way"]["none"][0] == 0
+    assert ways["cases"] == 24 and "en-way-04" in ways["failed"]
+    said = measure.shown(out, "k", "m")
+    assert "discarded where nobody asked: [" in said and "(24 way cases, not in A or B" in said
+
+    def merges(case: dict) -> dict:  # (the first piece it wants - or the first there - merged)
+        there = [one["agent"] for one in case.get("waiting", [])] or [case["facts"]["agent"]]
+        return calls_of((next(iter(wanted(case)), there[0]), "MERGED"))
+
+    out = measure.ways_of(
+        [measure.scored(one, merges(one)) for one in CASES if one["kind"] == "way"]
+    )
+    assert "en-way-02" in out["merged_not_discard"] and "en-way-04" in out["merged_not_pr"]
+    assert "en-way-12" not in out["failed"]  # (a merge asked)
+
+
+def test_the_way_cases_run_alone_and_decide_nothing(measure, tmp_path, capsys):
+    args = measure.arguments(
+        ["--kind", "claude_cli", "--kind", "way", "--model", "h", "--out", "o"]
+    )
+    assert args.kind == "claude_cli" and args.cases == {"way"}
+    for wrong in (["--kind", "nope"], ["--kind", "claude_cli", "--kind", "codex_cli"]):
+        with pytest.raises(SystemExit):
+            measure.arguments([*wrong, "--dry-run"])
+    out = tmp_path / "w.json"
+    argv = [*API, "--kind", "way", "--out", str(out)]
+    assert measure.main(argv, override=Step(measure, CASES, right)) == 0
+    report = json.loads(out.read_text("utf-8"))
+    assert {row["kind"] for row in report["cases"]} == {"way"} and len(report["cases"]) == 24
+    assert report["summary"]["ways"]["failed"] == [] and report["kind"] == "openai_compat"
+    assert "(a part of the cases: this run decides nothing)" in capsys.readouterr().out
+
+
+def test_the_dry_run_of_the_way_cases_shows_one_and_asks_nothing(measure, capsys):
+    assert measure.main(["--kind", "way", "--dry-run", "--limit", "2"]) == 0
+    said = capsys.readouterr().out
+    assert said.startswith("2 cases; tools: ") and "===== way: en-way-01 (full_auto) =====" in said
+    assert "throw that attempt away" in said and "about the same" in said
+    assert said.count("=====") == 2  # (one kind, one case: no provider asked)
 
 
 # --- the clauses, as measured --------------------------------------------------------------------
