@@ -34,7 +34,7 @@ export function commandStatus(
     case 'approved':
       // It has the user's yes - to this command, or given before (a rule, the level) - and has
       // not started: its agent waits for a place among the agents at work, or where it runs
-      // (a container, a working copy) is not ready yet.
+      // (a working copy) is not ready yet.
       return { label: 'approved — not started yet', tone: 'muted' }
     case 'running':
       return { label: 'working', tone: 'accent' }

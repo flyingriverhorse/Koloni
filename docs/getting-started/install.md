@@ -25,7 +25,8 @@ KOLONİ runs from its source folder. You install a few tools once, then build an
 
 Using a CLI through KOLONİ counts against your plan with that vendor.
 
-- **Docker** is optional: to run KOLONİ itself in a container. Agents' commands always run on this machine.
+- **Docker** is optional: to run KOLONİ itself in a container. Agents' commands run where KOLONİ runs - on
+  this machine, or inside that container; KOLONİ has no container of its own for them.
 
 ### How well each system is tested
 

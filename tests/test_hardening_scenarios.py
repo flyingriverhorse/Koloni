@@ -171,8 +171,8 @@ def test_a_pattern_that_does_not_end_is_given_up_on_and_the_app_answers_meanwhil
             break
         time.sleep(0.02)
     assert at_work, "the search was over before it could be seen at work"
-    # (Not /api/health: it starts `docker version`, which under load took over the 1.5 s this
-    # once allowed. Answered while the search still works is what "not held" is.)
+    # (Not /api/health: it once started `docker version`, which under load took over the 1.5 s
+    # this allowed. Answered while the search still works is what "not held" is.)
     assert client.get("/api/projects").status_code == 200
     calls = client.get(f"/api/conversations/{cid}").json()["tool_calls"]
     assert calls[0]["status"] in ("pending", "running"), "answered only after the search"

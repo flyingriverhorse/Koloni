@@ -1312,7 +1312,7 @@ class CommandRunner:
                 allow_such_deletes(self._factory, command_id)
             # A yes is on record the moment it is given - "approved", not the user's to decide a
             # second time - whether or not anything is waited for before the command runs: a place
-            # for its agent, or its start (a container, a working copy). And where its agent has to
+            # for its agent, or its start (a working copy). And where its agent has to
             # stand in line, a no is too: it needs no place.
             if word != "reject":
                 self._set(cid, command_id, status="approved")

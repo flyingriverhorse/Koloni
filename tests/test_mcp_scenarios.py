@@ -6,7 +6,7 @@ Every call is asked about unless the user marked the tool as running without ask
 level is Full auto; the server is started in an empty folder of KOLONİ's own - never in the
 project, whose files could then decide what is run - without KOLONİ's own settings, and
 ended with the agent's work. What it says is data; what it asks of KOLONİ is refused; its
-secrets go nowhere. Not in a turn nobody watches, not in a Docker project. Only the app's
+secrets go nowhere. Not in a turn nobody watches. Only the app's
 own page gives a role a server, and only it answers when a call is asked about.
 """
 

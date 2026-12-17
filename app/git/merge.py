@@ -1006,7 +1006,7 @@ def _own_tree(tree: Path) -> Path:
     leads back to `tree/.git` and its `commondir` to the project's git folder. Refused otherwise:
     an agent's script that names nothing git-ish can rewrite `.git` to lead to a git folder of
     its own, whose settings name a program (a partial clone's upload-pack) that a git of
-    KOLONİ's there would run - on this machine, outside the command gate and any container.
+    KOLONİ's there would run - on this machine, outside the command gate.
     Every git KOLONİ starts in such a worktree is told this folder (`_pinned`)."""
     git = core.find()
     if git is None:
