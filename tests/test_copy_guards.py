@@ -64,6 +64,18 @@ def by_the_cli(snap):
     return [t["result"] for t in snap["tool_calls"] if t["origin"] == "cli"]
 
 
+def at_work(client, cid, said="Looking."):
+    """Once the CLI at work in its copy said `said`: it is held there (its script's `wait_for`)
+    until the test lets it go on. (A sub-agent's ask_user no longer holds it: the Orchestrator
+    answers it at once at Full auto.)"""
+    return until(
+        client,
+        cid,
+        lambda s: any(m["content"] == said for m in s["messages"]),
+        timeout=20,
+    )
+
+
 def test_a_path_a_native_sub_agent_names_in_its_copy_is_looked_up_in_the_copy(
     claude_app,
     wait_run,
@@ -116,14 +128,15 @@ def test_a_hand_change_in_the_project_while_an_asking_cli_works_in_its_copy_is_o
     """B4-04 (live, 25 Oct): a CLI that asks first and keeps to its copy (Codex, Claude Code)
     had the project watched by no look - a file changed there by hand was on no record, and
     nothing said it. Now it is, as one whose maker is not known (K-70-kimin)."""
+    go = project_dir.parent / "go"
     client, provider, _ = native_app(
-        [{"koloni": "ask_user", "args": {"question": "Go on?"}}, {"say": "Done."}],
+        [{"say": "Looking."}, {"wait_for": str(go)}, {"say": "Done."}],
         default_steps=LEAD,
     )
     cid, run_id = begin(client, project_dir, provider, "full_auto")
-    snap = until(client, cid, lambda s: s["questions"], timeout=20)
+    at_work(client, cid)
     (project_dir / "notes.md").write_text("by hand\n", encoding="utf-8")
-    client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
+    go.write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert any(said.startswith(f"{IN_THE_PROJECT}: notes.md") for said in by_the_cli(snap))
@@ -138,15 +151,16 @@ def test_a_secret_file_changed_by_hand_beside_a_cli_in_its_copy_is_named_and_kep
 ):
     """B4-04's review: the user's .env edit became a change of the CLI's, with what it held.
     Only its name is on record."""
+    go = project_dir.parent / "go"
     client, provider, _ = native_app(
-        [{"koloni": "ask_user", "args": {"question": "Go on?"}}, {"say": "Done."}],
+        [{"say": "Looking."}, {"wait_for": str(go)}, {"say": "Done."}],
         default_steps=LEAD,
     )
     (project_dir / ".env").write_text("KEY=old-value-1\n", encoding="utf-8")
     cid, run_id = begin(client, project_dir, provider, "full_auto")
-    snap = until(client, cid, lambda s: s["questions"], timeout=20)
+    at_work(client, cid)
     (project_dir / ".env").write_text("KEY=new-value-2\n", encoding="utf-8")
-    client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
+    go.write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert f"{IN_THE_PROJECT}: .env (a secret file: KOLONİ keeps no copy of it)" in by_the_cli(snap)
@@ -285,17 +299,19 @@ def test_what_a_native_codex_sub_agent_would_write_straight_into_the_project_is_
 ):
     """By an absolute path, from its copy: before slice 89a it was written and put on
     record; now that Codex asks first it is refused, as Claude Code's is (`_approve`)."""
+    go = project_dir.parent / "go"
     client, provider, _ = native_app(
         [
             {"write_abs": str(project_dir / "hello.py"), "content": "print('straight in')\n"},
             {"write": "mine.txt", "content": "in the copy\n"},
-            {"koloni": "ask_user", "args": {"question": "Go on?"}},
+            {"say": "Looking."},
+            {"wait_for": str(go)},
             {"say": "Done."},
         ],
         default_steps=LEAD,
     )
     cid, run_id = begin(client, project_dir, provider, "full_auto")
-    snap = until(client, cid, lambda s: s["questions"], timeout=20)
+    snap = at_work(client, cid)
     assert sorted(changes(snap)) == [("mine.txt", "in_copy", "cli")]
     assert hello(project_dir) == "print('hi')\n"  # never written
     assert [a["answer"] for a in native_app.record()["answers"] if "fileChange" in a["method"]] == [
@@ -303,7 +319,7 @@ def test_what_a_native_codex_sub_agent_would_write_straight_into_the_project_is_
         {"decision": "accept"},
     ]
     assert any("outside your working copy" in said for said in by_the_cli(snap))
-    client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
+    go.write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     merged(client, cid)
