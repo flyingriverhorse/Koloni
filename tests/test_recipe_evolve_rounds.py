@@ -231,8 +231,11 @@ def test_a_later_round_that_scores_lower_leaves_the_best_work_and_is_told_what_i
     assert "KOLONİ's measure" not in next(a["task"] for a in snap["agents"] if a["name"] == "Coder")
 
 
-def test_at_auto_edit_the_measure_is_asked_once_a_run(make_client, wait_run, project_dir):
-    # R169: 12 cards a run, one for each measure.
+def test_each_round_measures_each_candidate_and_the_best_goes_on(
+    make_client, wait_run, project_dir
+):
+    # (R169 was 12 cards a run, one for each measure; 0.2.1: at Full auto, the one level, the
+    # measure runs with no card - its "asked once a run" went with Auto-edit files)
     three = step(
         *(call("spawn_agent", {"role": "Coder", "task": "write a.py"}, f"c{n}") for n in (1, 2, 3))
     )
@@ -243,64 +246,10 @@ def test_at_auto_edit_the_measure_is_asked_once_a_run(make_client, wait_run, pro
         loops=[{"from": "build", "to": "build", "rounds": 1}],
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=drawn)
-    approve_measures(client, cid, 1)
     snap = wait_run(client, cid, run_id, timeout=60)  # (T4: each round's pick asks nothing)
     measured = [c for c in snap["commands"] if c["command"] == "python measure.py"]
     assert [c["status"] for c in measured] == ["exited"] * 6
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 9
-
-
-def measured_by_hand(make_client, wait_run, project_dir, coder, cards):
-    """B-384: Coder runs `coder`'s steps, Coder 2 only writes; `cards` command cards are
-    approved and then no more is asked till the pick. The run's commands, by their text."""
-    run = [*coder, step(write("a.py", "x", id="wa")), text("built")]
-    client, _model = make_client(
-        {
-            "Lead": [TWO, text("done")],
-            "Coder": run,
-            "Coder 2": [step(write("a.py", "ab", id="w2")), text("built")],
-        }
-    )
-    cid, run_id = started(client, project_dir, "full_auto")
-    approve_measures(client, cid, cards)
-    snap = wait_run(client, cid, run_id, timeout=60)  # (T4: the pick asks nothing)
-    return [(c["command"], c["status"]) for c in snap["commands"]]
-
-
-def measure(id, command="python measure.py"):
-    return step(call("run_command", {"command": command}, id))
-
-
-def test_a_candidates_own_runs_of_the_measure_ask_once_a_run(make_client, wait_run, project_dir):
-    # B-384 (R178): the candidates ran `python measure.py` 86 times, 85 of them a card.
-    ran = measured_by_hand(
-        make_client, wait_run, project_dir, [measure("r1"), measure("r2"), measure("r3")], cards=1
-    )
-    assert ran == [("python measure.py", "exited")] * 5  # (3 its own, 2 KOLONİ's)
-
-
-def test_a_candidates_own_measure_of_a_changed_script_is_asked(make_client, wait_run, project_dir):
-    ran = measured_by_hand(
-        make_client,
-        wait_run,
-        project_dir,
-        [measure("r1"), step(write("measure.py", "print(5)\n", id="m1")), measure("r2")],
-        cards=3,
-    )
-    assert ran == [("python measure.py", "exited")] * 4  # (r2 and Coder's KOLONİ measure asked)
-
-
-def test_another_command_of_a_candidate_is_asked_as_any_is(make_client, wait_run, project_dir):
-    ran = measured_by_hand(
-        make_client,
-        wait_run,
-        project_dir,
-        [measure("r1"), measure("r2", "python measure.py -v")],
-        cards=2,
-    )
-    assert sorted(ran) == [("python measure.py", "exited")] * 3 + [
-        ("python measure.py -v", "exited")
-    ]
 
 
 def test_a_measure_asked_at_every_level_is_asked_each_time_after_a_yes(
@@ -317,26 +266,6 @@ def test_a_measure_asked_at_every_level_is_asked_each_time_after_a_yes(
         calls[c["tool_call_id"]]["why_asked"].startswith("it names the project folder")
         for c in snap["commands"]
     ] == [True, True]
-
-
-def test_a_candidate_that_changed_the_measure_script_is_asked_again(
-    make_client, wait_run, project_dir
-):
-    # (The yes was for the script as it was: one rewritten in a candidate's copy is asked.)
-    client, _model = make_client(
-        {
-            "Lead": [TWO, text("done")],
-            "Coder": [step(write("a.py", "x")), text("built")],
-            "Coder 2": [
-                step(write("measure.py", "print(100)\n", id="m2")),
-                step(write("a.py", "ab", id="w2")),
-                text("built"),
-            ],
-        }
-    )
-    cid, run_id = started(client, project_dir, "full_auto")
-    approve_measures(client, cid, 2)
-    wait_run(client, cid, run_id, timeout=60)
 
 
 def test_a_measure_command_names_its_script_by_file_module_or_dotted_module():
@@ -383,8 +312,7 @@ def test_a_pick_with_no_score_under_a_kept_best_does_not_go_on_and_its_copy_stay
         }
     )
     cid, run_id = started(client, project_dir, "full_auto", drawn=rounds())
-    approve_measures(client, cid, 1)
-    snap = wait_run(client, cid, run_id, timeout=60)
+    snap = wait_run(client, cid, run_id, timeout=60)  # (the measure: no card at Full auto)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "xxxx"
     assert not [m for m in snap["merges"] if m.get("kept_in")], snap["merges"]
     said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
