@@ -41,10 +41,10 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
     spawn_approval: 'auto',
   } as const
   expect(askedSaid(now)).toBe(
-    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. When a card has waited 5 minutes, the Orchestrator answers what it safely can. Opening a sub-agent asks you when it matters.',
+    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. The Orchestrator answers its agents’ questions at once, on a CLI too; once a sub-agent to open has waited 5 minutes, it picks. Opening a sub-agent asks you when it matters.',
   )
   expect(askedSaid({ ...now, judge_risky: 'ask' })).toMatch(
-    /^At Full auto a small model .*; one it finds risky waits for you on a card\. When a card/,
+    /^At Full auto a small model .*; one it finds risky waits for you on a card\. The Orchestrator answers/,
   )
   // Off: no judge.
   expect(askedSaid({ ...now, full_auto_judge: false, when_away: 'waits', spawn_approval: 'never' })).toBe(
@@ -55,19 +55,23 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
   )
   // No model to ask: every such command waits for you, whatever Refuse and go on says.
   expect(askedSaid({ ...now, judge: { ...judge, now: null } })).toMatch(
-    /^At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card\. When a card/,
+    /^At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card\. The Orchestrator answers/,
   )
   // The Judge model beside the judge (0.1.11; The app's Agents before): whom it asks, once read - while it is on.
   expect(askedSaid({ ...now, judge })).toContain(
-    'stop trying. KOLONİ’s judges ask quick, the Fast tier’s first. When a card',
+    'stop trying. KOLONİ’s judges ask quick, the Fast tier’s first. The Orchestrator answers',
   )
   expect(askedSaid({ ...now, judge: { ...judge, provider_id: 'p1', model_id: 'quick' } })).toContain(
-    'KOLONİ’s judges ask quick. When a card',
+    'KOLONİ’s judges ask quick. The Orchestrator answers',
   )
   expect(askedSaid({ ...now, full_auto_judge: false, judge })).not.toContain('judges ask')
-  expect(askedSaid({ ...now, away_minutes: 1 })).toContain('When a card has waited 1 minute,')
+  expect(askedSaid({ ...now, away_minutes: 1 })).toContain('once a sub-agent to open has waited 1 minute, it picks.')
   expect(askedSaid({ ...now, away_minutes: 0 })).toContain(
-    'The Orchestrator answers what it safely can of a card at once.',
+    'The Orchestrator answers its agents’ questions at once, on a CLI too, and picks for a sub-agent to open at once.',
+  )
+  // No sub-agent ever waits to open: only the questions are said.
+  expect(askedSaid({ ...now, spawn_approval: 'never' })).toContain(
+    'The Orchestrator answers its agents’ questions at once, on a CLI too. Sub-agents open without asking.',
   )
 })
 

@@ -63,12 +63,17 @@ export function askedSaid(
       folded?: string[]
     },
 ) {
-  const away =
-    now.when_away !== 'lead'
-      ? `The Orchestrator answers its agents’ questions at once (on a CLI it leaves them to you)${now.spawn_approval === 'never' ? '' : '; a sub-agent to open waits for you'}.`
-      : now.away_minutes === 0
-        ? 'The Orchestrator answers what it safely can of a card at once.'
-        : `When a card has waited ${times(now.away_minutes, 'minute')}, the Orchestrator answers what it safely can.`
+  // Its agents' questions are answered at once at either choice; with 'lead' only a sub-agent to open waits the minutes.
+  const opening =
+    now.spawn_approval === 'never'
+      ? ''
+      : now.when_away !== 'lead'
+        ? '; a sub-agent to open waits for you'
+        : now.away_minutes === 0
+          ? ', and picks for a sub-agent to open at once'
+          : `; once a sub-agent to open has waited ${times(now.away_minutes, 'minute')}, it picks`
+  const cli = now.when_away === 'lead' ? ', on a CLI too' : ' (on a CLI it leaves them to you)'
+  const away = `The Orchestrator answers its agents’ questions at once${cli}${opening}.`
   const folded = now.folded?.length ? ` Under More: ${now.folded.join('; ')}.` : ''
   return `${judgeSaid(now)} ${away} ${SPAWN[now.spawn_approval] ?? ''}${folded}`.trim()
 }

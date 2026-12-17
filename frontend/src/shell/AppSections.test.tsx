@@ -375,7 +375,7 @@ test('a section first reads itself in a sentence, made from its values as they s
   expect(
     screen.getByText('2 changes not saved: When the judge finds a command risky, When you’re away'),
   ).toBeInTheDocument()
-  expect(said()).toContain('When a card has waited 10 minutes, the Orchestrator answers')
+  expect(said()).toContain('once a sub-agent to open has waited 10 minutes, it picks')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledWith({ judge_risky: 'ask', when_away: 'lead' })
   // Saved: the bar goes, what was saved stays said; the cells say yours.
