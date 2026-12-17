@@ -595,15 +595,6 @@ def test_a_commands_card_whose_call_is_given_up_is_closed_as_before(
 PAGE = "https://example.com/guide"
 
 
-class _Reader:
-    """A CLI that reads a page, stood in for (`web.readers`)."""
-
-    label = "Claude Code"
-
-    async def read(self, url, question):
-        return "It says: pip install it."
-
-
 def test_a_requests_card_whose_call_is_given_up_is_not_called_rejected(
     session_app,  # noqa: F811
     wait_run,  # noqa: F811

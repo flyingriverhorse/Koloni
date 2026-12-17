@@ -32,9 +32,9 @@ UNASKED = "ran without KOLONİ being asked (GitHub Copilot CLI's own rules)"
 
 
 @pytest.fixture
-def p3_below_full_auto(monkeypatch):
-    """A protocol-3 Copilot run natively below Full auto all the same: how its requests are read,
-    as at Full auto, where it runs so (below it, its talker runs: `cli_surface._copilot`)."""
+def p3_natively_where_it_asks(monkeypatch):
+    """A protocol-3 Copilot run natively all the same where it must ask before each tool of its own
+    (`AgentRunner._asks_first`; there its talker runs: `cli_surface._copilot`)."""
     checked = cli_surface.checked
     monkeypatch.setattr(cli_surface, "checked", lambda client, _asks=False: checked(client))
 
@@ -283,9 +283,6 @@ def test_a_rejected_tool_it_never_says_is_done_does_not_hold_off_the_silence_lim
     cid, run_id = start(client, project_dir, provider)
     run = wait_run(client, cid, run_id, timeout=20)["runs"][0]
     assert run["status"] == "failed" and "sent nothing for 2 seconds" in run["error"]
-
-
-# --- 5. A turn nobody is watching ----------------------------------------------------------
 
 
 # --- 6. What it did is on record as before; whose account it is, nowhere ---------------------
@@ -586,7 +583,7 @@ def test_a_turn_that_ends_aborted_is_not_a_success(
 # above; these are of a version that does.)
 
 
-@pytest.mark.usefixtures("p3_below_full_auto")
+@pytest.mark.usefixtures("p3_natively_where_it_asks")
 def test_the_content_asked_about_is_its_file_edit_not_its_new_file_contents(
     copilot_native,
     wait_run,
@@ -607,7 +604,7 @@ def test_the_content_asked_about_is_its_file_edit_not_its_new_file_contents(
     assert (project_dir / ".github/GEMINI.md").read_text(encoding="utf-8") == "kept\n"
 
 
-@pytest.mark.usefixtures("p3_below_full_auto")
+@pytest.mark.usefixtures("p3_natively_where_it_asks")
 def test_a_deletion_is_asked_about_as_one(copilot_native, wait_run, project_dir):  # noqa: F811
     held = project_dir / ".github" / "AGENTS.md"
     held.parent.mkdir()
@@ -732,7 +729,7 @@ def test_a_command_naming_a_secret_outside_or_a_standing_file_is_a_card_at_full_
     assert not (project_dir / ".github").exists()
 
 
-@pytest.mark.usefixtures("p3_below_full_auto")
+@pytest.mark.usefixtures("p3_natively_where_it_asks")
 def test_copilots_read_only_word_never_lets_through_a_command_koloni_asks(
     copilot_native,
     wait_run,
@@ -892,7 +889,7 @@ def test_only_a_whole_single_quoted_here_string_to_apply_patch_is_a_patch(comman
     assert _heredoc_patch(command, "C:/p", powershell=True) is None
 
 
-@pytest.mark.usefixtures("p3_below_full_auto")
+@pytest.mark.usefixtures("p3_natively_where_it_asks")
 def test_at_full_auto_copilots_powershell_patch_is_taken_as_a_patch_without_a_card(
     copilot_native,
     wait_run,
@@ -940,7 +937,7 @@ def test_a_powershell_patch_copilot_asks_to_run_outside_its_sandbox_stays_a_comm
     assert answers(copilot_native) == [("shell", REJECT)] and not (project_dir / "b.py").exists()
 
 
-@pytest.mark.usefixtures("p3_below_full_auto")
+@pytest.mark.usefixtures("p3_natively_where_it_asks")
 def test_copilots_powershell_patch_with_a_second_command_stays_a_command_card(
     copilot_native,
     wait_run,
@@ -1097,7 +1094,7 @@ def test_after_a_command_that_may_move_copilots_shell_a_patch_is_asked_as_a_comm
     assert [c["command"] for c in snap["commands"]] == [before, here_string(ADD_B)]
 
 
-@pytest.mark.usefixtures("p3_below_full_auto")
+@pytest.mark.usefixtures("p3_natively_where_it_asks")
 @pytest.mark.parametrize("shell_type", [None, "cmd"])
 def test_a_here_string_in_a_shell_not_said_to_be_powershell_stays_a_command(
     copilot_native,
@@ -1428,7 +1425,7 @@ UPDATE_AGENTS = UPDATE_HELLO.replace("hello.py", ".github/AGENTS.md")
 TWO_STANDING = TWO.replace("a.txt", ".github/AGENTS.md").replace("b.txt", ".github/CLAUDE.md")
 
 
-@pytest.mark.usefixtures("p3_below_full_auto")
+@pytest.mark.usefixtures("p3_natively_where_it_asks")
 def test_a_one_file_apply_patch_is_its_file_card(
     copilot_native,
     wait_run,
@@ -1455,7 +1452,7 @@ def test_a_one_file_apply_patch_is_its_file_card(
     assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 
-@pytest.mark.usefixtures("p3_below_full_auto")
+@pytest.mark.usefixtures("p3_natively_where_it_asks")
 def test_a_two_file_apply_patch_is_asked_file_by_file_and_both_are_taken_in(
     copilot_native,
     wait_run,
@@ -1479,7 +1476,7 @@ def test_a_two_file_apply_patch_is_asked_file_by_file_and_both_are_taken_in(
     assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 
-@pytest.mark.usefixtures("p3_below_full_auto")
+@pytest.mark.usefixtures("p3_natively_where_it_asks")
 def test_one_refused_file_of_an_apply_patch_refuses_it_all(
     copilot_native,
     wait_run,

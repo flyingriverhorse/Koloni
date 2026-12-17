@@ -1,7 +1,7 @@
 """The Orchestrator's `git` tool (0.1.11): one action a call, each that changes something held as a
-command is - the line KOLONİ writes for it on a card at Ask, local ones unasked at Auto-edit, a
-push to main asked at every level but on Full auto's two keys - and done by Source Control's engine. What no word opens: a
-secret is not staged, committed or pushed by it. Real git, a remote that is a folder; no model."""
+command is - the line KOLONİ writes for it, local ones unasked at Full auto (the one level since
+0.2.1), a push to main asked but on Full auto's two keys - and done by Source Control's engine. What
+no word opens: a secret is not staged, committed or pushed by it. Real git, a remote that is a folder; no model."""
 
 import json
 import os
@@ -725,7 +725,7 @@ def test_a_pull_that_brings_a_file_that_steers_agents_leaves_it_as_git_wrote_it(
 
 
 def test_staging_by_the_tool_runs_no_hook_of_the_repository(make_client, wait_run, repo):  # noqa: F811
-    """At Auto-edit a stage is not asked about: so no program of the repository's runs with it.
+    """At Full auto a stage is not asked about: so no program of the repository's runs with it.
     (The user's own click in the bar runs their hooks, as a commit does.)"""
     hook = repo / ".git" / "hooks" / "post-index-change"
     hook.parent.mkdir(exist_ok=True)
@@ -950,7 +950,7 @@ def test_a_switch_where_a_gitattributes_changed_is_a_card_if_it_names_a_filter(
 
 def test_the_tool_s_unstage_on_a_branch_with_no_commit_runs_no_filter(make_client, wait_run, repo):  # noqa: F811
     """Before the first commit an unstage is a `git reset`, which reads the index's files again: a
-    filter one of them is named for would run - unasked, at Auto-edit. It runs with filters off
+    filter one of them is named for would run - unasked, at Full auto. It runs with filters off
     (taking a file out of the index reads none of its bytes)."""
     run(repo, "switch", "-q", "--orphan", "fresh")
     run(repo, "config", "--global", "filter.mark.clean", "echo ran >> filter-ran.txt; cat")

@@ -31,7 +31,7 @@ from tests.test_copilot_headless_scenarios import (  # noqa: F401  (a fixture)
     REJECT,
     answers,
     here_string,
-    p3_below_full_auto,
+    p3_natively_where_it_asks,
 )
 from tests.test_parallel import until
 from tests.test_places import _at_once
@@ -184,7 +184,7 @@ def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_
     assert (project_dir / AGENTS).read_text(encoding="utf-8") == "print('hello')\n"
 
 
-@pytest.mark.usefixtures("p3_below_full_auto")
+@pytest.mark.usefixtures("p3_natively_where_it_asks")
 def test_a_rejected_powershell_patch_writes_nothing_and_closes_its_card(
     copilot_native,
     wait_run,

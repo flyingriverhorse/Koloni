@@ -1,6 +1,7 @@
 """K-tarayici-disari A1: the agent's browser opens the sites the user allows - a project's list
-(`allowed_web` kind "page"), each site with its Ask first mark; one not on it, or marked, on the
-web card at every level; never in a turn nobody watches. A site is faked by a name of a test's
+(`allowed_web` kind "page"), each site with its Ask first mark; one marked on the web card, one not
+on it opened unasked at Full auto (the one level since 0.2.1) and not listed; never in a turn
+nobody watches. A site is faked by a name of a test's
 own (site.test) for a server on loopback: the stand-in browser fetches it there, the real Chrome
 is told so by --host-resolver-rules. Nothing reaches the network."""
 
