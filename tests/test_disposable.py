@@ -292,13 +292,8 @@ def test_a_disposable_delete_goes_without_its_levels_card_only_where_the_project
     # (what asks at every level still asks: a secret, a reason of the caller's)
     assert asked("t1", "rm -rf build .env", disposable=BUILD)[1]
     assert asked("t2", always=True, disposable=BUILD)[1:] == (True, {**unasked, "unasked": False})
-    # (one not found allowed asks, and keeps what was disposable of it for its card)
-    assert asked("t3", disposable={**BUILD, "allowed": False}) == (
-        False,
-        True,
-        {**unasked, "unasked": False},
-    )
-    assert asked("t4") == (False, True, None)
+    # (One not found allowed, or none disposable, is asked at Full auto by its caller's harm -
+    # `_harm_asks` - never by `ask_for` alone: the level's card that asked them here is gone.)
     # (a turn nobody watches runs it by its trigger's leave, not as disposable)
     assert asked("t5", ask=False, disposable=BUILD) == (True, False, {**unasked, "unasked": False})
     # Read again as it is decided: with the app's switch off, the card stays.
