@@ -16,11 +16,12 @@ from tests.keyed import OWN
 from tests.test_agent_writes import write
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
-from tests.test_found_scenarios import PYTEST, project
+from tests.test_found_scenarios import PYTEST, names, project
 from tests.test_proof_end_scenarios import PASS, asked
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would take a scripted step)
 
+TURNED = proof.NOT_RUN.format(why=found_mixin.TURNED_DOWN.format(command=PYTEST, where=""))
 ONE_TURN = [write("a.py", "x = 1\n"), asked(), text("done")]
 TWO_TURNS = [*ONE_TURN, write("a.py", "x = 2\n", "w2"), asked("k2"), text("done")]
 
@@ -123,6 +124,39 @@ def test_a_part_turned_down_leaves_the_other_parts_said(make_client, project_dir
     turned = found_mixin.TURNED_DOWN.format(command="npm test", where=" in web/")
     note = found_mixin.NO_PART_COMMAND.format(part="api/")
     assert sorted(rows) == sorted([(proof.NOT_RUN.format(why=turned), "not_run"), (note, "note")])
+
+
+def test_the_same_line_named_again_stays_turned_down_and_another_runs(make_client, project_dir):
+    # (0.2.1: the other line runs with no card at Full auto - its "Use it?" went with Auto-edit)
+    other = "python -m pytest -q tests"
+    executor = ScriptedExecutor([PASS, PASS])
+    client, _model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            names([{"command": PYTEST}]),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            names([{"command": other}], "k2"),
+            text("done"),
+        ],
+        executor=executor,
+    )
+    named_here(client, project_dir, refused=True)
+    cid = chat(client, project_dir)
+    first = say(client, cid)
+    snap = through(client, cid, first)
+    (answer,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"]
+    # (no "or none": the Orchestrator's "no tests" never replaces a line turned down - Forget it)
+    said = (
+        'Not taken as a test command: "python -m pytest -q" - the user turned it down on its card'
+    )
+    assert f"{said} (Not this): name another" in answer and "or none" not in answer, answer
+    assert project(client, project_dir)["tests_found"]["."]["refused"] is True
+    assert executor.started == [] and rows_of(snap, first) == [(TURNED, "not_run")]
+    second = say(client, cid, "more")
+    through(client, cid, second)
+    kept = project(client, project_dir)["tests_found"]["."]
+    assert kept["command"] == other and "refused" not in kept, kept
 
 
 def test_forget_it_forgets_a_refusal(make_client, project_dir):

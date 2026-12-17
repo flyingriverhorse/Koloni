@@ -414,9 +414,11 @@ def test_a_name_is_not_even_looked_up_before_the_request_may_go_out(
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
     assert looked_up == []  # the card is up, and nothing has left
-    decide(client, asked, "reject")
+    assert decide(client, asked, "reject").json()["status"] == "rejected"
     wait_run(client, cid, run_id)
     assert looked_up == []
+    assert decide(client, asked).status_code == 409  # decided already
+    assert decide(client, {"id": "nope"}).status_code == 404
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid, 2)
     decide(client, asked)
@@ -592,6 +594,7 @@ def test_half_a_character_in_the_arguments_does_not_end_the_turn(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed" and snap["runs"][0]["error"] is None
     assert [t["status"] for t in snap["tool_calls"]] == ["succeeded"] * 3
+    assert "py? docs" in json.dumps(snap["tool_calls"][0]), snap["tool_calls"][0]  # (its query)
     # it went out, and is kept, as "?"
     assert [w["target"] for w in snap["web_requests"]] == [
         "https://example.com/a",
