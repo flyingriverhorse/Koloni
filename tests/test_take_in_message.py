@@ -8,9 +8,11 @@ note that stayed (G73), its words (G72), and read_status after a discard (G76)."
 
 import pytest
 
+from app.agent import PR_FETCHED_NOTE, PR_UNPUSHED
 from app.agent.take_in_texts import DISCARDED, PR_SHOWN
 from app.git import pr_words
 from app.llm import raw
+from app.shell.cards import PR_SHOWN_HEAD
 from tests.conftest import scaled
 from tests.test_chat_flow import text
 from tests.test_dal_takim import github, on_branch, repo  # noqa: F401  (fixtures)
@@ -178,16 +180,19 @@ def test_a_pull_request_goes_with_the_message_and_its_card_shows_what_is_sent(
     )
     (take_in,) = [one for one in snap["tool_calls"] if one["name"] == "take_in"]
     shown = take_in["why_asked"]
-    # (its card's own note under its line: why it is asked, then the words it sends)
-    assert gh["danger"] in shown and shown != gh["danger"], (gh["danger"], shown)
+    # (S3: its card's reason, once - KOLONİ's line, then the words it sends)
+    assert gh["danger"] == shown and shown.startswith(PR_SHOWN_HEAD + "\nAdd slugify\n"), shown
     client.post(f"/api/commands/{gh['id']}/approve", json={})
     wait_run(client, cid, run_id, timeout=LONG)
     assert result_of(model_of(client), "t").startswith("PULL REQUEST ")
     (created,) = [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
     assert "--title=Add slugify" in created
     body = (log.parent / (log.name + ".body")).read_text(encoding="utf-8")
-    assert shown.endswith(PR_SHOWN.format(title="Add slugify", body=body))  # (shown is sent)
-    assert body.startswith("Turns a title into a URL slug.\nFixes nothing else.\n\nMade by")
+    assert shown == PR_SHOWN.format(title="Add slugify", body=body)  # (shown is sent)
+    # (D2: KOLONİ's facts first, the Orchestrator's words under them)
+    assert body.startswith("Made by") and body.endswith(
+        "```\n\nTurns a title into a URL slug.\nFixes nothing else.\n"
+    ), body
     assert "(`Coder`) on the branch `koloni/fix`" in body and "### Changed files" in body
     assert "notes" not in body  # (the agent's report is not the body: the message is)
     snap = client.get(f"/api/conversations/{cid}").json()
@@ -272,7 +277,10 @@ def test_a_hold_said_before_is_gone_from_the_card_once_it_no_longer_holds(
     assert answer.startswith("WAITS: the user has 2 commits not on origin yet"), answer
     assert "they push them first, or open the pull request from its card" in answer
     assert "only if you believe they are on origin already, fetch" in answer
-    assert "not on origin" in card(snap)["branch"]["note"]
+    # (S1: the card says it in the user's words - take_in is told it in its own)
+    assert card(snap)["branch"]["note"] == (
+        PR_UNPUSHED.format(commits="2 commits", where="origin") + PR_FETCHED_NOTE
+    )
     pushed_main(repo)
     model_of(client).by_agent["Lead"] += [take("pull_request", id="p2"), text("x")]
     run_id = said_later(client, cid, "now")
@@ -297,3 +305,205 @@ def test_read_status_lists_the_branch_a_discard_left(make_client, wait_run, proj
         said = status_now.answer(session, pid)
     assert "Open koloni/ branches on record (1):" in said, said
     assert '- "koloni/two" - discarded, left in git - chat ' in said, said
+
+
+# --- the review's round (k-take-in-mesaj) ----------------------------------------------------
+
+
+def test_a_merge_message_of_16000_quotes_goes_in_whole(make_client, wait_run, project_dir):
+    """M1: given to git as `-m`, each `"` went as `\\"` on Windows' command line, which a message
+    under the cap overran - after the squash was staged. From a file, it goes in as written."""
+    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    message = "T\n\n" + '"' * 16390
+    model_of(client).by_agent["Lead"] += [take("merge", message), text("in")]
+    wait_run(client, cid, said_later(client, cid, "take it in"), timeout=LONG)
+    assert result_of(model_of(client), "t").startswith("MERGED "), result_of(model_of(client), "t")
+    assert last_message(project_dir) == message
+    assert git(project_dir, "diff", "--cached", "--name-only") == ""
+
+
+@pytest.mark.parametrize("by", ["take_in", "button"])
+def test_a_token_by_its_shape_is_masked_where_the_card_shows_it_and_where_it_is_sent(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    by,
+):
+    """M2: the agent's notes and a file's name were masked of known secrets alone: a token by
+    its shape showed on gh's card and - by the card's own Open pull request - went up."""
+    from tests.test_claim_scenarios import write
+    from tests.test_dal_takim import PR, pushed_main
+
+    _bare, log = github
+    token = "ghp_" + "C3" * 18
+    report = f"## Done\nset GITHUB_TOKEN={token} in ci.yml\n## Known problems\nnone"
+    coder = [step(edit("two", "TWO-agent"), write(f"{token}.txt", "x\n", "w")), text(report)]
+    client, cid, run_id = on_branch(make_client, repo, coder)
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    if by == "button":
+        (merge,) = client.get(f"/api/conversations/{cid}").json()["merges"]
+        went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
+        assert went.status_code == 200, went.text
+        shown = None
+    else:
+        model_of(client).by_agent["Lead"] += [take("pull_request"), text("sent")]
+        snap, _ran = approve_all(client, cid, said_later(client, cid, "a pull request"), wait_run)
+        assert result_of(model_of(client), "t").startswith("PULL REQUEST ")
+        (call_,) = [one for one in snap["tool_calls"] if one["name"] == "take_in"]
+        shown = call_["why_asked"]
+    body = (log.parent / (log.name + ".body")).read_text(encoding="utf-8")
+    assert token not in body and f"GITHUB_TOKEN={raw.HIDDEN}" in body, body
+    assert f"{raw.HIDDEN}.txt (A)" in body, body
+    if shown is not None:
+        assert shown == PR_SHOWN.format(title="fix two", body=body)  # (shown is sent)
+
+
+def _gh_fails_once(tmp_path, monkeypatch):
+    once = tmp_path / "fail-once"
+    once.write_text("x")
+    monkeypatch.setenv("FAKE_GH_FAIL_ONCE", str(once))
+
+
+def test_a_retry_with_another_message_titles_only_the_pull_request(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """D3: the push went with the first title and gh failed; the next call's new message titles
+    the pull request - the commit on origin keeps the first, and the answer said so."""
+    from app.agent.take_in_texts import PUSHED_ONLY
+    from tests.test_dal_takim import pushed_main
+    from tests.test_dal_takim import run as in_git
+
+    bare, _log = github
+    _gh_fails_once(tmp_path, monkeypatch)
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request", "First\n\nb", "p1"), text("half")]
+    approve_all(client, cid, said_later(client, cid, "a pull request"), wait_run)
+    first = result_of(model_of(client), "p1")
+    assert PUSHED_ONLY.split("({why})")[1] in first, first
+    model_of(client).by_agent["Lead"] += [take("pull_request", "Second\n\nb", "p2"), text("in")]
+    snap, _ran = approve_all(client, cid, said_later(client, cid, "again"), wait_run)
+    assert result_of(model_of(client), "p2").startswith("PULL REQUEST ")
+    assert in_git(bare, "log", "-1", "--format=%s", "koloni/fix") == "First"
+    assert card(snap)["commit"]["message"] == "Second"  # (the pull request's title)
+
+
+def test_a_pushed_note_stays_while_a_retrys_card_waits_and_after_it_is_turned_down(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """S2: the push went, gh failed - its card's note says so; the next take_in's look found no
+    hold, and the note was gone while origin still held the branch with no pull request."""
+    from tests.test_dal_takim import pushed_main
+    from tests.test_take_in_way import wait_status
+
+    _gh_fails_once(tmp_path, monkeypatch)
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request", "First\n\nb", "p1"), text("half")]
+    snap, _ran = approve_all(client, cid, said_later(client, cid, "a pull request"), wait_run)
+    pushed = card(snap)["branch"]["note"]
+    assert pushed and pushed.startswith("no pull request was opened: "), pushed
+    model_of(client).by_agent["Lead"] += [take("pull_request", "Second\n\nb", "p2"), text("x")]
+    run_id = said_later(client, cid, "again")
+    snap = wait_status(client, cid, "waiting_approval")
+    assert card(snap)["branch"]["note"] == pushed
+    (gh,) = [one for one in snap["commands"] if one["status"] == "proposed"]
+    client.post(f"/api/commands/{gh['id']}/reject", json={})
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert card(snap)["branch"]["note"] == pushed
+
+
+def test_turning_down_gh_s_card_closes_the_push_ran_before_it_as_not_run(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    """N4: Run on the push, then no to gh's card: nothing goes to origin, the push's row says it
+    was not run, and a second Run of that push is refused."""
+    from app.agent.take_in_ways import NOT_SENT
+    from tests.test_dal_takim import gh_calls, pushed_main
+    from tests.test_dal_takim import run as in_git
+    from tests.test_take_in_way import wait_status
+    from tests.turn_helpers import until
+
+    bare, log = github
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request", TOLD), text("x")]
+    run_id = said_later(client, cid, "a pull request")
+    asked = wait_status(client, cid, "waiting_approval")["commands"][-1]
+    client.post(f"/api/commands/{asked['id']}/approve", json={})
+
+    def both():
+        now = client.get(f"/api/conversations/{cid}").json()
+        return now if len(now["commands"]) == 2 else None
+
+    push, gh = until(both, "gh's card asked after the push's Run", scaled(20))["commands"]
+    assert client.post(f"/api/commands/{push['id']}/approve", json={}).status_code == 409
+    client.post(f"/api/commands/{gh['id']}/reject", json={})
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    rows = {one["id"]: one for one in snap["commands"]}
+    assert (rows[push["id"]]["status"], rows[push["id"]]["exit_code"]) == ("exited", 1)
+    assert rows[push["id"]]["output"] == NOT_SENT and rows[gh["id"]]["status"] == "rejected"
+    assert in_git(bare, "branch", "--list") == "main" and gh_calls(log) == []
+    assert card(snap)["status"] == "kept"
+
+
+def test_a_body_near_the_cap_is_shown_whole_on_gh_s_card(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    from app.agent.git_tool_mixin import MESSAGE_MOST
+    from tests.test_dal_takim import pushed_main
+
+    _bare, log = github
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    told = "Big\n\n" + "y " * ((MESSAGE_MOST - 100) // 2)
+    model_of(client).by_agent["Lead"] += [take("pull_request", told), text("sent")]
+    snap, _ran = approve_all(client, cid, said_later(client, cid, "a pull request"), wait_run)
+    body = (log.parent / (log.name + ".body")).read_text(encoding="utf-8")
+    (call_,) = [one for one in snap["tool_calls"] if one["name"] == "take_in"]
+    assert call_["why_asked"] == PR_SHOWN.format(title="Big", body=body)
+    assert body.endswith(told.removeprefix("Big\n\n").strip() + "\n")
+
+
+def test_a_discard_reads_no_message_not_even_its_type(make_client, wait_run, project_dir):
+    """N1: a discard does not read its message: one that is no text is not refused."""
+    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    model_of(client).by_agent["Lead"] += [take("discard", 123), text("left")]
+    wait_run(client, cid, said_later(client, cid, "drop it"), timeout=LONG)
+    assert result_of(model_of(client), "t").startswith(DISCARDED.split("{name}")[0])
+
+
+def test_an_empty_name_in_code_is_no_bare_ticks():
+    assert pr_words.fenced("", inline=True) == "" and pr_words.fenced("Coder", inline=True) == (
+        "`Coder`"
+    )
+
+
+def test_the_page_knows_gh_s_card_by_the_servers_own_words():
+    """D1: the page shows what follows `PR_SHOWN_HEAD` quoted, apart from KOLONİ's line."""
+    from pathlib import Path
+
+    page = Path(__file__).parent.parent / "frontend/src/commands/CommandApproval.tsx"
+    assert f"const PR_SAYS = '{PR_SHOWN_HEAD}'" in page.read_text(encoding="utf-8")

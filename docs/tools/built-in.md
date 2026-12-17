@@ -234,18 +234,21 @@ card's buttons do, by its `way` (0.2.1):
   disk; the answer names it. Told to go on, the agent works on that branch again.
 
 Which way is the Orchestrator's judgement - ask it in your own words ("open a pull request for it", "drop that
-branch").
+branch"). It takes work in when it judges it ready, at every level, unless you said you want to look first or that it
+should not go in yet ([Sub-agents](../use/permissions.md#sub-agents)); left alone, the work waits on its card for you.
 
 **The words it goes in with** (0.2.1). `take_in`'s `message` is the Orchestrator's: for **merge** the merge commit's
-message, for **pull_request** the pull request's title (its first line) and description (the rest) - under which KOLONİ
-adds what only it knows: the agent, its branch, that it went as one commit, and the files changed. Ask for your own
-("merge it with the message: Add slugify") and it passes your words exactly; otherwise it writes one line of what the
-work does. Left out, KOLONİ titles it from the agent's task - "Merge koloni/coder-3f2a91: <the task's first line>",
-cut at a word within 72 characters - and a pull request's description is the task, the facts and what the agent's
-report says it did and met (its *Done* and *Known problems*). Each secret KOLONİ knows, and a token by its shape, is
-masked in it, as in the git tool's pull request; at most 20,000 characters, a pull request's title at most 200. A
-discard makes neither and does not read it. The title it went in with is on the card and in Decided for you. It takes work in when it judges it ready, at every level, unless you said you want to look first or that it
-should not go in yet ([Sub-agents](../use/permissions.md#sub-agents)); left alone, the work waits on its card for you.
+message, for **pull_request** the pull request's title (its first line) and description - which starts with what only
+KOLONİ knows (the agent, its branch, that it went as one commit, the files changed), the Orchestrator's words under it.
+Ask for your own ("merge it with the message: Add slugify") and it passes your words, but for invisible signs (a control
+or format character, a zero-width joiner too) and a secret KOLONİ masks; otherwise it writes one line of what the work
+does. Left out, KOLONİ titles it from the agent's task - "Merge koloni/coder-3f2a91: <the task's first line>", cut at a
+word within 72 characters - and a pull request's description is the task, the facts and what the agent's report says it
+did and met (its *Done* and *Known problems*). Every secret KOLONİ knows, and a token or password by its shape alone, is
+masked in all a pull request says, before gh's card shows it - the card shows what is sent; at most 20,000 characters,
+a pull request's title at most 200. A discard makes neither and does not read it. The title it went in with is on the
+card (cut at 200 characters there) and in Decided for you; after a push whose pull request did not open, a new message
+titles only the pull request - the commit pushed keeps its first title.
 
 The Orchestrator is told the facts of each piece of work with its agent's report ("WAITS: Coder's work is
 not in the project - 2 files on koloni/coder-3f2a91; clashes: none. …"), and each later answer is told what

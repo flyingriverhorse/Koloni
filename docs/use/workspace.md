@@ -346,8 +346,8 @@ linked `node_modules` or `.venv`. Ask it in words to open a pull request instead
 (a card for each today); its `discard` way leaves the branch in git with all its commits and removes only the worktree
 folder - a worktree holding files git does not have keeps its folder on disk, and the answer says where
 ([take_in](../tools/built-in.md#take-in)). The words it goes in with - the merge commit's message, the pull request's
-title and description - are the Orchestrator's: ask for your own ("merge it with the message: …") and it uses them
-exactly; left to it, KOLONİ titles the merge "Merge koloni/…: " and the task's first line, cut at a word
+title and description - are the Orchestrator's: ask for your own ("merge it with the message: …") and it uses them,
+but for invisible signs and a secret KOLONİ masks; left to it, KOLONİ titles the merge "Merge koloni/…: " and the task's first line, cut at a word
 ([the words it goes in with](../tools/built-in.md#take-in)). Your own **Discard** is unchanged. No test runs before
 it goes in: the Orchestrator judges by the agent's report and runs `run_checks` once it is in. Where the branch does not merge cleanly, `take_in` says so and what to do: the
 Orchestrator tells the agent to go on, KOLONİ merges your branch into the agent's branch first, the agent
@@ -409,8 +409,9 @@ task's name goes up in KOLONİ's commit on the branch (above) and as the pull re
 no issue, a token by its shape (`ghp_…`, a password in an address) masked: a zero-width joiner follows each `@` and comes before the number a closing keyword names
 (`Fixes #12`, `Fixes GH-9`, an issue's link), and no control character is kept; the pull request's
 body puts what an agent wrote - the task, the files' names, its notes - in code. A pull request the Orchestrator opens
-with words of its own (`take_in`'s `message`) goes with those as its title and description, masked of every secret
-KOLONİ knows, and KOLONİ's facts in code under them; gh's card shows the title and the whole description it sends.
+with words of its own (`take_in`'s `message`) goes with those as its title and description, under KOLONİ's facts, every
+secret KOLONİ knows and a token by its shape masked; gh's card shows the title and the whole description it sends,
+quoted apart from KOLONİ's line.
 Where git checks your files
 out with CRLF (`core.autocrlf=true`, Windows' default) and they are LF, a file whose line ends alone
 differ is no change of yours, and Take in keeps your file's own line ends. Where a commit of yours not pushed is in another worktree, the

@@ -52,7 +52,7 @@ _CLOSES = re.compile(
 # name, the files' names, its notes, the role's name - goes in fenced (`fenced`): no
 # @mention, closing keyword or link of it is read by GitHub.
 TEAM_PR_BODY = "{task}\n\n{facts}\n### {name}'s notes\n{notes}\n"
-# ...the facts only KOLONİ knows, under the Orchestrator's own words too (take_in's `message`).
+# ...the facts only KOLONİ knows, above the Orchestrator's own words too (take_in's `message`).
 PR_FACTS = (
     "Made by KOLONİ's agents ({name}) on the branch `{branch}`, pushed as one commit.\n\n"
     "### Changed files\n{files}\n"
@@ -66,6 +66,8 @@ def fenced(text: str, inline: bool = False) -> str:
     longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
     if inline:  # (a space inside its ticks only where a tick ends it: else it shows)
         words, ticks = " ".join(text.split()), "`" * (longest + 1)
+        if not words:  # (no name: no bare ticks)
+            return ""
         pad = " " if words[:1] == "`" or words[-1:] == "`" else ""
         return f"{ticks}{pad}{words}{pad}{ticks}"
     fence = "`" * max(3, longest + 1)
@@ -81,17 +83,18 @@ def team_pr_body(
     secrets: list[str],
     told: str | None = None,
 ) -> str:
-    """A team's pull request's body (`TEAM_PR_BODY`): `secrets` masked out of all it says - its
-    notes before they are cut to `TEAM_PR_NOTES` -, what an agent wrote fenced, at most 200
-    files listed. `told`: the Orchestrator's own words for it (take_in's `message`, `masked`
-    already) in place of the task and the notes - KOLONİ's facts (`PR_FACTS`) under them."""
+    """A team's pull request's body (`TEAM_PR_BODY`): `secrets`, every secret KOLONİ knows and
+    any by its shape masked out of all it says (`masked`: the card that shows it shows what is
+    sent) - its notes before they are cut to `TEAM_PR_NOTES` -, what an agent wrote fenced, at
+    most 200 files listed. `told`: the Orchestrator's own words for it (take_in's `message`,
+    `masked` already) in place of the task and the notes - under KOLONİ's facts (`PR_FACTS`)."""
     listed = "\n".join(f"{path} ({letter})" for path, letter in list(files.items())[:200])
     task, name, branch, listed, notes = (
-        raw.hide(one, secrets) for one in (task, name, branch, listed, notes)
+        masked(one, secrets) for one in (task, name, branch, listed, notes)
     )
     facts = PR_FACTS.format(name=fenced(name, inline=True), branch=branch, files=fenced(listed))
-    if told is not None:
-        return f"{told}\n\n{facts}" if told else facts
+    if told is not None:  # (facts first: an open `<!--` or fence in the words swallows none)
+        return f"{facts}\n{told}\n" if told else facts
     return TEAM_PR_BODY.format(
         task=fenced(task),
         facts=facts,

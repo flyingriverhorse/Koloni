@@ -349,13 +349,17 @@ def _message(message: object, way: str) -> str | None:
     (`TITLE_MOST`)."""
     from app.agent.git_tool_mixin import MESSAGE_MOST, TITLE_MOST  # (it imports this module's)
 
+    if way == "discard":  # (not read at all)
+        return None
     if message is not None and not isinstance(message, str) or len(message or "") > MESSAGE_MOST:
         raise ToolError(f"message: the commit's or pull request's words, at most {MESSAGE_MOST}")
     # (no control or format sign but a line's end and a tab, as a title has none - `titled`: a
-    # NUL would fail git's argv after its squash, a bidi override would turn what is shown)
-    kept = (message or "") if way != "discard" else ""
+    # bidi override would turn what is shown, a zero-width sign would split a secret the mask
+    # looks for)
     told = "".join(
-        sign for sign in kept if sign in "\n\t" or unicodedata.category(sign) not in ("Cc", "Cf")
+        sign
+        for sign in message or ""
+        if sign in "\n\t" or unicodedata.category(sign) not in ("Cc", "Cf")
     ).strip()
     if way == "pull_request" and len(told.partition("\n")[0]) > TITLE_MOST:
         raise ToolError(

@@ -797,8 +797,10 @@ PR_NAMED_SECRET = "{files}: named as a secret - it goes to GitHub only on your c
 PR_UNPUSHED = (  # ("GitHub" only where origin is GitHub's - `pr_words.origin_name`)
     "you have {commits} not on {where} yet: before a push, check its files are the agent's work"
 )
-# ...said by take_in's look before its asks, which reads no origin (`_pr_asks`'s `here`): the
-# reason and the way out first - G72 (live, 0.2.1): "fetch first" alone sent a model off to fetch.
+# ...on the card where take_in's look said it, which reads no origin (`_pr_asks`'s `here`)...
+PR_FETCHED_NOTE = " (as this repository last fetched origin)"
+# ...and to take_in itself: the reason and the way out first - G72 (live, 0.2.1): "fetch first"
+# alone sent a model off to fetch, and the reason never reached the user.
 PR_AS_FETCHED = (
     "the user has {commits} not on {where} yet, and an agent's commit may carry some of them: "
     "they push them first, or open the pull request from its card, which shows its files. That "
@@ -2747,7 +2749,8 @@ class AgentRunner(
         the task, its files and what its agent's report says it did and met (its Done and Known
         problems - not its Open work, which spoke of its work waiting here), each secret KOLONİ
         knows masked - in the title by its shape too. `message`: take_in's - its first line the
-        title, the rest the body, over the facts only KOLONİ knows (`pr_words.PR_FACTS`)."""
+        title, the rest the body, under the facts only KOLONİ knows (`pr_words.PR_FACTS`). Masked
+        whole as it is made (`pr_words.masked`): its card shows what is sent."""
         known = copy.every_secret()  # (its files' names too)
         if message:
             title, _line, rest = message.partition("\n")
@@ -2766,22 +2769,24 @@ class AgentRunner(
         body = pr_words.team_pr_body(
             first, ctx.name, copy.branch or "", look["files"], notes, known
         )
-        return pr_words.titled(first, known), body
+        return pr_words.masked(pr_words.titled(first, known), known), body
 
-    async def _pr_asks(self, copy: copies.Copy, here: bool = False) -> str | None:
+    async def _pr_asks(self, copy: copies.Copy, here: bool = False) -> tuple[str, str] | None:
         """Why a pull request of this branch waits for a click at every level, Full auto too - an
         agent may have copied the user's work into a commit of its own, which its history does not
         show: origin did not answer (`PR_NO_ORIGIN`); the user has commits origin lacks, or a stash
         (`git.unpushed_count`; where git does not say, one commit) - not the agent's own commits a
         worktree of theirs holds - with the worktrees that hold them (`PR_UNPUSHED`); or the branch
-        began from their uncommitted work (`PR_SNAPSHOT`). None where none of these is so."""
+        began from their uncommitted work (`PR_SNAPSHOT`). None where none of these is so; else
+        what the card says, and what take_in is told (`here`: `PR_AS_FETCHED`, the model's)."""
         under = copies.folders(self.settings.runtime_root)
         try:  # (origin asked once, for both)
             # (`here`: what this repository last fetched of origin - nothing reaches out)
             held = origin_here if here else git.origin_held
             origin = await asyncio.to_thread(held, copy.project)
         except git.Refused as exc:
-            return PR_NO_ORIGIN.format(why=exc)
+            said = PR_NO_ORIGIN.format(why=exc)
+            return said, said
         try:
             commits, stashes = await asyncio.to_thread(
                 git.unpushed_count, copy.project, under, copy.branch, origin
@@ -2807,9 +2812,10 @@ class AgentRunner(
         said += ["a stash" if stashes == 1 else f"{stashes} stashes"] if stashes else []
         if said:
             where = await asyncio.to_thread(pr_words.origin_name, copy.project)
-            told = PR_AS_FETCHED if here else PR_UNPUSHED
-            return told.format(commits=" and ".join(said), where=where)
-        return PR_SNAPSHOT if copy.snapshot_sha else None
+            words = {"commits": " and ".join(said), "where": where}
+            note = PR_UNPUSHED.format(**words) + (PR_FETCHED_NOTE if here else "")
+            return note, (PR_AS_FETCHED.format(**words) if here else note)
+        return (PR_SNAPSHOT, PR_SNAPSHOT) if copy.snapshot_sha else None
 
     async def _sent(self, copy: copies.Copy, look: dict) -> str:
         """What a branch's pull request pushes (`git.push_one`): its tip - or, of a branch that

@@ -875,8 +875,8 @@ class GitToolMixin:
         night, judged = await self._risk_judged(
             ctx, line, ".", root, (night, None), exempt=bool(always or ours), tool=True
         )
-        if night or shown:  # (on its card)
-            self._set_call(ctx.cid, call_id, why_asked="\n\n".join(filter(None, (night, shown))))
+        if night or shown:  # (on its card - `shown` in its place: it says why, and what is sent)
+            self._set_call(ctx.cid, call_id, why_asked=shown or night)
         allowed, command_id = await self.commands.ask_for(
             ctx.run_id,
             ctx.cid,

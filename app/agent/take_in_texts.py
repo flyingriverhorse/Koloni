@@ -5,6 +5,7 @@ end and of a ☾ Away job. Constants only, read by `take_in_mixin`, `waiting` an
 `scripts/measure_take_in.py`. A sentence that fails its measurement changes here first, and is
 measured again."""
 
+from app.shell.cards import PR_SHOWN_HEAD
 from app.toolbox.tools import _fn
 
 TAKE_IN_SCHEMA = _fn(
@@ -57,9 +58,9 @@ TAKE_IN_SCHEMA = _fn(
             "description": "Optional: the words it goes in with, which you write - for merge the "
             "merge commit's message, for pull_request the pull request's title (its first line) "
             "and body (the rest), under which KOLONİ adds the agent, its branch and the files "
-            "changed. Where the user gave a message, theirs exactly; else one line that says "
-            "what the work does. Left out, KOLONİ writes one from the task. A discard makes "
-            "neither and does not read it.",
+            "changed. Where the user gave a message, theirs - but for invisible signs and a "
+            "secret KOLONİ masks; else one line that says what the work does. Left out, KOLONİ "
+            "writes one from the task. A discard makes neither and does not read it.",
         },
     },
     ["agent"],
@@ -153,11 +154,13 @@ STAYS_HERE = "The branch stays here, with all its commits."
 # ...the push went, `gh pr create` did not (`_pr_waiting`): the next call opens it, no second push.
 PUSHED_ONLY = (
     "PUSHED {sha}: {branch} was pushed to origin as one commit, but no pull request was opened "
-    "({why}). Call take_in with way pull_request again to open it - nothing is pushed twice."
+    "({why}). Call take_in with way pull_request again to open it - nothing is pushed twice: "
+    "the commit pushed keeps this title, and a new message titles only the pull request."
 )
 # ...on gh's card, beside its line (`_git_gate`'s `shown`: the words sent, never judged as the
-# command's): the pull request's title and body whole, as `gh pr create` is given them.
-PR_SHOWN = "The pull request it opens - its title: {title}\n\nIts body:\n{body}"
+# command's): KOLONİ's line, then the pull request's title and body whole, as `gh pr create` is
+# given them - the page shows them quoted, apart from KOLONİ's line.
+PR_SHOWN = PR_SHOWN_HEAD + "\n{title}\n\n{body}"
 # ...and on the push's own command row, which went (its exit 0).
 PUSHED_ROW = "Pushed {branch} to origin as one commit {sha}."
 # ...the reason on its push's card where the branch changes a file under .github (`steering`).

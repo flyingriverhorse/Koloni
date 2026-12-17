@@ -594,6 +594,7 @@ class TakeInMixin(TakeInWaysMixin):
                     )
                 except git.Refused as exc:
                     why = str(exc)
+        was = state.get("note")
         state.update(
             {key: look[key] for key in ("conflicts", "dirty", "tip")},
             note=why or noted,
@@ -608,7 +609,11 @@ class TakeInMixin(TakeInWaysMixin):
             first = state.get("line") or copy.branch or ""
             words = self._pr_words(ctx, copy, look, first, said.get("message"))
             look_only.update(await asyncio.to_thread(pr_shown, copy.project, look, state, words))
-            self._shown_again(ctx, merge_id, None, state)  # (G73: a hold said before is gone)
+            # (G73: a hold said before is gone - but a push that went at this tip with no pull
+            # request opened still holds: its note stays)
+            if (state.get("sent") or {}).get("tip") == look["tip"]:
+                state["note"] = was
+            self._shown_again(ctx, merge_id, None, state)
             return True
         if pr is not None and not why:
             return await self._pr_waiting(ctx, merge_id, copy, look, files, state, said, pr)
@@ -620,8 +625,16 @@ class TakeInMixin(TakeInWaysMixin):
             files=waiting.paths_said(look["conflicts"]), name=ctx.name, into=state.get("into")
         )
         dirty = look["dirty"] and IN_THE_WAY.format(files=waiting.paths_said(look["dirty"]))
+        # (S1: the card says the user's hold in their words, take_in is told it in its own)
+        told = pr and why and why == pr.get("asks") and pr.get("told")
         raise git.Refused(
-            why or noted or clash or dirty or waiting.held_why(list(files.values())) or NOT_ALONE
+            told
+            or why
+            or noted
+            or clash
+            or dirty
+            or waiting.held_why(list(files.values()))
+            or NOT_ALONE
         )
 
     @staticmethod
@@ -645,6 +658,7 @@ class TakeInMixin(TakeInWaysMixin):
 
         config = await asyncio.to_thread(config_digest, copy.project)
         pr: dict[str, str | None] = {"repo": None, "off": None, "config": config, "asks": None}
+        pr["told"] = None  # (what take_in is told of `asks`, which the card says - S1)
         if not await asyncio.to_thread(git.github_remote, copy.project):
             pr["off"] = NOT_ON_GITHUB
         elif config is None:  # (else None matched a card that stored none: fail-open)
@@ -652,7 +666,8 @@ class TakeInMixin(TakeInWaysMixin):
         elif config in (state.get("config"), state.get("config_shown")):
             if not here:
                 pr["repo"], pr["off"] = await asyncio.to_thread(git.pr_ready, copy.project)
-            pr["asks"] = None if pr["off"] else await self._pr_asks(copy, here)
+            asks = None if pr["off"] else await self._pr_asks(copy, here)
+            pr["asks"], pr["told"] = asks or (None, None)
         return pr
 
     async def _pr_waiting(
