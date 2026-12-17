@@ -1162,6 +1162,22 @@ describe('by the open project', () => {
     expect(groups()).toEqual(['Now every folder', 'No folder 1 chat', 'oyun 1 chat', 'koloni 2 chats'])
   })
 
+  test('scoped, a search that finds only another folder’s chat says none of this project’s is shown, not that none exists', async () => {
+    useApp.setState({ projectId: 'p' })
+    render(<Page currentId="p one" />)
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search conversations' }), 'q one')
+    const scoped = 'None of this project’s chats is shown here; All projects lists every folder’s.'
+    expect(screen.getByText(scoped)).toBeInTheDocument()
+    expect(screen.queryByText('No conversation has that in its name.')).toBeNull()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Projects' }), 'All projects')
+    expect(screen.queryByText(scoped)).toBeNull()
+    // (Found, under its own folder: folded, as it is not the open chat's.)
+    expect(groups()).toEqual(['Now every folder', 'oyun 1 chat'])
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Search conversations' }))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search conversations' }), 'nowhere')
+    expect(screen.getByText('No conversation has that in its name.')).toBeInTheDocument()
+  })
+
   test('Now counts the project shown', () => {
     const at = new Date().toISOString()
     // A card waits in "q waits", of the other project: neither shown nor counted while p is.
@@ -1208,12 +1224,18 @@ describe('by the open project', () => {
         onArchive={async () => {}}
       />
     )
+    // (As the app holds it: p's chat open; then All projects picked.)
+    useApp.setState({ projectId: 'p' })
     const { rerender } = render(list('p'))
+    const choice = screen.getByRole('combobox', { name: 'Projects' })
+    expect(choice).toHaveDisplayValue('This project')
     let now = screen.getByRole('complementary', { name: 'Now this project' })
     expect(now).toHaveTextContent('Nothing at work; nothing waits for your word. Today 1 done.')
     expect(within(now).queryByRole('img', { name: 'Command in “q waits”: waits for your word' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^q waits/ })).toBeNull()
+    act(() => useApp.setState({ everyProject: true }))
     rerender(list(null))
+    expect(choice).toHaveDisplayValue('All projects')
     now = screen.getByRole('complementary', { name: 'Now every folder' })
     expect(now).toHaveTextContent('1 chat at work; 1 thing waits for your word. Today 2 done.')
     expect(within(now).getByRole('img', { name: 'Command in “q waits”: waits for your word' })).toBeInTheDocument()

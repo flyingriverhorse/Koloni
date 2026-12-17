@@ -19,9 +19,9 @@ chat; what is behind it stays as it was. A chat with no folder has no Project pa
 - Ctrl+K: **Project**. Its old names find it too - "This folder", and **Project › Commands and secrets**, **Project ›
   New chats start with** and **Project › Runs without asking**, which open it at that part ("Commands and secrets"
   also lists **When you're asked › Commands and secrets**, for what of it stayed in Settings).
-- The [Chats](chats.md#the-list) page: **Project page** beside a folder's name (not beside **No folder**). Another
-  folder's opens that folder's last chat first, since the page is the open chat's project's; the open chat's folder's
-  leaves the chat open. Each chat of a folder has its own **Project page** too, beside **Archive**: it opens that chat
+- The [Chats](chats.md#the-list) page: **Project page** beside a folder's name (not beside **No folder**). The open
+  chat's folder's leaves the chat open. Another folder's, listed under **All projects**, opens that folder's last chat
+  first, since the page is the open chat's project's. Each chat of a folder has its own **Project page** too, beside **Archive**: it opens that chat
   first, then the page.
 - The Memory page: **Change** beside "Search deeper and Recall also look in the memory of…" opens it at **Memory**.
 

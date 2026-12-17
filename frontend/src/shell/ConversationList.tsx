@@ -470,7 +470,10 @@ export function ConversationList({
       {confirm.shown()}
       <Alert said={refused} />
       <Alert said={stale} />
-      {conversations.length === 0 ? (
+      {/* (Scoped, an empty list is not "none exists": other folders may hold it.) */}
+      {shown.length === 0 && scope !== null ? (
+        <p className="muted">None of this project’s chats is shown here; All projects lists every folder’s.</p>
+      ) : conversations.length === 0 ? (
         <p className="muted">No conversations yet. Start one and it will be kept here.</p>
       ) : found.length === 0 ? (
         <p className="muted">No conversation has that in its name.</p>
