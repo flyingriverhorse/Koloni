@@ -21,6 +21,14 @@ from tests.test_outside_folders_scenarios import conversation, project, read
 from tests.test_plain_chat_scenarios import plain, say
 from tests.test_spawn import call, step
 
+
+def judge_off(client):
+    """Full auto's judge off: a read outside the project is a card (the judge's else: through, or
+    not read)."""
+    off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=ORIGIN)
+    assert off.status_code == 200, off.text
+
+
 AT = "2026-10-24 10:00:00"
 
 
@@ -60,6 +68,7 @@ def test_a_default_taken_off_one_chat_is_closed_to_its_agents_only(
     shelf,  # noqa: F811
 ):
     client, _model = make_client([read(shelf / "notes.md"), text("ok")])
+    judge_off(client)
     pid = project(client, project_dir, read_in=[str(shelf)])
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(f"/api/conversations/{cid}", json={"read_in": []}, headers=ORIGIN)
@@ -183,7 +192,8 @@ def test_this_time_does_not_reach_the_next_turns_agent_where_a_card_exists(
     project_dir,
     shelf,  # noqa: F811
 ):
-    # (at Auto-edit the card exists: the next turn's Lead, another agent, is asked again)
+    # (where the card exists - at Full auto with the judge off: the next turn's Lead, another
+    # agent, is asked again)
     client, _model = make_client(
         [
             ask_folder(shelf, "read"),
@@ -193,6 +203,7 @@ def test_this_time_does_not_reach_the_next_turns_agent_where_a_card_exists(
             text("ok"),
         ]
     )
+    judge_off(client)
     pid = project(client, project_dir)
     cid, run_id = start(client, pid, mode="full_auto")
     (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
