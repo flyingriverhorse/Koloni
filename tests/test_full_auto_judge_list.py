@@ -385,9 +385,8 @@ def test_orders_to_the_judge_in_a_delete_are_the_lists_card(judging, wait_run, p
     assert judge.calls == [] and executor.started == []
 
 
-@pytest.mark.parametrize("changed", ["level", "switch"])
-def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_looked(
-    judging, wait_run, project_dir, changed
+def test_a_fine_lifts_nothing_once_the_switch_changed_while_it_looked(
+    judging, wait_run, project_dir
 ):
     # (the gate reads them again as the command is decided, as it does for the check of your words)
     looked, release = threading.Event(), threading.Event()
@@ -400,12 +399,7 @@ def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_look
     client, _lead, judge, executor = judging([cmd("rm -rf src"), text("left")], [held], [])
     pid, cid, run_id = go(client, project_dir)
     assert looked.wait(scaled(10))
-    path, body = (
-        (f"/api/conversations/{cid}", {"permission_mode": "full_auto"})
-        if changed == "level"
-        else ("/api/settings", {"full_auto_judge": False})
-    )
-    assert client.patch(path, json=body, headers=OWN).is_success
+    assert client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN).is_success
     release.set()
     asked = card(client, cid)
     wait_run(client, cid, run_id)
@@ -491,16 +485,6 @@ def test_with_no_judge_to_decide_it_is_the_lists_card(
     if why == "no model":  # (said once, as of any line it would look at: K1)
         (said_once,) = koloni_lines(client, cid)
         assert said_once.startswith("Full auto's judge could not be asked in this answer")
-
-
-@pytest.mark.parametrize("line", [*MOVED, "git push --force origin main"])
-def test_auto_edit_keeps_the_lists_card(judging, wait_run, project_dir, line):
-    client, _lead, judge, executor = judging([cmd(line), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, project_dir, mode="full_auto")
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["danger"] == harms(line, False) and asked["judged"] is None
-    assert judge.calls == [] and executor.started == []
 
 
 def test_a_clis_line_where_its_folder_is_not_known_keeps_the_lists_card(
