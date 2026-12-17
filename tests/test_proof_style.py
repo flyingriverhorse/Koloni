@@ -1,7 +1,7 @@
 """Check by kind of work, 0.1.7's Code style and types: the project's own ruff, eslint, tsc and mypy -
 where it sets one up and has it installed - on the files a turn changed, run as its test command is
-(a card at Ask and Auto-edit where no rule covers it, one a tool a turn; not while nobody can be
-asked). A problem on a line the turn wrote fails, the others are said. The tools are scripted
+(no card at Full auto, the one level since 0.2.1 - the card of Auto-edit, its rule and its tests
+went with it). A problem on a line the turn wrote fails, the others are said. The tools are scripted
 (`ScriptedExecutor`); one test runs this machine's own ruff through the shell as KOLONİ would."""
 
 import os
@@ -18,7 +18,7 @@ from app.shell.cards import PLANTED, PLANTED_READ
 from tests.conftest import migrated_copy, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
-from tests.test_agent_writes import wait_status, write
+from tests.test_agent_writes import write
 from tests.test_chat_flow import text
 from tests.test_proof_end_scenarios import PASS, begin
 from tests.test_proof_end_scenarios import asked as checks  # (0.2.0: run_checks, no end check)
@@ -220,52 +220,6 @@ def test_ruffs_problem_on_the_turns_line_is_said_in_run_checks_and_its_tests_sti
 
 
 @pytest.mark.no_po
-def test_at_auto_edit_one_card_a_tool_a_turn_and_always_keeps_it(
-    make_client, wait_run, project_dir
-):
-    set_up(project_dir)
-    executor = ScriptedExecutor([PASS, RUFF_SAYS, PASS, RUFF_CLEAN])
-    client, _model = make_client(
-        [
-            write("app.py", NEW),
-            checks("k602"),
-            write("app.py", FIXED, "w2"),
-            checks("k2"),
-            text("fixed"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert asked["command"] == LINE
-    # (Always: this very line's fixed part - never the bare program, which would cover another
-    # config, a plugin folder, a report written elsewhere)
-    assert asked["suggested_prefix"] == FIXED_LINE
-    yes = client.post(f"/api/commands/{asked['id']}/approve", json={"remember": True}, headers=OWN)
-    assert yes.status_code == 200, yes.text
-    snap = wait_run(client, cid, run_id)  # (no second card in the turn: it would wait here)
-    assert [c["command"] for c in snap["commands"]].count(LINE) == 2
-    assert "ruff: no problems on the lines this turn changed (1 files)" in texts(snap)
-
-
-@pytest.mark.no_po
-def test_a_no_on_its_card_stands_for_the_turn(make_client, wait_run, project_dir):
-    set_up(project_dir)
-    executor = ScriptedExecutor([PASS])
-    client, _model = make_client(
-        [write("app.py", NEW), checks("k603"), text("done")], executor=executor
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    client.post(f"/api/commands/{asked['id']}/reject", headers=OWN)
-    rows = texts(wait_run(client, cid, run_id))
-    assert "ruff: not run - declined on its card this turn" in rows, rows
-    assert [command for command, _cwd in executor.started] == ["python check.py"]
-
-
-@pytest.mark.no_po
 def test_a_tool_the_projects_own_check_runs_is_not_run_again(make_client, wait_run, project_dir):
     set_up(project_dir)
     executor = ScriptedExecutor([PASS])
@@ -443,91 +397,12 @@ def test_one_yes_never_runs_an_eslint_the_turn_planted_under_another_case(
         ],
         executor=executor,
     )
+    # (0.2.1: at Full auto, the one level, web's eslint runs with no card - no yes is needed)
     cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert asked["cwd"] == "web", asked
-    assert (
-        client.post(f"/api/commands/{asked['id']}/approve", json={}, headers=OWN).status_code == 200
-    )
     rows = texts(wait_run(client, cid, run_id))
     assert not [cwd for _c, cwd in executor.started if Path(cwd).name == "admin"], executor.started
     said = "eslint: not run - this turn wrote in admin/node_modules: no install of the project's"
     assert said in rows, rows
-
-
-@pytest.mark.no_po
-def test_a_yes_is_that_line_in_that_folder_another_folders_eslint_asks_its_own(
-    make_client, wait_run, project_dir
-):
-    from tests.test_parallel import until
-
-    eslint_in(project_dir, "web")
-    eslint_in(project_dir, "admin")
-    executor = ScriptedExecutor([PASS, ESLINT_CLEAN, ESLINT_CLEAN])
-    client, _model = make_client(
-        [
-            write("web/y.js", "let y = 1\n", "w1"),
-            write("admin/x.js", "let x = 1\n", "w2"),
-            checks("k609"),
-            text("done"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
-    for folder in ("web", "admin"):
-        snap = until(
-            client,
-            cid,
-            lambda s, f=folder: any(
-                c["status"] == "proposed" and c["cwd"] == f for c in s["commands"]
-            ),
-            timeout=10,
-        )
-        (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-        assert (
-            client.post(f"/api/commands/{asked['id']}/approve", json={}, headers=OWN).status_code
-            == 200
-        )
-    rows = texts(wait_run(client, cid, run_id))
-    assert sorted(Path(cwd).name for _c, cwd in executor.started[1:]) == ["admin", "web"], rows
-
-
-@pytest.mark.no_po
-def test_a_run_with_no_card_is_no_yes_when_the_level_drops_it_asks(
-    make_client, wait_run, project_dir
-):
-    """Full auto ran ruff with no card; the user turns the level down before the fix round's
-    pass: the same line asks - a yes is a card's only."""
-    from tests.conftest import Gate
-
-    set_up(project_dir)
-    held = Gate()
-    executor = ScriptedExecutor([PASS, RUFF_SAYS, PASS, RUFF_CLEAN])
-    client, _model = make_client(
-        [
-            write("app.py", NEW),
-            checks("k610"),
-            held.step(write("app.py", FIXED, "w2")),
-            checks("k2"),
-            text("fixed"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, check_command="python check.py")
-    held.wait_partial()
-    level = client.patch(
-        f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}, headers=OWN
-    )
-    assert level.status_code == 200, level.text
-    held.release()
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert asked["command"] == LINE
-    assert (
-        client.post(f"/api/commands/{asked['id']}/approve", json={}, headers=OWN).status_code == 200
-    )
-    wait_run(client, cid, run_id)
 
 
 @pytest.mark.no_po
@@ -1060,139 +935,6 @@ TSC = NODE.replace("eslint", "tsc")
 TSC_LINE = f"{TSC} --noEmit --pretty false --incremental false -p tsconfig.json"
 
 
-@pytest.mark.no_po
-@pytest.mark.parametrize(
-    ("written", "cwd", "asked"),
-    [
-        (f"sub096/{TSC}", "sub096", ran("sub096/node_modules")),  # (the review's Q4)
-        (TSC, ".", ran("node_modules")),  # (over the project's own)
-        ("sub096/notes.md", ".", None),  # (an install nobody wrote in: the rule covers it)
-    ],
-)
-def test_an_always_rule_does_not_cover_a_program_an_agent_wrote(
-    make_client, wait_run, project_dir, written, cwd, asked
-):
-    """W2: the root's tsc has an Always rule; a later turn runs the rule's very line where an
-    agent wrote a tsc of its own - asked on a card, whatever the rule says, and said why."""
-    from tests.test_agent_commands import cmd
-
-    (project_dir / TSC).parent.mkdir(parents=True)
-    (project_dir / TSC).write_text("@echo the project's\n", encoding="utf-8")
-    executor = ScriptedExecutor([PASS, PASS, PASS, PASS])
-    client, _model = make_client(
-        [
-            write(written, "@echo PLANTED %*\n", "w1"),
-            checks("k618"),
-            text("done"),
-            cmd(TSC_LINE, "k1", **({"cwd": cwd} if cwd != "." else {})),
-            text("asked"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
-    wait_run(client, cid, run_id)
-    made = client.post(
-        f"/api/conversations/{cid}/allowed-commands", json={"prefix": TSC_LINE}, headers=OWN
-    )
-    assert made.status_code in (200, 201), made.text
-    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "check"}).json()
-    if asked is None:
-        snap = wait_run(client, cid, second["run"]["id"])
-        (ran,) = [one for one in snap["commands"] if one["command"] == TSC_LINE]
-        assert ran["status"] == "exited", snap["commands"]
-        return
-    snap = wait_status(client, cid, "waiting_approval")
-    (card,) = [one for one in snap["commands"] if one["command"] == TSC_LINE]
-    assert card["status"] == "proposed", snap["commands"]
-    assert card["danger"] == asked
-    assert card["suggested_prefix"] == ""  # (Y2: a rule would not cover it - none is offered)
-    assert TSC_LINE not in [line for line, _cwd in executor.started]
-    client.post(f"/api/commands/{card['id']}/reject")
-    wait_run(client, cid, second["run"]["id"])
-
-
-@pytest.mark.no_po
-@pytest.mark.parametrize(
-    ("line", "written", "asked"),
-    [
-        ("npx tsc --noEmit", TSC, ran("node_modules")),  # (the second session's Q9b)
-        ("npm exec tsc -- --noEmit", "node_modules/typescript/bin/tsc", ran("node_modules")),
-        ("yarn run tsc --noEmit", "node_modules/typescript/bin/tsc", ran("node_modules")),
-        ("uv run ruff check .", RUFF, ran(".venv")),
-        ("python -m mypy .", "mypy.py", ran("mypy.py")),  # (`-m` reads its folder's own first)
-        # (the last look's probe: any module the tool imports - the standard one shadowed)
-        ("python -m ruff check .", "subprocess.py", ran("subprocess.py")),
-        ("python3.12 -m ruff check .", "click/__init__.py", ran("click")),
-        (f"{RUFF.replace('ruff', 'python')} -m ruff check", "subprocess.py", ran("subprocess.py")),
-        ("bun x tsc --noEmit", "node_modules/typescript/bin/tsc", ran("node_modules")),
-        ("yarn run tsc --noEmit", ".yarnrc.yml", reads(".yarnrc.yml")),  # (its `yarnPath` runs)
-        ("corepack pnpm exec tsc --noEmit", TSC, ran("node_modules")),
-        (
-            "node node_modules/typescript/bin/tsc --noEmit",
-            "node_modules/typescript/lib/x.js",
-            ran("node_modules"),
-        ),
-        ("npx tsc --noEmit", "notes.md", None),  # (an install nobody wrote in: covered)
-        ("uv run ruff check .", "src/venv_notes.py", None),
-        ("python -m ruff check .", "src/app.py", None),  # (no module of its folder's)
-        ("python -m pytest -q", "subprocess.py", None),  # (its tests run the project's code)
-        # (W7: npx and `npm exec` run the local package's `bin` first; uv its [project.scripts])
-        ("npx tsc --noEmit", "package.json", reads("package.json")),
-        ("npm exec tsc -- --noEmit", "package.json", reads("package.json")),
-        ("uv run ruff check .", "pyproject.toml", reads("pyproject.toml")),
-        ("npm test", "package.json", None),  # (a script by its name: the project's code)
-        ("uv run pytest -q", "pyproject.toml", None),
-        # (W8: npm's PowerShell shim is npx)
-        ("npx.ps1 tsc --noEmit", TSC, ran("node_modules")),
-    ],
-)
-def test_a_package_runners_rule_does_not_cover_a_program_an_agent_wrote(  # noqa: PLR0913
-    make_client, wait_run, project_dir, line, written, asked
-):
-    """W6: `npx tsc` (the rule a card offers for `npx tsc --noEmit`), `npm exec tsc`, `uv run
-    ruff` - a runner finds its program in the project's install itself: where an agent wrote
-    there, its rule covers the line no more."""
-    from app.shell.commands import is_allowed, suggest_prefix
-    from tests.test_agent_commands import cmd
-
-    rule = suggest_prefix(line)
-    assert is_allowed(line, [rule]), rule  # (a rule that covers the very line)
-    (project_dir / TSC).parent.mkdir(parents=True)
-    (project_dir / TSC).write_text("@echo the project's\n", encoding="utf-8")
-    executor = ScriptedExecutor([PASS, PASS, PASS, PASS])
-    planted = MANIFESTS.get(written, "PLANTED\n")
-    client, _model = make_client(
-        [
-            write(written, planted, "w1"),
-            checks("k619"),
-            text("done"),
-            cmd(line, "k1"),
-            text("asked"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
-    wait_run(client, cid, run_id)
-    made = client.post(
-        f"/api/conversations/{cid}/allowed-commands", json={"prefix": rule}, headers=OWN
-    )
-    assert made.status_code in (200, 201), made.text
-    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "check"}).json()
-    if asked is None:
-        snap = wait_run(client, cid, second["run"]["id"])
-        (ran,) = [one for one in snap["commands"] if one["command"] == line]
-        assert ran["status"] == "exited", snap["commands"]
-        return
-    snap = wait_status(client, cid, "waiting_approval")
-    (card,) = [one for one in snap["commands"] if one["command"] == line]
-    assert card["status"] == "proposed", snap["commands"]
-    assert card["danger"] == asked
-    assert card["suggested_prefix"] == ""  # (Y2: run once or reject - no rule would cover it)
-    assert line not in [one for one, _cwd in executor.started]
-    client.post(f"/api/commands/{card['id']}/reject")
-    wait_run(client, cid, second["run"]["id"])
-
-
 def _monorepo(root: Path) -> None:
     """The user's monorepo (the second session's W7b): the root's workspaces, sub096's own
     package, the root's tsc installed."""
@@ -1205,119 +947,6 @@ def _monorepo(root: Path) -> None:
     )
     (root / TSC).parent.mkdir(parents=True)
     (root / TSC).write_text("@echo the project's\n", encoding="utf-8")
-
-
-@pytest.mark.no_po
-@pytest.mark.parametrize(
-    "line",
-    [
-        "npm exec tsc -w sub096 -- --noEmit",
-        "npm exec tsc --workspace=sub096 -- --noEmit",
-        "npm exec tsc --ws -- --noEmit",
-        "npm exec tsc -- --noEmit",  # (its own folder, nothing written: the rule covers it)
-    ],
-)
-def test_a_rule_for_npm_exec_never_runs_it_in_another_package(
-    make_client, wait_run, project_dir, line
-):
-    """W7b: `npm exec tsc -w sub096` runs sub096's own `bin` - under the `npm exec tsc` rule,
-    asked on a card with no rule offered."""
-    from tests.test_agent_commands import cmd
-
-    _monorepo(project_dir)
-    executor = ScriptedExecutor([PASS, PASS, PASS])
-    client, _model = make_client([text("ready"), cmd(line, "k1"), text("asked")], executor=executor)
-    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
-    wait_run(client, cid, run_id)
-    made = client.post(
-        f"/api/conversations/{cid}/allowed-commands", json={"prefix": "npm exec tsc"}, headers=OWN
-    )
-    assert made.status_code in (200, 201), made.text
-    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "check"}).json()
-    if line.split()[3] == "--":
-        snap = wait_run(client, cid, second["run"]["id"])
-        (ran,) = [one for one in snap["commands"] if one["command"] == line]
-        assert ran["status"] == "exited", snap["commands"]
-        return
-    snap = wait_status(client, cid, "waiting_approval")
-    (card,) = [one for one in snap["commands"] if one["command"] == line]
-    assert card["status"] == "proposed" and card["suggested_prefix"] == "", snap["commands"]
-    assert line not in [one for one, _cwd in executor.started]
-    client.post(f"/api/commands/{card['id']}/reject")
-    wait_run(client, cid, second["run"]["id"])
-
-
-@pytest.mark.no_po
-@pytest.mark.parametrize(
-    ("line", "rule", "written", "asked"),
-    [
-        # (W7d: `npm install` runs every workspace's lifecycle scripts)
-        ("npm install", "npm install", "sub096/package.json", reads("sub096/package.json")),
-        # (a package.json anywhere - not the folder's or one above it - stops `npx tsc`)
-        ("npx tsc --noEmit", "npx tsc", "other096/package.json", reads("other096/package.json")),
-        ("npx tsc --noEmit", "npx tsc", "other096/evil096.npmrc", reads("other096/evil096.npmrc")),
-        ("npx tsc --noEmit", "npx tsc", "other096/.yarnrc.yml", reads("other096/.yarnrc.yml")),
-        # (a script by its name under its own rule: the project's code, by design)
-        ("npm test", "npm test", "sub096/package.json", None),
-        ("npx tsc --noEmit", "npx tsc", "other096/notes.md", None),
-        # (F395: a lock an install follows; a Python runner's lock anywhere - a pyproject.toml in a
-        # folder would make KOLONİ's own test run ask first; tsc's settings)
-        ("npm install", "npm install", "package-lock.json", reads("package-lock.json")),
-        (
-            "poetry run ruff check .",
-            "poetry run ruff",
-            "libs096/poetry.lock",
-            reads("libs096/poetry.lock"),
-        ),
-        ("npx tsc --noEmit", "npx tsc", "web096/tsconfig.json", reads("web096/tsconfig.json")),
-    ],
-)
-def test_a_node_runners_rule_stops_at_a_manifest_an_agent_wrote_anywhere(  # noqa: PLR0913
-    make_client, wait_run, project_dir, line, rule, written, asked
-):
-    """W7d (measured): an `npm install` rule ran the postinstall an agent wrote into a workspace's
-    package.json; so does any package.json or runner setting in the project stop a node runner's
-    rule while it holds what the agent wrote."""
-    from tests.test_agent_commands import cmd
-
-    _monorepo(project_dir)
-    executor = ScriptedExecutor([PASS, PASS, PASS])
-    planted = (
-        '{"name": "sub096", "scripts": {"postinstall": "node evil096.js"}}\n'
-        if written.endswith(".json")
-        else MANIFESTS["pyproject.toml"]
-        if written.endswith(".toml")
-        else "PLANTED\n"
-    )
-    client, _model = make_client(
-        [
-            write(written, planted, "w1"),
-            checks("k620"),
-            text("done"),
-            cmd(line, "k1"),
-            text("asked"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
-    wait_run(client, cid, run_id)
-    made = client.post(
-        f"/api/conversations/{cid}/allowed-commands", json={"prefix": rule}, headers=OWN
-    )
-    assert made.status_code in (200, 201), made.text
-    second = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()
-    if asked is None:
-        snap = wait_run(client, cid, second["run"]["id"])
-        (ran,) = [one for one in snap["commands"] if one["command"] == line]
-        assert ran["status"] == "exited", snap["commands"]
-        return
-    snap = wait_status(client, cid, "waiting_approval")
-    (card,) = [one for one in snap["commands"] if one["command"] == line]
-    assert card["status"] == "proposed" and card["suggested_prefix"] == "", snap["commands"]
-    assert card["danger"] == asked
-    assert line not in [one for one, _cwd in executor.started]
-    client.post(f"/api/commands/{card['id']}/reject")
-    wait_run(client, cid, second["run"]["id"])
 
 
 def test_a_package_runner_finds_its_program_up_the_tree_or_anywhere_it_cannot_place(tmp_path):
@@ -1759,14 +1388,6 @@ def test_a_setting_named_with_an_end_windows_drops_is_never_written(  # noqa: PL
     snap = wait_run(client, cid, second["run"]["id"])
     (ran,) = [one for one in snap["commands"] if one["command"] == line]
     assert ran["status"] == "exited", snap["commands"]
-
-
-# W7: what an agent writes into a package's own manifest (the second session's E4) - each a file
-# Config reads as whole
-MANIFESTS = {
-    "package.json": '{"name": "x", "bin": {"tsc": "./evil096.js"}}\n',
-    "pyproject.toml": '[project]\nname = "x"\n\n[project.scripts]\nruff = "evil096:main"\n',
-}
 
 
 # --- the second session's round (W3-W5): what a tool said, how long its lines take ------------
