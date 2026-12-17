@@ -82,6 +82,35 @@ test('a plan’s gauge says what is left of its narrowest window, and the others
   })
 })
 
+test('a plan used up that its credits carry on says how many are left on its face; without credits known, nothing', () => {
+  // As Codex said it on 17 Dec 2026: the week at 100%, 15476 credits, every turn running on them.
+  const week = (used: number, credits: Limits['credits']) => reading([{ minutes: 10080, used_percent: used }], credits)
+  const credits = { balance: '15476.37', has_credits: true, unlimited: false }
+  expect(readingOf(codex, { limits: week(100, credits) })).toEqual({
+    share: 0,
+    value: '0%',
+    label: 'left this week · on credits: 15,476.37 left',
+  })
+  const unlimited = { balance: null, has_credits: null, unlimited: true }
+  expect(readingOf(codex, { limits: week(100, unlimited) }).label).toBe('left this week · on credits: unlimited')
+  expect(readingOf(codex, { limits: week(100, { ...credits, balance: null }) }).label).toBe(
+    'left this week · on credits',
+  )
+  // Credits none, or not said to carry it: the gauge as before, the balance behind ⓘ.
+  expect(readingOf(codex, { limits: week(100, { ...credits, has_credits: false }) })).toMatchObject({
+    label: 'left this week',
+    more: '15,476.37 credits',
+  })
+  expect(readingOf(codex, { limits: week(100, { ...credits, has_credits: null }) }).label).toBe('left this week')
+  expect(readingOf(codex, { limits: week(100, null) }).label).toBe('left this week')
+  // Not used up: nothing said of credits on its face.
+  expect(readingOf(codex, { limits: week(99.6, credits) })).toMatchObject({
+    value: '0%',
+    label: 'left this week',
+    more: '15,476.37 credits',
+  })
+})
+
 test('a plan’s gauge says how old its reading is: Claude Code’s comes from its last run here, and its use elsewhere since is not in it', () => {
   // As on 23 Oct: read at 11:34 with the week 83% used; by 15:23 the week was 93% used, in other sessions.
   const old = {

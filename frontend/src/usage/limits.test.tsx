@@ -290,6 +290,18 @@ test('a line says only what was said', () => {
       windows: [{ name: null, minutes: 90, used_percent: 12.5, resets_at: null, stale: false }],
     }),
   ).toBe('pro · 12.5% of 90 minutes used · credits a lot')
+  // A window used up that credits carry on: how many are left, in the words of the plan's other faces.
+  const usedUp = { name: null, minutes: 90, used_percent: 100, resets_at: null, stale: false }
+  expect(
+    limitsLine({
+      ...codex,
+      credits: { balance: '15476.37', has_credits: true, unlimited: false },
+      windows: [usedUp],
+    }),
+  ).toBe('pro · 100% of 90 minutes used · on credits: 15,476.37 left')
+  expect(
+    limitsLine({ ...codex, credits: { balance: '0', has_credits: false, unlimited: false }, windows: [usedUp] }),
+  ).toBe('pro · 100% of 90 minutes used · credits 0')
   expect(limitsLine({ ...codex, plan: null, credits: null, windows: [] })).toBe('not known')
   // A window that has not reset, with when it does but not how much of it is used: not "stale".
   expect(

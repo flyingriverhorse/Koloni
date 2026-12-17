@@ -2,7 +2,7 @@ import { TIERS, type Availability, type Limits, type Provider, type Usage } from
 import { dayAndTime } from '../agents/failure'
 import { Hint } from '../shell/Hint'
 import { totalCost } from '../usage/cost'
-import { balance, NONE_ON_PLAN, readAgo, windowWords } from '../usage/limitsText'
+import { balance, NONE_ON_PLAN, onCredits, readAgo, windowWords } from '../usage/limitsText'
 import { isExperimental } from './experimental'
 import { isCli, stateOf } from './ModelsPage'
 
@@ -30,8 +30,8 @@ export interface Reading {
   label: string
   /** No bar at all: an API key with no daily limit says what it spent, with nothing to fill (79). */
   plain?: boolean
-  /** A plan's other windows, its credits and when it was read, behind the card's ⓘ; an API key's daily limit that
-   *  cannot be kept, in sight (81c). */
+  /** A plan's other windows, its credits (in sight instead where they carry a window used up: `onCredits`) and when
+   *  it was read, behind the card's ⓘ; an API key's daily limit that cannot be kept, in sight (81c). */
   more?: string
   /** Why the plan could not be read just now, the last reading kept: in sight. */
   failed?: string
@@ -149,22 +149,25 @@ function planReading(limits: Limits | null): Reading {
       // (One the last reading did not name says when it was read itself: B-74.)
       return `${name} ${left(w)}% left${w.resets_at ? ` · resets ${dayAndTime(w.resets_at)}` : ''}${w.read_at ? ` · ${readAgo(w.read_at)}` : ''}`
     })
-  const credits = limits?.credits?.unlimited
-    ? 'credits unlimited'
-    : limits?.credits?.balance
-      ? `${balance(limits.credits.balance)} credits`
-      : null
+  const on = limits && onCredits(limits)
+  const credits = on ? null : creditsAside(limits)
   // Where Claude Code said it: a reading from a run here leaves out what was used elsewhere since.
   const from = SOURCE_WORDS[limits?.source ?? '']
   const read = limits?.read_at ? `${readAgo(limits.read_at)}${from ? `, ${from}` : ''}` : null
   return {
     share: left(narrowest) / 100,
     value: `${left(narrowest)}%`,
-    label: `left ${windowWords(narrowest)[0]}`,
+    label: `left ${windowWords(narrowest)[0]}${on ? ` · ${on}` : ''}`,
     more: [...others, credits, read].filter(Boolean).join(' · ') || undefined,
     // A reading that failed just now leaves the last one, and says why under it.
     ...(limits?.failed && { failed: `not read now: ${limits.failed}` }),
   }
+}
+
+/** A plan's credits, behind ⓘ - where they carry a window used up, on its face instead (`onCredits`). */
+function creditsAside(limits: Limits | null): string | null {
+  if (limits?.credits?.unlimited) return 'credits unlimited'
+  return limits?.credits?.balance ? `${balance(limits.credits.balance)} credits` : null
 }
 
 /** Why a CLI's plan use is not known, in short: Claude Code says it in its own runs, Codex when it is read. */

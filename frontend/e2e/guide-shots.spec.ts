@@ -559,7 +559,7 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   const sent = await request.post(`/api/conversations/${hello}/messages`, { headers: OWN, data: { content: 'hello' } })
   expect(sent.ok()).toBe(true)
   await expect(list.getByRole('button', { name: /^Say hello/ })).toContainText('Done · not seen', { timeout: 20_000 })
-  const now = list.getByRole('complementary', { name: 'Now every folder' })
+  const now = list.getByRole('complementary', { name: 'Now this project' })
   await expect(now).toContainText('1 thing waits for your word')
   // (\d: a chat of a spec before, its turn ended after its page closed - the team's Take in -, is not seen either.)
   await expect(now).toContainText(/\d chats? ended where you have not looked since\./)

@@ -18,6 +18,7 @@ from app.teams.team import only_in_project
 from app.workspace import copies
 from tests.conftest import Gate, scaled
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
+from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (autouse)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_recipe_evolve_scenarios import LEAD_OF_WEB, scripts
