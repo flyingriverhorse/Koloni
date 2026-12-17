@@ -35,7 +35,6 @@ from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, to_its_end
 from app.agent.merge import _as_branch, _branch_files, _kept_as, _secret_forms
 from app.agent.take_in_texts import (
-    ALREADY_IN,
     AT_WORK,
     CONFLICTED,
     DISCARD_HOLDS,
@@ -56,11 +55,20 @@ from app.agent.take_in_texts import (
     SECRET_CARD,
     SECRET_THEIRS,
     SENT,
+    STAYS_HERE,
     TAKE_IN_SCHEMA,
     WAITS,
     WORKTREE_KEPT,
 )
-from app.agent.take_in_ways import NOT_SENT, WAYS, TakeInWaysMixin, _by_lead, _measured
+from app.agent.take_in_ways import (
+    NOT_SENT,
+    WAYS,
+    TakeInWaysMixin,
+    _by_lead,
+    _measured,
+    already,
+    pr_shown,
+)
 from app.agent.waiting import NO_START, NOTHING_TO_MERGE
 from app.agent.waiting import _unsaved_names as _unsaved_names
 from app.agent.waiting import held_name as held_name
@@ -523,8 +531,12 @@ class TakeInMixin(TakeInWaysMixin):
             *self.given_spellings(),
         ]
         unasked = not said.get("click")
+        # (take_in's look before its asks: nothing that reaches out - `_pr_way`)
+        look_only = said.get("look_only")
         pr = (
-            await self._pr_now(copy, state) if way == "pull_request" else None
+            await self._pr_now(copy, state, look_only is not None)
+            if way == "pull_request"
+            else None
         )  # (outside the lock)
         # (take_in leaves a standing file to the user at every level, as `waiting.held_why` does a
         # copy's - but an instruction file or one under .github, `waiting.unheld`: its files are
@@ -558,8 +570,9 @@ class TakeInMixin(TakeInWaysMixin):
                 else back or await self._marked(copy, look)  # (git's marks: never merged)
             )
             why = why or self._gone_said(state, unasked)
-            if pr is not None:
-                why = why or _pr_held(state, pr, look, secret, unasked)
+            if pr is not None:  # (take_in's: never off the branch the card was made for)
+                drift = look["drift"] if unasked else None
+                why = why or drift or _pr_held(state, pr, look, secret, unasked)
             elif not (
                 why
                 or (why := blocked or look["drift"])
@@ -593,6 +606,10 @@ class TakeInMixin(TakeInWaysMixin):
             },
         )
         state.pop("moved_shown", None)  # (its files are of its tip now)
+        if look_only is not None and not why:  # (what its asks show; nothing done)
+            words = self._pr_words(ctx, copy, look, state.get("line") or copy.branch or "")
+            look_only.update(await asyncio.to_thread(pr_shown, copy.project, look, state, words))
+            return True
         if pr is not None and not why:
             return await self._pr_waiting(ctx, merge_id, copy, look, files, state, said, pr)
         if sha is not None:
@@ -615,13 +632,14 @@ class TakeInMixin(TakeInWaysMixin):
         asked = said.get("click") or said.get("take_in")
         return "pull_request" if asked and said.get("way") == "pull_request" else "merge"
 
-    async def _pr_now(self: "AgentRunner", copy: copies.Copy, state: dict) -> dict:
+    async def _pr_now(self: "AgentRunner", copy: copies.Copy, state: dict, here: bool) -> dict:
         """What a pull request's click asks of git and gh now, as 0.1.13's card does before its
         push: git's config, the repository and why none can be opened (`git.pr_ready`), and why
         it waits for a click (`_pr_asks`, which asks origin). Nothing that reaches out runs on a
         click whose config hold `_pr_held` says first (git's config changed since the card's
         look, not said yet: the next click is the user's yes to it), nor gh and origin for an
-        origin not on GitHub, nor origin where no pull request can be opened."""
+        origin not on GitHub, nor origin where no pull request can be opened. `here`: take_in's
+        look before its asks - neither gh nor origin: what this repository last fetched of it."""
         from app.judge.push_judge import config_digest
 
         config = await asyncio.to_thread(config_digest, copy.project)
@@ -631,8 +649,9 @@ class TakeInMixin(TakeInWaysMixin):
         elif config is None:  # (else None matched a card that stored none: fail-open)
             pr["off"] = CONFIG_UNSAID
         elif config in (state.get("config"), state.get("config_shown")):
-            pr["repo"], pr["off"] = await asyncio.to_thread(git.pr_ready, copy.project)
-            pr["asks"] = None if pr["off"] else await self._pr_asks(copy)
+            if not here:
+                pr["repo"], pr["off"] = await asyncio.to_thread(git.pr_ready, copy.project)
+            pr["asks"] = None if pr["off"] else await self._pr_asks(copy, here)
         return pr
 
     async def _pr_waiting(
@@ -1025,8 +1044,8 @@ class TakeInMixin(TakeInWaysMixin):
                 one = [m.id for m, _a in cards if m.id[:HANDLE_LEN] == handle]
                 if len(one) == 1:
                     return one[0], ""
-                if _went_in(session, chain, key, handle):
-                    return None, ALREADY_IN.format(name=named)
+                if done := _went_in(session, chain, key, handle):
+                    return None, already(done, named) or ""
                 return None, self._nothing_named(session, ctx, named, key, handle, chain)
             mine = [
                 a
@@ -1038,8 +1057,8 @@ class TakeInMixin(TakeInWaysMixin):
             others = [a for a in mine if a.id not in {card.agent_id for card, _a in cards}]
             if len(cards) == 1 and not others:
                 return cards[0][0].id, ""
-            if (others or not cards) and _went_in(session, chain, key):
-                return None, ALREADY_IN.format(name=named)
+            if (others or not cards) and (done := _went_in(session, chain, key)):
+                return None, already(done, named) or ""
             if cards:
                 listed = ", ".join(_handle_of(m, a) for m, a in cards)
                 return None, WAITS.format(why=NAMES_MORE.format(name=named, handles=listed))
@@ -1072,7 +1091,9 @@ class TakeInMixin(TakeInWaysMixin):
             name = session.get_one(Agent, merge.agent_id).name
             files, kept_why = list(merge.files), (merge.taken or {}).get("why")
             branch, state, folder = waiting_branch(merge), dict(merge.branch or {}), merge.kept_in
-        if way == "discard" and not (kept_why or _users_why(state)):
+        # (a discard is refused only where its card is the only place that says a secret is on
+        # the branch - `_users_why`; any other kept reason holds nothing a discard destroys)
+        if way == "discard" and not _users_why(state):
             return await to_its_end(self._left_kept(ctx, merge_id, name, said, branch, folder))
         if branch is None:
             return WAITS.format(why=waiting.users_card(name, files, folder))
@@ -1083,14 +1104,12 @@ class TakeInMixin(TakeInWaysMixin):
         held = _users_why(state) or (others if steer else None)
         if why := kept_why or held:
             return WAITS.format(why=why)
-        asked: list[str] = []
         if way == "pull_request":  # (asked before the step: a card waits outside `to_its_end`)
             if not state.get("pr_offered"):
                 return WAITS.format(why=f"a pull request cannot be opened: {NOT_ON_GITHUB}")
-            why, asked = await self._pr_asked(ctx, call_id, branch["branch"], state.get("into"))
-            if why:
-                return WAITS.format(why=why)
-        return await to_its_end(self._taken_kept(ctx, merge_id, name, said, steer, asked))
+            line = (branch["branch"], state.get("into"))
+            return await self._pr_way(ctx, merge_id, name, said, steer, line, call_id)
+        return await to_its_end(self._taken_kept(ctx, merge_id, name, said, steer, []))
 
     async def _taken_kept(
         self: "AgentRunner",
@@ -1099,28 +1118,29 @@ class TakeInMixin(TakeInWaysMixin):
         name: str,
         said: str | None,
         steer: list[str],
-        asked: list[str],
+        asked: list[tuple[str, str]],
     ) -> str:
         """`_take_kept`'s decision and its record: what its Take in button calls, then what the
         user's click is followed by (`_taken_said`). Stamped only with what this call brought in -
         a click of the user's on its way is theirs (`decide_kept` answers False). `steer`: its
         instruction files and files under .github, which go in as any file (`waiting.unheld`).
-        `asked`: a pull request's commands, allowed (`_pr_asked`) - none: a merge."""
+        `asked`: a pull request's commands, allowed (`_pr_asked`) - none: a merge. Its branch
+        stays here after it is sent (`keep_branch`: origin holds one squash commit of it)."""
         with self._factory() as session:
             before = _applied(session.get_one(Merge, merge_id))
-        way = {"way": "pull_request"} if asked else {}
+        way = {"way": "pull_request", "keep_branch": True} if asked else {}
         try:
             decided = await self.decide_kept(
                 merge_id, "approve", said={"take_in": True, "steer": steer, **way}
             )
         except git.Refused as exc:  # (a waiting branch not merged, and why)
+            if pushed := self._pr_failed(ctx, merge_id, asked, str(exc)):
+                return pushed
             self._asked_ended(ctx, asked, 1, str(exc))
             return WAITS.format(why=str(exc))
         if not decided:
             self._asked_ended(ctx, asked, 1, NOT_SENT)
-            with self._factory() as session:
-                done = session.get_one(Merge, merge_id).status == "applied"
-            return ALREADY_IN.format(name=name) if done else WAITS.format(why=NOT_ALONE)
+            return self._not_decided(merge_id, name)
         answer = self._taken_said(ctx, merge_id, name, said, before)
         self._asked_ended(ctx, asked, 0, answer)
         return answer
@@ -1143,16 +1163,18 @@ class TakeInMixin(TakeInWaysMixin):
             branch, commit = merge.branch or {}, merge.commit or {}
             sent = merge.status == "applied" and commit.get("state") == "pull_request"
             if ours or sent:
-                merge.taken = _by_lead(session, ctx, merge, said, ours)
+                merge.taken = _by_lead(session, ctx, merge, said, ours, merged=bool(ours))
                 session.commit()
             payload = merge_out(merge)
             left = [one for one in waiting.counted(merge.files) if one["state"] != "applied"]
             why = waiting.held_why(left) or NOT_ALONE  # (a closed card never comes this far)
         self.bus.emit(ctx.cid, merge.run_id, "merge.updated", payload)
         if sent:
-            return SENT.format(
+            told = SENT.format(
                 url=commit.get("url"), branch=branch.get("name"), into=branch.get("into")
             )
+            stays = git.branch_tip(Path(ctx.root or ""), str(branch.get("name")))[0] is not None
+            return f"{told} {STAYS_HERE}" if stays else told
         if not ours:
             return WAITS.format(why=why)
         # (merged by `_merge_waiting`: no sha - the squash brought nothing new, and no commit is
@@ -1402,17 +1424,22 @@ def _waiting(session, cid: str) -> list[tuple[Merge, Agent]]:
     return [(merge, agent) for merge, agent in found if (merge.taken or {}).get("waits")]
 
 
-def _went_in(session, chain: list[str], key: str, handle: str | None = None) -> bool:
-    """Whether the Orchestrator took in, earlier in this turn's chain, the work of an agent of
-    that name (casefolded) - of that card, where a handle names it."""
+def _went_in(session, chain: list[str], key: str, handle: str | None = None) -> Merge | None:
+    """The card of an agent of that name (casefolded) - of that handle, where one names it - the
+    Orchestrator decided earlier in this turn's chain (taken in, sent, discarded); None for none."""
     found = session.execute(
-        select(Merge.id, Merge.taken, Agent)
+        select(Merge, Agent)
         .join(Agent, Agent.id == Merge.agent_id)
-        .where(func.json_type(Merge.taken) == "object", Merge.status == "applied")
+        .where(func.json_type(Merge.taken) == "object", Merge.status.in_(("applied", "discarded")))
     ).all()
-    return any(
-        (taken or {}).get("run") in chain
-        and _is(agent, key)
-        and (handle is None or merge_id[:HANDLE_LEN] == handle)
-        for merge_id, taken, agent in found
+    return next(
+        (
+            merge
+            for merge, agent in found
+            if (merge.taken or {}).get("run") in chain
+            and (merge.taken or {}).get("by") == "orchestrator"
+            and _is(agent, key)
+            and (handle is None or merge.id[:HANDLE_LEN] == handle)
+        ),
+        None,
     )

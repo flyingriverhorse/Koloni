@@ -1,25 +1,33 @@
 """take_in's ways besides a merge (k-take-in-way, 0.2.1): what a branch card's Open pull request
 and Discard do, as the Orchestrator's decision - `TakeInWaysMixin`, of `TakeInMixin`. Its pull
-request is asked as the git tool's push and pull request are (`_pr_asked`: no rule of its own);
-its discard destroys nothing that holds work (`_left_waiting`). The record of a card take_in
-decided (`_by_lead`)."""
+request is looked at first, by every hold that reaches nothing outside (`_pr_way`), then asked as
+the git tool's push and pull request are (`_pr_asked`: no rule of its own); its discard destroys
+nothing that holds work (`_left_waiting`). The record of a card take_in decided (`_by_lead`)."""
 
 import asyncio
 import contextlib
 import os
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from app import git
 from app.agent import waiting
 from app.agent.chain import plan_work
-from app.agent.ctx import Ctx
+from app.agent.ctx import Ctx, to_its_end
 from app.agent.take_in_texts import (
+    ALREADY_DISCARDED,
+    ALREADY_IN,
+    ALREADY_SENT,
+    DECIDING,
     DISCARDED,
     LEFT_BOTH,
     LEFT_IN_FOLDER,
     LEFT_ON_BRANCH,
     NOT_ALONE,
+    PUSH_GITHUB,
+    PUSHED_ONLY,
+    PUSHED_ROW,
     WAITS,
 )
 from app.agent.waiting import _unsaved_names
@@ -27,7 +35,7 @@ from app.agent.words import PLAN_GO
 from app.db.models import Agent, Merge
 from app.judge import masking
 from app.shapes.serialize import merge_out
-from app.workspace import copies
+from app.workspace import copies, standing_names
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -36,44 +44,128 @@ if TYPE_CHECKING:
 WAYS = ("merge", "pull_request", "discard")
 # A command of take_in's pull request that was allowed, closed where the step did not run it.
 NOT_SENT = "not run: the pull request was not opened"
+# GitHub's "owner/name" in origin's address, as git's config says it (no gh asked).
+_ON_GITHUB = re.compile(r"github\.com[:/]+([^/\s]+/[^/\s]+?)(?:\.git)?/*$", re.IGNORECASE)
 
 
 class TakeInWaysMixin:
     """take_in's pull request and discard, of `AgentRunner`."""
 
-    async def _pr_asked(
-        self: "AgentRunner", ctx: Ctx, call_id: str, branch: str, into: str | None
-    ) -> tuple[str | None, list[str]]:
-        """take_in's pull request goes the git tool's own way (`_git_gate`, `push_rule`): its push
-        and its `gh pr create`, each a line KOLONİ writes, asked as the git tool's push and
-        pull_request are - nothing here opens what that rule holds. Why not, where either is
-        refused (the one allowed before it closed as not run); else the commands' ids, closed
-        once the step is done (`_asked_ended`)."""
-        from app.agent.git_tool_mixin import _line  # (it imports this module's neighbours)
+    async def _pr_way(
+        self: "AgentRunner",
+        ctx: Ctx,
+        merge_id: str,
+        name: str,
+        said: str | None,
+        steer: list[str],
+        line: tuple[str, str | None],
+        call_id: str,
+    ) -> str:
+        """take_in's pull request: first the step looked at with nothing that reaches out
+        (`look_only`: the project off the branch the card was made for, a secret, the user's
+        commits origin lacks as this repository last fetched it, a branch begun from their
+        uncommitted work, git's config changed) - so nobody Runs a card for a call that then
+        waits -, then its two asks (`_pr_asked`), then the step itself, every hold looked at
+        again (`_taken_kept`). `line`: the card's branch and the branch it was made for."""
+        shows: dict = {}
+        asks = {"take_in": True, "steer": steer, "way": "pull_request", "look_only": shows}
+        try:
+            looked = await self.decide_kept(merge_id, "approve", said=asks)
+        except git.Refused as exc:
+            return WAITS.format(why=str(exc))
+        if not looked:
+            return self._not_decided(merge_id, name)
+        why, asked = await self._pr_asked(ctx, call_id, line, shows)
+        if why:
+            return WAITS.format(why=why)
+        return await to_its_end(self._taken_kept(ctx, merge_id, name, said, steer, asked))
 
-        lines = (
-            ("push", _line("git", "push", "origin", branch)),
-            ("pull_request", _line("gh", "pr", "create", "--head", branch, "--base", into or "")),
+    async def _pr_asked(
+        self: "AgentRunner", ctx: Ctx, call_id: str, line: tuple[str, str | None], shows: dict
+    ) -> tuple[str | None, list[tuple[str, str]]]:
+        """take_in's pull request goes the git tool's own way (`_git_gate`): its push and its
+        `gh pr create`, each a line KOLONİ writes - the request's repository, title and the length
+        of its body as `_pull_request` sends them (`shows`) - asked as the git tool's push and
+        pull_request are: nothing here opens what that rule holds. No push where it went already
+        at this tip (`shows["sent"]`). Its push's card says where it sends a file under .github.
+        Why not, where either is refused or a Stop comes (the one allowed before it closed as not
+        run); else each command's action and id, closed once the step is done (`_asked_ended`)."""
+        from app.agent.git_tool_mixin import (
+            _line,
+            _subject,
+        )  # (it imports this module's neighbours)
+
+        branch, into = line
+        repo = [f"--repo={shows['repo']}"] if shows.get("repo") else []
+        body = f"--body=({shows.get('body', 0)} characters, not shown here)"
+        title = f"--title={_subject(shows.get('title') or branch)}"
+        lines = [] if shows.get("sent") else [("push", _line("git", "push", "origin", branch))]
+        lines.append(
+            (
+                "pull_request",
+                _line(
+                    "gh", "pr", "create", *repo, "--head", branch, "--base", into or "", title, body
+                ),
+            )
         )
-        asked: list[str] = []
-        for action, line in lines:
-            allowed, command_id, told = await self._git_gate(ctx, call_id, action, line, False)
-            if not allowed:
-                self._asked_ended(ctx, asked, 1, NOT_SENT)
-                return f"{line} was not run - {told.rstrip('.')}", []
-            asked.append(command_id)
+        github = shows.get("github") or []
+        why_push = PUSH_GITHUB.format(files=waiting.paths_said(github)) if github else False
+        asked: list[tuple[str, str]] = []
+        try:
+            for action, written in lines:
+                always = why_push if action == "push" else False
+                allowed, command_id, told = await self._git_gate(
+                    ctx, call_id, action, written, always
+                )
+                if not allowed:
+                    self._asked_ended(ctx, asked, 1, NOT_SENT)
+                    return f"{written} was not run - {told.rstrip('.')}", []
+                asked.append((action, command_id))
+        except asyncio.CancelledError:
+            self._asked_ended(ctx, asked, 1, NOT_SENT)  # (allowed, never run)
+            raise
         return None, asked
 
-    def _asked_ended(self: "AgentRunner", ctx: Ctx, asked: list[str], code: int, said: str) -> None:
+    def _asked_ended(
+        self: "AgentRunner", ctx: Ctx, asked: list[tuple[str, str]], code: int, said: str
+    ) -> None:
         """`_pr_asked`'s commands on record as over, with what the step did."""
-        for command_id in asked:
+        for _action, command_id in asked:
             self._git_ended(ctx, command_id, code, said)
+
+    def _pr_failed(
+        self: "AgentRunner", ctx: Ctx, merge_id: str, asked: list[tuple[str, str]], why: str
+    ) -> str | None:
+        """A pull request refused after its asks: where the card's push went (its "sent", this
+        call's or an earlier one's), its push's row closes as done and only gh's as failed, and
+        the answer says it went (`PUSHED_ONLY`); None where nothing was sent."""
+        with self._factory() as session:
+            state = session.get_one(Merge, merge_id).branch or {}
+        sha = str((state.get("sent") or {}).get("sha") or "")
+        if not sha:
+            return None
+        branch = state.get("name") or ""
+        pushed = [one for one in asked if one[0] == "push"]
+        self._asked_ended(ctx, pushed, 0, PUSHED_ROW.format(branch=branch, sha=sha[:12]))
+        self._asked_ended(ctx, [one for one in asked if one[0] != "push"], 1, why)
+        return PUSHED_ONLY.format(sha=sha[:12], branch=branch, why=why)
+
+    def _not_decided(self: "AgentRunner", merge_id: str, name: str) -> str:
+        """take_in's answer where `decide_kept` decided nothing: the user's own click under way,
+        or what became of the card earlier in the turn (`already`)."""
+        if merge_id in self._deciding:
+            return WAITS.format(why=DECIDING)
+        with self._factory() as session:
+            merge = session.get_one(Merge, merge_id)
+            done = already(merge, name) if merge.status != "interrupted" else None
+        return done or WAITS.format(why=NOT_ALONE)
 
     async def _left_waiting(self: "AgentRunner", ctx: Ctx, merge_id: str, kept: tuple) -> bool:
         """take_in's discard (k-take-in-way, 0.2.1): the card closed as "discarded", and nothing
         that holds work destroyed - its branch stays in git as it is; its worktree folder goes,
         with git's record of it, only where git holds all it has (`_unsaved_names`, once KOLONİ's
-        own links in it are taken out). A folder that holds what git does not - or any card with
+        own links in it are taken out) and its HEAD is the branch's tip (`_holds_work`: a commit
+        on no branch is work too). A folder that holds what git does not - or any card with
         no branch: the folder is all there is - stays on disk, its links out, on its agent's record
         as "left" (`recover_copies` keeps it at a start, with no card) until its chat goes. The
         user's own Discard is `_discard_waiting`'s."""
@@ -93,12 +185,16 @@ class TakeInWaysMixin:
             holds = (
                 ["?"]
                 if record is None
-                else there and await asyncio.to_thread(_unsaved_names, folder)
+                else there and await asyncio.to_thread(_holds_work, root, folder, record["branch"])
             )
             if holds:
                 with contextlib.suppress(ValueError):
                     left = str(copies.place(runtime, name) / copies.TREE)
                     self._set_agent(ctx.cid, ctx.agent_id, copy={**where, "left": left})
+                with self._factory() as session:  # (what `_left_kept` says: the folder kept)
+                    merge = session.get_one(Merge, merge_id)
+                    merge.taken = {**(merge.taken or {}), "left": str(folder)}
+                    session.commit()
             else:
                 copies.forget(runtime, name)
                 with contextlib.suppress(OSError, ValueError):
@@ -126,11 +222,11 @@ class TakeInWaysMixin:
             decided = await self.decide_kept(merge_id, "discard", said={"take_in": True})
         except git.Refused as exc:
             return WAITS.format(why=str(exc))
-        if not decided:  # (a decision of the user's on its way: theirs)
-            return WAITS.format(why=NOT_ALONE)
-        kept = folder if folder and os.path.lexists(folder) else None
+        if not decided:
+            return self._not_decided(merge_id, name)
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
+            kept = (merge.taken or {}).get("left")  # (as `_left_waiting` decided it)
             merge.taken = {**_by_lead(session, ctx, merge, said, []), "left": kept}
             session.commit()
             payload = merge_out(merge)
@@ -147,16 +243,20 @@ class TakeInWaysMixin:
         )
 
 
-def _by_lead(session, ctx: Ctx, merge: Merge, said: str | None, files: list[str]) -> dict:
+def _by_lead(
+    session, ctx: Ctx, merge: Merge, said: str | None, files: list[str], merged: bool = False
+) -> dict:
     """A card decided by take_in, as on record (`Merge.taken`): the Orchestrator's, with the words
     it quoted - none of an approved plan's own message (`PLAN_GO`) -, its run, and the paths it
-    brought in (none of a pull request or a discard: the way is the card's status and commit)."""
+    brought in (none of a pull request or a discard: the way is the card's status and commit).
+    "plan" only of a merge (`merged`) in an approved plan's work: a plan names the work it takes
+    in, never a push or a discard."""
     plan = plan_work(session, ctx.run_id)
     words = None if plan and (said or "").lstrip().startswith(PLAN_GO) else said
     return {
         "by": "orchestrator",
         "said": waiting.said_kept(words),
-        **({"plan": True} if plan else {}),
+        **({"plan": True} if plan and merged else {}),
         "run": ctx.run_id,
         "files": files,
         **_measured(merge),
@@ -168,3 +268,58 @@ def _measured(merge: Merge) -> dict:
     stays as the card's record is written again."""
     measured = (merge.taken or {}).get("measured")
     return {"measured": measured} if measured else {}
+
+
+def already(merge: Merge, name: str) -> str | None:
+    """What a take_in of a card decided earlier in the turn is told, by what was done with it - in
+    the project, sent as a pull request, discarded; None for a card no way decided."""
+    commit = merge.commit or {}
+    if merge.status == "discarded":
+        return ALREADY_DISCARDED.format(name=name)
+    if merge.status != "applied":
+        return None
+    if commit.get("state") == "pull_request":
+        return ALREADY_SENT.format(name=name, url=commit.get("url"))
+    return ALREADY_IN.format(name=name)
+
+
+def origin_here(project: Path) -> set[str]:
+    """The commits this repository last fetched of origin's branches (`refs/remotes/origin/`), in
+    place of `git.origin_held`'s asking of origin itself: take_in's look before anyone is asked
+    reaches nothing outside. Refused as git's own calls."""
+    exe, _folder = git.repository(project)
+    asks = (*git.UNASKED, "for-each-ref", "--format=%(objectname)", "refs/remotes/origin/")
+    code, out, _said = git._in(project, exe, *asks, seconds=git.SHORT_SECONDS, **git.UNASKED_ENV)
+    if code:
+        raise git.Refused("git did not list what it last fetched of origin")
+    return set(out.decode("ascii", "replace").split())
+
+
+def pr_shown(project: Path, look: dict, state: dict, words: tuple[str, str]) -> dict:
+    """What take_in's asks show of its pull request (`_pr_asked`): the GitHub repository origin
+    names, its title, its body's length, whether its push went at this tip already, and the files
+    under .github it sends. For a thread."""
+    found = _ON_GITHUB.search(git._origin(project) or "")
+    github = [
+        path
+        for path, letter in look["files"].items()
+        if letter != "D" and ".github" in standing_names(re.split(r"[\\/]", path))
+    ]
+    sent = (state.get("sent") or {}).get("tip") == look["tip"]
+    repo = found.group(1) if found else None
+    return {"repo": repo, "title": words[0], "body": len(words[1]), "sent": sent, "github": github}
+
+
+def _holds_work(project: Path, folder: Path, branch: str) -> list[str] | bool:
+    """Whether a waiting branch's worktree holds what its branch does not: files git does not
+    hold (`_unsaved_names`), or a HEAD that is not the branch's tip - a commit made on no branch
+    (detached) or another; git did not say: it holds."""
+    if unsaved := _unsaved_names(folder):
+        return unsaved
+    tip, _known = git.branch_tip(project, branch)
+    try:
+        exe, _top = git.repository(folder)
+        code, out, _said = git._in(folder, exe, "rev-parse", "-q", "--verify", "HEAD")
+    except (git.Refused, OSError):
+        return True
+    return code != 0 or tip is None or out.decode("ascii", "replace").strip() != tip

@@ -15,9 +15,12 @@ from app.agent.take_in_texts import (
     LEFT_IN_FOLDER,
     LEFT_ON_BRANCH,
     SENT,
+    STAYS_HERE,
     WAITS,
 )
+from app.agent.take_in_ways import NOT_SENT
 from app.judge import masking
+from tests.conftest import scaled
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_dal_takim import github, on_branch, repo  # noqa: F401  (fixtures)
@@ -188,6 +191,7 @@ def test_the_orchestrators_pull_request_is_asked_as_the_git_tools_push_is(
     )
     wait_run(client, cid, run_id, timeout=LONG)
     pushed_main(repo)
+    tip = git(repo, "rev-parse", "koloni/fix")
     model_of(client).by_agent["Lead"] += [take("pull_request"), text("sent")]
     run_id = said_later(client, cid, "open a pull request for it")
     snap = wait_status(client, cid, "waiting_approval")
@@ -197,13 +201,19 @@ def test_the_orchestrators_pull_request_is_asked_as_the_git_tools_push_is(
     client.post(f"/api/commands/{asked['id']}/approve", json={})
     snap = wait_status(client, cid, "waiting_approval")
     asked = snap["commands"][-1]
-    assert asked["command"] == "gh pr create --head koloni/fix --base main"
+    # (9: what runs - the repository, the title, the body's length - as the git tool's own line)
+    gh = "gh pr create --repo=owner/repo --head koloni/fix --base main '--title=fix two' "
+    assert asked["command"].startswith(gh) and asked["command"].endswith(
+        " characters, not shown here)'"
+    ), asked["command"]
     assert git(bare, "branch", "--list") == "main" and gh_calls(log) == []
     client.post(f"/api/commands/{asked['id']}/approve", json={})
     snap = wait_run(client, cid, run_id, timeout=LONG)
     url = "https://github.com/owner/repo/pull/7"
     told = SENT.format(url=url, branch="koloni/fix", into="main")
-    assert result_of(model_of(client), "t") == told
+    assert result_of(model_of(client), "t") == f"{told} {STAYS_HERE}"
+    # (8: the model's pull request keeps its branch here at its tip - origin holds one squash)
+    assert git(repo, "rev-parse", "koloni/fix") == tip
     merge = card(snap)
     assert merge["status"] == "applied" and merge["commit"]["state"] == "pull_request"
     assert merge["taken"]["by"] == "orchestrator"
@@ -274,15 +284,15 @@ def test_a_steering_files_row_says_the_fact_and_a_claude_settings_row_the_users_
     assert notes[".claude/settings.json"] == ASKED_AT_EVERY_LEVEL.format(name=".claude"), notes
 
 
-def test_a_pull_request_the_cards_own_question_holds_waits_at_every_call(
+def test_a_pull_request_the_cards_own_question_holds_is_told_before_any_ask(
     make_client,
     wait_run,
     repo,
     github,  # noqa: F811
 ):
-    """Origin lacks the user's own commit (no `pushed_main`): the card says so once and the
-    user's next click goes; take_in's is told so at every call - after both its cards were Run,
-    nothing went up (the push's asking comes first: `_pr_now` reaches origin)."""
+    """3: origin lacks the user's own commit (no `pushed_main`), as this repository last fetched
+    it: take_in is told so before anyone is asked to Run a card, at every call - nothing goes up,
+    gh is not asked either."""
     from tests.test_dal_takim import gh_calls
 
     bare, log = github
@@ -290,12 +300,270 @@ def test_a_pull_request_the_cards_own_question_holds_waits_at_every_call(
     wait_run(client, cid, run_id, timeout=LONG)
     for n in (1, 2):
         model_of(client).by_agent["Lead"] += [take("pull_request", id=f"p{n}"), text("waits")]
-        run_id = said_later(client, cid, "open a pull request for it")
-        for _line in (1, 2):
-            asked = wait_status(client, cid, "waiting_approval")["commands"][-1]
-            client.post(f"/api/commands/{asked['id']}/approve", json={})
-        snap = wait_run(client, cid, run_id, timeout=LONG)
-        assert result_of(model_of(client), f"p{n}").startswith("WAITS: "), n
-    assert git(bare, "branch", "--list") == ""  # (gh was asked whether it can - never to open)
-    assert not [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
-    assert card(snap)["status"] == "kept"
+        snap = wait_run(client, cid, said_later(client, cid, "a pull request"), timeout=LONG)
+        answer = result_of(model_of(client), f"p{n}")
+        assert answer.startswith("WAITS: ") and "origin" in answer, (n, answer)
+    assert snap["commands"] == [] and gh_calls(log) == []
+    assert git(bare, "branch", "--list") == "" and card(snap)["status"] == "kept"
+
+
+def approve_all(client, cid, run_id, wait_run):
+    """Run each card the turn asks, until it ends; the commands Run."""
+    import time
+
+    ran, deadline = [], time.monotonic() + scaled(60)
+    while time.monotonic() < deadline:
+        snap = client.get(f"/api/conversations/{cid}").json()
+        if snap["runs"][-1]["status"] not in ("waiting_approval", "running", "queued"):
+            break
+        waiting = [one for one in snap["commands"] if one["status"] == "proposed"]
+        for one in waiting:
+            ran.append(one["command"])
+            client.post(f"/api/commands/{one['id']}/approve", json={})
+        time.sleep(0.05)
+    return wait_run(client, cid, run_id, timeout=LONG), ran
+
+
+def test_a_pull_request_off_the_cards_branch_waits_before_any_ask(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    """1: made from main, the project on release now - no card says `--base main` for a request
+    gh would open into release: it waits, as a merge does, and nobody is asked."""
+    from tests.test_dal_takim import gh_calls, pushed_main
+
+    bare, log = github
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    git(repo, "checkout", "-q", "-b", "release")
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("waits")]
+    snap = wait_run(client, cid, said_later(client, cid, "a pull request"), timeout=LONG)
+    answer = result_of(model_of(client), "t")
+    assert answer.startswith("WAITS: made from main, the project is on release now"), answer
+    assert snap["commands"] == [] and gh_calls(log) == []
+
+
+def test_a_push_that_went_is_told_and_the_next_call_only_opens_the_request(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """2: the push goes, `gh pr create` fails once: the answer says it was pushed, the push's row
+    closes 0 and gh's 1; the next call asks gh alone and opens it - no second push."""
+    from app.agent.take_in_texts import PUSHED_ONLY
+    from tests.test_dal_takim import gh_calls, pushed_main
+
+    bare, log = github
+    once = tmp_path / "fail-once"
+    once.write_text("x")
+    monkeypatch.setenv("FAKE_GH_FAIL_ONCE", str(once))
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("half")]
+    snap, ran = approve_all(client, cid, said_later(client, cid, "a pull request"), wait_run)
+    answer = result_of(model_of(client), "t")
+    sha = git(bare, "rev-parse", "refs/heads/koloni/fix")
+    assert answer.startswith(
+        PUSHED_ONLY.split("{why}")[0].format(sha=sha[:12], branch="koloni/fix")
+    )
+    assert [(c["command"].split()[:2], c["exit_code"]) for c in snap["commands"]] == [
+        (["git", "push"], 0),
+        (["gh", "pr"], 1),
+    ]
+    model_of(client).by_agent["Lead"] += [take("pull_request", id="p2"), text("sent")]
+    snap, ran = approve_all(client, cid, said_later(client, cid, "again"), wait_run)
+    assert [one.split()[:2] for one in ran] == [["gh", "pr"]]  # (no second push asked)
+    assert result_of(model_of(client), "p2").startswith("PULL REQUEST ")
+    assert git(bare, "rev-parse", "refs/heads/koloni/fix") == sha
+    assert len([one for one in gh_calls(log) if one[:2] == ["pr", "create"]]) == 2
+
+
+def test_a_push_of_a_workflow_file_says_so_on_its_card(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    """6: nothing enters the local project by a pull request, so a workflow file is pushed - its
+    push's card says that it runs by itself on GitHub once pushed."""
+    from app.agent.take_in_texts import PUSH_GITHUB
+    from tests.test_claim_scenarios import write
+    from tests.test_dal_takim import pushed_main
+
+    coder = [
+        step(write(".github/workflows/ci.yml", "on: push\n", "w"), edit("two", "TWO-x")),
+        text("A"),
+    ]
+    client, cid, run_id = on_branch(make_client, repo, coder)
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
+    run_id = said_later(client, cid, "a pull request")
+    snap = wait_status(client, cid, "waiting_approval")
+    (call,) = [one for one in snap["tool_calls"] if one["name"] == "take_in"]
+    assert PUSH_GITHUB.format(files=".github/workflows/ci.yml") in call["why_asked"], call
+    client.post(f"/api/runs/{run_id}/cancel")
+    wait_run(client, cid, run_id, timeout=LONG)
+
+
+def test_a_discard_keeps_a_worktree_whose_head_is_a_commit_on_no_branch(
+    make_client, wait_run, project_dir
+):
+    """4: a detached HEAD with a commit no branch holds - the discard never drops it."""
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    folder = Path(card(snap)["kept_in"])
+    git(folder, "checkout", "-q", "--detach")
+    (folder / "extra.txt").write_text("x\n")
+    git(folder, "add", "extra.txt")
+    git(folder, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-qm", "off branch")
+    sha = git(folder, "rev-parse", "HEAD")
+    model_of(client).by_agent["Lead"] += [take("discard"), text("left")]
+    snap = wait_run(client, cid, said_later(client, cid, "drop it"), timeout=LONG)
+    assert folder.exists() and git(folder, "rev-parse", "HEAD") == sha
+    assert card(snap)["taken"]["left"] == str(folder)
+
+
+def test_a_discard_whose_folder_could_not_be_deleted_says_what_the_next_start_leaves(
+    make_client, wait_run, project_dir, monkeypatch
+):
+    """7c: the folder held nothing of its own, its delete failed: the answer and the card say what
+    is true after the next start's sweep - the branch, no folder."""
+    from app.agent.merge import recover_copies
+    from app.workspace import copies
+
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    folder = Path(card(snap)["kept_in"])
+    tip = git(project_dir, "rev-parse", "koloni/two")
+
+    def held_open(*_args, **_more):
+        raise OSError("held open")
+
+    monkeypatch.setattr(copies, "remove", held_open)
+    model_of(client).by_agent["Lead"] += [take("discard"), text("left")]
+    snap = wait_run(client, cid, said_later(client, cid, "drop it"), timeout=LONG)
+    where = LEFT_ON_BRANCH.format(branch="koloni/two", tip=tip[:12])
+    assert result_of(model_of(client), "t") == DISCARDED.format(name="Coder", where=where)
+    assert "left" not in card(snap)["taken"]
+    monkeypatch.undo()
+    runner = client.app.state.runner
+    recover_copies(runner._factory, runner.settings.runtime_root)
+    assert not folder.exists() and git(project_dir, "rev-parse", "koloni/two") == tip
+
+
+def test_a_second_call_is_told_what_was_done_not_that_it_is_in(make_client, wait_run, project_dir):
+    """5: after a discard, a second discard and a merge are told it was discarded - never that the
+    work is in the project."""
+    from app.agent.take_in_texts import ALREADY_DISCARDED
+
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    lead = [take("discard"), take("discard", id="d2"), take("merge", id="m"), text("x")]
+    model_of(client).by_agent["Lead"] += lead
+    wait_run(client, cid, said_later(client, cid, "drop it"), timeout=LONG)
+    for one in ("d2", "m"):
+        assert result_of(model_of(client), one) == ALREADY_DISCARDED.format(name="Coder")
+
+
+def test_a_discard_of_a_card_kept_for_a_reason_but_a_secret_goes(
+    make_client, wait_run, project_dir
+):
+    """11 (the owner's decision): only the three secret kinds keep a card from take_in's discard;
+    a branch whose commit git refused, or with no start, may be discarded - nothing is destroyed."""
+    from app.db.models import Merge
+
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    with client.app.state.runner._factory() as session:
+        merge = session.get_one(Merge, card(snap)["id"])
+        merge.taken = {"waits": True, "why": "its branch koloni/two could not be committed: x"}
+        session.commit()
+    model_of(client).by_agent["Lead"] += [take("discard"), text("x")]
+    snap = wait_run(client, cid, said_later(client, cid, "drop it"), timeout=LONG)
+    assert result_of(model_of(client), "t").startswith("DISCARDED: ")
+    assert card(snap)["status"] == "discarded" and "koloni/two" in branches(project_dir)
+
+
+def test_a_pull_request_or_a_discard_is_never_stamped_as_the_plans(monkeypatch):
+    """10: "on the plan you approved" only of a merge - a plan names the work it takes in, never
+    a push or a discard."""
+    from app.agent import take_in_ways
+    from app.agent.ctx import Ctx
+    from app.db.models import Merge
+
+    monkeypatch.setattr(take_in_ways, "plan_work", lambda *_args: "plan")
+    lead = Ctx("r", "c", None, "lead", "Lead", (), 0)
+    merge = Merge(taken={"waits": True})
+    assert take_in_ways._by_lead(None, lead, merge, None, ["a.txt"], merged=True)["plan"] is True
+    assert "plan" not in take_in_ways._by_lead(None, lead, merge, None, [])
+
+
+def test_decided_for_you_says_a_discard_and_a_pull_request_by_what_was_done(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    """13: the decision rows of the model's pull request and discard."""
+    from tests.test_dal_takim import pushed_main
+
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request", said="open a PR"), text("x")]
+    approve_all(client, cid, said_later(client, cid, "open a PR"), wait_run)
+    pid = client.get("/api/projects").json()[0]["id"]
+    (row,) = [
+        r
+        for r in client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+        if r["kind"] == "take_in"
+    ]
+    url = "https://github.com/owner/repo/pull/7"
+    assert (
+        row["what"]
+        == f"Sent Coder's work as a pull request ({url}) - quoting words it gave as yours"
+    )
+    assert row["undo_reason"] == "the pull request is on GitHub: close it there"
+
+
+def test_decided_for_you_says_a_discard_left_the_branch(make_client, wait_run, project_dir):
+    client, cid, snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    model_of(client).by_agent["Lead"] += [take("discard"), text("left")]
+    wait_run(client, cid, said_later(client, cid, "drop it"), timeout=LONG)
+    pid = client.get("/api/projects").json()[0]["id"]
+    (row,) = [
+        r
+        for r in client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+        if r["kind"] == "take_in"
+    ]
+    assert row["what"] == "Discarded Coder's work, left on branch koloni/two - on its own judgement"
+    assert row["undo_reason"] == "its branch koloni/two is kept in git"
+
+
+def test_a_stop_between_the_two_asks_closes_the_allowed_push_as_not_run(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    """12: a Stop while gh's card waits: the push Run before it never ran - its row says so."""
+    from tests.test_dal_takim import pushed_main
+
+    bare, _log = github
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
+    run_id = said_later(client, cid, "a pull request")
+    asked = wait_status(client, cid, "waiting_approval")["commands"][-1]
+    client.post(f"/api/commands/{asked['id']}/approve", json={})
+    wait_status(client, cid, "waiting_approval")
+    client.post(f"/api/runs/{run_id}/cancel")
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (push,) = [one for one in snap["commands"] if one["id"] == asked["id"]]
+    assert (push["status"], push["exit_code"], push["output"]) == ("exited", 1, NOT_SENT), push
+    assert git(bare, "branch", "--list") == "main" and card(snap)["status"] == "kept"

@@ -246,6 +246,7 @@ from app.agent.summary import _theirs as _theirs
 from app.agent.summary import _trim_to_budget as _trim_to_budget
 from app.agent.summary import compact_at as compact_at
 from app.agent.take_in_mixin import NO_BRANCH_ASK, held_name, paths_said, waiting_branch
+from app.agent.take_in_ways import origin_here
 from app.agent.talk_mixin import AGENT_STEERED as AGENT_STEERED
 from app.agent.talk_mixin import MESSAGE_WENT as MESSAGE_WENT
 from app.agent.talk_mixin import SENT_WHILE_IT_WORKS as SENT_WHILE_IT_WORKS
@@ -2684,11 +2685,7 @@ class AgentRunner(
         since the click's look (`seen`, its digest); what the branch was made from is not known;
         `_sent` or the push refuses; no pull request opened."""
         branch = copy.branch or ""
-        with self._factory() as session:
-            notes = (session.get_one(Agent, ctx.agent_id).report or "").strip()
-        known = copy.every_secret()  # (its files' names too)
-        body = pr_words.team_pr_body(first, ctx.name, branch, look["files"], notes, known)
-        title = pr_words.titled(first, known)  # (a secret by its shape alone too)
+        title, body = self._pr_words(ctx, copy, look, first)
         if sent.get("tip") == look["tip"]:
             sha = sent["sha"]  # (pushed already: only the pull request failed - opened again)
         else:
@@ -2734,7 +2731,19 @@ class AgentRunner(
             "pushed": f"origin/{branch}",
         }
 
-    async def _pr_asks(self, copy: copies.Copy) -> str | None:
+    def _pr_words(self, ctx: Ctx, copy: copies.Copy, look: dict, first: str) -> tuple[str, str]:
+        """A branch's pull request's title and body (`_pull_request`; take_in's ask shows them):
+        the task, its files and the agent's notes, each secret KOLONİ knows masked - in the title
+        by its shape too."""
+        with self._factory() as session:
+            notes = (session.get_one(Agent, ctx.agent_id).report or "").strip()
+        known = copy.every_secret()  # (its files' names too)
+        body = pr_words.team_pr_body(
+            first, ctx.name, copy.branch or "", look["files"], notes, known
+        )
+        return pr_words.titled(first, known), body
+
+    async def _pr_asks(self, copy: copies.Copy, here: bool = False) -> str | None:
         """Why a pull request of this branch waits for a click at every level, Full auto too - an
         agent may have copied the user's work into a commit of its own, which its history does not
         show: origin did not answer (`PR_NO_ORIGIN`); the user has commits origin lacks, or a stash
@@ -2743,7 +2752,9 @@ class AgentRunner(
         began from their uncommitted work (`PR_SNAPSHOT`). None where none of these is so."""
         under = copies.folders(self.settings.runtime_root)
         try:  # (origin asked once, for both)
-            origin = await asyncio.to_thread(git.origin_held, copy.project)
+            # (`here`: what this repository last fetched of origin - nothing reaches out)
+            held = origin_here if here else git.origin_held
+            origin = await asyncio.to_thread(held, copy.project)
         except git.Refused as exc:
             return PR_NO_ORIGIN.format(why=exc)
         try:

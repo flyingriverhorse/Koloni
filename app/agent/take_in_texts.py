@@ -14,10 +14,11 @@ TAKE_IN_SCHEMA = _fn(
     "waits on its branch, and its facts come under its report (WAITS: ...) or in the list of work "
     "still waiting, and whether it waits for the user. way merge (the default) brings its branch "
     "into the project's branch here as one commit. way pull_request pushes its branch to origin "
-    "on GitHub and opens a pull request into the project's branch; nothing is merged here, and "
-    "the push is asked about as any push is. way discard leaves the work out of the project: its "
-    "branch stays in git with all its commits, and only its worktree folder is removed - a "
-    "folder that holds files not committed, or a project with no git, keeps its folder on disk. "
+    "on GitHub as one commit and opens a pull request into the project's branch; nothing is "
+    "merged here, the branch stays here, and the push is asked about as any push is. way "
+    "discard leaves the work out of the project: its branch stays in git with all its commits, "
+    "and only its worktree folder is removed, with what git ignores there - a folder that holds "
+    "files not committed, or a project with no git, keeps its folder on disk. "
     "Take it in when you judge it ready - never "
     "where its facts say it waits for the user, nor where the user said they want to look at it "
     "first or that it should not go in yet. KOLONİ runs no test before it goes in: its agent's "
@@ -28,8 +29,9 @@ TAKE_IN_SCHEMA = _fn(
     "it out again with the git tool's revert of the MERGED commit, and say so. Left alone, it "
     "waits for the user on its card. KOLONİ does the work and records that you decided, which "
     "way, and on which words. The answer's first line is MERGED (with its commit, where one was "
-    "made), PULL REQUEST (with its address), DISCARDED (with where the work is now), ALREADY IN "
-    "or WAITS: <why> - then nothing was done with it: tell the user so.",
+    "made), PULL REQUEST (with its address), PUSHED (sent, no pull request opened yet), "
+    "DISCARDED (with where the work is now), ALREADY IN or ALREADY DONE, or WAITS: <why> - then "
+    "nothing was done with it: tell the user so.",
     {
         "agent": {
             "type": "string",
@@ -132,15 +134,29 @@ MERGED_NOTHING = (
 WAITS = "WAITS: {why}. Nothing was done with it: tell the user it waits on its card."
 # ...way pull_request: the branch pushed and its pull request opened (`_pr_waiting`).
 SENT = (
-    "PULL REQUEST {url}: {branch} was pushed to origin and a pull request opened into {into}; "
-    "nothing was merged here."
+    "PULL REQUEST {url}: {branch} was pushed to origin as one commit and a pull request opened "
+    "into {into}; nothing was merged here."
+)
+# ...where its branch stays here (`keep_branch`: not where a secret KOLONİ knows is in its commits).
+STAYS_HERE = "The branch stays here, with all its commits."
+# ...the push went, `gh pr create` did not (`_pr_waiting`): the next call opens it, no second push.
+PUSHED_ONLY = (
+    "PUSHED {sha}: {branch} was pushed to origin as one commit, but no pull request was opened "
+    "({why}). Call take_in with way pull_request again to open it - nothing is pushed twice."
+)
+# ...and on the push's own command row, which went (its exit 0).
+PUSHED_ROW = "Pushed {branch} to origin as one commit {sha}."
+# ...the reason on its push's card where the branch changes a file under .github (`steering`).
+PUSH_GITHUB = (
+    "it pushes {files} to GitHub - workflows and actions there run by themselves once pushed"
 )
 # ...way discard: where the work is now (k-take-in-way, 0.2.1: the Orchestrator's discard destroys
 # nothing that holds work - the branch stays, a folder holding what git does not is kept on disk).
 DISCARDED = "DISCARDED: {name}'s work is not in the project. {where}"
 LEFT_ON_BRANCH = (
     "It is left on branch {branch} at commit {tip}: git keeps it; only its worktree folder was "
-    "removed."
+    "removed, with what git ignores there. Told to go on (message_agent), its agent works on that "
+    "branch again."
 )
 LEFT_IN_FOLDER = "Its folder stays on disk as it was: {folder}"
 LEFT_BOTH = (
@@ -165,11 +181,21 @@ NOTHING_WAITS = "nothing named {name} waits to be taken in"
 ALREADY_IN = (
     "ALREADY IN: {name}'s work went into the project earlier in this turn; nothing more to do."
 )
+# ...and of a piece take_in sent as a pull request or discarded earlier in the turn: not in it.
+ALREADY_SENT = (
+    "ALREADY DONE: {name}'s work was sent as a pull request earlier in this turn ({url}); it is "
+    "not in the project, and nothing more is to do."
+)
+ALREADY_DISCARDED = (
+    "ALREADY DONE: {name}'s work was discarded earlier in this turn; it is not in the project."
+)
 
 # T1 - the app's own words beside the measured ones (not measured: KOLONİ's reasons, no decision
 # of the model's rests on them alone).
 # ...where a file of it would not go in with nobody asked, after all (it changed meanwhile).
 NOT_ALONE = "a file of it changed or could not be taken as it was: its card shows which"
+# ...where the user's own click on its card is being carried out right now (`decide_kept`).
+DECIDING = "the user is deciding it on its card right now"
 # T1, round 3 (the security review): a name that fits more than one waiting piece, with the
 # handles the waiting list gives them ("Coder #3f2a91").
 NAMES_MORE = '"{name}" names more than one piece that waits: {handles} - call take_in with one'
