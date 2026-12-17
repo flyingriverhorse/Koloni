@@ -891,8 +891,8 @@ class CommandRunner:
         timeout: int | None,
         heard: dict | None = None,
     ) -> Ended:
-        """Watch a started command to its end and record it: how it ended, its exit code,
-        its output, and why it failed to start if it did. Raises CancelledError, once that is
+        """Watch a started command to its end and record it: how it ended, its exit code and
+        its output. Raises CancelledError, once that is
         recorded, where it was stopped. `heard`: what a server said of its address."""
         state = {"truncated": False}
         drain = asyncio.ensure_future(self._drain(cid, command_id, running, state, heard))
@@ -924,15 +924,10 @@ class CommandRunner:
         if mask is not None and (rest := mask.flush()) and not state["truncated"]:
             self._add_output(cid, command_id, rest, state)
         output = self._live.get(command_id, (cid, ""))[1]
-        failure = None
-        if status == "exited" and code is not None:
-            failure = running.start_failure(code, output)
-        if failure:
-            status = "failed_to_start"
         self._finish(cid, command_id, status, code, state["truncated"])
         if cancelled:
             raise asyncio.CancelledError
-        return status, code, output, failure
+        return status, code, output
 
     _told = staticmethod(told)  # (`app.shell.foreground.told`)
 

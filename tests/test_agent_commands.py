@@ -343,6 +343,30 @@ def test_a_command_runs_in_the_requested_subfolder(make_client, wait_run, projec
     assert executor.started == [("ls", str((project_dir / "pkg").resolve()))]
 
 
+def test_a_pending_command_still_needs_the_decision_after_the_level_goes_up(
+    make_client, wait_run, project_dir
+):
+    executor = ScriptedExecutor([Script(["ok"])])
+    client, _ = make_client([cmd(), text("done")], executor=executor)
+    cid, run_id = start(client, project_dir)
+    command = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert (
+        client.patch(
+            f"/api/conversations/{cid}",
+            json={"permission_mode": "full_auto"},
+            headers={"Origin": "http://127.0.0.1:8790"},
+        ).status_code
+        == 200
+    )
+    time.sleep(0.2)
+    still = client.get(f"/api/conversations/{cid}").json()
+    assert still["commands"][0]["status"] == "proposed" and executor.started == []
+
+    approve(client, command["id"])
+    snap = wait_run(client, cid, run_id)
+    assert snap["commands"][0]["location"] == "host"
+
+
 def test_removing_a_rule_makes_the_command_ask_again(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([Script(["a"]), Script(["b"])])
     client, _ = make_client([cmd(), text("one"), cmd(id="k2"), text("two")], executor=executor)

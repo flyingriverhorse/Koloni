@@ -91,7 +91,6 @@ class Script:
     hold: object | None = None  # a tests.conftest.Gate: stay running until released
     start_error: str | None = None
     kill_seconds: float = 0.0  # how long kill() takes
-    start_failure: str | None = None  # reported after exit, like docker run exiting 125
     linger: bool = False  # the process exits but its output stream never ends
     writes: dict[str, str] = field(default_factory=dict)  # files it writes as it starts, by cwd
     # (a Gate, a chunk): after `chunks`, each printed once its gate is released
@@ -134,14 +133,9 @@ class ScriptedCommand:
         self._closed = True
         self._executor.closed.append(self._id)
 
-    def start_failure(self, code: int, output: str) -> str | None:
-        return self._script.start_failure
-
 
 class ScriptedExecutor:
     """An Executor that plays scripts instead of starting processes."""
-
-    location = "host"
 
     def __init__(self, scripts):
         self.scripts = list(scripts)

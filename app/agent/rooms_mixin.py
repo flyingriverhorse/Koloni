@@ -425,11 +425,11 @@ class RoomsMixin:
         """Run the learn tool: an expert reads its sources again and has its guide written - as
         Learn on its Knowledge tab, on the model it learns with, else its own - once a turn. Returns
         ("succeeded", words); ToolError where the role has no sources to learn or learns only on the
-        Memory page's sources, a web tool of its sources is switched off on the Tools page, the
-        project's network access is off, it learned in this turn already, or more than 30 requests a
+        Memory page's sources, a web tool of its sources is switched off on the Tools page, it
+        learned in this turn already, or more than 30 requests a
         minute go out of the conversation. Its plain GETs go on the user's leave for its sources
         (`app.memory.knowledge`; `_open_agent` gives it this only under an opener that makes web
-        requests); never from a project whose network is off."""
+        requests)."""
         if LEARN not in ctx.tools:  # (no role lists it: the role's gate does not hold it)
             raise ToolError(
                 "learn is not available while answering a message: if your guide is old, say so"

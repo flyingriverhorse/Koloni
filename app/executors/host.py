@@ -190,11 +190,6 @@ class ProcessCommand:
         """Called once the command is over: nothing it started is left running."""
         await self.kill()
 
-    def start_failure(self, code: int, output: str) -> str | None:
-        """Always None: no exit of a command on this machine is told apart as a start that
-        failed."""
-        return None
-
     async def _kill_tree(self) -> None:
         """End the tree: terminate the job; without one, `taskkill /F /T` on Windows, SIGKILL to
         the process group elsewhere."""
@@ -252,8 +247,6 @@ def command_env(passed: str | None = None) -> dict[str, str]:
 class HostExecutor:
     """Runs commands on this machine, in the folder given, as the app's own user.
     `pass_env`: the secret variables it is given all the same (a project's `pass_env`)."""
-
-    location = "host"
 
     def __init__(self, pass_env: str | None = None):
         self._pass_env = pass_env  # the secret variables it is given all the same

@@ -290,29 +290,6 @@ async def test_exit_code_reflects_the_last_statement(tmp_path, command, expected
     assert code == expected
 
 
-# I2 — an executor that says, after the exit, that the command never really started
-
-
-def test_a_start_failure_reported_after_exit_is_recorded_as_not_started(
-    make_client, wait_run, project_dir
-):
-    executor = ScriptedExecutor(
-        [
-            Script(
-                ["docker: Error response from daemon: mounts denied\n"],
-                exit_code=125,
-                start_failure="Docker could not start the container: mounts denied",
-            )
-        ]
-    )
-    client, model = make_client([cmd(), text("cannot")], executor=executor)
-    cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["status"] == "failed_to_start"
-    assert snap["tool_calls"][0]["status"] == "failed"
-    assert "mounts denied" in model.calls[1][-1]["content"]
-
-
 # I6 — a model that is slow to start answering is not a stalled model
 
 

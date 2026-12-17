@@ -29,15 +29,9 @@ class RunningCommand(Protocol):
         """The command is over: release it and leave nothing it started running."""
         ...
 
-    def start_failure(self, code: int, output: str) -> str | None:
-        """If this exit means the command never really started, say why; else None."""
-        ...
-
 
 class Executor(Protocol):
     """A place that runs commands: `start` starts one there."""
-
-    location: str  # "host"
 
     async def start(
         self,
