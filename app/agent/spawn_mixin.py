@@ -2409,11 +2409,11 @@ class SpawnMixin:
             # opener gave, one moved to - may cost money, and is the user's to say. And
             # only while that provider has room (wherever there is a subscription or a
             # credit that is enough, it may be used; an unknown must not
-            # block an API key whose credit KOLONİ cannot read): known at its plan's limit,
-            # used up or out of credits, or - nothing known - its last run not ended well
-            # (`has_room`), or the project over its month's budget, and the card waits for
-            # the user. (One past the limit the user set for it is not opened at all:
-            # `past_its_limit` in `_spawn_one`.)
+            # block an API key whose credit KOLONİ cannot read): known at its plan's limit
+            # with no credits to run on, used up or out of credits, or - nothing known - its
+            # last run not ended well (`has_room`), or the project over its month's budget,
+            # and the card waits for the user. (One past the limit the user set for it is not
+            # opened at all: `past_its_limit` in `_spawn_one`.)
             conversation = session.get_one(Conversation, ctx.cid)
             own = would_run(
                 session, find_role(session, child.role), conversation, tools=child.tools

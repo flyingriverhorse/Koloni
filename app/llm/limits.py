@@ -873,6 +873,18 @@ def at_limit(reading: dict, model: str | None = None) -> bool:
     return bool(reading.get("reached")) or bool(full)
 
 
+def plan_holds(reading: dict, model: str | None = None) -> bool:
+    """Whether a reading holds work back now: its limit reached (`at_limit`) and no credits to run
+    on - Codex's `has_credits` or `unlimited` say so: the work the user types runs on them too
+    (17 Dec 2026). Claude Code's, Copilot's and agy's readings say no credits: theirs hold.
+    shortcut: Codex's credits are as old as its last reading (a run's own word, Read now): credits
+    gone since start the work once, which fails in sight; age them once a Codex run with its credits
+    gone is measured."""
+    credits = reading.get("credits") or {}
+    on_credits = credits.get("has_credits") is True or credits.get("unlimited") is True
+    return at_limit(reading, model) and not on_credits
+
+
 def _loaded(row: LimitReading | None) -> dict:
     """A reading as the database keeps it, its times read back; {} for none."""
     return (
@@ -1430,27 +1442,32 @@ def has_room(
     model: str | None = None,
 ) -> str | None:
     """Why a provider has room now, from its last reading (`Limits.last`), or None.
-    It is what of its plan is used; or, where nothing of it is known (most API keys: their credit is
-    not read), that its last run ended well. None where it is known to have none - its plan at its
-    limit or used up, its credits out - and where nothing is known and its last run did not end well
-    (a credit or rate-limit failure among others) or it has not run, unless `never_ran_is_room`, the
-    opener's yes to a sub-agent: what has neither run out nor gone over a limit may be used
-    (`Limits.with_room`'s advice names only one known to have room). `model`: the one it would run,
-    where that is known (`at_limit`)."""
+    It is what of its plan is used - at its limit, that the account's credits carry it
+    (`plan_holds`); or, where nothing of it is known (most API keys: their credit is not read), that
+    its last run ended well. None where it is known to have none - its plan at its limit with no
+    credits to run on, a plan key's quota used up, its credits out - and where nothing is known and
+    its last run did not end well (a credit or rate-limit failure among others) or it has not run,
+    unless `never_ran_is_room`, the opener's yes to a sub-agent: what has neither run out nor gone
+    over a limit may be used (`Limits.with_room`'s advice names only one known to have room).
+    `model`: the one it would run, where that is known (`at_limit`)."""
+    credits = reading.get("credits") or {}
     if (
-        at_limit(reading, model)
+        plan_holds(reading, model)
         or reading.get("used_up")
-        or (reading.get("credits") or {}).get("has_credits") is False
+        or (credits.get("has_credits") is False and credits.get("unlimited") is not True)
     ):
         return None
-    known = [w for w in reading.get("windows") or [] if w["used_percent"] is not None]
-    if known:
-        used = ", ".join(
-            f"{w['used_percent']:g}% of its "
-            + (f"{w['minutes']}-minute" if w["minutes"] else w["name"] or "one")
-            + " window used"
-            for w in known
-        )
+    used = ", ".join(
+        f"{w['used_percent']:g}% of its "
+        + (f"{w['minutes']}-minute" if w["minutes"] else w["name"] or "one")
+        + " window used"
+        for w in reading.get("windows") or []
+        if w["used_percent"] is not None
+    )
+    if at_limit(reading, model):  # (not held: the account's credits carry it - `plan_holds`)
+        used = f"its plan is at its limit{f' ({used})' if used else ''}"
+        used += "; the account's credits carry it"
+    if used:
         return f"{used}; read {reading['read_at']:%Y-%m-%d %H:%M} UTC"
     # (Of the runs that ended by themselves: the user's Stop, or a restart, says nothing of it.)
     last = session.scalars(
