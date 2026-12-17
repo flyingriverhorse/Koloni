@@ -66,29 +66,16 @@ def test_permission_levels(client, project_dir):
     conv = client.post(f"/api/projects/{pid}/conversations").json()
     assert conv["permission_mode"] == "full_auto"
     at = f"/api/conversations/{conv['id']}"
-
-    def now():
-        kept = client.get(at).json()["conversation"]
-        return kept["permission_mode"], kept["title"]
-
-    # A level raised is leave given - at full auto nothing is asked about - so only the
-    # app's own page gives it: a command an agent runs against the app's address says no
-    # Origin. Nothing of a request that is refused is kept.
-    before = "full_auto"
-    for raised in ("full_auto",):
-        for said in ({}, {"Origin": ""}, {"Origin": "http://evil.example"}):
-            refused = client.patch(
-                at, json={"permission_mode": raised, "title": "raised"}, headers=said
-            )
-            assert refused.status_code == 403 and now() == (before, conv["title"]), (raised, said)
-        patched = client.patch(at, json={"permission_mode": raised}, headers=OWN)
-        assert patched.status_code == 200 and patched.json()["permission_mode"] == raised
-        # the level it is at is no raise
-        assert client.patch(at, json={"permission_mode": raised}).status_code == 200
-        before = raised
-    # ...and lowering it needs nothing more than any other setting
-    lowered = client.patch(at, json={"permission_mode": "full_auto"})
-    assert lowered.json()["permission_mode"] == "full_auto"
-    # (Ask before changes is gone, 0.2.0: no level, nor read as another)
-    for gone in ("yolo", "ask"):
-        assert client.patch(at, json={"permission_mode": gone}).status_code == 422
+    # One level since 0.2.1: the level a chat is at is no raise, from anywhere.
+    for said in ({}, {"Origin": ""}, OWN):
+        kept = client.patch(at, json={"permission_mode": "full_auto"}, headers=said)
+        assert (kept.status_code, kept.json()["permission_mode"]) == (200, "full_auto"), said
+    evil = {"Origin": "http://evil.example"}  # (a foreign page: refused as before)
+    assert client.patch(at, json={"permission_mode": "full_auto"}, headers=evil).status_code == 403
+    # (Ask before changes is gone, 0.2.0, Auto-edit files 0.2.1: no level, nor read as another -
+    # Auto-edit refused by name)
+    for gone in ("yolo", "ask", "auto_edit"):
+        refused = client.patch(at, json={"permission_mode": gone}, headers=OWN)
+        assert refused.status_code == 422, gone
+    assert "Auto-edit is gone in 0.2.1" in refused.text
+    assert client.get(at).json()["conversation"]["permission_mode"] == "full_auto"

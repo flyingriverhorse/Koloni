@@ -146,7 +146,8 @@ def read_in(prompt):
 
 # --- the one rule, pure -----------------------------------------------------------------------
 
-LEVELS = ("full_auto", "full_auto", "unwatched", "away", "off")
+# (one level since 0.2.1; "away" and "off" as the rule still reads them)
+LEVELS = ("full_auto", "unwatched", "away", "off")
 ACTIONS = ("read_file", "list_dir", "search", "write_file", "edit_file", "run_command")
 WORDS = ("fine", "risky", "unasked")
 # What a read at Full auto in a chat you watch is not read for, no card, the judge not asked (0.1.13).
@@ -579,17 +580,6 @@ def test_a_change_or_a_run_outside_is_the_card_at_full_auto(
     assert executor.started == [] and kept(client) == []
 
 
-@pytest.mark.parametrize("mode", ["full_auto"])
-def test_below_full_auto_a_read_outside_is_the_card_as_before(
-    judging, wait_run, project_dir, other, mode
-):
-    client, _lead, judge, _ = judging([read(other / "notes.md"), text("read")], [said("fine")], [])
-    _pid, cid, run_id = start(client, project_dir, mode=mode)
-    decide(client, card(client, cid), "once")
-    (made,) = wait_run(client, cid, run_id)["tool_calls"]
-    assert made["status"] == "succeeded" and asked_of(judge) == [] and kept(client) == []
-
-
 def test_a_folder_the_user_allowed_reading_reads_as_before(judging, wait_run, project_dir, other):
     client, _lead, judge, _ = judging([read(other / "notes.md"), text("read")], [said("fine")], [])
     _pid, cid, run_id = start(client, project_dir, read_in=[str(other)])
@@ -862,18 +852,17 @@ def _judge_off(client):
         session.commit()
 
 
-@pytest.mark.parametrize("meanwhile", ["a key written", "the level lowered", "judge off", "words"])
+@pytest.mark.parametrize("meanwhile", ["a key written", "judge off", "words"])
 def test_what_changed_while_the_judge_looked_is_not_read_or_the_card(
     judging, wait_run, project_dir, other, meanwhile
 ):
     # (F3, D7 and the pins: all is looked at again once the judge answered)
-    from app.db.models import Conversation, Project
+    from app.db.models import Project
 
     target = other / "notes.md"
     box: dict = {}
     change = {
         "a key written": lambda: target.write_text(f"openai = {KEY}\n", encoding="utf-8"),
-        "the level lowered": lambda: _all(box["client"], Conversation, permission_mode="full_auto"),
         "judge off": lambda: _judge_off(box["client"]),
         "words": lambda: _all(box["client"], Project, rules="Never read outside the project."),
     }[meanwhile]

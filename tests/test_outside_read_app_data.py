@@ -178,7 +178,8 @@ PLACES = [
     ("~/Games/pfx/drive_c/users/me/AppData/Local/App", True, "too_broad"),
     ("~/Games/pfx/drive_c/users/me/AppData/LocalLow/App/save.json", False, "app_data"),
 ]
-LEVELS = ("full_auto", "full_auto", "unwatched", "away", "off")
+# (one level since 0.2.1; "away" and "off" as the rule still reads them)
+LEVELS = ("full_auto", "unwatched", "away", "off")
 # What a read at Full auto in a chat you watch is not read for, no card (0.1.13): the rest the card.
 NOT_READ_KINDS = {"plain", "app_data", "too_broad", "key", "odd", "never"}
 # What Full auto's judge is asked of, written out: anything else is the card.
@@ -630,19 +631,6 @@ def test_below_full_auto_nothing_of_the_file_is_read_before_the_card(
         assert len(looked) >= 1 and len(asked_of(judge)) == 1
     else:
         assert looked == [] and asked_of(judge) == []
-
-
-@pytest.mark.parametrize("mode", ["full_auto"])
-def test_below_full_auto_program_data_is_the_card_unasked(
-    judging, wait_run, project_dir, data, mode
-):
-    client, _lead, judge, _ = judging(
-        [read(data / "settings.toml"), text("read")], [said("fine")], []
-    )
-    _pid, cid, run_id = start(client, project_dir, TASK, mode=mode)
-    decide(client, card(client, cid), "once")
-    (made,) = wait_run(client, cid, run_id)["tool_calls"]
-    assert made["status"] == "succeeded" and asked_of(judge) == [] and kept(client) == []
 
 
 @pytest.mark.parametrize("how", ["write", "run"])

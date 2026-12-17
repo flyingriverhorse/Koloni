@@ -306,9 +306,9 @@ def test_a_chat_with_no_folder_takes_plan_first_and_plans_once_moved(client, pro
     assert (moved.json()["permission_mode"], moved.json()["plan_first"]) == ("full_auto", True)
 
 
-def test_a_chat_asked_for_from_elsewhere_stays_at_auto_edit_moved_or_raised(client, project_dir):
-    """A move applies nothing of Settings again (and is the user's alone); raising the level is
-    the user's, as before."""
+def test_a_chat_asked_for_from_elsewhere_is_at_full_auto_moved_or_not(client, project_dir):
+    """A move applies nothing of Settings again (and is the user's alone); one level since 0.2.1:
+    the level it is at is no raise, from anywhere."""
     pid = _project(client, project_dir)
     set_settings(client, new_chat_mode="full_auto")
     plain = _chat(client, headers=NO_ORIGIN)
@@ -317,14 +317,14 @@ def test_a_chat_asked_for_from_elsewhere_stays_at_auto_edit_moved_or_raised(clie
     moved = client.patch(url, json={"project_id": pid}, headers=OWN)
     assert moved.status_code == 200, moved.text
     assert moved.json()["permission_mode"] == "full_auto"
-    raised = client.patch(url, json={"permission_mode": "full_auto"}, headers=NO_ORIGIN)
-    assert raised.status_code == 403
+    same = client.patch(url, json={"permission_mode": "full_auto"}, headers=NO_ORIGIN)
+    assert same.status_code == 200, same.text
     assert client.get(url).json()["conversation"]["permission_mode"] == "full_auto"
 
 
 def test_no_chat_takes_a_message_from_no_page_however_it_was_made(make_client, project_dir):
     """The two rules meet: a chat the page starts at Settings' Full auto takes no message from no
-    page (403); one started from no page is at Auto-edit files, and takes none either (0.2.0)."""
+    page (403); one started from no page is at Full auto too, and takes none either (0.2.0)."""
     client, model = make_client([cmd()])
     pid = _project(client, project_dir)
     set_settings(client, new_chat_mode="full_auto")
