@@ -165,6 +165,44 @@ def test_a_no_on_the_card_does_nothing_and_the_orchestrator_is_told(make_client,
     assert done["status"] == "denied"
 
 
+def test_at_auto_edit_staging_is_not_asked_about_and_a_commit_and_a_push_are(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    run(repo, "switch", "-q", "-c", "feat/halve")
+    (repo / "new.txt").write_text("new\n")
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts(
+            {"action": "stage", "paths": ["new.txt"]},
+            {"action": "commit", "message": "Add new", "signoff": True},
+            {"action": "push", "publish": True},
+        ),
+        permission_mode="full_auto",
+    )
+    # (a commit runs the repository's hooks: a card, as a typed `git commit` is there)
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
+        ("git add -- new.txt", "exited"),
+        ("git commit --signoff -m 'Add new'", "proposed"),
+    ]
+    assert run(repo, "rev-parse", "HEAD") == run(repo, "rev-parse", "main")
+    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
+    snap = wait_status(client, cid, "waiting_approval")
+    assert [(one["command"], one["status"]) for one in snap["commands"]][1:] == [
+        ("git commit --signoff -m 'Add new'", "exited"),
+        ("git push -u origin feat/halve", "proposed"),
+    ]
+    assert "feat/halve" not in run(origin, "branch", "--list")
+    client.post(f"/api/commands/{snap['commands'][-1]['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert run(origin, "rev-parse", "feat/halve") == run(repo, "rev-parse", "HEAD")
+    assert "Signed-off-by: The User" in run(repo, "log", "-1", "--format=%b")
+
+
 def test_a_push_to_main_is_asked_about_at_full_auto_too(make_client, wait_run, repo, origin):  # noqa: F811
     (repo / "a.txt").write_text("changed\n")
     run(repo, "commit", "-q", "-am", "mine")

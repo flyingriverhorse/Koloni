@@ -314,3 +314,47 @@ def test_a_searchs_paths_are_read_from_where_it_runs(tmp_path):
 
 def run_in(command, cwd=None, id="c"):
     return step(call("run_command", {"command": command, **({"cwd": cwd} if cwd else {})}, id))
+
+
+@pytest.mark.usefixtures("map_ready")
+def test_the_users_own_test_command_runs_unasked_in_its_part_below_full_auto(
+    make_client, wait_run, tmp_path
+):
+    """Slice 4: what the user wrote for a part counts as a ticked rule there - exactly it, in
+    that folder; KOLONİ's guess, another folder or a further argument are asked as before."""
+    lines = [
+        ("pytest -q", None),
+        ("pytest -q", "core"),
+        ("pytest -q", "."),
+        ("npm test", "web"),
+        ("pytest -q --tb=short", None),
+    ]
+    client, model, pid, cid = in_part(
+        make_client,
+        two_parts(tmp_path / "repo"),
+        [*(run_in(line, cwd, f"c{at}") for at, (line, cwd) in enumerate(lines)), text("done")],
+        ran=2,
+        permission_mode="full_auto",
+    )
+    assert (
+        client.put(
+            f"/api/projects/{pid}/map/test", json={"path": "core/", "command": "pytest -q"}
+        ).status_code
+        == 200
+    )
+    run_id = go(client, cid)
+    for at in (3, 4, 5):
+        card = waiting(client, cid, at)[at - 1]
+        client.post(f"/api/commands/{card['id']}/reject")
+    snap = wait_run(client, cid, run_id, timeout=15)
+    assert [(c["command"], c["cwd"], c["status"]) for c in snap["commands"]] == [
+        ("pytest -q", "core", "exited"),
+        ("pytest -q", "core", "exited"),
+        ("pytest -q", ".", "rejected"),
+        ("npm test", "web", "rejected"),
+        ("pytest -q --tb=short", "core", "rejected"),
+    ]
+    assert (
+        'its test command is "pytest -q", run in that folder (the user\'s own: run_command '
+        "runs it there without a card, as it is)"
+    ) in model.calls[0][0]["content"]

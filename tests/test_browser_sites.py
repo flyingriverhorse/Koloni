@@ -349,6 +349,36 @@ def test_a_site_marked_ask_first_is_asked_at_full_auto_and_this_time_keeps_no_ru
     assert [(r["host"], r["ask_first"]) for r in snap["allowed_web"]] == [("site.test", True)]
 
 
+def test_an_allowed_site_opens_unasked_below_full_auto_and_a_no_is_on_record_as_denied(
+    fake, site, make_client, wait_run, project_dir
+):
+    port, asked = site
+    client, _pid, cid = _setup(
+        make_client,
+        project_dir,
+        [
+            step(call("browser_open", {"url": f"http://site.test:{port}/"}, "b1")),
+            step(call("browser_open", {"url": f"http://other.test:{port}/"}, "b2")),
+            text("done"),
+        ],
+        "full_auto",
+    )
+    _allow(client, cid, "site.test")
+    run_id = _go(client, cid)
+    card = _asked(client, cid)
+    assert card["host"] == "other.test"
+    assert client.post(f"/api/web-requests/{card['id']}/reject").status_code == 200
+    wait_run(client, cid, run_id)
+    opened = [
+        t
+        for t in client.get(f"/api/conversations/{cid}").json()["tool_calls"]
+        if t["name"] == "browser_open"
+    ]
+    assert [t["status"] for t in opened] == ["succeeded", "denied"]
+    assert "declined this site" in opened[1]["result"]
+    assert asked == ["/"]  # (other.test was never asked for)
+
+
 def test_at_full_auto_a_site_not_on_the_list_opens_unasked_and_is_not_listed(
     fake, site, make_client, wait_run, project_dir
 ):

@@ -227,6 +227,25 @@ def test_a_later_round_that_scores_lower_leaves_the_best_work_and_is_told_what_i
     assert "KOLONİ's measure" not in next(a["task"] for a in snap["agents"] if a["name"] == "Coder")
 
 
+def test_at_auto_edit_the_measure_is_asked_once_a_run(make_client, wait_run, project_dir):
+    # R169: 12 cards a run, one for each measure.
+    three = step(
+        *(call("spawn_agent", {"role": "Coder", "task": "write a.py"}, f"c{n}") for n in (1, 2, 3))
+    )
+    client, _model = make_client({**writes(4, 6, 5, 9, 7, 8), "Lead": [three, three, text("done")]})
+    drawn = graph(
+        [part("build", "Build it", {"candidates": "Coder", "most": 3})],
+        [("start", "build"), ("build", "end")],
+        loops=[{"from": "build", "to": "build", "rounds": 1}],
+    )
+    cid, run_id = started(client, project_dir, "full_auto", drawn=drawn)
+    approve_measures(client, cid, 1)
+    snap = wait_run(client, cid, run_id, timeout=60)  # (T4: each round's pick asks nothing)
+    measured = [c for c in snap["commands"] if c["command"] == "python measure.py"]
+    assert [c["status"] for c in measured] == ["exited"] * 6
+    assert (project_dir / "a.py").read_text(encoding="utf-8") == "x" * 9
+
+
 def measured_by_hand(make_client, wait_run, project_dir, coder, cards):
     """B-384: Coder runs `coder`'s steps, Coder 2 only writes; `cards` command cards are
     approved and then no more is asked till the pick. The run's commands, by their text."""

@@ -161,6 +161,36 @@ def test_a_turn_that_changed_nothing_gets_no_checked(make_client, wait_run, proj
     assert checked(wait_run(client, cid, run_id)) is None
 
 
+def test_a_named_line_at_auto_edit_waits_on_one_card_and_the_next_pass_is_not_asked_again(
+    make_client, wait_run, project_dir
+):
+    executor = ScriptedExecutor([failing(), PASS])
+    client, _model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            asked(),
+            write("a.py", "x = 2\n", "w2"),
+            asked("k2"),
+            text("fixed"),
+        ],
+        executor=executor,
+    )
+    named(client, project_dir, "python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_status(client, cid, "waiting_approval")
+    (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
+    assert card["command"] == "python check.py" and executor.started == []
+    assert (
+        client.post(
+            f"/api/commands/{card['id']}/approve", json={"remember": False}, headers=OWN
+        ).status_code
+        == 200
+    )
+    snap = wait_run(client, cid, run_id)  # (no second card: it would wait here)
+    assert len(executor.started) == 2
+    assert ran_rows(snap) == ["Tests passed: python check.py - 4 passed in 0.1s"]
+
+
 def test_the_users_own_command_runs_unasked(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([PASS])
     client, _model = make_client(

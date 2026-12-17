@@ -50,6 +50,51 @@ def hello(project_dir):
 # --- 1. Ask: a command is a card -----------------------------------------------------------
 
 
+def test_at_ask_copilots_command_is_a_card_and_runs_once_approved(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider = copilot_native(
+        [
+            {"shell": "pytest -q", "output": "2 passed", "touches": {"ran.txt": "x"}},
+            {"say": "Tests pass."},
+        ],
+        **P4,  # (below Full auto a Copilot on protocol 3 runs as its talker)
+    )
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert (asked["status"], asked["command"], asked["origin"]) == ("proposed", "pytest -q", "cli")
+    assert not (project_dir / "ran.txt").exists()  # nothing ran before the yes
+    assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert answers(copilot_native) == [("hook", APPROVE)]
+    (done,) = snap["commands"]  # one record: the card is the command
+    assert (done["status"], done["exit_code"]) == ("exited", 0)
+    assert done["output"].strip() == "2 passed"
+    assert (project_dir / "ran.txt").exists()
+
+
+def test_at_ask_a_rejected_command_is_rejected_and_never_runs(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider = copilot_native(
+        [{"shell": "pytest -q", "touches": {"ran.txt": "x"}}, {"say": "Left it."}], **P4
+    )
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed"  # a rejection carries the turn on
+    assert answers(copilot_native) == [("hook", REJECT)]
+    assert not (project_dir / "ran.txt").exists()
+    assert [c["status"] for c in snap["commands"]] == ["rejected"]
+    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "denied")]
+
+
 # --- 2. Full auto: only what is asked at every level is a card ------------------------------
 
 
@@ -674,6 +719,40 @@ def test_a_command_naming_a_secret_outside_or_a_standing_file_is_a_card_at_full_
     wait_run(client, cid, run_id)
     assert answers(copilot_native) == [("shell", REJECT)] * 3
     assert not (project_dir / ".github").exists()
+
+
+@pytest.mark.usefixtures("p3_below_full_auto")
+def test_at_auto_edit_copilots_read_only_word_can_only_make_a_command_asked(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    """K-copilot-ayristirma: a command KOLONİ takes for a read is asked once Copilot says it
+    is not read-only; Copilot's "read-only" never lets one through that KOLONİ would ask."""
+    client, provider = copilot_native(
+        [
+            {"shell": "Get-Content hello.py", "readonly": True},
+            {"shell": "python fix.py", "readonly": True},
+            {"shell": "Get-Content hello.py", "readonly": False},
+            {"say": "ok"},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    for command in ("python fix.py", "Get-Content hello.py"):
+        for _ in range(500):
+            waiting = [
+                c
+                for c in client.get(f"/api/conversations/{cid}").json()["commands"]
+                if c["status"] == "proposed"
+            ]
+            if waiting:
+                break
+            time.sleep(0.02)
+        (card,) = waiting
+        assert card["command"] == command
+        client.post(f"/api/commands/{card['id']}/reject")
+    wait_run(client, cid, run_id)
+    assert answers(copilot_native) == [("shell", APPROVE), ("shell", REJECT), ("shell", REJECT)]
 
 
 def test_a_command_naming_only_ordinary_paths_runs_unasked_at_full_auto(

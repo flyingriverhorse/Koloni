@@ -12,7 +12,7 @@ from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_mcp_scenarios import give, server
 from tests.test_spawn import call, role_id, spawn, step
-from tests.test_todo_chat import ended, snap, task
+from tests.test_todo_chat import ended, snap, task, turns
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 
@@ -37,6 +37,24 @@ def test_a_try_again_asks_on_cards_as_the_chat_does(make_client, project_dir):
     assert run["status"] == "completed" and task(client, a)["status"] == "review"
     (ran,) = snap(client, cid)["commands"]
     assert (ran["command"], ran["status"]) == ("echo 1 | python", "exited"), ran
+
+
+def test_at_ask_a_try_agains_command_waits_on_its_card(make_client, project_dir):
+    client, _model = make_client(
+        [step(call("run_command", {"command": "echo hi"}, "k1")), text("done")]
+    )
+    pid, (a,) = setup(client, project_dir, "a")
+    cid = chat_of(client, pid, "full_auto")
+    task_turn(client, cid, a)
+    until(lambda: turns(client, cid) and turns(client, cid)[-1]["status"] == "waiting_approval")
+    (asked,) = [c for c in snap(client, cid)["commands"] if c["status"] == "proposed"]
+    assert asked["command"] == "echo hi"
+    until(lambda: client.get(f"/api/projects/{pid}/backlog").json()[0]["waiting"])
+    assert (
+        client.post(f"/api/commands/{asked['id']}/approve", json={}, headers=OWN).status_code == 200
+    )
+    ended(client, cid, 1)
+    assert task(client, a)["status"] == "review"
 
 
 def test_a_try_again_runs_on_claude_code_and_opens_its_sub_agent(claude_app, project_dir):  # noqa: F811

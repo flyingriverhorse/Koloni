@@ -19,7 +19,7 @@ from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
-from tests.test_agy_agent import FAKE, read_record
+from tests.test_agy_agent import FAKE, SKIP, read_record
 from tests.test_claude_native import ORIGIN, nothing_was_asked
 from tests.test_codex_app_server_scenarios import card_for, hello, watched
 from tests.test_native_agent import start
@@ -120,6 +120,46 @@ def write_file(path, content, **more):
 
 
 # --- 1. Ask: a command is a card --------------------------------------------------------------
+
+
+def test_at_ask_agys_command_is_a_card_and_runs_once_approved(hooked_app, wait_run, project_dir):
+    client, provider = hooked_app(
+        [
+            run_command("python made.py", output="made\n", touches={"made.txt": "x"}),
+            {"say": "Done."},
+        ]
+    )
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert (asked["status"], asked["command"], asked["origin"]) == (
+        "proposed",
+        "python made.py",
+        "cli",
+    )
+    assert not (project_dir / "made.txt").exists()  # nothing ran before the yes
+    assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert decisions(hooked_app) == ["allow"]
+    (done,) = snap["commands"]  # one record: the card is the command
+    assert (done["status"], done["output"]) == ("exited", "made\n")
+    assert (project_dir / "made.txt").exists()
+    assert SKIP in hooked_app.record()["argv"]  # the hook is the gate, not agy's own prompt
+
+
+def test_at_ask_a_rejected_command_is_denied_and_never_runs(hooked_app, wait_run, project_dir):
+    client, provider = hooked_app(
+        [run_command("python made.py", touches={"made.txt": "x"}), {"say": "Left it."}]
+    )
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    asked = wait_status(client, cid, "waiting_approval")["commands"][0]
+    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed"  # a no carries the turn on
+    assert decisions(hooked_app) == ["deny"]
+    assert not (project_dir / "made.txt").exists()
+    assert [c["status"] for c in snap["commands"]] == ["rejected"]
+    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("run_command", "denied")]
 
 
 def test_at_full_auto_a_command_is_judged_in_the_folder_it_runs_in(

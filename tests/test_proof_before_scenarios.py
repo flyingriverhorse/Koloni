@@ -420,6 +420,39 @@ def test_the_throwaway_copy_is_gone_after_stop_and_the_project_untouched(
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x = 1\n"
 
 
+def test_at_ask_with_a_named_line_no_second_card_is_raised(make_client, wait_run, project_dir):
+    from tests.conftest import named
+    from tests.test_agent_writes import wait_status
+    from tests.test_proof_end_scenarios import OWN
+
+    executor = ScriptedExecutor([failing(ONE), passing()])
+    client, _model = make_client(
+        [
+            write("a.py", "x = 1\n"),
+            asked("k23"),
+            text("done"),
+            write("a.py", "x = 2\n", "w2"),
+            asked("k104"),
+            text("fixed"),
+        ],
+        executor=executor,
+    )
+    named(client, project_dir, PYTEST)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_status(client, cid, "waiting_approval")
+    (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
+    assert (
+        client.post(
+            f"/api/commands/{card['id']}/approve", json={"remember": False}, headers=OWN
+        ).status_code
+        == 200
+    )
+    snap = wait_run(client, cid, run_id)
+    assert lines(executor) == [PYTEST]  # (no run alone, none on the old code)
+    assert before_mixin.NO_BEFORE.format(why=before_mixin.ASKS_AGAIN) in texts(snap)
+    assert len([c for c in snap["commands"] if c["status"] in ("proposed", "rejected")]) == 0
+
+
 @pytest.mark.parametrize("answer", ["done", "I removed the obsolete test of the old parser"])
 def test_a_removed_test_file_is_said_whatever_the_answer_says(
     make_client, wait_run, project_dir, answer

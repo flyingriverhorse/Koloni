@@ -235,6 +235,18 @@ def test_a_rejected_command_does_not_run(claude_app, wait_run, project_dir):
 # --- the permission level decides ----------------------------------------------------
 
 
+def test_auto_edit_lets_it_write_and_still_asks_about_commands(claude_app, wait_run, project_dir):
+    client, provider, _ = claude_app([WRITE, BASH, {"say": "done"}])
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_status(client, cid, "waiting_approval")
+    assert hello(project_dir) == "print('hello')\n"  # written without a card
+    assert [(c["status"], c["origin"]) for c in snap["file_changes"]] == [("applied", "cli")]
+    asked = snap["commands"][0]
+    assert asked["status"] == "proposed"
+    client.post(f"/api/commands/{asked['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+
+
 def test_full_auto_asks_nothing(claude_app, wait_run, project_dir):
     client, provider, _ = claude_app([WRITE, BASH, {"say": "done"}])
     cid, run_id = start(client, project_dir, provider, "full_auto")

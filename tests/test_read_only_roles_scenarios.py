@@ -649,6 +649,36 @@ def test_a_read_only_role_on_a_copilot_past_its_share_says_its_model_and_why(
 MADE = "*** Begin Patch\n*** Add File: made.py\n+x\n*** End Patch"
 
 
+def test_at_auto_edit_a_tester_tier_lands_on_a_native_copilot_whose_command_is_asked(
+    clis, wait_run, project_dir
+):
+    # A Tester runs commands, which Copilot has no read-only sandbox for: it works with its own
+    # tools, each asked through KOLONİ's hook (protocol 4), as a Claude Code one's is - its write
+    # refused by its role, its command a card.
+    client, providers = clis([spawn("Tester", "test hello.py", "t0"), text("done")])
+    steps = [{"patch": MADE}, {"shell": "python hello.py"}, {"say": "ok"}]
+    clis.plan("Copilot", steps, protocol=4, version="1.0.114")
+    only_copilot(client, providers, 10)
+    cid, run_id = begin(client, project_dir, "full_auto", spawn_approval="never")
+    asked = until(
+        client,
+        cid,
+        lambda s: (
+            s["runs"][0]["status"] == "waiting_approval"
+            and [c for c in s["commands"] if c["status"] == "proposed"]
+        ),
+        timeout=30,
+    )
+    assert [(c["command"], c["origin"]) for c in asked["commands"]] == [("python hello.py", "cli")]
+    tester = next(a for a in asked["agents"] if a["role_name"] == "Tester")
+    assert (tester["provider_name"], tester["provider_mode"]) == ("Copilot", "native"), tester
+    assert client.post(f"/api/commands/{asked['commands'][0]['id']}/reject").status_code == 200
+    wait_run(client, cid, run_id, timeout=60)
+    said = [(a["kind"], a["result"]["kind"]) for a in clis.record("Copilot")["answers"]]
+    assert said == [("hook", "reject"), ("hook", "reject")]
+    assert not list(project_dir.parent.rglob("made.py"))
+
+
 def test_at_full_auto_a_tester_on_a_protocol_3_copilot_works_as_its_session(
     clis, wait_run, project_dir
 ):

@@ -13,6 +13,7 @@ import pytest
 from app.agent.words import WORD_MAYBE_UNREAD
 from app.llm.copilot_own_agents import APPROVE_ONCE, OwnAgents, copilot_tools
 from tests.test_agent_writes import wait_status
+from tests.test_codex_app_server_scenarios import card_for
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
 from tests.test_copilot_headless_scenarios import APPROVE, REJECT, answers
 from tests.test_copilot_resume import copilot  # noqa: F401  (a fixture)
@@ -174,6 +175,37 @@ def test_a_role_inside_copilot_works_under_its_task_call_held_to_its_tools(
     # its words are its own, not its Lead's
     words = [m["content"] for m in snap["messages"] if m["role"] == "assistant"]
     assert "It prints hi." not in "".join(words) and "Done." in words, words
+
+
+def test_below_full_auto_a_role_that_changes_things_opens_and_each_tool_it_is_given_is_a_card(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider = p4(
+        copilot_native,
+        [
+            {
+                "task": "koloni-runner",
+                "mode": "sync",
+                "prompt": "Run the build.",
+                "steps": [{"shell": "Set-Content ran.txt x", "touches": {"ran.txt": "x"}}],
+            },
+            {"say": "Done."},
+        ],
+        RUNNER,
+    )
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    asked = card_for(client, cid, "Set-Content ran.txt x")
+    assert not (project_dir / "ran.txt").exists()
+    assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert (project_dir / "ran.txt").exists()
+    (sub,) = [c for c in snap["tool_calls"] if c["name"] == "copilot__task"]
+    assert json.loads(sub["arguments"])["koloni_role"] == "Runner" and sub["status"] == "succeeded"
+    (ran,) = [c for c in snap["tool_calls"] if c["id"] == snap["commands"][0]["tool_call_id"]]
+    assert ran["parent_call_id"] == sub["id"], (ran, sub)
 
 
 @pytest.mark.parametrize("answer", [None])
@@ -778,6 +810,33 @@ def test_always_ask_set_mid_turn_makes_its_role_a_card_and_one_denied_never_open
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (task,) = [c for c in snap["tool_calls"] if c["name"] == "copilot__task"]
     assert task["status"] == ("succeeded" if answer == "Allow" else "denied"), task
+
+
+def test_below_full_auto_a_sub_agents_git_read_asks_where_its_leads_runs(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    # (Its Lead's command is put in the project by KOLONİ's prefix; a sub-agent's is not: C6.)
+    client, provider = p4(
+        copilot_native,
+        [
+            {"shell": "git status"},
+            {**RUNNER_TASK, "steps": [{"shell": "git status"}]},
+            {"say": "ok"},
+        ],
+        RUNNER,
+    )
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    from tests.test_parallel import until
+
+    snap = until(client, cid, lambda s: any(c["status"] == "proposed" for c in s["commands"]))
+    (lead,) = [c for c in snap["commands"] if c["status"] == "exited"]  # (unasked)
+    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
+    assert (lead["cwd"], asked["command"], asked["cwd"]) == (".", "git status", None), asked
+    client.post(f"/api/commands/{asked['id']}/approve", json={})
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
 
 
 RUNNER_TASK = {"task": "koloni-runner", "mode": "sync"}

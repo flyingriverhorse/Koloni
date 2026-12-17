@@ -185,6 +185,39 @@ def test_an_agent_with_no_branch_is_no_candidate(make_client, wait_run, project_
     assert "reader" not in order, order
 
 
+def test_the_measure_asks_below_full_auto_and_the_order_waits_for_it(
+    make_client, wait_run, project_dir
+):
+    gates = [Gate(), Gate()]
+    client, _model = make_client(
+        {
+            "Lead": [opened(2), *(text(f"answer {at}") for at in range(4))],
+            "Coder": coder(5, gates[0]),
+            "Coder 2": coder(30, gates[1]),
+        }
+    )
+    cid = chat(client, project_dir, mode="full_auto")
+    wait_run(client, cid, send(client, cid, most=2), 30)
+    for gate in gates:
+        gate.wait_partial()
+        gate.release()
+
+    def asked():
+        snap = client.get(f"/api/conversations/{cid}").json()
+        return [c for c in snap["commands"] if c["status"] == "proposed"]
+
+    until_true(lambda: len(asked()) >= 1, 60)
+    assert ORDER_OF_2 not in lines(client, cid)  # (it waits for the measure's card)
+    (card,) = asked()  # (one card for the measure a run: `_measure_once`)
+    assert "measure.py" in card["command"], card
+    assert (
+        client.post(f"/api/commands/{card['id']}/approve", json={}, headers=OWN).status_code == 200
+    )
+    until_true(lambda: ORDER_OF_2 in lines(client, cid), 60)
+    said_ = lines(client, cid)
+    assert "score 5" in said_ and "score 30" in said_, said_
+
+
 def test_a_wish_turns_candidates_are_held_to_the_chats_teams_on_the_work_path(
     make_client, wait_run, project_dir
 ):
