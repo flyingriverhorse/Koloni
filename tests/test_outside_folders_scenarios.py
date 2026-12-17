@@ -335,9 +335,10 @@ def test_allowed_once_it_is_asked_for_again_next_time(make_client, wait_run, pro
         [read(other / "notes.md", "r1"), read(other / "notes.md", "r2"), text("ok")]
     )
     pid = project(client, project_dir)
-    cid, run_id = converse(
-        client, pid, mode="full_auto"
-    )  # (0.1.13: at Full auto in a chat watched a read outside opens no card - not read)
+    set_settings(
+        client, full_auto_judge=False
+    )  # (watched, a read outside is the judge's: off, a card)
+    cid, run_id = converse(client, pid, mode="full_auto")
     first = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
     once = client.post(
         f"/api/tool-calls/{first['id']}/approve", json={"scope": "once"}, headers={"Origin": ORIGIN}
@@ -358,9 +359,10 @@ def test_allowed_for_its_folder_it_is_not_asked_for_again(
         [read(other / "notes.md", "r1"), read(other / "notes.md", "r2"), text("ok")]
     )
     pid = project(client, project_dir)
-    cid, run_id = converse(
-        client, pid, mode="full_auto"
-    )  # (0.1.13: at Full auto in a chat watched a read outside opens no card - not read)
+    set_settings(
+        client, full_auto_judge=False
+    )  # (watched, a read outside is the judge's: off, a card)
+    cid, run_id = converse(client, pid, mode="full_auto")
     first = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
     assert (
         client.post(
@@ -394,9 +396,10 @@ def test_a_link_inside_a_listed_folder_does_not_lead_past_the_list(
     junction(other / "door", beyond)
     client, _model = make_client([read(other / "door" / "secret.md"), text("ok")])
     pid = project(client, project_dir, also_in=[str(other)])
-    cid, _run_id = converse(
-        client, pid, mode="full_auto"
-    )  # (0.1.13: at Full auto in a chat watched a read outside opens no card - not read)
+    set_settings(
+        client, full_auto_judge=False
+    )  # (watched, a read outside is the judge's: off, a card)
+    cid, _run_id = converse(client, pid, mode="full_auto")
     snap = wait_status(client, cid, "waiting_approval")  # it is where the link leads
     (tool,) = snap["tool_calls"]
     assert tool["status"] == "pending" and "beyond" not in (tool["result"] or "")
