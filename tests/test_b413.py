@@ -21,7 +21,7 @@ from app.agent.limits_mixin import CIRCLING_WAIT
 from app.config import load_settings
 from app.main import create_app
 from app.toolbox import signs
-from tests.conftest import scaled
+from tests.conftest import answer_question, asks_user, scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_backlog import night_task
@@ -872,7 +872,7 @@ def test_a_slow_model_step_keeps_its_clock_from_ending_it(
 def test_a_todo_task_that_waits_for_the_user_is_spared_by_its_ceiling_too(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    asks = step(call("run_command", {"command": "cmd /c echo hi"}, "k1"))  # (asked at Ask)
+    asks = asks_user()  # (its turn waits for the user)
     client, clock, pid = todo_held(
         make_client, project_dir, monkeypatch, asks, text("one done"), text("two done")
     )
@@ -886,16 +886,15 @@ def test_a_todo_task_that_waits_for_the_user_is_spared_by_its_ceiling_too(
     snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["runs"][-1]["status"] == "waiting_approval"
     assert lead_timers(clock, 60.0)  # (looked at again a minute later)
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
+    answer_question(client, cid)
     assert worked(client, wait_run, pid, "one")["status"] == "review"
 
 
 def test_a_todo_task_that_waits_for_the_user_is_not_stuck(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    # (a To-do task's card waits for the user, as its chat's level asks)
-    asks = step(call("run_command", {"command": "cmd /c echo hi"}, "k1"))  # (asked at Ask)
+    # (a To-do task's question waits for the user)
+    asks = asks_user()  # (its turn waits for the user)
     client, clock, pid = todo_held(
         make_client, project_dir, monkeypatch, asks, text("one done"), text("two done")
     )
@@ -909,8 +908,7 @@ def test_a_todo_task_that_waits_for_the_user_is_not_stuck(
     snap = client.get(f"/api/conversations/{cid}").json()
     assert snap["runs"][-1]["status"] == "waiting_approval"
     assert lead_timers(clock, 30 * 60.0)  # (its clock starts again)
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
+    answer_question(client, cid)
     assert worked(client, wait_run, pid, "one")["status"] == "review"
 
 

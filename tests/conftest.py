@@ -599,3 +599,29 @@ def this_python_first(monkeypatch):
     unasked, and the first `python` on PATH may be another (a CI runner's own, the Store's alias)."""
     here = str(Path(sys.executable).parent)
     monkeypatch.setenv("PATH", os.pathsep.join([here, os.environ.get("PATH", "")]))
+
+
+def asks_user(id: str = "q1", question: str = "Go on?"):
+    """A scripted step: the model's question to the user (`ask_user`). Its turn waits on it
+    (`waiting_approval`) until `answer_question` - a hold that is no permission card."""
+    import json
+
+    from app.llm.model_client import StepResult, ToolCallRequest
+
+    return StepResult(
+        "", [ToolCallRequest(id, "ask_user", json.dumps({"question": question}))], 1, 1
+    )
+
+
+def answer_question(client, cid: str, answer: str = "yes") -> dict:
+    """The one question chat `cid` waits on, answered from the app's own page: the question."""
+    (question,) = [
+        q
+        for q in client.get(f"/api/conversations/{cid}").json()["questions"]
+        if q["status"] == "pending"
+    ]
+    said = client.post(
+        f"/api/questions/{question['id']}/answer", json={"answer": answer}, headers=OWN
+    )
+    assert said.status_code == 200, said.text
+    return question
