@@ -569,7 +569,7 @@ test('the chat’s folder is changed by the server: the chat and the folder foll
   expect(sent).toEqual(['{"project_id":"q"}', '{"project_id":null}', '{"project_id":"p"}'])
 })
 
-test('a project setting saved without the Commands section keeps the Docker image; the Commands section can still take it away', async () => {
+test('a project setting is sent as it is: what is left out is kept', async () => {
   const bodies: unknown[] = []
   vi.stubGlobal(
     'fetch',
@@ -580,11 +580,8 @@ test('a project setting saved without the Commands section keeps the Docker imag
   )
   useApp.setState({ projectId: 'p', projects: [] })
   await useApp.getState().saveProjectSettings({ measure_command: 'score' })
-  await useApp.getState().saveProjectSettings({ exec_location: 'host', docker_image: null, docker_network: false })
-  expect(bodies).toEqual([
-    { measure_command: 'score' },
-    { exec_location: 'host', docker_image: '', docker_network: false },
-  ])
+  await useApp.getState().saveProjectSettings({ pass_env: '' })
+  expect(bodies).toEqual([{ measure_command: 'score' }, { pass_env: '' }])
 })
 
 test('no agent’s window opens by itself, on any provider - a Lead or a sub-agent; the user opens it', async () => {

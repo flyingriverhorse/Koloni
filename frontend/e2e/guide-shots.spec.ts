@@ -391,7 +391,7 @@ test('the Project page, opened by ⚙ beside the folder button', async ({ page }
   // the picture.)
   await shown.locator('.settings-head .settings-order').evaluate(el => (el.textContent = '~/code/project'))
   // (Scrolled to New chats here start with, its head still in sight: Commands lists the variables held back from this
-  // machine's environment and says whether Docker runs, Tests and git whether gh answers - none the same elsewhere.)
+  // machine's environment and names its shell, Tests and git whether gh answers - none the same elsewhere.)
   await form
     .getByRole('heading', { name: 'New chats here start with', exact: true })
     .evaluate(el => el.scrollIntoView())

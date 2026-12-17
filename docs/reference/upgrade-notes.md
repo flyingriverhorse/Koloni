@@ -18,6 +18,52 @@ put one back in place of `runtime/data/koloni.db`.
 
 Only what needs your attention after an update; everything else is in the [Changelog](../changelog.md).
 
+### 0.2.1
+
+#### Before you upgrade
+
+Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
+upgrades the database with migration 0227 ([the table](#021-migrations)), and going back to 0.2.0 does not
+bring back which projects ran their commands in Docker.
+
+**Before you upgrade, write down which of your projects run their commands in Docker.** After the upgrade
+nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,
+and its Project page › **Commands** › **Run commands on** has **Docker container** chosen.
+
+- **Commands no longer run in Docker.** A project set to run its agents' commands in a Docker container runs
+  them on this machine after the upgrade, as you: with your files, your network and your environment (less the
+  secret variables KOLONİ holds back). Nothing asks you about it at the start. For such a project this also
+  lifts what the container held back:
+    - with **Allow network access** off, web searches and requests, the agents' browser and a knowledge's
+      **Learn** were refused; they are not now;
+    - your MCP servers' tools are offered to its agents, a skill's scripts run, and a command may keep running
+      (a dev server);
+    - at Full auto a plain push of your feature branch goes to the judge, as in any other project;
+    - its secret files are no longer emptied for commands: **Hide secret files from commands** covers
+      Copilot's sandbox alone;
+    - a container a command of the older KOLONİ left running is not stopped at the first start; `docker ps`
+      lists it as `koloni-…`.
+
+    What such a project had given its agents comes along to this machine, besides each chat's permission level:
+    each chat's **Always run** rules, the sites you allowed, and a skill's leave to run its scripts without
+    asking. Look at those in the projects you wrote down before you work in them again. KOLONİ has no wall at
+    Full auto: a command reaches whatever the account KOLONİ runs as can reach. A separate OS account, a
+    virtual machine or KOLONİ's own Docker image narrows that; KOLONİ does not set it up or check it
+    ([Security model](../security/model.md#the-short-version)).
+
+    What is left of it: the commands such a project ran keep their rows, still labelled Docker with their image;
+    the copy of the database KOLONİ makes before the upgrade (`runtime/data/backups/koloni-0226-….db`) still
+    holds the setting; and a folder's `.koloni/settings.json`, if KOLONİ had written one, stays, read no more.
+- **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
+  it is, and you may delete it. A page left open from before that saves one of those settings is refused by
+  name: reload it.
+
+#### Migrations { #021-migrations }
+
+| Migration | What it does to your data |
+|---|---|
+| 0227 | A project's **Run commands on**, Docker image and network access are dropped: every project runs its commands on this machine. A command's own record keeps where it ran: an old row still shows the Docker image. Going back adds the three again as a new project has them - this machine, no image, no network. |
+
 ### 0.2.0
 
 <a id="0114"></a>

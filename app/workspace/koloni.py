@@ -1,30 +1,25 @@
-"""`.koloni/` in a folder: its rules (`memory.RULES_FILE`) and settings, kept in git with it.
-KOLONİ's own page writes it, when the user saves one of them - never on opening a folder, never
+"""`.koloni/` in a folder: its rules (`memory.RULES_FILE`), kept in git with it.
+KOLONİ's own page writes it, when the user saves them - never on opening a folder, never
 for an agent (`NOT_WRITTEN_UNATTENDED`). The exception is the agents' scratch: once
 `.koloni/tmp/` is there (an agent's write or command made it, or KOLONİ needs it), `scratch`
 writes `.koloni/.gitignore` so git ignores it. What it holds is read as the Files window reads a
 file: no link followed, no other name of a file elsewhere.
-shortcut: `ProjectOut.koloni` reads two files per project each time projects are listed - slow on
-a network drive; keep what was read by the files' times if that is met.
+shortcut: `ProjectOut.koloni` reads a file per project each time projects are listed - slow on
+a network drive; keep what was read by the file's time if that is met.
 
 Plain functions: they read and write files."""
 
 import contextlib
-import json
 import os
 import time
 from pathlib import Path
 
-from pydantic import TypeAdapter, ValidationError
-
 from app import memory
-from app.shapes.schemas import KoloniAsks
 from app.teams.team import quoted
 from app.workspace import SCRATCH, has_other_names, project_files
 from app.workspace.views import Refused
 
 FOLDER = ".koloni"
-SETTINGS_FILE = f"{FOLDER}/settings.json"
 # The agents' scratch in the folder - temp files, profiles, logs, downloads -
 # read and written with no card (`workspace.standing_names`, `commands._path_parts`), not
 # copied or taken in (`copies._scan`), ignored by git (`scratch`), and in no list of what a
@@ -33,11 +28,7 @@ SETTINGS_FILE = f"{FOLDER}/settings.json"
 # by (the folder as it resolves, the path in it): no agent's doing, so no CLI's change on its
 # record (`_record_found`).
 WROTE: dict[tuple[str, str], tuple[bytes | None, float]] = {}
-# What settings.json holds. Secrets, the user's own addresses and this machine's folders stay
-# in KOLONİ's record alone.
-SETTINGS = ("exec_location", "docker_image", "docker_network")
 INSTRUCTIONS = ("AGENTS.md", "CLAUDE.md")
-_CHECKED = TypeAdapter(KoloniAsks)
 
 
 def _text(root: str, rel: str) -> tuple[str | None, str | None]:
@@ -55,53 +46,16 @@ def _text(root: str, rel: str) -> tuple[str | None, str | None]:
     )
 
 
-def _kept(root: str) -> tuple[dict | None, str | None]:
-    """settings.json as it is written, every key of it (None when it is not there or not
-    read), and why it is not read."""
-    text, why = _text(root, SETTINGS_FILE)
-    if text is None:
-        return None, why
-    try:
-        # (PowerShell 5.1 starts the UTF-8 it writes with a byte order mark)
-        found = json.loads(text.removeprefix("﻿"))
-    except (ValueError, RecursionError) as exc:  # (`[[[…`: deeper than json.loads goes)
-        return None, f"it is not valid JSON ({str(exc)[:200]})"
-    return (found, None) if isinstance(found, dict) else (None, "it is not a JSON object")
-
-
-def settings(root: str) -> tuple[dict | None, str | None]:
-    """settings.json's values of SETTINGS, checked as `KoloniAsks` (None when it is not there
-    or not read), and why it is not read."""
-    found, why = _kept(root)
-    if found is not None:
-        try:
-            found = dict(
-                _CHECKED.validate_python({k: found[k] for k in SETTINGS if k in found}, strict=True)
-            )  # ("yes": no bool)
-        except ValidationError as exc:
-            found, why = None, "; ".join(f"{e['loc'][0]}: {e['msg']}" for e in exc.errors())
-    return found, why and f"{SETTINGS_FILE} is not read - {why}"
-
-
 def state(project) -> dict:
-    """What the folder's `.koloni/` holds, as Settings shows it: whether its files are
-    read, its rules, why one is not read, and what settings.json asks for that is not what is
-    saved - used only once the user says so (`asks`)."""
-    values, why = settings(project.root_path)
+    """What the folder's `.koloni/` holds, as the Project page shows it: whether its rules are
+    read, the rules, and why they are not. (A settings.json from before 0.2.1, which said where
+    commands run, is read no more.)"""
     rules = memory.rules_file(project.root_path)[0]
+    unread = memory.rules_unread(project.root_path)
     return {
-        "settings_kept": values is not None,
         "rules_kept": rules is not None,
         "rules": rules or None,
-        "broken": [
-            line
-            for line in (
-                why and memory.UNREAD.format(why=why, what="settings"),
-                memory.rules_unread(project.root_path),
-            )
-            if line
-        ],
-        "asks": {k: v for k, v in (values or {}).items() if getattr(project, k) != v},
+        "broken": [unread] if unread else [],
     }
 
 
@@ -158,20 +112,10 @@ def write(root: str, name: str, text: str | None) -> None:
         raise Refused(422, f"{rel} could not be written: {exc.strerror or exc}") from None
 
 
-def save_settings(root: str, changed: dict) -> None:
-    """Put the settings the user changed into settings.json, keeping what else it says. One
-    that is not read is left as it is (a hand's edit, a merge's conflict): the page says so,
-    and what is saved in KOLONİ changes all the same."""
-    if settings(root)[1] is None:
-        write(
-            root,
-            "settings.json",
-            json.dumps({**(_kept(root)[0] or {}), **changed}, indent=2, ensure_ascii=False),
-        )
-
-
 def save_rules(root: str, rules: str | None) -> None:
-    """Save rules.md as `save_settings` saves settings.json; an empty one (None) is taken away."""
+    """Save rules.md, keeping a file that is not read (a hand's edit, a merge's conflict) as it
+    is: the page says so, and what is saved in KOLONİ changes all the same. An empty one (None) is
+    taken away."""
     if memory.rules_file(root)[1] is None:
         write(root, "rules.md", rules)
 

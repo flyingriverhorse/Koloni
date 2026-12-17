@@ -46,9 +46,7 @@ LEFT_LINK = "a link, or in one; kept out in .git/info/exclude"
 LEFT_SECRET = "a secret by its name; kept out in .git/info/exclude"
 LEFT_BIG = "over 50 MB; kept out in .git/info/exclude"
 LEFT_DEPENDENCIES = "dependencies or build output; kept out in .git/info/exclude"
-LEFT_OWN = (
-    "KOLONİ's own folder: commit .koloni/rules.md or settings.json yourself to keep them in git"
-)
+LEFT_OWN = "KOLONİ's own folder: commit .koloni/rules.md yourself to keep it in git"
 LEFT_SHAPED = "looks like a key or a token"
 LEFT_UNREAD = "could not be read"
 LEFT_HOLDS = "holding a secret KOLONİ knows, or named with one: not named"

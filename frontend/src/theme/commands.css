@@ -513,14 +513,6 @@ button.folder-row:hover,
 }
 
 /* The project's settings are a page laid out as the Agents page: its sections listed, the chosen one beside. */
-/* Docker not running: its sentence, and ⓘ on the same line (what Docker said opens from it). */
-.docker-down {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 6px;
-}
-
 /* "Saved", beside the Save of the section that was (and of the Project page, and the project map's Refresh). */
 .project-settings .role-actions,
 .project-page-form .role-actions {

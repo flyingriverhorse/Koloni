@@ -399,15 +399,6 @@ def start_learning(
         return scanning(root, known)
     if knowledge.is_notes(known):
         raise HTTPException(409, "Project notes are lines you keep in Memory: nothing to learn")
-    if (
-        project.exec_location == "docker"
-        and not project.docker_network
-        and (knowledge.reads_web(known))
-    ):
-        raise HTTPException(
-            409,
-            "this project's network access is off: its commands run in Docker without a network",
-        )
     provider, model = learner(session, row)
     if (over := over_month(session)) and not over_budget:
         raise HTTPException(409, f"KOLONİ is {over}: say to go on over it")
@@ -498,10 +489,9 @@ async def learn(
 ):
     """Learn (again), in the background (202): its sources read and its guide written in the
     project, spending on Usage as "KOLONİ itself"; a code map is scanned instead, with no model.
-    The page reads how it went. 409 while it learns already, for Project notes, for one that
-    reads the web in a project whose Docker has no network, where no model can learn it or its
-    model is over its provider's limit, and where KOLONİ is over its monthly budget unless
-    `over_budget` is set."""
+    The page reads how it went. 409 while it learns already, for Project notes, where no model
+    can learn it or its model is over its provider's limit, and where KOLONİ is over its monthly
+    budget unless `over_budget` is set."""
     project = project_of(session, body.project_id)
     row = row_in(session, knowledge_id, body.project_id)
     start_learning(request, session, row, project, body.over_budget)

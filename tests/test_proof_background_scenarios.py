@@ -145,17 +145,11 @@ def test_a_lower_limit_holds_new_runs_until_enough_going_end():
     assert asyncio.run(go()) == ["one released", "third"]
 
 
-def test_koloni_s_variables_reach_the_command_on_the_host_and_in_docker(tmp_path):
+def test_koloni_s_variables_reach_the_command(tmp_path):
     import asyncio
     import sys
 
-    from app.executors.docker import docker_argv
     from app.executors.host import HostExecutor
-
-    argv = docker_argv(
-        "c", "img", tmp_path, tmp_path, False, "pytest", env={"PYTEST_XDIST_AUTO_NUM_WORKERS": "2"}
-    )
-    assert argv[argv.index("PYTEST_XDIST_AUTO_NUM_WORKERS=2") - 1] == "-e"
 
     async def printed() -> str:
         command = (

@@ -17,7 +17,6 @@ from app.agent.words import (
     IMAGE_HERE,
     IMAGE_MIME,
     IMAGE_SHOWN,
-    NETWORK_OFF,
     WEB_REJECTED,
 )
 from app.db.models import AllowedWeb, Conversation, ShownFile, WebRequest
@@ -227,18 +226,8 @@ class BrowserMixin:
         too, and not put on the list; a site marked Ask first on the web card at every level,
         Full auto too; any other below Full auto on the card.
         True: it is held for this browser alone (`Browser.once`) - This time, any yes for a
-        marked site, or Full auto's. Never in a backlog task's turn: refused there, not asked. A
-        project that runs in Docker with no network is refused too (`NETWORK_OFF`). A no on the
-        card is refused as the user's decision."""
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-        # (As `_web`: the user took the network from this project - no tool is a way round.)
-        if (
-            project is not None
-            and project.exec_location == "docker"
-            and not (project.docker_network)
-        ):
-            raise ToolError(NETWORK_OFF)
+        marked site, or Full auto's. Never in a backlog task's turn: refused there, not asked. A no
+        on the card is refused as the user's decision."""
         if self._site_unwatched(ctx):
             raise _NobodyToAsk(SITE_UNWATCHED.format(host=host))
         marked = self._page_rules(ctx.cid).get(host)

@@ -569,7 +569,6 @@ export function App() {
       }
       git={project && <GitStatus projectId={project.id} />}
       title={conv?.conversation.title ?? 'New conversation'}
-      location={project?.exec_location}
       turns={view === 'canvas' && !settingsOpen ? setTurnsIn : undefined}
     >
       <PlanUse
@@ -667,12 +666,9 @@ export function App() {
           ? { id: conv.conversation.id, title: conv.conversation.title }
           : undefined
       }
-      dockerAvailable={health?.docker_available ?? false}
-      dockerError={health?.docker_error ?? null}
       shell={health?.shell ?? null}
       shellNote={health?.shell_note ?? null}
       onSave={useApp.getState().saveProjectSettings}
-      onUseKoloni={useApp.getState().takeKoloniSettings}
     />
   )
 

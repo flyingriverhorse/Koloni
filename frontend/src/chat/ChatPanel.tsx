@@ -572,7 +572,6 @@ export function ChatPanel() {
     [conv, turnId],
   )
   const { topicOf, goesTo, other, setInto } = useNextTopic(conv, shown)
-  const location = useApp(s => s.projects.find(p => p.id === s.projectId)?.exec_location)
   const { open, toggle, onKeyDown, box } = useChatOpen(conv, tab)
   const workspace = useWorkspace(open, conv)
   // (0.1.11: Full auto's judge is the app's, every project's)
@@ -642,7 +641,6 @@ export function ChatPanel() {
         judge={appSettings?.full_auto_judge}
         judgeRisky={appSettings?.judge_risky}
         onJudge={conv?.conversation.project_id ? on => void saveSettings({ full_auto_judge: on }) : undefined}
-        location={location}
         candidates={candidatesHere(conv, roles, appSettings)}
         workspace={workspace.button('chat')}
         // What waits for you outside this chat (tek-ev §1): quiet words under the box, which open Ready for you.

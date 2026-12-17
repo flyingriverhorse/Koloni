@@ -22,7 +22,6 @@ from app.agent.not_done_mixin import identity
 from app.agent.words import (
     ANSWER_PREFIX,
     MAX_WHY,
-    NETWORK_OFF,
     NOT_IN_THE_PART,
     SAME_MESSAGE,
     WEB_REJECTED,
@@ -181,15 +180,6 @@ class OutsideMixin:
             search_url, order, search_agy = own.search_url, own.search_order, own.search_agy
             on_desktop = own.notify_desktop
             title = f"KOLONİ — {project.name}" if project is not None else "KOLONİ"
-            no_network = (
-                project is not None
-                and project.exec_location == "docker"
-                and not project.docker_network
-            )
-        # The user took the network from this project's commands: an agent's own tools
-        # are not a way around that. (The user's own desktop is not the network.)
-        if no_network and name != "notify":
-            raise ToolError(NETWORK_OFF)
         try:
             if name == "notify":
                 return await self._web_notify(ctx, args, on_desktop, title)
@@ -417,15 +407,13 @@ class OutsideMixin:
         A CLI that works with its own tools is offered them too, among KOLONİ's own over its
         MCP bridge: KOLONİ runs each call, held to the same rules, and the CLI is given no
         server, no command and no secret of one. None for a CLI that cannot be handed KOLONİ's
-        tools (agy: `_native_work` says so); none in a project that runs its commands in Docker
-        (the server would run on this machine, outside the container the user chose); none in a
-        turn taken to answer somebody, where an agent only reads; none in a chat with no
-        project."""
+        tools (agy: `_native_work` says so); none in a turn taken to answer somebody, where an
+        agent only reads; none in a chat with no project."""
         if not ctx.mcp or ctx.answering or not getattr(ctx.model, "collaborates", True):
             return {}
         with self._factory() as session:
             project = self._project(session, ctx.cid)
-            if project is None or project.exec_location == "docker":
+            if project is None:
                 return {}
             return mcp_client.usable(
                 session.scalars(

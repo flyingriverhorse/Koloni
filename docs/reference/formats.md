@@ -88,7 +88,6 @@ Instructions for the agent.
 | Path | What it is |
 |---|---|
 | `rules.md` | The project's rules (Memory page, at most 1500 characters). Every agent is told them. |
-| `settings.json` | Where commands run: this machine or Docker, the Docker image and its network (see below). |
 | `recipes/` | Recipes kept in this folder. |
 | `knowledge/` | Knowledge topics: each one's guide; the pages read are kept out of git. |
 | `shared/` | Files teams share while they work; kept out of git. |
@@ -96,17 +95,6 @@ Instructions for the agent.
 | `worktrees/` | KOLONİ's git worktrees for a branch's agents (a team on a branch; a ☾ Away job's, before 0.2.0), each KOLONİ's in a folder of its own; kept out of git by the repository's `.git/info/exclude` and by `.koloni/.gitignore` ([where](../use/workspace.md#where-copies-and-worktrees-are)). |
 | `copies/` | A recipe step's candidates' copies where the project has no git, and copies an older KOLONİ kept; likewise. |
 
-`settings.json` holds only these keys:
+A `settings.json` an older KOLONİ wrote there (where commands ran: this machine or Docker) is read no more since 0.2.1,
+and left as it is.
 
-```json
-{
-  "exec_location": "docker",
-  "docker_image": "python:3.12",
-  "docker_network": false
-}
-```
-
-`exec_location` is `host` or `docker`. Other keys are ignored - `search_order` too: since 0.1.11 the web
-search order is the app's, and the key is neither read nor written.
-Settings that came from another machine are shown to you before they are used (**Use them** / **Not
-now**).

@@ -130,11 +130,10 @@ skipped ("set KOLONI_LIVE=1 to run it"):
 ```powershell
 $env:KOLONI_LIVE = "1"
 .venv/Scripts/python.exe -m pytest tests/test_live.py -m live
-.venv/Scripts/python.exe -m pytest tests/test_docker_executor.py -m live
 Remove-Item Env:KOLONI_LIVE
 ```
 
-The first needs a model server on port 8080 and, for its CLI tests, signed-in `claude` and `codex`. The second needs a Docker daemon and the `alpine` image.
+It needs a model server on port 8080 and, for its CLI tests, signed-in `claude` and `codex`.
 
 So are tests marked `rehearsal`: `pytest tests/test_upgrade_rehearsal.py -m rehearsal` starts two apps and e2e's
 stand-in model (`node`) to rehearse an upgrade of this checkout to itself. Before a release PR,

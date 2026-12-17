@@ -182,18 +182,7 @@ A failed answer shows **"Run failed: {Provider}: {reason}."** with a next step u
   provider's own limit shows the same way, starting "Over {provider}'s limit of …". Change the budget
   under Settings › **Limits and money** (all of KOLONİ's), and a provider's limits on its **Limits** tab.
 
-## Commands and Docker
-
-**"Docker is not running: a container cannot be chosen."**
-: The Project page › Commands ([Run commands on](use/project-page.md#commands)). Start Docker, then open the page again.
-
-**"the image {image} is not on this machine; run: docker pull {image}"**
-: KOLONİ never pulls an image for you. Run the command shown in your own terminal.
-
-**"Permission denied" on files in the project, with commands in Docker on Linux**
-: Commands in Docker run as your user now. Files an older version of KOLONİ made in the project, such
-  as `dist/`, `node_modules/` or `.coverage`, may still belong to root. Give them back to yourself in
-  your own terminal, in the project's folder: `sudo chown -R "$(id -u):$(id -g)" .`
+## Commands
 
 **You rejected a command, and the same change comes back as a file change**
 : You rejected a command that writes a file or applies a patch. The agent is told "If the change is
@@ -271,7 +260,7 @@ ended for you. See [Known limits](reference/known-limits.md#a-command-that-hangs
 A script that opens `.env` without naming it (it builds the name, say) is not caught. A command that
 names it, or searches the whole folder, is asked about at every level, but when it runs **Native**, Codex
 runs a read an allow rule of its own covers without asking KOLONİ (0.172.0 asks before a plain read of
-`.env`), and agy reading with its own tools reads it without asking at any level. Only Docker and Copilot's sandbox hide secret files from commands. See
+`.env`), and agy reading with its own tools reads it without asking at any level. Only Copilot's sandbox hides secret files from commands. See
 [Known limits](reference/known-limits.md#secrets) and [Permission levels](use/permissions.md).
 
 **At Full auto, why did a read outside the project still ask me?**

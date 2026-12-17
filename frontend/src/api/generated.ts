@@ -1557,7 +1557,7 @@ export interface paths {
         /**
          * Health
          * @description Whether a provider can be reached - the one given (the open conversation's), else
-         *     the default - and whether Docker can.
+         *     the default.
          */
         get: operations["health_api_health_get"];
         put?: never;
@@ -1729,10 +1729,9 @@ export interface paths {
          * Learn
          * @description Learn (again), in the background (202): its sources read and its guide written in the
          *     project, spending on Usage as "KOLONİ itself"; a code map is scanned instead, with no model.
-         *     The page reads how it went. 409 while it learns already, for Project notes, for one that
-         *     reads the web in a project whose Docker has no network, where no model can learn it or its
-         *     model is over its provider's limit, and where KOLONİ is over its monthly budget unless
-         *     `over_budget` is set.
+         *     The page reads how it went. 409 while it learns already, for Project notes, where no model
+         *     can learn it or its model is over its provider's limit, and where KOLONİ is over its monthly
+         *     budget unless `over_budget` is set.
          */
         post: operations["learn_api_knowledge__knowledge_id__learn_post"];
         delete?: never;
@@ -2561,11 +2560,10 @@ export interface paths {
         head?: never;
         /**
          * Patch Project
-         * @description Change a project's settings - where its commands run (Docker or this machine), the
-         *     command that scores an agent's work, how a team's branch reaches the user's, its secret
-         *     variables, its folders and teams. Every field is the user's to say, from the app's own page: not
-         *     a command's that an agent runs against the app's address. What changed is saved into the
-         *     folder's .koloni/ too. On the event loop, as everything that reaches the runner is.
+         * @description Change a project's settings - the command that scores an agent's work, how a team's branch
+         *     reaches the user's, its secret variables, its folders and teams. Every field is the user's to
+         *     say, from the app's own page: not a command's that an agent runs against the app's address. On
+         *     the event loop, as everything that reaches the runner is.
          */
         patch: operations["patch_project_api_projects__project_id__patch"];
         trace?: never;
@@ -3442,29 +3440,6 @@ export interface paths {
          * @description Add a knowledge to the project; 422 says why not.
          */
         post: operations["add_knowledge_api_projects__project_id__knowledge_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{project_id}/koloni/use": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Use Koloni
-         * @description The user's yes to the settings the folder's .koloni/settings.json asks for,
-         *     which may come from another machine: where its commands run is the user's to say. Only
-         *     to what the page showed (`body.asks`): a script, a pull or a checkout may have changed
-         *     the file since, and what it says now has not been seen.
-         */
-        post: operations["use_koloni_api_projects__project_id__koloni_use_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8203,10 +8178,6 @@ export interface components {
             api_hash: string | null;
             /** Desktop Available */
             desktop_available: boolean;
-            /** Docker Available */
-            docker_available: boolean;
-            /** Docker Error */
-            docker_error: string | null;
             /** Error */
             error: string | null;
             /** Model Base Url */
@@ -8623,40 +8594,16 @@ export interface components {
             topic: string;
         };
         /**
-         * KoloniAsks
-         * @description What a folder's .koloni/settings.json may say: checked by this very type as
-         *     it is read (`koloni.settings`), so what is shown and what is used cannot differ. A null
-         *     is not one: the record holds none for these.
-         */
-        KoloniAsks: {
-            /** Docker Image */
-            docker_image?: string | null;
-            /** Docker Network */
-            docker_network?: boolean;
-            /**
-             * Exec Location
-             * @enum {string}
-             */
-            exec_location?: "host" | "docker";
-        };
-        /**
          * KoloniOut
          * @description The folder's `.koloni/`, kept in git with it.
          */
         KoloniOut: {
-            asks: components["schemas"]["KoloniAsks"];
             /** Broken */
             broken: string[];
             /** Rules */
             rules: string | null;
             /** Rules Kept */
             rules_kept: boolean;
-            /** Settings Kept */
-            settings_kept: boolean;
-        };
-        /** KoloniUseIn */
-        KoloniUseIn: {
-            asks: components["schemas"]["KoloniAsks"];
         };
         /**
          * LastRun
@@ -10219,15 +10166,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Docker Image */
-            docker_image: string | null;
-            /** Docker Network */
-            docker_network: boolean;
-            /**
-             * Exec Location
-             * @enum {string}
-             */
-            exec_location: "host" | "docker";
             /** Git Start */
             git_start?: string | null;
             /**
@@ -10300,12 +10238,6 @@ export interface components {
         ProjectPatch: {
             /** Also In */
             also_in?: string[] | null;
-            /** Docker Image */
-            docker_image?: string | null;
-            /** Docker Network */
-            docker_network?: boolean | null;
-            /** Exec Location */
-            exec_location?: ("host" | "docker") | null;
             /** Forget Tests Found */
             forget_tests_found?: boolean | null;
             /** Measure Command */
@@ -10453,10 +10385,6 @@ export interface components {
             name: string;
             /** Not Watched */
             not_watched?: {
-                [key: string]: string[];
-            } | null;
-            /** Not Watched In Docker */
-            not_watched_in_docker?: {
                 [key: string]: string[];
             } | null;
             /** Note */
@@ -18295,41 +18223,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnowledgeOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    use_koloni_api_projects__project_id__koloni_use_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KoloniUseIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectOut"];
                 };
             };
             /** @description Validation Error */

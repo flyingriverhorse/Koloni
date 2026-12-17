@@ -39,23 +39,18 @@ shows Settings in its place and keeps the window hidden: what you typed and did 
 project…** the window closes with its project. Opening a chat of another folder (Ctrl+K, Back) closes the window;
 what you had not saved in it is not kept.
 
-## When the folder's settings differ
+## What the folder says
 
-A few of a project's settings are also kept in the folder's `.koloni/settings.json`, so that they travel with it in
-git (see [Settings kept in the folder](../settings.md#settings-kept-in-the-folder)). When the file says something else
-than KOLONİ has saved - after a `git pull` from another machine, for example - the top of the page asks: "This
-folder's settings ask to run commands in Docker image python:3.12 — use them?", with **Use them** and **Not now**.
-Nothing of it is used by itself. Above it, the page says a `.koloni/` file it could not read, and another project's
-agent instructions found below this folder (CLI agents load those by themselves).
+At the top, the page says a `.koloni/` file it could not read, and another project's agent instructions found below
+this folder (CLI agents load those by themselves).
 
 ## Commands
 
-**Run commands on** is one of two:
+An agent's commands run on this machine, as you, with the project's own tools as they are: KOLONİ does not isolate
+them. The page says which shell they run in. (Until 0.2.1 they could run in a Docker container instead.)
 
 | Setting | What it does |
 |---|---|
-| **This machine** | Commands use the project's own tools as they are. They are not isolated. The page also says which shell commands run in. |
-| **Docker container** | A fresh container for each command, with this folder mounted. Only the folder is kept. Needs Docker running; where it is not, one line under the choice says so. Then: **Image** (for example `python:3.12`, never pulled for you) and **Allow network access**. On Linux and macOS a command runs as your user, not as root, so the files it makes are yours, except under rootless Docker. |
 | **Secret variables commands may see** | Environment variables with secret names are held back from commands and CLIs. Name the ones they may see, separated by commas, for example `OPENAI_API_KEY, NPM_TOKEN`. The page lists what is held back. Copilot's commands never get `GH_TOKEN`, `GITHUB_TOKEN` or `COPILOT_*`, whatever you name here: it signs in its own way. |
 
 How long a command may take, whether secret files are hidden from commands and the planted test key stay in
@@ -118,9 +113,8 @@ See [Permission levels](permissions.md) for what a rule can and cannot cover.
 ## Saving
 
 The page has one **Save**, in a bar at its foot, there only while something on it is changed. The bar says what - "2
-changes not saved: Secret variables commands may see, Measure command" - or that a value cannot be saved yet (Docker
-chosen with no image), with **Save** off until it is fixed. After saving, the bar goes and "Saved" stays in its line;
-the first save that puts a setting into the folder's `.koloni/` says "Saved in .koloni/ in this folder (kept in git)".
+changes not saved: Secret variables commands may see, Measure command" - or that a value cannot be saved yet, with
+**Save** off until it is fixed. After saving, the bar goes and "Saved" stays in its line.
 The cells beside the settings mean what they mean in [Settings](../settings.md#how-a-section-reads).
 
 ## Delete project

@@ -379,34 +379,6 @@ def test_an_allowed_site_opens_unasked_below_full_auto_and_a_no_is_on_record_as_
     assert asked == ["/"]  # (other.test was never asked for)
 
 
-def test_a_project_without_a_network_opens_no_site_but_its_previews(
-    fake, site, make_client, wait_run, project_dir
-):
-    port, asked = site
-    client, pid, cid = _setup(
-        make_client,
-        project_dir,
-        [
-            step(call("browser_open", {"url": f"http://site.test:{port}/"}, "b1")),
-            step(call("browser_open", {"url": f"http://127.0.0.1:{port}/"}, "b2")),
-            text("done"),
-        ],
-        "full_auto",
-    )
-    assert (
-        client.patch(
-            f"/api/projects/{pid}", json={"docker_image": "python:3.12", "exec_location": "docker"}
-        ).status_code
-        == 200
-    )
-    _allow(client, cid, "site.test")
-    snap = wait_run(client, cid, _go(client, cid))
-    opened = [t for t in snap["tool_calls"] if t["name"] == "browser_open"]
-    assert opened[0]["status"] == "failed" and "network access is off" in opened[0]["result"]
-    assert opened[1]["status"] == "succeeded"  # (a preview is this machine's)
-    assert snap["web_requests"] == [] and asked == ["/"]
-
-
 def test_at_full_auto_a_site_not_on_the_list_opens_unasked_and_is_not_listed(
     fake, site, make_client, wait_run, project_dir
 ):

@@ -14,9 +14,6 @@ const project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  exec_location: 'host',
-  docker_image: null,
-  docker_network: false,
   search_url: null,
   search_order: 'builtin',
   search_agy: false,
@@ -30,12 +27,10 @@ const project = {
   lead_work: 'delegates',
   pass_env: null,
   held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
+  koloni: { rules_kept: false, rules: null, broken: [] },
 }
 const health = {
   desktop_available: true,
-  docker_available: true,
-  docker_error: null,
   error: null,
   model_base_url: 'http://x/v1',
   model_id: null,
@@ -120,7 +115,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('the top bar says where commands run only where that is Docker, and has no Source Control button: its strip stands at the workspace’s right edge while the project is a git repository (0.1.11)', async () => {
+test('the top bar has no Source Control button: its strip stands at the workspace’s right edge while the project is a git repository (0.1.11)', async () => {
   render(<App />)
   await screen.findByRole('button', { name: 'Folder: demo' })
   await vi.waitFor(() => expect(useApp.getState().health).not.toBeNull())
@@ -140,14 +135,11 @@ test('the top bar says where commands run only where that is Docker, and has no 
   }
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) =>
-      answer(url, { '/api/projects': [{ ...project, exec_location: 'docker' }], '/api/projects/p/git': git }),
-    ),
+    vi.fn(async (url: string) => answer(url, { '/api/projects': [project], '/api/projects/p/git': git })),
   )
   resetStoreForTests()
   render(<App />)
   const bar = within(await screen.findByRole('banner'))
-  expect(await bar.findByText('docker')).toHaveClass('tag')
   expect(await bar.findByRole('button', { name: '⑂ main · 2 changed' })).toBeInTheDocument()
   expect(bar.queryByRole('button', { name: /Source Control/ })).toBeNull()
   const strip = screen.getByRole('navigation', { name: 'Side bars' })

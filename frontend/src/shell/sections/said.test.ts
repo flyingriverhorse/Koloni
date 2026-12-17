@@ -140,10 +140,10 @@ test('Memory and web, Notifications and the Project page', () => {
     'A desktop notification is not available on this system, though it is on here.',
   )
   expect(notifySaid({ notify_desktop: true }, true)).toMatch(/^A desktop notification shows when/)
-  const koloni = { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} }
+  const koloni = { rules_kept: false, rules: null, broken: [] }
   expect(folderSaid(koloni)).toBe('No setting of this project is kept in this folder.')
-  expect(folderSaid({ ...koloni, settings_kept: true, rules_kept: true })).toBe(
-    'Some of this project’s settings are kept in .koloni/settings.json in this folder, in git. Every agent here is given the rules in .koloni/rules.md.',
+  expect(folderSaid({ ...koloni, rules_kept: true })).toBe(
+    'Every agent here is given the rules in .koloni/rules.md, kept in this folder, in git.',
   )
 })
 

@@ -696,7 +696,7 @@ class NativeMixin:
             # A server's tools reach a CLI only as KOLONİ's own (`_mcp`).
             # (Said once a run, as a skill not given is: `_observe`.)
             # shortcut: on a message of its own before agy speaks, and said also where `_mcp`
-            # would give none anyway (Docker, nobody watching); fold it in if that confuses.
+            # would give none anyway (nobody watching); fold it in if that confuses.
             self._note(
                 ctx,
                 transcript,

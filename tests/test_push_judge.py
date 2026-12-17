@@ -903,25 +903,19 @@ def test_a_branch_moved_between_the_fine_and_the_run_is_the_lists_card(
     assert len(judge.calls) == 1 and executor.started == []
 
 
-@pytest.mark.parametrize("where", ["host", "docker"])
-def test_a_push_in_docker_is_the_lists_card(judging, pushed, monkeypatch, where):
-    # (its git, its config and its hooks are the container's: what KOLONİ looked at is not)
+def test_a_plain_push_at_the_projects_top_is_the_judges_to_take(judging, pushed, monkeypatch):
     from app.agent.ctx import Ctx
-    from app.db.models import Project
 
     client, *_ = judging([], [], [])
     runner = client.app.state.runner
     pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    with client.app.state.session_factory() as session:
-        session.get_one(Project, pid).exec_location = where
-        session.commit()
     monkeypatch.setattr(runner, "_full_auto", lambda _ctx: True)
     monkeypatch.setitem(runner._git_at, "r", {"push": at_start(pushed)})
     ctx = Ctx(run_id="r", cid=cid, root=str(pushed), agent_id="a", role="Lead", tools=(), depth=0)
     found = (harms("git push", False), None)
     got = client.portal.call(runner._push_takes, ctx, "git push", ".", pushed, found, True)
-    assert (got is not None) == (where == "host"), got
+    assert got is not None
 
 
 # --- 0.2.0: the one reader of a push line, and main by name ---------------------------------------

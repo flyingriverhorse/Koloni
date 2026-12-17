@@ -510,9 +510,6 @@ class PinnedPush:
     async def close(self) -> None:
         return None
 
-    def start_failure(self, code: int, output: str) -> str | None:
-        return None
-
 
 # A ref a pinned push names (`_plain_name`): a branch or a tag by a plain name of its own.
 _PLAIN_REF = re.compile(r"refs/(heads|tags)/[A-Za-z0-9][A-Za-z0-9._/-]*")

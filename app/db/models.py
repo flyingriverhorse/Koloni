@@ -66,11 +66,6 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(200))
     root_path: Mapped[str] = mapped_column(Text, unique=True)
     created_at: Mapped[datetime] = mapped_column(default=now)
-    # Where run_command executes: on this machine, or in a container with the
-    # project folder mounted.
-    exec_location: Mapped[str] = mapped_column(String(8), default="host", server_default="host")
-    docker_image: Mapped[str | None] = mapped_column(String(200), default=None)
-    docker_network: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The user's standing rules for agents working in this project; only the user writes them.
     rules: Mapped[str | None] = mapped_column(Text, default=None)
     # When the rules last changed; None when they never did, or did before this was kept.
@@ -478,7 +473,8 @@ class Command(Base):
     # Project-relative, posix separators. Empty for a command a CLI ran with a tool of
     # its own: where its shell stood is not known.
     cwd: Mapped[str | None] = mapped_column(Text, default=None)
-    # Fixed when the command is recorded; a later settings change does not move it.
+    # "host"; "docker", and its image, on a row from before 0.2.1 (a project's commands could
+    # run in Docker then).
     location: Mapped[str] = mapped_column(String(8))
     image: Mapped[str | None] = mapped_column(String(200), default=None)
     status: Mapped[str] = mapped_column(String(16), default="proposed")
