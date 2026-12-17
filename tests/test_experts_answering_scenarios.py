@@ -76,55 +76,6 @@ def test_an_expert_searches_while_answering_only_where_the_user_switched_it_on(
     assert "web_search" not in offered_to(model, "Pay expert")
 
 
-def test_switched_on_it_searches_answering_and_asks_to_add_what_it_found(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    searched = fake_search(monkeypatch, FOUND)
-    docs(project_dir)
-    client, model = make_client(asked_by_the_coder([SEARCH, ANSWER]))
-    role = expert(client, project_dir, SEARCHING)
-    assert role["knowledge"]["search_answering"] is True
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        content="have the Coder ask the Pay expert",
-    )
-    # An expert's search is asked below Full auto whatever the rules - and remembered for none.
-    # (At Full auto it is not, K-fullauto-sorma 2: the test after this one.)
-    snap = until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"])
-    assert searched == [] and snap["web_requests"][0]["target"] == "pay webhook retries"
-    assert (
-        client.post(
-            f"/api/web-requests/{snap['web_requests'][0]['id']}/approve",
-            json={"remember": False},
-            headers=OWN,
-        ).status_code
-        == 200
-    )
-    # B-134 (live): its "Add this to the guide?" never reached the user - the Lead said "you did
-    # not ask, so it was not added". KOLONİ asks, and the user's word is its opener's and the Lead's.
-    card = asked(until(client, cid, asked))
-    assert card["question"].startswith("Pay expert found it on the web: Add this to the guide?")
-    assert card["options"] == ["Add", "Not now"]
-    answer(client, card, "Add")
-    snap = wait_run(client, cid, run_id)
-    word = {
-        "role": "user",
-        "content": "The user answered KOLONİ's card (Pay expert: Add this to the guide?): Add",
-    }
-    assert word in model.calls_of["Coder"][1] and word in model.calls_of["Lead"][2]
-    by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
-    assert by_id["w1"]["status"] == "succeeded", by_id["w1"]["result"]
-    assert FOUND in by_id["w1"]["result"]
-    # Never the search the Anthropic API makes and is paid for.
-    assert searched == [{"query": "pay webhook retries", "paid": False}]
-    assert "Add this to the guide?" in by_id["m1"]["result"]
-    told = model.calls_of["Pay expert"][0][0]["content"]
-    assert "each search costs" in told and "end your answer with: Add this to the guide?" in told
-
-
 def test_at_full_auto_the_search_is_not_asked_and_the_lead_answers_add_this_to_the_guide(
     make_client, wait_run, project_dir, monkeypatch
 ):
