@@ -56,13 +56,12 @@ from tests.test_web_tool_scenarios import Net, get
 from tests.turn_helpers import on_loop
 from tests.turn_helpers import until as until_true
 
+TRACED = {"X-Trace": "1"}  # (a request with a header: its card waits at Full auto)
 AGENT_OVER = {"completed", "failed", "cancelled", "rejected", "interrupted"}
-FILES = (
-    "a.txt",
-    ".github/AGENTS.md",
-    "docs/c.md",
-)  # (.github/: a write that waits on its card at Full auto)
-COMMANDS = ("pytest -q", "npm test", "git status", "ls docs", "python -m build")
+# (.github/: a write that waits on its card at Full auto)
+FILES = ("a.txt", ".github/AGENTS.md", "docs/c.md")
+# (rg: a search of the whole folder while it holds a secret - a card at Full auto that offers a rule)
+COMMANDS = ("pytest -q", "npm test", "git status", "rg TODO", "python -m build")
 
 
 class Endless(ScriptedExecutor):
@@ -475,6 +474,7 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
     client, model = told(random.Random(seed + limit), Endless())
     dice = random.Random(seed - limit)
     pid = limited(client, project_dir, 3 if narrow else limit)
+    (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")  # (its rg asks: COMMANDS)
     provider = client.get("/api/providers").json()[0]["id"]
     if moving or narrow:
         assert (
@@ -1009,6 +1009,12 @@ def test_a_place_another_call_of_the_agent_gave_up_is_not_given_back_a_second_ti
 # --- the user's word is on record at once ---------------------------------------------------
 
 
+def _searches(project_dir):
+    """A command asked about at Full auto whose card offers "Always run" (the rule `rg`)."""
+    (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
+    return cmd("rg TODO")
+
+
 def _a_full_project(make_client, project_dir, first_step, executor=None):
     """A's lead asks for something in ask mode, and B's lead has the one place."""
     held = Gate()
@@ -1104,7 +1110,7 @@ def test_a_command_approved_while_the_project_is_full_says_so_and_runs_once(
 ):
     executor = ScriptedExecutor([Script(["2 passed\n"])])
     client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, cmd(), executor=executor
+        make_client, project_dir, _searches(project_dir), executor=executor
     )
     command_id = snap["commands"][0]["id"]
     said = _at_once(client, f"/api/commands/{command_id}/approve", remember=False)
@@ -1127,7 +1133,7 @@ def test_a_command_rejected_or_stopped_while_the_project_is_full(
 ):
     executor = ScriptedExecutor([])
     client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, cmd(), executor=executor
+        make_client, project_dir, _searches(project_dir), executor=executor
     )
     command_id = snap["commands"][0]["id"]
     assert _at_once(client, f"/api/commands/{command_id}/reject")["status"] == "rejected"
@@ -1145,12 +1151,12 @@ def test_an_approved_command_whose_turn_is_stopped_in_line_never_runs(
     rule is there from the moment it is said, though this command never got its place."""
     executor = ScriptedExecutor([])
     client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, cmd(), executor=executor
+        make_client, project_dir, _searches(project_dir), executor=executor
     )
     command_id = snap["commands"][0]["id"]
     said = _at_once(client, f"/api/commands/{command_id}/approve", remember=remember)
     assert said["status"] == "approved"
-    rules = ["pytest"] if remember else []
+    rules = ["rg"] if remember else []
     snap = queued(client, a)
     assert [rule["prefix"] for rule in snap["allowed_commands"]] == rules
     cancel(client, run_a)
@@ -1240,7 +1246,9 @@ def test_an_approved_command_whose_start_never_comes_back_is_approved_and_never_
     down; the start hung, the approve call answered "proposed" after five seconds, and
     Stop left the command "rejected" - with the rule "Always run" had written."""
     executor = NeverStarts()
-    client, pid, cid, run_id, snap = _asked_in_ask_mode(make_client, project_dir, cmd(), executor)
+    client, pid, cid, run_id, snap = _asked_in_ask_mode(
+        make_client, project_dir, _searches(project_dir), executor
+    )
     command_id = snap["commands"][0]["id"]
     said = _at_once(client, f"/api/commands/{command_id}/approve", remember=remember)
     assert said["status"] == "approved" and executor.asked.wait(5)
@@ -1252,7 +1260,7 @@ def test_an_approved_command_whose_start_never_comes_back_is_approved_and_never_
     snap = wait_run(client, cid, run_id)
     assert [(c["status"], c["started_at"]) for c in snap["commands"]] == [("interrupted", None)]
     assert [t["status"] for t in snap["tool_calls"]] == ["interrupted"]
-    assert [rule["prefix"] for rule in snap["allowed_commands"]] == (["pytest"] if remember else [])
+    assert [rule["prefix"] for rule in snap["allowed_commands"]] == (["rg"] if remember else [])
     nobody_holds_anything(client, pid)
 
 
@@ -1285,7 +1293,9 @@ def test_a_decision_given_while_the_limits_cannot_be_read_is_not_lost(
     stands in line until the limits can be read."""
     monkeypatch.setattr(slots_mixin, "LOOK_AGAIN", 0.05)
     executor = ScriptedExecutor([Script(["2 passed\n"])])
-    client, pid, cid, run_id, snap = _asked_in_ask_mode(make_client, project_dir, cmd(), executor)
+    client, pid, cid, run_id, snap = _asked_in_ask_mode(
+        make_client, project_dir, _searches(project_dir), executor
+    )
     runner = client.app.state.runner
     read, failed = runner._limits, []
 
@@ -1302,7 +1312,7 @@ def test_a_decision_given_while_the_limits_cannot_be_read_is_not_lost(
     assert len(failed) == 2  # asked whether it waits, and the line
     assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("completed", None)
     assert [c["status"] for c in snap["commands"]] == ["exited"]
-    assert [rule["prefix"] for rule in snap["allowed_commands"]] == ["pytest"]
+    assert [rule["prefix"] for rule in snap["allowed_commands"]] == ["rg"]
     nobody_holds_anything(client, pid)
 
 
@@ -1313,7 +1323,7 @@ def test_a_request_approved_in_line_and_never_sent_is_not_left_approved(
     place is "interrupted", as its call is - and when the yes was said stays."""
     net = Net(monkeypatch)
     client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(get("https://example.com/x"))
+        make_client, project_dir, step(get("https://example.com/x", headers=TRACED))
     )
     asked = snap["web_requests"][0]["id"]
     said = _at_once(client, f"/api/web-requests/{asked}/approve", remember=False)
@@ -1345,8 +1355,8 @@ def test_a_request_stopped_on_its_way_is_interrupted_and_one_that_went_out_stays
     client, _model = make_client(
         {
             "Lead": [
-                step(get("https://example.com/a", "h1")),
-                step(get("https://example.com/hangs", "h2")),
+                step(get("https://example.com/a", "h1", headers=TRACED)),
+                step(get("https://example.com/hangs", "h2", headers=TRACED)),
                 text("never said"),
             ]
         }
