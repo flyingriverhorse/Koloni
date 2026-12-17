@@ -415,6 +415,36 @@ def test_a_secret_name_under_a_parts_github_never_rides_in(make_client, wait_run
     assert not (project_dir / "core/.github/.env").exists() and merges(snap) == ["kept"]
 
 
+@needs_git
+def test_a_refused_take_in_on_the_users_words_leaves_the_card_as_it_was(
+    make_client, wait_run, project_dir
+):
+    """A take_in with words for AGENTS.md refused for another reason (the user's own change in
+    the way): the card the user then sees still says why AGENTS.md waits for their click."""
+    from tests.conftest import Gate
+    from tests.test_claim_scenarios import write
+
+    held = Gate()
+    coder = [
+        step(edit("two", "TWO-agent"), write("AGENTS.md", "always\n", "w")),
+        held.step(text("A done")),
+    ]
+    lead = [SPAWN, take(said=ASKED, id="t"), text("it waits")]
+    client, _pid, cid, run_id = start(
+        make_client, project_dir, coder, lead=lead, permission_mode="full_auto"
+    )
+    held.wait_partial()
+    meanwhile(project_dir, "two", "TWO-user")
+    held.release()
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert result_of(model_of(client), "t").startswith(WAITS_HEAD)
+    (merge,) = snap["merges"]
+    (agents,) = [one for one in merge["files"] if one["path"] == "AGENTS.md"]
+    assert agents["note"], merge["files"]
+    assert not (project_dir / "AGENTS.md").exists()
+
+
+
 @pytest.mark.parametrize(
     ("path", "opens"),
     [

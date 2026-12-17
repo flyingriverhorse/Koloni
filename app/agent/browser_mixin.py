@@ -222,8 +222,8 @@ class BrowserMixin:
 
     async def _site(self: "AgentRunner", ctx: Ctx, call_id: str, url: str, host: str) -> bool:
         """Whether the agent opens `host`, a site out on the internet (`browser.site_of`), as a
-        web request is: unasked, and not put on the list - but a site the user blocked is refused,
-        and one marked Ask first goes on the web card.
+        web request is: unasked, and not put on the list - a site the project allows too (its mark
+        False) - but one marked Ask first goes on the web card.
         True: it is held for this browser alone (`Browser.once`) - any yes for a marked site, or
         an unmarked one. Never in a backlog task's turn: refused there, not asked. A no on the card
         is refused as the user's decision."""

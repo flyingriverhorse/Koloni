@@ -268,6 +268,11 @@ class RoomsMixin:
             raise ToolError(taken)
 
         with self._factory() as session:
+            existing = name_taken(session, name)  # the user may have added it meanwhile
+            if existing:
+                raise ToolError(_taken(session, existing))
+            if known and (taken := knows.folder_taken(session, project_id, known)):
+                raise ToolError(taken)  # (and its knowledge's folder)
             # In no team: put in the chat's, the Orchestrator would get round the teams the
             # user chose with a role of any tools; the user puts it in one on the Agents page.
             held = chat_teams(session, session.get_one(Conversation, ctx.cid)).teams
