@@ -1499,9 +1499,20 @@ def test_no_role_is_offered_inside_where_every_sub_agent_is_asked_about_first(
 ):
     client, provider, _ = claude_app([{"say": "Done."}], version=MEASURED)
     client.post("/api/roles", json=CHECKER, headers={"Origin": ORIGIN})
-    cid = turn(client, project_dir, provider, wait_run, spawn_approval="always")
+    # (a first turn offers none: the CLI's version is known only after its first run)
+    cid = turn(client, project_dir, provider, wait_run)
+
+    def asking(how):  # (an app setting: a chat's PATCH does not take it)
+        said = client.patch(
+            "/api/settings", json={"spawn_approval": how}, headers={"Origin": ORIGIN}
+        )
+        assert said.status_code == 200, said.text
+
+    asking("always")
+    turn(client, project_dir, provider, wait_run, cid)
     assert offered(claude_app) == []
-    turn(client, project_dir, provider, wait_run, cid, spawn_approval="auto")
+    asking("auto")
+    turn(client, project_dir, provider, wait_run, cid)
     assert offered(claude_app) == ["koloni-checker"]
 
 
