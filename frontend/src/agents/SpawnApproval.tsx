@@ -1,7 +1,7 @@
 import { Check, X } from '@phosphor-icons/react'
 import { Fragment, type ReactNode, useState } from 'react'
 import { errorText } from '../api/client'
-import type { Agent, PendingRole } from '../api/types'
+import type { Agent } from '../api/types'
 import { titleOf } from './agentStatus'
 import { ranOn } from '../shell/modelName'
 import type { Stays } from './staysOn'
@@ -192,32 +192,6 @@ export function SpawnApproval({ agent, openedBy, continuesTurn, stays, onDecide,
       )}
       {/* K-skill-uyum: what of its role's skills it does not get here, and why. */}
       <LeftOut agent={agent} onOpenSkill={onOpenSkill} />
-    </DecisionCard>
-  )
-}
-
-/** Asks before an agent adds a role to your list. */
-export function RoleCard({ role, onDecide }: { role: PendingRole; onDecide: Props['onDecide'] }) {
-  return (
-    <DecisionCard
-      kicker="Create this role?"
-      approve="Create role"
-      onDecide={onDecide}
-      more="The role is kept on the Agents page. A sub-agent never gets tools its parent lacks."
-    >
-      <div className="cmd-approval-where">
-        <strong>{role.name}</strong>
-      </div>
-      {role.description && <div className="spawn-line">{role.description}</div>}
-      {role.instructions && <pre className="cmd-approval-command spawn-task">{role.instructions}</pre>}
-      <ToolChips tools={role.tools} />
-      {role.knowledge && (
-        // K-uzman: an expert - what it knows and where it reads it. No cost is shown: it is not known before it reads.
-        <div className="spawn-line">
-          <span className="chip-knows">knows: {role.knowledge.topic}</span> advises · reads only. Learns from:{' '}
-          {role.knowledge.sources.join(', ')} (at most {role.knowledge.max_pages} pages, {role.knowledge.max_usd} USD)
-        </div>
-      )}
     </DecisionCard>
   )
 }

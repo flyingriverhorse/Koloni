@@ -5,7 +5,6 @@ import type {
   Command,
   FileChange,
   Merge,
-  PendingRole,
   PendingSkill,
   Question,
   Run,
@@ -26,7 +25,6 @@ export type Waiting = { kind: WaitingKind; key: string; agentId: string | null; 
   | { what: 'change'; item: FileChange }
   | { what: 'web'; item: WebRequest }
   | { what: 'spawn'; item: Agent }
-  | { what: 'role'; item: PendingRole }
   | { what: 'skill'; item: PendingSkill }
   | { what: 'outside'; item: ToolCall }
   | { what: 'plan'; item: Run }
@@ -99,13 +97,6 @@ export function waitingOf(conv: ConvState): Waiting[] {
     ...conv.agents
       .filter(a => a.status === 'proposed')
       .map(a => ({ ...decision, key: a.id, agentId: a.parent_agent_id, what: 'spawn' as const, item: a })),
-    ...conv.pendingRoles.map(r => ({
-      ...decision,
-      key: r.tool_call_id,
-      agentId: r.agent_id,
-      what: 'role' as const,
-      item: r,
-    })),
     ...conv.pendingSkills.map(s => ({
       ...decision,
       key: s.tool_call_id,
@@ -176,7 +167,6 @@ const WORDS: Record<Exclude<Waiting['what'], 'question'>, [string, string]> = {
   change: ['change', 'changes'],
   web: ['web request', 'web requests'],
   spawn: ['agent to open', 'agents to open'],
-  role: ['role', 'roles'],
   skill: ['skill', 'skills'],
   outside: ['folder outside the project', 'folders outside the project'],
   plan: ['plan', 'plans'],

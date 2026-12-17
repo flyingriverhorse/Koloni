@@ -70,7 +70,7 @@ interface Start {
   model: string
 }
 
-/** The section sentence's part: "A new chat starts at Auto-edit files, planning first, on Second · big." */
+/** The section sentence's part: "A new chat starts at Full auto, planning first, on Second · big." */
 export function newChatSaid(start: { mode: PermissionMode; planFirst: boolean; model: string | null }) {
   const parts = [
     `A new chat starts at ${LEVELS[start.mode].name}`,
@@ -91,7 +91,7 @@ function patchOf(settings: AppSettings, now: Start): AppSettingsPatch {
 }
 
 const MODE_WHY =
-  'The level every chat you start begins at; a chat’s own is under its message box, and changing it there changes only that chat. A chat KOLONİ opens itself - Plan it in a chat - starts at Auto-edit files. Chats made before keep theirs; one that was at Ask before changes, gone in 0.2.0, is at Auto-edit files now.'
+  'The level every chat you start begins at; a chat’s own is under its message box, and changing it there changes only that chat. A chat KOLONİ opens itself - Plan it in a chat - starts at Full auto. A chat that was at Auto-edit files, gone in 0.2.1, is at Full auto now.'
 
 /** The level; at Full auto, that commands run unasked. */
 function ModeRow({
@@ -188,7 +188,8 @@ export function useNewChatStart(settings: AppSettings): { patch: AppSettingsPatc
         under its message box.
       </p>
       <div role="group" aria-labelledby={id} className="set-sub">
-        <ModeRow mode={mode} saved={settings.new_chat_mode} onChange={setMode} />
+        {/* (One level since 0.2.1: nothing to pick - the row is back where there are two.) */}
+        {Object.keys(LEVELS).length > 1 && <ModeRow mode={mode} saved={settings.new_chat_mode} onChange={setMode} />}
         <Marked from={fromOf(planFirst, settings.new_chat_plan_first, USUAL.new_chat_plan_first)}>
           <label className="choice">
             <input type="checkbox" checked={planFirst} onChange={e => setPlanFirst(e.target.checked)} />

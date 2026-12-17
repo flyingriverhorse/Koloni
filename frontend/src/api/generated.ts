@@ -992,8 +992,7 @@ export interface paths {
          * @description Change a chat's title, folder, permission level, settings, archived mark or model.
          *     From a request that does not say it is from the app's own page only the title, a lower
          *     level, Plan first on, page scripts off and fewer folders to write in are taken; any other
-         *     change is 403 from there. A level other than Full auto is 409 while an agent works with its
-         *     own tools.
+         *     change is 403 from there.
          */
         patch: operations["patch_conversation_api_conversations__conversation_id__patch"];
         trace?: never;
@@ -5140,7 +5139,7 @@ export interface paths {
         put?: never;
         /**
          * Approve Call
-         * @description Approve a tool call that waits on the user (new role, outside path, skill).
+         * @description Approve a tool call that waits on the user (outside path, skill).
          */
         post: operations["approve_call_api_tool_calls__call_id__approve_post"];
         delete?: never;
@@ -5562,7 +5561,7 @@ export interface components {
             /** Answer */
             answer: string;
             /** Shown Level */
-            shown_level?: ("auto_edit" | "full_auto") | null;
+            shown_level?: "full_auto" | null;
         };
         /**
          * AnswerLanguage
@@ -5621,9 +5620,9 @@ export interface components {
             monthly_budget: number | null;
             /**
              * New Chat Mode
-             * @enum {string}
+             * @constant
              */
-            new_chat_mode: "auto_edit" | "full_auto";
+            new_chat_mode: "full_auto";
             /** New Chat Model Id */
             new_chat_model_id: string | null;
             /** New Chat Plan First */
@@ -5699,7 +5698,7 @@ export interface components {
             /** Monthly Budget */
             monthly_budget?: number | null;
             /** New Chat Mode */
-            new_chat_mode?: ("auto_edit" | "full_auto") | null;
+            new_chat_mode?: "full_auto" | null;
             /** New Chat Model Id */
             new_chat_model_id?: string | null;
             /** New Chat Plan First */
@@ -6767,7 +6766,7 @@ export interface components {
             /** Model Id */
             model_id?: string | null;
             /** Permission Mode */
-            permission_mode?: ("auto_edit" | "full_auto") | null;
+            permission_mode?: "full_auto" | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Project Id */
@@ -6804,9 +6803,9 @@ export interface components {
             part: string | null;
             /**
              * Permission Mode
-             * @enum {string}
+             * @constant
              */
-            permission_mode: "auto_edit" | "full_auto";
+            permission_mode: "full_auto";
             /** Plan First */
             plan_first: boolean;
             /** Project Id */
@@ -6860,9 +6859,9 @@ export interface components {
             part: string | null;
             /**
              * Permission Mode
-             * @enum {string}
+             * @constant
              */
-            permission_mode: "auto_edit" | "full_auto";
+            permission_mode: "full_auto";
             /** Plan First */
             plan_first: boolean;
             /** Project Id */
@@ -6906,7 +6905,7 @@ export interface components {
             /** Part */
             part?: string | null;
             /** Permission Mode */
-            permission_mode?: ("auto_edit" | "full_auto") | null;
+            permission_mode?: "full_auto" | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Project Id */
@@ -8627,7 +8626,7 @@ export interface components {
             /** Project Id */
             project_id: string;
             /** Shown Level */
-            shown_level?: ("auto_edit" | "full_auto") | null;
+            shown_level?: "full_auto" | null;
         };
         /** LearnWith */
         LearnWith: {
@@ -9407,7 +9406,7 @@ export interface components {
              */
             save_to_project: boolean;
             /** Shown Level */
-            shown_level?: ("auto_edit" | "full_auto") | null;
+            shown_level?: "full_auto" | null;
             spoken?: components["schemas"]["SpokenIn"] | null;
             /** Topic Id */
             topic_id?: string | null;
@@ -9614,7 +9613,7 @@ export interface components {
         /**
          * NewChatIn
          * @description What the page picked for a new chat before it was made (the message box; To-do's Plan it in
-         *     a chat: Auto-edit files), each in place of Settings' - left out: as Settings say. From
+         *     a chat), each in place of Settings' - left out: as Settings say. From
          *     elsewhere only what narrows is taken (`conversations._made`).
          */
         NewChatIn: {
@@ -9623,7 +9622,7 @@ export interface components {
             /** Model Id */
             model_id?: string | null;
             /** Permission Mode */
-            permission_mode?: ("auto_edit" | "full_auto") | null;
+            permission_mode?: "full_auto" | null;
             /** Plan First */
             plan_first?: boolean | null;
             /** Provider Id */
@@ -9834,27 +9833,6 @@ export interface components {
             path: string;
         };
         /**
-         * PendingRoleOut
-         * @description A role an agent asked to create and the user has not decided on yet.
-         */
-        PendingRoleOut: {
-            /** Agent Id */
-            agent_id: string;
-            /** Description */
-            description: string;
-            /** Instructions */
-            instructions: string;
-            knowledge?: components["schemas"]["Knowledge"] | null;
-            /** Name */
-            name: string;
-            /** Run Id */
-            run_id: string;
-            /** Tool Call Id */
-            tool_call_id: string;
-            /** Tools */
-            tools: string[];
-        };
-        /**
          * PendingSkillOut
          * @description A skill an agent asked to add, and the roles to give it, not decided on yet.
          */
@@ -9939,7 +9917,7 @@ export interface components {
              */
             over_budget: boolean;
             /** Shown Level */
-            shown_level?: ("auto_edit" | "full_auto") | null;
+            shown_level?: "full_auto" | null;
             /** Text */
             text?: string | null;
         };
@@ -11461,7 +11439,7 @@ export interface components {
              */
             over_budget: boolean;
             /** Shown Level */
-            shown_level?: ("auto_edit" | "full_auto") | null;
+            shown_level?: "full_auto" | null;
         };
         /**
          * SharedFileOut
@@ -11734,8 +11712,6 @@ export interface components {
             older?: number | null;
             /** Older From */
             older_from?: string | null;
-            /** Pending Roles */
-            pending_roles: components["schemas"]["PendingRoleOut"][];
             /** Pending Skills */
             pending_skills: components["schemas"]["PendingSkillOut"][];
             /** Questions */

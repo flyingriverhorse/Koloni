@@ -57,7 +57,6 @@ test('a change told to the open chat (`settings.changed`, sent with no id) reach
     allowed_commands: [],
     agents: [],
     channel_messages: [],
-    pending_roles: [],
     questions: [],
     discussions: [],
     discussion_posts: [],

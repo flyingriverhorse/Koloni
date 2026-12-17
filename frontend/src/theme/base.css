@@ -2988,8 +2988,7 @@ button.turn-name:hover {
   font-size: var(--text-meta);
 }
 
-/* The level: three comb cells and its name. Ask is the calm blue, Auto-edit the honey, Full auto the warning; an empty
-   cell is a faint outline. */
+/* The level: two comb cells and its name. Full auto is the warning; an empty cell is a faint outline. */
 .composer-level {
   display: inline-flex;
   align-items: center;
@@ -3026,11 +3025,6 @@ button.turn-name:hover {
   fill: none;
   stroke: var(--faint);
   stroke-width: 1.2;
-}
-
-.composer-level[data-level='auto_edit'] .comb [data-cell='on'] {
-  fill: var(--accent);
-  stroke: var(--accent);
 }
 
 .composer-level[data-level='full_auto'] .comb [data-cell='on'] {

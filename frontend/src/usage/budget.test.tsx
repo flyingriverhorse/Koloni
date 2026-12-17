@@ -156,7 +156,7 @@ test('over the budget a message waits for the user’s word: Go on sends it over
     .mockRejectedValueOnce(new ApiError(409, "KOLONİ is over this month's budget (13 of 12 USD): say to go on over it"))
   const props = {
     running: false,
-    permissionMode: 'auto_edit' as const,
+    permissionMode: 'full_auto' as const,
     onSend,
     onStop: vi.fn(),
     onPermissionMode: vi.fn(),

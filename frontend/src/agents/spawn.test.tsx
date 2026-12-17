@@ -2,9 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
-import type { PendingRole } from '../api/types'
 import { agent } from '../test-fixtures'
-import { RoleApproval } from './RoleApproval'
 import { SpawnApproval } from './SpawnApproval'
 import { SpawnRow } from './SpawnRow'
 
@@ -120,30 +118,6 @@ test('the spawn card locks while deciding and shows why a decision failed', asyn
   fail(new ApiError(409, 'this agent is no longer waiting for a decision'))
   expect(await screen.findByRole('alert')).toHaveTextContent('no longer waiting')
   expect(screen.getByRole('button', { name: 'Open agent' })).toBeEnabled()
-})
-
-const documenter: PendingRole = {
-  tool_call_id: 't1',
-  run_id: 'r',
-  agent_id: 'r',
-  name: 'Documenter',
-  description: 'Writes the docs.',
-  instructions: 'Keep it short.',
-  tools: ['read_file', 'write_file'],
-}
-
-test('the role card shows what would be created and reports the decision', async () => {
-  const onDecide = vi.fn().mockResolvedValue(undefined)
-  render(<RoleApproval role={documenter} onDecide={onDecide} />)
-  expect(screen.getByText('Create this role?')).toBeInTheDocument()
-  expect(screen.getByText('Documenter')).toBeInTheDocument()
-  expect(screen.getByText('Writes the docs.')).toBeInTheDocument()
-  expect(screen.getByText('Keep it short.')).toBeInTheDocument()
-  expect(screen.getByText('write_file')).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Create role' }))
-  expect(onDecide).toHaveBeenCalledWith('approve')
-  await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
-  expect(onDecide).toHaveBeenLastCalledWith('reject')
 })
 
 test('B-363: a spawn row shows the task’s own words, not the folder line it opens with, nor KOLONİ’s opening', () => {

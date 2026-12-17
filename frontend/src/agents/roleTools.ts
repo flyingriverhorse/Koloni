@@ -34,9 +34,9 @@ export interface RoleTool {
   label: string
   line: string
   hint: string
-  /** It waits for the user's yes on a card (app.agent): a write of a file that steers agents and a new role below Full auto; a command (not on the
-   * allowed list), the web and a page off the browser's list below Full auto; a new skill and a folder outside the
-   * project always. */
+  /** It waits for the user's yes on a card (app.agent): a write of a file that steers agents; a command KOLONİ or Full
+   * auto's judge holds; a web request with a body, a header or another verb; an Ask-first site; a new skill and a folder
+   * outside the project. */
   asks?: true
 }
 
@@ -102,7 +102,6 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Search the web',
     line: 'look things up',
     hint: 'search the web',
-    asks: true,
   },
   {
     name: 'http_request',
@@ -119,7 +118,6 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Read pages',
     line: 'a page, for a question',
     hint: 'read a web page for a question, through a CLI you set up where one can (GitHub Copilot CLI last: a premium request a read): the address and the question go to its vendor',
-    asks: true,
   },
   // Slice 51: a headless browser of its own, on this machine's previews unasked; K-tarayici-disari: and the sites you allow.
   {
@@ -128,7 +126,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     label: 'Open a page',
     line: 'previews, sites you allow',
     hint: 'open a preview on this machine, a page of the project, or a site you allow, in its own headless browser',
-    // (A site off the list asks below Full auto, and an Ask-first site always.)
+    // (An Ask-first site asks.)
     asks: true,
   },
   {
@@ -188,7 +186,7 @@ export const ROLE_TOOLS: RoleTool[] = [
     line: 'hand work on',
     hint: 'hand work to sub-agents',
   },
-  { name: 'create_role', group: 'Team', label: 'New roles', line: 'define one', hint: 'define new roles', asks: true },
+  { name: 'create_role', group: 'Team', label: 'New roles', line: 'define one', hint: 'define new roles' },
   {
     name: 'add_skill',
     group: 'Team',

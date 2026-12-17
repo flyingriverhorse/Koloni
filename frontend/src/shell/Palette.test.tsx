@@ -83,7 +83,6 @@ const snapshot = (id: string, messages: unknown[] = []) => ({
   allowed_commands: [],
   agents: [],
   channel_messages: [],
-  pending_roles: [],
   questions: [],
   discussions: [],
   discussion_posts: [],

@@ -249,9 +249,8 @@ function useDisposableDeletes(settings: AppSettings) {
           <span>
             Agents may delete what is disposable without asking
             <span className="choice-note">
-              (clean worktrees and merged branches you no longer use, build and cache folders) - at Auto-edit and Full
-              auto, in a chat you watch, in every project. KOLONİ checks each one first; any other delete asks as
-              before.
+              (clean worktrees and merged branches you no longer use, build and cache folders) - in a chat you watch, in
+              every project. KOLONİ checks each one first; any other delete asks as before.
             </span>
           </span>
         </label>

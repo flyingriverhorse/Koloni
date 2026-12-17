@@ -859,33 +859,6 @@ test('the Lead’s pick of teams stands in the chat as its own line, not folded 
   expect(screen.getByRole('button', { name: /pick_teams Docs: it is words/ })).toBeVisible()
 })
 
-test('a role an agent wants to create is asked for under its call', async () => {
-  const onDecideRole = vi.fn().mockResolvedValue(undefined)
-  const state = convState({
-    runs: [run('r', 'waiting_approval')],
-    agents: [agent('r')],
-    messages: [userMessage('r', 'x'), assistantMessage('m', 'r', '')],
-    toolCalls: [
-      toolCall('1', 'r', 'create_role', 'running', '{"name":"Documenter","tools":["read_file"]}', { message_id: 'm' }),
-    ],
-    pendingRoles: [
-      {
-        tool_call_id: '1',
-        run_id: 'r',
-        agent_id: 'r',
-        name: 'Documenter',
-        description: '',
-        instructions: '',
-        tools: ['read_file'],
-      },
-    ],
-  })
-  render(<MessageList {...handlers} state={state} onDecideRole={onDecideRole} />)
-  expect(screen.getByRole('button', { name: /create_role Documenter/ })).toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Create role' }))
-  expect(onDecideRole).toHaveBeenCalledWith('1', 'approve')
-})
-
 // A lead that opened a Planner, which opened a Coder; each of them asks for something.
 const asking = convState({
   runs: [run('r', 'waiting_approval')],
@@ -918,17 +891,6 @@ const asking = convState({
   ],
   messages: [userMessage('r', 'go'), assistantMessage('m', 'r', '')],
   toolCalls: [toolCall('1', 'r', 'spawn_agent', 'running', '{"role":"Planner"}', { message_id: 'm' })],
-  pendingRoles: [
-    {
-      tool_call_id: '9',
-      run_id: 'r',
-      agent_id: 'planner',
-      name: 'Documenter',
-      description: '',
-      instructions: '',
-      tools: ['read_file'],
-    },
-  ],
   commands: [
     command('k1', 'r', {
       agent_id: 'coder',
@@ -957,10 +919,8 @@ test('what sub-agents ask for is answered in the chat, each request naming who a
       onDecideSpawn={onDecideSpawn}
     />,
   )
-  expect(screen.getAllByText('Planner asks')).toHaveLength(2) // its role, and the Tester it wants
+  expect(screen.getAllByText('Planner asks')).toHaveLength(1) // the Tester it wants
   expect(screen.getAllByText('Coder asks')).toHaveLength(2) // its command and its file change
-  await userEvent.click(screen.getByRole('button', { name: 'Create role' }))
-  expect(onDecideRole).toHaveBeenCalledWith('9', 'approve')
   await userEvent.click(screen.getByRole('button', { name: 'Run once' }))
   expect(onDecideCommand).toHaveBeenCalledWith('k1', 'once')
   await userEvent.click(screen.getByRole('button', { name: 'Open agent' }))
@@ -992,7 +952,6 @@ test('a sub-agent’s command card says why it is asked, as its call’s record 
 test('requests that were answered leave the chat', () => {
   const settled = {
     ...asking,
-    pendingRoles: [],
     commands: [command('k1', 'r', { agent_id: 'coder' })],
     fileChanges: [fileChange('f1', 'r', { agent_id: 'coder', status: 'applied' })],
     agents: asking.agents.map(a => (a.id === 'tester' ? { ...a, status: 'running' as const } : a)),
@@ -1167,7 +1126,6 @@ test('a question from two levels down is still answered in the chat', async () =
   const onAnswer = vi.fn().mockResolvedValue(undefined)
   const state = {
     ...asking,
-    pendingRoles: [],
     commands: [],
     fileChanges: [],
     questions: [

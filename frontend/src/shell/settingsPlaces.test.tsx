@@ -144,7 +144,7 @@ test('each place a link or Ctrl+K asks for lands on its section - a place folded
 const WHERE: [string | RegExp, string][] = [
   ['Who changes the files', 'How agents work'], // # This project › How agents work
   ['Answer in', 'How agents work'], // # The app › Agents
-  ['Permission level', 'How agents work'], // A new chat starts with (0.1.11, slice 4)
+  // (A new chat's Permission level: no row while there is one level, 0.2.1.)
   [/^Plan first/, 'How agents work'],
   ['Model', 'How agents work'],
   ['Summarise a long context at (%)', 'How agents work'], // under More; # The app › Agents

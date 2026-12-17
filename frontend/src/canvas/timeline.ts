@@ -288,13 +288,11 @@ function askedWaits({ state, here, laneOf, callOf }: Turn, wait: AddWait) {
     )
   // B-316: at Full auto a command runs on no card, and what it waited for was its start - its working copy made, a place.
   // shortcut: a command has no decision time; its start stands for it, and one is taken as asked where it waits now, or its
-  // card is one at every level (`danger`, its call's `why_asked`), or below Full auto - so one approved and then queued
-  // counts that queue as waiting for you too, and one a rule ran unasked as well - upgrade if commands get a decided_at.
-  // shortcut: a search's card (its `danger` said only while it waits) is read, once decided, as no card at Full auto; and the
-  // level is the chat's now, not the one it ran at (a command keeps no level) - record both on the command if that misleads.
-  const fullAuto = state.conversation.permission_mode === 'full_auto'
+  // card had a reason (`danger`, its call's `why_asked`) - upgrade if commands get a decided_at.
+  // shortcut: a search's card (its `danger` said only while it waits) is read, once decided, as no card; a command run at
+  // Auto-edit (gone in 0.2.1) and decided on its card is read so too - record the level on the command if that misleads.
   for (const c of here(state.commands).filter(c => c.origin !== 'cli')) {
-    const asked = c.status === 'proposed' || !fullAuto || !!c.danger || !!callOf.get(c.tool_call_id)?.why_asked
+    const asked = c.status === 'proposed' || !!c.danger || !!callOf.get(c.tool_call_id)?.why_asked
     wait(
       laneOf(c.agent_id, c.tool_call_id),
       c.created_at,

@@ -13,7 +13,7 @@ afterEach(() => resetStoreForTests())
 
 const props = {
   running: false,
-  permissionMode: 'auto_edit' as const,
+  permissionMode: 'full_auto' as const,
   onSend: vi.fn().mockResolvedValue(undefined),
   onStop: vi.fn(),
   onPermissionMode: vi.fn(),
@@ -95,17 +95,17 @@ test('a failed send keeps the draft and shows the reason', async () => {
   expect(screen.getByLabelText('Message')).toHaveValue('hello')
 })
 
-test('the permission level’s menu reports the new level', async () => {
+test('the permission level’s menu reports the level picked', async () => {
   const onPermissionMode = vi.fn()
   render(<Composer {...props} onPermissionMode={onPermissionMode} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Auto-edit files' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Permission level: Full auto' }))
   await userEvent.click(
     within(screen.getByRole('dialog', { name: 'Permission level' })).getByRole('menuitemradio', { name: 'Full auto' }),
   )
   expect(onPermissionMode).toHaveBeenCalledWith('full_auto')
 })
 
-test('full auto carries a standing warning, on its permission level - no line of its own; Auto-edit does not', async () => {
+test('full auto carries a standing warning, on its permission level - no line of its own; a level not known yet does not', async () => {
   const said = 'Commands run on this machine without asking.'
   const { container, rerender } = render(<Composer {...props} permissionMode="full_auto" />)
   expect(screen.getByRole('note')).toHaveTextContent(said)
@@ -118,7 +118,7 @@ test('full auto carries a standing warning, on its permission level - no line of
   await userEvent.click(level)
   expect(within(screen.getByRole('dialog', { name: 'Permission level' })).getByText(said)).toBeVisible()
   await userEvent.keyboard('{Escape}')
-  rerender(<Composer {...props} permissionMode="auto_edit" />)
+  rerender(<Composer {...props} permissionMode={null} />)
   expect(screen.queryByRole('note')).not.toBeInTheDocument()
   expect(container.querySelector('.composer-level-warn')).toBeNull()
 })
@@ -153,12 +153,13 @@ test('the model on the status line over the box, New topic under it, 📎 first 
 })
 
 test('the level shows its short name; its button and tooltip say it in full, and what it does', () => {
-  const { rerender } = render(<Composer {...props} />)
-  const level = screen.getByRole('button', { name: 'Permission level: Auto-edit files' })
-  expect(level).toHaveTextContent(/^Auto-edit$/)
-  expect(level).toHaveAttribute('title', 'Auto-edit files: Writes files at once (revertible); commands still ask')
-  rerender(<Composer {...props} permissionMode="full_auto" />)
-  expect(screen.getByRole('button', { name: 'Permission level: Full auto' })).toHaveTextContent(/^Full auto$/)
+  render(<Composer {...props} />)
+  const level = screen.getByRole('button', { name: 'Permission level: Full auto' })
+  expect(level).toHaveTextContent(/^Full auto$/)
+  expect(level).toHaveAttribute(
+    'title',
+    'Commands run on this machine without asking. Full auto: Changes and commands run; harmful ones ask, risky ones as Settings says',
+  )
 })
 
 // --- topics (slice 18b) ------------------------------------------------------------------------
@@ -546,8 +547,8 @@ test('Plan first is set in the level’s menu only: the row has no button for it
   rerender(<Composer {...props} planFirst onPlanFirst={onPlanFirst} />)
   expect(menu().getByRole('switch', { name: 'Plan first' })).toBeChecked()
   // On, the level says so; it is the row's only button that does.
-  const level = screen.getByRole('button', { name: 'Permission level: Auto-edit files, Plan first on' })
-  expect(level).toHaveTextContent(/^Auto-edit · plan$/)
+  const level = screen.getByRole('button', { name: 'Permission level: Full auto, Plan first on' })
+  expect(level).toHaveTextContent(/^Full auto · plan$/)
   expect(screen.getAllByRole('button', { name: /Plan first/ })).toEqual([level])
 })
 
@@ -850,7 +851,7 @@ test('one box: status line, message, one row - Attach, level, Auto-read, Dictate
       .map(b => b.getAttribute('aria-label') ?? b.textContent),
   ).toEqual([
     'Attach',
-    'Permission level: Auto-edit files',
+    'Permission level: Full auto',
     // (Auto-read and Dictate stand before Send where this browser can speak and listen: jsdom can neither.)
     'Send',
   ])

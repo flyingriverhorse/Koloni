@@ -215,7 +215,7 @@ test('a provider past its limit asks before the turn, in its own words', async (
     )
     .mockResolvedValueOnce(undefined)
   render(
-    <Composer running={false} permissionMode="auto_edit" onSend={onSend} onStop={vi.fn()} onPermissionMode={vi.fn()} />,
+    <Composer running={false} permissionMode="full_auto" onSend={onSend} onStop={vi.fn()} onPermissionMode={vi.fn()} />,
   )
   await userEvent.type(screen.getByLabelText('Message'), 'more{Enter}')
   const card = screen.getByRole('group', { name: "Over DeepSeek's limit of 5.00 USD a day (10.50 spent today)" })
@@ -271,7 +271,7 @@ test('a provider named like the budget is still a provider: the server’s whole
       ),
     )
   render(
-    <Composer running={false} permissionMode="auto_edit" onSend={onSend} onStop={vi.fn()} onPermissionMode={vi.fn()} />,
+    <Composer running={false} permissionMode="full_auto" onSend={onSend} onStop={vi.fn()} onPermissionMode={vi.fn()} />,
   )
   await userEvent.type(screen.getByLabelText('Message'), 'more{Enter}')
   expect(

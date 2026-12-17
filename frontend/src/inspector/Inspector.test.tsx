@@ -217,33 +217,13 @@ test('a proposed sub-agent can be decided from the inspector', () => {
   expect(screen.getByText('decide Coder')).toBeInTheDocument()
 })
 
-test('a role an agent asked for can be decided from that agent, and requests name their agent', () => {
+test('requests name their agent', () => {
   const state = convState({
     ...family,
-    pendingRoles: [
-      {
-        tool_call_id: '9',
-        run_id: 'r',
-        agent_id: 'kid',
-        name: 'Documenter',
-        description: '',
-        instructions: '',
-        tools: ['read_file'],
-      },
-    ],
     commands: [command('k1', 'r', { agent_id: 'kid' })],
     fileChanges: [fileChange('f1', 'r', { agent_id: 'kid' })],
   })
-  const { rerender } = render(
-    <Inspector
-      state={state}
-      selectedId="agent:kid"
-      onClose={() => {}}
-      renderRoleApproval={r => <div>decide {r.name}</div>}
-    />,
-  )
-  expect(screen.getByText('decide Documenter')).toBeInTheDocument()
-  rerender(<Inspector state={state} selectedId="command:k1" onClose={() => {}} />)
+  const { rerender } = render(<Inspector state={state} selectedId="command:k1" onClose={() => {}} />)
   expect(screen.getByText('Agent').nextElementSibling).toHaveTextContent('Reviewer')
   rerender(<Inspector state={state} selectedId="file:f1" onClose={() => {}} />)
   expect(screen.getByText('Agent').nextElementSibling).toHaveTextContent('Reviewer')
