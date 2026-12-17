@@ -157,7 +157,7 @@ def test_a_background_childs_card_reaches_the_user(make_client, wait_run, projec
     client, model = make_client(
         {
             "Lead": [step(bg("Coder", "run the tests", "s1")), text("asked"), text("read")],
-            "Coder": [cmd("pytest -q"), text("ran them")],
+            "Coder": [cmd("rm -rf build"), text("ran them")],  # (a delete: its card)
         }
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")

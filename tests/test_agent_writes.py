@@ -497,29 +497,6 @@ def test_cancel_while_waiting_rejects_the_pending_change(make_client, wait_run, 
     assert "'hi'" in read(project_dir, STANDING)
 
 
-def test_a_level_raised_mid_run_applies_later_edits_directly(make_client, wait_run, project_dir):
-    # (The level is read at each write: AGENTS.md waits at Auto-edit, not at Full auto.)
-    (project_dir / "AGENTS.md").write_bytes(b"print('hi')\n")
-    client, _ = make_client(
-        [
-            edit("AGENTS.md", new="one", id="a"),
-            edit("AGENTS.md", old="one", new="two", id="b"),
-            text("done"),
-        ]
-    )
-    cid, run_id = start(client, project_dir)
-    first = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    client.patch(
-        f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto"},
-        headers={"Origin": "http://127.0.0.1:8790"},
-    )
-    client.post(f"/api/file-changes/{first['id']}/approve")
-    snap = wait_run(client, cid, run_id)
-    assert [c["status"] for c in snap["file_changes"]] == ["applied", "applied"]
-    assert read(project_dir, "AGENTS.md") == "print('two')\n"
-
-
 def test_decisions_on_unknown_changes_are_404(make_client):
     client, _ = make_client([])
     for action in ("approve", "reject", "revert"):

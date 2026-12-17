@@ -71,7 +71,7 @@ def test_a_card_says_a_change_to_approve_apart_from_a_question(make_client, wait
         project_dir,
         [
             step(call("ask_user", {"question": "Which one?"}, "q1")),
-            step(write("AGENTS.md", "A")),  # (a standing file: a card at Auto-edit)
+            step(write(".github/AGENTS.md", "A")),  # (a standing file: a card at Full auto)
             text("done"),
         ],
     )
