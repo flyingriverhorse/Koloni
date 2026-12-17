@@ -15,7 +15,8 @@ TAKE_IN_SCHEMA = _fn(
     "still waiting, and whether it waits for the user. way merge (the default) brings its branch "
     "into the project's branch here as one commit. way pull_request pushes its branch to origin "
     "on GitHub as one commit and opens a pull request into the project's branch; nothing is "
-    "merged here, the branch stays here, and the push is asked about as any push is. way "
+    "merged here, the branch stays here unless its commits hold a secret KOLONİ knows, and the "
+    "push is asked about as any push is. way "
     "discard leaves the work out of the project: its branch stays in git with all its commits, "
     "and only its worktree folder is removed, with what git ignores there - a folder that holds "
     "files not committed, or a project with no git, keeps its folder on disk. "
@@ -30,7 +31,8 @@ TAKE_IN_SCHEMA = _fn(
     "waits for the user on its card. KOLONİ does the work and records that you decided, which "
     "way, and on which words. The answer's first line is MERGED (with its commit, where one was "
     "made), PULL REQUEST (with its address), PUSHED (sent, no pull request opened yet), "
-    "DISCARDED (with where the work is now), ALREADY IN or ALREADY DONE, or WAITS: <why> - then "
+    "DISCARDED (with where the work is now), ALREADY IN, ALREADY DONE or DECIDED (on its card "
+    "meanwhile), or WAITS: <why> - then "
     "nothing was done with it: tell the user so.",
     {
         "agent": {
@@ -159,6 +161,13 @@ LEFT_ON_BRANCH = (
     "branch again."
 )
 LEFT_IN_FOLDER = "Its folder stays on disk as it was: {folder}"
+# ...where its worktree's HEAD is not the branch's tip: a commit on no branch, or another.
+LEFT_OFF_BRANCH = (
+    "It is left on branch {branch} at commit {tip}, and its worktree folder stays on disk as it "
+    "was - its HEAD is a commit the branch does not hold: {folder}"
+)
+# ...where the user decided its card meanwhile, by their own click (`_not_decided`).
+DECIDED = "DECIDED: {name}'s work was {how} on its card meanwhile; nothing more to do."
 LEFT_BOTH = (
     "It is left on branch {branch} at commit {tip}, and its worktree folder stays on disk as it "
     "was - it holds files not committed: {folder}"

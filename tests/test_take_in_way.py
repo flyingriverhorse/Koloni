@@ -13,6 +13,7 @@ from app.agent.take_in_texts import (
     DISCARDED,
     LEFT_BOTH,
     LEFT_IN_FOLDER,
+    LEFT_OFF_BRANCH,
     LEFT_ON_BRANCH,
     SENT,
     STAYS_HERE,
@@ -212,6 +213,8 @@ def test_the_orchestrators_pull_request_is_asked_as_the_git_tools_push_is(
     url = "https://github.com/owner/repo/pull/7"
     told = SENT.format(url=url, branch="koloni/fix", into="main")
     assert result_of(model_of(client), "t") == f"{told} {STAYS_HERE}"
+    # (4: the note says it is kept here - the user did not ask, as their checkbox would)
+    assert card(snap)["commit"]["notes"] == ["The branch koloni/fix is kept here"]
     # (8: the model's pull request keeps its branch here at its tip - origin holds one squash)
     assert git(repo, "rev-parse", "koloni/fix") == tip
     merge = card(snap)
@@ -373,6 +376,7 @@ def test_a_push_that_went_is_told_and_the_next_call_only_opens_the_request(
     assert answer.startswith(
         PUSHED_ONLY.split("{why}")[0].format(sha=sha[:12], branch="koloni/fix")
     )
+    assert answer.count("pushed to origin") == 1 and "no pull request was opened:" not in answer
     assert [(c["command"].split()[:2], c["exit_code"]) for c in snap["commands"]] == [
         (["git", "push"], 0),
         (["gh", "pr"], 1),
@@ -424,9 +428,14 @@ def test_a_discard_keeps_a_worktree_whose_head_is_a_commit_on_no_branch(
     git(folder, "add", "extra.txt")
     git(folder, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-qm", "off branch")
     sha = git(folder, "rev-parse", "HEAD")
+    tip = git(project_dir, "rev-parse", "koloni/two")
     model_of(client).by_agent["Lead"] += [take("discard"), text("left")]
     snap = wait_run(client, cid, said_later(client, cid, "drop it"), timeout=LONG)
     assert folder.exists() and git(folder, "rev-parse", "HEAD") == sha
+    # (7: the true reason - its HEAD, not files left uncommitted)
+    on = {"branch": "koloni/two", "tip": tip[:12], "folder": masking.masked(str(folder))}
+    where = LEFT_OFF_BRANCH.format(**on)
+    assert result_of(model_of(client), "t") == DISCARDED.format(name="Coder", where=where)
     assert card(snap)["taken"]["left"] == str(folder)
 
 
@@ -567,3 +576,98 @@ def test_a_stop_between_the_two_asks_closes_the_allowed_push_as_not_run(
     (push,) = [one for one in snap["commands"] if one["id"] == asked["id"]]
     assert (push["status"], push["exit_code"], push["output"]) == ("exited", 1, NOT_SENT), push
     assert git(bare, "branch", "--list") == "main" and card(snap)["status"] == "kept"
+
+
+def test_a_refused_merge_after_a_push_that_went_says_why_the_merge_waits(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """2nd re-check, 1: the push went, gh failed (PUSHED); the user then commits a clashing change
+    and the model merges: its own WAITS, never "PUSHED ... call pull_request again"."""
+    from app.agent.take_in_texts import CONFLICTED
+    from tests.test_dal_takim import pushed_main
+
+    _bare, _log = github
+    once = tmp_path / "fail-once"
+    once.write_text("x")
+    monkeypatch.setenv("FAKE_GH_FAIL_ONCE", str(once))
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("half")]
+    approve_all(client, cid, said_later(client, cid, "a pull request"), wait_run)
+    assert result_of(model_of(client), "t").startswith("PUSHED ")
+    (repo / "lines.txt").write_bytes((repo / "lines.txt").read_bytes().replace(b"two", b"TWO-user"))
+    git(repo, "commit", "-qam", "the user's own")
+    model_of(client).by_agent["Lead"] += [take("merge", id="m"), text("x")]
+    approve_all(client, cid, said_later(client, cid, "just merge it"), wait_run)
+    answer = result_of(model_of(client), "m")
+    assert answer.startswith("WAITS: ") and CONFLICTED.split("{files}")[0] in answer, answer
+
+
+def test_a_steering_file_beside_claude_settings_does_not_hold_the_pull_request(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    """2nd re-check, 2: a pull request brings nothing into the project - only the secret kinds
+    hold it; AGENTS.md beside .claude/settings.json is sent once both cards are Run."""
+    from tests.test_claim_scenarios import write
+    from tests.test_dal_takim import pushed_main
+
+    writes = step(write("AGENTS.md", "x\n", "w"), write(".claude/settings.json", "{}\n", "w2"))
+    client, cid, run_id = on_branch(make_client, repo, [writes, text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
+    approve_all(client, cid, said_later(client, cid, "a pull request"), wait_run)
+    answer = result_of(model_of(client), "t")
+    assert answer.startswith("PULL REQUEST "), answer
+
+
+def test_a_hold_read_from_the_last_fetch_says_so(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    """2nd re-check, 3: origin holds the user's commit, this repository never fetched it - the
+    look before the asks reads only what was fetched, and its sentence says so."""
+    bare, _log = github
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    git(repo, "push", "-q", str(bare), "main")  # (by its address: no tracking ref moves)
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
+    snap = wait_run(client, cid, said_later(client, cid, "a pull request"), timeout=LONG)
+    answer = result_of(model_of(client), "t")
+    tail = "(as this repository last fetched origin: fetch first if that is old)"
+    assert answer.startswith("WAITS: ") and tail in answer and snap["commands"] == [], answer
+
+
+def test_a_card_the_user_discarded_while_the_asks_waited_is_told_as_decided(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    """2nd re-check, 9: the user's own Discard while the model's push card waited."""
+    from app.agent.take_in_texts import DECIDED
+    from tests.test_dal_takim import pushed_main
+
+    bare, _log = github
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
+    run_id = said_later(client, cid, "a pull request")
+    wait_status(client, cid, "waiting_approval")
+    assert client.post(f"/api/merges/{card(snap)['id']}/reject").status_code == 200
+    approve_all(client, cid, run_id, wait_run)
+    answer = result_of(model_of(client), "t")
+    assert answer == DECIDED.format(name="Coder", how="discarded"), answer
+    assert git(bare, "branch", "--list") == "main"

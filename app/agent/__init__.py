@@ -779,6 +779,8 @@ RESOLVE_WORDS = (
     "git. Say in a sentence what you did."
 )
 BRANCH_KEPT_TOLD = "The branch {branch} is kept, as you asked"
+# ...after take_in's pull request, which keeps it unasked (origin holds one squash commit of it).
+BRANCH_KEPT_HERE = "The branch {branch} is kept here"
 BRANCH_NOT_KEPT = (
     "The branch {branch} was not kept: one of its agents' commits holds a secret KOLONİ knows - "
     "or could not be read to tell"
@@ -795,6 +797,8 @@ PR_NAMED_SECRET = "{files}: named as a secret - it goes to GitHub only on your c
 PR_UNPUSHED = (  # ("GitHub" only where origin is GitHub's - `pr_words.origin_name`)
     "you have {commits} not on {where} yet: before a push, check its files are the agent's work"
 )
+# ...said by take_in's look before its asks, which reads no origin (`_pr_asks`'s `here`).
+PR_AS_FETCHED = "{said} (as this repository last fetched origin: fetch first if that is old)"
 # ... said with its commits where another worktree of the user's holds one (`git.unpushed_places`):
 # by its folder, and one deleted by hand is still git's until it is pruned.
 PR_HELD_IN = "in your worktree {folder}"
@@ -2664,7 +2668,8 @@ class AgentRunner(
         ):
             return [BRANCH_NOT_KEPT.format(branch=copy.branch)]
         self._keep_branches.add(copy.branch or "")
-        return [BRANCH_KEPT_TOLD.format(branch=copy.branch)]
+        kept = BRANCH_KEPT_HERE if said.get("take_in") else BRANCH_KEPT_TOLD
+        return [kept.format(branch=copy.branch)]
 
     async def _pull_request(
         self,
@@ -2782,7 +2787,8 @@ class AgentRunner(
         said += ["a stash" if stashes == 1 else f"{stashes} stashes"] if stashes else []
         if said:
             where = await asyncio.to_thread(pr_words.origin_name, copy.project)
-            return PR_UNPUSHED.format(commits=" and ".join(said), where=where)
+            told = PR_UNPUSHED.format(commits=" and ".join(said), where=where)
+            return PR_AS_FETCHED.format(said=told) if here else told
         return PR_SNAPSHOT if copy.snapshot_sha else None
 
     async def _sent(self, copy: copies.Copy, look: dict) -> str:

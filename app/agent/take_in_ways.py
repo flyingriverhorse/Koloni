@@ -19,10 +19,12 @@ from app.agent.take_in_texts import (
     ALREADY_DISCARDED,
     ALREADY_IN,
     ALREADY_SENT,
+    DECIDED,
     DECIDING,
     DISCARDED,
     LEFT_BOTH,
     LEFT_IN_FOLDER,
+    LEFT_OFF_BRANCH,
     LEFT_ON_BRANCH,
     NOT_ALONE,
     PUSH_GITHUB,
@@ -136,29 +138,42 @@ class TakeInWaysMixin:
     def _pr_failed(
         self: "AgentRunner", ctx: Ctx, merge_id: str, asked: list[tuple[str, str]], why: str
     ) -> str | None:
-        """A pull request refused after its asks: where the card's push went (its "sent", this
-        call's or an earlier one's), its push's row closes as done and only gh's as failed, and
-        the answer says it went (`PUSHED_ONLY`); None where nothing was sent."""
+        """A pull request refused after its asks: where the card's push went at its tip now (its
+        "sent": this call's, or an earlier one's - then nothing asked a push now), its push's row
+        closes as done and only gh's as failed, and the answer says it went (`PUSHED_ONLY`, the
+        reason once). None where nothing was asked in this call (a merge's refusal is its own), or
+        nothing was sent at this tip."""
         with self._factory() as session:
             state = session.get_one(Merge, merge_id).branch or {}
-        sha = str((state.get("sent") or {}).get("sha") or "")
-        if not sha:
+        sent = state.get("sent") or {}
+        sha = str(sent.get("sha") or "")
+        if not asked or not sha or sent.get("tip") != state.get("tip"):
             return None
         branch = state.get("name") or ""
         pushed = [one for one in asked if one[0] == "push"]
         self._asked_ended(ctx, pushed, 0, PUSHED_ROW.format(branch=branch, sha=sha[:12]))
         self._asked_ended(ctx, [one for one in asked if one[0] != "push"], 1, why)
+        # (`_pr_waiting`'s and `_pull_request`'s own lead-ins said once, in PUSHED_ONLY's words)
+        why = why.removeprefix("no pull request was opened: ")
+        why = why.removeprefix(f"{branch} was pushed to origin, but ")
         return PUSHED_ONLY.format(sha=sha[:12], branch=branch, why=why)
 
     def _not_decided(self: "AgentRunner", merge_id: str, name: str) -> str:
         """take_in's answer where `decide_kept` decided nothing: the user's own click under way,
-        or what became of the card earlier in the turn (`already`)."""
+        what became of the card by take_in earlier in the turn (`already`), or by the user's own
+        click on it meanwhile (`DECIDED`)."""
         if merge_id in self._deciding:
             return WAITS.format(why=DECIDING)
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
-            done = already(merge, name) if merge.status != "interrupted" else None
-        return done or WAITS.format(why=NOT_ALONE)
+            if merge.status == "interrupted":
+                return WAITS.format(why=NOT_ALONE)
+            if (merge.taken or {}).get("by") == "orchestrator":
+                return already(merge, name) or WAITS.format(why=NOT_ALONE)
+            sent = (merge.commit or {}).get("state") == "pull_request"
+            how = "sent as a pull request" if sent else "taken in"
+            how = how if merge.status == "applied" else "discarded"
+        return DECIDED.format(name=name, how=how)
 
     async def _left_waiting(self: "AgentRunner", ctx: Ctx, merge_id: str, kept: tuple) -> bool:
         """take_in's discard (k-take-in-way, 0.2.1): the card closed as "discarded", and nothing
@@ -193,7 +208,8 @@ class TakeInWaysMixin:
                     self._set_agent(ctx.cid, ctx.agent_id, copy={**where, "left": left})
                 with self._factory() as session:  # (what `_left_kept` says: the folder kept)
                     merge = session.get_one(Merge, merge_id)
-                    merge.taken = {**(merge.taken or {}), "left": str(folder)}
+                    off = {"left_off": True} if holds is True else {}  # (its HEAD: `_holds_work`)
+                    merge.taken = {**(merge.taken or {}), "left": str(folder), **off}
                     session.commit()
             else:
                 copies.forget(runtime, name)
@@ -227,6 +243,7 @@ class TakeInWaysMixin:
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             kept = (merge.taken or {}).get("left")  # (as `_left_waiting` decided it)
+            off = (merge.taken or {}).get("left_off")
             merge.taken = {**_by_lead(session, ctx, merge, said, []), "left": kept}
             session.commit()
             payload = merge_out(merge)
@@ -238,9 +255,8 @@ class TakeInWaysMixin:
             git.branch_tip, Path(ctx.root or ""), branch["branch"]
         )
         on = {"branch": branch["branch"], "tip": (tip or "?")[:12], "folder": shown}
-        return DISCARDED.format(
-            name=name, where=(LEFT_BOTH if kept else LEFT_ON_BRANCH).format(**on)
-        )
+        said_where = (LEFT_OFF_BRANCH if off else LEFT_BOTH) if kept else LEFT_ON_BRANCH
+        return DISCARDED.format(name=name, where=said_where.format(**on))
 
 
 def _by_lead(

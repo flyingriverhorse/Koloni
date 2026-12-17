@@ -221,7 +221,7 @@ card's buttons do, by its `way` (0.2.1):
 - **pull_request** - what **Open pull request** does: the branch is pushed to origin on GitHub as one commit and a
   pull request opened; nothing is merged here, and unlike the button the branch stays here with all its commits. First
   it looks at what needs no network - your project switched off the branch the card was made for, your commits or a
-  stash origin lacks (as your repository last fetched it), a branch begun from your uncommitted work, a file named as a
+  stash origin lacks (as your repository last fetched it - the answer says so: fetch first if that is old), a branch begun from your uncommitted work, a file named as a
   secret, git's settings changed - and answers `WAITS` before anyone is asked. Then the push and the `gh pr create`
   (its repository, title and the length of its description on the line) are asked about as the
   [git tool](../use/source-control.md#the-orchestrators-git-tool)'s push and pull request are - today that is a card
@@ -249,7 +249,7 @@ quote the words of yours it relies on (`said`). The first line of its answer say
 | `PULL REQUEST https://github.com/…/pull/7: koloni/coder-3f2a91 was pushed to origin as one commit and a pull request opened into main; nothing was merged here. The branch stays here, with all its commits.` | sent as a pull request |
 | `PUSHED 3f2a91c…: koloni/coder-3f2a91 was pushed to origin as one commit, but no pull request was opened (…).` | the push went, the pull request did not: the next call opens it, with no second push |
 | `DISCARDED: Coder's work is not in the project. It is left on branch koloni/coder-3f2a91 at commit 3f2a91c…: git keeps it; only its worktree folder was removed, with what git ignores there. …` | left out of the project, kept on its branch (or in its folder, which the answer names) |
-| `ALREADY IN: …` / `ALREADY DONE: …` | it went in already, or was sent or discarded, earlier in this work |
+| `ALREADY IN: …` / `ALREADY DONE: …` / `DECIDED: …` | it went in already, or was sent or discarded, earlier in this work - or you decided it on its card meanwhile |
 | `WAITS: …` | nothing was done with it, and why: it waits on its card - the Orchestrator says so in its answer. Where the name it gave matches no work that waits, it says why - an agent of that name is still at work, or its card was withdrawn when the agent went on with new work - and what does wait: "What waits now, each by the name take_in wants: Coder #3f2a91." |
 
 A take-in shows on the card: **Taken in by the Orchestrator** (or **Sent as a pull request by the Orchestrator**, or

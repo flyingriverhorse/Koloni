@@ -1101,7 +1101,8 @@ class TakeInMixin(TakeInWaysMixin):
         # its card held back is said here already, as that step would. Its instruction files and
         # files under .github go in as any file, on the Orchestrator's judgement: `steering`.)
         steer, others = await asyncio.to_thread(waiting.steer_holds, files, ctx.root)
-        held = _users_why(state) or (others if steer else None)
+        # (a pull request brings nothing into the project: only the secret kinds hold it)
+        held = _users_why(state) or (others if steer and way == "merge" else None)
         if why := kept_why or held:
             return WAITS.format(why=why)
         if way == "pull_request":  # (asked before the step: a card waits outside `to_its_end`)
