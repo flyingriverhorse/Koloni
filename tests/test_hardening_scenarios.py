@@ -68,7 +68,7 @@ def test_a_file_that_has_another_name_outside_the_project_is_not_written_through
 def relinked(project_dir, tmp_path, name="hello.py"):
     """The project's file made, meanwhile, another name of a file outside that holds the
     very same text: nothing but the link is other than it was."""
-    outside = tmp_path / f"outside-{name}"
+    outside = tmp_path / f"outside-{name.rpartition('/')[2]}"
     outside.write_bytes((project_dir / name).read_bytes())
     (project_dir / name).unlink()
     link(outside, project_dir / name)
@@ -78,12 +78,13 @@ def relinked(project_dir, tmp_path, name="hello.py"):
 def test_a_change_that_waited_is_not_applied_through_a_link_made_meanwhile(
     make_client, project_dir, tmp_path
 ):
-    # (a file that steers agents: its change waits on its card at Auto-edit)
-    (project_dir / "AGENTS.md").write_bytes(b"print('hi')\n")
-    client, _model = make_client([edit("AGENTS.md", "hi", "hello"), text("done")])
+    # (a file that steers agents: its change waits on its card at Full auto - one under .github)
+    (project_dir / ".github").mkdir()
+    (project_dir / ".github/AGENTS.md").write_bytes(b"print('hi')\n")
+    client, _model = make_client([edit(".github/AGENTS.md", "hi", "hello"), text("done")])
     cid, _run_id = start(client, project_dir)
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    outside, held = relinked(project_dir, tmp_path, "AGENTS.md")
+    outside, held = relinked(project_dir, tmp_path, ".github/AGENTS.md")
     answer = client.post(f"/api/file-changes/{change['id']}/approve")
     assert answer.status_code >= 400 or answer.json()["status"] != "applied"
     assert outside.read_bytes() == held == b"print('hi')\n"
@@ -131,7 +132,8 @@ def test_no_rule_is_offered_or_honoured_for_a_word_that_runs_what_it_is_given(co
 def test_a_rule_for_such_a_word_runs_nothing_unasked(make_client, project_dir):
     executor = ScriptedExecutor([Script(["ran\n"])])
     client, _model = make_client(
-        [cmd("iex 'Set-Content -LiteralPath only.txt marker'", id="k1"), text("done")],
+        # (what it runs deletes: a card at Full auto, whatever rule there is)
+        [cmd("iex 'Remove-Item -LiteralPath only.txt'", id="k1"), text("done")],
         executor=executor,
     )
     client.headers["Origin"] = ORIGIN
