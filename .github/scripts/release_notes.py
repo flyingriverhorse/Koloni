@@ -12,7 +12,8 @@ Fails, so that no release goes out without notes:
 A section ends at the next `# ` or `## ` heading outside a code fence, or at the reference-link
 definitions (`[x]: https://...`) that close a changelog.
 Notes longer than GitHub takes (0.2.0's were 147,527 characters) lose whole sections' entries, Fixed
-first, each section kept as its heading and a line pointing at the full changelog.
+first, each section kept as its heading and a line pointing at the full changelog; exit code 1 when
+they still do not fit (a long section the script does not know), before anything is tagged.
 """
 
 import argparse
@@ -23,9 +24,9 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-# GitHub refuses a release body over 125,000 characters (HTTP 422); assumed counted as code points,
-# as Python's len counts - the margin covers a count in UTF-16 units or a few bytes more.
-LIMIT = 120_000
+# GitHub refuses a release body over 125,000 characters (HTTP 422); counted here in code points.
+# Other counts of this changelog add at most +1 (UTF-16 units), ~+470 (UTF-8 bytes), ~+180 (CRLF).
+LIMIT = 124_000
 # The sections whose entries go first when the notes are too long, and how their line counts them.
 CUT = {
     "Fixed": ("fix", "fixes"),
@@ -96,9 +97,9 @@ def shortened(notes: str, link: str, limit: int) -> str:
                 left_out.append(f"the {count} {'entry' if count == 1 else 'entries'} "
                                 f"under **{name}**")
         if left_out:
-            text = ("> GitHub holds a release's notes to 125,000 characters, and this release's are"
-                    f" longer: {' and '.join(left_out)} are left out here. The whole list is in"
-                    f" [CHANGELOG.md]({link}).\n\n" + "".join(blocks))
+            text = ("> These notes are cut to fit GitHub's limit for a release's notes (125,000"
+                    f" characters): {' and '.join(left_out)} are left out here. The whole list is"
+                    f" in [CHANGELOG.md]({link}).\n\n" + "".join(blocks))
     return text
 
 
@@ -129,6 +130,11 @@ def main() -> int:
     # (A draft of [Unreleased] has no tag yet: its whole list is on main.)
     ref = "main" if name == "Unreleased" else f"v{version}"
     notes = shortened(notes, changelog_link(changelog, name, repo, ref), LIMIT)
+    if len(notes) > LIMIT:
+        print(f"error: the notes are {len(notes):,} characters, over the limit of {LIMIT:,}, after"
+              f" shortening: a section this script does not know ({', '.join(CUT)} only) is too"
+              " long", file=sys.stderr)
+        return 1
     if output := os.environ.get("GITHUB_OUTPUT"):
         with open(output, "a", encoding="utf-8") as out:
             out.write(f"version={version}\n")

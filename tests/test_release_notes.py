@@ -101,7 +101,7 @@ def test_notes_over_the_limit_lose_whole_sections_fixed_first_and_only_as_many_a
     fixed = release_notes.shortened(NOTES, "L", len(NOTES) - 1)
     assert len(fixed) <= len(NOTES) - 1
     assert fixed.startswith(
-        "> GitHub holds a release's notes to 125,000 characters, and this release's are longer: "
+        "> These notes are cut to fit GitHub's limit for a release's notes (125,000 characters): "
         "the 5 entries under **Fixed** are left out here. The whole list is in [CHANGELOG.md](L)."
         "\n\n### Added\n\n"
     )
@@ -123,9 +123,8 @@ def test_notes_over_the_limit_lose_whole_sections_fixed_first_and_only_as_many_a
     assert "the 1 entry under **Security**" in last
 
 
-def released(monkeypatch, tmp_path, capsys, version: str, *args: str) -> str:
-    """main()'s notes, for a repository o/r, of a changelog too long for a limit of 400."""
-    long = f"### Fixed\n\n{entries('Fixed', 5)}"
+def run(monkeypatch, tmp_path, version: str, long: str, *args: str) -> int:
+    """main() for a repository o/r and a limit of 400, both sections of the changelog `long`."""
     (tmp_path / "pyproject.toml").write_text(f'[project]\nversion = "{version}"\n', "utf-8")
     (tmp_path / "CHANGELOG.md").write_text(
         f"# Changelog\n\n## [Unreleased]\n\n{long}\n## [0.2.0] - 2026-12-01\n\n{long}", "utf-8"
@@ -135,7 +134,12 @@ def released(monkeypatch, tmp_path, capsys, version: str, *args: str) -> str:
     monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
     monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
     monkeypatch.setattr(sys, "argv", ["release_notes.py", *args])
-    assert release_notes.main() == 0
+    return release_notes.main()
+
+
+def released(monkeypatch, tmp_path, capsys, version: str, *args: str) -> str:
+    """main()'s notes of a changelog too long for a limit of 400, in a section it cuts."""
+    assert run(monkeypatch, tmp_path, version, f"### Fixed\n\n{entries('Fixed', 5)}", *args) == 0
     notes = capsys.readouterr().out
     assert len(notes.strip()) <= 400 and "- 5 fixes: see" in notes, notes
     return notes
@@ -148,6 +152,27 @@ def test_the_whole_list_is_the_changelog_at_the_tag_or_on_main_for_a_draft(
     assert "(https://github.com/o/r/blob/v0.2.0/CHANGELOG.md#020---2026-12-01)" in tagged
     draft = released(monkeypatch, tmp_path, capsys, "0.3.0", "--draft")
     assert "(https://github.com/o/r/blob/main/CHANGELOG.md#unreleased)" in draft
+
+
+def test_notes_still_too_long_after_shortening_fail_before_anything_is_tagged(
+    monkeypatch, tmp_path, capsys
+):
+    # (A section the script does not know - `### Deprecated`, `### Fixed (backend)` - is not cut.)
+    for heading in ("Deprecated", "Fixed (backend)"):
+        long = f"### {heading}\n\n{entries('Old', 5)}"
+        assert run(monkeypatch, tmp_path, "0.2.0", long, "--ready", "--tag", "v0.2.0") == 1
+        said = capsys.readouterr().err
+        assert "error: the notes are" in said and "over the limit of 400" in said, said
+        assert "a section this script does not know" in said, said
+
+
+def test_the_real_0_1_11_notes_fit_as_they_are():
+    # (123,864 characters: under GitHub's 125,000, so not one of its 28 fixes is left out.)
+    changelog = (release_notes.ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    notes = release_notes.absolute_links(
+        release_notes.section(changelog, "0.1.11"), "flyingriverhorse/Koloni", "v0.1.11"
+    )
+    assert release_notes.shortened(notes, "L", release_notes.LIMIT) == notes
 
 
 def test_the_real_0_2_0_notes_fit_on_github():
