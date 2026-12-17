@@ -8,11 +8,7 @@ An agent starts a discussion when it has the `discuss` tool. You cannot start on
 can join it.
 
 An agent invites 1 to 5 agents or roles, for 1 to 20 rounds (3 unless it says otherwise). The agent
-that opened it speaks last in each round. An agent of the turn joins only once it has finished its work
-or is waiting: it cannot speak while it works.
-
-Several discussions may go on at once - two agents at work side by side may each open one. An agent in
-two of them speaks in one at a time.
+that opened it speaks last in each round.
 
 A speech is at most 1500 characters, and each speaker is told so when its turn comes. A longer one is
 cut there and ends with "[the rest was cut]"; the rest is not kept.

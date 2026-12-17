@@ -375,14 +375,14 @@ export function activityOf(agent: Agent, run: Run, state: ConvState, teams: Team
 }
 
 /**
- * What a waiting agent waits for in its turn's running discussions (several may run side by side): its opener - a
- * member too - for all of it, a member opened for it for its turn; null: not for one (an agent invited from its own
+ * What a waiting agent waits for in its turn's running discussion (the server holds one a turn at a time): its opener -
+ * a member too - for all of it, a member opened for it for its turn; null: not for one (an agent invited from its own
  * work keeps its own wait).
  */
 function talkWait(agent: Agent, run: Run, state: ConvState): string | null {
-  const talks = state.discussions.filter(d => d.run_id === run.id && d.status === 'running')
-  if (talks.some(talk => talk.agent_id === agent.id)) return 'Waiting for the discussion'
-  const member = talks.flatMap(talk => talk.members).find(m => m.agent_id === agent.id && m.opened_here)
+  const talk = state.discussions.find(d => d.run_id === run.id && d.status === 'running')
+  if (talk?.agent_id === agent.id) return 'Waiting for the discussion'
+  const member = talk?.members.find(m => m.agent_id === agent.id && m.opened_here)
   if (!member) return null
   return member.status === 'left' ? 'Left the discussion' : 'Waiting for its turn to speak'
 }
