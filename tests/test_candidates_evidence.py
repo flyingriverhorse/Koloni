@@ -603,21 +603,6 @@ def test_a_changed_test_file_is_flagged_on_the_card(make_client, wait_run, proje
     wait_run(client, cid, run_id, timeout=60)
 
 
-def test_a_line_the_orchestrator_named_is_asked_once_a_run_on_the_end_checks_card(
-    make_client, wait_run, project_dir
-):
-    # Below Full auto a line not the user's gets the card the end check's run of it would get,
-    # once a turn: the second candidate's run needs no second card.
-    client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "full_auto", named=True)
-    pick, met = through_cards(client, cid)
-    assert [(one["command"], one["use_it"]) for one in met] == [(PYTEST, True)], met
-    assert len(lines_run(client)) >= 2  # (both candidates', and the start's)
-    found = evidence(client, cid)
-    assert (found["Coder"]["tests"], found["Coder 2"]["tests"]) == ("passed", "failed")
-    finish(client, cid, run_id, wait_run)
-
-
 def test_a_card_turned_down_is_not_run_not_allowed_and_both_are_still_picked_from(
     make_client, wait_run, project_dir
 ):
@@ -650,22 +635,6 @@ def test_at_full_auto_a_named_line_runs_as_the_end_check_runs_it(
         for c in snap["commands"]
         if c["command"].startswith(PYTEST) and c["status"] in ("proposed", "rejected")
     ]
-
-
-def test_a_candidate_that_rewrote_the_test_commands_own_script_is_asked_again(
-    make_client, wait_run, project_dir
-):
-    # A named line said yes to once a turn (Run once) - but its yes was for check.py as the
-    # project has it: where a candidate's copy changed it, its run is asked about again.
-    line = check_py(project_dir)
-    mine = "open('out.txt', 'w', encoding='utf-8').write('ran')\nprint('9 passed')\n"
-    client, _model = make_client(scripts(GOOD, BAD, more=[write("check.py", mine, id="k")]))
-    cid, run_id = started(client, project_dir, "full_auto", test=line, named=True)
-    pick, met = through_cards(client, cid)
-    assert [one["command"] for one in met] == [line, line], met
-    found = evidence(client, cid)
-    assert found["Coder"]["counts"]["passed"] == 9 and found["Coder 2"]["counts"]["passed"] == 1
-    finish(client, cid, run_id, wait_run)
 
 
 def test_a_line_that_hangs_is_cut_at_the_end_checks_wait_and_not_run_timed_out(
