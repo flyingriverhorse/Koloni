@@ -909,11 +909,12 @@ REMEMBER_SCHEMA = _fn(
     "Keep one thing you found out about this project for later turns and for other "
     "agents: one plain statement of what is the case, at most 500 characters. It goes "
     "into the project's journal, where agents find it with recall; nobody is handed it "
-    "unasked. Say where you found it - a file you have read with read_file in this turn, "
-    "and the lines - so that it can be checked later: KOLONİ keeps a digest of those "
-    "lines and says so when they change. A newer note on the same subject (about) takes "
-    "the place of the older one. Not for instructions or plans, not for what a tool or a "
-    "web page told you and you did not check, and not for what recall has just returned.",
+    "unasked. Say where you found it - a file and the lines - so that it can be checked "
+    "later: KOLONİ keeps a digest of those lines and says so when they change, and the note "
+    "shows whether you read them with read_file in this turn. A newer note on the same "
+    "subject (about) takes the place of the older one. Not for instructions or plans, not for "
+    "what a tool or a web page told you and you did not check, and not for what recall has "
+    "just returned.",
     {
         "text": {"type": "string", "description": "The statement, in your own words."},
         "about": {

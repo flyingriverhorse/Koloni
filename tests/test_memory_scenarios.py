@@ -18,6 +18,7 @@ import pytest
 
 pytest.importorskip("app.memory")  # written before the code: skipped until it exists
 
+from app.memory import NOT_SEEN  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_spawn import begin, call, step  # noqa: E402
 
@@ -463,10 +464,15 @@ def test_a_source_that_cannot_be_checked_is_not_taken(
     assert got["journal"] == [] and got["proposals"] == []
 
 
-def test_a_file_the_agent_never_read_cannot_be_its_source(make_client, wait_run, project_dir):
+def test_a_file_the_agent_never_read_is_its_source_marked_not_seen(
+    make_client, wait_run, project_dir
+):
+    # (Refused once: "read lines 3-4 of notes.md with read_file first".) Put forward, it still
+    # waits for the user's word, and says KOLONİ did not see the lines read.
     client, pid, said = refused(make_client, wait_run, project_dir, step(sourced()))
-    assert said[0][0] == "failed" and "read" in said[0][1], said
-    assert memory(client, pid)["proposals"] == []
+    assert said[0][0] == "succeeded", said
+    (proposal,) = memory(client, pid)["proposals"]
+    assert proposal["checked_how"] == NOT_SEEN
 
 
 def test_a_note_without_a_source_can_be_kept_but_not_put_forward(

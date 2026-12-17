@@ -161,7 +161,9 @@ watching".
 **Agents write notes.** An agent with the **Remember** tool ("note what it found") adds a note to
 the journal. A few rules apply:
 
-- A note about a file must name the lines, and the agent must have read those lines while it worked.
+- A note about a file must name the lines. Its card says how the file was looked at: "read by the agent
+  in the answer it was noted in", "changed by an agent in the answer it was noted in", or "not seen by
+  KOLONİ" - lines the agent did not read with `read_file` in that answer, or read with a CLI's own tools.
 - Text that reads like an instruction is refused.
 - A newer note on the same subject replaces the older one.
 
