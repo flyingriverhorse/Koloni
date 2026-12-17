@@ -136,6 +136,7 @@ def test_a_skill_s_own_script_runs_without_asking_once_given_leave_and_nothing_e
     assert refused["status"] in ("failed", "denied")
 
 
+@pytest.mark.judge  # (at Full auto such a script is the judge's: none to ask, its card)
 def test_without_that_leave_a_skill_s_script_is_asked_for(make_client, project_dir, skill_dir):
     executor = ScriptedExecutor([Script(["ok\n"])])
     client, _model = make_client(
