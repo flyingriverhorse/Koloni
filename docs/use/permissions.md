@@ -544,7 +544,8 @@ command there would be.
 Whether opening a sub-agent asks first is set, for every chat, under Settings › When you're asked ›
 **Opening a sub-agent**: **Ask when it matters** (the default: a card before a sub-agent runs on a
 provider paid per token you have not said yes to in this answer, or on a model other than its role's),
-**Always ask** or **Never ask**.
+**Always ask** or **Never ask**. **Always ask** covers a sub-agent that Claude Code or Copilot opens by
+itself too: KOLONİ asks you in words (**Allow** or **Deny**), and one you deny never opens.
 
 ## Full auto's judge
 

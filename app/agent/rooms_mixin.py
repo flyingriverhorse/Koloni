@@ -257,19 +257,8 @@ class RoomsMixin:
                 "give the expert files of the project, or none"
             )
         with self._factory() as session:
-            existing = name_taken(session, name)
             project_id = session.get_one(Conversation, ctx.cid).project_id
-            taken = (
-                existing
-                and _taken(session, existing)
-                or (known and knows.folder_taken(session, project_id, known))
-            )
-        if taken:
-            raise ToolError(taken)
-
-        with self._factory() as session:
-            existing = name_taken(session, name)  # the user may have added it meanwhile
-            if existing:
+            if existing := name_taken(session, name):
                 raise ToolError(_taken(session, existing))
             if known and (taken := knows.folder_taken(session, project_id, known)):
                 raise ToolError(taken)  # (and its knowledge's folder)

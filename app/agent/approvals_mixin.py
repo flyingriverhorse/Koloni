@@ -30,7 +30,9 @@ from app.agent.words import (
 )
 from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
+from app.llm.copilot_own_agents import TASK as OWN_TASK
 from app.llm.model_native import (
+    CLAUDE_AGENTS,
     CLAUDE_REACHES,
     CLAUDE_READS,
     CLAUDE_RUNS,
@@ -294,7 +296,8 @@ class ApprovalsMixin:
         secret file. The output or end of a command it was let run (`CLAUDE_SHELL_OUTPUT`) is
         allowed where the role runs commands. What is left, where the CLI gives no reason of its
         own, is allowed with no further question (not for an Orchestrator that hands code on, but
-        for its web tools); else the user is asked in words (`_ask_leave`)."""
+        for its web tools; nor its own sub-agent where Opening a sub-agent is Always ask); else the
+        user is asked in words (`_ask_leave`)."""
         try:
             asked = json.loads(arguments or "{}")
         except ValueError:
@@ -474,9 +477,12 @@ class ApprovalsMixin:
         # Why it asks (native agy: a tool KOLONİ does not know) makes it a card - a read too
         # (Copilot's, to go outside its sandbox). So does one of an Orchestrator that hands code
         # on: it may write, and that Orchestrator may not - but for its web tools
-        # (`CLAUDE_REACHES`), which write nothing.
-        if not given.get("reason") and (
-            tool in CLAUDE_READS or tool in CLAUDE_REACHES or not self._hands_code(ctx)
+        # (`CLAUDE_REACHES`), which write nothing. So does a sub-agent the CLI opens by itself
+        # where Settings' Opening a sub-agent is Always ask, read as it comes (`_inside_asks`).
+        if (
+            not given.get("reason")
+            and (tool in CLAUDE_READS or tool in CLAUDE_REACHES or not self._hands_code(ctx))
+            and not (tool in (*CLAUDE_AGENTS, OWN_TASK) and self._inside_asks())
         ):
             return allow  # recorded when it reports it done
         return await self._ask_leave(

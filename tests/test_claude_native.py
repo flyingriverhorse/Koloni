@@ -971,6 +971,32 @@ def test_a_sub_agent_that_was_refused_is_no_sub_agent(claude_app, wait_run, proj
     assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [("claude__Agent", "denied")]
 
 
+@pytest.mark.parametrize("answer", ["Allow", "Deny"])
+def test_where_every_sub_agent_is_asked_about_its_own_is_asked_too_and_one_denied_never_opens(
+    claude_app, wait_run, project_dir, answer
+):
+    # (Opening a sub-agent at Always ask: before, at Full auto, its own Agent opened unasked. At the
+    # default setting it still does: `test_its_own_sub_agent_is_one_tool_call_and_what_it_does…`.)
+    opened = [{"say": "It prints hi.", **SUB}, NOTIFIED] if answer == "Allow" else []
+    client, provider, _ = claude_app([AGENT, *opened, {"say": "Done."}])
+    always = client.patch(
+        "/api/settings", json={"spawn_approval": "always"}, headers={"Origin": ORIGIN}
+    )
+    assert always.status_code == 200, always.text
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    question = wait_status(client, cid, "waiting_approval")["questions"][0]
+    assert "Agent" in question["question"] and "Look around" in question["question"]
+    client.post(
+        f"/api/questions/{question['id']}/answer",
+        json={"answer": answer},
+        headers={"Origin": ORIGIN},
+    )
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    status = "succeeded" if answer == "Allow" else "denied"
+    assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [("claude__Agent", status)]
+
+
 def started(use_id="toolu_sub", background=False):
     return {
         "system": {"subtype": "task_started", "tool_use_id": use_id, "is_backgrounded": background}

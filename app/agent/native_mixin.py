@@ -304,9 +304,10 @@ class NativeMixin:
         return given
 
     def _inside_asks(self: "AgentRunner") -> bool:
-        """Whether a role run inside Copilot (`_inside_roles`) is asked about before it opens - as
-        spawn_agent's is, where the app's `spawn_approval` is "always", read as its task comes,
-        not as the turn began."""
+        """Whether a sub-agent a CLI opens by itself (a role run inside Copilot: `_inside_roles`;
+        its or Claude Code's own: `_approve`) is asked about before it opens - as spawn_agent's
+        is, where the app's `spawn_approval` is "always", read as its task comes, not as the turn
+        began."""
         with self._factory() as session:
             return app_settings(session).spawn_approval == "always"
 
