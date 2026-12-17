@@ -103,7 +103,9 @@ NO_REPOSITORY = "git is not available: the project's folder is not a git reposit
 THE_USERS = "the user does that themselves, in Source Control"
 MOST_PATHS = 200
 MESSAGE_MOST = 20_000
-# What of a commit's first line is shown on its line: letters, digits and plain punctuation.
+# What of a commit's first line is shown on its line: letters, digits and plain punctuation - of
+# ASCII no other sign, beyond it anything printable (’ “ – ü; not a control, a bidi override, a
+# zero-width or other space).
 _NOT_SHOWN = re.compile(r"[^\w .,:;()\[\]/#+=@-]")
 
 
@@ -122,7 +124,12 @@ def _subject(message: str) -> str:
     """A commit message's first line as its command line shows it: cut, and what could read as
     anything but text taken out. The whole message is in the call's own record."""
     first = message.strip().splitlines()[0] if message.strip() else ""
-    return _NOT_SHOWN.sub("?", first)[:72]
+    return _NOT_SHOWN.sub(_shown_or_not, first)[:72]
+
+
+def _shown_or_not(found: re.Match[str]) -> str:
+    sign = found[0]
+    return sign if not sign.isascii() and sign.isprintable() else "?"
 
 
 def _texts(seen: dict) -> str:

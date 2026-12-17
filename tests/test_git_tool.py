@@ -120,6 +120,29 @@ def test_a_commit_is_a_card_with_the_line_koloni_wrote(make_client, wait_run, re
     ]
 
 
+def test_a_commit_line_keeps_a_curly_apostrophe_and_a_non_latin_word(make_client, wait_run, repo):  # noqa: F811
+    # (seen: "textkit’s" shown as "textkit?s"; a bidi override, a zero-width space and a backtick still are "?")
+    (repo / "new.txt").write_text("new\n")
+    message = "KOLONİ’nin düzeltmesi: “textkit’s” – naïve\u202e\u200b`x`"
+    client, model, cid, run_id = setup(
+        make_client,
+        repo,
+        acts({"action": "stage", "paths": ["new.txt"]}, {"action": "commit", "message": message}),
+        permission_mode="auto_edit",
+    )
+    card = wait_status(client, cid, "waiting_approval")["commands"][-1]
+    shown = "KOLONİ’nin düzeltmesi: “textkit’s” – naïve???x?"
+    assert card["command"] == f"git commit -m '{shown}'"
+    client.post(f"/api/commands/{card['id']}/approve", json={})
+    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    assert told(model, 2).endswith(f": {shown}")
+    # (read as bytes: `run` reads git's answer in the locale's code page)
+    kept = subprocess.run(
+        ["git", "log", "-1", "--format=%B"], cwd=repo, capture_output=True, check=True
+    )
+    assert kept.stdout.decode("utf-8").strip() == message
+
+
 def test_a_no_on_the_card_does_nothing_and_the_orchestrator_is_told(make_client, wait_run, repo):  # noqa: F811
     head = run(repo, "rev-parse", "HEAD")
     client, model, cid, run_id = setup(
