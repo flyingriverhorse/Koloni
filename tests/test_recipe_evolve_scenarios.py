@@ -114,7 +114,8 @@ def measures(snap):
 
 
 def approve_measures(client, cid, count):
-    """The measure is asked about as any command at Auto-edit: the user's yes on each card."""
+    """The user's yes on each of `count` measure cards - one Full auto still asks about (it names
+    the project folder: `test_a_measure_asked_at_every_level_is_asked_each_time_after_a_yes`)."""
     done: set[str] = set()
     while len(done) < count:
         snap = until(
@@ -419,8 +420,7 @@ def test_a_candidate_that_stopped_before_its_end_is_said_so_on_the_line(
 ):
     # (Its words were written over by a merge's "nobody is watching this turn" of the same name.)
     client, _model = make_client({**scripts("x", "ab\n"), "Coder": [ModelUnavailable("it broke")]})
-    cid, run_id = started(client, project_dir, "full_auto")
-    approve_measures(client, cid, 1)
+    cid, run_id = started(client, project_dir, "full_auto")  # (the measure: no card)
     snap = wait_run(client, cid, run_id, timeout=60)
     said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
     assert (
@@ -506,9 +506,7 @@ def test_with_no_score_and_no_judge_kolonis_order_picks_with_no_card(
     make_client, wait_run, project_dir, measure, why
 ):
     client, _model = make_client(scripts("x\n", "ab\n"))
-    cid, run_id = started(client, project_dir, "full_auto", measure)
-    if measure:
-        approve_measures(client, cid, 1)
+    cid, run_id = started(client, project_dir, "full_auto", measure)  # (the measure: no card)
     snap = wait_run(client, cid, run_id, timeout=60)
     assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
     said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")

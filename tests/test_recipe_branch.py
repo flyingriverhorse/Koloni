@@ -449,7 +449,7 @@ def test_candidates_under_a_lead_in_a_folder_with_no_git_below_full_auto_the_pic
     # T4: the pick is KOLONİ's at every level (no card of its own); the winner's copy is then left
     # on disk with no card (K3b-1, route (a)) - nothing goes in, at Auto edit as at Full auto.
     from tests.test_candidates_gate import picked
-    from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT, approve_measures
+    from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT
 
     client, _model = make_client(
         {
@@ -468,7 +468,7 @@ def test_candidates_under_a_lead_in_a_folder_with_no_git_below_full_auto_the_pic
     cid, run_id = on_its_branch(
         client, project_dir, (web, tries(client, "Try", "Coder")), mode="full_auto", repo=False
     )
-    approve_measures(client, cid, 1)  # (asked about as any command at this level, once a run)
+    # (the measure: no card at Full auto, the one level)
     snap = wait_run(client, cid, run_id, LONG)
     assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
     assert snap["merges"] == []  # (no card: left on disk, in its folder)
