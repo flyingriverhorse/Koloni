@@ -252,8 +252,8 @@ your words - which KOLONİ does not check - and it is a row of [Decided for you]
 the Orchestrator reads: a branch whose agent's own commits hold a file named as a secret (`.env`,
 `id_rsa`, a `.pem`), a card that held a file back, one whose agent was given a secret while it worked,
 a file that clashes with your own change, a link or a submodule, or a steering file (but an instruction file or one
-under `.github/`, which `take_in` takes in as any file, its facts naming it). It discards those too, if it judges so:
-a discard destroys nothing. A lockfile at the project root is no hold since 0.2.1: it goes in as any file, and the
+under `.github/`, which `take_in` takes in as any file, its facts naming it). Its pull request and its discard
+wait on the same cards. A lockfile at the project root is no hold since 0.2.1: it goes in as any file, and the
 `MERGED` line says that an install in the agent's working copy may have emptied your linked dependency folders
 (`node_modules`, `.venv`). Where a project had chosen pull requests before 0.2.0, the Orchestrator is told so each
 answer - that is its `pull_request` way - unless your message says otherwise. Nothing is merged while the agent is at work again, while
