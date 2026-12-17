@@ -8,14 +8,17 @@ the report framed as data - never a message of the user's."""
 import asyncio
 import json
 import sys
+import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from app.agent import AgentRunner
-from app.agent.living_mixin import WOKEN
+from app.agent.living_mixin import PLAN_REACHED, WOKEN
 from app.config import load_settings
-from app.db.models import Message, Run
+from app.db.models import Conversation, Message, Run
+from app.llm.limits import Limits, of_codex
 from app.llm.model_native import CodexNativeClient
 from app.main import create_app
 from tests.conftest import Gate
@@ -408,11 +411,29 @@ def test_a_step_claude_lead_is_woken(settings_env, project_dir):
         assert WOKEN in told and "A done" in told, told[-2000:]
 
 
-def test_a_cli_plan_at_its_limit_wakes_nothing_and_says_so(cli_chat, monkeypatch):
-    from app.agent import living_mixin
+def codex_plan(used: float, credits: dict | None = None, reached: str | None = None) -> dict:
+    """A reading of Codex's plan as `of_codex` reads its answer: its week `used`% used, its
+    `credits` and the limit it says is `reached`, in its own words."""
+    week = {"usedPercent": used, "windowDurationMins": 10080, "resetsAt": int(time.time()) + 86400}
+    told = {"primary": week, "credits": credits, "planType": "pro", "rateLimitReachedType": reached}
+    return of_codex({"rateLimits": told}, datetime.now(UTC))
 
-    monkeypatch.setattr(living_mixin, "at_limit", lambda _reading, _model=None: True)
+
+def plan_says(client, monkeypatch, reading: dict) -> None:
+    """The chat's Codex Orchestrator's plan, as `Limits.last` gives it, is `reading`; every
+    other provider's is as it was read."""
+    limits = client.app.state.runner.providers.limits
+    monkeypatch.setattr(
+        limits, "last", lambda p: reading if p.kind == "codex_cli" else Limits.last(limits, p)
+    )
+
+
+CREDITS = {"hasCredits": True, "unlimited": False, "balance": "15476.37"}
+
+
+def test_a_cli_plan_at_its_limit_wakes_nothing_and_says_so(cli_chat, monkeypatch):
     client, cid, _run_id, gate, _rescript, _record = cli_chat()
+    plan_says(client, monkeypatch, codex_plan(100, {**CREDITS, "hasCredits": False}))
     until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
     gate.release()
     snap = until(
@@ -424,6 +445,36 @@ def test_a_cli_plan_at_its_limit_wakes_nothing_and_says_so(cli_chat, monkeypatch
     assert woken_runs(client, cid) == [], [r["status"] for r in snap["runs"]]
     with client.app.state.session_factory() as session:
         assert session.query(Run).filter(Run.conversation_id == cid).count() == 1
+
+
+def test_a_cli_plan_at_its_limit_with_credits_to_run_on_wakes_its_answer(cli_chat, monkeypatch):
+    # As seen live with Codex (17 Dec 2026): the week at 100%, the account's credits carrying
+    # every turn the user typed - the woken answer runs on them too.
+    client, cid, run_id, gate, rescript, _record = cli_chat()
+    runner, held = client.app.state.runner, PLAN_REACHED.format(name="Codex")
+    plans = [
+        (codex_plan(100, CREDITS), ""),
+        (codex_plan(100, {"hasCredits": None, "unlimited": True, "balance": None}), ""),
+        (codex_plan(7, CREDITS, reached="primary"), ""),  # (Codex's own "reached", credits on)
+        (codex_plan(100, {**CREDITS, "hasCredits": False}), held),
+        (codex_plan(100, {"hasCredits": None, "unlimited": None, "balance": "15476"}), held),
+        (codex_plan(100), held),
+        (codex_plan(7, reached="primary"), held),
+        (codex_plan(7, CREDITS), ""),
+    ]
+    with client.app.state.session_factory() as session:
+        conversation = session.get_one(Conversation, cid)
+        for reading, said in plans:
+            plan_says(client, monkeypatch, reading)
+            assert runner._lead_wakes(session, conversation) == said, reading
+    plan_says(client, monkeypatch, codex_plan(100, CREDITS))
+    until(client, cid, lambda s: statuses(s).get("Coder") == "running", timeout=30)
+    rescript({"say": "A is in."})
+    gate.release()
+    until(client, cid, lambda s: len(s["runs"]) == 2, timeout=30)
+    settled(client, cid, 30)
+    woken = woken_one(client, cid, 30)
+    assert (woken.status, woken.woken_by) == ("completed", run_id)
 
 
 def native_chat(claude_app, project_dir, tmp_path, **more):  # noqa: F811
