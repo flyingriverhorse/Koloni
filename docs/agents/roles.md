@@ -164,7 +164,7 @@ Click a role to open its panel. It has four tabs:
   opens one only while it waits for it - one it asks to open in the background, by another name, or
   with a model, level or anything else of its own choosing, is refused. Where Settings › How agents
   work › **Opening a sub-agent** is **Always ask**, Copilot is given none of these roles: each opens as an
-  agent of KOLONİ's, on its card (set while an answer is at work, below Full auto its role is a card first).
+  agent of KOLONİ's, on its card.
 - **It may**: **Read and search**, **Write code**, **Run commands**, **Use the web** (search, requests, read
   pages), or
   **Pick tools one by one**.
@@ -181,9 +181,8 @@ Orchestrator or a team lead." Start from:
 - **An expert**: it reads only; an expert changes nothing;
 - **A copy** of another role: it gets that role's servers, skills and knowledge, but not its teams.
 
-Press **Create role**. An agent can also propose a role while it works: below Full auto you decide on
-the **Create this role?** card (a role is instructions later agents run under); at Full auto it is made
-at once. A name is taken where another role's reads the same, whatever its case or a
+Press **Create role**. An agent can also propose a role while it works: it is made at once (its **Create this
+role?** card went with Auto-edit files in 0.2.1), in no team. A name is taken where another role's reads the same, whatever its case or a
 look-alike letter - "çevirmen" beside "Çevirmen", "Docſ writer" beside **Docs writer** - for a new role,
 a rename, an agent's proposal and a new team's lead alike: pick another.
 

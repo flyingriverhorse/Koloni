@@ -21,10 +21,9 @@ Nothing is looser or stricter because you left. The chat's
 [permission level](../use/permissions.md), the command gate and Full auto's judge hold the
 Orchestrator's answer, an agent that works on after it and an answer a report wakes alike.
 
-- **Below Full auto** an agent stops at the first command its level asks about. Its card waits for
-  you; it holds that agent alone - the other agents go on, and their reports still wake the
-  Orchestrator. Work left at **Auto-edit** stops early: choose the level before you go.
-- **At Full auto** a command the list does not stop goes to the judge, which sees your words; its
+- A card - a command KOLONİ or the judge holds - waits for you; it holds that agent alone - the other agents go
+  on, and their reports still wake the Orchestrator.
+- **At Full auto** (the one level since 0.2.1) a command the list does not stop goes to the judge, which sees your words; its
   "fine" runs it. A push and a request that sends something off the machine wait on their card, and
   so do a delete and an install in an agent's own worktree; the answer a report wakes works in the project
   itself, where a delete or an install goes to the judge like any other line. A judge that gives no

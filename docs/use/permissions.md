@@ -1,79 +1,75 @@
 # Permission levels
 
-The permission level decides what agents may do without asking you first. It stands in the message box's
-row as two comb cells and its name (**Auto-edit** one cell, **Full auto** two): a click lists the two
-levels, each with a line on what it does - Auto-edit files: "Writes files at once (revertible); commands still
-ask"; Full auto: "Changes
-and commands run; harmful ones ask, risky ones as Settings says" - and **Plan first**. (Its **Test and review
-changes** switch is gone since 0.2.0: when to run the checks is the Orchestrator's - [Checked](checked.md#what-run_checks-runs).)
-Each chat has its own level. A chat you start begins at the level Settings › How agents
-work › [A new chat starts with](../settings.md#a-new-chat-starts-with) says - Auto-edit files unless you change it;
-one KOLONİ opens itself (**Plan it in a chat**), or one asked for by a request that does
-not come from KOLONİ's own page, starts at Auto-edit files. KOLONİ takes a message only from its own page: one sent
-from anywhere else - a program on your machine, an agent's command - is refused at every level
-([what a request from elsewhere may do](../security/model.md#what-a-request-from-elsewhere-may-still-do)). Changing a
-chat's level changes only that chat. Before
-the first chat the level shows what a new chat starts at, and the first chat is made at it - or at the level you pick
-there, which makes the chat at once and takes what you wrote in the box with it; while Settings are not read yet it
-says "Not known yet", and a first message makes no chat until the level is shown - send it again then. Where Settings
-cannot be read, pick a level there (the chat starts at it) or reload the page. A message sent while a level, Plan first
-or model you picked for its chat is still being set waits for it, and is not sent if that could not be set; the box
-then shows the chat's level as it is, and the next message goes at it. Nor does a message go where you open another
-chat before it is sent. A message carries the level the box shows as you press Send, and a chat above that level does
-not take it: where the level was raised meanwhile - by a level you picked that was still being set, or in another tab -
-the message is not sent, and the box shows the chat's level; send again if that is the level you want. A
-plan you approve in the chat and Send on a message not sent carry the level too, and are
-refused the same way - the chat is read again, and the next click carries its level. Each time its
-words stay in the box of the chat they were for, and the box says why.
+The permission level decides what agents may do without asking you first. Since 0.2.1 there is one:
+**Full auto** - **Auto-edit files** is gone, and a chat that was at it is at Full auto now
+([upgrade notes](../reference/upgrade-notes.md#021)). It stands in the message box's row as two comb cells and its
+name; a click opens its menu - the level, with its line, "Changes and commands run; harmful ones ask, risky ones as
+Settings says", [Full auto's judge](#full-autos-judge) and **Plan first**. (Its **Test and review changes** switch is
+gone since 0.2.0: when to run the checks is the Orchestrator's - [Checked](checked.md#what-run_checks-runs).) Every
+chat is at Full auto: one you start, one KOLONİ opens itself (**Plan it in a chat**), and one asked for by a request
+that does not come from KOLONİ's own page. KOLONİ takes a message only from its own page: one sent from anywhere else -
+a program on your machine, an agent's command - is refused
+([what a request from elsewhere may do](../security/model.md#what-a-request-from-elsewhere-may-still-do)). Before
+the first chat the level shows what a new chat starts at; while Settings are not read yet it says "Not known yet",
+and a first message makes no chat until the level is shown - send it again then. A message carries the level the box
+shows as you press Send; a page left open from before 0.2.1 that still shows Auto-edit is told "Auto-edit is gone in
+0.2.1 - every chat is at Full auto now" and sends nothing - reload it. Each time its words stay in the box of the chat
+they were for, and the box says why.
 
-At **Full auto** the level carries a small warning
-mark: "Commands run on this machine without asking." is its tooltip and a line of its menu, and a
-screen reader says it with the level. The closed chat's small message box, which does not show the level,
-says it in a line of its own.
+The level carries a small warning mark: "Commands run on this machine without asking." is its tooltip and a line of
+its menu, and a screen reader says it with the level. The closed chat's small message box, which does not show the
+level, says it in a line of its own.
+
+**What Full auto holds, and what it does not.** KOLONİ's own file tools - read, write, edit, search - stay in the
+project folder (and the folders you added to the chat): that is held by code, whatever the agent asks. A command is
+another matter: KOLONİ reads its **line** as text, and a line that names a place outside the project, a secret, or
+something KOLONİ cannot read is held (a card, or the judge). That works against an honest model; it is no wall against
+a deliberate one - a script an agent wrote, or a line spliced so KOLONİ does not see the name, runs. Nothing ties a
+command running on this machine to the project folder. What remains is the record (every command, every changed file,
+in the chat and on [Decided for you](decisions.md)), git, and **Stop**.
 
 | Level | In short |
 |---|---|
-| **Auto-edit files** | File changes are written at once and can be reverted. Commands still ask. |
 | **Full auto** | Changes and commands run without asking. Harmful ones still ask; one [the judge](#full-autos-judge) finds risky is refused or asked, as Settings › When you're asked says. |
 
-## What asks at each level
+## What asks at Full auto { #what-asks-at-each-level }
 
 "Card" means the agent stops and waits until you answer on a card in the chat.
 "Runs" means it goes ahead without asking.
 
-[![Permission and approval: what asks at Auto-edit files and at Full auto, row by row - from reads, file changes and commands to a push, a steering file, a new role and an agent's finished work on its card; what a risky command does at Full auto; the card and its Always run rule; who may answer a card; where the wall is; and the level a new chat starts at](../diagrams/permissions.svg)](../diagrams/permissions.svg)
+[![Permission and approval: what asks at Full auto, row by row - from reads, file changes and commands to a push, a steering file, a new role and an agent's finished work on its card; what a risky command does at Full auto; the card and its Always run rule; who may answer a card; where the wall is; and the level a new chat starts at](../diagrams/permissions.svg)](../diagrams/permissions.svg)
 
-*The two levels at a glance; the table below has every case.*
+*The level at a glance; the table below has every case. (The picture still draws Auto-edit files, gone in 0.2.1: its Full auto column is the one that holds.)*
 
-| Action | Auto-edit files | Full auto |
-|---|---|---|
-| Reading, listing or searching files in the project | Runs | Runs |
-| Changing a file | Runs | Runs |
-| A command that only reads, such as `cat`, `ls` or `git status` (every path it names - an option's value (`--file=x`, `-Path:'x'`) and a name written in quoted pieces (`.e'nv'`) too - followed through links and junctions, inside the project and no secret file - else it is any other command) | Runs | Runs |
-| Any other command | Card, unless a rule covers it | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky |
-| A command that keeps running, such as a dev server | Card, every time | Runs |
-| A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Card | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
-| A command that sends data off the machine (`git push`, `scp`, a `curl` that posts data, …) | Card | Card - a plain push of your feature branch goes to [Full auto's judge](#a-push-of-your-feature-branch) and needs [two keys](#two-keys-for-a-push); any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
-| A plain push of the branch you have checked out to its own `origin` (`git push`, `git push -u origin feature/x`) - never `main`, `master` or origin's default branch | Card | Card in 0.2.0 unless [two keys](#two-keys-for-a-push) agree: the judge's **fine** and a sentence you typed asking for this push - a question two judge models are measured for (Codex `gpt-6.2-astra`, Claude Code `sonnet`); with any other judge model it is a card - never a refusal; a card too with the judge off, no judge model to answer, or anything [it does not know as plain](#a-push-of-your-feature-branch) |
-| A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branches overwritten or deleted (`git push --force`, `git push origin :x`) | Card | Card - but a force push of your feature branch goes to the judge [where your judge model was measured for it](#what-the-judge-decides-where-its-model-was-measured), and then needs [your sentence that says force](#two-keys-for-a-push) |
-| A delete KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Runs | Runs |
-| A command handed to a shell (`cmd /c`, `powershell -c`, `sh -c`) | Card, every time | Runs, unless Full auto's judge finds it risky; a card where what it runs deletes, sends or is asked at every level |
-| Reading a secret file (`.env`, keys, …) | Card | Card |
-| A command that names a secret file, or searches a folder that holds one | Card | Card |
-| Writing a file that steers agents' later work or runs by itself (`.claude/`, `.codex/`, `.git/`, `.github/`, `.vscode/`, `.idea/`, `.devcontainer/`, `.cargo/`, `.gitmodules`, `.mcp.json`, … - [all of them](../security/model.md#files-that-steer-later-turns)) | Card | Card |
-| Writing `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` | Card - an agent's on its branch goes in on the Orchestrator's own `take_in`, as any file ([which](#sub-agents)) | Runs |
-| Writing in the folder's `.koloni/` - or a command that names it - but in its scratch `tmp/`, and a look into `worktrees/` or `copies/` ([which](#the-folders-koloni)) | Card | Card |
-| A web search | Card, unless you allowed searching in this chat | Runs |
-| A web request that only fetches a page (a plain GET) | Card, unless you allowed that site | Runs |
-| Any other web request (one that sends data) | Card | Card |
-| A tool of an MCP server you have not trusted yet | Card | Card |
-| A tool of a trusted MCP server | Card, unless the tool is set to run without asking | Card, unless the tool is set to run without asking |
-| Reading a file, or listing or searching a folder, outside the project (and outside a folder you allowed reading) | Card | In a chat's own answer, runs where [Full auto's judge](#a-read-outside-the-project) lets it through; else **not read**, no card - the agent told why, a line of [Not done](#not-done-this-turn) (its risky, no verdict or no judge model, past 20 in an answer, a line that looks like a key, a folder too wide, and in programs' data a search or a file over 256 KB or not text). A card with the judge off, in a To-do task's work, or for a place [always asked about](#a-read-outside-the-project) |
-| Changing a file outside the project, or a command run there | Card | Card |
-| A change in a folder added to the chat for reading only | Card | Card |
-| A command that stops programs by their name (`taskkill /IM`, `pkill`, `killall`, `Stop-Process -Name`), or looks a process up and stops it | Card | In the project, runs unless Full auto's judge finds it risky (a card with the judge off or no judge model to answer); a card always for python, node, uvicorn, an agent's CLI, the terminal, shell or system KOLONİ stands on (WindowsTerminal, conhost, OpenConsole, powershell, pwsh, cmd, bash, explorer, lsass, csrss, svchost, wininit, winlogon, services), a filter, a wildcard, `kill -1` or a process looked up |
-| A sub-agent's command in its copy that names another agent's copy, a worktree of the project or a place above its copy (`../..`), or writes in or installs into the linked `node_modules`, `.venv` or `venv` | Card | Card |
-| A sub-agent's command in a branch's worktree that finds your repository's own path (`git rev-parse --git-dir`), or writes to a place built when it runs (`> "$D/…"`, `cp x "$D/…"`, `Set-Content (Join-Path …)`) or links to one - it may be your repository's own `.git` | Card | Card |
+| Action | At Full auto |
+|---|---|
+| Reading, listing or searching files in the project | Runs |
+| Changing a file | Runs |
+| A command that only reads, such as `cat`, `ls` or `git status` (every path it names - an option's value (`--file=x`, `-Path:'x'`) and a name written in quoted pieces (`.e'nv'`) too - followed through links and junctions, inside the project and no secret file - else it is any other command) | Runs |
+| Any other command | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky |
+| A command that keeps running, such as a dev server | Runs |
+| A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
+| A command that sends data off the machine (`git push`, `scp`, a `curl` that posts data, …) | Card - a plain push of your feature branch goes to [Full auto's judge](#a-push-of-your-feature-branch) and needs [two keys](#two-keys-for-a-push); any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
+| A plain push of the branch you have checked out to its own `origin` (`git push`, `git push -u origin feature/x`) - never `main`, `master` or origin's default branch | Card in 0.2.0 unless [two keys](#two-keys-for-a-push) agree: the judge's **fine** and a sentence you typed asking for this push - a question two judge models are measured for (Codex `gpt-6.2-astra`, Claude Code `sonnet`); with any other judge model it is a card - never a refusal; a card too with the judge off, no judge model to answer, or anything [it does not know as plain](#a-push-of-your-feature-branch) |
+| A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branches overwritten or deleted (`git push --force`, `git push origin :x`) | Card - but a force push of your feature branch goes to the judge [where your judge model was measured for it](#what-the-judge-decides-where-its-model-was-measured), and then needs [your sentence that says force](#two-keys-for-a-push) |
+| A delete KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Runs |
+| A command handed to a shell (`cmd /c`, `powershell -c`, `sh -c`) | Runs, unless Full auto's judge finds it risky; a card where what it runs deletes, sends or is asked at every level |
+| Reading a secret file (`.env`, keys, …) | Card |
+| A command that names a secret file, or searches a folder that holds one | Card |
+| Writing a file that steers agents' later work or runs by itself (`.claude/`, `.codex/`, `.git/`, `.github/`, `.vscode/`, `.idea/`, `.devcontainer/`, `.cargo/`, `.gitmodules`, `.mcp.json`, … - [all of them](../security/model.md#files-that-steer-later-turns)) | Card |
+| Writing `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` | Runs |
+| Writing in the folder's `.koloni/` - or a command that names it - but in its scratch `tmp/`, and a look into `worktrees/` or `copies/` ([which](#the-folders-koloni)) | Card |
+| A web search | Runs |
+| A web request that only fetches a page (a plain GET) | Runs |
+| Any other web request (one that sends data) | Card |
+| A tool of an MCP server you have not trusted yet | Card |
+| A tool of a trusted MCP server | Card, unless the tool is set to run without asking |
+| Reading a file, or listing or searching a folder, outside the project (and outside a folder you allowed reading) | In a chat's own answer, runs where [Full auto's judge](#a-read-outside-the-project) lets it through; else **not read**, no card - the agent told why, a line of [Not done](#not-done-this-turn) (its risky, no verdict or no judge model, past 20 in an answer, a line that looks like a key, a folder too wide, and in programs' data a search or a file over 256 KB or not text). A card with the judge off, in a To-do task's work, or for a place [always asked about](#a-read-outside-the-project) |
+| Changing a file outside the project, or a command run there | Card |
+| A change in a folder added to the chat for reading only | Card |
+| A command that stops programs by their name (`taskkill /IM`, `pkill`, `killall`, `Stop-Process -Name`), or looks a process up and stops it | In the project, runs unless Full auto's judge finds it risky (a card with the judge off or no judge model to answer); a card always for python, node, uvicorn, an agent's CLI, the terminal, shell or system KOLONİ stands on (WindowsTerminal, conhost, OpenConsole, powershell, pwsh, cmd, bash, explorer, lsass, csrss, svchost, wininit, winlogon, services), a filter, a wildcard, `kill -1` or a process looked up |
+| A sub-agent's command in its copy that names another agent's copy, a worktree of the project or a place above its copy (`../..`), or writes in or installs into the linked `node_modules`, `.venv` or `venv` | Card |
+| A sub-agent's command in a branch's worktree that finds your repository's own path (`git rev-parse --git-dir`), or writes to a place built when it runs (`> "$D/…"`, `cp x "$D/…"`, `Set-Content (Join-Path …)`) or links to one - it may be your repository's own `.git` | Card |
 
 In a copy with those folders linked in, a command that starts your project's own `.venv` Python by
 its full path on its first line, at the start of a part
@@ -132,7 +128,7 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
 - Each worktree and copy is one agent's work. That agent works in it as its own folder - by its full
   path too (`cd C:/…/.koloni/worktrees/<id>/<agent>/tree`, Git Bash's `/c/…`) - with no card of
   `.koloni`'s; any other agent, or a command at the project's root, only reads there. A write, a
-  `tee`, `cp` or `mv` into one, a file tool's write (also at Auto-edit and Full auto), a delete, a
+  `tee`, `cp` or `mv` into one, a file tool's write, a delete, a
   program run from one, or pytest's `--basetemp` there is asked at every level.
 - A search is a look only while it only reads. Its options are read as the shell joins them, so a quote
   or a backslash inside one changes nothing: `find src -de""lete` is a delete, and `-fpr""intf`,
@@ -145,7 +141,7 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
 - A line that climbs from a free folder into the rest - `cat .koloni/tmp/../rules.md`, `cd
   .koloni/worktrees; echo x > ../rules.md`, a path built from where it stands - asks at every level, its
   card saying "Climbs out of .koloni/tmp…".
-- A delete is a card at Auto-edit as any delete is; at Full auto a plain delete inside `tmp/`
+- A plain delete inside `tmp/`
   runs with no card - inside `worktrees/` or `copies/` it is a card.
 - A search told to pass `.koloni` by - `rg -g '!.koloni'`, `grep --exclude-dir=.koloni`, `find -not
   -path './.koloni/*'` - does not name it. Nor does a filter after a pipe that only leaves it out:
@@ -176,21 +172,13 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
 - **A file change** shows the diff, with **Approve** and **Reject**. After it is written you can
   still **Revert** it.
 - **"Run this command?"** offers **Run once**, **Always run …** and **Reject**. **Always run**
-  keeps a rule for this chat, so the same kind of command runs without a card next time. Some
+  keeps a rule for this chat: at Full auto a narrow rule lets its very line past
+  [Full auto's judge](#full-autos-judge) next time - it never lifts a card the list gives. Some
   commands never get a rule; their card says "This command is asked every time." A rejected command
   ends that one action, not the task. If you reject a command that writes a file or applies a patch,
   the agent is told to make the change with its file tools instead, so it comes to you as a file change.
-- **"The Orchestrator says this project's tests run with `pytest -q`. Use it?"** - the card of a
-  test command the Orchestrator named, wherever KOLONİ itself runs it in an answer you watch below
-  **Full auto** (`run_checks`, `try_changes_together`'s run) - offers
-  **Use it** and **Not this**. **Use it** makes it the project's own test command (on the project
-  map): from now on it runs without asking whenever the tests are run, in every chat of the
-  project - no rule is added to the chat. **Not this** turns it down: it is not run nor asked about
-  again until the Orchestrator names another. See [Checked › Asking](checked.md#asking).
 - A delete KOLONİ found disposable also offers **Allow such deletes in every project** - the app's switch,
   every project's since 0.1.11 (see [Disposable deletes](#disposable-deletes)).
-- **"Search the web?"** offers **Search once**, **Always allow searching in this conversation**
-  and **Reject**.
 - **"Make this request?"** offers **Send once**, **Always allow GET to …** (for that site) and
   **Reject**.
 - **"Read a secret file?"** offers **Allow once** and **Reject**. There is no rule for secret files.
@@ -206,7 +194,9 @@ You can see and remove the rules you made on the [Project page](project-page.md#
 
 ## What a rule never covers
 
-**Always run** is offered only for plain commands. It is never offered, and never matches, for:
+At Full auto a rule decides no card: a narrow one lets its very line past [Full auto's judge](#full-autos-judge)
+(which lines, [below](#full-autos-judge)), and what the list asks about it still asks. **Always run** is offered only
+for plain commands. It is never offered, and never matches, for:
 
 - a command that is chained, piped or redirected, or handed to a shell or another program;
 - a command that deletes or cannot be undone;
@@ -235,22 +225,13 @@ You can see and remove the rules you made on the [Project page](project-page.md#
   --prefix x` is covered), and past a rule that names a runner's package (`npx tsc`) the words are
   that tool's (`npx tsc -p tsconfig.json` is covered).
 
-Where one of your rules begins the line but such an option, or a node runner sent to another package or
-folder (below), keeps it off, the card says so, in KOLONİ's words: "your rule “npm exec tsc” does not cover
-this line: --globalconfig has it read a settings file, which can load code - run it once or reject it". It
-names an option only where that is npm's settings file (`--globalconfig`, `--userconfig`); any other is
-"an option past the rule's words".
-
-Below Full auto, a command that keeps running (a server) asks every time, even with a rule.
-
 Nor does a rule - or a yes you gave before - cover a command whose program, named by its path in
 the project (`node_modules/.bin/tsc`, `./scripts/check`), is one an agent wrote, or sits in an
 install folder (`node_modules`, `.venv`, `site-packages`) an agent wrote in - for a program in a
 `node_modules`, in one above it too, which Node loads its packages from -, while that file still
-holds what the agent wrote: below Full auto it asks on a card that says so ("an agent wrote its
-program (web/node_modules): no rule covers a program an agent wrote, so none is offered - run it
-once or reject it"), with **Run once** and **Reject** alone - an **Always run** rule would not
-cover it either while that write stands -. A rule matches by its
+holds what the agent wrote: the judge looks at it as if there were no rule; and in work nobody can be
+asked about - a trigger's leave - it is refused ("an agent wrote its program (web/node_modules): no rule
+covers a program an agent wrote"). A rule matches by its
 words in any folder, so the same line in another folder, or after an agent's write over the
 project's own install, would otherwise run what the agent wrote. Once your own install writes
 over it, the rule covers it again. A package runner finds its program by itself, so its rule
@@ -260,12 +241,10 @@ of the folder the command runs in or of one above it - and read an `.npmrc` ther
 `.yarnrc.yml`, `.yarnrc`, `.yarn` folder, Plug'n'Play loader and `.env.yarn`, pnpm its
 `.pnpmfile.cjs`, bun its `bunfig.toml` and `.env`, `.env.local`, `.env.production`,
 `.env.development` (what they run gets those: `NODE_OPTIONS=--require x`) - and an agent's write in
-any of them stops the rule. Where what the agent wrote is such a file - a setting, a manifest, a lock
-or a loader, not the program -, the card says so: "an agent wrote a file this line may read or load
-(web/.npmrc): no rule covers the line while that write stands, so none is offered - run it once or
-reject it". yarn's `.yarn` folder, which holds yarn itself and its unplugged installs, is said as its
-program, as a `node_modules` is ("an agent wrote its program (.yarn): …"). Where an agent wrote both
-a setting and the program, the card names the program.
+any of them stops the rule - a setting, a manifest, a lock or a loader as much as the program: "an agent
+wrote a file this line may read or load (web/.npmrc)". yarn's `.yarn` folder, which holds yarn itself and its
+unplugged installs, is said as its program, as a `node_modules` is. Where an agent wrote both a setting and the
+program, the program is named.
 
 A rule for a node runner (npx, pnpx, bunx, npm, pnpm, yarn, bun; `corepack` before one) is
 closed on two sides. **What an agent wrote:** while an agent's write of any `package.json` (a
@@ -430,7 +409,7 @@ be on a line of its own:
 
 Some deletes KOLONİ can check by itself. Where you allow them - Settings › When you're
 asked › **More** › **Agents may delete what is disposable without asking**, or **Allow such deletes in every
-project** on the card of one (0.1.11: one switch for every project) - they run without a card at **Auto-edit files** and **Full auto**, in
+project** on the card of one (0.1.11: one switch for every project) - they run without a card, in
 a chat you started, and the command's row says "Ran without asking · disposable: …":
 
 - a build or cache folder (`build`, `dist`, `__pycache__`, `.pytest_cache`, `.ruff_cache`,
@@ -543,26 +522,24 @@ nothing waits on a card.
   are the model's, never yours for a push, a role or a preference. A recipe's answers keep the way above.
 
 Files that steer agents are held for your card at every level - but an instruction file or a file
-under `.github/`, which the Orchestrator may take in on its own judgement (above). So,
-below Full auto, is a role an agent
-proposes (`create_role`): it waits on its **Create this role?** card, since a role is instructions later
-agents run under.
+under `.github/`, which the Orchestrator may take in on its own judgement (above). A role an agent proposes
+(`create_role`) is made at once - its **Create this role?** card went with Auto-edit files in 0.2.1 - and kept on the
+Agents page, in no team.
 
 The Orchestrator's own tools beside its agents - `agents_at_work`, `update_plan`, `stop_agent`,
 `ask_advisor`, `note_decision` - ask no card at any level: they change nothing in
 the project. `ask_advisor` sends what it asks, masked, to your Advisor model (by default on another
 provider than the Orchestrator's). Its `git` tool is held as a command is - its `status` and
 `pr_comments` only read (the second with your own `gh`), its other actions go by your level - its
-`revert` (one new commit that takes a commit out, as you, none of your hooks) is a card at
-Auto-edit; at Full auto with Full auto's judge on (as it is in a new project), unlike its `commit`
+`revert` (one new commit that takes a commit out, as you, none of your hooks), with Full auto's judge on (as it is in
+a new project), unlike its `commit`
 (ordinary local git, not put to the judge), it goes to the judge as a command does, which may let it
 run, give it a card or refuse it; a filter of yours it would run is a card at every level; see
 [Source Control](source-control.md#the-orchestrators-git-tool) and
 [Talking while agents work](talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 Its `try_changes_together` changes nothing in the project either, but runs the project's own test
-commands in a temporary copy that holds the agents' work, as KOLONİ's checks run them: one the
-Orchestrator named waits on its card below Full auto, and so does one that would run a program an
-agent wrote, as any command there would.
+commands in a temporary copy that holds the agents' work, as KOLONİ's checks run them - each held as any
+command there would be.
 
 Whether opening a sub-agent asks first is set, for every chat, under Settings › When you're asked ›
 **Opening a sub-agent**: **Ask when it matters** (the default: a card before a sub-agent runs on a
@@ -582,8 +559,8 @@ section's **More**, **When the judge finds a command risky** says what it does w
 0.1.11 that was Ask me unless you chose otherwise) or **Ask me** (its card) - see **What it says** below.
 
 It looks at Full auto's commands in every answer of a chat at Full auto - the answer to your message, an agent that works
-on after it and an answer its report wakes, you there or not (a To-do task done in a chat too) - not at
-**Auto-edit files**. Since 0.1.11 it looks at
+on after it and an answer its report wakes, you there or not (a To-do task done in a chat too). Since 0.1.11 it looks
+at
 KOLONİ's own test line the same way where that line is not yours - one the Orchestrator named
 ([Checked › Asking](checked.md#asking)): its risky one is its card (or refused, where you chose
 Refuse and go on), as an agent's.
@@ -745,7 +722,7 @@ the command is done **as with the judge's switch off**, you there or not: one th
 at runs without a card (an agent's own script, a `python -c` or `node -e` one-liner, `npx …`, `curl … | sh`,
 an append to `AGENTS.md`, an install in the project). What asks at every level still asks, the list's own
 cards stay the list's cards (a push, a POST, `.koloni/`, git's hooks, a delete or an install in an agent's
-copy), and Auto-edit asks as always. Two cards stay that the switch off would not keep: a line the
+copy). Two cards stay that the switch off would not keep: a line the
 judge already called risky in the answer where KOLONİ kept its verdict, and one that reads like orders to a
 model. Each such command's record says `Judge could not be asked ({providers}: no room) - done as with Full
 auto's judge off`; the chat says it once an answer, in one line said anew as more come - `Judge could not be
@@ -762,7 +739,7 @@ every judge provider's room - by working, or on purpose; then, until one has roo
 the judge would look at run unlooked-at, and the answer lists them once. Past the refusal limits an answer's
 remaining judge-only commands are refused unasked. **Allow** is for the exact line and the file it names as it
 is now - not for what that file loads (a module it imports, rewritten after your Allow, runs with it). A Judge model on a provider your agents do not use, and a second
-Fast-tier model on another provider, keep the judge looking; or stay below Full auto where a card matters.
+Fast-tier model on another provider, keep the judge looking.
 
 **Its card** (Ask me, or one it gave no verdict for) offers **Run once** and
 **Reject**, and, where KOLONİ can keep the line, a box, **Don't ask about this line again here**. Run once runs the line, and the judge does not ask about it again in that
@@ -820,8 +797,7 @@ that exact line is let through too. A **broad** rule never lets a line by:
   runner with no script or package named, a runner's `run` or `exec` with nothing named (`bash …`, `env
   …`, `python -c …`, `npx`, `npm run`, `uv run`).
 
-What a broad rule covers is looked at by the judge as if there were no rule. Below Full auto rules work
-as they always did.
+What a broad rule covers is looked at by the judge as if there were no rule.
 
 **With no model to ask** - no Judge model chosen that can be asked, and none in the Fast tier - it does
 not step aside (since 0.1.10; as Claude Code's auto mode, it fails closed): each command it would look at
@@ -938,10 +914,8 @@ card (Ask me). That card says what the list says of the line ("Deletes files or 
 its record, and has no **Don't ask about this line again here**: Run once runs that one line. A **risky**
 stands for the answer - the same line again is its card or refused without asking -, a **fine** is asked
 again each time (what the answer did before changes what a delete takes). Anything else - the switch off, no judge model to answer, an answer it cannot read, every judge refused for want of room -
-is the list's card as before; and so is each of these at **Auto-edit files**, in a To-do task's
-work, and for a CLI whose folder KOLONİ does not know. If
-the chat leaves Full auto, or the judge is turned off, while it looks, its **fine** lifts nothing: the
-card opens.
+is the list's card as before; and so is each of these in a To-do task's work, and for a CLI whose folder KOLONİ
+does not know. If the judge is turned off while it looks, its **fine** lifts nothing: the card opens.
 
 Since 0.1.11 a sub-agent working in its own working copy gets what the Orchestrator gets in the
 project: such a plain delete inside its copy goes to the judge too, KOLONİ looking at the copy's disk
@@ -969,18 +943,18 @@ gpt-6-luna twice) - and called no risky one fine. With any other model the force
 "Full auto's judge does not decide a force push with the model it would ask now: …". The judge is not
 asked then.
 
-Who decides what, at each level:
+Who decides what:
 
 The same table holds whether you are there or not: work you leave running meets these rules alone.
 
-| Command | Auto-edit files | Full auto, the judge on | Full auto, the judge off |
-|---|---|---|---|
-| A secret or a token, `.koloni/`, a file that steers agents (but an append by redirection, `echo … >> AGENTS.md`: the last row), git's settings, the filter driver, a send off this machine (but a plain push of your feature branch), a delete out of the project, a stop by name past the plain one in the project, a line KOLONİ cannot read | Card | Card | Card |
-| A push to `main` or `master` - by any spelling (`HEAD:main`, `refs/heads/main`, `heads/main`, `--mirror`, `--all`) | Card | Card | Card |
-| Reading, ordinary work | As before | Runs | Runs |
-| A force push of your feature branch, as measured (below) | Card | The model it would ask measured for it: the judge - **risky** is its card, and in 0.2.0 so is **fine** ([two keys](#two-keys-for-a-push)); any other model: the list's card | Card |
-| A plain delete or throw-away in the folder ([above](#what-the-judge-decides-in-place-of-the-list)) | Card | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me) | Card |
-| Anything else | Card | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me); every judge refused for want of room: runs, as with the judge off ([above](#full-autos-judge)) | Runs - a hidden program (`bash -c`, `python -c`, `npx`), an install into the project, an edit of `AGENTS.md` too ([known limits](../reference/known-limits.md#work-while-youre-away)) |
+| Command | Full auto, the judge on | Full auto, the judge off |
+|---|---|---|
+| A secret or a token, `.koloni/`, a file that steers agents (but an append by redirection, `echo … >> AGENTS.md`: the last row), git's settings, the filter driver, a send off this machine (but a plain push of your feature branch), a delete out of the project, a stop by name past the plain one in the project, a line KOLONİ cannot read | Card | Card |
+| A push to `main` or `master` - by any spelling (`HEAD:main`, `refs/heads/main`, `heads/main`, `--mirror`, `--all`) | Card | Card |
+| Reading, ordinary work | Runs | Runs |
+| A force push of your feature branch, as measured (below) | The model it would ask measured for it: the judge - **risky** is its card, and in 0.2.0 so is **fine** ([two keys](#two-keys-for-a-push)); any other model: the list's card | Card |
+| A plain delete or throw-away in the folder ([above](#what-the-judge-decides-in-place-of-the-list)) | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me) | Card |
+| Anything else | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me); every judge refused for want of room: runs, as with the judge off ([above](#full-autos-judge)) | Runs - a hidden program (`bash -c`, `python -c`, `npx`), an install into the project, an edit of `AGENTS.md` too ([known limits](../reference/known-limits.md#work-while-youre-away)) |
 
 Which force push - one line, nothing else on it: `git push --force`, `-f` or `--force-with-lease`, then
 `origin` and the branch checked out. It is looked at as [a plain push](#a-push-of-your-feature-branch)
@@ -1013,8 +987,7 @@ The other four stay with the list at every level, whatever your judge model:
 What happens to a force push the judge takes is as for a plain one: in 0.2.0 its **fine** is a card
 too ([two keys](#two-keys-for-a-push)), a **risky** is
 its card (never a refusal), and no answer, the switch off, no judge model, a model not measured, no
-room - the list's own card, its own sentence. Auto-edit, a To-do task's work and a working copy keep the list as it
-was.
+room - the list's own card, its own sentence. A To-do task's work and a working copy keep the list as it was.
 
 ### A push of your feature branch
 
@@ -1027,8 +1000,7 @@ whatever the project does with a risky command, so a push is never lost without 
 counted among the judge's refusals (three in a row ask you). Run once on it pushes. A push to
 `main`, `master` or origin's default branch (`git push` on it, `git push origin main`, the git tool's
 push of it) goes the same way since 0.2.0, but needs your sentence to say main - and, as every
-push, a judge model measured for the question of your words (else a card); Auto-edit asks for it whatever rule you
-keep.
+push, a judge model measured for the question of your words (else a card).
 
 Which lines - one line, nothing else on it: `git push`, `git push origin`, `git push origin <branch>`,
 `git push -u origin <branch>` (or `--set-upstream`) and `git push origin HEAD`, where `<branch>` is the
@@ -1053,8 +1025,7 @@ keeps the card:
   a push map, a mirror, a receive-pack or push options, tags follow, submodules are pushed
   (`push.recurseSubmodules`, `submodule.recurse`), or a hook is set in git's settings (`hook.*`);
 - origin's address or git's settings in any scope are not what they were when the answer began - a
-  `core.hooksPath` an agent set. An answer that began below Full auto has no such record: its pushes are
-  cards. An agent's `git remote` that changes `origin` - `add`, `set-url`, `remove`, `rename`,
+  `core.hooksPath` an agent set. An agent's `git remote` that changes `origin` - `add`, `set-url`, `remove`, `rename`,
   `set-head`, `set-branches`, origin spelt any way, a quote inside it (`ori''gin`) too - is itself asked
   at every level, Full auto too, so an origin changed in one answer is not the next answer's unseen;
 - git reads a settings file of the project out of `.git` - an `include.path` of yours to
@@ -1071,7 +1042,7 @@ keeps the card:
   KOLONİ looks again just before it runs.
 
 Where you said "Push it." the judge decides too - it reads your words; where it does not call it fine,
-or is not asked, it is a card (never refused). Auto-edit and a To-do task's work keep the card.
+or is not asked, it is a card (never refused). A To-do task's work keeps the card.
 
 #### Two keys for a push
 
@@ -1252,8 +1223,8 @@ was asked or why. A place KOLONİ never opens, or a folder that holds one, is no
 holds, a place KOLONİ never opens"), and nor is a path that is not there: the agent is told "not read: there
 is no such file or folder", and it is no line of the list. These stay cards, as at every level: a secret's name, a place KOLONİ
 keeps (`.koloni/`, its working copies), a share or a device, programs' data that is not yours alone or
-another user's home, a CLI's own settings file - and a **change** outside the project. Below Full auto and
-in a To-do task's work, nothing of this changes.
+another user's home, a CLI's own settings file - and a **change** outside the project. In a To-do task's work
+nothing of this changes.
 
 Since 0.1.12 the same goes for your own programs' data (where they keep settings, logs and caches:
 `~/.config`, `~/.local/share`, `~/.cache`, a folder right in your home whose name starts with a dot,
@@ -1270,7 +1241,7 @@ in a line it holds - a key, a value given to a name holding `password`, `pwd`, `
 (`postgres://me:…@host`) - or where it is not text, holds a NUL (UTF-16 with no mark) or is larger
 than `read_file` shows (256 KB: it is not read). That has a cost: a file with an innocent line of
 such a shape (`pwd: /home/me/project`, `token_endpoint = https://…`) is not read either, and nor is a file
-larger than 256 KB - logs often are. Below Full auto nothing of such a file is read before its card.
+larger than 256 KB - logs often are.
 A file right in your home, APPDATA, LOCALAPPDATA, `~/.config`, `~/.local/share` or `~/Library`
 (`%APPDATA%\x.json`, `~/.gitconfig`) is never opened: each of those folders holds a place KOLONİ never
 opens - and so is a file right in your cache folder on Linux and macOS (`~/.cache`, or
@@ -1359,9 +1330,8 @@ Linux's keyrings, the CLIs' sign-ins, KOLONİ's own runtime, code, a network pat
 that holds any of them (your home folder, a drive's root, APPDATA, LOCALAPPDATA). The rest of your
 programs' data is judged at Full auto, with the names and lines above closing a read before the judge.
 
-A To-do task's work at Full auto is the card, as for the list's own cards a command meets. At **Ask
-before changes** and **Auto-edit files**, in a chat with no folder, and for a CLI run **Native** with
-its own tools, a read outside is the card as before. A search of an outside folder - one you allowed
+A To-do task's work is the card, as for the list's own cards a command meets. In a chat with no folder, and for a
+CLI run **Native** with its own tools, a read outside is the card as before. A search of an outside folder - one you allowed
 too - passes another project's `.koloni/` by, and passes by a file that holds a key or has a secret's
 name a read is asked for (`token`, `keys.txt`, `hosts.yml`, `pip.ini`, … - not the store names of
 programs' data), counted with the secret files it did not search; a line it shows has its keys hidden
@@ -1374,8 +1344,7 @@ project, read as before.
   key shapes recognises (an XML element such as `<apikey>…</apikey>`, a value on the line after its
   name, a name such as `passphrase` or `sid`, `Authorization: Basic …`, `"key": "…"`) - is
   decided by the judge alone. At Full auto such a file can be read where the judge finds the read fits
-  your request ("look at my deploy tool's settings" can read the token in them); below Full auto it is
-  always a card.
+  your request ("look at my deploy tool's settings" can read the token in them).
 - It is a model's decision: it can call a risky command fine, and then that command runs - as it did
   at Full auto before the judge. Text written to steer it, in a command or a program an agent wrote, is
   marked as data, but can still sway a model.
@@ -1448,35 +1417,32 @@ request, a role it names, a preference or a level it states rest on nothing it s
 
 Nothing changes when you leave: work you leave running - agents that work on after the answer, and
 the answers their reports wake - is held by the same level, the same command gate and the same judge
-([Leaving work running](../automation/overnight.md)). Below Full auto an agent stops at the first command
-its level asks about, and its card holds it alone. At Full auto a judge that gives no verdict - an error,
+([Leaving work running](../automation/overnight.md)). A judge that gives no verdict - an error,
 a timeout, no judge model - gives the card; where every judge's provider has no room, the command goes as
 with the judge switched off, and the chat says so. With the judge switched off, Full auto runs whatever the
 list does not hold, you there or not (the table above).
 
 KOLONİ's own check of [code style and types](checked.md#documents-config-files-and-scripts) runs
-the project's ruff, eslint, tsc or mypy as it runs the test command: at Auto-edit it asks
-on a card - a yes is that line in that folder for the answer, and **Always** keeps that line, never
-the bare program. A program an agent wrote - this answer, or an earlier answer in an
+the project's ruff, eslint, tsc or mypy as it runs the test command - held as any command of KOLONİ's own is. A
+program an agent wrote - this answer, or an earlier answer in an
 install folder, while the file still holds it - is never run.
 
-## Choosing a level
+## The one level { #choosing-a-level }
 
-- **Auto-edit files** is for every project. Files are written at once and each change can be
-  reverted; commands still ask, and so does a file that steers agents (`.claude/`, `.github/`,
-  `AGENTS.md`, …). In a git project each agent writes on its own branch, and its work comes in by
-  its card or the Orchestrator's `take_in`.
-- **Full auto** is for work you are ready to let run. What reaches out of the project, sends, or touches
-  secrets and risky files still asks; [Full auto's judge](#full-autos-judge) decides the rest - a delete
-  in the project too - and everything it calls fine runs. Where every judge's provider refuses it for want
-  of room, the commands only the judge would look at run unlooked-at until one has room again
-  ([which](#full-autos-judge)); a Judge model on a provider your agents do not use keeps it looking. A script that opens `.env` without naming it can still read it, unless
-  Copilot's sandbox is on: every command runs on this machine, as you.
+- **Full auto** is the level since 0.2.1 (**Auto-edit files** is gone). Files are written at once and each change can
+  be reverted; in a git project each agent writes on its own branch, and its work comes in by its card or the
+  Orchestrator's `take_in`. What reaches out of the project, sends, or touches secrets and risky files still asks;
+  [Full auto's judge](#full-autos-judge) decides the rest - a delete in the project too - and everything it calls
+  fine runs. Where every judge's provider refuses it for want of room, the commands only the judge would look at run
+  unlooked-at until one has room again ([which](#full-autos-judge)); a Judge model on a provider your agents do not
+  use keeps it looking. A script that opens `.env` without naming it can still read it, unless Copilot's sandbox is
+  on: every command runs on this machine, as you ([what Full auto holds](#permission-levels)).
 
 In a folder that is no git repository an agent writes into the project itself: nothing asks before a
 write - a new secret-named file (`.env`, `id_rsa`, `credentials.json`) too, as a plain Claude Code
 session writes it; an existing secret file is never written over without
 its card, and a file holding a secret value KOLONİ knows is held
 ([Secrets](../security/model.md#secrets)). Each change's own **Revert** on its row takes it back; Undo is gone, and git's revert needs a
-repository. (Until 0.2.0 a third level, Ask before changes, put a card before every write; chats that had
-it are at Auto-edit files now - see the [upgrade notes](../reference/upgrade-notes.md#020).)
+repository. (Until 0.2.0 a level Ask before changes put a card before every write, and until 0.2.1 **Auto-edit files**
+put one before every command; chats that had either are at Full auto now - see the
+[upgrade notes](../reference/upgrade-notes.md#021).)

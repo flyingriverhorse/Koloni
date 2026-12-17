@@ -27,5 +27,5 @@ use, and the models you choose, in one place on your own machine, and shows you 
 ## What it is not
 
 - Not finished: KOLONİ is an alpha, so expect rough edges. See [Known limits](../reference/known-limits.md).
-- Not a sandbox. Agents' commands run on this machine, as you; below Full auto your cards are the wall. See
+- Not a sandbox. Agents' commands run on this machine, as you; KOLONİ reads a command's line, it is no wall. See
   [Security model](../security/model.md).

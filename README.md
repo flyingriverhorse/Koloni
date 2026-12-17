@@ -55,8 +55,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 1. **Add a provider** on the Models page: a CLI you are signed in to, your llama.cpp server, or an
    API key. Each role can run on a different one; a role on Copilot can take `fusion`.
-2. **Open a folder** and write what you want, at one of two levels: **Auto-edit files** or
-   **Full auto**. **Plan first** adds a plan to approve before anything moves.
+2. **Open a folder** and write what you want. Agents work at **Full auto** (since 0.2.1 the one level):
+   **Plan first** adds a plan to approve before anything moves.
 3. **The Orchestrator works or delegates.** 32 built-in roles (Coder, Reviewer, Tester, Researcher,
    UI designer, Security reviewer, …) and your own; teams with stages; recipes you draw.
 4. **Agents work on; the work waits on its card.** Each agent works on a git branch of its own, and the
@@ -102,9 +102,9 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   needs a count of tests that ran, unless the command is yours or an approved CI line. Fewer tests than at the last passing run is said by KOLONİ as a fact, whatever the agent says. [What KOLONİ checked](docs/use/checked.md)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
   delete out of the project or of all of it ask at every level (at Full auto a push goes only on your word: a sentence
-  you typed asking for it, read by a judge model measured for that question, beside the judge's "fine"); below Full auto a delete asks too, unless you let
-  agents delete what KOLONİ checks is disposable (a build folder git ignores, a merged branch); at Full
-  auto, **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the
+  you typed asking for it, read by a judge model measured for that question, beside the judge's "fine"); a delete
+  KOLONİ checks is disposable (a build folder git ignores, a merged branch) goes unasked where you let it;
+  **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the
   project and git work thrown away too - and refuses one it finds risky, the agent going on another way
   (**Refuse and go on**, a new KOLONİ's default) - or, with **Ask me**, puts it on a card; in a chat you
   watch it also decides a plain read outside the project - your programs' data too, where a login store
@@ -212,8 +212,8 @@ The Docker image was built and run once. macOS: not yet. Details: [Install](docs
 - Risky steps wait for your card: secret files, files that steer agents (`.claude/`, `.git/`,
   `.mcp.json`, …) and commands that reach out of the project or off the machine ask at every level,
   with a few exceptions for CLIs run with their own tools ([Known
-  limits](docs/reference/known-limits.md#secrets)); below Full auto every harmful or shell-wrapped
-  command asks too, and at Full auto Full auto's judge decides a plain delete in the project; a push goes
+  limits](docs/reference/known-limits.md#secrets)); Full auto's judge decides a plain delete in the
+  project; KOLONİ reads a command's line as text - no wall against a command written to hide; a push goes
   without a card only on a sentence you typed asking for it, read by a judge model measured for that
   question.
 - A secret given on a card goes only into that command's environment, never into the chat, the

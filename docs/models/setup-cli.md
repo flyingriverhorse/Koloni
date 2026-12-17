@@ -50,7 +50,7 @@ Models page is left as it is.
   they use; Codex before each command and patch, but not those its own allow rules cover, which it runs
   without asking; Copilot before every tool it uses (on its newer protocol, 1.0.114 on, through
   KOLONİ's own hook; on the older one before each command, write and read, but it runs some tools of
-  its own without asking - so below Full auto it works as One session per agent: see Versions below).
+  its own without asking - see Versions below).
   KOLONİ's own team tools reach a Native CLI over its tool bridge: opening sub-agents, asking you, the
   To-do list, notes and memory, and **Notify you** (only where **Show a desktop notification** is on,
   Settings › Notifications, and in a chat with a folder; at most 6 a minute for one chat, as for any agent).

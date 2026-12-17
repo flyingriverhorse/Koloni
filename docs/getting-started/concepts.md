@@ -95,7 +95,7 @@ how they hang together.
   does (since 0.2.0). See [Ready and approval cards](../use/ready.md).
 
 **Permission levels**
-: What agents may do without asking: **Auto-edit files** or **Full auto**.
+: What agents may do without asking: **Full auto**, the one level since 0.2.1.
   Each chat has its own. Harmful commands, secret files and files that steer agents ask at every level,
   with a few exceptions for CLIs run with their own tools ([Known limits](../reference/known-limits.md#secrets)).
   See [Permission levels](../use/permissions.md).

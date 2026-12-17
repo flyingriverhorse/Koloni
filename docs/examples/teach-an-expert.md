@@ -16,6 +16,6 @@ An expert is a role that knows one topic from its sources, advises and reads onl
    same knowledge too: on a role's **Knowledge** tab, switch it on as **Map**.
 
 When the guide has no answer, an expert with **Agents may search the web when it has no answer** may
-search; below Full auto that asks you first. What it finds can be added to the guide on a card.
+search. What it finds can be added to the guide on a card.
 
 See [Knowledge and experts](../knowledge.md).

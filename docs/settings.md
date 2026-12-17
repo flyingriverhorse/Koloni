@@ -144,15 +144,15 @@ folders a new chat in a project starts with are on its [Project page](use/projec
 
 What every chat you start begins with (0.1.11). Under its heading: "Only chats you start from now on. A chat made
 before keeps its own level, Plan first and model - change those under its message box." A chat then keeps its own:
-change it under the message box ([Chat and canvas](use/chat-and-canvas.md)), and that changes only that chat. Chats made before keep theirs (one that was at Ask before changes, gone in 0.2.0, is at
-Auto-edit files now); changing a
+change it under the message box ([Chat and canvas](use/chat-and-canvas.md)), and that changes only that chat. Chats made before keep theirs (one that was at Ask before changes, gone in 0.2.0, or at
+Auto-edit files, gone in 0.2.1, is at Full auto now); changing a
 row here changes no chat that is already there. Until you change them, a new chat starts as it always did. Before
 your first chat the message box shows them; a level, Plan first or model you pick there makes that chat with your
 pick, at once ([Permissions](use/permissions.md)).
 
 | Setting | What it does |
 |---|---|
-| **Permission level** | **Auto-edit files** (the default) or **Full auto** - see [Permissions](use/permissions.md). At Full auto the row says "Commands run on this machine without asking. In every chat you start." A chat KOLONİ opens itself - **Plan it in a chat** - starts at Auto-edit files whatever this says; so does a chat asked for by a request that does not come from KOLONİ's own page (an agent's command against its address). |
+| **Permission level** | No row since 0.2.1: there is one level, **Full auto** - see [Permissions](use/permissions.md). Every new chat starts at it - one KOLONİ opens itself (**Plan it in a chat**) and one asked for by a request that does not come from KOLONİ's own page too. |
 | **Plan first** | Off by default. On: each new message of a new chat gets a [plan](use/plan-first.md) to approve before anything changes. A chat with no folder keeps the switch, and plans once it is moved into a folder. |
 | **Model** | **Models page's first (now: …)** (the default): the first provider on the Models page, and the model it runs on. Or one of each switched-on provider's models. A choice that cannot be used now - its provider deleted or switched off, that model switched off on the Models page, or a model its provider does not run with (with **Never run a model that is not on this list**, one not on its list; an Anthropic provider with no model named) - stays chosen and says so, and a new chat starts on the Models page's first. |
 

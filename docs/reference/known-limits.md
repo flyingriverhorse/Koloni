@@ -95,7 +95,7 @@ messages.
 - Claude Code run **Native** does not say where its commands run, so KOLONİ judges each one as
   run in the project folder. If the CLI keeps a `cd` from an earlier command, later relative paths are
   judged at the wrong place: after you approve `cd ..`, reading a file there by its name is taken for a
-  read in the project and is not asked about below Full auto. Claude Code's Bash tool was
+  read in the project. Claude Code's Bash tool was
   measured not to keep one (2.1.325, Windows, run without its screen and as KOLONİ runs it: each
   Bash command starts in the project folder again, and KOLONİ starts it with the setting that asks for
   that); its PowerShell tool is said by the CLI to keep its folder, and other versions, Linux and macOS
@@ -127,8 +127,8 @@ messages.
   under its own agent; only the record changes, not your files.
 - A GitHub Copilot CLI agent run **Native** works on its own branch, in its worktree, since 0.2.0 -
   measured with the real CLI on 13 Dec 2026 (Windows, model `fusion`): its work waited on its card, the
-  answer ended while it worked, and two shell commands it tried outside its worktree were cards at
-  **Auto-edit files**. A write of its own file tool (`create`, `edit`, `apply_patch`) outside its
+  answer ended while it worked, and two shell commands it tried outside its worktree were cards (at Auto-edit
+  files, then). A write of its own file tool (`create`, `edit`, `apply_patch`) outside its
   worktree - into your project, say - is refused, as Claude Code's is: its request names the file, and
   KOLONİ judges it as Claude Code's Write. With the real CLI (13 Dec 2026) an `apply_patch` that named a
   file in the project by its whole path was declined - as a patch KOLONİ could not read file by file -
@@ -324,9 +324,8 @@ messages.
   not asked about: since 0.2.0 nothing is put back after a command. The change stays and shows where
   any change of the command's shows (a Native agent's record, Source control); a change inside `.git/`
   (its hooks, its config) shows in neither.
-- Below Full auto, a `git` read whose folder KOLONİ does not know - Claude Code's PowerShell or Monitor,
-  and many of Copilot's commands - is judged as run at the project's top, where it runs unasked; at Full
-  auto it goes to the judge.
+- A `git` read whose folder KOLONİ does not know - Claude Code's PowerShell or Monitor, and many of Copilot's
+  commands - goes to the judge.
 - A project whose git tracks a file named as a secret - a `.env.production`, an `.npmrc` - or holds
   one in a commit gets every git read asked (a Reviewer's refused, said why): Full auto runs them
   through its judge, and `read_file` reads the changed files. The three listings it asks git for
@@ -422,7 +421,7 @@ messages.
       and again after its fine, KOLONİ asks origin what it holds and which branch is its default, as
       the push would - a network request each time, and origin's own time limit. A
       push that changes git's settings (`git push -u`, a branch made to track one) makes the next push
-      of that answer a card; so does an answer begun below Full auto, a push of more than 50 commits, an
+      of that answer a card; so does a push of more than 50 commits, an
       origin that holds none of the branch, `main`, `master` or its default branch. A push on your
       word runs with the repository's hooks (husky's, Git LFS's), as a card's Run does. Each answer at Full auto in a repository begins with a few more git
       calls (what a push goes by is read then).
@@ -511,7 +510,6 @@ running each case, in `tests/test_unattended_rules.py`:
   the machine inside the program's own code (`python -c "…urlopen(…)"`) is the judge's alone, one in
   words the gate reads (`bash -c 'curl -X POST …'`) is still a card. **With the judge on and out of
   room** (every judge's provider refusing it), each runs as with the judge off, and the chat says so.
-  Below Full auto every such line is a card.
 - A card holds only the agent that asked: an agent working on after its answer waits on it. In an answer
   a report wakes, a card waits for you as in an answer you started - a command's, a push's, a file
   change's, a web request's - and that answer waits on it, however long; a report that comes meanwhile
@@ -521,7 +519,7 @@ running each case, in `tests/test_unattended_rules.py`:
   there, as any answer - it is the judge's, as above.
 - **A CLI agent's own shell** (Claude Code's Bash is not held to its worktree): at Full auto its line goes
   to the judge like any other and runs on its "fine" - one that writes outside the worktree without naming
-  a path (`cd ~ && …`) included. Below Full auto it is a card.
+  a path (`cd ~ && …`) included.
   A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
   recorded as it reports it - but for an Orchestrator that delegates the work (the default): a
   tool of its own that may write is a card at every level; its web fetch and web search, which
@@ -547,17 +545,17 @@ Nothing stricter holds these either, you there or not - read from the code, not 
 
 - **The browser**: at Full auto an agent's browser opens any site that carries no **Ask first** mark,
   unasked - an agent working on after its answer and an answer a report wakes alike. A site marked Ask first, and an action on a page that sends a form, signs in or pays,
-  still wait on their card. Below Full auto a site not allowed for the project is a card.
+  still wait on their card.
 - **The chat's level alone decides**: an agent you left working, and an answer its report wakes, are
   held at the level of the chat they are in - no stricter level holds because nobody is there.
 - **A narrow Always run rule** of the chat lets its very line by with no judge, at the project's root,
   as when you are there.
 - **A script that pushes** (`./push.sh`, `sh deploy.sh`) is not read as a push: neither key of a push
   is asked for it. At Full auto it is the judge's like any line - with the judge off, or out of room,
-  it runs -; below Full auto it is a card.
+  it runs.
 - **With [disposable deletes](../use/permissions.md#disposable-deletes) allowed** (Settings › When
   you're asked › More › **Agents may delete what is disposable without asking**), a delete KOLONİ finds
-  disposable (`rm -rf build`) runs with no card and no judge, at Auto-edit too - in an agent's own worktree
+  disposable (`rm -rf build`) runs with no card and no judge - in an agent's own worktree
   and in the project, you there or not. The **disposable delete** bullet above holds only with that
   setting off (its default).
 
