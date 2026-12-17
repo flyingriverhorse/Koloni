@@ -251,10 +251,10 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
     if late:
         late_in_line(monkeypatch)
     runs, go = tmp_path / "runs.log", tmp_path / "go"
-    role = {"name": "Zed", "tools": ["read_file"], "prompt": "Reads."}
+    opens = {"role": "Reviewer", "task": "Read hello.py"}
     client, provider, _default = native_app(
         [
-            {"koloni": "create_role", "args": role, "pending": True, "after": str(go)},
+            {"koloni": "spawn_agent", "args": opens, "pending": True, "after": str(go)},
             {"koloni": "ask_user", "args": ASKED, "pending": True},
             {"wait_for": taken(monkeypatch, "ask_user", tmp_path / "taken")},
             {"say": LEFT_OPEN, "phase": "final_answer"},
@@ -262,12 +262,23 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
         runs=str(runs),
         later_script=[{"say": "Going on with median.", "phase": "final_answer"}],
         later_when="after your CLI had let go of it",
+        default_steps=[text("Looks fine.")],
     )
+    # (0.2.1: create_role's card went with Auto-edit - the card in front is a sub-agent to open,
+    # asked of the user at every level; its Reviewer on the scripted Local)
+    local = next(p for p in client.get("/api/providers").json() if p["name"] == "Local")
+    client.patch(f"/api/providers/{local['id']}", json={"for_agents": True}, headers=OWN)
+    reviewer = f"/api/roles/{role_id(client, 'Reviewer')}"
+    client.patch(reviewer, json={"provider_id": local["id"]}, headers=OWN)
+    set_settings(client, spawn_approval="always")
     cid, run_id = native_start(client, project_dir, provider, mode="full_auto")
-    card = until(client, cid, lambda s: s["tool_calls"], timeout=30)["tool_calls"][0]
+    snap = until(
+        client, cid, lambda s: [a for a in s["agents"] if a["status"] == "proposed"], timeout=30
+    )
+    card = next(a for a in snap["agents"] if a["status"] == "proposed")
     go.touch()
     until(client, cid, lambda s: _runs_of(runs) == ["start", "end"], timeout=30)
-    approved = client.post(f"/api/tool-calls/{card['id']}/approve", headers=OWN)
+    approved = client.post(f"/api/agents/{card['id']}/approve", headers=OWN)
     assert approved.status_code == 200, approved.text
     waits_for_the_user(client, cid, runs)
     # (Asked as its turn came: the loop may wait for it before its ask has put it on record.)
@@ -277,7 +288,7 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert _runs_of(runs) == ["start", "end", "start", "end"]
-    assert calls(snap) == [("create_role", "succeeded"), ("ask_user", "succeeded")]
+    assert calls(snap) == [("spawn_agent", "succeeded"), ("ask_user", "succeeded")]
 
 
 @pytest.mark.parametrize("late", [False, True])
