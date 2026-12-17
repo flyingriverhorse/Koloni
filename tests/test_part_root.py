@@ -315,3 +315,25 @@ def test_a_searchs_paths_are_read_from_where_it_runs(tmp_path):
 
 def run_in(command, cwd=None, id="c"):
     return step(call("run_command", {"command": command, **({"cwd": cwd} if cwd else {})}, id))
+
+
+@pytest.mark.usefixtures("map_ready")
+def test_a_chat_in_a_part_is_told_the_users_own_test_command_runs_there_as_it_is(
+    make_client, wait_run, tmp_path
+):
+    """Slice 4: what the user wrote for a part is the agent's to run there, and it is told so."""
+    client, model, pid, cid = in_part(
+        make_client, two_parts(tmp_path / "repo"), [run_in("pytest -q"), text("done")], ran=1
+    )
+    put = client.put(
+        f"/api/projects/{pid}/map/test", json={"path": "core/", "command": "pytest -q"}
+    )
+    assert put.status_code == 200, put.text
+    snap = wait_run(client, cid, go(client, cid), timeout=15)
+    assert [(c["command"], c["cwd"], c["status"]) for c in snap["commands"]] == [
+        ("pytest -q", "core", "exited")
+    ]
+    assert (
+        'its test command is "pytest -q", run in that folder (the user\'s own: run_command '
+        "runs it there without a card, as it is)"
+    ) in model.calls[0][0]["content"]

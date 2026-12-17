@@ -14,6 +14,7 @@ import pytest
 from app.agent import push_words
 from app.agent.chat_rows_mixin import NOT_ASKED, SAID_NOT_HERE
 from app.db.models import Project
+from app.llm.model_client import ModelUnavailable
 from app.toolbox.tools_at_work import NOT_THEIRS as TURN_NOT_THEIRS
 from app.toolbox.tools_at_work import OWN_SENTENCE
 from tests.conftest import over
@@ -294,6 +295,27 @@ def test_a_card_of_a_step_that_showed_no_bug_still_asks(make_client, wait_run, p
     answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id)
     assert row(snap)["status"] == "stopped", row(snap)
+    assert not not_asked_lines(snap), lines(snap)
+
+
+def test_the_sentence_does_not_answer_a_signed_out_steps_card_and_stop_still_stops(
+    make_client, wait_run, project_dir
+):
+    # (a card that is not an Ask me card - here KOLONİ's own, its step's provider signed out)
+    client, _model = make_client(
+        {
+            "Lead": [opens(), text("its lead reports")],
+            LEAD: [spawn("Coder", "build", "c1"), text("stopped")],
+            "Coder": [ModelUnavailable("model server returned 401: invalid api key")],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = chat(client, project_dir, (web, asks_after(client, "Build", "Coder", "Build it")))
+    card = asked(until(client, cid, asked))
+    assert card["options"] == ["Reconnect", "Skip", "Stop"], card
+    answer(client, card, "Stop")
+    snap = wait_run(client, cid, run_id)
+    assert (row(snap)["status"], row(snap)["why"]) == ("stopped", "Stopped by you"), row(snap)
     assert not not_asked_lines(snap), lines(snap)
 
 

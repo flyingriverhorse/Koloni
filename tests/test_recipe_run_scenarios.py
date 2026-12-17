@@ -346,6 +346,37 @@ def test_stop_ends_one_teams_agents_and_the_other_team_goes_on(
     assert (project_dir / "b.md").exists() and row(snap, 1)["status"] == "done"
 
 
+SIGNED_OUT = "model server returned 401: invalid api key"
+
+
+def test_a_signed_out_steps_card_takes_only_one_of_its_options(make_client, wait_run, project_dir):
+    # B-326 (live): any other word was taken, and the card asked again at once - 25 times in 3 minutes.
+    # (a step whose provider signed out asks on KOLONİ's own card of options at Full auto too)
+    client, _model = make_client(
+        {
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Coder", "build", "c1"), text("done")],
+            "Coder": [ModelUnavailable(SIGNED_OUT)],
+        }
+    )
+    cid, run_id = manual(
+        client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
+    )
+    card = asked(until(client, cid, asked))
+    assert card["options"] == ["Reconnect", "Skip", "Stop"], card
+    said = client.post(f"/api/questions/{card['id']}/answer", json={"answer": "maybe"}, headers=OWN)
+    assert (said.status_code, said.json()["detail"]) == (
+        422,
+        "answer with one of its options: Reconnect, Skip, Stop",
+    )
+    snap = client.get(f"/api/conversations/{cid}").json()
+    assert [(q["id"], q["status"]) for q in snap["questions"]] == [(card["id"], "pending")]
+    answer(client, card, "Skip")
+    # (K-r144: a skipped step changed no file - nothing to take in, no Ready for you card.)
+    snap = wait_run(client, cid, run_id)
+    assert row(snap)["status"] == "done" and [q["id"] for q in snap["questions"]] == [card["id"]]
+
+
 def test_a_step_whose_provider_is_out_of_its_limit_asks_to_run_there_on_one_with_room(
     make_client, wait_run, project_dir
 ):
@@ -821,23 +852,18 @@ def test_a_recipe_deleted_mid_run_runs_on_as_it_started(make_client, wait_run, p
     assert row(snap)["status"] == "done" and row(snap)["recipe"] == "Build then test"
 
 
-def test_try_again_opens_a_steps_agent_anew_within_what_it_draws(
+def test_kolonis_own_try_again_opens_a_steps_agent_anew_within_what_it_draws(
     make_client, wait_run, project_dir
 ):
-    # (Slice 84e: one that failed gives its place back; the user's Try again is the word for it.)
+    # (Slice 84e: one that failed gives its place back. At Full auto nobody is asked: KOLONİ's own
+    # Try again tells the lead, and its next open fits in what the run draws, 1 agent.)
     broke = RuntimeError("its model broke")
     client, _model = make_client(
         {
             "Lead": opens(LEAD),
-            LEAD: [
-                spawn("Coder", "a", "c1"),
-                spawn("Coder", "b", "c2"),
-                spawn("Coder", "c", "c3"),
-                text("done"),
-            ],
+            LEAD: [spawn("Coder", "a", "c1"), spawn("Coder", "b", "c2"), text("done")],
             "Coder": [broke],
-            "Coder 2": [broke],
-            "Coder 3": [step(write("c.txt", "c\n")), text("built")],
+            "Coder 2": [step(write("c.txt", "c\n")), text("built")],
         }
     )
     web = teams_of(client)["Web app"]
@@ -851,20 +877,19 @@ def test_try_again_opens_a_steps_agent_anew_within_what_it_draws(
         spawn_max_agents=1,
         teams=[{"team_id": web["id"], "recipe_id": build["id"]}],
     )
-    for _ in range(2):
-        card = asked(until(client, cid, asked))
-        answer(client, card, "Try again")
-        until(client, cid, lambda s, card=card: asked(s) is None or asked(s)["id"] != card["id"])
-    snap = until(client, cid, over)
     snap = wait_run(client, cid, run_id)
-    assert [status for status, _ in by_call(snap)[1:]] == ["failed", "failed", "succeeded"]
+    calls = by_call(snap)[1:]
+    assert [status for status, _ in calls] == ["failed", "succeeded"], calls
+    assert ": Try again." in calls[0][1] and "Open Coder again" in calls[0][1], calls[0][1]
+    assert snap["questions"] == []
 
 
 def test_a_step_whose_role_is_off_is_refused_as_the_recipe_starts(
     make_client, wait_run, project_dir
 ):
-    # (0.2.1: the failed step's card of three options - only Skip skips, another word refused - went
-    # with Auto-edit: at Full auto a failed step is tried once more, then skipped, nobody asked)
+    # (0.2.1: a failed step's Try again / Skip / Stop card went with Auto-edit - at Full auto it is
+    # tried once more, then skipped, nobody asked; another word on a card of options stays refused,
+    # test_a_signed_out_steps_card_takes_only_one_of_its_options)
     client2, _ = make_client(
         {"Lead": opens(LEAD), LEAD: [spawn("Helper", "help"), text("could not")]}
     )

@@ -14,6 +14,7 @@ from app.llm.delivery import UNKNOWN
 from app.llm.model_cli import CMD_ACTS_ON, MAX_SHIM_LINE
 from app.llm.model_native import ClaudeNativeClient, schema_errors
 from tests.test_agent_talk import message
+from tests.test_agent_writes import wait_status
 from tests.test_attachment_agents import FAKE_CLAUDE, plan, record
 from tests.test_chat_flow import text
 from tests.test_claude_native import ORIGIN, claude_app, start  # noqa: F401  (a fixture)
@@ -177,10 +178,18 @@ def test_the_lead_is_given_no_schema_and_its_structured_output_is_asked_about(
     client, provider, _ = claude_app(
         [{"tool": "StructuredOutput", "input": {"x": 1}}, {"say": "done"}]
     )
-    cid, run_id = start(client, project_dir, provider, "full_auto")
-    # (its hook still asks KOLONİ; the user's Allow / Deny card on it went with Auto-edit - at Full
-    # auto a CLI's own tool goes unasked where its Orchestrator does not hand the files on, base
-    # approvals_mixin `level == "full_auto" and (...)`)
+    # (an Orchestrator that hands code on - the product's default - is asked of its own tool on a
+    # card; `start`'s default hands none, where its own tools go unasked)
+    cid, run_id = start(client, project_dir, provider, "full_auto", hands_code=True)
+    question = wait_status(client, cid, "waiting_approval")["questions"][0]
+    assert question["question"].startswith(
+        "Claude Code wants to use its own tool StructuredOutput"
+    ), question
+    client.post(
+        f"/api/questions/{question['id']}/answer",
+        json={"answer": "Deny"},
+        headers={"Origin": ORIGIN},
+    )
     wait_run(client, cid, run_id)
     seen = claude_app.record()
     assert "--json-schema" not in seen["argv"]
