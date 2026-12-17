@@ -606,10 +606,12 @@ def test_a_changed_test_file_is_flagged_on_the_card(make_client, wait_run, proje
 def test_a_card_turned_down_is_not_run_not_allowed_and_both_are_still_picked_from(
     make_client, wait_run, project_dir
 ):
+    # (a named line that names .env: a card at Full auto - a harmless one runs unasked)
+    line = f"{PYTEST} .env"
     client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "full_auto", named=True)
+    cid, run_id = started(client, project_dir, "full_auto", test=line, named=True)
     pick, met = through_cards(client, cid, decide=lambda one: "reject")
-    assert met and {one["command"] for one in met} == {PYTEST}
+    assert met and {one["command"] for one in met} == {line}
     said = [one["tests"] for one in evidence(client, cid).values()]
     assert "not_run" in said and "passed" not in said and "failed" not in said, said
     assert "tests not run (not allowed)" in pick["question"]
