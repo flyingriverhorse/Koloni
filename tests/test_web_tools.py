@@ -15,7 +15,7 @@ from alembic import command
 from sqlalchemy import select
 
 import app.toolbox.web
-from app.db.models import Event
+from app.db.models import AllowedWeb, Event
 from app.llm.model_cli import ClaudeSearch, CodexSearch
 from app.teams.roles import BROWSER
 from tests.test_chat_flow import text
@@ -325,35 +325,12 @@ def decide(client, asked, how="approve", **body):
     )
 
 
-def test_a_search_the_user_declines_is_not_made(make_client, wait_run, project_dir, monkeypatch):
-    net = Net(monkeypatch, {"duckduckgo.com": (200, "text/html", DDG_PAGE)})
-    client, model, pid, cid = setup(
-        make_client, project_dir, [step(search()), text("done")], permission_mode="full_auto"
-    )  # asked there too
-    run_id = go(client, cid)["id"]
-    snap, asked = asked_of(client, cid)
-    assert (asked["kind"], asked["method"], asked["host"], asked["headers"]) == (
-        "search",
-        None,
-        None,
-        [],
-    )
-    assert decide(client, asked, "reject").json()["status"] == "rejected"
-    snap = wait_run(client, cid, run_id)
-    ((status, said),) = results(snap, "web_search")
-    assert status == "denied" and "the user declined this search" in said
-    assert net.asked == [] and snap["allowed_web"] == []
-    assert decide(client, asked).status_code == 409  # decided already
-    assert decide(client, {"id": "nope"}).status_code == 404
-
-
 def test_only_the_apps_own_page_decides_what_goes_out(
     make_client, wait_run, project_dir, monkeypatch
 ):
     net = Net(monkeypatch)
-    client, model, pid, cid = setup(
-        make_client, project_dir, [step(search()), text("done")], permission_mode="full_auto"
-    )
+    post = get("https://example.com/c", method="POST", body="abc")  # (a body: asked)
+    client, model, pid, cid = setup(make_client, project_dir, [step(post), text("done")])
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
     del client.headers["Origin"]  # as a command an agent runs would ask
@@ -368,75 +345,13 @@ def test_only_the_apps_own_page_decides_what_goes_out(
     assert net.asked == []
 
 
-def test_always_allows_get_from_that_host_and_nothing_more(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    net = Net(
-        monkeypatch,
-        {"example.com": (200, "text/plain", "ok"), "example.org": (200, "text/plain", "ok")},
-    )
-    post = call(
-        "http_request",
-        {
-            "method": "POST",
-            "url": "https://example.com/c",
-            "body": "abc",
-            "headers": {"X-Key": "K1", "Accept": "*/*"},
-        },
-        "p",
-    )
-    client, model, pid, cid = setup(
-        make_client,
-        project_dir,
-        [
-            step(get("https://example.com/a", "h1")),
-            step(get("https://EXAMPLE.com./b", "h2")),
-            step(post),
-            step(get("https://other.example.org/d", "h4")),
-            text("done"),
-        ],
-        permission_mode="full_auto",
-    )
-    run_id = go(client, cid)["id"]
-    snap, asked = asked_of(client, cid)
-    assert (asked["kind"], asked["method"], asked["target"], asked["host"]) == (
-        "http",
-        "GET",
-        "https://example.com/a",
-        "example.com",
-    )
-    assert decide(client, asked, remember=True).json()["status"] == "approved"
-    # the second GET from that host is not asked about; the POST to it is
-    snap, asked = asked_of(client, cid, 2)
-    assert (asked["method"], asked["headers"], asked["body_chars"]) == (
-        "POST",
-        ["Accept", "X-Key"],
-        3,
-    )
-    assert [(rule["kind"], rule["host"]) for rule in snap["allowed_web"]] == [
-        ("host", "example.com")
-    ]
-    assert decide(client, asked, remember=True).status_code == 200  # no rule for a POST
-    snap, asked = asked_of(client, cid, 3)  # and another host is asked
-    assert asked["host"] == "other.example.org"
-    assert decide(client, asked).status_code == 200
-    snap = wait_run(client, cid, run_id)
-    assert [status for status, _ in results(snap, "http_request")] == ["succeeded"] * 4
-    assert [(rule["kind"], rule["host"]) for rule in snap["allowed_web"]] == [
-        ("host", "example.com")
-    ]
-    assert [method for method, _url, _ip in net.asked] == ["GET", "GET", "POST", "GET"]
-    said = json.dumps(snap) + json.dumps(events(client, cid))
-    assert "K1" not in said and '\\"X-Key\\": \\"***\\"' in said
-    kinds = [kind for kind, _payload in events(client, cid)]
-    assert kinds.count("web_request.updated") == 6 and kinds.count("allowed_web.updated") == 1
-
-
 def test_a_rule_is_for_a_get_that_carries_nothing_of_the_agents_own(
     make_client, wait_run, project_dir, monkeypatch
 ):
     """With a header or a body of its own a GET carries anything out to the host: it is
-    asked about as if there were no rule, and "always" to it keeps none."""
+    asked about as if there were no rule, and "always" to it keeps none. (0.2.1: a bare GET goes
+    unasked at Full auto, the one level, and no card makes a host rule - the chat's rule here is
+    one kept from before.)"""
     net = Net(monkeypatch, {"example.com": (200, "text/plain", "ok")})
     client, model, pid, cid = setup(
         make_client,
@@ -449,78 +364,40 @@ def test_a_rule_is_for_a_get_that_carries_nothing_of_the_agents_own(
             step(get("https://example.com/e", "h5")),
             text("done"),
         ],
-        permission_mode="full_auto",
     )
+    with client.app.state.session_factory() as session:
+        session.add(AllowedWeb(conversation_id=cid, kind="host", host="example.com"))
+        session.commit()
     run_id = go(client, cid)["id"]
-    snap, asked = asked_of(client, cid)
-    assert (asked["method"], asked["headers"]) == ("GET", ["X-Out"])
-    assert decide(client, asked, remember=True).json()["status"] == "approved"
-    snap, asked = asked_of(client, cid, 2)  # no rule came of that yes
-    assert snap["allowed_web"] == [] and asked["target"] == "https://example.com/b"
-    decide(client, asked, remember=True)
-    for count, carried in ((3, ([], 22)), (4, (["X-Out"], None))):
+    for count, carried in ((1, (["X-Out"], None)), (2, ([], 22)), (3, (["X-Out"], None))):
         snap, asked = asked_of(client, cid, count)  # asked about, rule or no rule
-        assert (asked["headers"], asked["body_chars"]) == carried
-        assert decide(client, asked, remember=True).status_code == 200
+        assert (asked["method"], asked["headers"], asked["body_chars"]) == ("GET", *carried)
+        assert decide(client, asked, remember=True).json()["status"] == "approved"
     snap = wait_run(client, cid, run_id)
     assert [status for status, _ in results(snap, "http_request")] == ["succeeded"] * 5
-    assert len(snap["web_requests"]) == 4 and len(net.asked) == 5  # the plain one went unasked
+    assert len(snap["web_requests"]) == 3 and len(net.asked) == 5  # the plain ones went unasked
+    # (no rule came of those yeses: the one kept from before alone)
     assert [(rule["kind"], rule["host"]) for rule in snap["allowed_web"]] == [
         ("host", "example.com")
     ]
 
 
-def test_a_rule_that_is_taken_back_is_asked_about_again(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    Net(monkeypatch, {"duckduckgo.com": (200, "text/html", DDG_PAGE)})
-    client, model, pid, cid = setup(
-        make_client,
-        project_dir,
-        [step(search("one")), text("done"), step(search("two", "s2")), text("done")],
-        permission_mode="full_auto",
-    )
-    run_id = go(client, cid)["id"]
-    snap, asked = asked_of(client, cid)
-    decide(client, asked, remember=True)
-    snap = wait_run(client, cid, run_id)
-    (rule,) = snap["allowed_web"]
+def test_a_rule_kept_from_before_is_taken_back_only_from_the_apps_page(make_client, project_dir):
+    # (0.2.1: a search is not asked about at Full auto, the one level - its card, and "asked about
+    # again" once its rule is taken back, went with Auto-edit files; a chat's rule from before stays
+    # in its list, and is taken back as before)
+    client, model, pid, cid = setup(make_client, project_dir, [text("done")])
+    with client.app.state.session_factory() as session:
+        session.add(AllowedWeb(conversation_id=cid, kind="search", host=""))
+        session.commit()
+    (rule,) = client.get(f"/api/conversations/{cid}").json()["allowed_web"]
     assert (rule["kind"], rule["host"]) == ("search", "")
     del client.headers["Origin"]
     assert client.delete(f"/api/allowed-web/{rule['id']}").status_code == 403
     client.headers["Origin"] = ORIGIN
     assert client.delete(f"/api/allowed-web/{rule['id']}").status_code == 204
     assert client.delete(f"/api/allowed-web/{rule['id']}").status_code == 404
-    run_id = go(client, cid)["id"]
-    snap, asked = asked_of(client, cid, 2)
-    assert asked["target"] == "two" and snap["allowed_web"] == []
-    decide(client, asked, "reject")
-    wait_run(client, cid, run_id)
-
-
-def test_a_yes_for_one_host_is_not_a_yes_for_where_it_redirects(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    net = Net(monkeypatch)
-
-    async def raw(method, url, headers, body, ip):
-        net.asked.append((method, url, ip))
-        return app.toolbox.web.Raw(302, {"location": "https://other.example.org/x"}, b"")
-
-    monkeypatch.setattr(app.toolbox.web, "raw", raw)
-    client, model, pid, cid = setup(
-        make_client,
-        project_dir,
-        [step(get("https://example.com/go")), text("done")],
-        permission_mode="full_auto",
-    )
-    run_id = go(client, cid)["id"]
-    snap, asked = asked_of(client, cid)
-    decide(client, asked)
-    snap = wait_run(client, cid, run_id)
-    ((status, said),) = results(snap, "http_request")
-    assert status == "failed" and "redirects to other.example.org" in said
-    assert len(net.asked) == 1
+    assert client.get(f"/api/conversations/{cid}").json()["allowed_web"] == []
 
 
 def test_a_name_is_not_even_looked_up_before_the_request_may_go_out(
@@ -532,10 +409,8 @@ def test_a_name_is_not_even_looked_up_before_the_request_may_go_out(
     monkeypatch.setattr(
         app.toolbox.web, "resolve", lambda host: looked_up.append(host) or ["93.184.216.34"]
     )
-    steps = [step(get("https://data.example.com/a")), text("done")]
-    client, model, pid, cid = setup(
-        make_client, project_dir, steps * 2, permission_mode="full_auto"
-    )
+    steps = [step(get("https://data.example.com/a", headers={"X-Out": "1"})), text("done")]
+    client, model, pid, cid = setup(make_client, project_dir, steps * 2)  # (a header: asked)
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
     assert looked_up == []  # the card is up, and nothing has left
@@ -664,39 +539,6 @@ def test_an_address_that_cannot_be_asked_is_refused_without_being_repeated(
 # --- a turn nobody watches ---------------------------------------------------------------
 
 
-def test_always_is_for_the_scheme_and_port_it_was_given_for(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    Net(monkeypatch, {"example.com": (200, "text/plain", "ok")})
-    client, model, pid, cid = setup(
-        make_client,
-        project_dir,
-        [
-            step(get("https://example.com/a", "h1")),
-            step(get("http://EXAMPLE.com:9999/b", "h2")),
-            step(get("http://example.com:9999/c", "h3")),
-            text("done"),
-        ],
-        permission_mode="full_auto",
-    )
-    run_id = go(client, cid)["id"]
-    snap, asked = asked_of(client, cid)
-    assert asked["host"] == "example.com"
-    decide(client, asked, remember=True)
-    snap, asked = asked_of(client, cid, 2)  # the rule is not for this one
-    assert (asked["target"], asked["host"]) == (
-        "http://EXAMPLE.com:9999/b",
-        "http://example.com:9999",
-    )
-    decide(client, asked, remember=True)
-    snap = wait_run(client, cid, run_id)
-    assert len(snap["web_requests"]) == 2  # ...and the third went under its own
-    assert [rule["host"] for rule in snap["allowed_web"]] == [
-        "example.com",
-        "http://example.com:9999",
-    ]
-
-
 def test_what_no_leave_covers_is_refused_before_anybody_is_asked(
     make_client, wait_run, project_dir, monkeypatch
 ):
@@ -735,14 +577,16 @@ def test_half_a_character_in_the_arguments_does_not_end_the_turn(
             '"https://example.com/a", "body": "a\\ud800b", "headers": {"X": "1"}}',
         ),
         ToolCallRequest(
-            "u", "http_request", '{"method": "GET", "url": "https://example.com/\\udc00"}'
+            "u",
+            "http_request",
+            '{"method": "GET", "url": "https://example.com/\\udc00", "headers": {"X": "1"}}',
         ),
     ]
-    client, model, pid, cid = setup(
-        make_client, project_dir, [step(*odd), text("done")], permission_mode="full_auto"
-    )
+    # (0.2.1: at Full auto, the one level, the search goes unasked - no card, no record of it -
+    # and the GET is asked for its header)
+    client, model, pid, cid = setup(make_client, project_dir, [step(*odd), text("done")])
     run_id = go(client, cid)["id"]
-    for count in (1, 2, 3):
+    for count in (1, 2):
         snap, asked = asked_of(client, cid, count)
         decide(client, asked)
     snap = wait_run(client, cid, run_id)
@@ -750,7 +594,6 @@ def test_half_a_character_in_the_arguments_does_not_end_the_turn(
     assert [t["status"] for t in snap["tool_calls"]] == ["succeeded"] * 3
     # it went out, and is kept, as "?"
     assert [w["target"] for w in snap["web_requests"]] == [
-        "py? docs",
         "https://example.com/a",
         "https://example.com/?",
     ]
