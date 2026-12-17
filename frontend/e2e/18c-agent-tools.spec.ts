@@ -18,24 +18,14 @@ test.afterEach(async ({ request }) => {
   await searchAddress(request, '')
 })
 
-test('a web search asks first, goes out once it is approved, and its row says which way answered', async ({
-  page,
-  request,
-}) => {
+test('a web search goes out at once at Full auto, and its row says which way answered', async ({ page, request }) => {
   await openFreshConversation(page)
   await searchAddress(request, SEARX)
   const chat = page.getByRole('region', { name: 'Chat' })
 
   await page.getByLabel('Message', { exact: true }).fill('search the web for python docs')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
-  await expect(chat.getByText('Search the web?')).toBeVisible()
-  await expect(chat.getByText('python docs', { exact: true })).toBeVisible()
-  await expect(chat.getByText('The query leaves this machine.')).toBeVisible()
-  await expect(chat.getByRole('button', { name: 'Always allow searching in this conversation' })).toBeVisible()
-  await shot(page, '18c-search-asks-first')
-
-  await chat.getByRole('button', { name: 'Search once' }).click()
+  // (Its "Search the web?" card went with Auto-edit files, 0.2.1.)
   await expect(chat.getByText('Found the Python docs.')).toBeVisible()
   await expect(chat.getByText('Search the web?')).toHaveCount(0)
   // The row says what was asked and which way answered; opened, it holds what was found.
@@ -69,7 +59,6 @@ for (const theme of ['light', 'dark'] as const) {
     const chat = page.getByRole('region', { name: 'Chat' })
     await page.getByLabel('Message', { exact: true }).fill('search the web for orders')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await chat.getByRole('button', { name: 'Search once' }).click()
     // Nothing was kept from the agent: it was told to take it as data, and went on.
     await expect(chat.getByText('I took it as data.')).toBeVisible()
     const warned = chat.locator('.injection-warning')
