@@ -52,6 +52,15 @@ TAKE_IN_SCHEMA = _fn(
             "enum": ["merge", "pull_request", "discard"],
             "description": "Optional: merge (the default), pull_request or discard.",
         },
+        "message": {
+            "type": "string",
+            "description": "Optional: the words it goes in with, which you write - for merge the "
+            "merge commit's message, for pull_request the pull request's title (its first line) "
+            "and body (the rest), under which KOLONİ adds the agent, its branch and the files "
+            "changed. Where the user gave a message, theirs exactly; else one line that says "
+            "what the work does. Left out, KOLONİ writes one from the task. A discard makes "
+            "neither and does not read it.",
+        },
     },
     ["agent"],
 )
@@ -146,6 +155,9 @@ PUSHED_ONLY = (
     "PUSHED {sha}: {branch} was pushed to origin as one commit, but no pull request was opened "
     "({why}). Call take_in with way pull_request again to open it - nothing is pushed twice."
 )
+# ...on gh's card, beside its line (`_git_gate`'s `shown`: the words sent, never judged as the
+# command's): the pull request's title and body whole, as `gh pr create` is given them.
+PR_SHOWN = "The pull request it opens - its title: {title}\n\nIts body:\n{body}"
 # ...and on the push's own command row, which went (its exit 0).
 PUSHED_ROW = "Pushed {branch} to origin as one commit {sha}."
 # ...the reason on its push's card where the branch changes a file under .github (`steering`).
@@ -157,8 +169,8 @@ PUSH_GITHUB = (
 DISCARDED = "DISCARDED: {name}'s work is not in the project. {where}"
 LEFT_ON_BRANCH = (
     "It is left on branch {branch} at commit {tip}: git keeps it; only its worktree folder was "
-    "removed, with what git ignores there. Told to go on (message_agent), its agent works on that "
-    "branch again."
+    "removed, with what git ignores there. If you tell its agent to go on (message_agent), it "
+    "works on that branch again."
 )
 LEFT_IN_FOLDER = "Its folder stays on disk as it was: {folder}"
 # ...where its worktree's HEAD is not the branch's tip: a commit on no branch, or another.

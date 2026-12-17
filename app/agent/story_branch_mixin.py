@@ -260,7 +260,7 @@ class StoryBranchMixin:
                     .limit(1)
                 )
         first = ((task or "").strip().splitlines() or [copy.branch or ""])[0]
-        return pr_words.titled(first, copy.every_secret())[:COMMIT_LINE]
+        return pr_words.within(pr_words.titled(first, copy.every_secret()), COMMIT_LINE)
 
     def _merge_asks(
         self: "AgentRunner",

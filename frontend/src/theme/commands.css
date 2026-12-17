@@ -124,6 +124,8 @@
   align-items: center;
   gap: 6px;
   font-size: var(--text-meta);
+  /* (take_in's pull request: its body's lines, as gh is given them) */
+  white-space: pre-wrap;
 }
 
 /* A long button ("Always allow GET to <host>", "Always run <prefix>") wraps, as a question's options do: in a turn's

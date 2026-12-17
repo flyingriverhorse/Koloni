@@ -9,7 +9,7 @@ title, a branch's name, a reason - is masked, cut, on one line and quoted (`_dat
 `app.nights.decisions.said`): data, never KOLONİ's own; where it reads like orders KOLONİ's
 note stands before it. The whole is cut by lines at MOST_CHARS, with a line that says so."""
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.usage import month_spend
@@ -183,7 +183,36 @@ def _kept(session: Session, project_id: str) -> tuple[list[str], list[str]]:
         branch = (record or {}).get("on_branch")
         if isinstance(branch, str) and branch.startswith(BRANCH_PREFIX):
             branches.append(f"{_data(branch)} - chat {_data(title)}")
-    return kept, branches
+    return kept, [*branches, *_left(session, project_id)]
+
+
+def _left(session: Session, project_id: str) -> list[str]:
+    """G76: the branches take_in's discards left in git (the user's own Discard deletes its
+    branch), with the folder one kept - but where a later card is of that branch: its agent went on
+    there, and that card says where the work is now."""
+    rows = session.execute(
+        select(Merge.status, Merge.branch, Merge.taken, Conversation.title)
+        .join(Run, Run.id == Merge.run_id)
+        .join(Conversation, Conversation.id == Run.conversation_id)
+        .where(Conversation.project_id == project_id, func.json_type(Merge.branch) == "object")
+        .order_by(Merge.created_at.desc())
+    )
+    later, left = set(), []
+    for status, state, taken, title in rows:
+        name = (state or {}).get("name")
+        taken = taken or {}
+        if (
+            status == "discarded"
+            and taken.get("by") == "orchestrator"
+            and isinstance(name, str)
+            and name.startswith(BRANCH_PREFIX)
+            and name not in later
+        ):
+            folder = taken.get("left")
+            kept = f", its folder stays in {masking.masked(folder)}" if folder else ""
+            left.append(f"{_data(name)} - discarded, left in git{kept} - chat {_data(title)}")
+        later.add(name)
+    return left[::-1]
 
 
 def _money(found: dict) -> str | None:

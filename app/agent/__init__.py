@@ -797,8 +797,14 @@ PR_NAMED_SECRET = "{files}: named as a secret - it goes to GitHub only on your c
 PR_UNPUSHED = (  # ("GitHub" only where origin is GitHub's - `pr_words.origin_name`)
     "you have {commits} not on {where} yet: before a push, check its files are the agent's work"
 )
-# ...said by take_in's look before its asks, which reads no origin (`_pr_asks`'s `here`).
-PR_AS_FETCHED = "{said} (as this repository last fetched origin: fetch first if that is old)"
+# ...said by take_in's look before its asks, which reads no origin (`_pr_asks`'s `here`): the
+# reason and the way out first - G72 (live, 0.2.1): "fetch first" alone sent a model off to fetch.
+PR_AS_FETCHED = (
+    "the user has {commits} not on {where} yet, and an agent's commit may carry some of them: "
+    "they push them first, or open the pull request from its card, which shows its files. That "
+    "is as this repository last fetched origin: only if you believe they are on {where} already, "
+    "fetch with the git tool and call take_in again"
+)
 # ... said with its commits where another worktree of the user's holds one (`git.unpushed_places`):
 # by its folder, and one deleted by hand is still git's until it is pruned.
 PR_HELD_IN = "in your worktree {folder}"
@@ -2670,6 +2676,7 @@ class AgentRunner(
         first: str,
         sent: dict[str, str],
         seen: str | None,
+        words: tuple[str, str] | None = None,
     ) -> dict:
         """A finished branch goes as a pull request (the user's click of Open pull request, their
         consent to push): what `_sent` gives is pushed to "origin" as one commit by KOLONİ
@@ -2678,9 +2685,10 @@ class AgentRunner(
         secret KOLONİ knows masked (in the title, by its shape too). Both in KOLONİ's process; never
         merged here. Returns the card's commit step. `git.Refused`, with why: git's config changed
         since the click's look (`seen`, its digest); what the branch was made from is not known;
-        `_sent` or the push refuses; no pull request opened."""
+        `_sent` or the push refuses; no pull request opened. `words`: the title and body take_in's
+        card showed (`pr_shown`) - sent as they were shown."""
         branch = copy.branch or ""
-        title, body = self._pr_words(ctx, copy, look, first)
+        title, body = words or self._pr_words(ctx, copy, look, first)
         if sent.get("tip") == look["tip"]:
             sha = sent["sha"]  # (pushed already: only the pull request failed - opened again)
         else:
@@ -2726,13 +2734,29 @@ class AgentRunner(
             "pushed": f"origin/{branch}",
         }
 
-    def _pr_words(self, ctx: Ctx, copy: copies.Copy, look: dict, first: str) -> tuple[str, str]:
+    def _pr_words(
+        self, ctx: Ctx, copy: copies.Copy, look: dict, first: str, message: str | None = None
+    ) -> tuple[str, str]:
         """A branch's pull request's title and body (`_pull_request`; take_in's ask shows them):
-        the task, its files and the agent's notes, each secret KOLONİ knows masked - in the title
-        by its shape too."""
-        with self._factory() as session:
-            notes = (session.get_one(Agent, ctx.agent_id).report or "").strip()
+        the task, its files and what its agent's report says it did and met (its Done and Known
+        problems - not its Open work, which spoke of its work waiting here), each secret KOLONİ
+        knows masked - in the title by its shape too. `message`: take_in's - its first line the
+        title, the rest the body, over the facts only KOLONİ knows (`pr_words.PR_FACTS`)."""
         known = copy.every_secret()  # (its files' names too)
+        if message:
+            title, _line, rest = message.partition("\n")
+            told = pr_words.masked(rest.strip(), known)
+            body = pr_words.team_pr_body(
+                "", ctx.name, copy.branch or "", look["files"], "", known, told
+            )
+            return pr_words.masked(" ".join(title.split()), known), body
+        with self._factory() as session:
+            report = handoff.parse(session.get_one(Agent, ctx.agent_id).report)
+        notes = "\n".join(
+            f"{head}: {said}"
+            for head, said in (("Done", report.done), ("Known problems", report.known_problems))
+            if said
+        )
         body = pr_words.team_pr_body(
             first, ctx.name, copy.branch or "", look["files"], notes, known
         )
@@ -2777,8 +2801,8 @@ class AgentRunner(
         said += ["a stash" if stashes == 1 else f"{stashes} stashes"] if stashes else []
         if said:
             where = await asyncio.to_thread(pr_words.origin_name, copy.project)
-            told = PR_UNPUSHED.format(commits=" and ".join(said), where=where)
-            return PR_AS_FETCHED.format(said=told) if here else told
+            told = PR_AS_FETCHED if here else PR_UNPUSHED
+            return told.format(commits=" and ".join(said), where=where)
         return PR_SNAPSHOT if copy.snapshot_sha else None
 
     async def _sent(self, copy: copies.Copy, look: dict) -> str:

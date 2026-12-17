@@ -5,12 +5,14 @@ const files = (count: number) => `${count} file${count === 1 ? '' : 's'}`
 const COMMIT_GONE = 'gone in 0.2.0 - commit it with git'
 
 type Offer = NonNullable<Merge['commit']>
+// The title it went in with: its message's first line (the Orchestrator's own words, or KOLONİ's).
+const titleOf = (offer: Offer) => offer.message.split('\n')[0]
 
 // K-dal-takim D2: the branch went to GitHub as a pull request - what was pushed, and where it is.
 const pullRequest = (offer: Offer, name: string) => (
   <div className="muted cmd-approval-note" role="group" aria-label={`Pull request of ${name}'s changes`}>
     Pushed to <span className="mono">{offer.pushed}</span> as one commit (
-    <span className="mono">{offer.sha?.slice(0, 10)}</span>) and opened a pull request:{' '}
+    <span className="mono">{offer.sha?.slice(0, 10)}</span>) and opened a pull request, titled “{titleOf(offer)}”:{' '}
     <a href={offer.url ?? undefined} target="_blank" rel="noreferrer">
       {offer.url}
     </a>
@@ -27,7 +29,7 @@ const committed = (offer: Offer, name: string, taken: number) => (
   <div className="muted cmd-approval-note" role="group" aria-label={`Commit of ${name}'s changes`}>
     {offer.sha ? (
       <>
-        Committed {files(taken)} of {name}'s as <span className="mono">{offer.sha.slice(0, 10)}</span>: {offer.message}
+        Committed {files(taken)} of {name}'s as <span className="mono">{offer.sha.slice(0, 10)}</span>: {titleOf(offer)}
       </>
     ) : (
       `Nothing new of ${name}'s: the project held all of it already, so no commit was made.`

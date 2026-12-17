@@ -150,7 +150,8 @@ commands run the project's tests, as the Orchestrator read them in the project -
 It also has **read_status**, which only reads: KOLONİ's records of this project, now - what waits for
 you (cards - a kept card of yours too, with its agent, its files and its folder -, To-do proposals, tasks
 at "done?"), work kept and
-not taken in, the `koloni/` branches on record with their commits where KOLONİ counted them, this
+not taken in, the `koloni/` branches on record with their commits where KOLONİ counted them (a branch
+`take_in`'s discard left in git too, with the folder it kept), this
 month's spend against the budget - answers with no price said apart, never a made-up zero -, and the
 newest 10 decisions taken for you. It never reads another project's, nor git or the network. Every
 command, path, question, title and reason in it is an agent's or your words: masked, cut and quoted
@@ -219,9 +220,10 @@ card's buttons do, by its `way` (0.2.1):
 - **pull_request** - what **Open pull request** does: the branch is pushed to origin on GitHub as one commit and a
   pull request opened; nothing is merged here, and unlike the button the branch stays here with all its commits. First
   it looks at what needs no network - your project switched off the branch the card was made for, your commits or a
-  stash origin lacks (as your repository last fetched it - the answer says so: fetch first if that is old), a branch begun from your uncommitted work, a file named as a
+  stash origin lacks (as your repository last fetched it - the answer says to push them first or open it from the card,
+  and to fetch only where they are on origin already), a branch begun from your uncommitted work, a file named as a
   secret, git's settings changed - and answers `WAITS` before anyone is asked. Then the push and the `gh pr create`
-  (its repository, title and the length of its description on the line) are asked about as the
+  (its repository and title on the line; its title and description whole on gh's card, as they are sent) are asked about as the
   [git tool](../use/source-control.md#the-orchestrators-git-tool)'s push and pull request are - today that is a card
   for each, at every level, which you **Run** or turn down; where the branch sends a file under `.github/`, the push's
   card says that workflows and actions there run by themselves once pushed. Where the push went but the pull request
@@ -232,7 +234,17 @@ card's buttons do, by its `way` (0.2.1):
   disk; the answer names it. Told to go on, the agent works on that branch again.
 
 Which way is the Orchestrator's judgement - ask it in your own words ("open a pull request for it", "drop that
-branch"). It takes work in when it judges it ready, at every level, unless you said you want to look first or that it
+branch").
+
+**The words it goes in with** (0.2.1). `take_in`'s `message` is the Orchestrator's: for **merge** the merge commit's
+message, for **pull_request** the pull request's title (its first line) and description (the rest) - under which KOLONİ
+adds what only it knows: the agent, its branch, that it went as one commit, and the files changed. Ask for your own
+("merge it with the message: Add slugify") and it passes your words exactly; otherwise it writes one line of what the
+work does. Left out, KOLONİ titles it from the agent's task - "Merge koloni/coder-3f2a91: <the task's first line>",
+cut at a word within 72 characters - and a pull request's description is the task, the facts and what the agent's
+report says it did and met (its *Done* and *Known problems*). Each secret KOLONİ knows, and a token by its shape, is
+masked in it, as in the git tool's pull request; at most 20,000 characters, a pull request's title at most 200. A
+discard makes neither and does not read it. The title it went in with is on the card and in Decided for you. It takes work in when it judges it ready, at every level, unless you said you want to look first or that it
 should not go in yet ([Sub-agents](../use/permissions.md#sub-agents)); left alone, the work waits on its card for you.
 
 The Orchestrator is told the facts of each piece of work with its agent's report ("WAITS: Coder's work is
@@ -251,7 +263,7 @@ quote the words of yours it relies on (`said`). The first line of its answer say
 | `WAITS: …` | nothing was done with it, and why: it waits on its card - the Orchestrator says so in its answer. Where the name it gave matches no work that waits, it says why - an agent of that name is still at work, or its card was withdrawn when the agent went on with new work - and what does wait: "What waits now, each by the name take_in wants: Coder #3f2a91." |
 
 A take-in shows on the card: **Taken in by the Orchestrator** (or **Sent as a pull request by the Orchestrator**, or
-**Discarded by the Orchestrator · left on branch koloni/…**) and either "on its own judgement" or "it quoted:" and
+**Discarded by the Orchestrator · its work was left on branch koloni/…**) and either "on its own judgement" or "it quoted:" and
 your words - which KOLONİ does not check - and it is a row of [Decided for you](../use/decisions.md).
 
 **What it leaves to you.** Some cards are yours alone, and `take_in` answers `WAITS` on them whatever
