@@ -701,7 +701,7 @@ def test_child_file_requests_use_the_same_cards(make_client, wait_run, project_d
     client, _ = make_client(
         [
             spawn("Coder"),
-            step(call("write_file", {"path": "AGENTS.md", "content": "new\n"})),
+            step(call("write_file", {"path": ".github/AGENTS.md", "content": "new\n"})),
             text("written"),
             text("l"),
         ]
@@ -710,15 +710,15 @@ def test_child_file_requests_use_the_same_cards(make_client, wait_run, project_d
     snap = wait_status(client, cid, "waiting_approval")
     change = snap["file_changes"][0]
     # (0.2.0: `project_dir` holds no git, so the child works in the project itself - its write of
-    # AGENTS.md, which steers agents, is asked about on the change's own card, as the Lead's is;
+    # .github/AGENTS.md, which steers agents, is asked about on the change's own card, as the Lead's is;
     # on a branch it waits in its worktree for take_in: tests/test_copy_scenarios.py)
     assert snap["agents"][1]["copy"] == {"state": "no_branch"}
     assert change["status"] == "proposed" and change["agent_id"] == snap["agents"][1]["id"]
-    assert not (project_dir / "AGENTS.md").exists() and snap["merges"] == []
+    assert not (project_dir / ".github/AGENTS.md").exists() and snap["merges"] == []
     client.headers["Origin"] = "http://127.0.0.1:8790"
     assert client.post(f"/api/file-changes/{change['id']}/approve").status_code == 200
     snap = wait_run(client, cid, run_id)
-    assert (project_dir / "AGENTS.md").read_bytes() == b"new\n"
+    assert (project_dir / ".github/AGENTS.md").read_bytes() == b"new\n"
     assert snap["file_changes"][0]["status"] == "applied"
 
 
@@ -953,13 +953,13 @@ def test_a_rejected_sub_agent_does_not_use_up_the_limit(make_client, wait_run, p
 
 
 def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_run, project_dir):
-    # (0.2.0: no git here - the child works in the project itself and its write of AGENTS.md
+    # (0.2.0: no git here - the child works in the project itself and its write of .github/AGENTS.md
     # waits on the change's own card; Stop closes that card and every call. A branch's half work
     # kept at a Stop: tests/test_copy_scenarios.py)
     client, _ = make_client(
         [
             spawn("Coder"),
-            step(call("write_file", {"path": "AGENTS.md", "content": "new\n"})),
+            step(call("write_file", {"path": ".github/AGENTS.md", "content": "new\n"})),
             text("written"),
         ]
     )
@@ -975,7 +975,7 @@ def test_stop_while_a_child_change_waits_settles_everything(make_client, wait_ru
         "spawn_agent": "interrupted",
         "write_file": "interrupted",
     }
-    assert not (project_dir / "AGENTS.md").exists()
+    assert not (project_dir / ".github/AGENTS.md").exists()
 
 
 def test_a_folder_in_a_task_is_made_relative_only_where_it_is_that_folder_whole():

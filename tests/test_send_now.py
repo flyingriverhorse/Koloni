@@ -436,7 +436,8 @@ def test_send_now_while_a_card_waits_enters_the_turn(make_client, wait_run, proj
                 text("asked"),
                 text("it waits for you"),
             ],
-            "Coder": [cmd("pytest -q"), text("ran")],
+            # (a line that deletes: its card waits at Full auto)
+            "Coder": [cmd("rm -rf build"), text("ran")],
         },
         permission_mode="full_auto",
     )
