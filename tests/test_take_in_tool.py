@@ -677,7 +677,7 @@ def test_take_in_has_no_although(make_client, wait_run, project_dir):
     one is answered as one without it, and its card keeps no `although` or `tests`."""
     from app.db.models import Merge
 
-    assert set(TAKE_IN_SCHEMA["function"]["parameters"]["properties"]) == {"agent", "said"}
+    assert set(TAKE_IN_SCHEMA["function"]["parameters"]["properties"]) == {"agent", "said", "way"}
     sent = {"agent": "Coder", "although": "red, but it is fine"}
     lead = [SPAWN, step(call("take_in", sent, "t")), text("in")]
     client, _cid, snap = run(

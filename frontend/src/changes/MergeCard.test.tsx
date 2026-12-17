@@ -686,3 +686,20 @@ test("0.2.0: a development build's take-in with a reason reads as any take-in - 
   expect(note.textContent).toBe('Taken in by the Orchestrator · on its own judgement')
   expect(note.querySelector('q')).toBeNull()
 })
+
+test('0.2.1: a discard or a pull request of the Orchestrator says which, and where the work is now', () => {
+  const branch = { name: 'koloni/fix', into: 'main', conflicts: [], dirty: [], note: null }
+  const by = { waits: false, by: 'orchestrator' as const, said: null }
+  const discarded = merge({ status: 'discarded', branch, taken: { ...by, left: '/copies/x/tree' } })
+  expect(hasCard(discarded)).toBe(true)
+  render(<MergeCard merge={discarded} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
+    'Discarded by the Orchestrator · left on branch koloni/fix · its folder stays in /copies/x/tree · on its own judgement',
+  )
+  cleanup()
+  const commit = { state: 'pull_request' as const, message: 'm', sha: 'abc', url: 'https://x/pull/7' }
+  render(<MergeCard merge={merge({ status: 'applied', branch, commit, taken: by })} name="Coder" onDecide={vi.fn()} />)
+  expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
+    'Sent as a pull request by the Orchestrator · on its own judgement',
+  )
+})

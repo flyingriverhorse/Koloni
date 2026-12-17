@@ -9,9 +9,16 @@ from app.toolbox.tools import _fn
 
 TAKE_IN_SCHEMA = _fn(
     "take_in",
-    "Take work that waits into the project. An agent's finished work does not go in by itself: it "
+    "Decide work that waits: take it into the project, send it as a pull request, or discard it. "
+    "An agent's finished work does not go in by itself: it "
     "waits on its branch, and its facts come under its report (WAITS: ...) or in the list of work "
-    "still waiting, and whether it waits for the user. Take it in when you judge it ready - never "
+    "still waiting, and whether it waits for the user. way merge (the default) brings its branch "
+    "into the project's branch here as one commit. way pull_request pushes its branch to origin "
+    "on GitHub and opens a pull request into the project's branch; nothing is merged here, and "
+    "the push is asked about as any push is. way discard leaves the work out of the project: its "
+    "branch stays in git with all its commits, and only its worktree folder is removed - a "
+    "folder that holds files not committed, or a project with no git, keeps its folder on disk. "
+    "Take it in when you judge it ready - never "
     "where its facts say it waits for the user, nor where the user said they want to look at it "
     "first or that it should not go in yet. KOLONİ runs no test before it goes in: its agent's "
     "report says which tests it ran and how they went, and run_checks runs the project's tests on "
@@ -19,9 +26,10 @@ TAKE_IN_SCHEMA = _fn(
     "if the tests pass: if its agent's report says they failed or did not run, leave it - send it "
     "back to its agent or tell the user; else take it in, call run_checks, and if it is red take "
     "it out again with the git tool's revert of the MERGED commit, and say so. Left alone, it "
-    "waits for the user on its card. KOLONİ does the merge and records that you decided, and on "
-    "which words. The answer's first line is MERGED (with its commit, where one was made), "
-    "ALREADY IN or WAITS: <why> - then it is not in: tell the user so.",
+    "waits for the user on its card. KOLONİ does the work and records that you decided, which "
+    "way, and on which words. The answer's first line is MERGED (with its commit, where one was "
+    "made), PULL REQUEST (with its address), DISCARDED (with where the work is now), ALREADY IN "
+    "or WAITS: <why> - then nothing was done with it: tell the user so.",
     {
         "agent": {
             "type": "string",
@@ -34,6 +42,11 @@ TAKE_IN_SCHEMA = _fn(
             "description": "Optional: the user's words in this chat that you rely on, as they "
             'wrote them ("tamam, al"). Recorded beside the take-in, not checked. Leave it out '
             "where you decide on your own.",
+        },
+        "way": {
+            "type": "string",
+            "enum": ["merge", "pull_request", "discard"],
+            "description": "Optional: merge (the default), pull_request or discard.",
         },
     },
     ["agent"],
@@ -71,8 +84,8 @@ ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
 # and then tests.
 MAY = (
     "You may take it in yourself when you judge it ready, unless the user said they want to look "
-    "at it first or that it should not go in yet. take_in puts it in; left alone it waits on its "
-    "card."
+    "at it first or that it should not go in yet. take_in merges it, sends it as a pull request "
+    "or discards it; left alone it waits on its card."
 )
 # Where the card is the user's alone (a secret, its own file held back, a file named as a secret on
 # its branch): take_in never puts it in.
@@ -100,8 +113,8 @@ CLICK_ONLY = "taken only by the user's click on its card - no word in a message 
 # Each turn, in the Orchestrator's instructions: work of earlier turns still waiting (rebuilt each
 # turn, so a summary cannot lose it). One line a piece, its {may} as under a report.
 WAITING_HEAD = (
-    "Work of earlier turns still waits, not in the project. take_in puts a piece in; the user may "
-    "also use its card:"
+    "Work of earlier turns still waits, not in the project. take_in merges a piece, sends it as a "
+    "pull request or discards it; the user may also use its card:"
 )
 WAITING_LINE = "- {name} ({task}): {files} {place}; clashes: {clashes}{stopped}. {may}"
 
@@ -116,7 +129,24 @@ MERGED_NOTHING = (
     "MERGED: {branch} brought nothing new - {into} holds all of its changes already, so no commit "
     "was made for it."
 )
-WAITS = "WAITS: {why}. Nothing was taken in: tell the user it waits on its card."
+WAITS = "WAITS: {why}. Nothing was done with it: tell the user it waits on its card."
+# ...way pull_request: the branch pushed and its pull request opened (`_pr_waiting`).
+SENT = (
+    "PULL REQUEST {url}: {branch} was pushed to origin and a pull request opened into {into}; "
+    "nothing was merged here."
+)
+# ...way discard: where the work is now (k-take-in-way, 0.2.1: the Orchestrator's discard destroys
+# nothing that holds work - the branch stays, a folder holding what git does not is kept on disk).
+DISCARDED = "DISCARDED: {name}'s work is not in the project. {where}"
+LEFT_ON_BRANCH = (
+    "It is left on branch {branch} at commit {tip}: git keeps it; only its worktree folder was "
+    "removed."
+)
+LEFT_IN_FOLDER = "Its folder stays on disk as it was: {folder}"
+LEFT_BOTH = (
+    "It is left on branch {branch} at commit {tip}, and its worktree folder stays on disk as it "
+    "was - it holds files not committed: {folder}"
+)
 # ...of a kept card that is no branch's (K3b-2: a plain copy's - work kept as KOLONİ closed or died,
 # by an error, or from before - take_in takes none): where it is and how much (G56, live: the model
 # was told nothing named it waited, and rewrote the work by another agent). {files}: `FILES_ONE`,
@@ -204,11 +234,8 @@ FROM_HEAD_FACT = (
 WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
 # Each answer, in the Orchestrator's instructions where take_in is offered, of a project whose
 # stored `finish_way` is "pull_request" (the Project page's row, gone in 0.2.0): a choice told, not
-# a rule kept - the user's message overrides it, and take_in merges locally whatever it says. A
-# pull request stays the user's click on the card: it pushes (`_pr_waiting`).
+# a rule kept - the user's message overrides it, and take_in does what its `way` says.
 PR_WAY_TOLD = (
-    "Earlier, the user chose that this project's finished work goes in as pull requests. Unless "
-    "their message says otherwise, do not take an agent's finished work in with take_in: leave it "
-    "on its card and tell them it waits there - its Open pull request pushes the branch and opens "
-    "the pull request; you cannot open one for an agent's branch yourself."
+    "Earlier, the user chose that this project's finished work goes in as pull requests, not "
+    "merged here. Unless their message says otherwise, that is take_in's way pull_request."
 )

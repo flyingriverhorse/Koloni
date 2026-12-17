@@ -5,6 +5,7 @@ import { isKept } from './copies'
 function whyNot(merge: Merge, file: MergeFile): string {
   // Whatever stood on the card: what keeps it out of the project is your no.
   if (merge.status === 'rejected') return 'you discarded it'
+  if (merge.status === 'discarded' && merge.taken?.by === 'orchestrator') return 'the Orchestrator discarded it'
   if (file.note) return file.note
   return file.state === 'conflict' ? 'changed in the project meanwhile' : 'not taken'
 }
