@@ -130,7 +130,7 @@ def test_a_cli_providers_program_and_mode_change_only_from_the_apps_own_page(
 @pytest.mark.parametrize("origin", NO_PAGE)
 def test_a_chats_model_is_chosen_only_from_the_apps_own_page(make_client, project_dir, origin):
     client, _ = make_client([])
-    cid = chat_at(client, project_dir, "full_auto")
+    cid = chat_at(client, project_dir)
     pid = local(client)["id"]
     for change in ({"provider_id": pid}, {"model_id": "other"}):
         refused = client.patch(f"/api/conversations/{cid}", json=change, headers=origin)

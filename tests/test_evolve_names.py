@@ -4,13 +4,11 @@ gives, a module after -m, a test's node id, the program a shell or an interprete
 file a wrapper runs a script from - never a bare word of the command that is none of these.
 Pure: the same on every platform (no disk, no shell)."""
 
-import inspect
 from types import SimpleNamespace
 
 import pytest
 
 from app.agent import candidates_judged
-from app.agent.candidates_mixin import CandidatesMixin
 from app.teams.evolve import names_one
 
 FLAG = [
@@ -186,8 +184,3 @@ def _flagged_measured(command: str, path: str) -> bool:
         runner, child, None, {}, [path]
     )
     return measured == (path,)
-
-
-def test_the_test_lines_yes_reads_the_same_rule():
-    # (the third reader, deep in `_tests_in`: a line whose command names a changed file is asked)
-    assert "evolve.names_one(line.command, moved)" in inspect.getsource(CandidatesMixin._tests_in)

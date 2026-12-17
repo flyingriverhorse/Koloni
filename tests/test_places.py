@@ -57,7 +57,11 @@ from tests.turn_helpers import on_loop
 from tests.turn_helpers import until as until_true
 
 AGENT_OVER = {"completed", "failed", "cancelled", "rejected", "interrupted"}
-FILES = ("a.txt", "AGENTS.md", "docs/c.md")
+FILES = (
+    "a.txt",
+    ".github/AGENTS.md",
+    "docs/c.md",
+)  # (.github/: a write that waits on its card at Full auto)
 COMMANDS = ("pytest -q", "npm test", "git status", "ls docs", "python -m build")
 
 
@@ -1032,7 +1036,7 @@ def test_a_change_approved_while_the_project_is_full_says_so_and_is_made_once(
     make_client, wait_run, project_dir
 ):
     client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(write("AGENTS.md", "A"))
+        make_client, project_dir, step(write(".github/AGENTS.md", "A"))
     )
     change = snap["file_changes"][0]["id"]
     assert _at_once(client, f"/api/file-changes/{change}/approve")["status"] == "approved"
@@ -1041,20 +1045,22 @@ def test_a_change_approved_while_the_project_is_full_says_so_and_is_made_once(
     assert client.post(f"/api/file-changes/{change}/reject").status_code == 409
     snap = queued(client, a)
     assert [c["status"] for c in snap["file_changes"]] == ["approved"]
-    assert snap["runs"][0]["status"] == "running" and not (project_dir / "AGENTS.md").exists()
+    assert (
+        snap["runs"][0]["status"] == "running" and not (project_dir / ".github/AGENTS.md").exists()
+    )
     held.release()
     wait_run(client, b, run_b)
     snap = wait_run(client, a, run_a)
     assert [c["status"] for c in snap["file_changes"]] == ["applied"]
-    assert (project_dir / "AGENTS.md").read_text() == "A"
-    assert [t["result"] for t in snap["tool_calls"]] == ["applied: AGENTS.md (+1 -0)"]
+    assert (project_dir / ".github/AGENTS.md").read_text() == "A"
+    assert [t["result"] for t in snap["tool_calls"]] == ["applied: .github/AGENTS.md (+1 -0)"]
 
 
 def test_a_change_rejected_while_the_project_is_full_is_rejected_at_once(
     make_client, wait_run, project_dir
 ):
     client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(write("AGENTS.md", "A"))
+        make_client, project_dir, step(write(".github/AGENTS.md", "A"))
     )
     change = snap["file_changes"][0]["id"]
     assert _at_once(client, f"/api/file-changes/{change}/reject")["status"] == "rejected"
@@ -1063,7 +1069,10 @@ def test_a_change_rejected_while_the_project_is_full_is_rejected_at_once(
     held.release()
     snap = wait_run(client, a, run_a)
     assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
-    assert snap["runs"][0]["status"] == "completed" and not (project_dir / "AGENTS.md").exists()
+    assert (
+        snap["runs"][0]["status"] == "completed"
+        and not (project_dir / ".github/AGENTS.md").exists()
+    )
 
 
 def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
@@ -1072,7 +1081,7 @@ def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
     """...nor called "rejected", which is the user's own no: it was never made, and when
     the yes was said stays on its record."""
     client, held, snap, (a, run_a), (b, run_b) = _a_full_project(
-        make_client, project_dir, step(write("AGENTS.md", "A"))
+        make_client, project_dir, step(write(".github/AGENTS.md", "A"))
     )
     change = snap["file_changes"][0]["id"]
     said = _at_once(client, f"/api/file-changes/{change}/approve")
@@ -1085,7 +1094,7 @@ def test_an_approved_change_whose_turn_is_stopped_in_line_is_not_left_approved(
         ("discarded", said["decided_at"])
     ]
     assert [t["status"] for t in snap["tool_calls"]] == ["interrupted"]
-    assert not (project_dir / "AGENTS.md").exists()
+    assert not (project_dir / ".github/AGENTS.md").exists()
     held.release()
     wait_run(client, b, run_b)
 

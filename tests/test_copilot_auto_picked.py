@@ -269,16 +269,18 @@ def test_an_agent_going_on_from_one_auto_picked_for_asks_for_auto_again(
                     "gpt-x",
                 )
             ]
-            assert runner._ran_on_before(
-                session, ctx, earlier, coder, "full_auto", copilot, listed
-            ) == (copilot.id, "auto")
+            assert runner._ran_on_before(session, ctx, earlier, coder, copilot, listed) == (
+                copilot.id,
+                "auto",
+            )
             # ...and one whose model Copilot named itself, with no auto, stays on it.
             named = topics.Earlier(
                 "a2", "Coder", "Coder", "Copilot", "gpt-6-luna", None, True, "completed", "t", 1
             )
-            assert runner._ran_on_before(
-                session, ctx, named, coder, "full_auto", copilot, listed
-            ) == (copilot.id, "gpt-6-luna")
+            assert runner._ran_on_before(session, ctx, named, coder, copilot, listed) == (
+                copilot.id,
+                "gpt-6-luna",
+            )
             # ...and one fusion picked for: fusion again, though it has no tier.
             fused = topics.Earlier(
                 "a3", "Coder", "Coder", "Copilot", "gpt-6-luna", "fusion", True, "completed", "t", 1
@@ -294,9 +296,10 @@ def test_an_agent_going_on_from_one_auto_picked_for_asks_for_auto_again(
                     "gpt-x",
                 )
             ]
-            assert runner._ran_on_before(
-                session, ctx, fused, coder, "full_auto", copilot, listed
-            ) == (copilot.id, "fusion")
+            assert runner._ran_on_before(session, ctx, fused, coder, copilot, listed) == (
+                copilot.id,
+                "fusion",
+            )
     finally:
         client.__exit__(None, None, None)
 
