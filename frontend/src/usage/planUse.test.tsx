@@ -112,6 +112,24 @@ test('a plan from 80% used on is marked to be shown in the warning colour; one u
   expect(Array.from(button.querySelectorAll('.plan-use-hot'), meter => meter.textContent)).toEqual(['Codex80%'])
 })
 
+test('a plan used up that its credits carry on says so in the top bar, how many are left on hover; one without credits does not', async () => {
+  const week = (credits: Limits['credits']) => ({
+    ...reading([{ name: null, minutes: 10080, used_percent: 100, resets_at: null, stale: false }]),
+    credits,
+  })
+  const told: Record<string, Limits> = {
+    c: week({ balance: '15476.37', has_credits: true, unlimited: false }),
+    k: week({ balance: '0', has_credits: false, unlimited: false }),
+  }
+  render(<PlanUse providers={providers} onLimits={id => Promise.resolve(told[id])} every={60000} onOpen={() => {}} />)
+  const button = await screen.findByRole('button', {
+    name: 'Plan use: Claude Code 100% of the week, Codex 100% of the week, on credits: 15,476.37 left; open Usage',
+  })
+  // (In sight without its number: the bar keeps to one line.)
+  expect(button.textContent).toBe('Claude Code100%Codex100% · on credits')
+  expect(button.title).toContain('Codex: 100% of the week used, on credits: 15,476.37 left, read just now')
+})
+
 test('a window at 90% or more is told as near its limit; a stale one, or one of no known share, never is', async () => {
   const told: Record<string, Limits> = {
     k: reading([
