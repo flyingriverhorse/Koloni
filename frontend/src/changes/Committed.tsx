@@ -5,8 +5,13 @@ const files = (count: number) => `${count} file${count === 1 ? '' : 's'}`
 const COMMIT_GONE = 'gone in 0.2.0 - commit it with git'
 
 type Offer = NonNullable<Merge['commit']>
-// The title it went in with: its message's first line (the Orchestrator's own words, or KOLONİ's).
-const titleOf = (offer: Offer) => offer.message.split('\n')[0]
+// The title it went in with: its message's first line (the Orchestrator's own words, or KOLONİ's) - shown cut, as a
+// merge's has no cap of its own: the commit keeps what was written.
+const TITLE_SHOWN = 200
+const titleOf = (offer: Offer) => {
+  const title = offer.message.split('\n')[0]
+  return title.length > TITLE_SHOWN ? `${title.slice(0, TITLE_SHOWN - 1)}…` : title
+}
 
 // K-dal-takim D2: the branch went to GitHub as a pull request - what was pushed, and where it is.
 const pullRequest = (offer: Offer, name: string) => (

@@ -705,3 +705,12 @@ test('0.2.1: a discard or a pull request of the Orchestrator says which, and whe
     'Sent as a pull request by the Orchestrator · on its own judgement',
   )
 })
+
+test('D5: a merge’s long first line is shown cut - the commit keeps what was written', () => {
+  const long = 'x'.repeat(5000)
+  const commit = { state: 'committed' as const, message: `${long}\n\nbody`, sha: '0123456789abcdef', holds: null }
+  render(<MergeCard merge={merge({ status: 'applied', commit })} name="Coder" onDecide={vi.fn()} />)
+  const step = screen.getByRole('group', { name: "Commit of Coder's changes" })
+  expect(step.textContent).toContain(`${'x'.repeat(199)}…`)
+  expect(step.textContent).not.toContain('x'.repeat(200))
+})

@@ -124,8 +124,14 @@
   align-items: center;
   gap: 6px;
   font-size: var(--text-meta);
-  /* (take_in's pull request: its body's lines, as gh is given them) */
+}
+
+/* take_in's pull request, as gh is given it: the Orchestrator's words, quoted apart from KOLONİ's line. */
+.cmd-approval-sent {
   white-space: pre-wrap;
+  border-left: 3px solid var(--border);
+  max-height: 16em;
+  overflow: auto;
 }
 
 /* A long button ("Always allow GET to <host>", "Always run <prefix>") wraps, as a question's options do: in a turn's
