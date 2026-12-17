@@ -451,8 +451,9 @@ def _branch_waits(merge: Merge) -> bool:
 
 def _waits_watched(session, copy: copies.Copy, run: Run) -> bool:
     """Whether a kept copy is a waiting branch's (`_branch_waits`) of a turn somebody watched: a
-    start does not look at it (`recover_copies`) - its Merge looks at the branch again, secrets
-    and asks too. Only a turn nobody watched has a hold of the look's own (`_shown_at_start`)."""
+    start does not look at it (`recover_copies`) - its Merge looks at the branch again, for its
+    asks and the secrets KOLONİ knows then. Only a turn nobody watched has a hold of the look's
+    own (`_shown_at_start`)."""
     if not copy.branch or run.unattended:
         return False
     cards = session.scalars(select(Merge).where(Merge.kept_in == str(copy.root)))
@@ -461,7 +462,8 @@ def _waits_watched(session, copy: copies.Copy, run: Run) -> bool:
 
 def _shown_at_start(merge: Merge, fresh: dict[str, dict]) -> None:
     """A kept card as a start looked at its folder (`recover_copies`): a plain copy's as it holds
-    now (`_show_kept`). A waiting branch's - of a turn nobody watched: no other is looked at
+    now (`_show_kept`). A waiting branch's - of a turn nobody watched, or one whose agent's record
+    no longer names its tree (`_kept_branch`, looked at as a plain copy): no other is looked at
     (`_waits_watched`) - keeps its branch's files - a file the project changed since is git's to
     merge, never stamped a copy's "conflict" (G55) - but takes every file the look holds back
     for a reason of its own ("refused": a protected path, a secret, a link): its Merge never
@@ -670,8 +672,7 @@ def recover_copies(session_factory, runtime_root: Path) -> None:
     (`copies.kept`). The others are deleted, and what is on record of a copy that is
     not there is closed - but a waiting branch's whose branch git still has (C18: merged from
     its ref). A candidate's copy no pick took in (`left` on its agent's record) stays, no card.
-    A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays until
-    its Merge or Discard, also where all its branch holds is in the project now."""
+    A waiting branch's of a watched turn is not looked at (`_waits_watched`): it stays."""
     with session_factory() as session:
         # (C18's cards, looked at before the sweep below deletes anything: their lines stay too)
         still, kept = _on_ref(session)

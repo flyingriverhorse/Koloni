@@ -23,7 +23,7 @@ How to write an entry (every release looks the same):
 
 ### Fixed
 
-- **Workspace**: KOLONİ starts in seconds again where many finished branches wait on their cards. Seen live, with about 20 waiting cards the app took 5 to 10 minutes to open: at every start it read each waiting branch's worktree file by file against your project, several git processes for each file your project changed since (8 a file: 800 for 5 cards of 20 files), though a waiting card shows what its branch changes and its **Merge** looks at the branch again, secrets and all. The start no longer reads a waiting card's worktree; a card of work cut short by a crash or a close is still read as before, and so is a waiting card of a trigger's turn from before 0.1.10, whose protected paths stay held back. A waiting card whose branch holds nothing your project lacks now stays until you Merge or Discard it, rather than closing by itself at the start.
+- **Workspace**: KOLONİ starts in seconds again where many finished branches wait on their cards. Seen live, with about 20 waiting cards the app took 5 to 10 minutes to open: at every start it read each waiting branch's worktree file by file against your project, several git processes for each file your project changed since (8 a file: 800 for 5 cards of 20 files), though a waiting card shows what its branch changes and its **Merge** looks at the branch again. The start no longer reads a waiting card's worktree; a card of work cut short by a crash is still read as before, and so is a waiting card of a trigger's turn from before 0.1.10, whose protected paths stay held back.
 
 ## [0.2.0] - 2026-12-17
 
