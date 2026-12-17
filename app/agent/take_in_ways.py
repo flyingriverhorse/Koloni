@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import os
 import re
+import unicodedata
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -350,7 +351,12 @@ def _message(message: object, way: str) -> str | None:
 
     if message is not None and not isinstance(message, str) or len(message or "") > MESSAGE_MOST:
         raise ToolError(f"message: the commit's or pull request's words, at most {MESSAGE_MOST}")
-    told = (message or "").strip() if way != "discard" else ""
+    # (no control or format sign but a line's end and a tab, as a title has none - `titled`: a
+    # NUL would fail git's argv after its squash, a bidi override would turn what is shown)
+    kept = (message or "") if way != "discard" else ""
+    told = "".join(
+        sign for sign in kept if sign in "\n\t" or unicodedata.category(sign) not in ("Cc", "Cf")
+    ).strip()
     if way == "pull_request" and len(told.partition("\n")[0]) > TITLE_MOST:
         raise ToolError(
             f"message: its first line is the pull request's title, at most {TITLE_MOST}"

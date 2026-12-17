@@ -66,6 +66,27 @@ def test_a_secret_in_the_message_is_masked_as_the_git_tools_pull_request_words_a
     assert said == f"Use {raw.HIDDEN}\n\nand {raw.HIDDEN} too", said
 
 
+def test_a_message_loses_its_control_signs(make_client, wait_run, project_dir):
+    """No NUL (it would fail git's argv after the squash is staged) and no bidi override."""
+    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    told = "Add\x00 slug\u202eify\r\n\nok\r\n"
+    model_of(client).by_agent["Lead"] += [take("merge", told), text("in")]
+    wait_run(client, cid, said_later(client, cid, "take it in"), timeout=LONG)
+    assert last_message(project_dir) == "Add slugify\n\nok"
+    assert git(project_dir, "diff", "--cached", "--name-only") == ""  # (nothing left staged)
+
+
+def test_a_message_near_the_cap_goes_in_whole(make_client, wait_run, project_dir):
+    from app.agent.git_tool_mixin import MESSAGE_MOST
+
+    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    big = "Big\n\n" + "x " * ((MESSAGE_MOST - 100) // 2)
+    model_of(client).by_agent["Lead"] += [take("merge", big), text("in")]
+    snap = wait_run(client, cid, said_later(client, cid, "take it in"), timeout=LONG)
+    assert last_message(project_dir) == big.strip()
+    assert card(snap)["commit"]["message"] == big.strip()
+
+
 def test_an_over_long_message_is_refused_and_nothing_is_done(make_client, wait_run, project_dir):
     from app.agent.git_tool_mixin import MESSAGE_MOST, TITLE_MOST
 
@@ -171,6 +192,39 @@ def test_a_pull_request_goes_with_the_message_and_its_card_shows_what_is_sent(
     assert "notes" not in body  # (the agent's report is not the body: the message is)
     snap = client.get(f"/api/conversations/{cid}").json()
     assert card(snap)["commit"]["message"] == "Add slugify"
+
+
+def test_a_secret_in_a_pull_requests_message_goes_nowhere_it_is_shown_or_sent(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    monkeypatch,
+):
+    from tests.test_dal_takim import gh_calls, pushed_main
+
+    token, known = "ghp_" + "B2" * 18, "s3cr3t-in-koloni"
+    monkeypatch.setattr(raw, "_known", lambda fresh=False: [known])
+    _bare, log = github
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    told = f"Add {token}\n\nholds {known}"
+    model_of(client).by_agent["Lead"] += [take("pull_request", told), text("sent")]
+    snap, ran = approve_all(client, cid, said_later(client, cid, "a pull request"), wait_run)
+    assert result_of(model_of(client), "t").startswith("PULL REQUEST ")
+    (created,) = [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
+    body = (log.parent / (log.name + ".body")).read_text(encoding="utf-8")
+    (take_in,) = [one for one in snap["tool_calls"] if one["name"] == "take_in"]
+    for where in (
+        str(created),
+        body,
+        str(ran),
+        take_in["why_asked"],
+        card(snap)["commit"]["message"],
+    ):
+        assert token not in where and known not in where, where
+    assert f"--title=Add {raw.HIDDEN}" in created and f"holds {raw.HIDDEN}" in body
 
 
 def test_with_no_message_the_body_leaves_out_what_the_agent_said_of_its_waiting(

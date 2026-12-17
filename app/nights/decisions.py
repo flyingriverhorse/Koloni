@@ -17,6 +17,7 @@ Change, and Change and redo, clear the Orchestrator's why (`app.api.questions.ch
 down, rejected on To-do - is deleted (`backlog.decide`); give decisions a table of their own if
 the log must keep those."""
 
+import json
 import unicodedata
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -902,7 +903,11 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
         else f"Sent {name}'s work as a pull request ({commit.get('url')})"
         if commit.get("state") == "pull_request"
         else f"Took {name}'s work into the project ({n})"
-    ) + (f', titled "{named}"' if named and merge.status == "applied" else "")
+    ) + (
+        f", titled {json.dumps(named, ensure_ascii=False)}"
+        if named and merge.status == "applied"
+        else ""
+    )
     return Decision(
         id=f"take_in:{merge.id}",
         at=utc(merge.decided_at or merge.created_at),

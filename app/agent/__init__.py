@@ -2688,7 +2688,13 @@ class AgentRunner(
         `_sent` or the push refuses; no pull request opened. `words`: the title and body take_in's
         card showed (`pr_shown`) - sent as they were shown."""
         branch = copy.branch or ""
-        title, body = words or self._pr_words(ctx, copy, look, first)
+        # (take_in's `words` as its card showed them - masked again of what KOLONİ knows now: a
+        # secret given since)
+        title, body = (
+            (pr_words.masked(one, copy.every_secret()) for one in words)
+            if words
+            else self._pr_words(ctx, copy, look, first)
+        )
         if sent.get("tip") == look["tip"]:
             sha = sent["sha"]  # (pushed already: only the pull request failed - opened again)
         else:
