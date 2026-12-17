@@ -641,7 +641,12 @@ def test_a_hold_read_from_the_last_fetch_says_so(
     bare, _log = github
     client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
     wait_run(client, cid, run_id, timeout=LONG)
-    git(repo, "push", "-q", str(bare), "main")  # (by its address: no tracking ref moves)
+    # (origin takes the commits itself: after a push from the project by origin's address the
+    # look found nothing unpushed on GitHub's runners - most likely their newer git moved
+    # refs/remotes/origin/main, as moving it by hand does here)
+    git(bare, "fetch", "-q", str(repo), "main:main")
+    unfetched = (git(repo, "for-each-ref", "refs/remotes/origin/"), git(bare, "rev-parse", "main"))
+    assert unfetched == ("", git(repo, "rev-parse", "main")), unfetched
     model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
     snap = wait_run(client, cid, said_later(client, cid, "a pull request"), timeout=LONG)
     answer = result_of(model_of(client), "t")
