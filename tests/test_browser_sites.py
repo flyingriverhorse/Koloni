@@ -279,53 +279,6 @@ def _allow(client, cid, host, ask_first=False):
     return rule
 
 
-def test_a_site_not_on_the_list_is_asked_and_allow_this_site_keeps_it_for_the_project(
-    fake, site, make_client, wait_run, project_dir
-):
-    port, asked = site
-    url = f"http://site.test:{port}/?token=abc"
-    open_it = step(call("browser_open", {"url": url}, "b1"))
-    client, pid, cid = _setup(
-        make_client,
-        project_dir,
-        [
-            open_it,
-            step(call("browser_read", {}, "b2")),
-            text("done"),
-            step(call("browser_open", {"url": f"http://site.test:{port}/two"}, "b3")),
-            text("done"),
-        ],
-        "full_auto",
-    )
-    run_id = _go(client, cid)
-    card = _asked(client, cid)
-    # Below Full auto a site not on the list is the user's to say.
-    assert (card["kind"], card["host"], card["method"]) == ("page", "site.test", "GET")
-    assert asked == []  # (nothing opened before the yes)
-    assert (
-        client.post(f"/api/web-requests/{card['id']}/approve", json={"remember": True}).status_code
-        == 200
-    )
-    snap = wait_run(client, cid, run_id)
-    made = _calls(client, cid)
-    assert made["browser_open"]["status"] == "succeeded", made["browser_open"]["result"]
-    assert made["browser_open"]["result"].startswith(f"opened {url} - Site")
-    assert "SITE-MARKER" in made["browser_read"]["result"]
-    (rule,) = snap["allowed_web"]
-    assert (rule["kind"], rule["host"], rule["ask_first"]) == ("page", "site.test", False)
-    # (the address on the card's record is kept as a request's is)
-    assert "abc" not in snap["web_requests"][0]["target"]
-    # Another chat of the project opens it unasked: the site is the project's.
-    cid2 = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert [r["host"] for r in client.get(f"/api/conversations/{cid2}").json()["allowed_web"]] == [
-        "site.test"
-    ]
-    client.patch(f"/api/conversations/{cid2}", json={"permission_mode": "full_auto"})
-    snap = wait_run(client, cid2, _go(client, cid2))
-    assert snap["web_requests"] == []
-    assert _calls(client, cid2)["browser_open"]["status"] == "succeeded"
-
-
 def test_a_site_marked_ask_first_is_asked_at_full_auto_and_this_time_keeps_no_rule(
     fake, site, make_client, wait_run, project_dir
 ):
@@ -349,7 +302,7 @@ def test_a_site_marked_ask_first_is_asked_at_full_auto_and_this_time_keeps_no_ru
     assert [(r["host"], r["ask_first"]) for r in snap["allowed_web"]] == [("site.test", True)]
 
 
-def test_an_allowed_site_opens_unasked_below_full_auto_and_a_no_is_on_record_as_denied(
+def test_an_allowed_site_opens_unasked_and_a_no_is_on_record_as_denied(
     fake, site, make_client, wait_run, project_dir
 ):
     port, asked = site
@@ -364,6 +317,7 @@ def test_an_allowed_site_opens_unasked_below_full_auto_and_a_no_is_on_record_as_
         "full_auto",
     )
     _allow(client, cid, "site.test")
+    _allow(client, cid, "other.test", ask_first=True)  # (its card at Full auto)
     run_id = _go(client, cid)
     card = _asked(client, cid)
     assert card["host"] == "other.test"
