@@ -3,8 +3,8 @@
 
 A command that was approved, or ran at Full auto, may read a file it never names
 (`python x.py` opening `.env`) and sees its environment (`GITHUB_TOKEN`). The card sees only
-the command's text: here the files are covered where the command runs (Copilot's sandbox,
-Docker's mounts), and secret variables are not handed on at all.
+the command's text: here the files are covered where the command runs in Copilot's sandbox, and
+secret variables are not handed on at all.
 """
 
 import asyncio
@@ -21,7 +21,6 @@ from app.agent import AgentRunner, sandbox_denied
 from app.config import load_settings
 from app.db.models import Project
 from app.executors import executor_for
-from app.executors.docker import DockerExecutor, docker_argv
 from app.executors.host import HostExecutor
 from app.llm.model_agy import AgyClient
 from app.llm.model_native import ClaudeNativeClient, CodexNativeClient, CopilotNativeClient
@@ -32,7 +31,6 @@ from tests.keyed import NO_ORIGIN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_copilot_agent import copilot_native, start  # noqa: F401  (a fixture)
-from tests.test_docker_executor import mounts
 from tests.test_host_executor import py
 from tests.test_migration_0002 import _config
 
@@ -165,20 +163,6 @@ def test_a_command_is_told_which_secret_variables_were_held_back(
     assert "a-value-never-said" not in said
 
 
-@pytest.mark.parametrize("hide", [True, False])
-def test_the_runner_hands_the_apps_setting_to_the_executor_each_command(
-    make_client, wait_run, project_dir, hide
-):
-    """`CommandRunner` reads the app's Hide secret files as each command starts and gives it to
-    its executor (Docker's empty mounts, `executor_for`)."""
-    executor = ScriptedExecutor([Script(["ok\n"])])
-    client, _ = make_client([cmd("pytest -q"), text("done")], executor=executor)
-    set_settings(client, hide_secrets=hide)
-    cid, run_id = start_in_mode(client, project_dir, "full_auto")
-    wait_run(client, cid, run_id)
-    assert executor.hides == [hide]
-
-
 # --- the setting ------------------------------------------------------------------------------
 
 
@@ -220,81 +204,9 @@ def test_migration_0070_hides_secrets_in_every_project_there_was_and_goes_back(t
         assert conn.execute("SELECT id FROM projects").fetchall() == [("p",)]
 
 
-# --- 104: Docker ------------------------------------------------------------------------------
-
-
-def test_in_docker_each_secret_file_is_an_empty_one_and_a_secret_folder_an_empty_folder(tmp_path):
-    root, empty = tmp_path / "p", tmp_path / "runtime" / "empty"
-    made(root, ".env", ".ssh/id_rsa")
-    hidden = (root / ".env", root / ".ssh")
-    argv = docker_argv("n", "alpine", root, root, False, "ls", hidden=hidden, empty=empty)
-    assert mounts(argv) == [
-        f"{root}:/workspace",
-        f"{empty / 'file'}:/workspace/.env:ro",
-        f"{empty / 'folder'}:/workspace/.ssh:ro",
-    ]
-
-
-def test_in_docker_a_secret_in_a_linked_folder_is_covered_where_that_is_mounted(tmp_path):
-    project, copy = tmp_path / "p", tmp_path / "runtime" / "copies" / "a1" / "tree"
-    empty = tmp_path / "runtime" / "empty"
-    made(project, "venv/.env")
-    argv = docker_argv(
-        "n",
-        "alpine",
-        copy,
-        copy,
-        False,
-        "ls",
-        {"venv": project / "venv"},
-        hidden=(project / "venv" / ".env",),
-        empty=empty,
-    )
-    assert mounts(argv)[-1] == f"{empty / 'file'}:/workspace/venv/.env:ro"
-
-
-@pytest.mark.anyio
-async def test_docker_covers_the_secrets_it_walks_and_none_with_the_setting_off(
-    monkeypatch, tmp_path
-):
-    from app.executors import docker
-
-    project, empty = tmp_path / "p", tmp_path / "runtime" / "empty"
-    made(project, ".env", "node_modules/pkg/.env", "app.py")
-    ran = []
-
-    async def fine(argv, timeout):
-        return 0, "27.0"
-
-    async def spawn(*argv, **given):
-        ran.append(list(argv))
-
-    monkeypatch.setattr(docker, "_exec", fine)
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
-    docker.forget_status()
-    workspace._held.clear()
-    await DockerExecutor(project, "alpine", False, empty).start("k1", "ls", project)
-    assert mounts(ran[0]) == [f"{project}:/workspace", f"{empty / 'file'}:/workspace/.env:ro"]
-    assert (empty / "file").read_bytes() == b"" and list((empty / "folder").iterdir()) == []
-    await DockerExecutor(project, "alpine", False).start("k2", "ls", project)
-    assert mounts(ran[1]) == [f"{project}:/workspace"]
-    docker.forget_status()
-
-
-def test_executor_for_hands_on_the_projects_variables_and_the_apps_hide(tmp_path):
-    project = Project(
-        id="p",
-        name="p",
-        root_path=str(tmp_path),
-        exec_location="docker",
-        docker_image="alpine",
-        docker_network=False,
-        pass_env="OPENAI_API_KEY",
-    )
-    runtime = tmp_path / "runtime"  # the app's, never the checkout's
-    assert executor_for("host", project, runtime, True)._pass_env == "OPENAI_API_KEY"
-    assert executor_for("docker", project, runtime, True)._empty == runtime / "empty"
-    assert executor_for("docker", project, runtime, False)._empty is None
+def test_executor_for_hands_on_the_projects_variables(tmp_path):
+    project = Project(id="p", name="p", root_path=str(tmp_path), pass_env="OPENAI_API_KEY")
+    assert executor_for(project)._pass_env == "OPENAI_API_KEY"
 
 
 # --- 103: the CLIs' own processes -------------------------------------------------------------

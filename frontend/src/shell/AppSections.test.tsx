@@ -37,7 +37,7 @@ test('secret files are hidden from commands unless turned off, said where that i
   // only where that is so: Docker and Copilot's sandbox; elsewhere the cards ask
   expect(
     screen.getByText(
-      'In Docker and in Copilot’s sandbox, commands see secret files (.env, keys) as empty or blocked. Elsewhere, an agent’s read or search of one asks you first. Turn off only if a command must read one.',
+      'In Copilot’s sandbox, commands see secret files (.env, keys) as blocked. Elsewhere, an agent’s read or search of one asks you first. Turn off only if a command must read one.',
     ),
   ).toBeVisible()
   // (0.1.11: the secret variables commands may see are the Project page's)
@@ -408,7 +408,6 @@ test('the rarely changed settings are under a section’s More - a button that s
   ])
     expect(screen.getByLabelText(label)).toBeVisible()
   // (0.1.11: where commands run, the secret variables they see and what runs without asking are the Project page's)
-  expect(screen.queryByLabelText(/^This machine/)).toBeNull()
   expect(screen.queryByLabelText('Secret variables commands may see')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Show the rules' })).toBeNull()
 })

@@ -2,7 +2,6 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState 
 import { Cell, type CellFill, type CellTone } from '../Cell'
 import { type GuidePlace } from '../guide'
 import { Hint } from '../Hint'
-import type { Project } from '../../api/types'
 import type { ProjectSettingsValues } from '../ProjectSettings'
 
 /**
@@ -29,8 +28,6 @@ export interface Part<P extends object = ProjectSettingsValues> {
   changed: boolean
   view: ReactNode
   others?: Other[]
-  /** The project as "Use them" saved it: its fields show that. */
-  take?: (now: Project) => void
 }
 
 /** A section whose Save sends `patch` (and its `others`): changed when there is anything to send, or when something of

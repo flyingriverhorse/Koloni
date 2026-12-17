@@ -47,7 +47,6 @@ from app.shapes.schemas import (
     GitChangeOut,
     GitOut,
     GitSwitchIn,
-    KoloniUseIn,
     OthersInstructionsOut,
     PartTestIn,
     ProjectDeletePreviewOut,
@@ -68,7 +67,6 @@ from app.workspace import (
     WorkspaceError,
     copy_git,
     far_or_device,
-    koloni,
     listed_folder,
     not_a_project,
     opening,
@@ -782,18 +780,6 @@ def project_raw(
     return Response(data, media_type=kind, headers=views.headers_of(kind))
 
 
-def _change_docker(project: Project, body: ProjectPatch) -> None:
-    """Apply the Docker image, network and where commands run; 422 for Docker with no image."""
-    if body.docker_image is not None:
-        project.docker_image = body.docker_image.strip() or None
-    if body.docker_network is not None:
-        project.docker_network = body.docker_network
-    if body.exec_location is not None:
-        if body.exec_location == "docker" and not project.docker_image:
-            raise HTTPException(422, "choose a Docker image first")
-        project.exec_location = body.exec_location
-
-
 def _change_teams_and_folders(
     session: Session, request: Request, project: Project, body: ProjectPatch
 ) -> None:
@@ -842,9 +828,9 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
         project.memory_links = others
 
 
-# On the event loop, as everything that reaches the runner is. A project's settings - where its
-# commands run (Docker or this machine), the command that scores an agent's work, how a team's
-# branch reaches the user's, its secret variables, its folders and teams - are the user's to say,
+# On the event loop, as everything that reaches the runner is. A project's settings - the command
+# that scores an agent's work, how a team's branch reaches the user's, its secret variables, its
+# folders and teams - are the user's to say,
 # from the app's own page: not a command's that an agent runs against the app's address (the
 # whole route, every field; the app's settings are `PATCH /api/settings`'s, which refuses
 # all but that page too).
@@ -854,63 +840,20 @@ def _change_memory(session: Session, project: Project, body: ProjectPatch) -> No
 async def patch_project(
     project_id: str, body: ProjectPatch, request: Request, session: Session = Depends(get_session)
 ):
-    """Change a project's settings - where its commands run (Docker or this machine), the
-    command that scores an agent's work, how a team's branch reaches the user's, its secret
-    variables, its folders and teams. Every field is the user's to say, from the app's own page: not
-    a command's that an agent runs against the app's address. What changed is saved into the
-    folder's .koloni/ too. On the event loop, as everything that reaches the runner is."""
+    """Change a project's settings - the command that scores an agent's work, how a team's branch
+    reaches the user's, its secret variables, its folders and teams. Every field is the user's to
+    say, from the app's own page: not a command's that an agent runs against the app's address. On
+    the event loop, as everything that reaches the runner is."""
     project = session.get(Project, project_id)
     if project is None:
         raise HTTPException(404, "project not found")
-    before = {name: getattr(project, name) for name in koloni.SETTINGS}
-    _change_docker(project, body)
     _change_teams_and_folders(session, request, project, body)
     _change_commands(project, body)
     _change_switches(project, body)
     _change_memory(session, project, body)
-    changed = {
-        name: getattr(project, name)
-        for name in koloni.SETTINGS
-        if getattr(project, name) != before[name]
-    }
-    # Into the folder's .koloni/: the route is the app's own page's alone.
-    if changed:
-        try:
-            koloni.save_settings(project.root_path, changed)
-        except project_files.Refused as refused:
-            raise HTTPException(refused.status, str(refused)) from None
     session.commit()
     if body.forget_tests_found:  # (as a save tells it, `FoundMixin._project_changed`)
         announce(
             request.app.state.session_factory, request.app.state.bus, project.id, "project.changed"
         )
-    return project
-
-
-@router.post(
-    "/{project_id}/koloni/use",
-    response_model=ProjectOut,
-    dependencies=[Depends(require_own_origin)],
-)
-def use_koloni(project_id: str, body: KoloniUseIn, session: Session = Depends(get_session)):
-    """The user's yes to the settings the folder's .koloni/settings.json asks for,
-    which may come from another machine: where its commands run is the user's to say. Only
-    to what the page showed (`body.asks`): a script, a pull or a checkout may have changed
-    the file since, and what it says now has not been seen."""
-    project = session.get(Project, project_id)
-    if project is None:
-        raise HTTPException(404, "project not found")
-    values, why = koloni.settings(project.root_path)
-    if values is None:
-        raise HTTPException(422, why or f"{koloni.SETTINGS_FILE} is not there")
-    asks = {name: value for name, value in values.items() if getattr(project, name) != value}
-    if dict(body.asks) != asks:
-        raise HTTPException(
-            409, "the folder's settings changed since they were shown: look at them again"
-        )
-    for name, value in asks.items():
-        setattr(project, name, value)
-    if project.exec_location == "docker" and not project.docker_image:
-        raise HTTPException(422, "choose a Docker image first")
-    session.commit()
     return project

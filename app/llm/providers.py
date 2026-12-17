@@ -153,26 +153,12 @@ NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
         "tools switched off",
     ),
 }
-# Said too where the agent's project runs its commands in Docker: a CLI's own commands run
-# on this machine (`CommandRunner.ask_for`'s location "host") - for every way above that runs
-# commands, which agy reading only does not.
-ON_HOST = (
-    "its commands run on this machine, not in the project's Docker (its network "
-    "setting and hidden secrets do not apply)"
-)
-RUNS_NO_COMMANDS = frozenset({("agy_cli", "reads")})
 
 
-def not_watched(kind: str, docker: bool) -> dict[str, list[str]] | None:
-    """The rules of KOLONİ nobody watches for a CLI at work with its own tools, by mode.
-    They are `NOT_WATCHED` of the kind; `docker` adds `ON_HOST` for a project whose commands run in
-    Docker (except in a mode that runs no commands). None for a kind that never works with its own
-    tools."""
-    told = {
-        mode: [*rules, *([ON_HOST] if docker and (kind, mode) not in RUNS_NO_COMMANDS else [])]
-        for (one, mode), rules in NOT_WATCHED.items()
-        if one == kind
-    }
+def not_watched(kind: str) -> dict[str, list[str]] | None:
+    """The rules of KOLONİ nobody watches for a CLI at work with its own tools, by mode: the
+    kind's `NOT_WATCHED`. None for a kind that never works with its own tools."""
+    told = {mode: list(rules) for (one, mode), rules in NOT_WATCHED.items() if one == kind}
     return told or None
 
 

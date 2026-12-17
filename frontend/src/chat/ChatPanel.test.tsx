@@ -640,7 +640,7 @@ test('closed, the small box still says that commands run on this machine without
   useApp.setState({
     conv: auto,
     projectId: 'p',
-    projects: [{ id: 'p', root_path: 'C:/work/koloni', exec_location: 'host' } as never],
+    projects: [{ id: 'p', root_path: 'C:/work/koloni' } as never],
   })
   render(<ChatPanel />)
   expect(screen.getByRole('note')).toHaveTextContent('Commands run on this machine without asking.')

@@ -741,7 +741,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         is Full auto's judge's to decide, in a watched turn (`_risk_takes`) - the list's card (the
         judge reads the user's words too; a push it does not take keeps that card) -, run at the
         project's own top (not a
-        copy) on this machine (not in Docker: its git is another's), and its repository as
+        copy), and its repository as
         `push_judge.refused` reads it against the turn's start (`_git_start`: none recorded, its
         card), the turn's secrets looked for in what it sends: what was looked at (the root, the
         branch, its commit - `push_judge.moved` compares them as it runs), None for its card.
@@ -774,7 +774,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return None
         with self._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
-            if project is None or project.exec_location != "host":
+            if project is None:
                 return None
         start = (self._git_at.get(ctx.run_id) or {}).get("push")
         secrets = secret_set.checked(self.given_spellings(ctx.run_id))

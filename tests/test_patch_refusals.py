@@ -6,7 +6,13 @@ import pytest
 
 import app.git
 import app.toolbox.web
-from app.shapes.schemas_settings import CHECKS_GONE_SAID, GONE_SAID, NOT_OWN, WAY_GONE_SAID
+from app.shapes.schemas_settings import (
+    CHECKS_GONE_SAID,
+    DOCKER_GONE_SAID,
+    GONE_SAID,
+    NOT_OWN,
+    WAY_GONE_SAID,
+)
 
 OWN = {"Origin": "http://127.0.0.1:8790"}  # as the app's own page says where it is from
 NO_ORIGIN = (403, "origin not allowed")
@@ -16,7 +22,6 @@ NATIVE = (
     "Stop the turn before lowering the permission level.",
 )
 NO_PARTS = (422, "a chat with no folder has no parts")
-DOCKER = (422, "choose a Docker image first")
 LINKS = (422, "a project to look in is another project of this KOLONİ")
 
 
@@ -174,9 +179,6 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
     monkeypatch.setattr(app.toolbox.web, "has_desktop", lambda: True)
     (tmp_path / "other").mkdir()
     sent = {
-        "docker_image": " python:3.12 ",
-        "docker_network": True,
-        "exec_location": "docker",
         "measure_command": " score ",
         "memory_links": [],
         "also_in": [str(tmp_path / "other")],
@@ -188,7 +190,6 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
     assert status == 200, out
     want = {
         **sent,
-        "docker_image": "python:3.12",
         "measure_command": "score",
         "pass_env": "A_KEY",
         "also_in": [str((tmp_path / "other").resolve())],
@@ -234,8 +235,8 @@ def test_a_project_takes_these_only_from_the_apps_own_page(client, pid, body):
 def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing):
     folder, not_there = missing
     url = f"/api/projects/{pid}"
-    docker, teams = (
-        {"exec_location": "docker"},
+    measure, teams = (
+        {"measure_command": "x"},
         {"teams_mode": "manual", "teams": [{"team_id": "nope"}]},
     )
     links = {"memory_links": [pid]}
@@ -245,12 +246,8 @@ def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing)
         {"search_url": "ftp://x/"},
     ):
         name = next(iter(app_wide))
-        assert answer(client, url, {**docker, **app_wide}, own=False) == NO_ORIGIN  # (0.1.11)
+        assert answer(client, url, {**measure, **app_wide}, own=False) == NO_ORIGIN  # (0.1.11)
         assert not_own(answer(client, url, {**links, **app_wide}), name)
-    # Where its commands run is the user's to say too (0.1.11): asked before anything is looked at.
-    assert answer(client, url, {"docker_image": "", "docker_network": True}, own=False) == NO_ORIGIN
-    assert answer(client, url, {**docker, "measure_command": "x"}, own=False) == NO_ORIGIN
-    assert answer(client, url, {**docker, **teams}) == DOCKER
     # Where each of the rest is from is asked before it is looked at: what would be refused
     # from the app's own page is, from anywhere else, refused for that.
     for later in (links,):
@@ -261,7 +258,7 @@ def test_a_project_is_refused_for_the_first_rule_it_breaks(client, pid, missing)
     assert answer(client, url, {"also_in": [folder], "read_in": ["not absolute"]}) == not_there
     assert answer(client, url, {"read_in": [folder], **links}) == not_there
     assert answer(client, url, links) == LINKS
-    assert answer(client, "/api/projects/nope", docker) == (404, "project not found")
+    assert answer(client, "/api/projects/nope", measure) == (404, "project not found")
 
 
 @pytest.mark.parametrize("body", [{"judge_words": True}, {"full_auto_check": "judge"}])
@@ -273,6 +270,20 @@ def test_a_setting_gone_in_0_2_0_is_refused_by_name_never_dropped(client, chat, 
         status, detail = answer(client, url, {**body, "title": "Kept?"})
         assert status == 422 and f"{name}: {GONE_SAID}" in str(detail), detail
     assert client.get(chat).json()["conversation"]["title"] != "Kept?"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"exec_location": "docker"}, {"docker_image": "python:3.12"}, {"docker_network": True}],
+)
+def test_where_commands_run_gone_in_0_2_1_is_refused_by_name_never_dropped(client, pid, body):
+    # (0.2.1: commands run on this machine alone. A page left open from before must not be told,
+    # with a 200, that it set a container nothing runs in - nor is the rest of that PATCH saved.)
+    (name,) = body
+    url = f"/api/projects/{pid}"
+    status, detail = answer(client, url, {**body, "measure_command": "kept?"})
+    assert status == 422 and f"{name}: {DOCKER_GONE_SAID}" in str(detail), detail
+    assert client.get(url).json()["measure_command"] is None
 
 
 @pytest.mark.parametrize("value", ["off", "on", None])

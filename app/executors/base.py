@@ -37,7 +37,7 @@ class RunningCommand(Protocol):
 class Executor(Protocol):
     """A place that runs commands: `start` starts one there."""
 
-    location: str  # "host" | "docker"
+    location: str  # "host"
 
     async def start(
         self,
@@ -45,15 +45,12 @@ class Executor(Protocol):
         command: str,
         cwd: Path,
         copy: Path | None = None,
-        links: dict[str, Path] | None = None,
         secrets: Mapping[str, str] | None = None,
         env: Mapping[str, str] | None = None,
     ) -> RunningCommand:
         """Start `command` as the command `command_id` in the folder `cwd`; StartError where it
         cannot be started. `copy`: the working copy the command runs in (`cwd` is inside it),
-        when it runs for an agent that works in one and not in the project folder. `links`:
-        the folders in that copy that are links to the project's own, with where each
-        leads - for a place the links themselves do not reach. `secrets`: the variables
-        the user gave this turn on a card, by name, for its environment. `env`:
-        what KOLONİ sets in it besides - no secret (its test runs' processes)."""
+        when it runs for an agent that works in one and not in the project folder. `secrets`: the
+        variables the user gave this turn on a card, by name, for its environment. `env`: what
+        KOLONİ sets in it besides - no secret (its test runs' processes)."""
         ...

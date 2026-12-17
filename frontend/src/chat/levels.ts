@@ -29,7 +29,7 @@ const UNKNOWN = {
 /** A level as `LEVELS` says it, or one not known yet (null). */
 export const levelOf = (mode: PermissionMode | null) => (mode ? LEVELS[mode] : UNKNOWN)
 
-/** Full auto where commands run on this machine, not in Docker: said on the level's control and in its menu. */
+/** Full auto: commands run on this machine unasked - said on the level's control and in its menu. */
 export const RUNS_UNASKED = 'Commands run on this machine without asking.'
 
 /** What Plan first does (slice 49). */

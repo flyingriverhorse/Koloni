@@ -14,8 +14,6 @@ import subprocess
 
 import pytest
 
-from app.executors import docker
-from app.executors.docker import DockerExecutor, docker_argv
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status
@@ -181,32 +179,6 @@ def test_a_name_that_is_no_variable_or_kolonis_own_is_refused_unasked(
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     ((_, status, said),) = results(wait_run(client, cid, run_id))
     assert status == "failed" and said.startswith("error: name:")
-
-
-# --- Docker: by its name, never its value on the command line -------------------------------
-
-
-@pytest.mark.anyio
-async def test_a_container_gets_it_by_its_name_from_the_clients_environment(monkeypatch, tmp_path):
-    started = []
-
-    async def fine(argv, timeout):
-        return 0, "27.0"
-
-    async def spawn(*argv, **given):
-        started.append((list(argv), given.get("env")))
-
-    monkeypatch.setattr(docker, "_exec", fine)
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
-    docker.forget_status()
-    await DockerExecutor(tmp_path, "alpine", False).start(
-        "k1", "ls", tmp_path, secrets={NAME: SECRET}
-    )
-    docker.forget_status()
-    ((argv, env),) = started
-    assert argv[argv.index("-e") + 1] == NAME and SECRET not in " ".join(argv)
-    assert env[NAME] == SECRET and env.get("PATH")
-    assert "-e" not in docker_argv("n", "alpine", tmp_path, tmp_path, False, "ls")
 
 
 # --- never anywhere else --------------------------------------------------------------------

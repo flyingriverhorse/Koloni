@@ -447,11 +447,6 @@ class RoomsMixin:
                     "this guide is learned only on the Memory page's sources: say yours is "
                     "old or not learned yet"
                 )
-            no_network = (
-                project is not None
-                and project.exec_location == "docker"
-                and (not project.docker_network)
-            )
             searching = knowledge.searching(app_settings(session))
             chosen, provider, model = self._learn_with(session, ctx, known)
             name, mode, key = provider.name, mode_of(provider), provider.api_key
@@ -459,11 +454,6 @@ class RoomsMixin:
             raise ToolError(
                 f"nothing was learned: {', '.join(switched)} is switched off on the "
                 "Tools page; only the user can switch it on"
-            )
-        if knowledge.reads_web(known) and no_network:
-            raise ToolError(
-                "this project's network access is off (its commands run in Docker "
-                "without a network): only the user can switch it on"
             )
         try:
             added = knowledge.additions(args.get("add"))

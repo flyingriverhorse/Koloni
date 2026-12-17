@@ -110,8 +110,8 @@ function SecretAsked({ call, who, onDecide, plain }: Props) {
         <div className="muted cmd-approval-note">
           A secret file is asked about every time, at every permission level: by KOLONİ’s file tools, by a command that
           names it and by a CLI’s own tools that ask KOLONİ first. agy started to only read does not ask. A script that
-          does not name the file can still read it, unless the project’s commands keep secret files hidden (Settings ›
-          When you’re asked, under More: in Docker or Copilot’s sandbox).
+          does not name the file can still read it, unless it runs in Copilot’s sandbox with secret files hidden
+          (Settings › When you’re asked, under More).
         </div>
       )}
       {error && (

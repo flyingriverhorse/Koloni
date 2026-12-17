@@ -248,22 +248,6 @@ def test_learn_on_the_tab_searches_with_the_projects_search_and_never_the_paid_o
     assert removed.json()["knowledge"]["removed"] == [f"{A}/docs/hooks/retry"]
 
 
-def test_a_project_with_no_network_researches_nothing(make_client, project_dir, monkeypatch):
-    searched = fake_search(monkeypatch, f"{A}/docs/hooks")
-    client, _model = make_client({"Lead": [text("never")]})
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    assert (
-        client.patch(
-            f"/api/projects/{pid}", json={"docker_image": "python:3.12", "exec_location": "docker"}
-        ).status_code
-        == 200
-    )
-    role = expert(client, project_dir, RESEARCHER)
-    clicked = client.post(f"/api/roles/{role['id']}/learn", json={"project_id": pid}, headers=OWN)
-    assert clicked.status_code == 409 and "network access is off" in clicked.text
-    assert searched == []
-
-
 # --- learned again weekly -------------------------------------------------------------------
 
 

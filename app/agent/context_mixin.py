@@ -442,13 +442,8 @@ STARTED_BY = (
 LEDGERS_KEPT = 500  # turns' records held in memory (`AgentRunner._ledgers`)
 
 
-def shell_note(location: str, image: str | None) -> str:
+def shell_note() -> str:
     """One sentence telling the model where its commands run and in which shell."""
-    if location == "docker":
-        return (
-            f"Commands run with sh in a fresh Docker container ({image}) that has the project "
-            "folder mounted at /workspace; nothing outside that folder is kept between commands."
-        )
     return (
         f"Commands run on this machine in {shell_name()}, starting in the project folder."
         + shell_writes()
@@ -1288,7 +1283,7 @@ class ContextMixin:
             .join(Conversation, Conversation.project_id == Project.id)
             .where(Conversation.id == cid)
         )
-        where = shell_note(project.exec_location, project.docker_image) if project else ""
+        where = shell_note() if project else ""
         reads = PLAIN_READS_PROMPT if "read_file" in has else ""
         # Where it works right now, said again at each step: its copy's folder from the
         # step after the copy is made - the project's path would lead into the project.

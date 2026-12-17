@@ -264,7 +264,6 @@ class HostExecutor:
         command: str,
         cwd: Path,
         copy: Path | None = None,
-        links: dict[str, Path] | None = None,
         secrets: Mapping[str, str] | None = None,
         env: Mapping[str, str] | None = None,
     ) -> ProcessCommand:
@@ -276,10 +275,9 @@ class HostExecutor:
         and, unless the user set it otherwise, unbuffered output. In a working copy (`copy`) the
         copy's code is first on PYTHONPATH - not where `env` has `NO_COPY_PATH` - and git never
         answers with a repository the copies folder is in, nor runs a hook of the one it finds.
-        `links` is for the Docker executor; it is not used here. Off Windows the command has a
-        process group of its own. On Windows it is started suspended and let run once it is put
-        in a job (`_job_for`); where Windows refuses a job it runs without one, and `kill` then
-        reaches its children only while the shell lives."""
+        Off Windows the command has a process group of its own. On Windows it is started
+        suspended and let run once it is put in a job (`_job_for`); where Windows refuses a job it
+        runs without one, and `kill` then reaches its children only while the shell lives."""
         if not cwd.is_dir():
             raise StartError(f"{cwd} is not a folder")
         copy_first = NO_COPY_PATH not in (env or {})

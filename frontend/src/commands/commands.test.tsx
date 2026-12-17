@@ -109,7 +109,7 @@ test('the approval card names the command, the place and the rule, and sends eac
   expect(onDecide.mock.calls.map(c => c[0])).toEqual(['once', 'always', 'reject'])
 })
 
-test('the approval card shows the Docker image and a non-root folder', () => {
+test('a row from before 0.2.1 still shows the Docker image it was to run in; a non-root folder is shown', () => {
   const proposed = command('k', 'r', { status: 'proposed', location: 'docker', image: 'python:3.12', cwd: 'pkg' })
   render(<CommandApproval command={proposed} onDecide={vi.fn()} />)
   expect(screen.getByText('Docker · python:3.12')).toBeInTheDocument()

@@ -11,7 +11,6 @@ from alembic import command
 from app.config import load_settings
 from app.llm.catalog import models_for
 from app.llm.model_client import UNREACHABLE, ModelUnavailable, OpenAICompatClient
-from app.llm.providers import ON_HOST
 from app.main import create_app
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
@@ -148,8 +147,7 @@ def test_provider_rules(client):
 
 def test_a_cli_says_which_rules_nobody_watches_in_each_way_it_runs_with_its_own_tools(client):
     """K-native-not: per way of running (`providers.NOT_WATCHED`), for the agent's window and
-    node; empty where every tool of its own is asked about, none for a model server. In a
-    project whose commands run in Docker, each way that runs commands says they run here."""
+    node; empty where every tool of its own is asked about, none for a model server."""
     for kind in ("codex_cli", "agy_cli", "claude_cli"):
         assert client.post("/api/providers", json={"name": kind, "kind": kind}).status_code == 201
     shown = client.get("/api/providers").json()
@@ -161,10 +159,6 @@ def test_a_cli_says_which_rules_nobody_watches_in_each_way_it_runs_with_its_own_
     # (0.172.0 asked before a read of .env: what runs unasked is what its own allow rules cover)
     assert any("allow rules" in rule for rule in said["codex_cli"]["native"])
     assert not any("secret files" in rule for rule in said["codex_cli"]["native"])
-    docker = {one["kind"]: one["not_watched_in_docker"] for one in shown}
-    assert docker["openai_compat"] is None and docker["claude_cli"] == {"native": [ON_HOST]}
-    assert docker["agy_cli"] == {"native": [ON_HOST], "reads": said["agy_cli"]["reads"]}
-    assert docker["codex_cli"]["native"] == [*said["codex_cli"]["native"], ON_HOST]
 
 
 def test_test_reports_what_the_provider_answers(make_client):

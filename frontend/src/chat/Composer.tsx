@@ -79,8 +79,6 @@ interface Props {
   onJudge?: (on: boolean) => void
   /** What it does with a command it finds risky, the project's - for the same line. */
   judgeRisky?: 'refuse' | 'ask'
-  /** Where this project's commands run; decides whether full auto needs a warning. */
-  location?: 'host' | 'docker'
   /** The conversation's model: its button, first under the message box. */
   model?: ReactNode
   /** Why the conversation's model will not be shown a picture, said on its chip before it is sent (B-119). */
@@ -145,7 +143,6 @@ export function Composer({
   judge = true,
   onJudge,
   judgeRisky,
-  location = 'host',
   model,
   unseen = null,
   candidates = { off: null, most: 3, rounds: 4 },
@@ -310,9 +307,9 @@ export function Composer({
     if (!event.shiftKey) void send()
   }
 
-  // Full auto where commands run on this machine: said on the permission level - and, in the small box, which does
+  // Full auto: commands run on this machine unasked - said on the permission level and, in the small box, which does
   // not show the level, in a line of its own.
-  const unasked = runsUnasked(permissionMode, location)
+  const unasked = permissionMode === 'full_auto'
   return (
     <div className={compact ? 'composer composer-compact' : 'composer'} {...drop}>
       <Notes
@@ -658,10 +655,6 @@ function keptIn(from: string, words: string) {
   const open = conv?.conversation.id
   return open && drafts[from] !== words && drafts[open] === words ? open : from
 }
-
-/** Full auto where commands run on this machine, not in Docker: they run without asking. */
-const runsUnasked = (mode: PermissionMode | null, location: Props['location']) =>
-  mode === 'full_auto' && location === 'host'
 
 /** In the box, over the message: the files added to it, how many and how big, and whether they go into the project too. */
 function Attached({

@@ -193,7 +193,6 @@ from app.agent.merge import as_shown as as_shown
 from app.agent.merge import not_as_seen as not_as_seen
 from app.agent.merge import recover_copies as recover_copies
 from app.agent.merge import recover_interrupted as recover_interrupted
-from app.agent.merge import running_docker_commands as running_docker_commands
 from app.agent.merge import unchosen as unchosen
 from app.agent.native_mixin import COLLABORATION_TOOLS as COLLABORATION_TOOLS
 from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
@@ -665,8 +664,7 @@ ALONGSIDE = (
     "machine. A server or test you start listens on a free port, never a fixed one."
 )
 # Its {git}: a copy has no `.git`. A branch's worktree has the user's repository - what an agent
-# runs there unasked is `commands._own_git`'s list, the rest asked (`reaches_shared_git`); not in
-# Docker, where the worktree's `.git` names a folder of this machine's, not the container's.
+# runs there unasked is `commands._own_git`'s list, the rest asked (`reaches_shared_git`).
 NO_GIT = "git does not work in the copy."
 GIT_ON_BRANCH = (
     "It is a git worktree on a branch of its own, {branch}: git status, diff, log, show, add and "
@@ -927,7 +925,7 @@ class AgentRunner(
         session_factory,
         bus,
         providers: Providers,
-        executors: Callable[[str, Project, bool], Executor] | None = None,
+        executors: Callable[[Project], Executor] | None = None,
     ):
         self.settings = settings
         project_view.RUNTIME = settings.runtime_root  # (not walked for standing files)
@@ -1365,13 +1363,8 @@ class AgentRunner(
         # at the turn's end, where no agent of that role was opened after all.
         self._closed_said: dict[str, dict[str, str]] = {}
         self._closing = False
-        # (Docker's empty file and folder in this app's runtime: `executor_for`.)
         self.commands = CommandRunner(
-            session_factory,
-            bus,
-            executors
-            or (lambda at, project, hide: executor_for(at, project, settings.runtime_root, hide)),
-            self._update_run,
+            session_factory, bus, executors or executor_for, self._update_run
         )
         # A yes in a turn taken on a message waited for that turn's own lock - "approved",
         # never run, its sender waiting for good.
@@ -2137,12 +2130,7 @@ class AgentRunner(
         # shortcut: by the model of the agent it was made for, as when it was made; put
         # it on the copy if an agent is ever seen to change provider with a copy in hand.
         linked = owner not in self._ctxs or _links_in_copy(self._ctxs[owner].model)
-        said_of_git = NO_GIT
-        if copy is not None and copy.branch:
-            with self._factory() as session:
-                project = self._project(session, ctx.cid)
-            if project is None or project.exec_location != "docker":
-                said_of_git = GIT_ON_BRANCH.format(branch=copy.branch)
+        said_of_git = GIT_ON_BRANCH.format(branch=copy.branch) if copy and copy.branch else NO_GIT
         return (
             "\n\n"
             + IN_A_COPY.format(
@@ -3537,12 +3525,9 @@ class AgentRunner(
         return {"what": what, "allowed": project is not None and on}
 
     def _own_shell(self, ctx: Ctx) -> str:
-        """The shell KOLONİ's own command runs in (`executors.host.shell_argv`): PowerShell on
-        this machine where it is Windows, sh elsewhere and in a project's Docker container."""
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-        docker = project is not None and project.exec_location == "docker"
-        return POWERSHELL if sys.platform == "win32" and not docker else POSIX
+        """The shell KOLONİ's own command runs in (`executors.host.shell_argv`): PowerShell
+        where this machine is Windows, sh elsewhere."""
+        return POWERSHELL if sys.platform == "win32" else POSIX
 
     async def _looked_again(
         self,
@@ -3684,8 +3669,8 @@ class AgentRunner(
         output += "".join(left)
         # What it made (where it ran: its line's copy, made by this very command
         # maybe). shortcut: by when files were written - in the project, another agent's
-        # command or a Take in at the same moment is put down to it too (and in Docker,
-        # by the VM's clock); a server (keep_running) is looked at once it is up.
+        # command or a Take in at the same moment is put down to it too; a server
+        # (keep_running) is looked at once it is up.
         # Snapshot per command if any of it is seen.
         made_in = self._copies.get(owner) if owner else None
         if status != "denied" and not review and (made_in is not None or not owner):

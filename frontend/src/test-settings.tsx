@@ -32,8 +32,6 @@ export function OpenedSettings({
         shown={page.shown}
         onClose={page.close}
         chat={chat}
-        dockerAvailable
-        dockerError={null}
         onSave={onSave}
       />
     </>

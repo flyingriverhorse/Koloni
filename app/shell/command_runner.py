@@ -594,7 +594,7 @@ class CommandRunner:
         self,
         session_factory,
         bus,
-        executors: Callable[[str, Project, bool], Executor],
+        executors: Callable[[Project], Executor],
         update_run: Callable[..., None],
     ):
         self._factory = session_factory
@@ -771,16 +771,13 @@ class CommandRunner:
                     and (planned.keep_running or not covered or bool(planted))
                 )
             )
-            # The place is fixed now: changing the project setting while this command
-            # waits for a decision must not move it somewhere the user did not see.
             command = Command(
                 run_id=run_id,
                 agent_id=agent_id,
                 tool_call_id=call_id,
                 command=planned.command,
                 cwd=planned.cwd_rel,
-                location=project.exec_location,
-                image=project.docker_image if project.exec_location == "docker" else None,
+                location="host",
                 timeout_seconds=planned.timeout or 0,  # (0: none, as a server's)
                 status="refused" if forbidden or refused else "proposed" if asks else "approved",
                 ended_at=now() if forbidden or refused else None,
@@ -807,7 +804,7 @@ class CommandRunner:
             session.add(command)
             rule_kept_off(session, command, prefixes, conversation.permission_mode != "full_auto")
             session.commit()
-            command_id, location = command.id, command.location
+            command_id = command.id
             payload = command_out(command, held=bool(searched))
             rule = payload["suggested_prefix"]
         self.bus.emit(cid, run_id, "command.created", payload)
@@ -841,7 +838,7 @@ class CommandRunner:
             # turn; stop such a one at the turn's end if a secret is ever given to a server.
             given = self.secrets(run_id)
             pin = push_judge.pinned(judgement) if gate and not asks else None  # (KOLONİ runs it)
-            start = self._executors(location, project, apps.hide_secrets).start
+            start = self._executors(project).start
             running = (
                 push_judge.PinnedPush(ws.root, pin)
                 if pin
@@ -850,7 +847,6 @@ class CommandRunner:
                     planned.command,
                     planned.cwd_path,
                     copy=ws.root if in_copy else None,
-                    links=ws.links if in_copy else None,
                     secrets=given,
                     env=env,
                 )
@@ -866,14 +862,12 @@ class CommandRunner:
         self._live[command_id] = (cid, "")
         self._heard[command_id] = time.monotonic()
         # (It gets this machine's environment, `KOLONI_*` and the secret variables the user did
-        # not pass aside: a secret is hidden in what it prints. In Docker none; hiding is harmless.)
+        # not pass aside: a secret is hidden in what it prints.)
         self._masks[command_id] = OutputMask([*secret_values(os.environ), *given.values()])
         # Held back by name, told the model - and that the user can pass one (not one of a card).
-        held = (
-            [name for name in held_back(os.environ, project.pass_env) if name.upper() not in given]
-            if location == "host"
-            else []
-        )
+        held = [
+            name for name in held_back(os.environ, project.pass_env) if name.upper() not in given
+        ]
         note = f"\n{HELD_BACK.format(names=', '.join(held))}" if held else ""
         started = time.monotonic()
         if not planned.keep_running:
@@ -955,11 +949,6 @@ class CommandRunner:
         """Why a command may not keep running here, as a ToolError: said before anything of
         it is on record. `lead`: the agent is the turn's Lead, in a copy only in a recipe's
         turn (or a side's, a night job's) - there is nobody above it to start it."""
-        if project.exec_location == "docker":
-            raise ToolError(
-                "keep_running is only on this machine for now, and this project runs its "
-                "commands in Docker: run it without keep_running, or ask the user to start it"
-            )
         # shortcut: never in a working copy (it goes with its agent's work, and a server in it
         # would too); upgrade when a sub-agent has to serve what it made.
         if (where is not None or ws.root != Path(project.root_path).resolve()) and lead:

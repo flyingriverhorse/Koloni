@@ -11,9 +11,6 @@ const project: Project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  exec_location: 'host',
-  docker_image: null,
-  docker_network: false,
   measure_command: null,
   tests_found: {},
   test_commands: {},
@@ -25,9 +22,9 @@ const project: Project = {
   teams: [],
   pass_env: null,
   held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
+  koloni: { rules_kept: false, rules: null, broken: [] },
 }
-const base = { project, dockerAvailable: true, dockerError: null, onClose: () => {} }
+const base = { project, onClose: () => {} }
 
 /** The server, by what is asked: no map, no rules, no other project's instructions. */
 function server(over: (path: string) => unknown = () => undefined) {
@@ -88,9 +85,6 @@ test('one Save sends what changed in every group of the page, where commands run
   )
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledExactlyOnceWith({
-    exec_location: 'host',
-    docker_image: null,
-    docker_network: false,
     pass_env: 'NPM_TOKEN',
     measure_command: 'python measure.py',
     teams_mode: 'lead',
@@ -100,22 +94,22 @@ test('one Save sends what changed in every group of the page, where commands run
   useApp.setState({ projects: [] })
 })
 
-test('under “This machine” the shell is named; without PowerShell 7, or with only the Store’s, what 5.1 costs and how to get 7', () => {
+test('Commands says they run on this machine and names the shell; without PowerShell 7, or with only the Store’s, what 5.1 costs and how to get 7', () => {
   const store =
     "PowerShell 7 from the Store cannot be used (its commands' child processes escape KOLONİ's kill): install it with winget install --id Microsoft.PowerShell -e --source winget; until then commands run in Windows PowerShell 5.1 (Set-Content writes a UTF-8 BOM)"
   const said: [string | null, string | null, string][] = [
-    ['PowerShell 7', null, 'Commands are not isolated. Commands run in PowerShell 7.'],
+    ['PowerShell 7', null, 'KOLONİ does not isolate them. Commands run in PowerShell 7.'],
     [
       'Windows PowerShell',
       null,
       'PowerShell 7 not found: commands run in Windows PowerShell 5.1, where Set-Content writes a UTF-8 BOM — install PowerShell 7 to avoid it.',
     ],
-    ['Windows PowerShell', store, `Commands are not isolated. ${store}.`],
-    [null, null, 'Commands are not isolated.'],
+    ['Windows PowerShell', store, `KOLONİ does not isolate them. ${store}.`],
+    [null, null, 'KOLONİ does not isolate them.'],
   ]
   for (const [shell, shellNote, line] of said) {
     const view = render(<ProjectPage {...base} shell={shell} shellNote={shellNote} onSave={vi.fn()} />)
-    const note = screen.getByLabelText(/This machine/).closest('label')!
+    const note = screen.getByText(/^Commands run on this machine, as you/)
     expect(note).toHaveTextContent(line)
     if (!shell) expect(note).not.toHaveTextContent('Commands run in')
     if (shellNote) expect(note).not.toHaveTextContent('PowerShell 7 not found')
@@ -123,19 +117,7 @@ test('under “This machine” the shell is named; without PowerShell 7, or with
   }
 })
 
-test('choosing Docker needs an image before it can be saved', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  render(<ProjectPage {...base} onSave={onSave} />)
-  expect(screen.getByLabelText(/This machine/)).toBeChecked()
-  await userEvent.click(screen.getByLabelText(/Docker container/))
-  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
-  await userEvent.type(screen.getByLabelText('Image'), 'python:3.12')
-  await userEvent.click(screen.getByLabelText('Allow network access'))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ exec_location: 'docker', docker_image: 'python:3.12', docker_network: true })
-})
-
-test('a secret variable is passed by name, sent with where commands run, and the held-back names are listed; none held back, none listed', async () => {
+test('a secret variable is passed by name, and the held-back names are listed; none held back, none listed', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   const { unmount } = render(
     <ProjectPage {...base} project={{ ...project, held_env: ['GITHUB_TOKEN', 'OPENAI_API_KEY'] }} onSave={onSave} />,
@@ -148,12 +130,7 @@ test('a secret variable is passed by name, sent with where commands run, and the
   expect(screen.queryByLabelText(/^Hide secret files from commands/)).toBeNull()
   await userEvent.type(passed, ' OPENAI_API_KEY ')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({
-    exec_location: 'host',
-    docker_image: null,
-    docker_network: false,
-    pass_env: 'OPENAI_API_KEY',
-  })
+  expect(onSave).toHaveBeenCalledWith({ pass_env: 'OPENAI_API_KEY' })
   unmount()
   render(<ProjectPage {...base} onSave={vi.fn()} />)
   expect(screen.queryByText(/Held back from commands/)).not.toBeInTheDocument()
@@ -165,85 +142,19 @@ test('a server older than the page, without the secret fields, does not break it
   const onSave = vi.fn().mockResolvedValue(undefined)
   render(<ProjectPage {...base} project={older as Project} onSave={onSave} />)
   expect(screen.queryByText(/Held back from commands/)).not.toBeInTheDocument()
-  await userEvent.click(screen.getByLabelText(/Docker container/))
-  await userEvent.type(screen.getByLabelText('Image'), 'python:3.12')
+  await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ exec_location: 'docker', docker_image: 'python:3.12', docker_network: false })
-})
-
-test('when Docker is not available the option is off, and one line under it says so with what Docker said behind ⓘ', async () => {
-  const said =
-    'Docker is not running (failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine)'
-  render(<ProjectPage {...base} dockerAvailable={false} dockerError={said} onSave={vi.fn()} />)
-  expect(screen.getByLabelText(/Docker container/)).toBeDisabled()
-  const line = screen.getByText(/^Docker is not running: a container cannot be chosen\.$/).parentElement!
-  expect(screen.getByLabelText(/Docker container/).closest('label')!.nextElementSibling).toBe(line)
-  expect(line).toHaveClass('docker-down')
-  expect(Array.from(line.children).map(child => child.className)).toEqual(['', 'hint'])
-  expect(within(line).getByText(said)).not.toBeVisible()
-  await userEvent.click(within(line).getByRole('button', { name: 'About this' }))
-  expect(within(line).getByText(said)).toBeVisible()
-  expect(screen.getAllByText(/Docker is not running/)).toHaveLength(2)
-})
-
-test('a project already on Docker can switch back even when Docker is down', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  render(
-    <ProjectPage
-      {...base}
-      project={{ ...project, exec_location: 'docker', docker_image: 'alpine' }}
-      dockerAvailable={false}
-      dockerError="Docker is not running"
-      onSave={onSave}
-    />,
-  )
-  expect(screen.getByLabelText(/Docker container/)).toBeChecked()
-  await userEvent.click(screen.getByLabelText(/This machine/))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ exec_location: 'host', docker_image: 'alpine', docker_network: false })
+  expect(onSave).toHaveBeenCalledWith({ measure_command: 'python measure.py' })
 })
 
 test('a refused save shows the reason and keeps the page open', async () => {
-  const onSave = vi.fn().mockRejectedValue({ detail: 'choose a Docker image first' })
+  const onSave = vi.fn().mockRejectedValue({ detail: 'the folder could not be written' })
   render(<ProjectPage {...base} onSave={onSave} />)
-  await userEvent.click(screen.getByLabelText(/Docker container/))
-  await userEvent.type(screen.getByLabelText('Image'), 'python:3.12')
+  await userEvent.type(screen.getByLabelText('Measure command'), 'python measure.py')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   // (the project map's own alert, none read here, is above it)
-  expect(await screen.findByText('choose a Docker image first')).toHaveAttribute('role', 'alert')
+  expect(await screen.findByText('the folder could not be written')).toHaveAttribute('role', 'alert')
   expect(screen.getByRole('form', { name: 'Project page' })).toBeInTheDocument()
-})
-
-test('an image typed for Docker and then left for this machine is still sent with where commands run', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  render(<ProjectPage {...base} onSave={onSave} />)
-  await userEvent.click(screen.getByLabelText(/Docker container/))
-  await userEvent.type(screen.getByLabelText('Image'), 'python:3.12')
-  await userEvent.click(screen.getByLabelText(/This machine/))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ exec_location: 'host', docker_image: 'python:3.12', docker_network: false })
-})
-
-test('the first save that puts settings into the folder’s .koloni/ says so, once', async () => {
-  // (As the store does: the project as saved comes back - and now .koloni/settings.json is there.)
-  const kept = { ...project, koloni: { ...project.koloni, settings_kept: true } }
-  const onSave = vi
-    .fn()
-    .mockImplementation(async (values: Partial<Project>) =>
-      rerender(<ProjectPage {...base} project={{ ...kept, ...values }} onSave={onSave} />),
-    )
-  const { rerender } = render(<ProjectPage {...base} onSave={onSave} />)
-  await userEvent.click(screen.getByLabelText(/Docker container/))
-  await userEvent.type(screen.getByLabelText('Image'), 'python:3.12')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  const status = within(screen.getByRole('form', { name: 'Project page' }))
-    .getAllByRole('status')
-    .at(-1)!
-  expect(status).toHaveTextContent(/^Saved in \.koloni\/ in this folder \(kept in git\)$/)
-  // Once: kept there already, a save is only saved.
-  await userEvent.click(screen.getByLabelText(/This machine/))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(status).toHaveTextContent(/^Saved$/)
 })
 
 test('the measure command is set beside the test command, saying its last line is the score; sent only when changed', async () => {
@@ -361,91 +272,9 @@ test('a place asked for: the rules shown, or its group brought into sight - each
 
 // --- What the folder says (slice 86c, K-yabanci-talimat): at the top of the page -------------------------------------
 
-test('what the folder’s settings ask for is used only on “Use them”; “Not now” leaves it', async () => {
-  const asking = {
-    ...project,
-    koloni: {
-      ...project.koloni,
-      settings_kept: true,
-      asks: { exec_location: 'docker' as const, docker_image: 'other:1', docker_network: true },
-    },
-  }
-  const used = {
-    ...asking,
-    exec_location: 'docker' as const,
-    docker_image: 'other:1',
-    docker_network: true,
-    koloni: { ...asking.koloni, asks: {} },
-  }
-  const onUseKoloni = vi.fn().mockResolvedValue(used)
-  const { unmount } = render(<ProjectPage {...base} project={asking} onSave={vi.fn()} onUseKoloni={onUseKoloni} />)
-  const ask = screen.getByRole('group', { name: 'This folder’s settings' })
-  expect(ask).toHaveTextContent(
-    'This folder’s settings ask to run commands in Docker image other:1, with network access — use them?',
-  )
-  await userEvent.click(within(ask).getByRole('button', { name: 'Not now' }))
-  expect(screen.queryByRole('group', { name: 'This folder’s settings' })).not.toBeInTheDocument()
-  expect(onUseKoloni).not.toHaveBeenCalled()
-  expect(screen.getByLabelText(/This machine/)).toBeChecked()
-  unmount()
-
-  const { rerender } = render(<ProjectPage {...base} project={asking} onSave={vi.fn()} onUseKoloni={onUseKoloni} />)
-  await userEvent.click(screen.getByRole('button', { name: 'Use them' }))
-  // What the card showed is what is sent: the server takes it only while the file still says it.
-  expect(onUseKoloni).toHaveBeenCalledExactlyOnceWith(asking.koloni.asks)
-  rerender(<ProjectPage {...base} project={used} onSave={vi.fn()} onUseKoloni={onUseKoloni} />)
-  expect(screen.queryByRole('group', { name: 'This folder’s settings' })).not.toBeInTheDocument()
-  // The form shows them as saved, with nothing left to save.
-  expect(screen.getByLabelText(/Docker container/)).toBeChecked()
-  expect(screen.getByLabelText('Image')).toHaveValue('other:1')
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-})
-
-test('when the folder’s settings changed since the card showed them, it says so and nothing is used', async () => {
-  const asking = { ...project, koloni: { ...project.koloni, settings_kept: true, asks: { docker_image: 'shown:1' } } }
-  const onUseKoloni = vi
-    .fn()
-    .mockRejectedValue(new ApiError(409, 'the folder’s settings changed since they were shown: look at them again'))
-  render(<ProjectPage {...base} project={asking} onSave={vi.fn()} onUseKoloni={onUseKoloni} />)
-  const ask = screen.getByRole('group', { name: 'This folder’s settings' })
-  expect(ask).toHaveTextContent('This folder’s settings ask to use the Docker image shown:1 — use them?')
-  await userEvent.click(within(ask).getByRole('button', { name: 'Use them' }))
-  expect(await within(ask).findByRole('alert')).toHaveTextContent('changed since they were shown')
-  expect(screen.getByLabelText(/This machine/)).toBeChecked()
-})
-
-test('what the folder’s settings ask for is said in words, each part only when asked', () => {
-  const docker = { ...project, exec_location: 'docker' as const, docker_image: 'saved:1' }
-  const cases: [Project, Project['koloni']['asks'], string][] = [
-    [project, { exec_location: 'host' }, 'run commands on this machine'],
-    [docker, { exec_location: 'host', docker_network: false }, 'run commands on this machine, without network access'],
-    // where commands run is not asked, but they run in Docker here and its image is: said as where they run
-    [docker, { docker_image: 'asked:2' }, 'run commands in Docker image asked:2'],
-    // Docker asked for with no image of its own: the saved one
-    [project, { exec_location: 'docker' }, 'run commands in Docker image null'],
-    [docker, { exec_location: 'docker' }, 'run commands in Docker image saved:1'],
-    [project, { docker_image: null }, 'use the Docker image none'],
-    [project, { docker_network: true }, 'with network access'],
-  ]
-  for (const [saved, asks, said] of cases) {
-    const { unmount } = render(
-      <ProjectPage
-        {...base}
-        project={{ ...saved, koloni: { ...saved.koloni, settings_kept: true, asks } }}
-        onSave={vi.fn()}
-        onUseKoloni={vi.fn()}
-      />,
-    )
-    expect(screen.getByRole('group', { name: 'This folder’s settings' })).toHaveTextContent(
-      `This folder’s settings ask to ${said} — use them?`,
-    )
-    unmount()
-  }
-})
-
 test('a file of .koloni/ that is not read is said, and the folder’s rules are shown, read only', () => {
   const broken =
-    '.koloni/settings.json is not read - it is not valid JSON (Expecting value: line 1 column 1 (char 0)): the settings saved in KOLONİ are used, and a save here does not change the file'
+    '.koloni/rules.md is not read - it is larger than 1 KiB: the rules saved in KOLONİ are used, and a save here does not change the file'
   render(
     <ProjectPage
       {...base}

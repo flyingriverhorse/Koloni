@@ -146,21 +146,17 @@ class ScriptedExecutor:
     def __init__(self, scripts):
         self.scripts = list(scripts)
         self.started: list[tuple[str, str]] = []  # (command, cwd)
-        self.copies: list[tuple] = []  # (the working copy it ran in, that copy's links)
+        self.copies: list = []  # the working copy each ran in (None: the project folder)
         self.killed: list[str] = []
         self.closed: list[str] = []
-        self.locations: list[str] = []
-        self.hides: list[bool] = []  # the app's Hide secret files, as each command was started
         self.envs: list[dict] = []  # the secrets given for each started command (slice 91)
         self.extra_envs: list[dict] = []  # what KOLONİ set for it besides (S6: test workers)
 
-    def factory(self, location: str, project, hide: bool = True) -> "ScriptedExecutor":
-        self.locations.append(location)
-        self.hides.append(hide)
+    def factory(self, project) -> "ScriptedExecutor":
         return self
 
     async def start(
-        self, command_id: str, command: str, cwd, copy=None, links=None, secrets=None, env=None
+        self, command_id: str, command: str, cwd, copy=None, secrets=None, env=None
     ) -> ScriptedCommand:
         script = self.scripts.pop(0)
         if script.start_error:
@@ -169,7 +165,7 @@ class ScriptedExecutor:
         for rel, content in script.writes.items():
             (Path(cwd) / rel).parent.mkdir(parents=True, exist_ok=True)
             (Path(cwd) / rel).write_bytes(content.encode("utf-8"))
-        self.copies.append((copy, links))
+        self.copies.append(copy)
         self.envs.append(dict(secrets or {}))
         self.extra_envs.append(dict(env or {}))
         return ScriptedCommand(script, self, command_id)

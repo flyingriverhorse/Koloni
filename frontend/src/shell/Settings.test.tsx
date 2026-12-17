@@ -19,9 +19,6 @@ const project: Project = {
   name: 'demo',
   root_path: 'C:/demo',
   created_at: 't',
-  exec_location: 'host',
-  docker_image: null,
-  docker_network: false,
   measure_command: null,
   tests_found: {},
   test_commands: {},
@@ -33,7 +30,7 @@ const project: Project = {
   teams: [],
   pass_env: null,
   held_env: [],
-  koloni: { settings_kept: false, rules_kept: false, rules: null, broken: [], asks: {} },
+  koloni: { rules_kept: false, rules: null, broken: [] },
 }
 const base = { desktopAvailable: true, onClose: vi.fn() }
 

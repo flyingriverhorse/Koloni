@@ -43,15 +43,11 @@ export const PAGE_PLACES: { place: PagePlace; name: string; also?: string[] }[] 
 
 interface Props {
   project: Project
-  dockerAvailable: boolean
-  dockerError: string | null
   /** The shell commands on this machine run in (/health); not given or null until known. */
   shell?: string | null
   /** Why a PowerShell 7 that is there is not used (/health.shell_note); null when it is, or there is none. */
   shellNote?: string | null
   onSave: (values: ProjectSettingsValues) => Promise<void>
-  /** The user's yes to what the folder's .koloni/settings.json asks for, as the card showed it; the project as it is then saved. */
-  onUseKoloni?: (asks: Project['koloni']['asks']) => Promise<Project>
   /** The open chat of this project: listed under Runs without asking even with none. */
   chat?: { id: string; title: string }
   /** A place asked for, each time with a new count. */
@@ -67,20 +63,8 @@ interface Props {
  * of it starts with, whose memory recall also looks in, the steps Continue gives, what runs without asking, its
  * folder's rules, and Delete project. One Save sends what changed, as `PATCH /api/projects/{id}` did from Settings' This project.
  */
-export function ProjectPage({
-  project,
-  dockerAvailable,
-  dockerError,
-  shell,
-  shellNote,
-  onSave,
-  onUseKoloni,
-  chat,
-  asked,
-  hidden,
-  onClose,
-}: Props) {
-  const commands = useProjectCommands(project, { dockerAvailable, dockerError, shell, shellNote })
+export function ProjectPage({ project, shell, shellNote, onSave, chat, asked, hidden, onClose }: Props) {
+  const commands = useProjectCommands(project, { shell, shellNote })
   const tests = useTestsAndGit(project)
   const chats = useNewChats(project)
   const memory = useMemoryLinks(project)
@@ -90,7 +74,7 @@ export function ProjectPage({
   const valid = groups.every(group => group.valid)
   // (A server older than the page has no .koloni/ to say anything of.)
   const koloni = project.koloni as Project['koloni'] | undefined
-  const saving = useSaving(koloni, onSave)
+  const saving = useSaving(onSave)
   const title = useBrought(asked)
   // Closed by its ✕, Esc or a click beside it: what is changed and not saved - its Save's, or typed in a form with a
   // button of its own (a part's test command, a site) - is not thrown away without asking.
@@ -119,12 +103,7 @@ export function ProjectPage({
         <div className="project-page-body">
           <form className="role-editor project-page-form" aria-label="Project page" onSubmit={submit}>
             <p className="set-said">{folderSaid(koloni)}</p>
-            <FolderNotes
-              project={project}
-              koloni={koloni}
-              onUseKoloni={onUseKoloni}
-              take={now => commands.take?.(now)}
-            />
+            <FolderNotes project={project} koloni={koloni} />
             <h3 id="project-commands">Commands</h3>
             {commands.view}
             <h3>Tests and git</h3>
@@ -147,7 +126,7 @@ export function ProjectPage({
               valid={valid}
               busy={saving.busy}
               said={changes(project, patch)}
-              saved={savedSaid(saving.saved && !changed, saving.keptBefore, koloni)}
+              saved={savedSaid(saving.saved && !changed)}
             />
           </form>
           <DeleteProject project={project} />
@@ -157,19 +136,15 @@ export function ProjectPage({
   )
 }
 
-/** The page's one Save: busy while it goes, why it was refused, and whether it was the save that put the settings into
- *  the folder's .koloni/ (said once). */
-function useSaving(koloni: Project['koloni'] | undefined, onSave: Props['onSave']) {
+/** The page's one Save: busy while it goes, and why it was refused. */
+function useSaving(onSave: Props['onSave']) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
-  // Whether .koloni/settings.json was there before the last save: the save that put it there says so, once.
-  const [keptBefore, setKeptBefore] = useState(true)
   async function save(patch: ProjectSettingsValues) {
     setBusy(true)
     setError(null)
     setSaved(false)
-    setKeptBefore(koloni?.settings_kept ?? true)
     try {
       await onSave(patch)
       setSaved(true)
@@ -179,7 +154,7 @@ function useSaving(koloni: Project['koloni'] | undefined, onSave: Props['onSave'
       setBusy(false)
     }
   }
-  return { busy, error, saved, keptBefore, save }
+  return { busy, error, saved, save }
 }
 
 /** A place asked for, each time with a new count: its group brought into sight - and, where the focus was lost with

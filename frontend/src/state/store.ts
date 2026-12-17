@@ -488,10 +488,8 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   decidedChange(questionId: string, answer: string): Promise<void>
   /** K-yargıç: OK to a command Full auto's check of your words let run with no card. Throws ApiError. */
   commandSeen(commandId: string): Promise<void>
-  /** Change where the current project's commands run. Throws ApiError. */
+  /** Save the current project's settings (the Project page's Save). Throws ApiError. */
   saveProjectSettings(values: ProjectSettingsValues): Promise<void>
-  /** Use what the folder's .koloni/settings.json asks for (slice 86c), as the card showed it; the project as it is then saved. Throws ApiError (409: the file changed since). */
-  takeKoloniSettings(asks: Project['koloni']['asks']): Promise<Project>
   select(nodeId: string | null): void
   /**
    * The turn the user picked for the canvas to draw; null while the newest turn they
@@ -1934,28 +1932,9 @@ export const useApp = create<AppStore>()((set, get) => {
     async saveProjectSettings(values) {
       const { projectId } = get()
       if (!projectId) return
-      // The image is saved first so that switching to Docker finds it set.
-      // (What is left out - another section's settings - is kept as it is: "" would take the image away.)
-      const saved = await api.patch<Project>(`/projects/${projectId}`, {
-        ...values,
-        ...('docker_image' in values && { docker_image: values.docker_image ?? '' }),
-      })
+      // (What is left out - another section's settings - is kept as it is.)
+      const saved = await api.patch<Project>(`/projects/${projectId}`, values)
       set(s => ({ projects: s.projects.map(p => (p.id === saved.id ? saved : p)) }))
-    },
-
-    async takeKoloniSettings(asks) {
-      const at = `/projects/${get().projectId}`
-      const put = (project: Project) =>
-        set(s => ({ projects: s.projects.map(p => (p.id === project.id ? project : p)) }))
-      try {
-        const used = await api.post<Project>(`${at}/koloni/use`, { asks })
-        put(used)
-        return used
-      } catch (err) {
-        // (The file may have changed since the card showed it: the card shows what it says now.)
-        await api.get<Project>(at).then(put, () => {})
-        throw err
-      }
     },
 
     select(nodeId) {

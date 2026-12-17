@@ -79,21 +79,6 @@ def test_a_rule_does_not_cover_a_server_and_none_is_offered(make_client, wait_ru
     )
 
 
-def test_in_docker_it_says_so_and_starts_nothing(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([])
-    client, model = make_client([serve(), text("ok")], executor=executor)
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    client.patch(f"/api/projects/{pid}", json={"exec_location": "docker", "docker_image": "alpine"})
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}, headers=ORIGIN)
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "serve"}).json()[
-        "run"
-    ]["id"]
-    done = wait_run(client, cid, run_id)
-    assert done["commands"] == [] and executor.started == []
-    assert "only on this machine" in model.calls[1][-1]["content"]
-
-
 def test_the_next_turn_goes_on_while_it_runs_and_putting_the_chat_away_stops_it(
     make_client, wait_run, project_dir, gate
 ):
@@ -252,7 +237,7 @@ def test_putting_the_chat_away_turns_down_a_server_still_asked_about(make_client
 
 @pytest.mark.parametrize("why", ["sub-agent", "copy", "unwatched", "lead"])
 def test_no_server_for_a_sub_agent_in_a_working_copy_nor_a_turn_nobody_watches(tmp_path, why):
-    project = SimpleNamespace(exec_location="host", root_path=str(tmp_path))
+    project = SimpleNamespace(root_path=str(tmp_path))
     (tmp_path / "copy").mkdir()
     ws = Workspace(tmp_path / "copy" if why in ("copy", "lead") else tmp_path)
     runner = CommandRunner(None, None, None, None)

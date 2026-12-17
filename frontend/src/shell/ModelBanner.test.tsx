@@ -13,8 +13,6 @@ const health = (over: Partial<Health>): Health => ({
   provider_name: 'Local',
   error: null,
   not_listed: false,
-  docker_available: false,
-  docker_error: null,
   desktop_available: true,
   api_hash: import.meta.env.VITE_API_HASH,
   shell: 'PowerShell 7',

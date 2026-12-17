@@ -42,7 +42,7 @@ interface Props {
   onJudge?: (on: boolean) => void
   /** What it does with a command it finds risky, the app's (Settings › When you’re asked). */
   judgeRisky?: JudgeRisky
-  /** Full auto on this machine (not in Docker): commands run here without asking - a mark on the control, and said in
+  /** Full auto: commands run on this machine without asking - a mark on the control, and said in
    *  its title, to a screen reader, and in its menu (0.1.11; it was a line of its own over the message box). */
   warn?: boolean
 }
