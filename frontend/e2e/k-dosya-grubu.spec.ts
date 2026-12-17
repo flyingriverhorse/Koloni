@@ -19,7 +19,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
     // Files are written without asking: none waits for the user.
-    await level(page, 'auto_edit')
+    await level(page, 'full_auto')
     await page.getByLabel('Message', { exact: true }).fill('write three files, k-dosya-grubu')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.getByRole('region', { name: 'Chat' }).getByText('Wrote three files.')).toBeVisible({

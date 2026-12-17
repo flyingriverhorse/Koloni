@@ -19,7 +19,7 @@ test('/candidates 2 with Plan first on: two plans read, one plan to approve, its
   rmSync(FILE, { force: true })
   const cid = await openFreshConversation(page)
   const patched = await page.request.patch(`/api/conversations/${cid}`, {
-    data: { permission_mode: 'auto_edit', plan_first: true },
+    data: { permission_mode: 'full_auto', plan_first: true },
     headers: OWN,
   })
   expect(patched.ok()).toBe(true)

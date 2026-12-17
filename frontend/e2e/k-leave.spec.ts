@@ -19,9 +19,9 @@ test('k-leave: "do these two, I\'m going" - two agents, a wake, take_in, Decided
   const bye = path.join(root, 'bye.py')
   await setProject(page, { spawn_approval: 'never' })
   const id = await openFreshConversation(page, { root })
-  // (below Full auto: Tester's command is a card - the level a chat had while you were there)
+  // (Tester's command names a secret file: a card at Full auto too - fake-model.mjs, `CARDED`)
   const patched = await page.request.patch(`/api/conversations/${id}`, {
-    data: { permission_mode: 'auto_edit' },
+    data: { permission_mode: 'full_auto' },
     headers: OWN,
   })
   expect(patched.ok()).toBe(true)
@@ -39,7 +39,7 @@ test('k-leave: "do these two, I\'m going" - two agents, a wake, take_in, Decided
   const coder = snap.agents.find((one: { name: string }) => one.name === 'Coder')
   expect(coder.status).toBe('completed')
   expect(tester.status).not.toBe('completed')
-  const card = snap.commands.find((one: { command: string }) => one.command === 'python check.py')
+  const card = snap.commands.find((one: { command: string }) => one.command === 'python check.py .env')
   expect(card.status).toBe('proposed')
   // what was decided for you while nobody watched, on Work
   await rail(page, 'Work').click()

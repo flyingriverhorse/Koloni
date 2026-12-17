@@ -17,7 +17,7 @@ test('in a new conversation the Lead hands code to a Coder; switched to doing it
 }) => {
   const url = `/api/conversations/${await openFreshConversation(page, { leadWrites: false })}`
   // Files are written without asking: neither the Coder nor its change waits for a decision.
-  await level(page, 'auto_edit')
+  await level(page, 'full_auto')
 
   // (Every chat follows it: Settings › How agents work - 0.1.11.)
   const settings = await appSettings(page, 'How agents work')

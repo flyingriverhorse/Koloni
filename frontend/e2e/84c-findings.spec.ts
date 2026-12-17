@@ -27,7 +27,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await openFreshConversation(page)
     // The Coder is opened without asking, so that nothing in this turn waits for the user.
-    await level(page, 'auto_edit')
+    await level(page, 'full_auto')
 
     await say(page, 'review and hand on the greeting', 'The Coder fixed what the review found.')
     const agents = page.locator('.react-flow__node-agent')

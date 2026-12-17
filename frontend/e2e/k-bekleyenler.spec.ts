@@ -46,7 +46,7 @@ for (const theme of ['light', 'dark'] as const) {
     const set = await request.patch(`/api/conversations/${id}`, {
       headers: OWN,
       data: {
-        permission_mode: 'auto_edit',
+        permission_mode: 'full_auto',
         teams_mode: 'manual',
         teams: [{ team_id: web!.id, recipe_id: recipe!.id }],
       },

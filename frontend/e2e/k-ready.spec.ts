@@ -14,7 +14,7 @@ async function asking(page: Page, words: string) {
   // (Ask before a command. Its first message names it: its row is found by these words.)
   const set = await page.request.patch(`/api/conversations/${id}`, {
     headers: OWN,
-    data: { permission_mode: 'auto_edit' },
+    data: { permission_mode: 'full_auto' },
   })
   expect(set.ok()).toBe(true)
   await page.getByLabel('Message', { exact: true }).fill(`run the tests, ${words}`)

@@ -180,7 +180,7 @@ const APP_DEFAULTS = {
   hide_secrets: true,
   // (slice 4: what a new chat starts with - as a new KOLONİ has it; `openFreshConversation` makes its chat after putting
   // them back)
-  new_chat_mode: 'auto_edit',
+  new_chat_mode: 'full_auto',
   new_chat_plan_first: false,
   new_chat_provider_id: null,
   new_chat_model_id: null,
@@ -266,9 +266,9 @@ export async function say(page: Page, message: string, answer: string | RegExp) 
 export const askBeforeOpening = (page: Page, root = PROJECT_DIR) => setProject(page, { spawn_approval: 'always' }, root)
 
 /** The chat's permission level, chosen in its menu by the comb's button under the message box (0.1.5). */
-export async function level(page: Page, mode: 'auto_edit' | 'full_auto') {
+export async function level(page: Page, mode: 'full_auto') {
   const chat = page.getByRole('region', { name: 'Chat' })
-  const name = { auto_edit: 'Auto-edit files', full_auto: 'Full auto' }[mode]
+  const name = { full_auto: 'Full auto' }[mode]
   await chat.getByRole('button', { name: /^Permission level:/ }).click()
   // (It is checked once the server has the level, as the button then says.)
   await chat.getByRole('dialog', { name: 'Permission level' }).getByRole('menuitemradio', { name }).click()

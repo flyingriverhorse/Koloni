@@ -5,6 +5,10 @@ import http from 'node:http'
 import path from 'node:path'
 import { OUTSIDE_DIR, SKILL_DIR } from './paths.mjs'
 
+// A command that waits on its card at Full auto, the one level since 0.2.1 (Auto-edit, where a plain command asked, is
+// gone): it names a secret file, which asks at every level. check.py reads no argument: it prints "2 passed" as before.
+const CARDED = 'python check.py .env'
+
 const PORT = Number(process.env.FAKE_MODEL_PORT || 8081)
 
 function sse(res, chunks) {
@@ -289,7 +293,8 @@ function leave(messages) {
   if (told(LEAVE_CODER))
     return acted ? say('Wrote bye.py.') : toolCall('lv-a', 'write_file', { path: 'bye.py', content: "print('bye')\n" })
   if (told(LEAVE_TESTER))
-    return acted ? say('The check is done.') : toolCall('lv-b', 'run_command', { command: 'python check.py' })
+    // (it names a secret file, so its card waits at Full auto, the one level since 0.2.1 - check.py reads no argument)
+    return acted ? say('The check is done.') : toolCall('lv-b', 'run_command', { command: CARDED })
   const asked = messages.findLastIndex(m => m.role === 'user' && String(m.content) === LEAVE)
   if (asked < 0) return null
   const report = messages.findLastIndex(m => /^Message from (Coder|Tester) \(/.test(String(m.content)))
@@ -830,7 +835,7 @@ function nextStep(all, tools = [], model = '') {
       const called = name => messages.some(m => m.tool_calls?.some(c => c.function.name === name))
       if (!called('ask_user'))
         return toolCall('ckb1', 'ask_user', { question: 'Which name for it?', options: ['plain', 'fancy'] })
-      if (!called('run_command')) return toolCall('ckb2', 'run_command', { command: 'python check.py' })
+      if (!called('run_command')) return toolCall('ckb2', 'run_command', { command: CARDED })
       if (!called('write_file')) return toolCall('ckb3', 'write_file', { path: waits[1], content: 'waited for you\n' })
       return say(`Wrote ${waits[1]}.`)
     }
@@ -1214,7 +1219,7 @@ function nextStep(all, tools = [], model = '') {
     if (/fetch the page, k-web-komut/i.test(last.content))
       return toolCall('cwk', 'run_command', { command: 'curl https://example.com' })
     if (/run the tests/i.test(last.content)) {
-      return toolCall('c3', 'run_command', { command: 'python check.py' })
+      return toolCall('c3', 'run_command', { command: CARDED })
     }
     // Full auto's judge (0.1.9): the command named runs - the stand-in judge above finds one with JUDGE-RISKY risky.
     const judged = /^Judge 109: run (.+)$/.exec(last.content)
