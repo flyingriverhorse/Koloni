@@ -352,7 +352,7 @@ puts the files that clash together, and its next card merges. Told to go on, an 
 nothing in it touched - its card is withdrawn until it is done.
 
 Where origin is on GitHub the branch waits on the same card, with **Open pull request** beside **Merge**.
-A pull request leaves your machine: only your click opens one, with every question 0.1.13's card asks first
+A pull request leaves your machine: your click opens one - or the Orchestrator's `take_in`, past the cards its push asks (below) - with every question 0.1.13's card asks first
 (your commits origin lacks, git's config changed while the agents worked) said on the card once, and opened on your next
 click. `take_in` merges here by default - on a GitHub project too; it opens a pull request only by its
 `pull_request` way, past the same questions, each said at every call (a model's next call is not your yes). Where a

@@ -160,11 +160,13 @@ def test_a_secret_on_the_branch_is_still_refused(make_client, wait_run, project_
     client, cid, snap = finished(
         make_client, wait_run, project_dir, [text("it waits")], coder=coder
     )
-    model_of(client).by_agent["Lead"] += [take("merge"), take("pull_request", id="p"), text("no")]
-    wait_run(client, cid, said_later(client, cid, "take it in"), timeout=LONG)
-    for one in ("t", "p"):
+    lead = [take("merge"), take("pull_request", id="p"), take("discard", id="d"), text("no")]
+    model_of(client).by_agent["Lead"] += lead
+    snap = wait_run(client, cid, said_later(client, cid, "take it in"), timeout=LONG)
+    for one in ("t", "p", "d"):  # (the user's alone: no way of the model's decides it)
         assert result_of(model_of(client), one).startswith("WAITS: ")
     assert not (project_dir / "id_rsa").exists() and line(project_dir) == "two"
+    assert card(snap)["status"] == "kept" and snap["commands"] == []
 
 
 # --- pull request ----------------------------------------------------------------------------
@@ -270,3 +272,30 @@ def test_a_steering_files_row_says_the_fact_and_a_claude_settings_row_the_users_
     what = NOT_WRITTEN_UNATTENDED["agents.md"]
     assert notes["AGENTS.md"] == STEERS_NOTE.format(name="agents.md", what=what), notes
     assert notes[".claude/settings.json"] == ASKED_AT_EVERY_LEVEL.format(name=".claude"), notes
+
+
+def test_a_pull_request_the_cards_own_question_holds_waits_at_every_call(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    """Origin lacks the user's own commit (no `pushed_main`): the card says so once and the
+    user's next click goes; take_in's is told so at every call - after both its cards were Run,
+    nothing went up (the push's asking comes first: `_pr_now` reaches origin)."""
+    from tests.test_dal_takim import gh_calls
+
+    bare, log = github
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    for n in (1, 2):
+        model_of(client).by_agent["Lead"] += [take("pull_request", id=f"p{n}"), text("waits")]
+        run_id = said_later(client, cid, "open a pull request for it")
+        for _line in (1, 2):
+            asked = wait_status(client, cid, "waiting_approval")["commands"][-1]
+            client.post(f"/api/commands/{asked['id']}/approve", json={})
+        snap = wait_run(client, cid, run_id, timeout=LONG)
+        assert result_of(model_of(client), f"p{n}").startswith("WAITS: "), n
+    assert git(bare, "branch", "--list") == ""  # (gh was asked whether it can - never to open)
+    assert not [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
+    assert card(snap)["status"] == "kept"

@@ -1063,15 +1063,16 @@ class TakeInMixin(TakeInWaysMixin):
         its `way`, its Open pull request, past the push's own asking (`_pr_asked`) - where nothing
         kept it for the user (`why` on its record) and every file would go in with nobody asked.
         Any other card with "waits" (a plain copy's, made by a build before K3b-2) is the user's to
-        take in: `waiting.users_card`. A discard, of any card, destroys nothing that holds work
-        (`_left_kept`). No test runs, and none is asked about: the Orchestrator's judgement
-        (0.2.0). The decision and its record one step a Stop does not split."""
+        take in: `waiting.users_card`. A discard, of any card but one that is the user's alone,
+        destroys nothing that holds work (`_left_kept`). No test runs, and none is asked about:
+        the Orchestrator's judgement (0.2.0). The decision and its record one step a Stop does
+        not split."""
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
             name = session.get_one(Agent, merge.agent_id).name
             files, kept_why = list(merge.files), (merge.taken or {}).get("why")
             branch, state, folder = waiting_branch(merge), dict(merge.branch or {}), merge.kept_in
-        if way == "discard":
+        if way == "discard" and not (kept_why or _users_why(state)):
             return await to_its_end(self._left_kept(ctx, merge_id, name, said, branch, folder))
         if branch is None:
             return WAITS.format(why=waiting.users_card(name, files, folder))
@@ -1256,13 +1257,13 @@ def _pr_held(state: dict, pr: dict, look: dict, secret: list[str], unasked: bool
     )
     shown = {} if unasked else state  # (take_in's: nothing said counts as said to the user)
     if named and named != shown.get("named_shown"):
-        state["named_shown"] = named
+        shown["named_shown"] = named
         return PR_NAMED_SECRET.format(files=waiting.paths_said(named))
     if pr["asks"] and pr["asks"] != shown.get("asks_shown"):
-        state["asks_shown"] = pr["asks"]
+        shown["asks_shown"] = pr["asks"]
         return pr["asks"]
     if pr["config"] != state.get("config") and pr["config"] != shown.get("config_shown"):
-        state["config_shown"] = pr["config"]
+        shown["config_shown"] = pr["config"]
         return PR_CONFIG
     return None
 

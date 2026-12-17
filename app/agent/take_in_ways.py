@@ -118,9 +118,10 @@ class TakeInWaysMixin:
         branch: dict | None,
         folder: str | None,
     ) -> str:
-        """take_in's discard: what its Discard button would decide, past every hold - it destroys
-        nothing that holds work (`_left_waiting`) - and its record (`_by_lead`, the folder kept:
-        "left"). DISCARDED, with where the work is now: its branch at its commit, its folder."""
+        """take_in's discard: what its Discard button would decide, past every hold but a card that
+        is the user's alone (`_take_kept`) - it destroys nothing that holds work
+        (`_left_waiting`) - and its record (`_by_lead`, the folder kept: "left"). DISCARDED, with
+        where the work is now: its branch at its commit, its folder."""
         try:
             decided = await self.decide_kept(merge_id, "discard", said={"take_in": True})
         except git.Refused as exc:
