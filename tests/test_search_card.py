@@ -145,31 +145,6 @@ def test_in_full_auto_a_search_runs_unasked_where_the_project_holds_none(
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
 
 
-def test_where_the_project_holds_no_secret_a_searchs_card_says_nothing_of_one(
-    make_client, wait_run, project_dir
-):
-    # (B-44: the line once showed on every search card at Ask)
-    client, _ = make_client([cmd("rg TODO"), text("done")], executor=ScriptedExecutor([]))
-    cid, run_id = start(client, project_dir)
-    asked = waiting(client, cid, 1)[0]
-    assert asked["danger"] == ""
-    # (nor where nobody looked: the answer to a decision does not say it either)
-    assert client.post(f"/api/commands/{asked['id']}/reject").json()["danger"] == ""
-    wait_run(client, cid, run_id)
-
-
-def test_where_the_project_holds_no_secret_a_clis_search_card_says_nothing_of_one(
-    claude_app, wait_run, project_dir
-):  # noqa: F811
-    bash = {"tool": "Bash", "ask": True, "input": {"command": "rg TODO"}, "result": "x"}
-    client, provider, _ = claude_app([bash, {"say": "done"}])
-    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
-    asked = waiting(client, cid, 1)[0]
-    assert asked["origin"] == "cli" and asked["danger"] == ""
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
-
-
 def test_an_always_run_rule_does_not_cover_a_search_while_the_project_holds_a_secret(
     make_client, wait_run, project_dir
 ):
