@@ -177,10 +177,10 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
         shortcut: also a turn none of whose agents turns out to be a CLI or run a command;
         which will is not known yet as it begins.
         It also records, where gh is installed, whether the project's origin is on GitHub -
-        git's pr_comments goes by it, the same all through the turn (`_pr_offered`). At Full
-        auto, what a push goes by as it begins ("push", `push_judge.at_start`): a push of the
-        feature branch the judge decides is compared with it (`_push_takes`) - a turn begun at
-        another level has none: a card."""
+        git's pr_comments goes by it, the same all through the turn (`_pr_offered`). What a
+        push goes by as it begins ("push", `push_judge.at_start`): a push of the feature branch
+        the judge decides is compared with it (`_push_takes`) - a turn with no git read has
+        none: a card."""
         if ctx.root is None or ctx.run_id in self._git_at:
             return
         self._git_at[ctx.run_id] = None  # (None: no git, or not read - nothing to compare)

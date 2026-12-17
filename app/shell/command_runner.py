@@ -168,9 +168,9 @@ def _kept(judgement: dict | None, asks: bool, gate: bool) -> dict | None:
 
 
 def _free(ask: bool, disposable: dict | None, allows: bool) -> bool:
-    """Whether a delete found disposable goes without the level's own card: the caller found it so
-    in a turn the user watches (`allowed`) and, read again as it is decided, the app allows such
-    deletes (`allows`). What asks at every level is asked all the same."""
+    """Whether a delete found disposable goes without its card: the caller found it so in a turn
+    the user watches (`allowed`) and, read again as it is decided, the app allows such deletes
+    (`allows`). What asks for its own reason is asked all the same."""
     return ask and disposable is not None and disposable["allowed"] and allows
 
 
