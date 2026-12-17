@@ -48,7 +48,10 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
   )
   // Off: no judge.
   expect(askedSaid({ ...now, full_auto_judge: false, when_away: 'waits', spawn_approval: 'never' })).toBe(
-    'At Full auto no judge looks at commands: what the list does not stop runs. Every card waits for you. Sub-agents open without asking.',
+    'At Full auto no judge looks at commands: what the list does not stop runs. The Orchestrator answers its agents’ questions at once (on a CLI it leaves them to you). Sub-agents open without asking.',
+  )
+  expect(askedSaid({ ...now, when_away: 'waits' })).toContain(
+    'The Orchestrator answers its agents’ questions at once (on a CLI it leaves them to you); a sub-agent to open waits for you.',
   )
   // No model to ask: every such command waits for you, whatever Refuse and go on says.
   expect(askedSaid({ ...now, judge: { ...judge, now: null } })).toMatch(

@@ -184,8 +184,8 @@ export function useNewChatStart(settings: AppSettings): { patch: AppSettingsPatc
     <>
       <h3 id={id}>A new chat starts with</h3>
       <p className="choice-note">
-        Only chats you start from now on. A chat made before keeps its own level, Plan first and model - change those
-        under its message box.
+        Only chats you start from now on. A chat made before keeps its own Plan first and model - change those under its
+        message box.
       </p>
       <div role="group" aria-labelledby={id} className="set-sub">
         {/* (One level since 0.2.1: nothing to pick - the row is back where there are two.) */}

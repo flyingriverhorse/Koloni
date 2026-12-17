@@ -65,7 +65,7 @@ export function askedSaid(
 ) {
   const away =
     now.when_away !== 'lead'
-      ? 'Every card waits for you.'
+      ? `The Orchestrator answers its agents’ questions at once (on a CLI it leaves them to you)${now.spawn_approval === 'never' ? '' : '; a sub-agent to open waits for you'}.`
       : now.away_minutes === 0
         ? 'The Orchestrator answers what it safely can of a card at once.'
         : `When a card has waited ${times(now.away_minutes, 'minute')}, the Orchestrator answers what it safely can.`
