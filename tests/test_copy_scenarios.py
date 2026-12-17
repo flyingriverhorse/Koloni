@@ -476,7 +476,7 @@ def test_a_copy_holding_a_file_that_stands_over_later_turns_is_asked_about(
     (card,) = kept_cards(client, cid)["merges"]
     # (take_in is refused, naming the file: it is taken only on the user's click)
     answer = result_of(model, "t")
-    assert answer.startswith("WAITS: .claude/x: .claude: ") and "Nothing was taken in" in answer
+    assert answer.startswith("WAITS: .claude/x: .claude: ") and "Nothing was done with it" in answer
     assert files(card) == {".claude/x": "ready", "notes.txt": "ready"}
     (asked,) = [f for f in card["files"] if f["path"] == ".claude/x"]
     assert "at every permission level" in asked["note"]

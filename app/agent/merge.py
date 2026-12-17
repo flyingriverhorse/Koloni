@@ -29,6 +29,7 @@ from app.agent.words import (
     NO_TRIGGER_ALLOWS,
     OPEN,
     SECRET_IN_COPY,
+    STEERS_NOTE,
 )
 from app.checked import ledger, proof, request_kept
 from app.db.models import (
@@ -56,6 +57,7 @@ from app.todo import backlog
 from app.toolbox import web
 from app.workspace import (
     MAX_WRITE_BYTES,
+    NOT_WRITTEN_UNATTENDED,
     Workspace,
     WorkspaceError,
     _name,
@@ -68,20 +70,6 @@ from app.workspace import (
     unified_diff,
 )
 from app.workspace.project_view import hooks_folder
-
-# Measured 29 Oct: `npm ci` / `uv venv` in a copy empty the project's own node_modules /
-# .venv through the junction (`commands._REBUILDERS` asks them); a root lockfile rewritten from
-# any copy - whole or of one part - is the sign of such an install, so it is taken only on the
-# user's word (`_root_lock`). shortcut: a plain `npm install` at the root is not measured
-# through the junction; refuse the install itself if it is seen to prune the project's own.
-ROOT_LOCKS = frozenset(
-    {"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "uv.lock", "poetry.lock"}
-)
-ROOT_LOCK_ASKED = (
-    "{path}: a lockfile at the project root changed from a working copy, where the dependency "
-    "folders are the project's own, linked in: taken only on the user's word, at every "
-    "permission level"
-)
 
 # Why a file both sides changed is asked about as a whole, not merged line by line.
 ONE_SIDE_DELETED = "one side deleted it and the other changed it"
@@ -231,10 +219,7 @@ def _merge_file(
         "diff": diff,
         "additions": added,
         "deletions": removed,
-        "note": why.get(state)
-        or standing
-        and ASKED_AT_EVERY_LEVEL.format(name=standing)
-        or _root_lock(copy, path),
+        "note": why.get(state) or standing and _standing_note(copy.project, path, standing),
         "shown": [there, here],
         # Compared with the project alone: the card says so, and does not say "meanwhile".
         **({"two_way": True} if copy.two_way else {}),
@@ -290,7 +275,7 @@ def _branch_files(
     files: each with its diff from where the two parted - the first `MOST_BRANCH_DIFFS`, none
     of a secret (`git.branch_diffs`), and none of a file git does not diff as text. A file that
     waits for the user's word at this `level` as Take in has it - one that stands over later
-    turns, a root lockfile - says why in its note: no such branch is merged unasked. `held`:
+    turns - says why in its note: no such branch is merged unasked. `held`:
     files not committed, each with why (a secret given this turn, the project's own file
     there) - refused, as Take in refuses them; one the branch has all the same (an agent's own
     commit) is shown as the branch holds it.
@@ -316,9 +301,9 @@ def _branch_files(
             "path": path,
             "kind": {"A": "new", "D": "deleted"}.get(letter, "changed"),
             "state": "ready",
-            "note": ASKED_AT_EVERY_LEVEL.format(name=standing)
-            if (standing_asks(standing, level))
-            else _root_lock(copy, path),
+            "note": _standing_note(copy.project, path, standing)
+            if standing and standing_asks(standing, level)
+            else None,
             "diff": "\n".join(lines[hunk - 2 :]) if body and hunk is not None else None,
             "additions": sum(line.startswith("+") for line in body) if body else None,
             "deletions": sum(line.startswith("-") for line in body) if body else None,
@@ -563,15 +548,20 @@ def _is_stale(check: dict, files: dict[str, dict]) -> bool:
     )
 
 
+def _standing_note(project: Path, path: str, standing: str) -> str:
+    """A card's note on a file that stands over later turns (`standing`, its name): the fact alone
+    of one the Orchestrator takes in on its judgement - an instruction file, a file under .github
+    (`waiting._steers`) -, else why it is taken only on the user's word."""
+    from app.agent.waiting import _steers  # (it imports this module)
+
+    if standing in NOT_WRITTEN_UNATTENDED and _steers(Path(project), path):
+        return STEERS_NOTE.format(name=standing, what=NOT_WRITTEN_UNATTENDED[standing])
+    return ASKED_AT_EVERY_LEVEL.format(name=standing)
+
+
 def _kept_the_projects(one: dict) -> bool:
     """Whether a file is not taken because the user said the project's own is kept."""
     return one["state"] == "refused" and one.get("chose") == "project"
-
-
-def _root_lock(copy: copies.Copy, path: str) -> str | None:
-    """Why a lockfile at the project root changed from a working copy - whole
-    or of one part - is taken only on the user's word (`ROOT_LOCKS`); None for any other file."""
-    return ROOT_LOCK_ASKED.format(path=path) if path.casefold() in ROOT_LOCKS else None
 
 
 def _shown_again(one: dict, fresh: dict | None) -> None:

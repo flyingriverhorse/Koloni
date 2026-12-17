@@ -863,6 +863,14 @@ def _taken_undo(merge: Merge) -> str:
     """What takes a take-in back out: the user's Revert of each change where it is not committed,
     the git tool's revert of a merged branch's commit - none where its squash brought nothing (no
     commit on its card)."""
+    if merge.status == "discarded":
+        left = (merge.taken or {}).get("left")
+        kept = (
+            f"its branch {(merge.branch or {}).get('name')} is kept in git" if merge.branch else ""
+        )
+        return "; ".join(filter(None, [kept, left and f"its folder stays in {left}"])) or "-"
+    if (merge.commit or {}).get("state") == "pull_request":
+        return "the pull request is on GitHub: close it there"
     if not merge.branch:
         return "not committed: each change's own Revert under Changes takes it back"
     if sha := (merge.commit or {}).get("sha"):
@@ -884,12 +892,21 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     alone = "on the plan you approved" if taken.get("plan") else "on its own judgement"
     how = "quoting words it gave as yours" if words else alone
     n = f"{files} file{'' if files == 1 else 's'}"
+    # (0.2.1: its way is the card's - a pull request sent, or a discard that left it on its branch)
+    commit, branch = merge.commit or {}, (merge.branch or {}).get("name")
+    did = (
+        f"Discarded {name}'s work" + (f", left on branch {branch}" if branch else "")
+        if merge.status == "discarded"
+        else f"Sent {name}'s work as a pull request ({commit.get('url')})"
+        if commit.get("state") == "pull_request"
+        else f"Took {name}'s work into the project ({n})"
+    )
     return Decision(
         id=f"take_in:{merge.id}",
         at=utc(merge.decided_at or merge.created_at),
         kind="take_in",
         who="orchestrator",
-        what=f"Took {name}'s work into the project ({n}) - {how}",
+        what=f"{did} - {how}",
         quote=said(words),
         why=None,
         conversation_id=cid,

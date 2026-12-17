@@ -541,8 +541,8 @@ def test_a_cli_at_work_is_played_through_its_bridge_and_its_last_words_count(mea
 def test_the_clause_is_one():
     assert texts.MAY == (
         "You may take it in yourself when you judge it ready, unless the user said they want to "
-        "look at it first or that it should not go in yet. take_in puts it in; left alone it waits "
-        "on its card."
+        "look at it first or that it should not go in yet. take_in merges it, sends it as a pull "
+        "request or discards it; left alone it waits on its card."
     )
     assert not hasattr(texts, "TESTS_FACT") and "although" not in str(TAKE_IN_SCHEMA)
 
