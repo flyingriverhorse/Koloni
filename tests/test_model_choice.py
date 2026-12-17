@@ -74,7 +74,6 @@ def test_a_reason_is_asked_only_of_a_pick_that_could_be_had(team, wait_run, proj
         [
             step(pick("Reviewer", "Paid Api", id="a")),
             step(pick("Reviewer", "Fast", "nope", id="b")),
-            step(pick("Coder", "Codex", id="c")),
             text("did it myself"),
         ]
     )
@@ -82,7 +81,7 @@ def test_a_reason_is_asked_only_of_a_pick_that_could_be_had(team, wait_run, proj
     said = [told for _status, told in results(wait_run(client, cid, run_id))]
     # each is told what stands in its way, and not to give a reason for what cannot be had
     assert "no provider named Paid Api" in said[0] and "no model named nope" in said[1]
-    assert "Full auto" in said[2]
+    # (a native CLI's "only at Full auto" went with Auto-edit, 0.2.1: every chat is at it)
     assert not any("give why" in told for told in said)
 
 

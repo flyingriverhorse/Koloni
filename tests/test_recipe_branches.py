@@ -13,6 +13,9 @@ from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
 from app.teams.recipes import problems
 from tests.conftest import Gate, over
+from tests.test_candidates_evidence import (
+    _this_python_first,  # noqa: F401  (a fixture: autouse - at Full auto its python runs through the shell)
+)
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
