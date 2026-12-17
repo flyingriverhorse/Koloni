@@ -1,30 +1,26 @@
 """Slice 3b-C: the "Use it?" card - the card of a test command the Orchestrator named, where today's
-would offer Always run: Use it makes it the user's own on the project map (no rule of the chat's),
-Not this - the user's own click on it alone - turns it down until another line is named. No reader
-runs a line turned down, and nothing but the app's own page answers the card. Everywhere else the
-card is today's. (0.2.0: the card comes with run_checks' run - no answer's end runs the tests.)"""
+would offer Always run: Use it made it the user's own on the project map (no rule of the chat's),
+Not this turned it down until another line is named. The card lived only below Full auto and went
+with Auto-edit files in 0.2.1 (its tests with it); what stays is a line turned down before: no
+reader runs it, and it is said. (0.2.0: the card came with run_checks' run.)"""
 
 import pytest
-from sqlalchemy import select
 
 from app.agent import found_mixin
 from app.checked import proof, test_found
-from app.db.models import AllowedCommand, Command, Project
+from app.db.models import Project
 from app.llm.model_client import StepResult, ToolCallRequest
-from app.shell import cards
-from app.shell.commands import suggest_prefix
-from tests.conftest import TERMINAL, scaled
-from tests.fakes import Script, ScriptedExecutor
-from tests.keyed import NO_ORIGIN, OWN
+from tests.conftest import TERMINAL
+from tests.fakes import ScriptedExecutor
+from tests.keyed import OWN
 from tests.test_agent_writes import write
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
-from tests.test_found_scenarios import PYTEST, names, project
+from tests.test_found_scenarios import PYTEST, project
 from tests.test_proof_end_scenarios import PASS, asked
 
 pytestmark = pytest.mark.no_po  # (the Scout's own request would take a scripted step)
 
-TURNED = proof.NOT_RUN.format(why=found_mixin.TURNED_DOWN.format(command=PYTEST, where=""))
 ONE_TURN = [write("a.py", "x = 1\n"), asked(), text("done")]
 TWO_TURNS = [*ONE_TURN, write("a.py", "x = 2\n", "w2"), asked("k2"), text("done")]
 
@@ -61,18 +57,6 @@ def taken(client, snap) -> None:
         client.post(f"/api/file-changes/{change['id']}/approve", headers=OWN)
 
 
-def the_card(client, cid) -> dict:
-    """The one command card the turn waits on, once it does."""
-
-    def cards():
-        snap = client.get(f"/api/conversations/{cid}").json()
-        taken(client, snap)
-        return [c for c in snap["commands"] if c["status"] == "proposed"]
-
-    (card,) = until(cards)
-    return card
-
-
 def through(client, cid, run_id) -> dict:
     """The turn to its end - asking no command on the way."""
 
@@ -96,76 +80,7 @@ def rows_of(snap, run_id) -> list[tuple[str, str]]:
     return [(row["text"], row["state"]) for row in rows if row["kind"] == "tests"]
 
 
-def reason_of(client, command_id) -> str | None:
-    with client.app.state.session_factory() as session:
-        return session.get_one(Command, command_id).asked_reason
-
-
-# --- the card, and Use it ------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("mode", ["full_auto"])
-def test_use_it_makes_the_named_line_yours_with_no_rule_and_the_next_turn_asks_nothing(
-    make_client, project_dir, mode
-):
-    # (no count in its output: green only as the user's own - slice 1)
-    executor = ScriptedExecutor([Script(["all good\n"]), PASS])
-    client, _model = make_client(TWO_TURNS, executor=executor)
-    named_here(client, project_dir)
-    cid = chat(client, project_dir, mode)
-    first = say(client, cid)
-    card = the_card(client, cid)
-    shown = (card["command"], card["use_it"], card["suggested_prefix"], card["danger"])
-    assert shown == (PYTEST, True, "", ""), card
-    assert reason_of(client, card["id"]) == cards.USE_IT
-    # (no Decided for you: nothing judged it)
-    assert client.post(f"/api/commands/{card['id']}/seen", headers=OWN).status_code == 404
-    used = client.post(f"/api/commands/{card['id']}/approve", json={"remember": True}, headers=OWN)
-    assert used.status_code == 200, used.text
-    ((said, state),) = rows_of(through(client, cid, first), first)
-    assert state == "passed" and test_found.NO_COUNT not in said, said  # (yours in this pass)
-    seen = project(client, project_dir)
-    assert (seen["test_commands"], seen["tests_found"]) == ({"./": PYTEST}, {}), seen
-    with client.app.state.session_factory() as session:
-        assert session.scalars(select(AllowedCommand)).all() == []  # (no rule of the chat's)
-    second = say(client, cid, "more")
-    ((_said, state),) = rows_of(through(client, cid, second), second)
-    assert state == "passed" and len(executor.started) == 2, executor.started
-
-
-def test_use_it_in_a_part_puts_the_line_on_that_part(make_client, project_dir):
-    (project_dir / "web").mkdir()
-    (project_dir / "web" / "package.json").write_text("{}", encoding="utf-8")
-    client, _model = make_client(ONE_TURN, executor=ScriptedExecutor([PASS]))
-    named_here(client, project_dir, "web", "npm test")
-    cid = chat(client, project_dir)
-    first = say(client, cid)
-    card = the_card(client, cid)
-    assert (card["command"], card["cwd"], card["use_it"]) == ("npm test", "web", True), card
-    client.post(f"/api/commands/{card['id']}/approve", json={"remember": True}, headers=OWN)
-    through(client, cid, first)
-    seen = project(client, project_dir)
-    assert (seen["test_commands"], seen["tests_found"]) == ({"web/": "npm test"}, {}), seen
-
-
 # --- Not this --------------------------------------------------------------------------------
-
-
-def test_not_this_turns_it_down_and_no_later_turn_runs_or_asks_it(make_client, project_dir):
-    executor = ScriptedExecutor([])
-    client, model = make_client(TWO_TURNS, executor=executor)
-    named_here(client, project_dir)
-    cid = chat(client, project_dir)
-    first = say(client, cid)
-    card = the_card(client, cid)
-    assert client.post(f"/api/commands/{card['id']}/reject", headers=OWN).status_code == 200
-    assert rows_of(through(client, cid, first), first) == [(TURNED, "not_run")]
-    kept = project(client, project_dir)["tests_found"]["."]
-    assert (kept["command"], kept["refused"]) == (PYTEST, True), kept
-    second = say(client, cid, "more")
-    # (one row, never green, not the kept "no tests"; no card, no run, no question)
-    assert rows_of(through(client, cid, second), second) == [(TURNED, "not_run")]
-    assert executor.started == [] and len(model.calls) == 6
 
 
 def test_a_part_turned_down_beside_your_passing_command_keeps_the_checks_not_complete(
@@ -210,44 +125,6 @@ def test_a_part_turned_down_leaves_the_other_parts_said(make_client, project_dir
     assert sorted(rows) == sorted([(proof.NOT_RUN.format(why=turned), "not_run"), (note, "note")])
 
 
-def test_the_same_line_named_again_stays_turned_down_and_another_asks_once_more(
-    make_client, project_dir
-):
-    other = "python -m pytest -q tests"
-    executor = ScriptedExecutor([PASS, PASS])
-    client, _model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            names([{"command": PYTEST}]),
-            text("done"),
-            write("a.py", "x = 2\n", "w2"),
-            names([{"command": other}], "k2"),
-            text("done"),
-        ],
-        executor=executor,
-    )
-    named_here(client, project_dir, refused=True)
-    cid = chat(client, project_dir)
-    first = say(client, cid)
-    snap = through(client, cid, first)
-    (answer,) = [c["result"] for c in snap["tool_calls"] if c["name"] == "run_checks"]
-    # (no "or none": the Orchestrator's "no tests" never replaces a line turned down - Forget it)
-    said = (
-        'Not taken as a test command: "python -m pytest -q" - the user turned it down on its card'
-    )
-    assert f"{said} (Not this): name another" in answer and "or none" not in answer, answer
-    assert project(client, project_dir)["tests_found"]["."]["refused"] is True
-    assert executor.started == [] and rows_of(snap, first) == [(TURNED, "not_run")]
-    second = say(client, cid, "more")
-    card = the_card(client, cid)
-    assert (card["command"], card["use_it"]) == (other, True), card
-    once = client.post(f"/api/commands/{card['id']}/approve", json={"remember": False}, headers=OWN)
-    assert once.status_code == 200, once.text
-    through(client, cid, second)
-    kept = project(client, project_dir)["tests_found"]["."]
-    assert kept["command"] == other and "refused" not in kept, kept
-
-
 def test_forget_it_forgets_a_refusal(make_client, project_dir):
     client, _model = make_client(ONE_TURN, executor=ScriptedExecutor([]))
     pid = named_here(client, project_dir, refused=True)
@@ -256,90 +133,6 @@ def test_forget_it_forgets_a_refusal(make_client, project_dir):
     cid = chat(client, project_dir)
     run_id = say(client, cid)
     assert rows_of(through(client, cid, run_id), run_id) == [(proof.NO_COMMAND, "not_run")]
-
-
-def used_seen(monkeypatch, runner) -> list[str]:
-    """The calls whose card `_used` read (what the user said on it), as it reads them."""
-    seen, real = [], runner._used
-
-    def used(ctx, held, run, call_id):
-        seen.append(call_id)
-        return real(ctx, held, run, call_id)
-
-    monkeypatch.setattr(runner, "_used", used)
-    return seen
-
-
-@pytest.mark.parametrize("how", ["stopped", "not_from_the_page", "koloni_no"])
-def test_a_card_closed_any_other_way_than_the_users_click_marks_nothing(
-    make_client, wait_run, project_dir, monkeypatch, how
-):
-    # (Review Focus 5: no model answers this card - the turn stopped with it open, a request that
-    # does not come from the app's own page (an agent's command against its address), a no of
-    # KOLONİ's own that reaches the end pass as the user's would. Each reaches `_used`, which
-    # reads the card - a stop too: there it keeps what the user did say)
-    client, _model = make_client(ONE_TURN, executor=ScriptedExecutor([]))
-    seen = used_seen(monkeypatch, client.app.state.runner)
-    named_here(client, project_dir)
-    cid = chat(client, project_dir)
-    run_id = say(client, cid)
-    card = the_card(client, cid)
-    if how == "not_from_the_page":
-        for origin in (NO_ORIGIN, {"Origin": "http://localhost:3000"}):
-            for answer, body in (("reject", None), ("approve", {"remember": True})):
-                sent = client.post(
-                    f"/api/commands/{card['id']}/{answer}", json=body, headers=origin
-                )
-                assert sent.status_code == 403, sent.text
-    if how == "koloni_no":  # (as Stop all turns down a server's card: no page answered it)
-        assert client.portal.call(client.app.state.runner.commands.decide, card["id"], "reject")
-    else:
-        assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
-    wait_run(client, cid, run_id)
-    with client.app.state.session_factory() as session:
-        row = session.get_one(Command, card["id"])
-        assert (row.status, row.decided_at) == ("rejected", None)  # (KOLONİ's no, not yours)
-    assert seen == [card["tool_call_id"]], seen
-    kept = project(client, project_dir)
-    assert kept["tests_found"] == {".": {"command": PYTEST, "from": "orchestrator", "at": "x"}}
-    assert kept["test_commands"] == {}
-
-
-@pytest.mark.parametrize("answer", ["approve", "reject"])
-def test_a_stop_after_the_users_answer_keeps_it(
-    make_client, wait_run, project_dir, monkeypatch, answer
-):
-    # (review of 3b-C: Use it, then Stop while its run goes on - or Not this, then a Stop before the
-    # pass read it: the answer was lost, and the card came back)
-    import asyncio
-    import threading
-
-    client, _model = make_client(ONE_TURN, executor=ScriptedExecutor([PASS]))
-    runner, reached = client.app.state.runner, threading.Event()
-    real = runner.commands.run
-
-    async def run_then_wait(*args, **more):
-        said = await real(*args, **more)
-        reached.set()
-        await asyncio.Event().wait()  # (the turn is stopped here, after the user's answer)
-        return said
-
-    monkeypatch.setattr(runner.commands, "run", run_then_wait)
-    named_here(client, project_dir)
-    cid = chat(client, project_dir)
-    run_id = say(client, cid)
-    card = the_card(client, cid)
-    body = {"remember": True} if answer == "approve" else None
-    sent = client.post(f"/api/commands/{card['id']}/{answer}", json=body, headers=OWN)
-    assert sent.status_code == 200, sent.text
-    assert reached.wait(scaled(20)), "the run never came back"
-    assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
-    wait_run(client, cid, run_id)
-    kept = project(client, project_dir)
-    if answer == "approve":
-        assert (kept["test_commands"], kept["tests_found"]) == ({"./": PYTEST}, {}), kept
-    else:
-        assert kept["tests_found"]["."]["refused"] is True and kept["test_commands"] == {}, kept
 
 
 def test_a_run_refused_before_its_card_leaves_no_use_it_entry(
@@ -363,29 +156,6 @@ def test_a_run_refused_before_its_card_leaves_no_use_it_entry(
 
 
 # --- everywhere else: today's card --------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("command", "folder"),
-    [
-        (PYTEST, "lib"),  # (a folder the map has no part for)
-        (f"{PYTEST} && echo done", "."),  # (a line no rule could cover: no Always run today)
-    ],
-)
-def test_where_the_map_has_no_part_or_no_rule_could_cover_it_the_card_is_todays(
-    make_client, project_dir, command, folder
-):
-    (project_dir / "lib").mkdir()
-    client, _model = make_client(ONE_TURN, executor=ScriptedExecutor([]))
-    named_here(client, project_dir, folder, command)
-    cid = chat(client, project_dir)
-    run_id = say(client, cid)
-    card = the_card(client, cid)
-    shown = (card["use_it"], card["suggested_prefix"], reason_of(client, card["id"]))
-    assert shown == (False, suggest_prefix(command), "rule"), card
-    assert client.post(f"/api/commands/{card['id']}/reject", headers=OWN).status_code == 200
-    through(client, cid, run_id)
-    assert "refused" not in project(client, project_dir)["tests_found"][folder]  # (Reject: kept)
 
 
 def test_a_turned_down_entry_is_in_no_list_of_test_runs(tmp_path):
