@@ -131,8 +131,8 @@ class AtWorkMixin:
         # as data for the note left for an opener that went on (set in `_see_through`, taken in
         # `_comes_later`); gone at the turn's end.
         self._did: dict[str, str | None] = {}
-        # By turn, its candidates' evidence one at a time, and its test lines' yeses by folder.
-        self._evidence_held: dict[str, tuple[asyncio.Lock, dict[str, set[str]]]] = {}
+        # By turn, its candidates' evidence one at a time.
+        self._evidence_held: dict[str, asyncio.Lock] = {}
         # The API Orchestrator's background commands at work, by their call's id: (its turn, its
         # agent, its task) - and those of them over: (its turn, its agent), still read with
         # command_output from their record till the turn's end (`_shut_door`).

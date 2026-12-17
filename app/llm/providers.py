@@ -139,8 +139,8 @@ NOT_WATCHED: dict[tuple[str, str], tuple[str, ...]] = {
         # and .env (measured 27 Nov 2026); older versions were not measured again.
         # shortcut: said also for a role that may not run commands (`_no_shell`) - the safe side.
         "commands its own allow rules cover: they run without asking",
-        # Its own web search asks nothing at any level (`AgentRunner._approve`'s canary
-        # shortcut), where KOLONİ's search is asked below Full auto.
+        # Its own web search asks nothing (`AgentRunner._approve`'s canary shortcut), as KOLONİ's
+        # search does not.
         "its own web searches are not asked about (nor checked for the planted key)",
     ),
     # Reading only it has no hook (`AgyClient.run_native`: `hooked` is None, and `withheld`'s

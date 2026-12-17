@@ -406,8 +406,7 @@ async def compact_agent(agent_id: str, request: Request, session: Session = Depe
 
 
 async def _decide_role(call_id: str, decision: str, request: Request, session: Session) -> dict:
-    """A role an agent asked to create, or a path outside the project, waits on its tool
-    call."""
+    """A path outside the project, or a skill an agent asked to add, waits on its tool call."""
     call = session.get(ToolCall, call_id)
     if call is None:
         raise HTTPException(404, "tool call not found")
@@ -439,7 +438,7 @@ async def approve_call(
     body: ToolCallDecision | None = None,
     session: Session = Depends(get_session),
 ):
-    """Approve a tool call that waits on the user (new role, outside path, skill)."""
+    """Approve a tool call that waits on the user (outside path, skill)."""
     return await _decide_role(call_id, body.scope if body else "approve", request, session)
 
 

@@ -898,11 +898,11 @@ class LoopMixin:
         return ctx, info
 
     def _asks_first(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether a CLI at work with tools of its own must ask KOLONİ before each one acts: below
-        Full auto, or for a role not allowed all of NATIVE_NEEDS_TOOLS (as `team.cannot_pick` holds
-        one that does not ask) - unless it is started read-only (`reads_only`)."""
-        return not reads_only(ctx.model, ctx.tools) and (
-            not self._full_auto(ctx) or not set(NATIVE_NEEDS_TOOLS) <= set(ctx.tools)
+        """Whether a CLI at work with tools of its own must ask KOLONİ before each one acts: for a
+        role not allowed all of NATIVE_NEEDS_TOOLS (as `team.cannot_pick` holds one that does not
+        ask) - unless it is started read-only (`reads_only`)."""
+        return not reads_only(ctx.model, ctx.tools) and not set(NATIVE_NEEDS_TOOLS) <= set(
+            ctx.tools
         )
 
     def _steps_keep_model(self: "AgentRunner", ctx: Ctx, model) -> None:

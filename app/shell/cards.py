@@ -1,22 +1,15 @@
 """Why each command card was asked, kept on its record (`Command.asked_reason`).
-Also, on a card asked as no rule covers its line, why a rule whose words begin the line does not
-cover it (`kept_off`).
 
 Every word here is KOLONİ's: a card's reason is the gate's own family of it (`card_reason`, when
 the card opens - never an agent's words)."""
 
 import re
-from collections.abc import Iterable
 
-from app.db.models import ToolCall
 from app.shell.commands import (
     BUILT_TARGET,
     SEARCHES_FOLDER,
     SHARED_GIT,
-    _past_the_rule,
-    elsewhere,
     harms,
-    matches,
     names_secret,
 )
 
@@ -33,10 +26,11 @@ PLANTED_READ = (
     "that write stands, so none is offered - run it once or reject it"
 )
 PLANTED_SAYS = (PLANTED.partition("(")[0], PLANTED_READ.partition("(")[0])
-# Take in's check on a line not the user's, below Full auto - its card offers no rule.
+# Take in's check on a line not the user's, as old cards' reasons say it (none is made now).
 CHECK_ON_CARD = "a test command that is not yours: below Full auto it runs on its card"
-# The card of a test command the Orchestrator named, where it asks "Use it?" in place of
-# Run once · Always run · Reject (`FoundMixin._may_use`): Use it makes it the user's, no rule.
+# The card of a test command the Orchestrator named, where it asked "Use it?" in place of
+# Run once · Always run · Reject: Use it made it the user's, no rule (old cards' reason; Auto-edit
+# made them, none is made now).
 USE_IT = "use_it"
 
 # The families of why a card was asked, in KOLONİ's words (a parked card's why: `parked`).
@@ -76,7 +70,6 @@ _FAMILIES = (
     ("standing", r"(?:Names|Sets this project's git|Applies a patch)\b"),
     ("outside", r"(?:it names|it writes in|Climbs out|Makes a link|Opens a git worktree)\b"),
     ("web", r"web is off\b"),
-    ("rule", r"your rule “"),  # (`KEPT_OFF`)
     ("judge", r"KOLONİ's judge: "),  # (Full auto's judge's card: `risk_judge.CARD`)
 )
 _FAMILY = [(name, re.compile(pattern)) for name, pattern in _FAMILIES]
@@ -98,66 +91,15 @@ def family(sentence: str) -> str:
     )
 
 
-def card_reason(
-    judged: str,
-    instructions: bool,
-    why: str,
-    *,
-    searched: bool = False,
-    web_off: bool = False,
-    keep_running: bool = False,
-    use_it: bool = False,
-) -> str:
+def card_reason(judged: str, why: str, *, searched: bool = False, web_off: bool = False) -> str:
     """Why a card was asked (a `REASONS` key), as the gate saw it the moment it opened: the family
     of the sentence its card shows (the harm of `judged`, the command with its folder as `with_cwd`
     gives it; else `why`, the reason KOLONİ gave its call, `ToolCall.why_asked`, never a CLI's own
-    words: `CLI_ASKED`; else the folder search); else a secret file, web off, a server, or no rule
-    covered it at the chat's level - where that is a named test line's card that may ask "Use
-    it?" (`use_it`), `USE_IT`: nothing else asks it."""
-    said = harms(judged, instructions) or why or (SEARCHES_FOLDER if searched else "")
+    words: `CLI_ASKED`; else the folder search); else a secret file, web off, or another reason
+    ("rule": the family old cards of no rule had)."""
+    said = harms(judged, False) or why or (SEARCHES_FOLDER if searched else "")
     if said:
         return family(said)
     if names_secret(judged):
         return "secret"
-    return "web" if web_off else "server" if keep_running else USE_IT if use_it else "rule"
-
-
-# Why a rule whose words begin a line does not cover it, on its card - KOLONİ's words, never
-# the line's (an option is named only where it is one of `_SETTINGS`).
-KEPT_OFF = "your rule “{rule}” does not cover this line: {why} - run it once or reject it"
-ELSEWHERE_WHY = "it runs another package's or folder's own program"
-OPTION_WHY = "an option past the rule's words can run another program, fetch code or write outside"
-SETTINGS_WHY = "{option} has it read a settings file, which can load code"
-# npm's settings files by option (`--globalconfig=x`'s `node-options` can load an agent's code).
-_SETTINGS = ("--globalconfig", "--userconfig")
-
-
-def kept_off(command: str, rules: Iterable[str]) -> str:
-    """Why a rule whose words begin `command` does not cover it (`matches`): it runs in
-    another package or folder (`elsewhere`), or an option past the rule's words (up to `--`) is one
-    no rule covers (`_past_the_rule`) - a settings file's named; "" for none such (any other reason
-    is its card's own: a delete's, a shell's)."""
-    normal = " ".join(command.split())
-    for rule in rules:
-        if not rule or not (normal + " ").startswith(rule + " ") or matches(command, rule):
-            continue
-        extra = normal[len(rule) :].split()
-        if elsewhere(command):
-            return KEPT_OFF.format(rule=rule, why=ELSEWHERE_WHY)
-        if _past_the_rule(normal.split(), extra):
-            own = extra[: extra.index("--")] if "--" in extra else extra
-            named = next(
-                (one for word in own for one in _SETTINGS if word.split("=")[0] == one), ""
-            )
-            why = SETTINGS_WHY.format(option=named) if named else OPTION_WHY
-            return KEPT_OFF.format(rule=rule, why=why)
-    return ""
-
-
-def rule_kept_off(session, row, rules: list[str], below_full_auto: bool) -> None:
-    """Put on the card of a command `row` asked only as no rule covers it (`card_reason`'s
-    "rule"), below Full auto, why a rule whose words begin it does not (`kept_off`): in its call's
-    `why_asked`, where a card's reason is said (as for a program an agent wrote), if it has none."""
-    call = session.get(ToolCall, row.tool_call_id) if row.tool_call_id else None
-    if call is not None and row.asked_reason == "rule" and below_full_auto and not call.why_asked:
-        call.why_asked = kept_off(row.command, rules) or None
+    return "web" if web_off else "rule"

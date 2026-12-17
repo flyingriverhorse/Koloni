@@ -20,7 +20,6 @@ from app.agent.cards import (
     _links_in_copy,
     _needs_its_tools,
     _sandboxed,
-    needs_full_auto,
     sandbox_denied,
 )
 from app.agent.chain import busy_runs
@@ -188,10 +187,8 @@ class NativeMixin:
         """Why this agent cannot work as a CLI with tools of its own here, before anything is made
         for it; None where it can. Refused: a chat with no folder; a role not allowed both to write
         files and to run commands, for a CLI that neither asks first nor only reads, or that looks
-        at files only by running commands (unless it is started read-only for the role); and, for a
-        CLI that neither asks KOLONİ before a tool of its own nor only reads, any permission level
-        below Full auto (`needs_full_auto`). A CLI that asks over its own protocol is not held to
-        the level here: its requests are answered one by one (`_approve`)."""
+        at files only by running commands (unless it is started read-only for the role). A CLI that
+        asks over its own protocol has its requests answered one by one (`_approve`)."""
         who = ctx.provider or "this CLI"
         if ctx.root is None:  # (a plain chat runs its talker: `_steps`; never in no folder)
             return NATIVE_NEEDS_A_FOLDER.format(provider=who)
@@ -202,13 +199,7 @@ class NativeMixin:
             tool in ctx.tools for tool in NATIVE_NEEDS_TOOLS
         ):
             return NATIVE_NEEDS_THE_TOOLS.format(role=ctx.role, provider=who)
-        # (One that asks does so over its own protocol: `call_tool("approve", ...)`.)
-        if getattr(ctx.model, "asks", False):
-            return None
-        with self._factory() as session:
-            level = session.get_one(Conversation, ctx.cid).permission_mode
-        needs = needs_full_auto(ctx.model, level)
-        return needs.format(provider=who) if needs else None
+        return None
 
     async def _native_place(self: "AgentRunner", ctx: Ctx) -> tuple[str, str | None]:
         """Where a CLI with tools of its own works, one at a time (`_native_loop`), as (chat id,
@@ -323,26 +314,23 @@ class NativeMixin:
         self: "AgentRunner", ctx: Ctx, info: ModelInfo, hold: "_Hold"
     ) -> tuple[str, str | None]:
         """Run an agent that is a CLI working with its own tools for one turn: ("completed", None),
-        or ("failed", why) where it cannot start (`needs_full_auto`, or a working copy made with the
-        project's dependency folders linked in, which this CLI may not work in). A CLI that asks
-        KOLONİ for leave before a tool of its own acts (`asks`) is answered request by request, held
-        to its role's limits and the permission level (`_approve`); what it does without asking
-        (what its own settings allow) is recorded, not held. One that neither asks nor only reads
-        runs only at Full auto (`needs_full_auto`); one that only reads runs at every permission
-        level and for every role. KOLONİ writes down what the CLI does (a look at its folder after
-        each command and at the end), and runs the collaboration tools the CLI asks KOLONİ for
-        (`_native_work_call`). Every CLI's client is given the app's Longest command plus
-        `OVER_LONGEST` seconds as the most a command of its own may be at work (`command_most`;
-        none where no Longest command is set), but only Codex holds its commands to it: one past
-        it ends its turn, failed."""
+        or ("failed", why) where it cannot start (a working copy made with the project's dependency
+        folders linked in, which this CLI may not work in). A CLI that asks KOLONİ for leave before
+        a tool of its own acts (`asks`) is answered request by request, held to its role's limits
+        (`_approve`); what it does without asking (what its own settings allow) is recorded, not
+        held. One that only reads runs for every role. KOLONİ writes down what the CLI does (a look
+        at its folder after each command and at the end), and runs the collaboration tools the CLI
+        asks KOLONİ for (`_native_work_call`). Every CLI's client is given the app's Longest command
+        plus `OVER_LONGEST` seconds as the most a command of its own may be at work (`command_most`;
+        none where no Longest command is set), but only Codex holds its commands to it: one past it
+        ends its turn, failed."""
         self._schema_reports.pop(ctx.agent_id, None)  # (one handed back before is not this run's)
         who = ctx.provider or "this CLI"
         # A CLI that asks KOLONİ for leave before a tool of its own acts can be held to
-        # the role's limits and to the permission level; one that does not, cannot
-        # (`_native_refused`, before it got here).
+        # the role's limits; one that does not, cannot (`_native_refused`, before it got here).
         asks = bool(getattr(ctx.model, "asks", False))
         # A CLI that itself refuses whatever would change something has nothing to be
-        # asked about: it runs at every permission level and for every role.
+        # asked about: it runs for every role.
         reads = bool(getattr(ctx.model, "reads", False))
         ro = reads_only(ctx.model, ctx.tools)  # (started read-only)
         with self._factory() as session:
@@ -371,9 +359,6 @@ class NativeMixin:
             + (WEB if collaborates and not getattr(ctx.model, "own_web", True) else ())
         )
         offered = self._offered(ctx, [tool for tool in told.tools if tool in bridged], always=True)
-        # (One that asks does so over its own protocol: `call_tool("approve", ...)` below.)
-        if not asks and (needs := needs_full_auto(ctx.model, level)):
-            return "failed", needs.format(provider=who)
         off = self._off()
         withheld = tuple(
             what
@@ -487,8 +472,7 @@ class NativeMixin:
                 partial(self._observe, ctx, transcript, watch),
                 withheld=withheld,
                 linked=tuple(str(real) for real in copy.links.values()) if copy else (),
-                # (Not in a copy: what the copy's agent writes there goes straight in. A
-                # CLI that does not ask writes there unasked: only at Full auto, then.)
+                # (Not in a copy: what the copy's agent writes there goes straight in.)
                 # shortcut: what Codex writes in them is not on record (no look covers
                 # them, no diff, no revert); watch them as the project is if that matters.
                 # Never a folder to read in only: in one it is given a CLI may write unasked
@@ -497,9 +481,7 @@ class NativeMixin:
                 # Nor one that holds a place KOLONİ never opens (KOLONİ's own runtime, with
                 # its keys): in it only KOLONİ's own tools work, each path judged.
                 # Nor one that holds a folder to read in only: it would be open there too.
-                also=()
-                if copy or ro or not (asks or level == "full_auto")
-                else self._add_dirs(ctx),
+                also=() if copy or ro else self._add_dirs(ctx),
                 git_env=partial(copies.git_env, copy.root) if copy else None,
                 pass_env=pass_env,
                 denied=denied,

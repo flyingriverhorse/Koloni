@@ -76,12 +76,9 @@ class Proof:
     # throwaway copy; None: the work); and the failing tests that were failing before the turn.
     place: Workspace | None = None
     before_ids: list[str] = field(default_factory=list)
-    # The commands said yes to on a card, by the folder they ran in: a yes covers that text in
-    # that folder only - never another part's command of the same text.
-    yes: dict[str, set[str]] = field(default_factory=dict)
-    # Code style and types: each tool a card said no to this turn, (tool, folder) - its
-    # yes is the line's in `yes`, as a test command's; and whether a tool of it is set up for the
-    # turn's code (`KindsMixin._style_seen`, read once a pass off the event loop).
+    # Code style and types: each tool a card said no to this turn, (tool, folder); and whether a
+    # tool of it is set up for the turn's code (`KindsMixin._style_seen`, read once a pass off the
+    # event loop).
     style: set[tuple[str, str]] = field(default_factory=set)
     style_set_up: bool = False
     # The turn's first command that may have changed files off the record, and
@@ -410,19 +407,9 @@ class ProofMixin:
         on a task's words: it waits for its checks."""
         return ctx.run_id not in self._todo_turns
 
-    def _runs_unasked(self: "AgentRunner", ctx: Ctx, run: TestRun) -> bool:
-        """Whether KOLONİ's own run of `run` gets no card of the level's (`held.yes`): the user's
-        own command. At Full auto a line not the user's or CI's is judged as an agent's own command
-        is (`_tests_judged`). What asks at every level still asks - and, below Full auto, a line
-        whose program an agent wrote (`commands.run`'s `planted`), as for the user's own
-        command."""
-        return run.yours
-
     def _may_run_tests(self: "AgentRunner", ctx: Ctx, run: TestRun) -> Literal["run", "ask"] | str:
-        """As the Orchestrator's own run_command would be: "ask" - the user's own command, an Always
-        run rule, the part's own test and Full auto pass the level's card (what asks at every level,
-        and Full auto's judge, still ask), a command the Orchestrator named at Auto-edit gets
-        one card a turn in a turn the user watches (`_runs_unasked`); else why not."""
+        """As the Orchestrator's own run_command would be: "ask" - it runs, but what asks for a
+        reason of KOLONİ's, and Full auto's judge, still ask; else why not."""
         if off := web_off_reason(run.command, self._off()):
             return off
         return "ask"
@@ -448,8 +435,6 @@ class ProofMixin:
                 proof.NOT_RUN.format(why="the Orchestrator's answer is not on record"),
                 run.command,
             ), ""
-        if self._runs_unasked(ctx, run):  # (in its folder: no card of the level's for it)
-            held.yes.setdefault(run.cwd, set()).add(run.command.strip())
         slot = self._slot(runs)
         try:
             return await self._as_check(
@@ -538,14 +523,12 @@ class ProofMixin:
         look: dict = {"other": 0.0}
         try:
             judged = await self._tests_judged(ctx, run, line, ws.root)  # (as an agent's)
-            await self._may_use(ctx, run, line, call_id)  # (its card asks "Use it?")
             code, output, said, ended = await self._run_in_copy(
                 ctx,
                 ws,
                 line,
                 call_id,
                 ask=how == "ask",
-                once=held.yes.setdefault(run.cwd, set()),
                 cwd=run.cwd,
                 seconds=seconds,
                 where=in_slot,
@@ -567,7 +550,6 @@ class ProofMixin:
             self._used(ctx, held, run, call_id)
             raise
         finally:
-            self.commands.use_it.pop(call_id, None)  # (one refused before its card: none left)
             await self._window_close(copy, look)
             if True in taken:
                 slot.release()

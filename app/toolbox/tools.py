@@ -150,8 +150,8 @@ TOOL_SCHEMAS = [
 # a site out on the internet the user allows.
 BROWSER_HERE = (
     "This machine's pages (a preview you started with keep_running, or a file in the project), and "
-    "sites out on the internet: below Full auto one not on the user's list is asked about first; "
-    "never while nobody watches. On a site, sending a form, typing into a password field and "
+    "sites out on the internet: one the user marked Ask first is asked about first; never while "
+    "nobody watches. On a site, sending a form, typing into a password field and "
     "clicking Sign in, Pay, Buy and the like wait for the user's yes."
 )
 BROWSER_SCHEMAS = [

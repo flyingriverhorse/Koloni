@@ -1867,7 +1867,6 @@ class SpawnMixin:
                 ctx,
                 earlier,
                 role,
-                conversation.permission_mode,
                 provider,
                 would.pick_from,
             )
@@ -1927,7 +1926,6 @@ class SpawnMixin:
         ctx: Ctx,
         earlier: topics.Earlier,
         role: Role,
-        mode: str,
         today: Provider,
         may_pick: list[Entry],
     ) -> tuple[str, str | None] | None:
@@ -1965,7 +1963,7 @@ class SpawnMixin:
         model = _in_its_chat(ctx, self.providers.client(provider, model_name))
         tools = effective_tools(role.tools, self._caps(ctx))
         if cannot_pick(
-            _unasked(model), provider.name, mode, tools, role.name, _needs_its_tools(model, tools)
+            _unasked(model), provider.name, tools, role.name, _needs_its_tools(model, tools)
         ):
             return None
         return provider.id, model_name
@@ -2011,7 +2009,7 @@ class SpawnMixin:
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             own = app_settings(session)
-            mode, approval = conversation.permission_mode, app_settings(session).spawn_approval
+            approval = app_settings(session).spawn_approval
             max_depth, max_agents = own.spawn_max_depth, own.spawn_max_agents
             # The turn's allowance (`_opened_this_turn`); a recipe's step has one of its own
             # (what it draws).
@@ -2045,7 +2043,7 @@ class SpawnMixin:
         # Before anyone is asked: the user is not shown an agent that could not open. (By
         # the same rule as the table of who uses what says a pick cannot be had now.)
         cannot = chosen and cannot_pick(
-            _unasked(model), provider.name, mode, tools, role.name, _needs_its_tools(model, tools)
+            _unasked(model), provider.name, tools, role.name, _needs_its_tools(model, tools)
         )
         if cannot:
             raise ToolError(cannot)
@@ -2398,7 +2396,7 @@ class SpawnMixin:
         answered for the user, its why. It may answer only for an agent on its role's own model with
         no reason on record (no pick, tier, move or third opening), whose provider has room, the
         project within its month's budget - under Away, or after the app's away minutes where
-        `when_away` is "lead"; never for Full auto alone (`_decide_after`). `went_on`: its opener, a
+        `when_away` is "lead" (`_decide_after`). `went_on`: its opener, a
         CLI answered at once, goes on meanwhile and waits for nothing here."""
         future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
         self._spawn_decisions[child.agent_id] = future

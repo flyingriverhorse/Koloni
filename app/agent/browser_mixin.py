@@ -222,26 +222,24 @@ class BrowserMixin:
 
     async def _site(self: "AgentRunner", ctx: Ctx, call_id: str, url: str, host: str) -> bool:
         """Whether the agent opens `host`, a site out on the internet (`browser.site_of`), as a
-        web request is: unasked where the project allows it, at any level; at Full auto unasked
-        too, and not put on the list; a site marked Ask first on the web card at every level,
-        Full auto too; any other below Full auto on the card.
-        True: it is held for this browser alone (`Browser.once`) - This time, any yes for a
-        marked site, or Full auto's. Never in a backlog task's turn: refused there, not asked. A no
-        on the card is refused as the user's decision."""
+        web request is: unasked, and not put on the list - but a site the user blocked is refused,
+        and one marked Ask first goes on the web card.
+        True: it is held for this browser alone (`Browser.once`) - any yes for a marked site, or
+        an unmarked one. Never in a backlog task's turn: refused there, not asked. A no on the card
+        is refused as the user's decision."""
         if self._site_unwatched(ctx):
             raise _NobodyToAsk(SITE_UNWATCHED.format(host=host))
         marked = self._page_rules(ctx.cid).get(host)
         if marked is False:
             return False
-        if marked is None and self._full_auto(ctx):
+        if marked is None:
             return True
         asked = WebRequest(kind="page", method="GET", target=url, host=host)
         decision = await self._ask_web(ctx, call_id, asked)
         if decision == "reject":
             raise _NobodyToAsk(WEB_REJECTED.format(what="site"))
-        # (Allow this site wrote the rule, which holds as it stands; a marked site's yes is
-        # for this browser alone, whichever button.)
-        return decision == "once" or marked is True
+        # (a marked site's yes is for this browser alone, whichever button)
+        return True
 
     async def _page_stop(
         self: "AgentRunner",

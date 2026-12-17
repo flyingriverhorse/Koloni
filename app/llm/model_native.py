@@ -277,7 +277,7 @@ def _files(changes: object) -> list[tuple[str, str, object]]:
 
 
 # Seen live: Codex sent its patch as a command, `apply_patch <<'EOF'` with the patch in a
-# heredoc, and it came as a command card at Auto-edit. Only the whole command is one: the
+# heredoc, and it came as a command card. Only the whole command is one: the
 # delimiter quoted (nothing in it is expanded), no line of the patch ending the heredoc early,
 # nothing before or after it, and every path in the folder it runs in (none whole, none up).
 # Seen live: Copilot native in PowerShell sent its patch as a single-quoted here-string

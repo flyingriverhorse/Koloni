@@ -1445,11 +1445,11 @@ def stands_over_later_turns(ws: Workspace, rel: object) -> str | None:
     return next((one for one in found if one not in INSTRUCTION_FILES), found[0] if found else None)
 
 
-def standing_asks(standing: str | None, level: str) -> bool:
-    """Whether a write of a file that `stands_over_later_turns` (`standing`) is asked at `level`.
-    Every one at every level, but an instruction file alone at Full auto (`INSTRUCTION_FILES`):
-    later agents read it as the user's words, it runs nothing by itself."""
-    return bool(standing) and (level != "full_auto" or standing not in INSTRUCTION_FILES)
+def standing_asks(standing: str | None) -> bool:
+    """Whether a write of a file that `stands_over_later_turns` (`standing`) is asked: every one
+    but an instruction file alone (`INSTRUCTION_FILES`): later agents read it as the user's words,
+    it runs nothing by itself."""
+    return bool(standing) and standing not in INSTRUCTION_FILES
 
 
 def sha256_text(text: str | None) -> str | None:

@@ -51,11 +51,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# The actions that change the index alone: at Auto-edit they are not asked about, as a file's edit
-# is not - and so they are done with none of the repository's hooks (a `post-index-change` hook
-# would run unasked). (Not commit: it runs the repository's hooks - a typed `git commit` is a card
-# there too.)
-LOCAL = frozenset({"stage", "unstage"})
 # What a fetch, a pull and a push sign in with, of the variables a command is not given: the
 # tool's git keeps these - an ssh agent's socket is no secret by itself, and without it the push
 # the user approved cannot be made. Tokens stay withheld.
@@ -399,7 +394,7 @@ class GitToolMixin:
         # (nobody is asked for a yes that would be refused - looked at again as it is done)
         if _waits_for_agents(action, line) and (why := self._git_busy(ctx)):
             raise ToolError(why)
-        allowed, command_id, said = await self._git_gate(ctx, call_id, action, line, always)
+        allowed, command_id, said = await self._git_gate(ctx, call_id, line, always)
         if not allowed:
             return "denied", said
         # (a push on the user's word: KOLONİ's own git runs what was looked at, by its sha)
@@ -858,16 +853,11 @@ class GitToolMixin:
             self._set_call(ctx.cid, call_id, why_asked=why)
 
     async def _git_gate(
-        self: "AgentRunner", ctx: Ctx, call_id: str, action: str, line: str, always: bool | str
+        self: "AgentRunner", ctx: Ctx, call_id: str, line: str, always: bool | str
     ) -> tuple[bool, str, str]:
         """The command's gate for an action's line, run at the project's top: whether it may be
-        done, its command's id, and - where not - what the Orchestrator is told. At Auto-edit a
-        local action (`LOCAL`) is not asked about."""
+        done, its command's id, and - where not - what the Orchestrator is told."""
         root = Path(ctx.root or ".")
-        with self._factory() as session:
-            mode = session.scalar(
-                select(Conversation.permission_mode).where(Conversation.id == ctx.cid)
-            )
         # (Web off on the Tools page: what reaches the internet is asked at every level.)
         web_off = web_off_reason(line, self._off())
         ours = (
@@ -888,7 +878,6 @@ class GitToolMixin:
             call_id,
             line,
             always=bool(always or night),
-            reads=mode != "full_auto" and action in LOCAL,
             web_off=bool(web_off),
             cwd=".",
             judgement=judged,

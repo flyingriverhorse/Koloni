@@ -59,11 +59,6 @@ ASKS_FIRST = ("claude_cli", "codex_cli", "agy_cli", "copilot_cli")
 # What a CLI that works with its own tools, and does not ask first, does whatever it is
 # offered: only a role allowed all of these may work that way.
 NATIVE_NEEDS_TOOLS = ("write_file", "edit_file", "run_command")
-PICK_NEEDS_FULL_AUTO = (
-    "{provider} cannot be chosen now: it works with its own tools and cannot ask before it "
-    "writes or runs something, so it only runs at the Full auto permission level, which is "
-    "the user's to set. Choose another model, or leave provider out."
-)
 PICK_NEEDS_THE_TOOLS = (
     "{provider} cannot be chosen for the {role} role: there the CLI uses its own tools, "
     "which write files and run commands, and this role is not allowed to do both. Choose "
@@ -335,7 +330,7 @@ class Would:
     # model ("Only these models"). None when it may.
     refused: NotListed | None = None
     # Of the team guide (not `pick_from` alone: the role's list is judged too), the providers
-    # a pick could not open at the conversation's permission level, by name: why, as the
+    # a pick could not open for the role's tools, by name: why, as the
     # agent that picks one is told.
     cannot_pick: dict[str, str] = field(default_factory=dict)
     # Why an agent of the role would not work on that now though it is opened there: the
@@ -462,18 +457,15 @@ def not_listed(provider: Provider, model: str | None) -> NotListed | None:
 def cannot_pick(
     unasked: bool,
     provider: str,
-    mode: str,
     tools: Iterable[str],
     role: str,
     looks_by_running: bool = False,
 ) -> str | None:
-    """Why a provider cannot be picked for a sub-agent of a role, at a permission level
-    and with the tools that agent would have - or None. `unasked`: it is a CLI at work
-    with its own tools that neither asks KOLONİ first nor only reads; `looks_by_running`:
-    one that asks, but looks at files only by running commands, and is not started
-    read-only for these tools (`reads_only`). Nothing stands in the way of any other."""
-    if unasked and mode != "full_auto":
-        return PICK_NEEDS_FULL_AUTO.format(provider=provider)
+    """Why a provider cannot be picked for a sub-agent of a role, with the tools that agent
+    would have - or None. `unasked`: it is a CLI at work with its own tools that neither asks
+    KOLONİ first nor only reads; `looks_by_running`: one that asks, but looks at files only by
+    running commands, and is not started read-only for these tools (`reads_only`). Nothing stands
+    in the way of any other."""
     if (unasked or looks_by_running) and not all(tool in tools for tool in NATIVE_NEEDS_TOOLS):
         return PICK_NEEDS_THE_TOOLS.format(role=role, provider=provider)
     return None
@@ -526,7 +518,7 @@ def _in_step(
 
 
 def _in_the_way(
-    role: Role | None, step: Providers | None, has: list[str], mode: str, one: Provider
+    role: Role | None, step: Providers | None, has: list[str], one: Provider
 ) -> str | None:
     """What stands in the way of a provider for the role's agent, or None (part of `would_run`)."""
     if role is None:
@@ -535,9 +527,8 @@ def _in_the_way(
     # role short of NATIVE_NEEDS_TOOLS.)
     # shortcut: judged by the kind's table, not the client (`AgentRunner._needs_its_tools`);
     # `spawn_agent` judges the client again. Judge it here too if the two are seen to part.
-    # (Every native kind asks first today: none is passed over below Full auto.)
     return _in_step(role, step, has, one) or cannot_pick(
-        _runs(one) == RUNS_OWN, shown_name(one.name), mode, has, role.name
+        _runs(one) == RUNS_OWN, shown_name(one.name), has, role.name
     )
 
 
@@ -591,10 +582,8 @@ def would_run(
     whole = entries = guide(providers)
     if role is not None and role.pick_from is not None:
         entries = [entry for entry in entries if entry.provider_id in role.pick_from]
-    # By how the provider is set up (with no chat, as at the lowest level); `spawn_agent`
-    # asks the client itself, which is built from the same settings.
-    mode = conversation.permission_mode if conversation else "auto_edit"
-
+    # By how the provider is set up; `spawn_agent` asks the client itself, which is built from
+    # the same settings.
     has = (role.tools if tools is None else list(tools)) if role else []
     by_id = {one.id: one for one in providers}
     # (Over the whole guide, not `entries`: the role's list is the user's rule, held to no
@@ -602,7 +591,7 @@ def would_run(
     blocked = {
         entry.name: why
         for entry in whole
-        if (why := _in_the_way(role, step, has, mode, by_id[entry.provider_id]))
+        if (why := _in_the_way(role, step, has, by_id[entry.provider_id]))
     }
     would = Would(provider, model_id, source, entries, None, blocked)
     # What stands in a tier's way.
@@ -656,7 +645,7 @@ def would_run(
             model_id=model_id,
             source="tier",
         )
-    cannot = _in_the_way(role, step, has, mode, would.provider)
+    cannot = _in_the_way(role, step, has, would.provider)
     if _in_step(role, step, has, would.provider) and would.source != "role":
         # The conversation's or the first provider cannot be the recipe's step - the
         # next that can, in the user's order (of the role's own list), held to what a tier's
@@ -805,9 +794,8 @@ def judge_pick(
 def _judges(would: Would) -> Would:
     """`would` as a judge is asked on it.
     What holds a provider back from an agent's pick (`cannot_pick`: a CLI whose tools of its own
-    act unasked short of Full auto) is no matter for an answer with every tool off (`askable`
-    passes over one that keeps them). So Settings, which reads `would` at Auto-edit, does not hide
-    the Native Copilot that a Full auto turn's judge asks."""
+    act unasked, for a role short of their tools) is no matter for an answer with every tool off
+    (`askable` passes over one that keeps them)."""
     return replace(would, cannot_pick={})
 
 

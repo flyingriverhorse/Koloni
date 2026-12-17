@@ -607,8 +607,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         is). ("", record) - it runs, its record "fine";
         ("", None) - not judged; (`CARD`, record "risky") - its card; ("", record "refuse") - not
         run, its agent told so (`risk_judge.REFUSED`).
-        Judged in any turn of a chat at Full auto (`_full_auto`: a To-do task's too); not judged:
-        any other turn, a line the user lets
+        Judged in any turn (a To-do task's too); not judged: a line the user lets
         run or KOLONİ asks of anyway (`exempt`: a skill's script they allowed, a disposable
         delete, a reason in a working copy, a role that runs no command), the app's switch off
         (`AppSettings.full_auto_judge`, read at each command; every judge refused for want of
@@ -659,9 +658,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
             takes = takes or pushes
             if found != ("", None) and not takes:
                 return found
-            watched = self._full_auto(ctx)
-            if not watched:
-                return found if takes else ("", None)  # (a level changed meanwhile: its card)
             lock = _lock(pushed)
             judged = await self._risk_judging(ctx, command, cwd, root, known, takes, lock, spends)
             if takes and not (judged[1] or {}).get("looked"):
@@ -704,9 +700,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         """Whether the list's own card (`found`: its reason, and no record) is Full auto's judge's
         to decide: each harm of the line
         one it takes (`risk_judge.judges`), where it runs a fact (`known`), in a turn the user
-        watches at Full auto - not a To-do task's -, and what it names on the disk where it is
-        written (`risk_judge.on_disk`, under `root`). Auto-edit and every other turn nobody
-        watches keep the list as it is. `push`: a push's, whose line and
+        watches - not a To-do task's -, and what it names on the disk where it is written
+        (`risk_judge.on_disk`, under `root`). Every turn nobody watches keeps the list as it is.
+        `push`: a push's, whose line and
         repository `_push_takes` reads - the turn alone is looked at here."""
         reason, record = found
         line = with_cwd(command, cwd)
@@ -716,16 +712,15 @@ class RiskJudgeMixin(JudgeRoomMixin):
             and record is None
             and ctx.run_id not in self._todo_turns
             and (push or risk_judge.judges(line, shell))
-            and self._full_auto(ctx)
             and (push or risk_judge.on_disk(root, line))
         ):
             return False
         return self._watched(ctx)
 
     def _watched(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether the user watches this turn at Full auto: not a To-do task's - where the judge
-        decides in place of a card (the list's own, a read outside the project)."""
-        return ctx.run_id not in self._todo_turns and self._full_auto(ctx)
+        """Whether the user watches this turn: not a To-do task's - where the judge decides in
+        place of a card (the list's own, a read outside the project)."""
+        return ctx.run_id not in self._todo_turns
 
     async def _push_takes(
         self: "AgentRunner",
@@ -1090,9 +1085,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     def _turn_refusals(self: "AgentRunner", ctx: Ctx) -> tuple[int, int, bool] | None:
         """`risk_judge.refusals` of this turn's records, by all its agents - in a turn the user
-        watches at Full auto where they chose Refuse and go on (read at each command); None else."""
-        if not self._full_auto(ctx):
-            return None
+        watches where they chose Refuse and go on (read at each command); None else."""
         with self._factory() as session:
             if app_settings(session).judge_risky != "refuse":
                 return None

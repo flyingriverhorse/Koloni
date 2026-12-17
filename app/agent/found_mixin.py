@@ -18,7 +18,6 @@ from app.checked import ci_commands, ledger, proof, test_found
 from app.checked.proof import Row, TestRun
 from app.db.models import Command, Project, now
 from app.shell.cards import USE_IT
-from app.shell.commands import suggest_prefix
 from app.workspace import project_map
 
 if TYPE_CHECKING:
@@ -217,35 +216,12 @@ class FoundMixin:
         once, not on a reload: the page reads the project again."""
         self.bus.emit(ctx.cid, ctx.run_id, "project.changed", {"project_id": project_id})
 
-    async def _may_use(
-        self: "AgentRunner", ctx: Ctx, run: TestRun, line: str, call_id: str
-    ) -> None:
-        """Make the card of `run` - the line the Orchestrator named, as this pass runs it
-        (`line`) - ask "Use it?" in place of Run once · Always run · Reject (`USE_IT`, where
-        nothing but no rule asks it: `CommandRunner.run`). Only below Full auto, for the very line
-        named (none of the coverage flags), one an Always run rule could cover (`suggest_prefix`),
-        in a folder the map has a part for (the root is one). Else its card is the usual one.
-        shortcut: a line run with the coverage flags (pytest-cov or Vitest's coverage named in
-        the project: `coverage.tool_of`) keeps the usual card, which names the flagged line; run
-        that pass without the flags if such projects are seen to miss the card."""
-        if not run.named or line != run.command or not suggest_prefix(line):
-            return
-        if self._full_auto(ctx):
-            return
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            root = project.root_path if project is not None else None
-        key = test_found.folder_key(run.cwd)
-        if root is not None and await asyncio.to_thread(_part, root, key) is not None:
-            self.commands.use_it[call_id] = True
-
     def _used(self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, call_id: str) -> str:
         """Read what the user answered on this run's own card (`call_id`) and keep it. Where the
         user answered Always (`said_always`), the line is theirs in this very pass
         (`held.always`), and the command the Orchestrator named becomes their own command on the
-        map (`_named_yours`) - any chat's end check, and an Away job's, run it without the
-        level's card from then on (what asks at every level still asks, and below Full auto so
-        does a line whose program an agent wrote: `ProofMixin._runs_unasked`). A wider rule of a
+        map (`_named_yours`) - any chat's end check, and an Away job's, run it as the user's own
+        from then on (what asks for a reason of KOLONİ's still asks). A wider rule of a
         chat's (`python -m pytest`) lets it run without a card in that chat alone, and keeps
         nothing. On its "Use it?" card (`USE_IT`) Use it is that Always, with no rule (none
         offered); Not this - the user's own click alone: `decided_at`, set only by the app's own
@@ -287,9 +263,8 @@ class FoundMixin:
     def _named_yours(session, project: Project, run: TestRun, place: str) -> bool:
         """Always on the own card of a command the Orchestrator named: it becomes the user's own
         on the project map (`Project.test_commands`, by the part's path as the map has it:
-        `set_part_test`'s key), and KOLONİ keeps it no more: no card of the level's from then on,
-        its exit code enough (what asks at every level still asks, and below Full auto so does a
-        line whose program an agent wrote: `ProofMixin._runs_unasked`). Only while the entry
+        `set_part_test`'s key), and KOLONİ keeps it no more: its exit code enough (what asks for a
+        reason of KOLONİ's still asks). Only while the entry
         still names that very line. Not committed.
         shortcut: a folder the map has no part for is not moved (the map would not run it) - the
         chat's Always rule alone covers it, as for any other line; add the part if that is met.
