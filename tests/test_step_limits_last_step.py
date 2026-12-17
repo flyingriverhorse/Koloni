@@ -298,7 +298,7 @@ def test_a_session_stopped_at_its_last_step_ends_as_the_guard_said(settings_env,
             held(ctx)
 
         runner._hold_to_role = spent
-        cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
 
         def settled(snap):
             pending = [q for q in snap["questions"] if q["status"] == "pending"]
@@ -337,7 +337,7 @@ def test_a_sessions_last_word_is_held_to_the_turns_own_limit(settings_env, proje
             held(ctx)
 
         runner._hold_to_limit = spent
-        cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+        cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
         snap = until(client, cid, lambda s: s["runs"][0]["status"] in ("completed", "failed"), 30)
         assert (snap["runs"][0]["status"], snap["runs"][0]["error"]) == ("failed", over)
         assert [q for q in snap["questions"] if q["status"] == "pending"] == []

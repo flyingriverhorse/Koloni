@@ -135,7 +135,7 @@ def test_one_whose_card_waits_for_you_is_spared_and_looked_at_a_minute_later(
     make_client, project_dir
 ):
     client, clock, cid, _coder, _gate = living(
-        make_client, project_dir, [cmd("pytest -q"), text("A done")], "auto_edit", turn_hours=1
+        make_client, project_dir, [cmd("pytest -q"), text("A done")], "full_auto", turn_hours=1
     )
     until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     (ceiling,) = timers(clock, 3600.0)

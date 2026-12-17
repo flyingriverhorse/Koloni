@@ -945,7 +945,7 @@ def test_the_git_tool_s_push_of_main_at_auto_edit_is_a_card_whatever_rule(
     git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
     push = step(call("git", {"action": "push", "publish": True}, "g1"))
     client, _lead, judged, _executor = measured([text("ok"), push, text("done")], [], [])
-    pid, cid, first = go(client, pushed, "Hello.", mode="auto_edit")
+    pid, cid, first = go(client, pushed, "Hello.", mode="full_auto")
     wait_run(client, cid, first, 30)
     with client.app.state.session_factory() as session:
         session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix="git push"))

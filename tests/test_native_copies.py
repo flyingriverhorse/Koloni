@@ -419,7 +419,7 @@ def test_what_its_own_sub_agent_changes_goes_into_the_project_with_the_native_ag
         ],
         default_steps=LEAD,
     )
-    cid, run_id = begin(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, provider, mode="full_auto")
     # (Since slice 89b its Agent tool reaches KOLONİ through its hook: below Full auto, a card. Its
     # branch then waits on its card, as any agent's.)
     (asked,) = until(client, cid, lambda s: s["questions"], timeout=20)["questions"]
@@ -723,7 +723,7 @@ def test_an_agent_a_native_sub_agent_opens_works_in_its_copy_and_goes_in_with_it
         ).status_code
         == 201
     )
-    cid, run_id = begin(client, project_dir, provider, "auto_edit")
+    cid, run_id = begin(client, project_dir, provider, "full_auto")
     snap = until(client, cid, lambda s: s["questions"], timeout=20)
     by = {a["id"]: a["name"] for a in snap["agents"]}
     # each change is its maker's, and both are in the one copy

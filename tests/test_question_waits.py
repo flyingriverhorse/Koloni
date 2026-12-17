@@ -259,7 +259,7 @@ def test_a_question_in_line_behind_a_card_as_the_turn_ends_is_asked_when_its_tur
         later_script=[{"say": "Going on with median.", "phase": "final_answer"}],
         later_when="after your CLI had let go of it",
     )
-    cid, run_id = native_start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = native_start(client, project_dir, provider, mode="full_auto")
     card = until(client, cid, lambda s: s["tool_calls"], timeout=30)["tool_calls"][0]
     go.touch()
     until(client, cid, lambda s: _runs_of(runs) == ["start", "end"], timeout=30)
@@ -529,7 +529,7 @@ def test_a_read_left_waiting_on_its_outside_card_is_handed_on_like_a_question(
         later_when="after your CLI had let go of it",
         runs=str(runs),
     )
-    cid, run_id = session_start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = session_start(client, project_dir, provider, mode="full_auto")
     snap = until(client, cid, lambda s: s["tool_calls"] and s["tool_calls"][0]["outside_folder"])
     card_up.touch()
     runner = client.app.state.runner
@@ -565,7 +565,7 @@ def test_a_commands_card_whose_call_is_given_up_is_closed_as_before(
             {"say": "I gave up on the command."},
         ]
     )
-    cid, run_id = session_start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = session_start(client, project_dir, provider, mode="full_auto")
     until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"], timeout=30)
     go.touch()
     snap = wait_run(client, cid, run_id)
@@ -615,7 +615,7 @@ def test_a_page_read_its_cli_gives_up_on_while_its_web_card_waits_is_handed_on(
     )
     # (after the app starts: it sets the readers it finds)
     monkeypatch.setattr(app.toolbox.web, "readers", lambda: [_Reader()])
-    cid, run_id = session_start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = session_start(client, project_dir, provider, mode="full_auto")
     until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"], 30)
     go.touch()
     # Its next call is told the card still waits - no second card - and the first stays the user's.
@@ -657,7 +657,7 @@ def test_a_requests_card_whose_call_is_given_up_is_not_called_rejected(
             {"say": "I gave up on the request."},
         ]
     )
-    cid, run_id = session_start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = session_start(client, project_dir, provider, mode="full_auto")
     until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"], 30)
     go.touch()
     snap = wait_run(client, cid, run_id)
@@ -941,7 +941,7 @@ def test_a_question_handed_on_while_a_sibling_holds_the_place_leaves_the_place_f
     client.patch(
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": provider["id"]}, headers=OWN
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     runner = client.app.state.runner
     until(client, cid, lambda s: s["questions"], timeout=40)
     asked.touch()  # (B is opened now, and takes the place A stepped away from)

@@ -1847,7 +1847,7 @@ def test_an_agent_given_nothing_has_an_empty_list_whatever_was_there(
     from tests.test_spawn import spawn, wait_status
 
     client, _model = make_client([spawn("Coder"), text("c"), text("l")])
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="always")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
     kid = wait_status(client, cid, "waiting_approval")["agents"][1]
     with client.app.state.session_factory() as session:
         session.get_one(Agent, kid["id"]).facts_given = ["left-over"]

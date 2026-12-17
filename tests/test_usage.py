@@ -539,7 +539,7 @@ def test_a_cli_that_was_stopped_before_its_end_is_on_record_as_cut(
             {"hang": True},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     wait_status(client, cid, "waiting_approval")
     client.post(f"/api/runs/{run_id}/cancel")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "cancelled"

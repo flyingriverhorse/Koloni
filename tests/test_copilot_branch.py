@@ -29,7 +29,7 @@ pytestmark = needs_git
 ASKED = {"koloni": "ask_user", "args": {"question": "which greeting?", "options": ["hello", "hey"]}}
 # (below Full auto: there the Orchestrator would answer the question for the user; and there a
 # Copilot asks first only on protocol 4 - `P4`)
-ASKS = "auto_edit"
+ASKS = "full_auto"
 # (its apply_patch at protocol 4's hook: its create and edit there write nothing in the stand-in)
 PATCH = {
     "patch": "*** Begin Patch\n*** Update File: hello.py\n@@\n-print('hi')\n+print('hello')\n*** End Patch"

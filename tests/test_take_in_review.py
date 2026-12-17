@@ -282,7 +282,7 @@ def test_a_turn_the_user_did_not_start_has_take_in_too_and_nothing_goes_in_by_it
     wait_run(client, cid, run_id, timeout=LONG)
     model = model_of(client)
     assert "take_in" in offered(model)  # (the user's own turn)
-    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "auto_edit"})
+    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
     model.by_agent["Coder"] = [step(edit("three", "THREE-agent")), text("done")]
     model.by_agent["Lead"] += [SPAWN, take(id="t10"), text("done")]
     later = not_the_users(client, cid, "more")  # (not the user's word - `Run.by_user`)

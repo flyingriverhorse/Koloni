@@ -448,7 +448,7 @@ def test_each_candidate_has_its_own_tests_and_a_failure_at_the_start_is_not_its(
     # Coder 2's a.py breaks test_last_two - a file only its copy has decides it; test_known_bad
     # fails at the start, in both copies, and is said so - run there once for the two of them.
     client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "auto_edit", bad=True, repo=True)
+    cid, run_id = started(client, project_dir, "full_auto", bad=True, repo=True)
     pick, met = through_cards(client, cid)
     assert met == []  # (the user's own command: no card, as the end check runs it)
     question = pick["question"]
@@ -533,7 +533,7 @@ def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
         project_dir,
         "import a\nprint('1 passed' if a.last_two([1, 2, 3]) == [2, 3] else '1 failed')\n",
     )
-    cid, run_id = started(client, project_dir, "auto_edit", test=line, repo=True)
+    cid, run_id = started(client, project_dir, "full_auto", test=line, repo=True)
     pick, met = through_cards(client, cid)
     gate.wait_partial()  # (the lead heard the pick; the turn is held until the test has looked)
     assert met == []
@@ -585,7 +585,7 @@ def test_a_candidates_tests_run_in_its_copy_and_what_they_write_is_put_back(
 def test_a_candidate_that_changed_nothing_runs_no_test(make_client, wait_run, project_dir):
     client, _model = make_client(scripts(GOOD, None))
     line = check_py(project_dir)
-    cid, run_id = started(client, project_dir, "auto_edit", test=line)
+    cid, run_id = started(client, project_dir, "full_auto", test=line)
     pick, _met = through_cards(client, cid)
     assert f"Coder 2 (Local): {len(START)} - changed nothing." in pick["question"], pick["question"]
     assert len(lines_run(client)) == 1  # (Coder's alone)
@@ -595,7 +595,7 @@ def test_a_candidate_that_changed_nothing_runs_no_test(make_client, wait_run, pr
 def test_a_changed_test_file_is_flagged_on_the_card(make_client, wait_run, project_dir):
     changed = TESTS.replace("[1, 2, 3]", "[7, 2, 3]")
     client, _model = make_client(scripts(GOOD, GOOD, more=[write("test_a.py", changed, id="t")]))
-    cid, run_id = started(client, project_dir, "auto_edit")
+    cid, run_id = started(client, project_dir, "full_auto")
     pick, _met = through_cards(client, cid)
     assert "related tests passed: 2; 2 files, +4 −0; changed a test file · " in pick["question"], (
         pick["question"]
@@ -609,7 +609,7 @@ def test_a_line_the_orchestrator_named_is_asked_once_a_run_on_the_end_checks_car
     # Below Full auto a line not the user's gets the card the end check's run of it would get,
     # once a turn: the second candidate's run needs no second card.
     client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "auto_edit", named=True)
+    cid, run_id = started(client, project_dir, "full_auto", named=True)
     pick, met = through_cards(client, cid)
     assert [(one["command"], one["use_it"]) for one in met] == [(PYTEST, True)], met
     assert len(lines_run(client)) >= 2  # (both candidates', and the start's)
@@ -622,7 +622,7 @@ def test_a_card_turned_down_is_not_run_not_allowed_and_both_are_still_picked_fro
     make_client, wait_run, project_dir
 ):
     client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "auto_edit", named=True)
+    cid, run_id = started(client, project_dir, "full_auto", named=True)
     pick, met = through_cards(client, cid, decide=lambda one: "reject")
     assert met and {one["command"] for one in met} == {PYTEST}
     said = [one["tests"] for one in evidence(client, cid).values()]
@@ -660,7 +660,7 @@ def test_a_candidate_that_rewrote_the_test_commands_own_script_is_asked_again(
     line = check_py(project_dir)
     mine = "open('out.txt', 'w', encoding='utf-8').write('ran')\nprint('9 passed')\n"
     client, _model = make_client(scripts(GOOD, BAD, more=[write("check.py", mine, id="k")]))
-    cid, run_id = started(client, project_dir, "auto_edit", test=line, named=True)
+    cid, run_id = started(client, project_dir, "full_auto", test=line, named=True)
     pick, met = through_cards(client, cid)
     assert [one["command"] for one in met] == [line, line], met
     found = evidence(client, cid)
@@ -709,7 +709,7 @@ def test_a_slow_suite_with_none_related_is_not_run_never_passed(
         ),
     )
     client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "auto_edit", test=line)
+    cid, run_id = started(client, project_dir, "full_auto", test=line)
     pick, _met = through_cards(client, cid)
     assert pick["question"].count("tests not run (the suite is slow and none is related)") == 2
     assert lines_run(client) == []
@@ -760,7 +760,7 @@ def test_a_test_line_that_needs_the_web_is_not_run_while_the_web_is_off(
     with client.app.state.session_factory() as session:
         session.add(Flag(name="tool_off:http_request", value="1"))
         session.commit()
-    cid, run_id = started(client, project_dir, "auto_edit", test=line)
+    cid, run_id = started(client, project_dir, "full_auto", test=line)
     pick, met = through_cards(client, cid)
     assert web_off_reason(line, {"http_request"})  # (the end check's own rule holds it)
     why = "it reaches the internet while the web is off"  # (KOLONİ's words, not the line's)
@@ -778,7 +778,7 @@ def test_two_candidates_failing_alike_share_one_run_at_the_start_and_a_new_test_
     new_test = "def test_new():\n    assert False\n"
     more = [write("test_b.py", new_test, id="t")]
     client, _model = make_client(scripts(GOOD, GOOD + "# same\n", more=more))
-    cid, run_id = started(client, project_dir, "auto_edit", bad=True, test=WHOLE, repo=True)
+    cid, run_id = started(client, project_dir, "full_auto", bad=True, test=WHOLE, repo=True)
     pick, _met = through_cards(client, cid)
     found = evidence(client, cid)
     assert (found["Coder"]["new_failures"], found["Coder"]["at_start"]) == (
@@ -925,7 +925,7 @@ def test_the_starts_copy_is_made_outside_the_recipes_and_leaves_nothing_in_it(
     )
     steps, gate = held_open(scripts(GOOD, GOOD + "# same\n"))
     client, _model = make_client(steps)
-    cid, run_id = started(client, project_dir, "auto_edit", bad=known, repo=True)
+    cid, run_id = started(client, project_dir, "full_auto", bad=known, repo=True)
     pick, _met = through_cards(client, cid)
     gate.wait_partial()  # (the lead heard the pick; the turn is held until the test has looked)
     runner = client.app.state.runner
@@ -957,7 +957,7 @@ def test_where_the_start_cannot_be_rebuilt_a_failure_is_not_said_new(
 
     monkeypatch.setattr(copies, "make", no_start)
     client, _model = make_client(scripts(GOOD, BAD))
-    cid, run_id = started(client, project_dir, "auto_edit", bad=True, repo=True)
+    cid, run_id = started(client, project_dir, "full_auto", bad=True, repo=True)
     pick, _met = through_cards(client, cid)
     assert (
         "related tests failed: 1 (not checked against the start: the start could not be rebuilt)"
@@ -972,13 +972,13 @@ def test_a_new_conftest_is_flagged_as_changing_how_the_tests_run(
 ):
     steer = "def pytest_collection_modifyitems(items):\n    items[:] = []\n"
     client, _model = make_client(scripts(GOOD, BAD, more=[write("conftest.py", steer, id="c")]))
-    cid, run_id = started(client, project_dir, "auto_edit")
+    cid, run_id = started(client, project_dir, "full_auto")
     pick, _met = through_cards(client, cid)
     assert "changed how the tests run (conftest.py)" in pick["question"], pick["question"]
     wait_run(client, cid, run_id, timeout=60)
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_a_candidate_whose_role_runs_no_command_has_its_tests_asked_or_not_run(
     make_client, wait_run, project_dir, mode
 ):

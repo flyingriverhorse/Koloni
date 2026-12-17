@@ -17,7 +17,7 @@ from tests.test_todo_chat import ended, snap, task, turns
 OWN = {"Origin": "http://127.0.0.1:8790"}
 
 
-def chat_of(client, pid, mode="auto_edit"):
+def chat_of(client, pid, mode="full_auto"):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     answer = client.patch(f"/api/conversations/{cid}", json={"permission_mode": mode}, headers=OWN)
     assert answer.status_code == 200, answer.text
@@ -44,7 +44,7 @@ def test_at_ask_a_try_agains_command_waits_on_its_card(make_client, project_dir)
         [step(call("run_command", {"command": "echo hi"}, "k1")), text("done")]
     )
     pid, (a,) = setup(client, project_dir, "a")
-    cid = chat_of(client, pid, "auto_edit")
+    cid = chat_of(client, pid, "full_auto")
     task_turn(client, cid, a)
     until(lambda: turns(client, cid) and turns(client, cid)[-1]["status"] == "waiting_approval")
     (asked,) = [c for c in snap(client, cid)["commands"] if c["status"] == "proposed"]

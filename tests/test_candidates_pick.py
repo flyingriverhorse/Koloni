@@ -99,13 +99,10 @@ def test_with_no_judges_word_kolonis_own_order_picks():
     assert candidates_pick._chosen(level, [], None) is None  # (none passed)
 
 
-def test_a_pick_is_kolonis_word_at_every_level_and_asked_of_nobody():
-    class Runner:
-        _pick_names = {"r": {"Coder": "a1"}}
-
-    assert candidates_pick.no_card(Runner(), "r", False, ["Coder"])
-    assert candidates_pick.no_card(Runner(), "r", True, ["Coder"])
-    assert not candidates_pick.no_card(Runner(), "other", False, ["Try again"])  # (a failure's)
+def test_a_card_of_one_option_is_kolonis_word_and_asked_of_nobody():
+    assert candidates_pick.no_card(["Coder"])  # (a pick's)
+    assert candidates_pick.no_card(["Try again"])  # (a failed step's, tried once more)
+    assert not candidates_pick.no_card(["Try again", "Skip", "Stop"])
 
 
 # --- live ----------------------------------------------------------------------------------------
@@ -113,7 +110,7 @@ def test_a_pick_is_kolonis_word_at_every_level_and_asked_of_nobody():
 
 def test_the_highest_score_goes_on_with_no_card(make_client, wait_run, project_dir):
     client, _model = make_client(scripts("x", "ab\n"))
-    cid, run_id = started(client, project_dir, "auto_edit")
+    cid, run_id = started(client, project_dir, "full_auto")
     approve_measures(client, cid, 1)  # (asked about as any command at this level, once a run)
     snap = wait_run(client, cid, run_id, timeout=90)
     no_card(snap)
@@ -252,7 +249,7 @@ def test_evolve_with_no_measure_command_is_one_round(make, wait_run, project_dir
         },
         judge,
     )
-    cid, run_id = started(client, project_dir, "auto_edit", measure=None, ready="Evolve")
+    cid, run_id = started(client, project_dir, "full_auto", measure=None, ready="Evolve")
     snap = wait_run(client, cid, run_id, timeout=120)
     no_card(snap)
     coders = [a for a in snap["agents"] if a["name"].startswith("Coder")]

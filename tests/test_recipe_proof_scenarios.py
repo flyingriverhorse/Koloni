@@ -369,7 +369,7 @@ def test_a_check_whose_command_the_user_declined_stops_the_recipe_not_checked(
             ]
         ),
     )
-    cid, run_id = bugfix_run(client, project_dir, mode="auto_edit")
+    cid, run_id = bugfix_run(client, project_dir, mode="full_auto")
     # (R4: the Debugger's reproduction asks first - run once; then the Tester's is declined.)
     snap = until(client, cid, lambda s: [c for c in s["commands"] if c["status"] == "proposed"])
     (repro,) = [c for c in snap["commands"] if c["status"] == "proposed"]

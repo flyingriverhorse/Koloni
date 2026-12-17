@@ -36,7 +36,7 @@ def picked(make_client, wait_run, project_dir, first, second):
     Auto-edit: KOLONİ picks (T4: no card; no Judge model here, its order) - the other's result is
     said after the pick. The one picked, and the turn's end."""
     client, _model = make_client(scripts(first, second))
-    cid, run_id = plain_started(client, project_dir, "auto_edit", measure=None)
+    cid, run_id = plain_started(client, project_dir, "full_auto", measure=None)
     snap = wait_run(client, cid, run_id, timeout=60)
     said = " ".join(one or "" for one in results(snap))
     (done,) = re.findall(r"KOLONİ's pick: (Coder(?: 2)?)\b", said)

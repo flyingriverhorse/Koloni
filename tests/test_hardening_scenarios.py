@@ -40,7 +40,7 @@ def link(outside, inside):
         pytest.skip(f"no hard links here: {exc}")
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 @pytest.mark.parametrize(
     "change",
     [write("inside.txt", "changed\n"), edit("inside.txt", "outside", "changed")],

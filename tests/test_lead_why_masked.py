@@ -25,7 +25,7 @@ def test_the_reason_for_a_card_the_orchestrator_answered_is_kept_masked(
         [CODER, ask(), says("By date", why=why), text("Sorted by date."), text("done")]
     )
     clock = held(client)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", when_away="lead", away_minutes=10)
+    cid, run_id = begin(client, project_dir, mode="full_auto", when_away="lead", away_minutes=10)
     wait_status(client, cid, "waiting_approval")
     (timer,) = lead_timers(clock, 600.0)
     fire(client, timer)

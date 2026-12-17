@@ -120,7 +120,7 @@ def test_a_hand_change_in_the_project_while_an_asking_cli_works_in_its_copy_is_o
         [{"koloni": "ask_user", "args": {"question": "Go on?"}}, {"say": "Done."}],
         default_steps=LEAD,
     )
-    cid, run_id = begin(client, project_dir, provider, "auto_edit")
+    cid, run_id = begin(client, project_dir, provider, "full_auto")
     snap = until(client, cid, lambda s: s["questions"], timeout=20)
     (project_dir / "notes.md").write_text("by hand\n", encoding="utf-8")
     client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
@@ -143,7 +143,7 @@ def test_a_secret_file_changed_by_hand_beside_a_cli_in_its_copy_is_named_and_kep
         default_steps=LEAD,
     )
     (project_dir / ".env").write_text("KEY=old-value-1\n", encoding="utf-8")
-    cid, run_id = begin(client, project_dir, provider, "auto_edit")
+    cid, run_id = begin(client, project_dir, provider, "full_auto")
     snap = until(client, cid, lambda s: s["questions"], timeout=20)
     (project_dir / ".env").write_text("KEY=new-value-2\n", encoding="utf-8")
     client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
@@ -294,7 +294,7 @@ def test_what_a_native_codex_sub_agent_would_write_straight_into_the_project_is_
         ],
         default_steps=LEAD,
     )
-    cid, run_id = begin(client, project_dir, provider, "auto_edit")
+    cid, run_id = begin(client, project_dir, provider, "full_auto")
     snap = until(client, cid, lambda s: s["questions"], timeout=20)
     assert sorted(changes(snap)) == [("mine.txt", "in_copy", "cli")]
     assert hello(project_dir) == "print('hi')\n"  # never written
@@ -931,7 +931,7 @@ def test_apply_on_a_kept_card_does_not_delete_a_file_that_was_refused(
         assert not folder.exists() and list((tmp_path / "elsewhere").iterdir()) == []
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_a_copy_taken_in_while_the_app_runs_is_kept_while_it_holds_a_file_that_was_refused(
     make_client, wait_run, project_dir, tmp_path, mode
 ):

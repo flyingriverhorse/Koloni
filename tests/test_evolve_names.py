@@ -4,8 +4,6 @@ gives, a module after -m, a test's node id, the program a shell or an interprete
 file a wrapper runs a script from - never a bare word of the command that is none of these.
 Pure: the same on every platform (no disk, no shell)."""
 
-import asyncio
-import contextlib
 import inspect
 from types import SimpleNamespace
 
@@ -160,28 +158,13 @@ def test_the_table_holds_twenty_of_each():
 
 @pytest.mark.parametrize(("command", "path"), FLAG)
 def test_a_remembered_yes_is_not_reused_where_the_command_names_a_changed_file(command, path):
-    """The three readers of `names_one` (the measure's remembered yes, the candidate's flag, a
-    test line's remembered yes) ask again / flag for every must-flag row, as at d9c03a65."""
-    asyncio.run(_measured_once_is_none(command, path))
+    """The reader of `names_one` left (the candidate's flag) flags every must-flag row, as at
+    d9c03a65 (the measure's remembered yes went with Auto-edit, 0.2.1)."""
     assert _flagged_measured(command, path)
 
 
 class _Runner(SimpleNamespace):
-    """The least of a runner the measure's yes and the candidate's flag read."""
-
-    def _full_auto(self, _ctx):
-        return True
-
-    @contextlib.asynccontextmanager
-    async def _handing_over(self, _ctx):
-        yield
-
-
-async def _measured_once_is_none(command: str, path: str) -> None:
-    runner = _Runner(_measure_yes={"r": {command.strip()}}, _measure_asking={})
-    ctx = SimpleNamespace(run_id="r")
-    async with CandidatesMixin._measure_once(runner, ctx, command, [path]) as once:  # type: ignore
-        assert once is None, (command, path)  # (the yes given is not reused: asked again)
+    """The least of a runner the candidate's flag reads."""
 
 
 def _flagged_measured(command: str, path: str) -> bool:

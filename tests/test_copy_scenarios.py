@@ -94,7 +94,7 @@ def test_where_the_user_is_asked_there_is_one_card_for_an_agent(
             step(write("CLAUDE.md", "B", "w2")),
             text("A done"),
         ],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     (card,) = kept_cards(client, cid)["merges"]
     assert files(card) == {"AGENTS.md": "ready", "CLAUDE.md": "ready"}
@@ -122,7 +122,7 @@ def test_a_card_that_is_turned_down_leaves_the_project_as_it_was(
             step(write("AGENTS.md", "A")),
             text("A done"),
         ],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     (card,) = kept_cards(client, cid)["merges"]
     assert client.post(f"/api/merges/{card['id']}/reject").status_code == 200
@@ -142,7 +142,7 @@ def copies_left(settings_env):
 
 
 @pytest.mark.parametrize("how", ["stop", "stop_everything"])
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_stop_keeps_an_unfinished_agents_work_for_the_user_and_nothing_in_the_project(
     make_client, wait_run, project_dir, monkeypatch, mode, how
 ):
@@ -220,7 +220,7 @@ def test_stop_while_a_finished_agents_card_waits_keeps_its_work_for_the_user(
             step(call("spawn_agent", {"role": "Coder", "task": "do it"}, "s")),
             held.step(text("done")),
         ],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     (card,) = kept_cards(client, cid)["merges"]
     held.wait_partial()  # (the turn is still on as its card waits)
@@ -283,7 +283,7 @@ def looping(tag):
     return [RuntimeError(f"the model went away ({tag})")]
 
 
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_agents_that_stop_unfinished_keep_their_work_and_do_not_hold_up_the_lead(
     make_client, wait_run, project_dir, monkeypatch, mode
 ):
@@ -349,7 +349,7 @@ def test_an_agent_that_goes_on_after_it_stopped_gets_its_kept_copy_back(
             text("A2 done"),
         ],
         lead=GO_ON,
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = until(
         client,
@@ -417,7 +417,7 @@ def gated_go_on(make_client, project_dir, coder):
             *coder,
         ],
         lead=[GO_ON[0], gate.step(GO_ON[1]), GO_ON[2]],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     (kept,) = kept_cards(client, cid)["merges"]  # (git's own time, before the Lead's next step)
     gate.wait_partial()
@@ -448,7 +448,7 @@ def test_after_the_user_discarded_its_kept_card_a_stopped_agent_can_go_on(
     assert not (project_dir / "CLAUDE.md").exists()
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_a_copy_holding_a_file_that_stands_over_later_turns_is_asked_about(
     make_client, wait_run, project_dir, monkeypatch, mode
 ):

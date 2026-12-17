@@ -239,7 +239,7 @@ def test_the_turn_waits_until_the_last_decision(make_client, wait_run, project_d
     )
     # sub-agents open without asking; their work asks (no git here: each works in the project
     # itself, and the Coder's write of AGENTS.md, which steers agents, waits on its own card)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = until(client, cid, lambda s: s["file_changes"] and s["commands"])
     assert snap["runs"][0]["status"] == "waiting_approval"
     change, asked = snap["file_changes"][0], snap["commands"][0]

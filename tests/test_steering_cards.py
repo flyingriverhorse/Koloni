@@ -68,7 +68,7 @@ def test_after_a_wait_a_change_is_made_when_the_file_is_as_the_waiter_read_it(
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    run_id = claims_start(client, cid, permission_mode="auto_edit")
+    run_id = claims_start(client, cid, permission_mode="full_auto")
 
     # (0.2.0: no git here - both work in the project itself, each change of AGENTS.md asked on
     # its own card while its agent holds the file, as before slice 19b)
@@ -118,7 +118,7 @@ def test_a_change_is_not_reverted_around_the_agent_that_is_changing_the_file_now
     # another agent now holds the file: its own change waits for the user (0.2.0: no git
     # here, it works in the project itself and its change is asked on its own card), nothing
     # is written to the project yet - so nothing but the claim stands in the way of the revert
-    other = claims_start(client, second, permission_mode="auto_edit")
+    other = claims_start(client, second, permission_mode="full_auto")
     snap = until(client, second, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
     assert agent(snap, "Writer")["copy"] == {"state": "no_branch"}
     refused = client.post(f"/api/file-changes/{change['id']}/revert")
@@ -148,7 +148,7 @@ def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_
         default_steps=[claims_edit("'hello'", "'two'", path=AGENTS), text("done")],
     )
     client.headers["Origin"] = ORIGIN
-    second, other = start_on(client, project_dir, provider, "auto_edit")
+    second, other = start_on(client, project_dir, provider, "full_auto")
     proposed = until(
         client, second, lambda s: any(f["status"] == "proposed" for f in s["file_changes"])
     )
@@ -186,7 +186,7 @@ def test_a_rejected_powershell_patch_writes_nothing_and_closes_its_card(
     client, provider = copilot_native(
         [{"shell": here_string(add), "touches": {"AGENTS.md": "x"}}, {"say": "ok"}]
     )
-    cid, run_id = copilot_start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = copilot_start(client, project_dir, provider, mode="full_auto")
     card = card_for(client, cid, here_string(add))
     client.post(f"/api/commands/{card['id']}/reject")
     snap = wait_run(client, cid, run_id)
@@ -207,7 +207,7 @@ def test_a_change_approved_while_its_agents_turn_is_held_is_on_record_at_once(
     client, model = make_client({"Lead": [step(write("AGENTS.md", "A")), text("done")]})
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    a = talk(client, pid, permission_mode="auto_edit", lead_hands_code=False)  # (the Lead writes)
+    a = talk(client, pid, permission_mode="full_auto", lead_hands_code=False)  # (the Lead writes)
     run_a = go(client, a)
     snap = until(client, a, lambda s: s["runs"][0]["status"] == "waiting_approval")
     change = snap["file_changes"][0]["id"]
@@ -242,7 +242,7 @@ def test_another_agents_approved_steering_write_while_a_command_waits_is_not_the
         },
         executor=ScriptedExecutor([Script(["1 passed\n"])]),
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     # (0.2.0: no git here - both work in the project itself, the Coder's AGENTS.md asked on the
     # change's own card)
     snap = until(client, cid, lambda s: s["file_changes"] and s["commands"])

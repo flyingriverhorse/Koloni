@@ -121,7 +121,7 @@ def interrupted(settings_env, project_dir, branch=None):
         assert (
             client.patch(
                 f"/api/conversations/{cid}",
-                json={"permission_mode": "auto_edit", "spawn_approval": "never"},
+                json={"permission_mode": "full_auto", "spawn_approval": "never"},
             ).status_code
             == 200
         )

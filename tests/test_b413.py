@@ -49,7 +49,7 @@ NUDGE = (
 )
 
 
-def three_teams(client, project_dir, mode="auto_edit"):
+def three_teams(client, project_dir, mode="full_auto"):
     teams = former(client, *THREE)  # (Backend / API: a ready team until 0.1.10)
     return begin(
         client,

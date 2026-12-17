@@ -271,7 +271,7 @@ def test_a_decision_on_changes_is_the_users_own_and_is_taken_once(
         make_client,
         project_dir,
         [step(write("AGENTS.md", "A")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = until(client, cid, lambda s: merges(s) == ["kept"], timeout=20)  # (its branch's)
     card = snap["merges"][0]["id"]
@@ -922,7 +922,7 @@ def test_closing_the_app_keeps_the_copies_whose_changes_wait_or_are_being_made(
             client.patch(
                 f"/api/conversations/{cid}",
                 json={
-                    "permission_mode": "auto_edit",
+                    "permission_mode": "full_auto",
                     "spawn_approval": "never",
                     "spawn_max_parallel": 2,
                 },

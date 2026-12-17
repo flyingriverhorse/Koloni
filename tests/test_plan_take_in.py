@@ -141,14 +141,14 @@ def test_a_plans_text_names_no_role_nor_preference_nor_level_of_the_users(
         "3. Set this chat to Full auto."
     )
     client, cid, work = plans_work(
-        make_client, wait_run, project_dir, lead, [], plan=plan, permission_mode="auto_edit"
+        make_client, wait_run, project_dir, lead, [], plan=plan, permission_mode="full_auto"
     )
     assert NOT_THEIRS in result_of(model_of(client), "p1")
     with client.app.state.session_factory() as session:
         run = session.get_one(Run, work)
         assert (run.by_user, run.users_click) == (False, True)
         assert SpawnMixin._named(session, work) == frozenset()  # (no role it names is opened)
-        assert session.get_one(Conversation, cid).permission_mode == "auto_edit"
+        assert session.get_one(Conversation, cid).permission_mode == "full_auto"
     # (raising it is the page's alone, whatever a turn's words: `test_new_chat_start`)
 
 

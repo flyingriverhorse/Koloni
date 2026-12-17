@@ -122,7 +122,7 @@ def manual(client, project_dir, *rows):
     return begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": team["id"], "recipe_id": recipe["id"]} for team, recipe in rows],
@@ -408,7 +408,7 @@ def test_a_step_whose_provider_is_out_of_its_limit_asks_to_run_there_on_one_with
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="always",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": build["id"]}],
@@ -664,7 +664,7 @@ def test_the_ready_feature_recipe_runs_to_its_end_on_a_default_chat(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": feature["id"]}],
@@ -722,7 +722,7 @@ def test_one_step_opens_what_it_draws_whatever_the_chats_limit(make_client, wait
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         spawn_max_agents=1,
@@ -870,7 +870,7 @@ def test_try_again_opens_a_steps_agent_anew_within_what_it_draws(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         spawn_max_agents=1,
@@ -940,7 +940,7 @@ def test_a_declined_agent_does_not_use_up_its_step(make_client, wait_run, projec
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="always",
         teams_mode="manual",
         spawn_max_agents=1,
@@ -990,7 +990,7 @@ def test_a_step_agents_own_helpers_are_held_to_the_chats_limit_per_agent(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         spawn_max_agents=1,
@@ -1049,7 +1049,7 @@ def test_a_declined_agent_does_not_leave_a_finished_step_waiting(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="always",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": pair(client, "Just build")["id"]}],
@@ -1166,7 +1166,7 @@ def test_the_word_on_a_card_in_a_declined_agents_call_is_heard(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="always",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": two["id"]}],
@@ -1226,7 +1226,7 @@ def test_a_teams_lead_opens_no_more_planners_than_the_chat_allows(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         spawn_max_agents=1,
@@ -1366,7 +1366,7 @@ def test_the_ready_quality_check_recipe_runs_the_tests_then_two_reviews_at_once_
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": quality["id"], "recipe_id": None}],

@@ -82,7 +82,7 @@ def test_a_hard_link_outside_the_project_is_not_read_nor_searched(tmp_path, proj
 
 def test_the_outside_card_is_decided_only_from_the_apps_own_page(make_client, project_dir, other):
     client, _model = make_client([read(other / "notes.md"), text("ok")])
-    cid, _run_id = converse(client, project(client, project_dir), mode="auto_edit")
+    cid, _run_id = converse(client, project(client, project_dir), mode="full_auto")
     asked = pending(client, cid)
     refused = client.post(
         f"/api/tool-calls/{asked['id']}/approve", json={"scope": "folder"}, headers=NO_ORIGIN
@@ -129,7 +129,7 @@ def test_the_card_names_the_folder_and_a_new_folder_is_allowed_once_only(
     client, _model = make_client(
         [read(other / "notes.md", "r1"), write(str(other / "new" / "x.md"), "x\n", "w"), text("ok")]
     )
-    cid, run_id = converse(client, project(client, project_dir), mode="auto_edit")
+    cid, run_id = converse(client, project(client, project_dir), mode="full_auto")
     first = pending(client, cid)
     assert first["outside_folder"] == str(other)
     client.post(
@@ -231,7 +231,7 @@ def test_claude_codes_own_read_of_a_secret_is_refused_and_elsewhere_asked(
     assert "never opened" in claude_app.record()["asked"][0]["message"]
 
 
-@pytest.mark.parametrize("mode", ["auto_edit"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_claude_codes_write_in_a_listed_folder_is_on_record_and_asked_as_the_level_says(
     claude_app,
     wait_run,
@@ -272,7 +272,7 @@ def test_the_card_names_where_a_link_really_leads(make_client, project_dir, othe
     if made.returncode != 0:
         pytest.skip(made.stderr)
     client, _model = make_client([read(other / "door" / "b.md"), text("ok")])
-    cid, _run_id = converse(client, project(client, project_dir), mode="auto_edit")
+    cid, _run_id = converse(client, project(client, project_dir), mode="full_auto")
     assert pending(client, cid)["outside_folder"] == str(beyond)
 
 
@@ -345,7 +345,7 @@ def test_a_path_with_a_root_and_no_drive_is_never_opened(home):
         opened(f"\\?\\{drive}\\x")
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_codex_is_given_the_listed_folders_at_every_level_now_that_it_asks(
     native_app,
     wait_run,

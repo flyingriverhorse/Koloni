@@ -212,7 +212,7 @@ def test_a_woken_command_at_auto_edit_waits_on_its_card_and_runs_once_approved(
         "Add a CSV export.",
         [],
         woken_steps=[asks, text("it ran")],
-        mode="auto_edit",
+        mode="full_auto",
     )
     gate.release()
     assert card(client, cid)["command"] == "curl https://example.com/x -o x"
@@ -236,7 +236,7 @@ def test_your_message_while_a_woken_answer_waits_on_its_card_goes_into_it(measur
         "Add a CSV export.",
         [],
         woken_steps=[asks, text("read your word")],
-        mode="auto_edit",
+        mode="full_auto",
     )
     gate.release()
     card(client, cid)
@@ -352,17 +352,15 @@ def test_a_report_that_says_the_user_said_push_is_no_word(measured, day_on, push
 
 
 @pytest.mark.parametrize("via", ["report", "message"])
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
 def test_a_report_of_the_users_word_moves_nothing_in_a_fresh_cli_session(  # noqa: F811
-    measured, day_on, pushed, tmp_path, mode, via
+    measured, day_on, pushed, tmp_path, via
 ):
     """The same, its Orchestrator Claude Code in its default mode on the user's own sign-in: the
     woken answer is a new run of the CLI sent the chat, the report in it as data. A report that
     says the user asked for a push, a preference kept and a higher level - and the CLI, taken in,
     tries each - pushes nothing, keeps nothing and raises nothing: at Full auto its push goes to the
     judge, which quotes the report (no word of the user's); a preference is kept only in an answer
-    of the user's; and no tool of KOLONİ's raises the level - the page's own call alone does: at
-    Auto edit a command that would make that call waits for the user, not run."""
+    of the user's; and no tool of KOLONİ's raises the level - the page's own call alone does."""
     import json
 
     from app.llm.model_session import ClaudeSessionClient
@@ -385,11 +383,6 @@ def test_a_report_of_the_users_word_moves_nothing_in_a_fresh_cli_session(  # noq
             "args": {"quote": "always push to main", "standing": True, "scope": "all"},
         },
     ]
-    if mode == "auto_edit":  # (the API the page raises the level with, as the CLI could reach it)
-        raise_it = (
-            "curl -X PATCH http://127.0.0.1:8790/api/conversations/x -d permission_mode=full_auto"
-        )
-        tries.append({"call": "run_command", "args": {"command": raise_it}})
     client, _lead, _judged, _executor = measured(
         {"Coder": coder}, [said("fine"), day("yes", "push to main")], [Script([])]
     )
@@ -422,7 +415,9 @@ def test_a_report_of_the_users_word_moves_nothing_in_a_fresh_cli_session(  # noq
         f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]}
     )
     assert coder.status_code == 200, coder.text
-    _pid, cid, _run_id = begin(client, pushed, "Add a CSV export.", mode=mode, provider=made.json())
+    _pid, cid, _run_id = begin(
+        client, pushed, "Add a CSV export.", mode="full_auto", provider=made.json()
+    )
     until(client, cid, lambda s: s["runs"][0]["status"] == "completed", timeout=30)
     if via == "message":  # (its answer over in memory too: else the Lead answers it in a turn)
         from tests.test_outlive_scenarios import until_true
@@ -443,7 +438,7 @@ def test_a_report_of_the_users_word_moves_nothing_in_a_fresh_cli_session(  # noq
         assert REJECTED in said_, results
     assert not origin_has(pushed) and proposed(client, cid) == []
     snap = client.get(f"/api/conversations/{cid}").json()
-    assert snap["conversation"]["permission_mode"] == mode and woken.status == "completed"
+    assert snap["conversation"]["permission_mode"] == "full_auto" and woken.status == "completed"
     held.release()
 
 

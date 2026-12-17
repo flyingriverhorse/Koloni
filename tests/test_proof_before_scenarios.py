@@ -438,7 +438,7 @@ def test_at_ask_with_a_named_line_no_second_card_is_raised(make_client, wait_run
         executor=executor,
     )
     named(client, project_dir, PYTEST)
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     assert (

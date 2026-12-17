@@ -163,7 +163,7 @@ def test_where_the_project_holds_no_secret_a_clis_search_card_says_nothing_of_on
 ):  # noqa: F811
     bash = {"tool": "Bash", "ask": True, "input": {"command": "rg TODO"}, "result": "x"}
     client, provider, _ = claude_app([bash, {"say": "done"}])
-    cid, run_id = start_claude(client, project_dir, provider, "auto_edit")
+    cid, run_id = start_claude(client, project_dir, provider, "full_auto")
     asked = waiting(client, cid, 1)[0]
     assert asked["origin"] == "cli" and asked["danger"] == ""
     client.post(f"/api/commands/{asked['id']}/reject")

@@ -236,7 +236,7 @@ def probe(make_client, project_dir, mode, step):
 def test_at_ask_a_look_into_koloni_worktrees_runs_with_no_card(make_client, wait_run, project_dir):
     tree_in(project_dir, "worktrees")
     client, cid, executor = probe(
-        make_client, project_dir, "auto_edit", cmd("ls .koloni/worktrees")
+        make_client, project_dir, "full_auto", cmd("ls .koloni/worktrees")
     )
     snap = wait_run(client, cid, client.get(f"/api/conversations/{cid}").json()["runs"][0]["id"])
     assert [(c["status"], c["danger"]) for c in snap["commands"]] == [("exited", "")]
@@ -277,7 +277,7 @@ def test_at_full_auto_another_agents_tree_and_the_settings_still_ask(
 def test_at_auto_edit_a_file_tool_write_into_a_tree_is_a_card(make_client, project_dir, path):
     tree_in(project_dir, "worktrees")
     client, cid, _executor = probe(
-        make_client, project_dir, "auto_edit", write(path, "#!/bin/sh\n")
+        make_client, project_dir, "full_auto", write(path, "#!/bin/sh\n")
     )
     wait_status(client, cid, "waiting_approval")
     assert not (project_dir / path).is_file() or (project_dir / path).read_text() != "#!/bin/sh\n"

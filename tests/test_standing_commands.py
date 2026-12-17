@@ -272,7 +272,7 @@ def test_b307_at_full_auto_native_codexs_live_lines(native_app, wait_run, projec
 
 
 @pytest.mark.parametrize(
-    "mode, name", [("full_auto", ".github\\x.yml"), ("auto_edit", "AGENTS.md")]
+    "mode, name", [("full_auto", ".github\\x.yml"), ("full_auto", "AGENTS.md")]
 )
 def test_b307_one_that_writes_one_still_waits(make_client, wait_run, project_dir, mode, name):
     executor = ScriptedExecutor([])
@@ -676,7 +676,7 @@ def test_at_full_auto_an_ordinary_command_is_not_asked(make_client, wait_run, pr
     assert snap["commands"][0]["status"] == "exited" and len(executor.started) == 1
 
 
-@pytest.mark.parametrize("mode", ["auto_edit"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_below_full_auto_a_read_of_agents_md_runs_unasked_as_any_read(
     make_client, wait_run, project_dir, mode
 ):

@@ -26,7 +26,7 @@ def test_a_search_with_no_query_is_refused_before_anybody_is_asked(
         make_client,
         project_dir,
         [step(call("web_search", {"query": "  "}, "s")), text("done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = wait_run(client, cid, go(client, cid)["id"])
     assert results(snap, "web_search") == [("failed", "error: missing required argument: query")]
@@ -39,7 +39,7 @@ def test_a_server_switched_off_while_the_user_is_asked_is_not_called(
     client, _ = make_client([step(call("fake__echo", {"text": "hi"})), text("done")])
     made, record, _ = server(client, tmp_path)
     give(client, "Lead", "fake")
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     off = client.patch(f"/api/mcp-servers/{made['id']}", json={"enabled": False})
     assert off.status_code == 200, off.text
@@ -62,7 +62,7 @@ def test_a_skill_for_a_role_that_is_not_there_or_a_teams_lead_is_refused_before_
             text("could not"),
         ]
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     said = {t["provider_call_id"]: (t["status"], t["result"]) for t in snap["tool_calls"]}
     assert said["k1"] == ("failed", "error: there is no role named Nobody"), said

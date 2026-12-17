@@ -70,7 +70,7 @@ def test_at_ask_codexs_command_is_a_card_and_runs_once_approved(
             {"say": "Tests pass."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert (asked["status"], asked["command"], asked["origin"]) == ("proposed", "pytest -q", "cli")
     assert not (project_dir / "ran.txt").exists()  # nothing ran before the yes
@@ -96,7 +96,7 @@ def test_at_ask_a_rejected_command_is_declined_and_never_runs(
     client, provider, _ = native_app(
         [{"run": "pytest -q", "touches": {"ran.txt": "x"}}, {"say": "Left it."}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -113,7 +113,7 @@ def test_a_card_left_open_longer_than_the_silence_limit_does_not_end_codex(
     project_dir,  # noqa: F811
 ):
     client, provider, _ = native_app([{"run": "pytest -q"}, {"say": "ok"}], timeout=2)
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     time.sleep(5)  # the user is thinking: Codex waits for the answer, and says nothing
     client.post(f"/api/commands/{asked['id']}/approve", json={})
@@ -161,7 +161,7 @@ def test_a_deleting_command_is_a_card_where_commands_are_asked_and_marked_as_del
     # As for Claude Code's own Bash and KOLONİ's own commands (slice 90): no allow-list rule
     # ever covers it, and at Full auto too it is a card (K-fullauto-sorma: harm asks there).
     client, provider, _ = native_app([{"run": "rm -rf build"}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert asked["command"] == "rm -rf build" and asked["danger"]
     client.post(f"/api/commands/{asked['id']}/reject")
@@ -271,7 +271,7 @@ def test_a_standing_files_each_file_of_a_patch_is_its_own_card(
     client, provider, _ = native_app(
         [{"write": "CLAUDE.md", "content": "made\n", "also": [str(other)]}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     for path in ("CLAUDE.md", "GEMINI.md"):
         card = proposed(client, cid, path)
         assert "+made" in card["diff"]
@@ -293,7 +293,7 @@ def test_a_standing_files_a_change_to_a_file_is_asked_in_words_with_its_diff(
     client, provider, _ = native_app(
         [{"write": "AGENTS.md", "content": "changed\n"}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert "Codex wants to use its Edit tool on AGENTS.md" in question["question"]
     assert "+changed" in question["question"]  # what it would change, as Codex said it
@@ -824,7 +824,7 @@ def test_the_command_inside_codexs_powershell_line_is_what_is_judged(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "auto_edit", "provider_id": provider["id"]},
+        json={"permission_mode": "full_auto", "provider_id": provider["id"]},
         headers=origin,
     )
     assert client.post(
@@ -868,7 +868,7 @@ def test_the_command_inside_double_quotes_is_what_is_judged(
     client, provider, _ = native_app(
         [{"run": DOUBLE.format("Remove-Item -Recurse 'build'")}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
     assert asked["command"] == "Remove-Item -Recurse 'build'" and asked["danger"]
     client.post(f"/api/commands/{asked['id']}/reject")
@@ -942,7 +942,7 @@ def test_a_standing_files_a_patch_rejected_after_one_of_its_files_was_approved_r
             {"say": "ok"},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     client.post(f"/api/file-changes/{proposed(client, cid, 'CLAUDE.md')['id']}/approve")
     client.post(f"/api/file-changes/{proposed(client, cid, 'GEMINI.md')['id']}/reject")
     snap = wait_run(client, cid, run_id)
@@ -1062,7 +1062,7 @@ def test_at_auto_edit_a_patch_codex_runs_as_a_command_is_taken_as_a_patch_withou
         [{"run": heredoc(ADD_B), "touches": {"b.py": "print('b')\n"}}, {"say": "Added."}]
     )
     statuses = watched(client)
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert answers(native_app) == [(RUN, ACCEPT)]
@@ -1080,7 +1080,7 @@ def test_a_patch_command_with_anything_more_stays_a_command_card(
     client, provider, _ = native_app(
         [{"run": heredoc(ADD_B, after="\nrm -rf build"), "touches": {"b.py": "x"}}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert asked["command"].startswith("apply_patch <<'EOF'") and asked["status"] == "proposed"
     client.post(f"/api/commands/{asked['id']}/reject")
@@ -1129,7 +1129,7 @@ def test_a_patch_command_codex_gives_a_reason_for_stays_a_command_card(
             {"say": "ok"},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert asked["command"].startswith("apply_patch") and asked["status"] == "proposed"
     client.post(f"/api/commands/{asked['id']}/reject")
@@ -1174,7 +1174,7 @@ def test_a_patch_command_that_fails_in_its_shell_is_on_record_as_a_failed_patch(
     client, provider, _ = native_app(
         [{"run": heredoc(ADD_B), "output": "ParserError\n", "exit": 1}, {"say": "It failed."}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert answers(native_app) == [(RUN, ACCEPT)] and not (project_dir / "b.py").exists()
     assert not [f for f in snap["file_changes"] if f["status"] in ("applied", "in_copy")]

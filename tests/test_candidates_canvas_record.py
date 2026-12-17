@@ -72,7 +72,7 @@ def test_a_pick_a_number_made_is_koloni_s_and_no_judge_is_on_record(make, wait_r
     assert (old["judge_rounds"], old["pick_rounds"]) == ([], [])
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_one_reading_at_every_level_the_judge_s_word(make, wait_run, project_dir, mode):
     judge = Judge(by("xs[0:1]"))
     client = make(two(), judge)

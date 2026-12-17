@@ -195,7 +195,7 @@ def test_below_full_auto_a_role_that_changes_things_opens_and_each_tool_it_is_gi
         ],
         RUNNER,
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = card_for(client, cid, "Set-Content ran.txt x")
     assert not (project_dir / "ran.txt").exists()
     assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
@@ -229,7 +229,7 @@ def test_a_role_that_only_reads_opens_with_no_card(
     if answer:  # (Always ask: the role is a card)
         always = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=ORIGIN)
         assert always.status_code == 200, always.text
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     if answer:
         question = wait_status(client, cid, "waiting_approval")["questions"][0]
         client.post(
@@ -798,7 +798,7 @@ def test_always_ask_set_mid_turn_makes_its_role_a_card_and_one_denied_never_open
         ],
         RUNNER,
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     always = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=ORIGIN)
     assert always.status_code == 200, always.text
@@ -827,7 +827,7 @@ def test_below_full_auto_a_sub_agents_git_read_asks_where_its_leads_runs(
         ],
         RUNNER,
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     from tests.test_parallel import until
 
     snap = until(client, cid, lambda s: any(c["status"] == "proposed" for c in s["commands"]))

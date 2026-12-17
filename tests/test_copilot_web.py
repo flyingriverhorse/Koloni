@@ -343,7 +343,7 @@ def test_a_bridged_http_request_at_auto_edit_is_a_card_as_in_a_session(
         [{"koloni": "http_request", "args": {"method": "GET", "url": url}}, {"say": "ok"}],
         **P4,  # (below Full auto a Copilot on protocol 3 runs as its session)
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     _snap, asked = asked_of(client, cid)
     assert (asked["kind"], asked["method"], asked["host"]) == ("http", "GET", "docs.example.com")
     assert decide(client, asked, "reject").json()["status"] == "rejected"

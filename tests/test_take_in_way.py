@@ -176,7 +176,7 @@ def test_a_secret_on_the_branch_is_still_refused(make_client, wait_run, project_
 # --- pull request ----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_the_orchestrators_pull_request_is_asked_as_the_git_tools_push_is(
     make_client,
     wait_run,
@@ -279,7 +279,7 @@ def test_a_steering_files_row_says_the_fact_and_a_claude_settings_row_the_users_
         project_dir,
         [text("it waits")],
         coder=[*coder, text("done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     notes = {one["path"]: one["note"] for one in card(snap)["files"]}
     what = NOT_WRITTEN_UNATTENDED["agents.md"]

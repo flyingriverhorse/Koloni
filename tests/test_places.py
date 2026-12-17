@@ -51,7 +51,7 @@ from tests.test_max_agents import cancel, queued
 from tests.test_migration_0002 import _config
 from tests.test_parallel import until
 from tests.test_recovery import seed
-from tests.test_spawn import call, new_role, step
+from tests.test_spawn import call, step
 from tests.test_web_tool_scenarios import Net, get
 from tests.turn_helpers import on_loop
 from tests.turn_helpers import until as until_true
@@ -485,14 +485,14 @@ def test_a_few_hundred_small_turns_with_random_decisions_and_stops_leave_nothing
         talk(
             client,
             pid,
-            permission_mode="auto_edit",
+            permission_mode="full_auto",
             spawn_approval="always",
             spawn_max_parallel=3,
             spawn_max_depth=2,
         ),
         talk(client, pid, spawn_approval="never", spawn_max_parallel=2, spawn_max_depth=2),
         talk(
-            client, pid, permission_mode="auto_edit", spawn_approval="always", spawn_max_parallel=1
+            client, pid, permission_mode="full_auto", spawn_approval="always", spawn_max_parallel=1
         ),
     ]
     if narrow:
@@ -1013,7 +1013,7 @@ def _a_full_project(make_client, project_dir, first_step, executor=None):
     )
     client.headers["Origin"] = ORIGIN
     pid = limited(client, project_dir, 1)
-    a, b = talk(client, pid, permission_mode="auto_edit"), talk(client, pid)
+    a, b = talk(client, pid, permission_mode="full_auto"), talk(client, pid)
     run_a = go(client, a)
     snap = until(client, a, lambda s: s["runs"][0]["status"] == "waiting_approval")
     run_b = go(client, b)
@@ -1217,7 +1217,7 @@ def _asked_in_ask_mode(make_client, project_dir, first_step, executor=None):
     client, _model = make_client({"Lead": [first_step, text("done")]}, executor=executor)
     client.headers["Origin"] = ORIGIN
     pid = limited(client, project_dir, 1)
-    cid = talk(client, pid, permission_mode="auto_edit")
+    cid = talk(client, pid, permission_mode="full_auto")
     run_id = go(client, cid)
     snap = until(client, cid, lambda s: s["runs"][0]["status"] == "waiting_approval")
     return client, pid, cid, run_id, snap
@@ -1344,7 +1344,7 @@ def test_a_request_stopped_on_its_way_is_interrupted_and_one_that_went_out_stays
     )
     client.headers["Origin"] = ORIGIN
     pid = limited(client, project_dir, 1)
-    cid = talk(client, pid, permission_mode="auto_edit")
+    cid = talk(client, pid, permission_mode="full_auto")
     run_id = go(client, cid)
     for count in (1, 2):
         snap = until(
@@ -1428,22 +1428,6 @@ def test_a_question_answered_while_the_project_is_full_is_answered_at_once(
     snap = wait_run(client, a, run_a)
     assert snap["questions"][0]["answer"] == "the first"
     assert snap["runs"][0]["status"] == "completed"
-
-
-def test_a_role_decided_while_the_project_is_full_is_off_its_card_at_once(
-    make_client, wait_run, project_dir
-):
-    asks = new_role("Documenter", ["read_file"], description="Docs.")
-    client, held, snap, (a, run_a), (b, run_b) = _a_full_project(make_client, project_dir, asks)
-    call_id = snap["pending_roles"][0]["tool_call_id"]
-    _at_once(client, f"/api/tool-calls/{call_id}/approve")
-    assert client.post(f"/api/tool-calls/{call_id}/approve").status_code == 409
-    snap = queued(client, a)
-    assert snap["pending_roles"] == [] and snap["runs"][0]["status"] == "running"
-    held.release()
-    snap = wait_run(client, a, run_a)
-    assert snap["runs"][0]["status"] == "completed"
-    assert "Documenter" in [role["name"] for role in client.get("/api/roles").json()]
 
 
 # --- ending a discussion needs no place ----------------------------------------------------

@@ -15,7 +15,6 @@ from sqlalchemy import select
 from app.agent import (
     ASK_NOT_REPORT,
     DELEGABLE,
-    HOW_AWAY,
     HOW_FULL_AUTO,
     LEAD_ANSWERED,
     SUB_ANSWERED,
@@ -126,7 +125,7 @@ def test_a_question_goes_to_the_lead_once_it_waited_the_chats_minutes(
         [CODER, ask(), says("By date"), text("Sorted by date."), text("done")]
     )
     clock = held(client)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", when_away="lead", away_minutes=10)
+    cid, run_id = begin(client, project_dir, mode="full_auto", when_away="lead", away_minutes=10)
     wait_status(client, cid, "waiting_approval")
     (timer,) = lead_timers(clock, 600.0)
     assert len(model.calls) == 2  # nobody is asked before the minutes are up
@@ -140,7 +139,7 @@ def test_a_question_goes_to_the_lead_once_it_waited_the_chats_minutes(
     )
     snap = wait_run(client, cid, run_id)
     assert model.calls[3][-1]["content"] == LEAD_ANSWERED.format(
-        how=HOW_AWAY, answer='"by date"', why='"The spec says newest first."'
+        how=HOW_FULL_AUTO, answer='"by date"', why='"The spec says newest first."'
     )
     assert snap["runs"][0]["status"] == "completed"
     # B-182: a sub-agent with ask_user is told a question goes there, not in its report
@@ -167,7 +166,7 @@ def test_the_leads_own_question_waits_for_the_user(make_client, wait_run, projec
     """B-181 (the user's): away on, the Lead's own question is not the Lead's to answer."""
     client, model = make_client([ask(), text("ok")])
     clock = held(client)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", when_away="lead", away_minutes=10)
+    cid, run_id = begin(client, project_dir, mode="full_auto", when_away="lead", away_minutes=10)
     wait_status(client, cid, "waiting_approval")
     assert lead_timers(clock, 600.0) == [] and len(model.calls) == 1
     client.post(
@@ -182,7 +181,7 @@ def test_the_leads_own_question_waits_for_the_user(make_client, wait_run, projec
 def test_an_answer_of_the_users_first_stands_the_lead_down(make_client, wait_run, project_dir):
     client, model = make_client([CODER, ask(), text("ok"), text("done")])
     clock = held(client)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", when_away="lead", away_minutes=10)
+    cid, run_id = begin(client, project_dir, mode="full_auto", when_away="lead", away_minutes=10)
     wait_status(client, cid, "waiting_approval")
     (timer,) = lead_timers(clock, 600.0)
     client.post(
@@ -200,7 +199,7 @@ def test_typing_an_answer_holds_the_timeout(make_client, wait_run, project_dir):
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -259,7 +258,7 @@ def test_an_answer_not_among_the_options_leaves_the_question_to_the_user(
 ):
     client, model = make_client([CODER, ask(), says("by size"), text("ok"), text("done")])
     clock = held(client)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", when_away="lead", away_minutes=10)
+    cid, run_id = begin(client, project_dir, mode="full_auto", when_away="lead", away_minutes=10)
     wait_status(client, cid, "waiting_approval")
     fire(client, lead_timers(clock, 600.0)[0])
     until(lambda: len(model.calls) == 3)
@@ -280,7 +279,7 @@ def test_a_free_question_takes_a_short_answer(make_client, wait_run, project_dir
         ]
     )
     clock = held(client)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", when_away="lead", away_minutes=10)
+    cid, run_id = begin(client, project_dir, mode="full_auto", when_away="lead", away_minutes=10)
     wait_status(client, cid, "waiting_approval")
     fire(client, lead_timers(clock, 600.0)[0])
     assert until_answered(client, cid)["answer"] == "notes.md"
@@ -295,7 +294,7 @@ def test_the_question_is_data_to_the_lead_and_what_it_spent_is_counted(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         when_away="lead",
         away_minutes=10,
         content="Listeyi sırala, lütfen\nikinci satır",
@@ -349,7 +348,7 @@ def test_the_lead_answers_by_what_the_user_saved_not_the_folders_file(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         when_away="lead",
         away_minutes=10,
         content="Listeyi sırala, lütfen",
@@ -377,7 +376,7 @@ def test_the_users_language_is_told_by_their_own_words_not_kolonis_written_as_th
     cid, first = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         when_away="lead",
         away_minutes=10,
         content="Listeyi sırala, lütfen",
@@ -424,7 +423,7 @@ def test_below_full_auto_a_sub_agents_question_waits_for_the_user(
 ):
     client, model = make_client([CODER, ask(), text("ok"), text("done")])
     clock = held(client)
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_status(client, cid, "waiting_approval")
     assert lead_timers(clock, 0.0) == [] and len(model.calls) == 2
     client.post(
@@ -493,7 +492,7 @@ def test_a_recipes_ask_me_is_answered_and_nothing_is_armed_for_its_work(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         when_away="lead",
@@ -520,7 +519,7 @@ def after_a_turn(client, wait_run, project_dir):
     cid, first = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="always",
         when_away="lead",
         away_minutes=10,
@@ -623,7 +622,7 @@ def test_the_lead_opens_a_sub_agent_only_on_a_provider_known_to_have_room(
         cid, run_id = begin(
             client,
             project_dir,
-            mode="auto_edit",
+            mode="full_auto",
             spawn_approval="always",
             when_away="lead",
             away_minutes=10,
@@ -653,7 +652,7 @@ def test_a_turn_the_user_stopped_says_nothing_of_its_providers_room(
     cid, first = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="always",
         when_away="lead",
         away_minutes=10,
@@ -734,7 +733,7 @@ def test_a_lead_on_a_cli_answers_by_one_run_of_its_own_beside_its_session(
         client,
         project_dir,
         provider,
-        "auto_edit",
+        "full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -761,7 +760,7 @@ def test_an_answer_of_the_users_first_makes_no_run_of_the_cli(
         client,
         project_dir,
         provider,
-        "auto_edit",
+        "full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -795,7 +794,7 @@ def test_a_cli_lead_that_cannot_answer_leaves_the_question_waiting_and_says_why(
         client,
         project_dir,
         provider,
-        "auto_edit",
+        "full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -833,7 +832,7 @@ def test_a_cli_lead_answers_at_most_its_turns_most_and_then_says_so(
         client,
         project_dir,
         provider,
-        "auto_edit",
+        "full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -879,7 +878,7 @@ def test_the_same_question_asked_again_is_given_the_leads_answer_without_a_new_c
         client,
         project_dir,
         provider,
-        "auto_edit",
+        "full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -927,7 +926,7 @@ def test_the_answer_that_stands_is_the_users_own_given_after_the_leads(
         client,
         project_dir,
         provider,
-        "auto_edit",
+        "full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -981,7 +980,7 @@ def test_an_agy_lead_is_never_handed_the_question(agy_app, wait_run, project_dir
         client,
         project_dir,
         provider,
-        "auto_edit",
+        "full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -1014,7 +1013,7 @@ def test_a_cli_lead_never_decides_a_command(session_app, wait_run, project_dir, 
         client,
         project_dir,
         provider,
-        "auto_edit",
+        "full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=0,
@@ -1093,7 +1092,7 @@ def test_whatever_a_question_says_the_install_after_it_still_waits(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         when_away="lead",
         away_minutes=10,
         spawn_approval="never",
@@ -1131,7 +1130,7 @@ def test_the_leads_history_says_it_decided_for_the_user_and_ok_takes_it_off_the_
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -1178,7 +1177,7 @@ def test_change_reaches_the_agent_that_asked_while_it_is_at_work(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -1235,7 +1234,7 @@ def test_the_same_question_after_the_users_change_is_given_their_answer_not_the_
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -1280,7 +1279,7 @@ def test_a_change_goes_into_a_cli_at_work_that_can_hear_it_and_is_refused_where_
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -1349,7 +1348,7 @@ def test_a_change_reaches_a_cli_session_once_with_its_next_kolonis_tool_result(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -1397,7 +1396,7 @@ def test_a_change_goes_into_claude_codes_turn_and_one_it_ended_before_reading_is
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -1443,7 +1442,7 @@ def test_once_the_agent_that_asked_is_done_its_answer_cannot_be_changed(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,
@@ -1532,7 +1531,7 @@ def test_a_sub_agent_on_a_tier_the_opener_gave_waits_for_the_user(team, wait_run
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="always",
         when_away="lead",
         away_minutes=10,

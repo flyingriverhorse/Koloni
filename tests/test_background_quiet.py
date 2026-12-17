@@ -257,7 +257,7 @@ def test_time_on_its_card_is_no_silence(make_client, wait_run, project_dir):
     client, model = make_client(
         {"Lead": [quiet("make build", minutes=3), *words]}, executor=executor
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit")  # (below Full auto: it asks first)
+    cid, run_id = begin(client, project_dir, mode="full_auto")  # (below Full auto: it asks first)
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     silent_for(client, 6)  # (twice its minutes on its card: no note for that)
     assert notes(client, run_id) == []

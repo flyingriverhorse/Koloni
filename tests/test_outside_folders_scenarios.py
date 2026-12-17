@@ -59,7 +59,7 @@ def project(client, project_dir, **patch):
     return pid
 
 
-def converse(client, pid, mode="auto_edit", content="go on"):
+def converse(client, pid, mode="full_auto", content="go on"):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}", json={"permission_mode": mode}, headers={"Origin": ORIGIN}
@@ -95,7 +95,7 @@ def test_in_a_folder_of_the_projects_list_the_tools_work_as_in_the_project(
     )
     pid = project(client, project_dir, also_in=[str(other)])
     assert client.get(f"/api/projects/{pid}").json()["also_in"] == [str(other)]
-    cid, run_id = converse(client, pid, mode="auto_edit")
+    cid, run_id = converse(client, pid, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     first, second = snap["tool_calls"]
     assert first["status"] == "succeeded" and "other notes" in first["result"]
@@ -180,7 +180,7 @@ def test_a_folder_the_user_names_is_opened_for_that_conversation_with_no_card(
     client, _model = make_client([read(other / "notes.md"), text("read it")])
     pid = project(client, project_dir)
     cid, run_id = converse(
-        client, pid, mode="auto_edit", content=f"Read {other / 'notes.md'} and tell me what it says"
+        client, pid, mode="full_auto", content=f"Read {other / 'notes.md'} and tell me what it says"
     )
     snap = wait_run(client, cid, run_id)
     assert snap["tool_calls"][0]["status"] == "succeeded"  # nobody was asked
@@ -314,7 +314,7 @@ def test_a_secret_folder_named_by_the_user_is_not_opened(make_client, wait_run, 
 # --- any other path: asked -----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_another_path_outside_is_asked_for_below_full_auto(
     make_client, wait_run, project_dir, other, mode
 ):
@@ -336,7 +336,7 @@ def test_allowed_once_it_is_asked_for_again_next_time(make_client, wait_run, pro
     )
     pid = project(client, project_dir)
     cid, run_id = converse(
-        client, pid, mode="auto_edit"
+        client, pid, mode="full_auto"
     )  # (0.1.13: at Full auto in a chat watched a read outside opens no card - not read)
     first = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
     once = client.post(
@@ -359,7 +359,7 @@ def test_allowed_for_its_folder_it_is_not_asked_for_again(
     )
     pid = project(client, project_dir)
     cid, run_id = converse(
-        client, pid, mode="auto_edit"
+        client, pid, mode="full_auto"
     )  # (0.1.13: at Full auto in a chat watched a read outside opens no card - not read)
     first = wait_status(client, cid, "waiting_approval")["tool_calls"][0]
     assert (
@@ -395,7 +395,7 @@ def test_a_link_inside_a_listed_folder_does_not_lead_past_the_list(
     client, _model = make_client([read(other / "door" / "secret.md"), text("ok")])
     pid = project(client, project_dir, also_in=[str(other)])
     cid, _run_id = converse(
-        client, pid, mode="auto_edit"
+        client, pid, mode="full_auto"
     )  # (0.1.13: at Full auto in a chat watched a read outside opens no card - not read)
     snap = wait_status(client, cid, "waiting_approval")  # it is where the link leads
     (tool,) = snap["tool_calls"]
@@ -430,7 +430,7 @@ def test_claude_code_is_given_the_folders_with_add_dir(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "auto_edit", "provider_id": provider["id"]},
+        json={"permission_mode": "full_auto", "provider_id": provider["id"]},
         headers={"Origin": ORIGIN},
     )
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "look"}).json()

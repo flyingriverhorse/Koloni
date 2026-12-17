@@ -347,7 +347,7 @@ def test_the_ready_evolve_recipe_with_no_measure_command_runs_one_round_and_says
             "Coder 3": [step(write("a.py", "z" * 20, id="w3")), text("built")],
         }
     )
-    cid, run_id = started(client, project_dir, "auto_edit", measure=None, ready="Evolve")
+    cid, run_id = started(client, project_dir, "full_auto", measure=None, ready="Evolve")
     snap = until(client, cid, lambda s: (row(s) or {}).get("status") not in (None, "running"), 60)
     said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
     assert recipe_run.ONE_ROUND in said, said
@@ -415,7 +415,7 @@ def test_a_candidate_that_stopped_before_its_end_is_said_so_on_the_line(
 ):
     # (Its words were written over by a merge's "nobody is watching this turn" of the same name.)
     client, _model = make_client({**scripts("x", "ab\n"), "Coder": [ModelUnavailable("it broke")]})
-    cid, run_id = started(client, project_dir, "auto_edit")
+    cid, run_id = started(client, project_dir, "full_auto")
     approve_measures(client, cid, 1)
     snap = wait_run(client, cid, run_id, timeout=60)
     said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
@@ -502,7 +502,7 @@ def test_with_no_score_and_no_judge_kolonis_order_picks_with_no_card(
     make_client, wait_run, project_dir, measure, why
 ):
     client, _model = make_client(scripts("x\n", "ab\n"))
-    cid, run_id = started(client, project_dir, "auto_edit", measure)
+    cid, run_id = started(client, project_dir, "full_auto", measure)
     if measure:
         approve_measures(client, cid, 1)
     snap = wait_run(client, cid, run_id, timeout=60)

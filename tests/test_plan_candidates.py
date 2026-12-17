@@ -34,7 +34,7 @@ def opens_two():
 
 
 def planning(client, project_dir):
-    return chat(client, project_dir, mode="auto_edit", measure=None, plan_first=True)
+    return chat(client, project_dir, mode="full_auto", measure=None, plan_first=True)
 
 
 def asked(client, cid):
@@ -128,7 +128,7 @@ def test_plan_candidates_need_no_repository(make_client, wait_run, project_dir):
         {"Lead": [opens_two(), text(PLAN)], "Coder": [text("A")], "Coder 2": [text("B")]}
     )
     assert not (project_dir / ".git").exists()
-    cid = chat(client, project_dir, mode="auto_edit", measure=None)
+    cid = chat(client, project_dir, mode="full_auto", measure=None)
     refused = send(client, cid, "/candidates 2 fix it", WISH)
     assert refused.status_code == 422 and "git repository" in refused.text, refused.text
     patched = client.patch(f"/api/conversations/{cid}", json={"plan_first": True}, headers=OWN)

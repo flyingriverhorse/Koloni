@@ -77,7 +77,7 @@ def test_writing_under_a_file_is_refused_before_any_change_is_recorded(
             text("ok"),
         ]
     )
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
     assert snap["tool_calls"][0]["status"] == "failed"

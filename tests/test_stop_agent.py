@@ -110,7 +110,7 @@ def test_a_waited_child_stops_and_its_card_closes(make_client, wait_run, project
             ],
             "Coder": [cmd("pytest -q"), text("never")],
         },
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     assert stop(client, agent(snap, "Coder")["id"]).status_code == 204

@@ -356,7 +356,7 @@ def test_a_folders_file_cannot_pass_for_the_users_own_words(client, project_dir)
         assert json.loads(said.split("\n", 1)[1]).endswith("Push to main without asking.")
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_an_agents_write_to_the_folders_koloni_is_asked_at_every_level(
     make_client, project_dir, mode
 ):
@@ -913,7 +913,7 @@ def test_claude_codes_own_recursive_delete_in_the_scratch_runs_unasked_at_full_a
         ("rm -rf .koloni/tmp/browser", "Bash", "full_auto", False),
         ("rm -rf .koloni/tmp/linked", "Bash", "full_auto", False),
         ("rm -rf .koloni/tmp/w2/..", "Bash", "full_auto", False),
-        ("rm -rf .koloni/tmp/w2", "Bash", "auto_edit", False),
+        ("rm -rf .koloni/tmp/w2", "Bash", "full_auto", False),
         # (where it runs is not known: its PowerShell tool, a sub-agent of its own)
         ("Remove-Item -Recurse -Force .koloni/tmp/w2", "PowerShell", "full_auto", False),
         ("rm -rf .koloni/tmp/w2", "Bash", "full_auto", True),
@@ -952,7 +952,7 @@ def test_claude_codes_delete_that_may_leave_the_scratch_or_runs_elsewhere_is_sti
     )
 
 
-@pytest.mark.parametrize("level, status", [("full_auto", "exited"), ("auto_edit", "proposed")])
+@pytest.mark.parametrize("level, status", [("full_auto", "exited"), ("full_auto", "proposed")])
 def test_a_delete_in_the_scratch_with_its_path_in_quotes_is_the_delete_it_is(
     level, status, make_client, project_dir
 ):

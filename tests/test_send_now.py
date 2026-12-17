@@ -438,7 +438,7 @@ def test_send_now_while_a_card_waits_enters_the_turn(make_client, wait_run, proj
             ],
             "Coder": [cmd("pytest -q"), text("ran")],
         },
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     until(client, cid, lambda s: statuses(s)["Lead"] == "waiting")

@@ -268,17 +268,15 @@ def test_the_check_of_your_words_reads_harm_as_before_and_never_a_force_push():
     assert harm_class("git push origin main", False) == "soft"
 
 
-def test_the_judges_fine_lifts_the_lists_card_only_while_full_auto_and_the_judge_hold():
+def test_the_judges_fine_lifts_the_lists_card_only_while_the_judge_holds():
     fine = {"kind": "risk", "verdict": "fine"}
-    assert _gate_open("full_auto", fine, True, "rm -rf src")
-    assert not _gate_open("auto_edit", fine, True, "rm -rf src")
-    assert not _gate_open("auto_edit", fine, True, "rm -rf src")
-    assert not _gate_open("full_auto", fine, False, "rm -rf src")
+    assert _gate_open(fine, True, "rm -rf src")
+    assert not _gate_open(fine, False, "rm -rf src")
     # (a line the list has no card for: as before - the judge's word lifts nothing there)
-    assert _gate_open("auto_edit", fine, False, "python gen.py")
+    assert _gate_open(fine, False, "python gen.py")
     # (0.2.0: a record of the check of the user's words kept from before lifts nothing)
     for old in ({"kind": "words", "verdict": "run"}, {"kind": "said", "verdict": "ask"}):
-        assert not _gate_open("full_auto", old, True, "rm -rf src"), old
+        assert not _gate_open(old, True, "rm -rf src"), old
 
 
 # --- a watched Full auto turn with the judge on --------------------------------------------------
@@ -403,7 +401,7 @@ def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_look
     pid, cid, run_id = go(client, project_dir)
     assert looked.wait(scaled(10))
     path, body = (
-        (f"/api/conversations/{cid}", {"permission_mode": "auto_edit"})
+        (f"/api/conversations/{cid}", {"permission_mode": "full_auto"})
         if changed == "level"
         else ("/api/settings", {"full_auto_judge": False})
     )
@@ -424,7 +422,6 @@ def test_the_gate_gives_the_lists_card_back(judging, monkeypatch, project_dir):
         raise AssertionError("the judge was asked")
 
     monkeypatch.setattr("app.agent.risk_judge_mixin.ask_once", never)
-    monkeypatch.setattr(runner, "_full_auto", lambda _ctx: True)
     monkeypatch.setattr("app.agent.risk_judge_mixin.risk_judge.judges", never)
     found = ("Deletes files or disks.", None)
     ctx = Ctx(run_id="r", cid="c", root=None, agent_id="a", role="Lead", tools=(), depth=0)
@@ -499,7 +496,7 @@ def test_with_no_judge_to_decide_it_is_the_lists_card(
 @pytest.mark.parametrize("line", [*MOVED, "git push --force origin main"])
 def test_auto_edit_keeps_the_lists_card(judging, wait_run, project_dir, line):
     client, _lead, judge, executor = judging([cmd(line), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, project_dir, mode="auto_edit")
+    _, cid, run_id = go(client, project_dir, mode="full_auto")
     asked = card(client, cid)
     wait_run(client, cid, run_id)
     assert asked["danger"] == harms(line, False) and asked["judged"] is None

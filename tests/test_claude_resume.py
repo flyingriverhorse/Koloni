@@ -208,7 +208,7 @@ def test_another_level_folder_leave_or_account_starts_anew(fake, tmp_path, chang
         other if change == "folder" else tmp_path,
         SECOND,
         session=kept,
-        level="auto_edit" if change == "level" else "full_auto",
+        level="full_auto" if change == "level" else "full_auto",
         withheld=("write",) if change == "withheld" else (),
     )
     assert "--resume" not in fake.starts()[-1] and len(fake.starts()) == 2
@@ -349,7 +349,7 @@ def test_the_next_turns_lead_goes_on_in_the_session_unless_the_level_changed(
     fake(script=[{"say": "Tested."}])
     chat("and the tests")
     assert "--resume" in fake.starts()[-1]
-    chat.client.patch(f"/api/conversations/{chat.cid}", json={"permission_mode": "auto_edit"})
+    chat.client.patch(f"/api/conversations/{chat.cid}", json={"permission_mode": "full_auto"})
     kept = transcript(fake.home)
     fake(session_id="sess-0002")  # (only words: at Ask a write would wait for the user)
     chat("and the docs")

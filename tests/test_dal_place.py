@@ -296,7 +296,7 @@ def coder_of_name(client, name):
 SECRET_VALUE = "API_KEY=in-project-0000\n"
 ASKED = {
     "command": (
-        "auto_edit",
+        "full_auto",
         call("run_command", {"command": "python -c \"open('m.txt','w')\""}, "x"),
     ),
     "remove": ("full_auto", call("run_command", {"command": "Remove-Item lines.txt"}, "x")),
@@ -485,7 +485,7 @@ def test_a_branch_agent_reaching_out_of_its_worktree_is_asked_not_done(
     }
     coder = [step(edit("two", "TWO-agent")), step(requests[where]), text("done")]
     client, _pid, cid, run_id = start(
-        make_client, project_dir, coder, lead=[WAITED, text("ok")], permission_mode="auto_edit"
+        make_client, project_dir, coder, lead=[WAITED, text("ok")], permission_mode="full_auto"
     )
 
     def settled(s):

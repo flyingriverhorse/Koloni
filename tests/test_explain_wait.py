@@ -202,7 +202,7 @@ def test_agents_at_work_says_it(make_client, wait_run, project_dir):
             ],
             "Coder": [cmd("echo hi"), text("done")],
         },
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     then.release()

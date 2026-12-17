@@ -98,7 +98,7 @@ def test_changes_that_wait_are_one_thing_on_the_board_with_nobody_asking_besides
         make_client,
         repo,
         [step(write("notes.txt", "A")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
     assert agent(snap, "Coder")["copy"]["state"] == "own"  # (in its branch's worktree)

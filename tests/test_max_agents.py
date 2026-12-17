@@ -94,7 +94,7 @@ def test_an_agent_waiting_for_the_users_word_holds_no_place(make_client, wait_ru
         [step(write("AGENTS.md", "A")), text("B done"), text("A done")],
         max_agents=1,
     )
-    a, b = talk(client, pid, permission_mode="auto_edit"), talk(client, pid)
+    a, b = talk(client, pid, permission_mode="full_auto"), talk(client, pid)
     run_a = go(client, a)
     snap = until(client, a, lambda s: s["runs"][0]["status"] == "waiting_approval")
     told = board(client, pid)
@@ -119,7 +119,7 @@ def test_once_the_user_has_spoken_the_agent_waits_for_a_place_not_for_them(
         [step(write("AGENTS.md", "A")), held.step(text("B done")), text("A done")],
         max_agents=1,
     )
-    a, b = talk(client, pid, permission_mode="auto_edit"), talk(client, pid)
+    a, b = talk(client, pid, permission_mode="full_auto"), talk(client, pid)
     run_a = go(client, a)
     snap = until(client, a, lambda s: s["runs"][0]["status"] == "waiting_approval")
     run_b = go(client, b)
@@ -155,7 +155,7 @@ def test_a_finished_sub_agent_whose_copy_the_user_decides_takes_no_place_again(
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
     assert client.patch(f"/api/projects/{pid}", json={"max_agents": 1}).status_code == 200
-    a = talk(client, pid, permission_mode="auto_edit", spawn_approval="never")
+    a = talk(client, pid, permission_mode="full_auto", spawn_approval="never")
     b = talk(client, pid)
     run_a = go(client, a)
     until(client, a, lambda s: "write_file" in [t["name"] for t in s["tool_calls"]], LONG)

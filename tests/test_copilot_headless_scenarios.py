@@ -62,7 +62,7 @@ def test_at_ask_copilots_command_is_a_card_and_runs_once_approved(
         ],
         **P4,  # (below Full auto a Copilot on protocol 3 runs as its talker)
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert (asked["status"], asked["command"], asked["origin"]) == ("proposed", "pytest -q", "cli")
     assert not (project_dir / "ran.txt").exists()  # nothing ran before the yes
@@ -84,7 +84,7 @@ def test_at_ask_a_rejected_command_is_rejected_and_never_runs(
     client, provider = copilot_native(
         [{"shell": "pytest -q", "touches": {"ran.txt": "x"}}, {"say": "Left it."}], **P4
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert client.post(f"/api/commands/{asked['id']}/reject").status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -592,7 +592,7 @@ def test_the_content_asked_about_is_its_file_edit_not_its_new_file_contents(
     client, provider = copilot_native(
         [{"write": "GEMINI.md", "content": "kept\n", "contents": "", "edits": True}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     card = proposed(client, cid, "GEMINI.md")
     assert "+kept" in card["diff"]
     client.post(f"/api/file-changes/{card['id']}/approve")
@@ -604,7 +604,7 @@ def test_the_content_asked_about_is_its_file_edit_not_its_new_file_contents(
 def test_a_deletion_is_asked_about_as_one(copilot_native, wait_run, project_dir):  # noqa: F811
     (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
     client, provider = copilot_native([{"delete": "AGENTS.md", "edits": True}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert "AGENTS.md" in question["question"] and "delete" in question["question"]
     client.post(f"/api/questions/{question['id']}/answer", json={"answer": "Deny"}, headers=ORIGIN)
@@ -737,7 +737,7 @@ def test_at_auto_edit_copilots_read_only_word_can_only_make_a_command_asked(
             {"say": "ok"},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     for command in ("python fix.py", "Get-Content hello.py"):
         for _ in range(500):
             waiting = [
@@ -895,7 +895,7 @@ def test_at_auto_edit_copilots_powershell_patch_is_taken_as_a_patch_without_a_ca
         ]
     )
     statuses = watched(client)
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert answers(copilot_native) == [("shell", APPROVE)]
@@ -940,7 +940,7 @@ def test_copilots_powershell_patch_with_a_second_command_stays_a_command_card(
     client, provider = copilot_native(
         [{"shell": command, "touches": {"hello.py": "x"}}, {"say": "ok"}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert (asked["command"], asked["status"]) == (command, "proposed")
     client.post(f"/api/commands/{asked['id']}/reject")
@@ -1101,7 +1101,7 @@ def test_a_here_string_in_a_shell_not_said_to_be_powershell_stays_a_command(
             {"say": "ok"},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert asked["command"] == here_string(ADD_B)
     client.post(f"/api/commands/{asked['id']}/reject")
@@ -1425,7 +1425,7 @@ def test_a_one_file_apply_patch_is_its_file_card(
     client, provider = copilot_native(
         [{"patch": f"*** Begin Patch\n{UPDATE_AGENTS}\n*** End Patch"}, {"say": "Patched."}]
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     card = proposed(client, cid, "AGENTS.md")
     assert "+print('hello')" in card["diff"]
     written = project_dir / "AGENTS.md"
@@ -1446,7 +1446,7 @@ def test_a_two_file_apply_patch_is_asked_file_by_file_and_both_are_taken_in(
     project_dir,  # noqa: F811
 ):
     client, provider = copilot_native([{"patch": TWO_STANDING}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     for path, made in (("AGENTS.md", "a"), ("CLAUDE.md", "b")):
         card = proposed(client, cid, path)
         assert f"+made {made}" in card["diff"]
@@ -1470,7 +1470,7 @@ def test_one_refused_file_of_an_apply_patch_refuses_it_all(
     project_dir,  # noqa: F811
 ):
     client, provider = copilot_native([{"patch": TWO_STANDING}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     client.post(f"/api/file-changes/{proposed(client, cid, 'AGENTS.md')['id']}/approve")
     client.post(f"/api/file-changes/{proposed(client, cid, 'CLAUDE.md')['id']}/reject")
     snap = wait_run(client, cid, run_id)

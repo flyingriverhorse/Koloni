@@ -102,7 +102,7 @@ def test_a_rejected_card_says_nothing_reached_the_project(
         make_client,
         repo,
         [step(write("notes.txt", "A")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
     client.headers["Origin"] = ORIGIN
@@ -120,7 +120,7 @@ def test_a_lead_that_writes_in_the_project_itself_is_said_in_it_and_a_plain_answ
         {"Lead": [step(write("b.py", "b = 1\nc = 2\n")), text("written"), text("just words")]}
     )
     # (The Lead writes itself: slice 48's default hands code to a Coder.)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", lead_hands_code=False)
+    cid, run_id = begin(client, project_dir, mode="full_auto", lead_hands_code=False)
     snap = wait_run(client, cid, run_id)
     assert landed(snap) == ["In the project: b.py (+2 −0)."]
     posted = client.post(

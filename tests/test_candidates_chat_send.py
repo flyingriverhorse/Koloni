@@ -29,7 +29,7 @@ def counted(client):
 
 def test_the_wish_needs_the_apps_own_page(make_client, project_dir):
     client, _model = make_client({"Lead": [text("done")]})
-    cid = chat(client, project_dir, mode="auto_edit")
+    cid = chat(client, project_dir, mode="full_auto")
     before = counted(client)
     for headers in (NO_ORIGIN, {"Origin": "http://evil.example"}):
         refused = send(client, cid, wish=WISH, headers=headers)

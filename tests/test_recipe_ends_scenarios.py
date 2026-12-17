@@ -136,7 +136,7 @@ def test_the_teams_leads_work_at_the_same_time_opened_by_koloni_beside_the_first
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         spawn_max_parallel=4,
@@ -220,7 +220,7 @@ def test_teams_the_lead_picked_in_its_turn_have_to_work_their_leads_opened_besid
     )
     one_step(client, "Just build", "Coder")
     cid, run_id = begin(
-        client, project_dir, mode="auto_edit", spawn_approval="never", teams_mode="lead"
+        client, project_dir, mode="full_auto", spawn_approval="never", teams_mode="lead"
     )
     snap = until(client, cid, over)
     snap = wait_run(client, cid, run_id)
@@ -308,7 +308,7 @@ def test_teams_picked_for_an_earlier_message_are_not_opened_beside(
     client.patch(
         f"/api/conversations/{cid}",
         headers=OWN,
-        json={"permission_mode": "auto_edit", "spawn_approval": "never", "teams_mode": "lead"},
+        json={"permission_mode": "full_auto", "spawn_approval": "never", "teams_mode": "lead"},
     )
     with client.app.state.session_factory() as session:  # (as the Lead's pick_teams left them)
         session.get_one(Conversation, cid).teams = [
@@ -370,7 +370,7 @@ def product(client, project_dir, content="please check my greeting"):
     return begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         content=content,
@@ -402,7 +402,7 @@ def test_a_team_that_has_to_work_the_lead_skips_is_asked_for_twice_then_named(
     )
     former(client, "Product")  # (a ready team until 0.1.10)
     cid, run_id = begin(
-        client, project_dir, mode="auto_edit", spawn_approval="never", teams_mode="lead"
+        client, project_dir, mode="full_auto", spawn_approval="never", teams_mode="lead"
     )
     snap = wait_run(client, cid, run_id)
     calls = model.calls_of["Lead"]
@@ -467,7 +467,7 @@ def test_the_lead_deciding_with_no_team_after_work_says_in_a_line_why(
         }
     )
     cid, run_id = begin(
-        client, project_dir, mode="auto_edit", spawn_approval="never", teams_mode="lead"
+        client, project_dir, mode="full_auto", spawn_approval="never", teams_mode="lead"
     )
     wait_run(client, cid, run_id)
     calls = model.calls_of["Lead"]

@@ -178,7 +178,7 @@ def brought(project_dir):
 # --- asked once, at every level ------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_the_judge_is_asked_once_and_its_pick_goes_on_with_no_card(
     make, wait_run, project_dir, mode
 ):
@@ -438,7 +438,7 @@ def test_with_no_request_typed_the_judge_is_shown_the_step_s_task_said_so(
     monkeypatch.setattr(candidates_judged, "typed_of", lambda *_a: "")  # (a turn not the user's)
     judge = Judge(by("xs[0:1]"))
     client = make(two(), judge)
-    cid, run_id = go(client, project_dir, "auto_edit")
+    cid, run_id = go(client, project_dir, "full_auto")
     ended(client, cid, run_id, wait_run)
     (brief,) = judge.briefs
     said = (

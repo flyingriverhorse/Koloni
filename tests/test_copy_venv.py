@@ -390,7 +390,7 @@ def coder_runs(make_client, project_dir, monkeypatch, *commands, executor=None):
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "auto_edit", "spawn_approval": "never"}
+    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
     assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
     client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
     return client, cid

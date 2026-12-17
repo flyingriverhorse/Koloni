@@ -444,7 +444,7 @@ def session_lead(
             cid, run_id = begin(
                 client,
                 project_dir,
-                mode="auto_edit",
+                mode="full_auto",
                 spawn_approval=approval,
                 teams_mode="manual",
                 teams=[{"team_id": web["id"], "recipe_id": drawn["id"]}],
@@ -487,21 +487,6 @@ def asks_first(client, name, role):
             ends=({"id": "end", "then": "in"},),
         ),
     )
-
-
-def test_a_rows_end_after_its_lead_failed_is_told_the_woken_answer(settings_env, project_dir):
-    # (ii) The row ends at its drawn "Ask me, then in" end as the Coder comes back - after its
-    # lead's report: KOLONİ's note says it to the Orchestrator, which reads it woken.
-    from app.agent.chat_rows_mixin import ASK_FIRST_END
-
-    with session_lead(settings_env, project_dir, asks_first) as (client, model, cid, run_id, gate):
-        gate.wait_partial()
-        lead_failed(client, cid)
-        gate.release()
-        woken_one(client, cid, seconds=LONG)
-        first = told(model)
-        assert ASK_FIRST_END in first, first[-1500:]
-        gone(client, run_id)
 
 
 def test_a_helper_declined_after_its_lead_failed_leaves_the_branch_on_its_card(

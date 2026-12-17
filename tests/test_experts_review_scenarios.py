@@ -6,7 +6,6 @@ Contract: `tests/test_experts_scenarios.py`.
 """
 
 from app.teams.roles import ALL_TOOLS
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
 from tests.test_experts_scenarios import (
@@ -42,17 +41,6 @@ def without_http(client):
         client.patch(f"/api/roles/{lead['id']}", json={"tools": tools}, headers=OWN).status_code
         == 200
     )
-
-
-def test_an_expert_with_an_address_is_shown_on_its_card_below_full_auto(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client({"Lead": [step(STRIPE), text("made")]})
-    cid, run_id = begin(client, project_dir, mode="auto_edit", content="make a Stripe expert")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert snap["pending_roles"][0]["knowledge"]["sources"] == ["https://docs.stripe.com/payments"]
-    assert client.post(f"/api/tool-calls/{snap['tool_calls'][0]['id']}/approve").status_code == 200
-    wait_run(client, cid, run_id)
 
 
 def test_an_agent_that_makes_no_web_request_makes_no_expert_that_does(

@@ -538,7 +538,7 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
             text("one read"),  # (a step for each agent's note, once its card is decided)
             text("two read"),
         ],
-        mode="auto_edit",
+        mode="full_auto",
         lead_first=step(bg("Coder", "do A", "s1"), bg("Coder", "do B", "s2")),
     )
     # (0.2.0: each on a branch of its own, its work kept on its card for take_in)

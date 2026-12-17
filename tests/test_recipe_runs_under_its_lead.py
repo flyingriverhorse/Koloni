@@ -109,7 +109,7 @@ def test_a_team_with_no_recipe_and_lead_off_is_run_as_before(make_client, wait_r
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": teams["Web app"]["id"], "no_recipe": True}],
@@ -225,7 +225,7 @@ def test_a_role_the_users_message_names_still_opens_in_a_one_team_recipe_chat(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         content="have the Tester look at a.py",
         spawn_approval="never",
         teams_mode="manual",

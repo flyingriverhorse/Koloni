@@ -88,7 +88,7 @@ def test_a_turn_waiting_for_the_user_says_for_what(make_client, wait_run, projec
         }
     )
     # (Always ask: both wait to be opened; the Reviewer is let in to ask its question.)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="always")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="always")
     snap = until(client, cid, lambda s: statuses(s).get("Reviewer") == "proposed")
     reviewer = next(x for x in snap["agents"] if x["name"] == "Reviewer")
     assert client.post(f"/api/agents/{reviewer['id']}/approve").status_code == 200

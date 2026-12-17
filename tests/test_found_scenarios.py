@@ -94,7 +94,7 @@ def asked_for(client, cid):
     return [c for c in snap["commands"] if c["status"] == "proposed"]
 
 
-def another_chat(client, project_dir, mode="auto_edit") -> tuple[str, str]:
+def another_chat(client, project_dir, mode="full_auto") -> tuple[str, str]:
     """A second chat of the project of `project_dir`, its first message sent."""
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
@@ -128,7 +128,7 @@ def test_always_on_another_lines_card_lets_the_named_line_run_in_that_chat_alone
         executor=executor,
     )
     named(client, project_dir, "python -m pytest -q")
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     (card,) = asked_for(client, cid)
     assert card["command"] == "python -m pytest tests/x.py -k foo"
     assert (
@@ -165,7 +165,7 @@ def test_an_entry_under_an_old_key_is_kept_under_its_folders_key(
             old: {"command": "python -m pytest -q", "from": "orchestrator", "at": "x"}
         }
         session.commit()
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     (card,) = asked_for(client, cid)
     assert (
         client.post(
@@ -318,7 +318,7 @@ def test_always_on_a_named_commands_card_makes_it_the_users_own(make_client, wai
         executor=executor,
     )
     pid = named_project(client, project_dir)
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     decided(client, cid, "approve", remember=True)
     rows = checked(wait_run(client, cid, run_id))
     seen = project(client, project_dir)
@@ -339,7 +339,7 @@ def test_run_once_keeps_it_named(make_client, wait_run, project_dir):
         [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
     )
     named_project(client, project_dir)
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     decided(client, cid, "approve", remember=False)
     assert checked(wait_run(client, cid, run_id))[0]["state"] == "passed"
     seen = project(client, project_dir)
@@ -353,7 +353,7 @@ def test_reject_runs_nothing_and_says_so(make_client, wait_run, project_dir):
         [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
     )
     named_project(client, project_dir)
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     decided(client, cid, "reject")
     why = found_mixin.TURNED_DOWN.format(command=PYTEST, where="")
     said = [one for one in texts(wait_run(client, cid, run_id)) if not one.startswith("No review")]
@@ -373,7 +373,7 @@ def test_a_request_not_from_the_apps_own_page_cannot_say_always_to_a_named_comma
         [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
     )
     named_project(client, project_dir)
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     (card,) = asked_for(client, cid)
     for origin in ({"Origin": None}, {"Origin": "http://localhost:3000"}):
         refused = client.post(

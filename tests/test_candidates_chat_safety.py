@@ -97,7 +97,7 @@ def test_a_role_only_in_a_team_the_orchestrator_may_not_pick_is_refused(
 
 def test_a_look_alike_role_name_opens_no_candidate(make_client, wait_run, project_dir):
     client, _model = make_client({"Lead": [step(plain("Ｃoder", "open")), text("PLAN")]})
-    cid = chat(client, project_dir, plan_first=True, mode="auto_edit", measure=None)
+    cid = chat(client, project_dir, plan_first=True, mode="full_auto", measure=None)
     run_id = sent(client, cid, wish=WISH)
     snap = wait_run(client, cid, run_id, timeout=60)
     (opening,) = [t for t in spawns(snap) if t["provider_call_id"] == "open"]
@@ -158,7 +158,7 @@ def test_a_sub_agent_opens_no_more_candidates(make_client, wait_run, project_dir
             "Coder 2": [text("PLAN B")],
         }
     )
-    cid = chat(client, project_dir, measure=None, plan_first=True, mode="auto_edit")
+    cid = chat(client, project_dir, measure=None, plan_first=True, mode="full_auto")
     run_id = sent(client, cid, wish=WISH)
     snap = wait_run(client, cid, run_id, timeout=60)
     sub = next(t for t in spawns(snap) if t["provider_call_id"] == "sub")

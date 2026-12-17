@@ -161,7 +161,7 @@ def test_at_ask_a_clis_git_is_asked_where_the_folder_holds_a_secret(
 ):  # noqa: F811
     (project_dir / ".env").write_text("KEY=FAKE\n", encoding="utf-8")
     client, provider, _ = native_app([{"run": DOUBLE.format("git log -p")}, {"say": "ok"}])
-    cid, run_id = start_native(client, project_dir, provider, "auto_edit")
+    cid, run_id = start_native(client, project_dir, provider, "full_auto")
     (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
     assert asked["command"] == "git log -p"
     client.post(f"/api/commands/{asked['id']}/reject")
@@ -179,7 +179,7 @@ def test_at_ask_native_codexs_read_in_its_powershell_line_runs_unasked(
             {"say": "ok"},
         ]
     )
-    cid, run_id = start_native(client, project_dir, provider, "auto_edit")
+    cid, run_id = start_native(client, project_dir, provider, "full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     assert asked["command"] == "Get-Content -LiteralPath '.env' -Raw"

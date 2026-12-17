@@ -63,7 +63,7 @@ def test_a_chat_takes_each_group_of_fields(client, plain, tmp_path):
     (tmp_path / "other").mkdir()
     sent = {
         "title": "  a   new \n name ",
-        "permission_mode": "auto_edit",
+        "permission_mode": "full_auto",
         "plan_first": True,
         "page_scripts": True,
         "teams_mode": "none",
@@ -113,7 +113,7 @@ def test_a_chat_takes_these_from_anybody(client, plain, tmp_path):
     assert answer(client, plain, {"read_in": [str(tmp_path / "other")]})[0] == 200
     for body in (
         {"title": "named"},
-        {"permission_mode": "auto_edit"},
+        {"permission_mode": "full_auto"},
         {"plan_first": True},
         {"page_scripts": False},
         {"also_in": []},
@@ -144,7 +144,7 @@ def test_a_chat_is_refused_for_the_first_rule_it_breaks(
     empty, moved, lowered = (
         {"title": " \n "},
         {"project_id": "nope"},
-        {"permission_mode": "auto_edit"},
+        {"permission_mode": "full_auto"},
     )
     teams = {"teams_mode": "manual", "teams": [{"team_id": "nope"}]}
     folders, part, choice = {"also_in": [folder]}, {"part": "core/"}, {"provider_id": "nope"}

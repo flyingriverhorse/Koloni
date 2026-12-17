@@ -855,7 +855,7 @@ def test_a_sub_agent_stopped_by_its_cli_leads_end_leaves_no_command_card_waiting
     client.patch(
         f"/api/conversations/{cid}",
         json={
-            "permission_mode": "auto_edit",
+            "permission_mode": "full_auto",
             "spawn_approval": "never",
             "provider_id": provider["id"],
         },

@@ -210,7 +210,7 @@ def test_a_push_card_says_what_it_brings_in_by_name(
     # origin says so on it, no network asked; nothing more where nothing is found)
     if env:
         env_commit(pushed)
-    client, executor, cid, run_id = push_it(measured, pushed, [], mode="auto_edit")
+    client, executor, cid, run_id = push_it(measured, pushed, [], mode="full_auto")
     shown = a_card(client, cid, run_id, wait_run) or ""
     added = "as this repository's record of origin has it, " + SAID
     assert (added in shown) is env and "secret" not in shown.replace(added, ""), shown
@@ -240,7 +240,7 @@ def test_a_push_card_s_note_is_of_the_branch_the_line_names(measured, wait_run, 
     client, _lead, _judged, executor = measured(
         [cmd(f"git push origin {named}"), text("x")], [], []
     )
-    _, cid, run_id = go(client, pushed, "Push it.", mode="auto_edit")
+    _, cid, run_id = go(client, pushed, "Push it.", mode="full_auto")
     shown = a_card(client, cid, run_id, wait_run) or ""
     assert ("(.env)" in shown) is (dirty == "named"), shown
     assert executor.started == [] and not origin_holds_env(pushed)
@@ -249,7 +249,7 @@ def test_a_push_card_s_note_is_of_the_branch_the_line_names(measured, wait_run, 
 def test_a_cli_s_own_push_card_says_what_it_brings_in_by_name(native_app, wait_run, pushed):  # noqa: F811
     env_commit(pushed)
     client, provider, _ = native_app([{"run": "git push", "output": "ok\n"}, {"say": "x"}])
-    cid, run_id = start_native(client, pushed, provider, "auto_edit")
+    cid, run_id = start_native(client, pushed, provider, "full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     (asked,) = snap["commands"]
     shown = why_asked(snap, asked) or ""

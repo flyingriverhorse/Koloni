@@ -67,13 +67,13 @@ def test_in_a_read_only_folder_reading_needs_no_card(make_client, wait_run, proj
     client, _model = make_client([read(shelf / "notes.md"), text("done")])
     pid = project(client, project_dir, read_in=[str(shelf)])
     assert client.get(f"/api/projects/{pid}").json()["read_in"] == [str(shelf)]
-    cid, run_id = converse(client, pid, mode="auto_edit")
+    cid, run_id = converse(client, pid, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     (tool,) = snap["tool_calls"]
     assert tool["status"] == "succeeded" and "shelf notes" in tool["result"]
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_in_a_read_only_folder_a_write_is_asked_for_even_at_full_auto(
     make_client, project_dir, shelf, mode
 ):

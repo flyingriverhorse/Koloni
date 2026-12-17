@@ -178,7 +178,7 @@ def test_the_lead_is_given_no_schema_and_its_structured_output_is_asked_about(
     client, provider, _ = claude_app(
         [{"tool": "StructuredOutput", "input": {"x": 1}}, {"say": "done"}]
     )
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     client.post(
         f"/api/questions/{question['id']}/answer",

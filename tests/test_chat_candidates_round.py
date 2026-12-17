@@ -196,7 +196,7 @@ def test_the_measure_asks_below_full_auto_and_the_order_waits_for_it(
             "Coder 2": coder(30, gates[1]),
         }
     )
-    cid = chat(client, project_dir, mode="auto_edit")
+    cid = chat(client, project_dir, mode="full_auto")
     wait_run(client, cid, send(client, cid, most=2), 30)
     for gate in gates:
         gate.wait_partial()

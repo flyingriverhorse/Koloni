@@ -235,7 +235,7 @@ def test_at_auto_edit_one_card_a_tool_a_turn_and_always_keeps_it(
         ],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     snap = wait_status(client, cid, "waiting_approval")
     (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     assert asked["command"] == LINE
@@ -256,7 +256,7 @@ def test_a_no_on_its_card_stands_for_the_turn(make_client, wait_run, project_dir
     client, _model = make_client(
         [write("app.py", NEW), checks("k603"), text("done")], executor=executor
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     snap = wait_status(client, cid, "waiting_approval")
     (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     client.post(f"/api/commands/{asked['id']}/reject", headers=OWN)
@@ -443,7 +443,7 @@ def test_one_yes_never_runs_an_eslint_the_turn_planted_under_another_case(
         ],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     snap = wait_status(client, cid, "waiting_approval")
     (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     assert asked["cwd"] == "web", asked
@@ -474,7 +474,7 @@ def test_a_yes_is_that_line_in_that_folder_another_folders_eslint_asks_its_own(
         ],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     for folder in ("web", "admin"):
         snap = until(
             client,
@@ -517,7 +517,7 @@ def test_a_run_with_no_card_is_no_yes_when_the_level_drops_it_asks(
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     held.wait_partial()
     level = client.patch(
-        f"/api/conversations/{cid}", json={"permission_mode": "auto_edit"}, headers=OWN
+        f"/api/conversations/{cid}", json={"permission_mode": "full_auto"}, headers=OWN
     )
     assert level.status_code == 200, level.text
     held.release()
@@ -903,7 +903,7 @@ def test_a_program_an_earlier_turn_planted_is_not_run_by_a_rule_either(
         ],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     wait_run(client, cid, run_id)
     assert (project_dir / planted).read_text() == "@echo PLANTED %*\n"
     # (an Always rule of web's eslint, said on a card before: the same text in admin)
@@ -954,7 +954,7 @@ def test_an_earlier_turns_plant_in_a_copy_or_merged_offers_no_card(
         ],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     wait_run(client, cid, run_id)
     with client.app.state.session_factory() as session:
         session.execute(update(FileChange).where(FileChange.path == planted).values(status=status))
@@ -1089,7 +1089,7 @@ def test_an_always_rule_does_not_cover_a_program_an_agent_wrote(
         ],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     wait_run(client, cid, run_id)
     made = client.post(
         f"/api/conversations/{cid}/allowed-commands", json={"prefix": TSC_LINE}, headers=OWN
@@ -1171,7 +1171,7 @@ def test_a_package_runners_rule_does_not_cover_a_program_an_agent_wrote(  # noqa
         ],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     wait_run(client, cid, run_id)
     made = client.post(
         f"/api/conversations/{cid}/allowed-commands", json={"prefix": rule}, headers=OWN
@@ -1227,7 +1227,7 @@ def test_a_rule_for_npm_exec_never_runs_it_in_another_package(
     _monorepo(project_dir)
     executor = ScriptedExecutor([PASS, PASS, PASS])
     client, _model = make_client([text("ready"), cmd(line, "k1"), text("asked")], executor=executor)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     wait_run(client, cid, run_id)
     made = client.post(
         f"/api/conversations/{cid}/allowed-commands", json={"prefix": "npm exec tsc"}, headers=OWN
@@ -1299,7 +1299,7 @@ def test_a_node_runners_rule_stops_at_a_manifest_an_agent_wrote_anywhere(  # noq
         ],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     wait_run(client, cid, run_id)
     made = client.post(
         f"/api/conversations/{cid}/allowed-commands", json={"prefix": rule}, headers=OWN
@@ -1745,7 +1745,7 @@ def test_a_setting_named_with_an_end_windows_drops_is_never_written(  # noqa: PL
         ],
         executor=executor,
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     wait_run(client, cid, run_id)
     said = [str(m["content"]) for call in model.calls for m in call if m["role"] == "tool"]
     assert any("is not written" in one and "ends in a dot or a space" in one for one in said), said

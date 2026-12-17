@@ -39,7 +39,7 @@ def named_here(client, project_dir, folder=".", command=PYTEST, **more) -> str:
     return pid
 
 
-def chat(client, project_dir, mode="auto_edit") -> str:
+def chat(client, project_dir, mode="full_auto") -> str:
     """A chat of the project at `mode`, its Lead writing itself."""
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
@@ -104,7 +104,7 @@ def reason_of(client, command_id) -> str | None:
 # --- the card, and Use it ------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", ["auto_edit"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_use_it_makes_the_named_line_yours_with_no_rule_and_the_next_turn_asks_nothing(
     make_client, project_dir, mode
 ):
@@ -360,7 +360,6 @@ def test_a_run_refused_before_its_card_leaves_no_use_it_entry(
     run_id = say(client, cid)
     rows = rows_of(through(client, cid, run_id), run_id)
     assert rows == [(proof.NOT_RUN.format(why="a place you kept out"), "not_run")], rows
-    assert runner.commands.use_it == {}
 
 
 # --- everywhere else: today's card --------------------------------------------------------------

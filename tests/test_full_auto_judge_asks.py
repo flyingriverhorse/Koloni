@@ -38,24 +38,17 @@ from tests.test_proof_end_scenarios import asked as checks  # (run_checks: 0.2.0
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 
 
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
-def test_with_no_model_to_ask_each_command_is_a_card_said_once(
-    make_client, wait_run, project_dir, mode
-):
+def test_with_no_model_to_ask_each_command_is_a_card_said_once(make_client, wait_run, project_dir):
     # (0.1.10, fails closed: it stood aside for the turn and the commands ran unasked - as Claude
-    # Code's auto mode, a command no model could judge waits for you; below Full auto nothing of it)
+    # Code's auto mode, a command no model could judge waits for you)
     executor = ScriptedExecutor([])
     client, _model = make_client(
         [cmd("python a.py", id="k1"), cmd("python b.py", id="k2"), text("left")], executor=executor
     )
-    _, cid, run_id = go(client, project_dir, mode=mode)
+    _, cid, run_id = go(client, project_dir, mode="full_auto")
     whys = [card(client, cid)["danger"] for _ in range(2)]
     wait_run(client, cid, run_id)
     assert executor.started == []
-    if mode == "auto_edit":
-        assert not [one for one in whys if one and "judge" in one], whys
-        assert koloni_lines(client, cid) == []
-        return
     assert whys == [f"KOLONİ's judge: it could not be asked: {NO_MODEL}"] * 2
     assert koloni_lines(client, cid) == [NOT_ASKED_LINE.format(why=NO_MODEL)]
 

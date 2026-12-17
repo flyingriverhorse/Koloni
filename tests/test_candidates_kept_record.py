@@ -71,7 +71,7 @@ def setup(make_client, first, two=(), fails=False, more=None):
     return client, model, lead, web
 
 
-def world(client, project_dir, which, mode="auto_edit", measure=None):
+def world(client, project_dir, which, mode="full_auto", measure=None):
     if which == "led":
         return led(client, project_dir, mode=mode, measure=measure)
     return chat(client, project_dir, mode=mode, measure=measure, teams_mode="none")

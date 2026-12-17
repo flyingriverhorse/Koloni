@@ -333,7 +333,7 @@ def test_agys_risky_run_command_is_refused(agy_app, wait_run, project_dir):  # n
     "line, mode",
     [
         ("python gen.py", "ask"),
-        ("python gen.py", "auto_edit"),
+        ("python gen.py", "full_auto"),
         ("cat hello.py", "full_auto"),  # (only reads)
         ("pytest -q", "full_auto"),  # (ordinary)
         ("git status", "full_auto"),

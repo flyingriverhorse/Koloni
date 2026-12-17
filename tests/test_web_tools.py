@@ -328,7 +328,7 @@ def decide(client, asked, how="approve", **body):
 def test_a_search_the_user_declines_is_not_made(make_client, wait_run, project_dir, monkeypatch):
     net = Net(monkeypatch, {"duckduckgo.com": (200, "text/html", DDG_PAGE)})
     client, model, pid, cid = setup(
-        make_client, project_dir, [step(search()), text("done")], permission_mode="auto_edit"
+        make_client, project_dir, [step(search()), text("done")], permission_mode="full_auto"
     )  # asked there too
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -352,7 +352,7 @@ def test_only_the_apps_own_page_decides_what_goes_out(
 ):
     net = Net(monkeypatch)
     client, model, pid, cid = setup(
-        make_client, project_dir, [step(search()), text("done")], permission_mode="auto_edit"
+        make_client, project_dir, [step(search()), text("done")], permission_mode="full_auto"
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -395,7 +395,7 @@ def test_always_allows_get_from_that_host_and_nothing_more(
             step(get("https://other.example.org/d", "h4")),
             text("done"),
         ],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -449,7 +449,7 @@ def test_a_rule_is_for_a_get_that_carries_nothing_of_the_agents_own(
             step(get("https://example.com/e", "h5")),
             text("done"),
         ],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -478,7 +478,7 @@ def test_a_rule_that_is_taken_back_is_asked_about_again(
         make_client,
         project_dir,
         [step(search("one")), text("done"), step(search("two", "s2")), text("done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -512,7 +512,7 @@ def test_a_yes_for_one_host_is_not_a_yes_for_where_it_redirects(
         make_client,
         project_dir,
         [step(get("https://example.com/go")), text("done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -534,7 +534,7 @@ def test_a_name_is_not_even_looked_up_before_the_request_may_go_out(
     )
     steps = [step(get("https://data.example.com/a")), text("done")]
     client, model, pid, cid = setup(
-        make_client, project_dir, steps * 2, permission_mode="auto_edit"
+        make_client, project_dir, steps * 2, permission_mode="full_auto"
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -579,7 +579,7 @@ def test_a_call_with_arguments_that_make_no_request_fails_before_anybody_is_aske
         call("notify", {"message": "hi"}, "e"),
     ]
     client, model, pid, cid = setup(
-        make_client, project_dir, [step(*bad), text("done")], permission_mode="auto_edit"
+        make_client, project_dir, [step(*bad), text("done")], permission_mode="full_auto"
     )
     snap = wait_run(client, cid, go(client, cid)["id"])
     assert [t["status"] for t in snap["tool_calls"]] == ["failed"] * 5
@@ -677,7 +677,7 @@ def test_always_is_for_the_scheme_and_port_it_was_given_for(
             step(get("http://example.com:9999/c", "h3")),
             text("done"),
         ],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -709,7 +709,7 @@ def test_what_no_leave_covers_is_refused_before_anybody_is_asked(
         get("https://example.com/", "e", headers={"Host ": "evil.example.org"}),
     ]
     client, model, pid, cid = setup(
-        make_client, project_dir, [step(*bad), text("done")], permission_mode="auto_edit"
+        make_client, project_dir, [step(*bad), text("done")], permission_mode="full_auto"
     )
     snap = wait_run(client, cid, go(client, cid)["id"])
     assert [t["status"] for t in snap["tool_calls"]] == ["failed"] * 5
@@ -739,7 +739,7 @@ def test_half_a_character_in_the_arguments_does_not_end_the_turn(
         ),
     ]
     client, model, pid, cid = setup(
-        make_client, project_dir, [step(*odd), text("done")], permission_mode="auto_edit"
+        make_client, project_dir, [step(*odd), text("done")], permission_mode="full_auto"
     )
     run_id = go(client, cid)["id"]
     for count in (1, 2, 3):
@@ -958,7 +958,7 @@ def test_once_decided_a_secret_is_in_no_record_and_in_no_event(
         make_client,
         project_dir,
         [step(call("http_request", WITH_SECRETS, "p")), text("done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     run_id = go(client, cid)["id"]
     snap, asked = asked_of(client, cid)
@@ -1009,7 +1009,7 @@ def test_a_request_stopped_while_it_waits_keeps_no_secret(
         make_client,
         project_dir,
         [step(call("http_request", WITH_SECRETS, "p")), text("done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     run_id = go(client, cid)["id"]
     asked_of(client, cid)

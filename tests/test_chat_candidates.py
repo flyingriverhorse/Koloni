@@ -384,7 +384,7 @@ def test_below_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
             "Coder 2": coder(30, gates[1]),
         }
     )
-    cid = chat(client, project_dir, measure=None, mode="auto_edit")
+    cid = chat(client, project_dir, measure=None, mode="full_auto")
     wait_run(client, cid, send(client, cid, most=2), 30)
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()

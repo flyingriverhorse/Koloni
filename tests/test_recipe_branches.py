@@ -725,7 +725,7 @@ def test_the_box_says_which_steps_agent_the_turns_end_cut(make_client, wait_run,
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         spawn_max_parallel=1,

@@ -13,7 +13,7 @@ def test_a_queued_message_is_handed_to_the_agent_in_place_of_its_question(
     make_client, wait_run, project_dir, gate
 ):
     client, _ = make_client([gate.step(ASK), text("blue it is"), text("done again")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     gate.wait_partial()
     queued = client.post(f"/api/conversations/{cid}/messages", json={"content": "make it blue"})
     assert queued.json()["run"]["status"] == "queued"
@@ -31,7 +31,7 @@ def test_with_no_message_waiting_the_question_is_a_card_as_before(
     make_client, wait_run, project_dir
 ):
     client, _ = make_client([ASK, text("done")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     (question,) = wait_status(client, cid, "waiting_approval")["questions"]
     assert question["question"] == "Which colour?"
     client.post(
@@ -76,7 +76,7 @@ def test_while_a_kept_copy_waits_its_take_in_is_not_asked_again(
     from app.db.models import Agent, Merge
 
     client, _ = make_client([gate.step(TAKE_IN), text("asked only of HEAD")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     gate.wait_partial()
     with client.app.state.session_factory() as session:
         lead = session.query(Agent).filter_by(run_id=run_id).one()
@@ -109,7 +109,7 @@ def test_after_the_user_rejected_this_turn_s_card_its_words_are_not_asked_again(
         call("ask_user", {"question": "And now?", "options": ["Take in", "Discard", "Apply"]})
     )
     client, _ = make_client([gate.step(asks), text("asked otherwise")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     gate.wait_partial()
     with client.app.state.session_factory() as session:
         lead = session.query(Agent).filter_by(run_id=run_id).one()
@@ -125,7 +125,7 @@ def test_with_no_card_waiting_take_in_words_are_a_question_as_any(
     make_client, wait_run, project_dir
 ):
     client, _ = make_client([TAKE_IN, text("done")])
-    cid, run_id = start_in_mode(client, project_dir, "auto_edit")
+    cid, run_id = start_in_mode(client, project_dir, "full_auto")
     (question,) = wait_status(client, cid, "waiting_approval")["questions"]
     client.post(
         f"/api/questions/{question['id']}/answer",

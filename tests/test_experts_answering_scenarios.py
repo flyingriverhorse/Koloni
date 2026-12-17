@@ -87,7 +87,7 @@ def test_switched_on_it_searches_answering_and_asks_to_add_what_it_found(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         content="have the Coder ask the Pay expert",
     )
@@ -211,7 +211,7 @@ def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_
     role = expert(client, project_dir, EXPERT)
     assert "ask_user" not in role["tools"]
     cid, run_id = begin(
-        client, project_dir, mode="auto_edit", spawn_approval="never", content="ask the Pay expert"
+        client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
     )
     snap = until(client, cid, lambda s: asked(s) is not None)
     assert asked(snap)["question"].startswith("Not in my documents - allow a web search?")

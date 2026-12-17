@@ -176,7 +176,7 @@ def test_a_named_line_at_auto_edit_waits_on_one_card_and_the_next_pass_is_not_as
         executor=executor,
     )
     named(client, project_dir, "python check.py")
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     assert card["command"] == "python check.py" and executor.started == []
@@ -196,7 +196,7 @@ def test_the_users_own_command_runs_unasked(make_client, wait_run, project_dir):
     client, _model = make_client(
         [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     snap = wait_run(client, cid, run_id)
     assert len(executor.started) == 1 and checked(snap)[0]["state"] == "passed"
 
@@ -445,7 +445,7 @@ def test_a_card_waiting_holds_up_no_other_turns_tests(make_client, wait_run, tmp
     first.mkdir()
     second.mkdir()
     named(client, first, "python check.py")  # (the first project's: asked on a card at Auto-edit)
-    cid1, run1 = begin(client, first, mode="auto_edit")
+    cid1, run1 = begin(client, first, mode="full_auto")
     snap = wait_status(client, cid1, "waiting_approval")
     (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     cid2, run2 = begin(client, second, check_command="python check.py")
@@ -472,7 +472,7 @@ def test_a_yes_for_one_folders_command_is_not_another_folders(make_client, wait_
         executor=executor,
     )
     named(client, project_dir, "npm test", "web")
-    cid, run_id = begin(client, project_dir, mode="auto_edit", parts={"./": "npm test"})
+    cid, run_id = begin(client, project_dir, mode="full_auto", parts={"./": "npm test"})
     snap = wait_status(client, cid, "waiting_approval")
     (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     assert (card["command"], card["cwd"]) == ("npm test", "web")

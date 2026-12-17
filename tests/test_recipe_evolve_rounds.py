@@ -238,7 +238,7 @@ def test_at_auto_edit_the_measure_is_asked_once_a_run(make_client, wait_run, pro
         [("start", "build"), ("build", "end")],
         loops=[{"from": "build", "to": "build", "rounds": 1}],
     )
-    cid, run_id = started(client, project_dir, "auto_edit", drawn=drawn)
+    cid, run_id = started(client, project_dir, "full_auto", drawn=drawn)
     approve_measures(client, cid, 1)
     snap = wait_run(client, cid, run_id, timeout=60)  # (T4: each round's pick asks nothing)
     measured = [c for c in snap["commands"] if c["command"] == "python measure.py"]
@@ -257,7 +257,7 @@ def measured_by_hand(make_client, wait_run, project_dir, coder, cards):
             "Coder 2": [step(write("a.py", "ab", id="w2")), text("built")],
         }
     )
-    cid, run_id = started(client, project_dir, "auto_edit")
+    cid, run_id = started(client, project_dir, "full_auto")
     approve_measures(client, cid, cards)
     snap = wait_run(client, cid, run_id, timeout=60)  # (T4: the pick asks nothing)
     return [(c["command"], c["status"]) for c in snap["commands"]]
@@ -305,7 +305,7 @@ def test_a_measure_asked_at_every_level_is_asked_each_time_after_a_yes(
     # (One that names the project: its yes is not remembered - R169's once is the level's.)
     client, _model = make_client(scripts("x", "ab\n"))
     named = f'python "{project_dir / "measure.py"}"'
-    cid, run_id = started(client, project_dir, "auto_edit", measure=named)
+    cid, run_id = started(client, project_dir, "full_auto", measure=named)
     approve_measures(client, cid, 2)
     snap = wait_run(client, cid, run_id, timeout=60)
     calls = {t["id"]: t for t in snap["tool_calls"]}
@@ -330,7 +330,7 @@ def test_a_candidate_that_changed_the_measure_script_is_asked_again(
             ],
         }
     )
-    cid, run_id = started(client, project_dir, "auto_edit")
+    cid, run_id = started(client, project_dir, "full_auto")
     approve_measures(client, cid, 2)
     wait_run(client, cid, run_id, timeout=60)
 
@@ -378,7 +378,7 @@ def test_a_pick_with_no_score_under_a_kept_best_does_not_go_on_and_its_copy_stay
             "Coder 4": [step(write("a.py", "bad two", id="w4")), text("built")],
         }
     )
-    cid, run_id = started(client, project_dir, "auto_edit", drawn=rounds())
+    cid, run_id = started(client, project_dir, "full_auto", drawn=rounds())
     approve_measures(client, cid, 1)
     snap = wait_run(client, cid, run_id, timeout=60)
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "xxxx"

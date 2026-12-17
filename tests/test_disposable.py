@@ -280,7 +280,7 @@ def runner_at(tmp_path, mode, allows=True, calls=9):
 def test_a_disposable_delete_goes_without_its_levels_card_only_where_the_project_allows_it(
     tmp_path,
 ):
-    runner, factory = runner_at(tmp_path, "auto_edit")
+    runner, factory = runner_at(tmp_path, "full_auto")
 
     def asked(call, line="rm -rf build", **given):
         ran, command_id = asyncio.run(runner.ask_for("r", "c", "a", call, line, cwd=".", **given))
@@ -544,7 +544,7 @@ def allowing(client, project_dir, allows):
 
 
 @needs_git
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_where_the_user_allowed_it_a_merged_branch_and_a_build_folder_go_without_a_card(
     make_client, wait_run, at_git, mode
 ):
@@ -728,7 +728,7 @@ def test_only_a_watched_turn_of_its_own_at_auto_edit_or_full_auto_gets_it_unaske
         assert found["what"] == "branch old"
         return found["allowed"]
 
-    assert allowed() is True and allowed("auto_edit") is True
+    assert allowed() is True and allowed("full_auto") is True
     set_settings(client, disposable_deletes=False)
     assert allowed() is False
 

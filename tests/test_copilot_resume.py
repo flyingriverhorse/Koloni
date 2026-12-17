@@ -194,7 +194,7 @@ def test_another_level_folder_leave_or_model_starts_a_new_session_in_a_new_home(
         other if change == "folder" else tmp_path,
         SECOND,
         session=kept,
-        level="auto_edit" if change == "level" else "full_auto",
+        level="full_auto" if change == "level" else "full_auto",
         withheld=("write",) if change == "withheld" else (),
         also=(str(other),) if change == "also" else (),
     )
@@ -444,7 +444,7 @@ def test_a_turn_at_another_permission_level_starts_anew_and_its_old_home_goes(ch
     (lead,) = leads(chat)
     home = Path(lead.cli_session["home"])
     chat.client.patch(
-        f"/api/conversations/{chat.cid}", json={"permission_mode": "auto_edit"}, headers=OWN
+        f"/api/conversations/{chat.cid}", json={"permission_mode": "full_auto"}, headers=OWN
     )
     chat("now the tests", usage=[checkpoint(40, 4, 1)])
     assert "resume" not in chat.record() and "what does it print?" in chat.record()["prompt"]

@@ -385,7 +385,7 @@ def test_an_asked_about_first_command_makes_the_architects_branch_only_once_it_m
         "Architect": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "c")), text("ok")],
         "Coder": [step(python("print('no')", "c1")), step(python(made, "c2")), text("A done")],
     }
-    client, cid, run_id = turn(make_client, project_dir, script, permission_mode="auto_edit")
+    client, cid, run_id = turn(make_client, project_dir, script, permission_mode="full_auto")
     snap = snap_until(client, cid, lambda s: [st for _c, st in commands(s)] == ["proposed"], LONG)
     assert branches(project_dir) == "" and worktrees(project_dir) == 1  # (proposed: nothing made)
     assert client.post(f"/api/commands/{snap['commands'][0]['id']}/reject").status_code == 200

@@ -471,7 +471,7 @@ def test_k3_s_own_lines_and_a_plain_push_need_no_measured_model(judging, wait_ru
 
 def test_auto_edit_never_calls_the_judge(measured, wait_run, pushed):
     client, _lead, judged, executor = measured([cmd(FORCE), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed, mode="auto_edit")
+    _, cid, run_id = go(client, pushed, mode="full_auto")
     asked = card(client, cid, seconds=30)
     wait_run(client, cid, run_id, 30)
     assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None

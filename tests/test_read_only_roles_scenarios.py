@@ -285,7 +285,7 @@ def test_a_codex_tester_runs_its_command_in_the_read_only_sandbox_through_koloni
         codex=[{"run": "pytest -q", "output": "1 passed"}, {"say": "1 passed"}],
     )
     on(client, providers, "Codex", "Tester")
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = until(
         client, cid, lambda s: any(c["status"] == "proposed" for c in s["commands"]), timeout=30
     )
@@ -528,7 +528,7 @@ def test_the_conversations_provider_a_step_cannot_run_on_gives_way_to_the_next(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         provider_id=providers["agy"]["id"],
@@ -659,7 +659,7 @@ def test_at_auto_edit_a_tester_tier_lands_on_a_native_copilot_whose_command_is_a
     steps = [{"patch": MADE}, {"shell": "python hello.py"}, {"say": "ok"}]
     clis.plan("Copilot", steps, protocol=4, version="1.0.114")
     only_copilot(client, providers, 10)
-    cid, run_id = begin(client, project_dir, "auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, "full_auto", spawn_approval="never")
     asked = until(
         client,
         cid,

@@ -51,7 +51,7 @@ def hello(project_dir):
     return (project_dir / "hello.py").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_a_plan_candidate_on_claude_code_is_held_to_reading(
     claude_app,  # noqa: F811
     wait_run,
@@ -86,7 +86,7 @@ def test_a_plan_candidate_on_codex_is_in_its_read_only_sandbox(clis, wait_run, p
         ],
     )
     on(client, providers, "Codex", "Coder")
-    planned(client, project_dir, wait_run, "auto_edit")
+    planned(client, project_dir, wait_run, "full_auto")
     seen = clis.record("Codex")
     assert seen["thread"]["sandbox"] == "read-only", seen["thread"]
     assert [(a["method"], a["answer"]) for a in seen["answers"]][:1] == [
@@ -103,7 +103,7 @@ def test_a_plan_candidate_on_copilot_has_its_view_tool_only(clis, wait_run, proj
         copilot=[{"write": "docs/own.md", "content": "mine\n"}, {"say": "PLAN A: greet."}],
     )
     on(client, providers, "Copilot", "Coder")
-    planned(client, project_dir, wait_run, "auto_edit")
+    planned(client, project_dir, wait_run, "full_auto")
     given = clis.record("Copilot")["create"]["availableTools"]
     assert "view" in given and not {"powershell", "create", "edit"} & set(given), given
     assert "koloni-write_file" not in given, given

@@ -438,7 +438,7 @@ def test_a_reads_card_opens_the_folder_to_read_only(make_client, project_dir, tm
     )
     pid = project(client, project_dir)
     # (Auto-edit: at Full auto in a chat watched a read outside asks nobody since 0.1.13 - not read)
-    cid, _run_id = start(client, pid, mode="auto_edit")
+    cid, _run_id = start(client, pid, mode="full_auto")
     (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
     client.post(f"/api/tool-calls/{asked['id']}/approve", json={"scope": "folder"}, headers=ORIGIN)
     snap = wait_status(client, cid, "waiting_approval")  # the write is asked about still
