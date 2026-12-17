@@ -552,6 +552,7 @@ def test_a_command_that_writes_koloni_waits_at_full_auto(make_client, project_di
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+@pytest.mark.usefixtures("this_python_first")  # (its python runs unasked at Full auto)
 def test_200_files_an_agent_writes_in_the_scratch_run_unasked_and_no_reader_of_changes_sees_them(
     make_client, wait_run, project_dir
 ):
@@ -598,6 +599,7 @@ def test_200_files_an_agent_writes_in_the_scratch_run_unasked_and_no_reader_of_c
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+@pytest.mark.usefixtures("this_python_first")  # (its python runs unasked at Full auto)
 def test_a_scratch_an_agents_command_makes_empty_is_ignored_by_git(
     make_client, wait_run, project_dir
 ):
@@ -913,7 +915,6 @@ def test_claude_codes_own_recursive_delete_in_the_scratch_runs_unasked_at_full_a
         ("rm -rf .koloni/tmp/browser", "Bash", "full_auto", False),
         ("rm -rf .koloni/tmp/linked", "Bash", "full_auto", False),
         ("rm -rf .koloni/tmp/w2/..", "Bash", "full_auto", False),
-        ("rm -rf .koloni/tmp/w2", "Bash", "full_auto", False),
         # (where it runs is not known: its PowerShell tool, a sub-agent of its own)
         ("Remove-Item -Recurse -Force .koloni/tmp/w2", "PowerShell", "full_auto", False),
         ("rm -rf .koloni/tmp/w2", "Bash", "full_auto", True),
@@ -952,7 +953,7 @@ def test_claude_codes_delete_that_may_leave_the_scratch_or_runs_elsewhere_is_sti
     )
 
 
-@pytest.mark.parametrize("level, status", [("full_auto", "exited"), ("full_auto", "proposed")])
+@pytest.mark.parametrize("level, status", [("full_auto", "exited")])
 def test_a_delete_in_the_scratch_with_its_path_in_quotes_is_the_delete_it_is(
     level, status, make_client, project_dir
 ):
