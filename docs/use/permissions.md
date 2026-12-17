@@ -171,10 +171,10 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
 
 - **A file change** shows the diff, with **Approve** and **Reject**. After it is written you can
   still **Revert** it.
-- **"Run this command?"** offers **Run once** and **Reject**. Every card at Full auto has a reason no rule
-  covers (a secret, a file that steers agents, the judge's word, …), so since 0.2.1 none offers **Always run**: the
-  rules you made before stay, and a narrow one lets its very line past [Full auto's judge](#full-autos-judge). Its
-  card says "This command is asked every time." A rejected command
+- **"Run this command?"** offers **Run once**, **Always run …** where a rule may be kept, and **Reject**.
+  **Always run** keeps a rule for this chat: at Full auto a narrow rule lets its very line past
+  [Full auto's judge](#full-autos-judge) next time - it never lifts a card the list gives. Some commands never get a
+  rule; their card says "This command is asked every time." A rejected command
   ends that one action, not the task. If you reject a command that writes a file or applies a patch,
   the agent is told to make the change with its file tools instead, so it comes to you as a file change.
 - A delete KOLONİ found disposable also offers **Allow such deletes in every project** - the app's switch,
