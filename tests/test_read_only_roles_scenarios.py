@@ -282,14 +282,15 @@ def test_a_codex_tester_runs_its_command_in_the_read_only_sandbox_through_koloni
 ):
     client, providers = clis(
         [spawn("Tester", "run the tests", "t0"), text("done")],
-        codex=[{"run": "pytest -q", "output": "1 passed"}, {"say": "1 passed"}],
+        # (a line that deletes: its card waits at Full auto - a plain test line runs unasked)
+        codex=[{"run": "rm -rf build", "output": "1 passed"}, {"say": "1 passed"}],
     )
     on(client, providers, "Codex", "Tester")
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = until(
         client, cid, lambda s: any(c["status"] == "proposed" for c in s["commands"]), timeout=30
     )
-    # at Ask its command is a card, as any command of a role that runs them
+    # its command is a card, as such a command of any role that runs them is
     (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     assert client.post(f"/api/commands/{card['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
