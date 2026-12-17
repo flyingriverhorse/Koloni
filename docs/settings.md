@@ -143,11 +143,11 @@ folders a new chat in a project starts with are on its [Project page](use/projec
 ### A new chat starts with
 
 What every chat you start begins with (0.1.11). Under its heading: "Only chats you start from now on. A chat made
-before keeps its own level, Plan first and model - change those under its message box." A chat then keeps its own:
-change it under the message box ([Chat and canvas](use/chat-and-canvas.md)), and that changes only that chat. Chats made before keep theirs (one that was at Ask before changes, gone in 0.2.0, or at
+before keeps its own Plan first and model - change those under its message box." A chat then keeps its own:
+change them under the message box ([Chat and canvas](use/chat-and-canvas.md)), and that changes only that chat. Chats made before keep theirs (one that was at Ask before changes, gone in 0.2.0, or at
 Auto-edit files, gone in 0.2.1, is at Full auto now); changing a
 row here changes no chat that is already there. Until you change them, a new chat starts as it always did. Before
-your first chat the message box shows them; a level, Plan first or model you pick there makes that chat with your
+your first chat the message box shows them; a Plan first or model you pick there makes that chat with your
 pick, at once ([Permissions](use/permissions.md)).
 
 | Setting | What it does |
@@ -194,7 +194,7 @@ away** and **More**. What runs without asking is on the [Project page](use/proje
 
 | Setting | What it does |
 |---|---|
-| **When you're away** | **Everything waits for you**, or **The Orchestrator answers what it safely can**, after a number of minutes (0 to 1440; a new KOLONİ: the second, after 5 minutes). With the second, once you haven't answered for that long the Orchestrator picks, says why, and you see it under "Decided for you". It opens a sub-agent on its role's own model unless that model is at its limit with no credits to run on, out of credit, or over this month's budget; a move onto another model that may cost money, commands it may not run, deleting, reaching outside and Take in still wait. An Orchestrator on a CLI uses one request of your plan for each answer. |
+| **When you're away** | **A sub-agent to open waits for you**, or **The Orchestrator answers what it safely can**, after a number of minutes (0 to 1440; a new KOLONİ: the second, after 5 minutes). At either choice the Orchestrator answers its agents' questions, a recipe's "Ask me" and "Who checks?" at once - an Orchestrator on a CLI only with the second; only its own question to you waits for you. With the second, once a sub-agent to open has waited that long the Orchestrator picks, says why, and you see it under "Decided for you": it opens a sub-agent on its role's own model unless that model is at its limit with no credits to run on, out of credit, or over this month's budget; a move onto another model that may cost money, commands it may not run, deleting, reaching outside and Take in still wait. An Orchestrator on a CLI uses one request of your plan for each answer. |
 | **Opening a sub-agent** | **Ask when it matters** (a card before a sub-agent runs on a provider paid per token you have not said yes to in this answer, or on a model other than its role's), **Always ask** or **Never ask**. With Never ask, sub-agents open on their own in every chat. |
 
 ### More { #commands-and-secrets }

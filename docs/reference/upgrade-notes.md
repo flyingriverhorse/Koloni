@@ -31,12 +31,17 @@ auto is the one level, and every chat is at it after the upgrade - Settings' lev
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
 judge looks at the rest ([Permission levels](../use/permissions.md)). What still asks is what Full auto asked
 before: a secret file or a command that names one, a file that steers agents (`AGENTS.md` alone does not), `.koloni/`,
-a send off the machine and a push (its two keys), a delete out of the project, a read or a change outside the
-project, a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or
+a send off the machine and a push (its two keys), a delete out of the project, a change outside the project, a read
+outside it with the judge off (with the judge on, the judge decides), a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or
 payment in the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid
-model, Plan first's plan and an agent's question. Cards that lived only at Auto-edit are gone: **Create this role?**
+model and Plan first's plan. A sub-agent's question and a recipe's Ask me step are answered by the Orchestrator at
+once; only the Orchestrator's own question waits for you. If you chose "Everything waits for you" (now **A sub-agent
+to open waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
+outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
+plain line runs, a harmful one goes to the judge. Cards that lived only at Auto-edit are gone: **Create this role?**
 (a role an agent proposes is made at once), **Search the web?**, a plain GET's request card, an unlisted site's card
-and the test line's **Use it?**. KOLONİ's own file tools stay in the project folder; a command's line is read as text
+and the test line's **Use it?**. KOLONİ's own file tools stay in the project folder unless you open a path on its
+card - or, for a read, the judge lets it through; a command's line is read as text
 - no wall against a command written to hide, nor a sandbox: if you kept a chat at Auto-edit for its command cards,
 look at the [security model](../security/model.md#the-short-version) before you work in it again.
 

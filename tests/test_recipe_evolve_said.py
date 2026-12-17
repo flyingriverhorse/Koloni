@@ -14,7 +14,6 @@ from tests.test_recipe_evolve_rounds import picked, rounds, writes
 from tests.test_recipe_evolve_scenarios import (
     ONE,
     TWO,
-    approve_measures,
     scripts,
     started,
     taking_in,
@@ -101,7 +100,7 @@ def test_a_call_for_one_candidate_too_many_is_not_on_the_card_nor_in_the_note(
     )
     client, _model = make_client({**scripts("x", "ab\n"), "Lead": [three, text("done")]})
     cid, run_id = started(client, project_dir, "full_auto")
-    approve_measures(client, cid, 1)
+    # (the measure: no card at Full auto, the one level)
     snap = wait_run(client, cid, run_id, timeout=60)
     refused = [
         t["result"]

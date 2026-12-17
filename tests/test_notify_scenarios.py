@@ -68,19 +68,14 @@ def test_a_desktop_that_cannot_show_it_is_said_and_nothing_is_made_up(
     assert status == "failed" and "not available" in said
 
 
-def test_a_host_allowed_by_hand_is_asked_without_a_card(
+def test_a_host_allowed_by_hand_is_kept_once_and_only_from_the_apps_own_page(
     make_client, wait_run, project_dir, monkeypatch
 ):
+    # (0.2.1: with Auto-edit gone a bare GET is never asked - it was not at Full auto before
+    # either - so no card shows the other host asked; what is left is the rule on record)
     net = Net(monkeypatch, {"example.com": (200, "text/plain", "ok")})
     client, model, pid, cid = setup(
-        make_client,
-        project_dir,
-        [
-            step(get("https://example.com/a", "a")),
-            step(get("https://other.example.org/", "b")),
-            text("done"),
-        ],
-        permission_mode="full_auto",
+        make_client, project_dir, [step(get("https://example.com/a", "a")), text("done")]
     )
     rules = f"/api/conversations/{cid}/allowed-web"
     assert client.post(rules, json={"host": "example.com"}).status_code == 200
@@ -90,14 +85,9 @@ def test_a_host_allowed_by_hand_is_asked_without_a_card(
     assert (
         client.post(rules, json={"host": "example.com"}, headers={"Origin": ""}).status_code == 403
     )  # the user's own page only
-    run_id = go(client, cid)["id"]
-    snap = until(client, cid, lambda s: [w for w in s["web_requests"] if w["status"] == "proposed"])
-    (asked,) = snap["web_requests"]  # the other host is still asked about
-    assert asked["host"] == "other.example.org"
+    snap = wait_run(client, cid, go(client, cid)["id"])
     assert [rule["host"] for rule in snap["allowed_web"]] == ["example.com"]
     assert ("GET", "https://example.com/a") in [(m, u) for m, u, _ip in net.asked]
-    client.post(f"/api/web-requests/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
 
 
 def test_a_secret_written_in_the_address_or_the_body_is_not_kept(

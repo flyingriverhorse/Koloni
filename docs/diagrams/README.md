@@ -9,7 +9,7 @@ the code it was drawn from and the day it was checked against it.
 | `system-map.drawio` | [Architecture](../developer/architecture.md) |
 | `concept-map.drawio` | [Home](../index.md), [KOLONİ in 5 minutes](../getting-started/concepts.md) |
 | `turn.drawio` | [Chat and canvas](../use/chat-and-canvas.md) |
-| `permissions.drawio` | [Permission levels](../use/permissions.md) |
+| `permissions.drawio` | none now: it still draws Auto-edit files, gone in 0.2.1 - off [Permission levels](../use/permissions.md) until redrawn |
 | `memory.drawio` | [Memory](../memory.md) |
 | `topics.drawio` | [Memory › Topics](../memory.md#topics) |
 | `models.drawio` | [Providers](../models/providers.md) |

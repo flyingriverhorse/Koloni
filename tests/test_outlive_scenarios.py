@@ -628,9 +628,9 @@ def test_the_answers_stop_leaves_a_living_coders_question(make_client, wait_run,
 def test_a_command_card_closed_on_record_is_decided_once(make_client, wait_run, project_dir):
     from tests.test_agent_commands import cmd
 
-    client, _model = make_client(
-        {"Lead": [cmd("python -c \"open('ran.txt','w').write('x')\"", id="k9"), text("done")]}
-    )
+    # (a line that deletes: its card waits at Full auto - a plain one runs unasked since 0.2.1)
+    (project_dir / "build").mkdir()
+    client, _model = make_client({"Lead": [cmd("rm -rf build", id="k9"), text("done")]})
     cid, run_id = begin(client, project_dir, mode="full_auto")
     card = until(client, cid, lambda s: [c for c in s["commands"] if c["status"] == "proposed"])
     card = card["commands"][0]
@@ -640,7 +640,7 @@ def test_a_command_card_closed_on_record_is_decided_once(make_client, wait_run, 
     )
     assert late.status_code == 409, late.text  # (a card is decided once: no later yes runs it)
     snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["status"] == "rejected" and not (project_dir / "ran.txt").exists()
+    assert snap["commands"][0]["status"] == "rejected" and (project_dir / "build").is_dir()
 
 
 async def _close_open(runner, run_id, cid):

@@ -95,7 +95,10 @@ def test_only_an_address_on_this_machine_is_taken_and_never_koloni_s_or_a_model_
 
 def test_it_is_asked_for_and_the_card_says_it_keeps_running(make_client, project_dir, gate):
     executor = ScriptedExecutor([Script(["Local: http://127.0.0.1:3000\n"], hold=gate)])
-    client, _model = make_client([serve(), text("up")], executor=executor)
+    # (a line that deletes first: its card waits at Full auto - a plain serve runs unasked)
+    client, _model = make_client(
+        [serve("rm -rf dist && npm run dev"), text("up")], executor=executor
+    )
     cid, _run_id = start(client, project_dir, "start the site")
     snap = wait_status(client, cid, "waiting_approval")
     (command,) = snap["commands"]

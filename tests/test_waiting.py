@@ -19,6 +19,7 @@ from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import opens, spawn, step
 from tests.test_take_in_scenarios import LONG
 from tests.test_take_in_tool import take
+from tests.turn_helpers import HeldClock
 
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
@@ -49,6 +50,8 @@ def test_a_spec_approval_is_asked_again_when_its_file_changed_since(
             "Coder": [text("built")],
         }
     )
+    # (Ask me is the Orchestrator's at once: its clock held, the card waits for the user)
+    client.app.state.runner.call_later = HeldClock()
     # The user's Spec writer writes its spec as a file (the built-in one reports it).
     writer = next(r for r in client.get("/api/roles").json() if r["name"] == "Spec writer")
     client.patch(f"/api/roles/{writer['id']}", json={"tools": [*writer["tools"], "write_file"]})

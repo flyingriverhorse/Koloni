@@ -53,7 +53,8 @@ recipe**; a recipe still runs under its lead.
 The lead works on a git branch of its own, and the steps' agents write in its worktree. When the recipe
 ends, the lead reports and the whole team's work waits on one card, the lead's
 (**Merge koloni/… into main?**): the Orchestrator takes it in with `take_in`, sends it back to the lead,
-or asks you - a recipe that ends **Ask me, then in** tells it to ask you first. Two teams are two
+or asks you - a recipe that ends **Ask me, then in** leaves it to `take_in` as any; KOLONİ does not make it ask you
+first. Two teams are two
 branches and two cards. See [How a recipe runs and ends](recipes.md#how-a-recipe-runs-and-ends).
 
 ## Teams for a chat

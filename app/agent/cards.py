@@ -183,7 +183,7 @@ def _unasked_note(ctx: Ctx) -> str:
 
 def _unasked(model: object) -> bool:
     """Whether an agent on this model works with tools of its own that neither ask KOLONİ
-    first nor only read: what `team.cannot_pick` holds to Full auto and to the tools."""
+    first nor only read: what `team.cannot_pick` holds to the tools."""
     return bool(getattr(model, "native", False)) and not (
         getattr(model, "asks", False) or getattr(model, "reads", False)
     )

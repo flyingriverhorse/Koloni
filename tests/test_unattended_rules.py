@@ -146,13 +146,6 @@ def test_a_living_agent_at_full_auto_meets_the_cards_and_the_judge_of_any_turn(
     assert outcome(client, judge, cid) == LINES[name][1]
 
 
-@pytest.mark.parametrize("name", ["N1 a shell's line", "N2 an install", "N19b a disposable delete"])
-def test_below_full_auto_a_living_agent_stops_at_its_first_command(judging, project_dir, name):  # noqa: F811
-    (project_dir / "build").mkdir()
-    client, judge, cid = living_coder_runs(judging, project_dir, LINES[name][0], "full_auto")
-    assert outcome(client, judge, cid) == "card"
-
-
 @pytest.mark.parametrize("name", list(LINES))
 def test_a_woken_answer_at_full_auto_meets_the_same_rules(judging, project_dir, name):  # noqa: F811
     (project_dir / "build").mkdir()

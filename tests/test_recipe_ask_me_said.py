@@ -297,26 +297,6 @@ def test_a_card_of_a_step_that_showed_no_bug_still_asks(make_client, wait_run, p
     assert not not_asked_lines(snap), lines(snap)
 
 
-def test_the_sentence_does_not_answer_a_failed_steps_card_and_stop_still_stops(
-    make_client, wait_run, project_dir
-):
-    client, _model = make_client(
-        {
-            "Lead": [opens(), text("its lead reports")],
-            LEAD: [spawn("Coder", "build", "c1"), text("stopped")],
-            "Coder": [RuntimeError("its model broke")],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = chat(client, project_dir, (web, asks_after(client, "Build", "Coder", "Build it")))
-    card = asked(until(client, cid, asked))
-    assert card["options"] == ["Try again", "Skip", "Stop"], card
-    answer(client, card, "Stop")
-    snap = wait_run(client, cid, run_id)
-    assert (row(snap)["status"], row(snap)["why"]) == ("stopped", "Stopped by you"), row(snap)
-    assert not not_asked_lines(snap), lines(snap)
-
-
 def test_the_users_stop_on_the_team_still_stops_a_row_that_asks_nothing(
     make_client, wait_run, project_dir, gate
 ):

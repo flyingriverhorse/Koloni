@@ -21,7 +21,8 @@ its menu, and a screen reader says it with the level. The closed chat's small me
 level, says it in a line of its own.
 
 **What Full auto holds, and what it does not.** KOLONİ's own file tools - read, write, edit, search - stay in the
-project folder (and the folders you added to the chat): that is held by code, whatever the agent asks. A command is
+project folder (and the folders you added to the chat) unless you open a path on its card - or, for a read, the judge
+lets it through: that is held by code, whatever the agent asks. A command is
 another matter: KOLONİ reads its **line** as text, and a line that names a place outside the project, a secret, or
 something KOLONİ cannot read is held (a card, or the judge). That works against an honest model; it is no wall against
 a deliberate one - a script an agent wrote, or a line spliced so KOLONİ does not see the name, runs. Nothing ties a
@@ -36,10 +37,6 @@ in the chat and on [Decided for you](decisions.md)), git, and **Stop**.
 
 "Card" means the agent stops and waits until you answer on a card in the chat.
 "Runs" means it goes ahead without asking.
-
-[![Permission and approval: what asks at Full auto, row by row - from reads, file changes and commands to a push, a steering file, a new role and an agent's finished work on its card; what a risky command does at Full auto; the card and its Always run rule; who may answer a card; where the wall is; and the level a new chat starts at](../diagrams/permissions.svg)](../diagrams/permissions.svg)
-
-*The level at a glance; the table below has every case. (The picture still draws Auto-edit files, gone in 0.2.1: its Full auto column is the one that holds.)*
 
 | Action | At Full auto |
 |---|---|

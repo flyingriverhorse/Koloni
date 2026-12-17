@@ -361,41 +361,26 @@ def test_a_check_whose_command_the_user_declined_stops_the_recipe_not_checked(
     make_client, wait_run, project_dir
 ):
     # Review of S4: no loop back to a Coder who could not act on it - the user's, not checked.
+    # (0.2.1, Full auto the one level: the Debugger's reproduction and a plain test line run
+    # unasked - the Tester's line that cleans first waits on its card, and is declined)
+    line = f"rm -rf build && {PYTEST}"
     client, _model = make_client(
-        scripts(ran_tests(), review=False),
-        executor=ScriptedExecutor(
-            [
-                REPRO,
-            ]
-        ),
+        scripts([cmd(line, "k1"), text(NONE)], review=False),
+        executor=ScriptedExecutor([REPRO]),
     )
     cid, run_id = bugfix_run(client, project_dir, mode="full_auto")
-    # (R4: the Debugger's reproduction asks first - run once; then the Tester's is declined.)
     snap = until(client, cid, lambda s: [c for c in s["commands"] if c["status"] == "proposed"])
-    (repro,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert (
-        client.post(
-            f"/api/commands/{repro['id']}/approve", json={"remember": False}, headers=OWN
-        ).status_code
-        == 200
-    )
-    snap = until(
-        client,
-        cid,
-        lambda s: [
-            c for c in s["commands"] if c["status"] == "proposed" and c["id"] != repro["id"]
-        ],
-    )
     (proposed,) = [c for c in snap["commands"] if c["status"] == "proposed"]
+    assert proposed["command"] == line, proposed
     assert client.post(f"/api/commands/{proposed['id']}/reject", headers=OWN).status_code == 200
     snap = until(client, cid, over)
     assert (row(snap)["status"], row(snap)["why"]) == (
         "done",
-        f"Not checked: you declined {PYTEST}",
+        f"Not checked: you declined {line}",
     ), row(snap)
     assert opened(snap) == ["Debugger", "Coder", "Tester"], by_call(snap)
     assert [f["what"] for f in agent(snap, "Tester")["findings"]] == [
-        f"not checked: you declined {PYTEST}"
+        f"not checked: you declined {line}"
     ]
 
 

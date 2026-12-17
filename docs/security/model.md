@@ -11,7 +11,8 @@ way, and where that ends.
 
 - **Full auto** is the one level since 0.2.1 (**Auto-edit files**, which held every command for your card,
   is gone). KOLONİ's own file tools - read, write, edit, search - stay in the project folder and the folders you
-  added: that is held by code. A command's **line** is read as text: one that names a place outside, a secret, or
+  added unless you open a path on its card - or, for a read, the judge lets it through: that is held by code. A
+  command's **line** is read as text: one that names a place outside, a secret, or
   something KOLONİ cannot read is held - that works against an honest model, it is no wall against a deliberate one.
   Nothing ties a command running on this machine to the project folder; what remains is the record, git and **Stop**.
 - **Full auto** runs commands without asking. Its check for harmful commands (deleting, force-pushing,

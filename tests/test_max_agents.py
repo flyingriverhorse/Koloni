@@ -91,7 +91,8 @@ def test_an_agent_waiting_for_the_users_word_holds_no_place(make_client, wait_ru
     client, model, pid = project(
         make_client,
         project_dir,
-        [step(write("AGENTS.md", "A")), text("B done"), text("A done")],
+        # (a file that steers agents in .github/: its write waits on its card at Full auto)
+        [step(write(".github/AGENTS.md", "A")), text("B done"), text("A done")],
         max_agents=1,
     )
     a, b = talk(client, pid, permission_mode="full_auto"), talk(client, pid)
@@ -105,7 +106,7 @@ def test_an_agent_waiting_for_the_users_word_holds_no_place(make_client, wait_ru
     change = snap["file_changes"][0]["id"]
     assert client.post(f"/api/file-changes/{change}/approve").status_code == 200
     assert wait_run(client, a, run_a)["runs"][0]["status"] == "completed"
-    assert (project_dir / "AGENTS.md").read_text() == "A"
+    assert (project_dir / ".github/AGENTS.md").read_text() == "A"
     assert board(client, pid)["running"] == 0
 
 
@@ -116,7 +117,7 @@ def test_once_the_user_has_spoken_the_agent_waits_for_a_place_not_for_them(
     client, model, pid = project(
         make_client,
         project_dir,
-        [step(write("AGENTS.md", "A")), held.step(text("B done")), text("A done")],
+        [step(write(".github/AGENTS.md", "A")), held.step(text("B done")), text("A done")],
         max_agents=1,
     )
     a, b = talk(client, pid, permission_mode="full_auto"), talk(client, pid)
@@ -132,7 +133,7 @@ def test_once_the_user_has_spoken_the_agent_waits_for_a_place_not_for_them(
     held.release()
     assert wait_run(client, b, run_b)["runs"][0]["status"] == "completed"
     assert wait_run(client, a, run_a)["runs"][0]["status"] == "completed"
-    assert (project_dir / "AGENTS.md").read_text() == "A"
+    assert (project_dir / ".github/AGENTS.md").read_text() == "A"
 
 
 @needs_git

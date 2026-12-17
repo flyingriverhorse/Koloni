@@ -56,8 +56,9 @@ log = logging.getLogger("app.agent")
 # plan or a paid API alike - while that provider has room (not at its plan's limit, out
 # of credits, or over the project's month's budget; past its own limit it opens nothing). The kind
 # is set by KOLONİ where it asks, never read from what is asked; anything else waits for the
-# user: a command its level does not run, a change, the web or installing, a secret, a folder,
-# a role or a skill, deleting, Take in, Discard, Commit, another model that may cost money.
+# user: a command that asks (the list's card, the judge's), a change, the web or installing, a
+# secret, a folder, a role or a skill, deleting, Take in, Discard, Commit, another model that may
+# cost money.
 DELEGABLE = frozenset({"ask_user", "ask_me", "spawn"})
 # KOLONİ's own cards the Orchestrator answers at once: "Who checks?" of a recipe
 # ("checker"), a "card" - kept work before a recipe starts again, an expert's "Add this to the

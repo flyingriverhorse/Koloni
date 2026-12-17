@@ -7,8 +7,8 @@ Ready recipes cannot be changed, but can be deleted and added again
 ([Deleting a recipe](recipes.md#deleting-a-recipe-and-bringing-the-ready-ones-back)); press **Copy it** on
 the Recipes tab to make your own from one. "Review" means the step is done only when it has no findings. Every
 recipe's work is its team lead's git branch: at the end it waits on the lead's card. An **in** end
-(**Ask me, then in**) has the Orchestrator ask you before it takes the branch in with `take_in`; a
-**report** end tells you what was found. **Agents** is how many agents a run opens, as the Recipes tab
+(**Ask me, then in**) leaves the branch to the Orchestrator's `take_in`, as any - KOLONİ does not make it ask you
+first; a **report** end tells you what was found. **Agents** is how many agents a run opens, as the Recipes tab
 counts them: the fewest where no review finds a problem, the most where every loop goes back all its
 rounds. The Orchestrator and the team's lead come on top
 ([How a recipe runs and ends](recipes.md#how-a-recipe-runs-and-ends)).

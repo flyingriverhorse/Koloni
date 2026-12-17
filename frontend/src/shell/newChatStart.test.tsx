@@ -61,7 +61,7 @@ test('A new chat starts with: as a new KOLONİ has it - Full auto, no Plan first
   // (unlike the rows over it, which every chat follows: only the chats started from now on)
   expect(
     screen.getByText(
-      'Only chats you start from now on. A chat made before keeps its own level, Plan first and model - change those under its message box.',
+      'Only chats you start from now on. A chat made before keeps its own Plan first and model - change those under its message box.',
     ),
   ).toBeVisible()
 })

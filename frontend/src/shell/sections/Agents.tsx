@@ -26,9 +26,10 @@ export const LEAD_WORK: [value: AppSettings['lead_work'], label: string, note: s
   ['itself', 'Orchestrator does it itself', 'It changes the files itself, and may still hand a part to a sub-agent.'],
 ]
 
-/** While you're away (K-vekil-karar): what waits for you, and what the Orchestrator may answer. */
+/** While you're away (K-vekil-karar): whether a sub-agent to open waits for you, or the Orchestrator may answer it
+ *  (an agent's question it answers at once either way, an Orchestrator on a CLI only with the second). */
 export const WHEN_AWAY: [value: AppSettings['when_away'], label: string][] = [
-  ['waits', 'Everything waits for you'],
+  ['waits', 'A sub-agent to open waits for you'],
   ['lead', 'The Orchestrator answers what it safely can'],
 ]
 
