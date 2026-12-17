@@ -25,6 +25,8 @@ from app.llm.limits import (
     app_server,
     classify,
     claude_turn,
+    has_room,
+    held_back,
     of_claude,
     of_codex,
 )
@@ -194,13 +196,59 @@ def test_only_what_codex_says_is_shown():
     bare = of_codex({"rateLimits": {"primary": {"usedPercent": "7"}, "planType": "plus"}}, now)
     assert bare["windows"] == [] and bare["credits"] is None and bare["plan"] == "plus"
     assert of_codex({"rateLimits": {}}, now)["unknown"]
-    # A limit Codex itself calls reached leaves no room, whatever its windows say.
-    reached = told_by_codex(RESETS, used=40)
+    # A limit Codex itself calls reached leaves no room, whatever its windows say - with no credits
+    # to run on (`held_back`).
+    reached = told_by_codex(RESETS, used=40, credits=False)
     assert of_codex(reached, now)["reached"] is False
     reached["rateLimits"]["rateLimitReachedType"] = "primary"
     limits, codex = Limits(), Provider(id="c", name="Codex", kind="codex_cli", for_agents=True)
     limits._kept[account(codex)] = of_codex(reached, now)
     assert limits.room(None, [codex], None) == "No other provider is known to have room now."
+
+
+CREDITS = {"hasCredits": True, "unlimited": False, "balance": "15476.37"}
+CARRIED = "its plan is at its limit ({}% of its 10080-minute window used); the account's credits carry it; read "
+
+
+def codex_week(used, credits=None, reached=None):
+    """A reading of Codex's plan as `of_codex` reads its answer: its week `used`% used, its
+    `credits` and the limit it says is `reached`, in its own words."""
+    week = {"usedPercent": used, "windowDurationMins": 10080, "resetsAt": RESETS}
+    told = {"primary": week, "credits": credits, "planType": "pro", "rateLimitReachedType": reached}
+    return of_codex({"rateLimits": told}, datetime.now(UTC))
+
+
+# Each reading: whether it holds work back (`held_back`), and the start of `has_room`'s why (None:
+# no room).
+PLANS = {
+    # (seen live with Codex, 17 Dec 2026: the week at 100%, the account's credits carry it)
+    "full, credits": (codex_week(100, CREDITS), False, CARRIED.format(100)),
+    "full, unlimited": (
+        codex_week(100, {"hasCredits": None, "unlimited": True, "balance": None}),
+        False,
+        CARRIED.format(100),
+    ),
+    "reached, credits": (codex_week(40, CREDITS, reached="primary"), False, CARRIED.format(40)),
+    "full, credits out": (codex_week(100, {**CREDITS, "hasCredits": False}), True, None),
+    "full, credits not said": (
+        codex_week(100, {"hasCredits": None, "unlimited": None, "balance": "15476"}),
+        True,
+        None,
+    ),
+    "full, no credits": (codex_week(100), True, None),
+    "not full": (codex_week(7, CREDITS), False, "7% of its 10080-minute window used; read "),
+    # Claude Code's reading says no credits: at its limit it holds as before.
+    "claude full": (of_claude(REJECTED, datetime.now(UTC)), True, None),
+}
+
+
+@pytest.mark.parametrize("plan", sorted(PLANS))
+def test_a_plan_at_its_limit_holds_work_back_only_with_no_credits_to_run_on(plan):
+    reading, held, why = PLANS[plan]
+    assert held_back(reading) is held, reading
+    # (`session` None: a reading that says its windows looks up no run)
+    said = has_room(None, Provider(id="p", name="P", kind="codex_cli"), reading)
+    assert said is None if why is None else said is not None and said.startswith(why), said
 
 
 def test_room_is_not_another_provider_on_the_same_account_nor_one_nobody_can_pick():
@@ -845,9 +893,10 @@ async def test_what_a_cli_says_in_its_result_is_classed_only_where_it_is_its_own
 # --- what the opener is told -----------------------------------------------------------------
 
 
-def failing_coder(make_client, project_dir, error, monkeypatch=None, codex_used=None):
+def failing_coder(make_client, project_dir, error, monkeypatch=None, codex_used=None, credits=True):
     """Two turns: the lead alone, which ends well on Local; then a Coder on "Flaky", whose
-    model fails. Local and (with `codex_used`) a Codex that was read are in the team guide."""
+    model fails. Local and (with `codex_used`) a Codex that was read are in the team guide, its
+    account with or without `credits` to run on."""
     client, _model = make_client(
         {
             "Lead": [
@@ -873,7 +922,7 @@ def failing_coder(make_client, project_dir, error, monkeypatch=None, codex_used=
     if codex_used is not None:
 
         async def answers(executable, timeout, home=None):
-            return told_by_codex(RESETS, used=codex_used)
+            return told_by_codex(RESETS, used=codex_used, credits=credits)
 
         monkeypatch.setattr(app.llm.limits, "app_server", answers)
         codex = provider(client, "codex_cli", "Codex")
@@ -929,8 +978,9 @@ def test_the_opener_is_told_who_has_room_and_why(make_client, wait_run, project_
     ]
 
 
+@pytest.mark.parametrize("credits", [False, True], ids=["no credits", "credits"])
 def test_a_provider_whose_limit_is_full_or_that_never_ran_has_no_room(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir, monkeypatch, credits
 ):
     client, cid = failing_coder(
         make_client,
@@ -938,14 +988,22 @@ def test_a_provider_whose_limit_is_full_or_that_never_ran_has_no_room(
         ModelUnavailable("model server returned 500: boom"),
         monkeypatch,
         codex_used=100,
+        credits=credits,
     )
     # No turn before it: nothing has ended well on Local.
     client.app.state.providers.override.by_agent["Lead"].pop(0)
     snap = turn(client, wait_run, cid)
     (spawned,) = [t for t in snap["tool_calls"] if t["name"] == "spawn_agent"]
-    assert spawned["result"].endswith(
-        "Why it failed: other. No other provider is known to have room now."
-    )
+    said = spawned["result"]
+    if not credits:
+        assert said.endswith("Why it failed: other. No other provider is known to have room now.")
+        return
+    # Its week full, the account's credits carry it (`held_back`): named, and said so plainly.
+    assert (
+        '"Codex" (its plan is at its limit (100% of its 10080-minute window used); '
+        "the account's credits carry it; read "
+    ) in said, said
+    assert "Local" not in said.split("Why it failed")[1], said
 
 
 @pytest.mark.parametrize(

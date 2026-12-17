@@ -7,6 +7,7 @@ question says. "Decided for you": OK, and Change while the agent that asked is a
 import asyncio
 import json
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select
@@ -565,6 +566,7 @@ def test_opening_a_sub_agent_on_its_roles_model_is_answered_and_kept_on_record(
     assert card["tool_call_id"] == snap["agents"][2]["tool_call_id"]
 
 
+READ_AT = datetime.now(UTC)
 NO_ROOM = [
     {"reached": True, "windows": []},
     {"used_up": True, "windows": []},
@@ -578,6 +580,13 @@ NO_ROOM = [
         *(
             (plan, text("hi"), None, False) for plan in NO_ROOM
         ),  # (known: at its limit, used up, no credits)
+        # At its limit with the account's credits to run on (`held_back`): room, as for the user.
+        (
+            {"reached": True, "windows": [], "credits": {"has_credits": True}, "read_at": READ_AT},
+            text("hi"),
+            None,
+            True,
+        ),
         (
             {},
             text("hi"),

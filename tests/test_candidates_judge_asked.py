@@ -8,6 +8,7 @@ texts asserted are written out, not imported, so a change of them is seen."""
 import asyncio
 import json
 import re
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -290,6 +291,30 @@ def test_a_limit_reached_the_judge_is_not_asked(
     snap = ended(client, cid, run_id, wait_run)
     assert f"{line}." in told(snap), told(snap)
     assert judge.briefs == []
+
+
+@pytest.mark.parametrize("credits", [None, {"has_credits": True}], ids=["no credits", "credits"])
+def test_a_full_window_holds_the_judge_only_with_no_credits_to_run_on(
+    make, wait_run, project_dir, credits
+):
+    # (17 Dec 2026, `limits.held_back`: what the user types runs on the account's credits; so does
+    # this Judge)
+    judge = Judge()
+    client = make(two(), judge)
+    later = datetime.now(UTC) + timedelta(hours=1)
+    window = {"name": None, "minutes": 300, "used_percent": 100, "resets_at": later, "stale": False}
+    client.app.state.runner.providers.limits.last = lambda _provider: {
+        "read_at": datetime.now(UTC),
+        "windows": [window],
+        "credits": credits,
+    }
+    cid, run_id = go(client, project_dir)
+    snap = ended(client, cid, run_id, wait_run)
+    if credits:
+        assert "Judge not asked" not in told(snap) and len(judge.briefs) == 1, told(snap)
+    else:
+        assert "Judge not asked: its model has no room now" in told(snap), told(snap)
+        assert judge.briefs == []
 
 
 def test_whom_the_judge_is_never_the_strongest_unless_the_user_set_the_role_so(

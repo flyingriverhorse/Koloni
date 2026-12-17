@@ -64,16 +64,17 @@ BROKE = ModelUnavailable("model server returned 400: Your credit balance is too 
 LIMIT_WORDS = "You've hit your usage limit. Rate limit reached: 100% of the 5-hour window used"
 
 
-def windows_full(client, full=None):
+def windows_full(client, full=None, credits=None):
     """Every provider's window as KOLONİ read it all used (`limits.last`, its reset an hour off) -
-    while `full["on"]`, where given. A reading: never a reason not to ask the judge (0.1.13)."""
+    while `full["on"]`, where given - its account's `credits` as Codex says them, where given. A
+    reading: never a reason not to ask the judge (0.1.13)."""
     limits = client.app.state.runner.providers.limits
     last, later = limits.last, datetime.now(UTC) + timedelta(hours=1)
     window = {"name": None, "minutes": 300, "used_percent": 100, "resets_at": later, "stale": False}
 
     def read(provider):
         if full is None or full["on"]:
-            return {"read_at": datetime.now(UTC), "windows": [window]}
+            return {"read_at": datetime.now(UTC), "windows": [window], "credits": credits}
         return last(provider)
 
     limits.last = read
@@ -682,6 +683,21 @@ def test_the_advisor_tells_the_agent_no_reason_for_no_room(chained, wait_run, pr
     assert "The advisor could not be asked this turn: Fast has no room for it now." in (
         koloni_lines(client, cid)
     )
+
+
+@pytest.mark.parametrize("credits", [{"has_credits": True}, {"unlimited": True}])
+def test_the_advisor_is_asked_at_a_full_window_with_credits_to_run_on(
+    chained, wait_run, project_dir, credits
+):
+    # (17 Dec 2026, `held_back`: what the user types runs on the account's credits; so does this)
+    client, lead, models, _ = chained(
+        [step(ask("a1")), text("went on")], {"Fast": [text("Do X.")]}, []
+    )
+    windows_full(client, credits=credits)
+    _pid, cid, run_id = go(client, project_dir)
+    wait_run(client, cid, run_id)
+    assert calls(models) == {"Fast": 1}, tool_result(lead.calls[1], "a1")
+    assert not any("could not be asked" in line for line in koloni_lines(client, cid))
 
 
 def test_the_chats_line_is_one_record_a_turn(chained, wait_run, project_dir):

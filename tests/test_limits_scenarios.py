@@ -24,14 +24,15 @@ ORIGIN = "http://127.0.0.1:8790"
 ACCOUNT = "2124e951-0000-4203-9983-37fbc3e8d981"
 
 
-def told_by_codex(resets_at, used=7):
-    """What `account/rateLimits/read` answered, in the measured shape."""
+def told_by_codex(resets_at, used=7, credits=True):
+    """What `account/rateLimits/read` answered, in the measured shape; `credits`: whether the
+    account has credits to run on."""
     window = {"usedPercent": used, "windowDurationMins": 10080, "resetsAt": resets_at}
     limits = {
         "limitId": "codex",
         "primary": window,
         "secondary": None,
-        "credits": {"hasCredits": True, "unlimited": False, "balance": "49675.89"},
+        "credits": {"hasCredits": credits, "unlimited": False, "balance": "49675.89"},
         "planType": "pro",
         "rateLimitReachedType": None,
     }

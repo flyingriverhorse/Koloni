@@ -313,7 +313,7 @@ from app.git import pr_words
 from app.judge import injection, push_judge
 from app.judge.outside_read import too_wide
 from app.llm import raw
-from app.llm.limits import at_limit
+from app.llm.limits import held_back
 from app.llm.model_client import ModelClient, ToolCallRequest
 from app.llm.model_native import Steer
 from app.llm.providers import Providers
@@ -5607,7 +5607,7 @@ class AgentRunner(
                     if (
                         woken.is_set()
                         or provider is not None
-                        and at_limit(self.providers.limits.last(provider), child.model_name)
+                        and held_back(self.providers.limits.last(provider), child.model_name)
                     ):
                         return None
             if child.agent_id in self._halted:

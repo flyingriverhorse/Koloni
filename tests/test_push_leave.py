@@ -12,6 +12,7 @@ import asyncio
 import json
 import subprocess
 import threading
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -519,6 +520,37 @@ def test_no_room_for_the_question_is_its_card(measured, day_on, wait_run, pushed
     wait_run(client, cid, run_id, 30)
     assert card_says(client, cid, asked) == PUSH_NOT_ASKED.format(why=DAY_NO_ROOM)
     assert [len(one) for one in asked_of(judged)] == [1, 0] and executor.started == []
+
+
+@pytest.mark.parametrize("credits", [None, {"has_credits": True}], ids=["no credits", "credits"])
+def test_a_full_window_holds_the_question_only_with_no_credits_to_run_on(
+    measured,  # noqa: F811
+    day_on,
+    wait_run,
+    pushed,  # noqa: F811
+    credits,
+):
+    # (17 Dec 2026, `held_back`: what the user types runs on the account's credits; so does this)
+    client, _lead, judged, executor = measured(
+        [cmd("git push"), text("pushed")], [said("fine"), day("yes", "Push it.")], [Script([])]
+    )
+    later = datetime.now(UTC) + timedelta(hours=1)
+    window = {"name": None, "minutes": 300, "used_percent": 100, "resets_at": later, "stale": False}
+    client.app.state.runner.providers.limits.last = lambda _provider: {
+        "read_at": datetime.now(UTC),
+        "windows": [window],
+        "credits": credits,
+    }
+    _, cid, run_id = go(client, pushed, "Fix the footer. Push it.")
+    if credits:
+        (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+        assert ran["status"] == "exited" and sent_on_word(pushed), ran
+        assert [len(one) for one in asked_of(judged)] == [1, 1]
+    else:
+        asked = card(client, cid)
+        wait_run(client, cid, run_id, 30)
+        assert card_says(client, cid, asked) == PUSH_NOT_ASKED.format(why=DAY_NO_ROOM)
+        assert [len(one) for one in asked_of(judged)] == [1, 0] and executor.started == []
 
 
 def test_no_answer_in_time_is_its_card(measured, day_on, wait_run, pushed, monkeypatch):  # noqa: F811

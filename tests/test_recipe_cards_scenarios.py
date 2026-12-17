@@ -493,6 +493,35 @@ def test_a_limit_still_reached_at_go_ons_time_brings_the_card_back_with_its_next
     wait_run(client, cid, run_id)
 
 
+def test_a_limit_still_reached_at_go_ons_time_with_credits_to_run_on_goes_on(
+    make_client, wait_run, project_dir
+):
+    # The same, the account's credits to run on (`held_back`, 17 Dec 2026): it goes on on them.
+    client, model = make_client(
+        {
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Coder", "build"), text("done")],
+            "Coder": [hit(scaled(2)), text("built")],
+        }
+    )
+    later = datetime.now(UTC) + timedelta(hours=1)
+    limits = client.app.state.runner.providers.limits
+    limits.last = lambda provider: {
+        "read_at": datetime.now(UTC),
+        "windows": [
+            {"name": None, "minutes": 300, "used_percent": 100, "resets_at": later, "stale": False}
+        ],
+        "credits": {"balance": "15476.37", "has_credits": True, "unlimited": False},
+    }
+    web = teams_of(client)["Web app"]
+    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+    card = asked(until(client, cid, asked))
+    answer(client, card, next(word for word in card["options"] if word.startswith("Go on at ")))
+    snap = wait_run(client, cid, run_id)
+    assert len(model.calls_of["Coder"]) == 2, [q["question"] for q in snap["questions"]]
+    assert "Coder replied:\n\nbuilt" in by_call(snap)[1][1]
+
+
 def test_who_checks_names_two_writers_and_stop_stops_the_recipe(make_client, wait_run, project_dir):
     from tests.test_recipe_run_scenarios import made, pair
     from tests.test_recipes_scenarios import graph
