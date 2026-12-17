@@ -1,20 +1,21 @@
 """The test command the Orchestrator named (slice 3a; since slice 3b the only one KOLONİ keeps): kept
 with the project, forgotten from the app's own page; a named line's card - Always makes it yours,
-Run once keeps it named. (0.2.0: no answer's end asks for one - run_checks' `tests` names it.)"""
+Run once keeps it named. (0.2.0: no answer's end asks for one - run_checks' `tests` names it.
+0.2.1: at Full auto its card is the judge's, where Always is not said.)"""
 
 import json
-import sys
 
 import pytest
 
 from app.agent import found_mixin
-from app.checked import proof, test_found
+from app.checked import proof
 from app.db.models import Project
 from app.llm.model_client import StepResult, ToolCallRequest
 from tests.conftest import named
-from tests.fakes import Script, ScriptedExecutor
+from tests.fakes import ScriptedExecutor
 from tests.test_agent_writes import write
 from tests.test_chat_flow import text
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_proof_end_scenarios import (
     OWN,
     PASS,
@@ -92,92 +93,6 @@ def asked_for(client, cid):
 
     snap = wait_status(client, cid, "waiting_approval")
     return [c for c in snap["commands"] if c["status"] == "proposed"]
-
-
-def another_chat(client, project_dir, mode="full_auto") -> tuple[str, str]:
-    """A second chat of the project of `project_dir`, its first message sent."""
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(
-        f"/api/conversations/{cid}",
-        json={"permission_mode": mode, "lead_hands_code": False},
-        headers=OWN,
-    )
-    return cid, client.post(
-        f"/api/conversations/{cid}/messages", json={"content": "and this"}
-    ).json()["run"]["id"]
-
-
-def test_always_on_another_lines_card_lets_the_named_line_run_in_that_chat_alone(
-    make_client, wait_run, project_dir
-):
-    # (Review: Always on `python -m pytest tests/x.py -k foo`'s card keeps the rule
-    # `python -m pytest` in that chat - it covers the named line there, as any rule does, but is
-    # no Always on the named line's own card: the project keeps nothing, another chat asks.)
-    executor = ScriptedExecutor([PASS, PASS, PASS])
-    client, _model = make_client(
-        [
-            run("python -m pytest tests/x.py -k foo", "r1"),
-            write("a.py", "x = 1\n"),
-            asked(),
-            text("done"),
-            write("a.py", "x = 2\n", "w2"),
-            asked("k2"),
-            text("done"),
-        ],
-        executor=executor,
-    )
-    named(client, project_dir, "python -m pytest -q")
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    (card,) = asked_for(client, cid)
-    assert card["command"] == "python -m pytest tests/x.py -k foo"
-    assert (
-        client.post(
-            f"/api/commands/{card['id']}/approve", json={"remember": True}, headers=OWN
-        ).status_code
-        == 200
-    )
-    assert checked(wait_run(client, cid, run_id))[0]["state"] == "passed"  # (no second card)
-    assert len(executor.started) == 2
-    seen = project(client, project_dir)
-    assert (seen["test_commands"], set(seen["tests_found"]["."])) == ({}, {"command", "from", "at"})
-    other, _second = another_chat(client, project_dir)
-    (card,) = asked_for(client, other)
-    assert card["command"] == "python -m pytest -q"
-
-
-@pytest.mark.parametrize("old", ["./web/", "Web"])
-def test_an_entry_under_an_old_key_is_kept_under_its_folders_key(
-    make_client, wait_run, project_dir, old
-):
-    # (Review of CL-316: kept before keys were one per folder, `Web` on Windows - an Always on its
-    # card had no place to go. A folder that is no part of the map stays named.)
-    if old == "Web" and sys.platform not in ("win32", "darwin"):
-        pytest.skip("one folder in one case only where the file system has one")
-    (project_dir / "web").mkdir()
-    executor = ScriptedExecutor([PASS])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    with client.app.state.session_factory() as session:
-        session.get(Project, pid).tests_found = {
-            old: {"command": "python -m pytest -q", "from": "orchestrator", "at": "x"}
-        }
-        session.commit()
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    (card,) = asked_for(client, cid)
-    assert (
-        client.post(
-            f"/api/commands/{card['id']}/approve", json={"remember": True}, headers=OWN
-        ).status_code
-        == 200
-    )
-    wait_run(client, cid, run_id)
-    seen = project(client, project_dir)
-    found = seen["tests_found"]
-    assert list(found) == ["web"] and "always" not in found["web"], found
-    assert seen["test_commands"] == {}, seen
 
 
 def test_an_agents_basetemp_outside_waits_on_its_card(make_client, wait_run, project_dir):
@@ -286,101 +201,70 @@ def test_a_users_map_command_set_later_wins_over_no_tests(make_client, wait_run,
 # --- slice 3a: a named command's card - Always makes it yours, Run once keeps it named ---------
 
 
-def named_project(client, project_dir) -> str:
-    """The project of `project_dir`, where the Orchestrator named `python -m pytest -q`."""
+def named_project(client, project_dir, line=PYTEST) -> str:
+    """The project of `project_dir`, where the Orchestrator named `line`."""
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     with client.app.state.session_factory() as session:
-        named = {"command": PYTEST, "from": "orchestrator", "at": "x"}
+        named = {"command": line, "from": "orchestrator", "at": "x"}
         session.get(Project, pid).tests_found = {".": named}
         session.commit()
     return pid
 
 
-def decided(client, cid, decision, **body):
+def decided(client, cid, decision, line=PYTEST, **body):
     """The one card of the chat, decided from the app's own page."""
     (card,) = asked_for(client, cid)
-    assert card["command"] == PYTEST, card
+    assert card["command"] == line, card
     said = client.post(f"/api/commands/{card['id']}/{decision}", json=body, headers=OWN)
     assert said.status_code == 200, said.text
 
 
-def test_always_on_a_named_commands_card_makes_it_the_users_own(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([Script(["all good\n"])] * 2)
-    client, _model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            asked(),
-            text("done"),
-            write("a.py", "x = 2\n", "w2"),
-            asked("k2"),
-            text("done"),
-        ],
-        executor=executor,
-    )
-    pid = named_project(client, project_dir)
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    decided(client, cid, "approve", remember=True)
-    rows = checked(wait_run(client, cid, run_id))
-    seen = project(client, project_dir)
-    assert (seen["test_commands"], seen["tests_found"]) == ({"./": PYTEST}, {}), seen
-    # (yours from this pass on: its exit code is enough - slice 1)
-    assert rows[0]["state"] == "passed" and test_found.NO_COUNT not in rows[0]["text"], rows
-    shown = client.get(f"/api/projects/{pid}/map", headers=OWN).json()["parts"]
-    assert [(p["path"], p["test"], p["edited"]) for p in shown if p["path"] == "./"] == [
-        ("./", PYTEST, True)
-    ], shown
-    later = again(client, cid, wait_run)  # (no card: it would wait here)
-    assert later[0]["state"] == "passed" and len(executor.started) == 2, later
+# At Full auto a named line runs unasked where it is harmless (`python -m pytest -q`); one the judge
+# is asked about (`make test`) and finds "risky" is a card where the user said Ask me (Always is
+# not said there: test_full_auto_judge_asks).
+MAKE = "make test"
+RISKY = text(json.dumps({"verdict": "risky", "why": "It runs the tests."}), i=30, o=10)
 
 
-def test_run_once_keeps_it_named(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([PASS])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
+def judged_named(client, project_dir):
+    """The project of `project_dir`, with a Makefile, where the Orchestrator named `make test`."""
+    (project_dir / "Makefile").write_text("test:\n\techo ok\n", encoding="utf-8")
+    return named_project(client, project_dir, MAKE)
+
+
+@pytest.mark.judge
+def test_run_once_keeps_it_named(judging, wait_run, project_dir):
+    client, _lead, _judge, _executor = judging(
+        [write("a.py", "x = 1\n"), asked(), text("done")], [RISKY], [PASS]
     )
-    named_project(client, project_dir)
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    decided(client, cid, "approve", remember=False)
+    judged_named(client, project_dir)
+    cid, run_id = begin(client, project_dir, mode="full_auto", judge_risky="ask")
+    decided(client, cid, "approve", MAKE, remember=False)
     assert checked(wait_run(client, cid, run_id))[0]["state"] == "passed"
     seen = project(client, project_dir)
     assert seen["test_commands"] == {} and seen["tests_found"]["."]["from"] == "orchestrator"
 
 
-def test_reject_runs_nothing_and_says_so(make_client, wait_run, project_dir):
-    # (slice 3b: its card asks "Use it?" - Not this turns the line down: tests/test_use_it_*)
-    executor = ScriptedExecutor([])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
-    )
-    named_project(client, project_dir)
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    decided(client, cid, "reject")
-    why = found_mixin.TURNED_DOWN.format(command=PYTEST, where="")
-    said = [one for one in texts(wait_run(client, cid, run_id)) if not one.startswith("No review")]
-    assert said == [proof.NOT_RUN.format(why=why)], said
-    assert executor.started == [] and project(client, project_dir)["tests_found"]["."]["command"]
-
-
+@pytest.mark.judge
 def test_a_request_not_from_the_apps_own_page_cannot_say_always_to_a_named_commands_card(
-    make_client, wait_run, project_dir
+    judging, wait_run, project_dir
 ):
     # (Review Focus 2: what this pins is the request's origin - only the app's own page answers a
     # command's card, so a request from anywhere else, an agent's own command's included, cannot
     # make its named line the user's. No Lead answers a command's card in KOLONİ at all: the card
     # endpoint is the only way to one.)
-    executor = ScriptedExecutor([])
-    client, _model = make_client(
-        [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
+    client, _lead, _judge, _executor = judging(
+        [write("a.py", "x = 1\n"), asked(), text("done")], [RISKY], []
     )
-    named_project(client, project_dir)
-    cid, run_id = begin(client, project_dir, mode="full_auto")
+    judged_named(client, project_dir)
+    cid, run_id = begin(client, project_dir, mode="full_auto", judge_risky="ask")
     (card,) = asked_for(client, cid)
     for origin in ({"Origin": None}, {"Origin": "http://localhost:3000"}):
         refused = client.post(
             f"/api/commands/{card['id']}/approve", json={"remember": True}, headers=origin
         )
         assert refused.status_code == 403, refused.text
-    decided(client, cid, "reject")
+    decided(client, cid, "reject", MAKE)
     wait_run(client, cid, run_id)
     seen = project(client, project_dir)
     assert seen["test_commands"] == {} and seen["tests_found"]["."]["from"] == "orchestrator"
