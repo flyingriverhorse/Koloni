@@ -26,7 +26,7 @@ plan you approve in the chat and Send on a message not sent carry the level too,
 refused the same way - the chat is read again, and the next click carries its level. Each time its
 words stay in the box of the chat they were for, and the box says why.
 
-At **Full auto** where commands run on this machine (not in Docker), the level carries a small warning
+At **Full auto** the level carries a small warning
 mark: "Commands run on this machine without asking." is its tooltip and a line of its menu, and a
 screen reader says it with the level. The closed chat's small message box, which does not show the level,
 says it in a line of its own.
@@ -127,7 +127,7 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
 |---|---|
 | `tmp/` - the agents' scratch | Judged as any path: no card of `.koloni`'s, at every level |
 | `worktrees/`, `copies/` - KOLONİ's worktrees and copies ([where](workspace.md#where-copies-and-worktrees-are)) | A look - `ls`, `cat`, a search, the Files window - is judged as any; a write, a delete or a program run there is a card at every level |
-| Everything else: `rules.md`, `settings.json`, `recipes/`, `knowledge/`, the teams' `shared/` folder | Card at every level, Full auto too |
+| Everything else: `rules.md`, `recipes/`, `knowledge/`, the teams' `shared/` folder | Card at every level, Full auto too |
 
 - Each worktree and copy is one agent's work. That agent works in it as its own folder - by its full
   path too (`cd C:/…/.koloni/worktrees/<id>/<agent>/tree`, Git Bash's `/c/…`) - with no card of
@@ -459,7 +459,7 @@ Only such a delete alone on its line counts, written the way the shell it runs i
   or its aliases (`rm`, `ri`, `del`, `erase`) with `-Recurse` (or `-r`), `-Force` (`-fo`) if you like,
   and one path: `Remove-Item -Recurse dist`, `rm -r build`, `ri -r -Force build`. `rm -rf build` is
   not disposable there: PowerShell refuses `-rf` and deletes nothing, so it keeps its card.
-- **sh** - KOLONİ's own commands on Linux and macOS and in Docker, and Claude Code's Bash tool (Git
+- **sh** - KOLONİ's own commands on Linux and macOS, and Claude Code's Bash tool (Git
   Bash on Windows): `rm` with `-r`, `-R` or `-rf`, `-f` / `--force` if you like: `rm -rf build dist`.
 - **git**, in every shell: `git worktree remove ../wt/x`, `git branch -d old`.
 
@@ -1007,8 +1007,8 @@ The other four stay with the list at every level, whatever your judge model:
 What happens to a force push the judge takes is as for a plain one: in 0.2.0 its **fine** is a card
 too ([two keys](#two-keys-for-a-push)), a **risky** is
 its card (never a refusal), and no answer, the switch off, no judge model, a model not measured, no
-room - the list's own card, its own sentence. Auto-edit, a To-do task's work, a working copy and a project that runs its
-commands in Docker keep the list as it was.
+room - the list's own card, its own sentence. Auto-edit, a To-do task's work and a working copy keep the list as it
+was.
 
 ### A push of your feature branch
 
@@ -1060,9 +1060,7 @@ keeps the card:
   against what origin itself says it holds (asked as a push would ask it), never a branch git keeps of
   origin's here; origin that does not answer, holds none of the branch, `main`, `master` or its default,
   or more than 50 commits to send, is a card;
-- the agent works in a working copy, KOLONİ does not know the folder the command runs in, or the
-  project runs its commands in Docker (the container's git, settings and hooks are not the ones looked
-  at);
+- the agent works in a working copy, or KOLONİ does not know the folder the command runs in;
 - the branch or its commit moved between the judge's **fine** and the run - another card waited, say:
   KOLONİ looks again just before it runs.
 
@@ -1467,8 +1465,7 @@ install folder, while the file still holds it - is never run.
   in the project too - and everything it calls fine runs. Where every judge's provider refuses it for want
   of room, the commands only the judge would look at run unlooked-at until one has room again
   ([which](#full-autos-judge)); a Judge model on a provider your agents do not use keeps it looking. A script that opens `.env` without naming it can still read it, unless
-  KOLONİ's own commands run in Docker (the [Project page](project-page.md#commands)) or Copilot's
-  sandbox is on; a CLI run **Native** runs its commands on this machine, outside Docker.
+  Copilot's sandbox is on: every command runs on this machine, as you.
 
 In a folder that is no git repository an agent writes into the project itself: nothing asks before a
 write - a new secret-named file (`.env`, `id_rsa`, `credentials.json`) too, as a plain Claude Code

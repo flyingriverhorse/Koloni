@@ -18,6 +18,40 @@ put one back in place of `runtime/data/koloni.db`.
 
 Only what needs your attention after an update; everything else is in the [Changelog](../changelog.md).
 
+### 0.2.1
+
+#### Before you upgrade
+
+Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
+upgrades the database with migration 0227 ([the table](#021-migrations)), and going back to 0.2.0 does not
+bring back which projects ran their commands in Docker.
+
+- **Commands no longer run in Docker.** A project set to run its agents' commands in a Docker container runs
+  them on this machine after the upgrade, as you: with your files, your network and your environment (less the
+  secret variables KOLONİ holds back). Nothing asks you about it at the start. For such a project this also
+  lifts what the container held back:
+    - with **Allow network access** off, web searches and requests, the agents' browser and a knowledge's
+      **Learn** were refused; they are not now;
+    - your MCP servers' tools are offered to its agents, a skill's scripts run, and a command may keep running
+      (a dev server);
+    - at Full auto a plain push of your feature branch goes to the judge, as in any other project;
+    - its secret files are no longer emptied for commands: **Hide secret files from commands** covers
+      Copilot's sandbox alone;
+    - a container a command of the older KOLONİ left running is not stopped at the first start; `docker ps`
+      lists it as `koloni-…`.
+
+    Look at such a project's chats and their permission level before you work in it again. For a wall against
+    a deliberate attacker, run KOLONİ as another user ([Security model](../security/model.md#the-short-version)).
+- **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
+  it is, and you may delete it. A page left open from before that saves one of those settings is refused by
+  name: reload it.
+
+#### Migrations { #021-migrations }
+
+| Migration | What it does to your data |
+|---|---|
+| 0227 | A project's **Run commands on**, Docker image and network access are dropped: every project runs its commands on this machine. A command's own record keeps where it ran: an old row still shows the Docker image. Going back adds the three again as a new project has them - this machine, no image, no network. |
+
 ### 0.2.0
 
 <a id="0114"></a>

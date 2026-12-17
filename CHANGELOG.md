@@ -21,6 +21,10 @@ How to write an entry (every release looks the same):
 
 ## [Unreleased]
 
+### Removed
+- **Projects**: **Breaking:** an agent's commands no longer run in Docker. The Project page's **Run commands on** (**Docker container**, its **Image** and **Allow network access**), the `docker` tag beside the folder and the "Docker is not running" line are gone: every command runs on this machine, as you - KOLONİ has no sandbox of its own; what stands in front of a command is the command gate, the judge and the permission level. A project that ran its commands in Docker runs them here after the upgrade, with your network and files, and what its container held back goes too: web tools, the browser and Learn are no longer refused where its network was off, your MCP servers' tools are offered, a skill's scripts and a command that keeps running run, Full auto's judge may take a plain push of its feature branch, and **Hide secret files from commands** covers Copilot's sandbox alone. A container the older KOLONİ left running is not stopped at the first start. A command's own record keeps where it ran: an old row still shows its Docker image. A page left open from before that saves one of these settings is refused by name - reload it (migration 0227 drops the three settings; going back gives each project this machine) ([docs](docs/use/project-page.md#commands), [upgrade notes](docs/reference/upgrade-notes.md#021)).
+- **Projects**: a folder's `.koloni/settings.json` is read no more, and the Project page's "This folder's settings ask to … — use them?" with **Use them** / **Not now** is gone: the file held only where commands run. It is left as it is ([docs](docs/reference/formats.md#the-folders-koloni)).
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
