@@ -416,12 +416,10 @@ def test_an_agent_carrying_on_is_held_to_the_same_rules(team, wait_run, project_
 # --- a CLI that works with its own tools --------------------------------------------
 
 
+# (its Auto-edit case - a Coder's native pick held to Full auto, base team.py RUNS_OWN - went with
+# that level: a native pick has no level now)
 @pytest.mark.parametrize(
-    "mode, role, why",
-    [
-        ("full_auto", "Coder", "Full auto"),
-        ("full_auto", "Reviewer", "write files and run commands"),
-    ],
+    "mode, role, why", [("full_auto", "Reviewer", "write files and run commands")]
 )
 def test_a_native_pick_that_could_not_open_is_refused_before_anyone_is_asked(
     team, wait_run, project_dir, mode, role, why
