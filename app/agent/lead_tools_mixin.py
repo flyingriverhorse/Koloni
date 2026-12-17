@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, literal_column, select
+from sqlalchemy import literal_column, select
 
 from app import git
 from app import memory as kept
@@ -42,8 +42,6 @@ from app.toolbox.tools_at_work import (
     NOT_THEIRS,
     NOTE_DECISION_SCHEMA,
     NOTED,
-    NOTED_FULL,
-    NOTED_MOST,
     OWN_SENTENCE,
     PLAN_SHOWN,
     QUOTE_LEAST,
@@ -51,9 +49,7 @@ from app.toolbox.tools_at_work import (
     STANDING_SCOPE,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
-    SUGGESTED_FULL,
     SUGGESTED_INSTEAD,
-    SUGGESTED_MOST,
     TOO_LONG_SAID,
     TRY_TOGETHER_SCHEMA,
     UPDATE_PLAN_SCHEMA,
@@ -390,10 +386,9 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
     def _note_decision(self: "AgentRunner", ctx: Ctx, call_id: str, args: dict) -> str:
         """The note_decision tool: a row of Decided for you (`app.nights.decisions`) - who and when
         KOLONİ's, what and why the Orchestrator's words, masked, on one line, cut at LINE_MOST.
-        ToolError for a missing `what` or `why`, and past NOTED_MOST a turn. It only adds:
-        nothing here changes or deletes a row, and the row changes nothing by itself; its OK and
-        Change are the user's, from the app's own page (`api.decisions`). At most NOTED_MOST a
-        turn, counted on record (nothing awaited between the count and the row).
+        ToolError for a missing `what` or `why`. It only adds: nothing here changes or deletes a
+        row, and the row changes nothing by itself; its OK and Change are the user's, from the
+        app's own page (`api.decisions`).
         shortcut: Ready for you reads the row when it reads its log again (its chips, a focus, the
         board's count every 5 s); send an event if a row is seen to come late."""
         what, why = args.get("what"), args.get("why")
@@ -402,13 +397,6 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
         if not isinstance(why, str) or not why.strip():
             raise ToolError("missing required argument: why")
         with self._factory() as session:
-            count = session.scalar(
-                select(func.count())
-                .select_from(NotedDecision)
-                .where(NotedDecision.run_id == ctx.run_id)
-            )
-            if (count or 0) >= NOTED_MOST:
-                raise ToolError(NOTED_FULL)
             row = NotedDecision(
                 run_id=ctx.run_id,
                 agent_id=ctx.agent_id,
@@ -442,11 +430,11 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
           Undo; one `adds_alone` holds back (a push, words shown not said) waits on the card, and
           the model is told why (`SUGGESTED_INSTEAD`); at "ask": `line` waits on the card.
         Masked, on one line, cut; one that reads like orders to an agent refused
-        (`injection.scan`); at most SUGGESTED_MOST a turn, counted on record; one in the
-        preferences or waiting already refused. On the record (`noted_by`): the masked quote and
-        sentence, `standing`, `scope` and what KOLONİ did (`did`); the user's answer is its
-        decision. The record is the one `memory.suggest_preference` makes for the summariser,
-        with the Orchestrator named as its origin."""
+        (`injection.scan`); one in the preferences or waiting already refused. On the record
+        (`noted_by`): the masked quote and sentence, `standing`, `scope` and what KOLONİ did
+        (`did`); the user's answer is its decision. The record is the one
+        `memory.suggest_preference` makes for the summariser, with the Orchestrator named as its
+        origin."""
         quote = args.get("quote")
         if not isinstance(quote, str) or len(preference_words.plain(quote)) < QUOTE_LEAST:
             raise ToolError(f"quote: {OWN_SENTENCE}")
@@ -466,17 +454,6 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             said = preference_words.kept_line(line)
             if injection.scan(line) or injection.scan(said):
                 raise ToolError(READS_AS_ORDERS)
-            made = session.scalar(
-                select(func.count())
-                .select_from(Memory)
-                .where(
-                    Memory.run_id == ctx.run_id,
-                    Memory.tier == "preference",
-                    Memory.origin == "agent",
-                )
-            )
-            if (made or 0) >= SUGGESTED_MOST:
-                raise ToolError(SUGGESTED_FULL)
             noted_by = {
                 "provider_name": ctx.provider,
                 "model_id": ctx.model_name,

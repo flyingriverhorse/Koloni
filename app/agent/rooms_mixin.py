@@ -365,11 +365,11 @@ class RoomsMixin:
 
     async def _learn(self: "AgentRunner", ctx: Ctx, args: dict) -> tuple[str, str]:
         """Run the learn tool: an expert reads its sources again and has its guide written - as
-        Learn on its Knowledge tab, on the model it learns with, else its own - once a turn. Returns
+        Learn on its Knowledge tab, on the model it learns with, else its own. Returns
         ("succeeded", words); ToolError where the role has no sources to learn or learns only on the
-        Memory page's sources, a web tool of its sources is switched off on the Tools page, it
-        learned in this turn already, or more than 30 requests a
-        minute go out of the conversation. Its plain GETs go on the user's leave for its sources
+        Memory page's sources, a web tool of its sources is switched off on the Tools page, it is
+        learning already (`knowledge.begin`), or more than 30 requests a minute go out of the
+        conversation. Its plain GETs go on the user's leave for its sources
         (`app.memory.knowledge`; `_open_agent` gives it this only under an opener that makes web
         requests)."""
         if LEARN not in ctx.tools:  # (no role lists it: the role's gate does not hold it)
@@ -401,16 +401,12 @@ class RoomsMixin:
             added = knowledge.additions(args.get("add"))
         except ValueError as exc:
             raise ToolError(str(exc)) from None
-        once = (ctx.run_id, knowledge.folder_of(known))
-        if once in self._learned_now:
-            raise ToolError("it learned in this turn already: answer from that guide")
         self._within(self._requests, ctx.cid, "30 requests")
         client = self.providers.client(provider, model) if chosen else self._model_of(ctx)
         try:
             knowledge.begin(ctx.folder, known)
         except knowledge.LearnError as exc:
             raise ToolError(str(exc)) from None
-        self._learned_now.add(once)
         record = await self._learn_now(
             ctx, known, client, model, provider, name, mode, key, searching, added
         )

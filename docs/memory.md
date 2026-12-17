@@ -274,7 +274,7 @@ Memory page after the answer, add it there yourself, or say it again in one plai
 A sentence of yours longer than 300 characters is never kept cut (its end may be the condition that
 matters): the Orchestrator is told to say it in its answer, and you can write it in yourself. Either
 way a line is masked, one that reads like orders to an agent is refused, a
-line you have or that waits already is not kept twice, and at most 3 are kept in an answer; one that would
+line you have or that waits already is not kept twice; one that would
 not fit in your preferences is refused and leaves nothing behind. A sub-agent
 cannot do it. Your words it came from are kept with it, with the Orchestrator's call (standing, this
 project or every project), what KOLONİ did and your answer.

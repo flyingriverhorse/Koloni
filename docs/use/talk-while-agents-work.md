@@ -383,7 +383,7 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   request counts in the answer's spend and on [Usage](../money/usage.md) under its model.
 - **note_decision** - a decision the Orchestrator took for you without asking (a library, an
   approach) goes under **Decided for you** on Ready for you: "Orchestrator · Decided: "Use SQLite for
-  the cart"" with its reason, marked **new** until your **OK**. At most 10 in one answer, each one line of 200
+  the cart"" with its reason, marked **new** until your **OK**. Each is one line of 200
   characters. It changes nothing by itself. **Change** takes your own words: while that answer is still
   at work they go into it as your message ("I change your decision …: …"), else a new answer of
   KOLONİ's in that chat tells the Orchestrator. See [Decisions](decisions.md#ok-and-change).

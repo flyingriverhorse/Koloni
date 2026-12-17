@@ -99,8 +99,8 @@ anything for an answer that is over - and is marked interrupted, not rejected: n
 New skills and Ask for a folder always go to a card. Open a page asks for a site off the browser's list below
 Full auto, and for a site marked **Ask first** at every level.
 
-The To-do tools act at once, with no card: **Add tasks** (`add_task`) puts a task on the list -
-at most 10 in an answer -, **Change tasks** (`change_task`) changes its title, detail, what makes it done,
+The To-do tools act at once, with no card: **Add tasks** (`add_task`) puts a task on the list,
+**Change tasks** (`change_task`) changes its title, detail, what makes it done,
 priority, kind or status (to do, doing, blocked or done; doing marks the task worked on in that chat,
 done needs its evidence), and **Read the To-do list** (`read_backlog`) can list only the open tasks, one
 status or one story. It cannot change the status of a task you marked done, and a task that waits for

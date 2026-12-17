@@ -144,20 +144,18 @@ NOTE_DECISION_SCHEMA = _fn(
     "Note a decision you took for the user without asking them - a library, an approach, a "
     "trade-off - so that they see it under Decided for you (the Work page's Ready for you) with "
     "your reason, and can say OK or change it. It changes nothing by itself: do the work as you "
-    "decided. What and why one line each, at most 200 characters; at most 10 a turn.",
+    "decided. What and why one line each, at most 200 characters.",
     {
         "what": {"type": "string", "description": "What you decided, in one line."},
         "why": {"type": "string", "description": "Why, in one line."},
     },
     ["what", "why"],
 )
-NOTED_MOST = 10  # a turn's
 LINE_MOST = 200  # characters of what and of why
 NOTED = (
     "Noted as decision {id} under Decided for you: {what}. The user may say OK or change it; "
     "this changes nothing by itself."
 )
-NOTED_FULL = f"note_decision was used {NOTED_MOST} times in this turn: say the rest in your answer"
 
 # The project's own git repository, one action a call (`GitToolMixin._git_tool`). Its
 # pr_comments was the tool read_pr_feedback until 0.1.11 (one pull request's feedback,
@@ -261,8 +259,7 @@ SUGGEST_PREFERENCE_SCHEMA = _fn(
     "a convention of it - is scope project; a wish that names nothing of this project is scope "
     "all, however it is worded; only when truly unsure, project - the narrower side, which the "
     "user widens with one click. A project one waits on a card for the user's click; an all one, "
-    "as their setting says, is added at once in their own words with Undo, or waits on a card. "
-    "At most 3 a turn.",
+    "as their setting says, is added at once in their own words with Undo, or waits on a card.",
     {
         "line": {
             "type": "string",
@@ -292,7 +289,6 @@ KEEP_PROMPT = (
     'call suggest_preference in that same turn: answering "understood" keeps nothing for later '
     "chats; an instruction about the present task alone is no preference."
 )
-SUGGESTED_MOST = 3  # a turn's
 QUOTE_LEAST = 8  # characters of a quote that can be told for the user's (not "yes")
 OWN_SENTENCE = "the user's own sentence that states it, word for word"  # (a quote refused)
 SUGGESTED = (
@@ -316,9 +312,6 @@ TOO_LONG_SAID = (
 STANDING_SCOPE = (
     "standing: true or false (does it hold for later turns too?); scope: project or all (this "
     "project, or every project?)"
-)
-SUGGESTED_FULL = (
-    f"suggest_preference was used {SUGGESTED_MOST} times in this turn: say the rest in your answer"
 )
 NOT_THEIRS = (
     "this turn was not started by the user from KOLONİ's page: nothing of it is theirs to quote"
