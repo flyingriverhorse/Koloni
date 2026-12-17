@@ -61,8 +61,9 @@ way, and where that ends.
   ([The last passing run](../use/checked.md#the-last-passing-run)).
 - KOLONİ has no sandbox of its own: an agent's commands run on this machine, as you (since 0.2.1 they
   cannot be run in Docker). What stands in front of them is the command gate, the judge and the
-  permission level. For a wall against a deliberate attacker on your own account, run KOLONİ as another
-  user. A command can plant a git hook in the project or change git's config, and git runs that hook at
+  permission level. KOLONİ has no wall at Full auto: a command reaches whatever the account KOLONİ runs as
+  can reach. A separate OS account, a virtual machine or KOLONİ's own Docker image narrows that; KOLONİ
+  does not set it up or check it. A command can plant a git hook in the project or change git's config, and git runs that hook at
   the next commit - the Orchestrator's git tool's, or your own **Commit** click with your full environment.
   KOLONİ's own merge, squash, stash, switch, revert and pull-request push still run with hooks off.
 

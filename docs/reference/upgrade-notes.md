@@ -26,6 +26,10 @@ Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script 
 upgrades the database with migration 0227 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker.
 
+**Before you upgrade, write down which of your projects run their commands in Docker.** After the upgrade
+nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,
+and its Project page › **Commands** › **Run commands on** has **Docker container** chosen.
+
 - **Commands no longer run in Docker.** A project set to run its agents' commands in a Docker container runs
   them on this machine after the upgrade, as you: with your files, your network and your environment (less the
   secret variables KOLONİ holds back). Nothing asks you about it at the start. For such a project this also
@@ -40,8 +44,16 @@ bring back which projects ran their commands in Docker.
     - a container a command of the older KOLONİ left running is not stopped at the first start; `docker ps`
       lists it as `koloni-…`.
 
-    Look at such a project's chats and their permission level before you work in it again. For a wall against
-    a deliberate attacker, run KOLONİ as another user ([Security model](../security/model.md#the-short-version)).
+    What such a project had given its agents comes along to this machine, besides each chat's permission level:
+    each chat's **Always run** rules, the sites you allowed, and a skill's leave to run its scripts without
+    asking. Look at those in the projects you wrote down before you work in them again. KOLONİ has no wall at
+    Full auto: a command reaches whatever the account KOLONİ runs as can reach. A separate OS account, a
+    virtual machine or KOLONİ's own Docker image narrows that; KOLONİ does not set it up or check it
+    ([Security model](../security/model.md#the-short-version)).
+
+    What is left of it: the commands such a project ran keep their rows, still labelled Docker with their image;
+    the copy of the database KOLONİ makes before the upgrade (`runtime/data/backups/koloni-0226-….db`) still
+    holds the setting; and a folder's `.koloni/settings.json`, if KOLONİ had written one, stays, read no more.
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by
   name: reload it.
