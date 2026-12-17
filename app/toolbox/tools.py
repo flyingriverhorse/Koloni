@@ -592,9 +592,9 @@ def spawn_schema(roles, team=()) -> dict:
         }
         properties["why"] = {
             "type": "string",
-            "description": "Required with a tier, or a provider or model other than the "
-            "role's own, and with effort: one sentence (at most 300 characters) on why this job "
-            "needs it. The user reads it.",
+            "description": "With a tier, or a provider or model other than the role's own, "
+            "and with effort: one sentence (at most 300 characters) on why this job needs it. "
+            "The user reads it.",
         }
         properties["tier"] = {
             "type": "string",

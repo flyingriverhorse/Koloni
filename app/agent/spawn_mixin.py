@@ -347,13 +347,9 @@ GO_ON_REJECTED = (
     "and ask what they would like instead."
 )
 
-# (Its length: `MAX_WHY`, in words.)
-WHY_NEEDED = (
-    "give why: say in one sentence why this job needs another model than the {role} "
-    "role's own - the user reads it. Or leave provider and model out."
-)
-# A tier is the opener's choice for the job: it says why, and the user reads it - given none,
-# the agent opens all the same and its row says so (a refusal cost the model a round trip).
+# A tier, a provider or a model is the opener's choice for the job: it says why, and the user
+# reads it - given none, the agent opens all the same and its row says so (a refusal cost the
+# model a round trip).
 NO_REASON = "no reason given"
 # What the opener of a sub-agent is told last where it gave a tier and no model of it could
 # be had. Not after the user's no: no agent was opened.
@@ -1994,8 +1990,9 @@ class SpawnMixin:
         opening of a role KOLONİ stopped twice in the turn, but not at a recipe's step nor on a call
         of KOLONİ's own (`_third_opening`). `earlier`: it goes on from that agent of an earlier
         turn, and passes every check here like any other. `why`: the opener's reason for a model of
-        its own choosing, which it has to give (a go-on needs none). `yes`: the agent and its model
-        are the user's own choice (a recipe step's Run there): asked again only as a third opening.
+        its own choosing - `NO_REASON` on record where it gave none (a go-on needs none). `yes`:
+        the agent and its model are the user's own choice (a recipe step's Run there): asked again
+        only as a third opening.
         `tier`: the one its opener gave the job (PAID_SWITCH's first model is that tier's). `users`,
         where `chosen` is a candidate's model from its recipe: True, a recipe the user chose - asked
         as the level says, paid per token or not; False, one the Orchestrator picked - asked as a
@@ -2049,8 +2046,7 @@ class SpawnMixin:
             raise ToolError(cannot)
         if chosen and earlier is None:
             # Last, for a pick that could be had: the user reads the reason on the card.
-            if not why:
-                raise ToolError(WHY_NEEDED.format(role=role.name))
+            why = why or NO_REASON
             if len(why) > MAX_WHY:
                 raise ToolError(f"why has at most {MAX_WHY} characters: one sentence")
         third = self._third_opening(ctx, call_id, role.name, step is not None)
