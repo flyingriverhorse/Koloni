@@ -92,7 +92,8 @@ def test_always_run_on_a_command_that_cannot_be_remembered_adds_no_rule(
     make_client, wait_run, project_dir
 ):
     executor = ScriptedExecutor([Script(["ok"])])
-    client, _ = make_client([cmd("pytest; echo done"), text("done")], executor=executor)
+    # (a line that deletes: its card waits at Full auto - a plain chain runs unasked)
+    client, _ = make_client([cmd("rm -rf build; echo done"), text("done")], executor=executor)
     cid, run_id = start(client, project_dir)
     command = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert command["suggested_prefix"] == ""
