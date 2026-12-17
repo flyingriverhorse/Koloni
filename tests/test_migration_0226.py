@@ -58,5 +58,5 @@ def test_every_level_but_the_two_becomes_auto_edit_and_going_back_leaves_the_row
 
 def test_a_new_install_starts_at_auto_edit(tmp_path):
     db = tmp_path / "new.db"
-    command.upgrade(_config(db), "head")
+    command.upgrade(_config(db), "0226")  # (0228 makes it Full auto: `test_migration_0228`)
     assert _levels(db)[1:] == ("auto_edit", "'auto_edit'", "'auto_edit'")

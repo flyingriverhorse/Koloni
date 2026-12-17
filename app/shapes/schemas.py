@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     computed_field,
@@ -336,7 +337,21 @@ class HealthOut(BaseModel):
     shell_note: str | None
 
 
-PermissionMode = Literal["auto_edit", "full_auto"]
+def _level_gone(value: object) -> object:
+    """A permission level sent as Auto-edit (gone in 0.2.1: a page left open from before, a
+    script): refused by name (422 with `LEVEL_GONE_SAID`), never a bare "not a level"."""
+    if value == "auto_edit":
+        raise ValueError(LEVEL_GONE_SAID)
+    return value
+
+
+# Auto-edit files, gone in 0.2.1: every chat is at Full auto.
+LEVEL_GONE_SAID = (
+    "Auto-edit is gone in 0.2.1 - every chat is at Full auto now (reload a page left open from "
+    "before)"
+)
+# A chat's permission level (one since 0.2.1; Full access comes later).
+PermissionMode = Annotated[Literal["full_auto"], BeforeValidator(_level_gone)]
 # How strong the user says a model is (`app.teams.team.TIERS`).
 Tier = Literal["fast", "balanced", "strongest"]
 # What a model may take besides text (`app.llm.providers.INPUTS`).
@@ -405,7 +420,7 @@ class ConversationListed(ConversationOut):
 
 class NewChatIn(BaseModel):
     """What the page picked for a new chat before it was made (the message box; To-do's Plan it in
-    a chat: Auto-edit files), each in place of Settings' - left out: as Settings say. From
+    a chat), each in place of Settings' - left out: as Settings say. From
     elsewhere only what narrows is taken (`conversations._made`)."""
 
     permission_mode: PermissionMode | None = None
@@ -1785,20 +1800,6 @@ class Knowledge(BaseModel):
         return topic
 
 
-class PendingRoleOut(BaseModel):
-    """A role an agent asked to create and the user has not decided on yet."""
-
-    tool_call_id: str
-    run_id: str
-    agent_id: str
-    name: str
-    description: str
-    instructions: str
-    tools: list[str]
-    # What an expert asked for knows, and where it learns it.
-    knowledge: Knowledge | None = None
-
-
 class SkillFound(BaseModel):
     """A skill as it is listed, before or after it is kept."""
 
@@ -2090,7 +2091,6 @@ class SnapshotOut(BaseModel):
     allowed_web: list[AllowedWebOut]
     agents: list[AgentOut]
     channel_messages: list[ChannelMessageOut]
-    pending_roles: list[PendingRoleOut]
     pending_skills: list[PendingSkillOut]
     questions: list[QuestionOut]
     discussions: list[DiscussionOut]

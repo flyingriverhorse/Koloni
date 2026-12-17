@@ -134,9 +134,10 @@ class Conversation(Base):
     # Its root is None then, never "" - that would be the server's own folder.
     project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id"), index=True)
     title: Mapped[str] = mapped_column(String(200), default="New conversation")
-    # auto_edit: a write goes at once, a command asks; full_auto: nothing asks (0226: two levels).
+    # full_auto, the one level (0228: Auto-edit gone): what asks is KOLONİ's own reasons and its
+    # judge, never the level.
     permission_mode: Mapped[str] = mapped_column(
-        String(12), default="auto_edit", server_default="auto_edit"
+        String(12), default="full_auto", server_default="full_auto"
     )
     # The model this conversation's agents use unless their role says otherwise;
     # None means the first provider and its default model.
@@ -188,7 +189,7 @@ def new_chat(session, project: Project | None, by_user: bool = False) -> Convers
     › A new chat starts with says (`AppSettings.new_chat_*`): Plan first (a plain chat plans once
     moved into a folder); the model where its provider runs with it now (`allowed`), else none;
     its level only where the user opened it from the app's own page (`by_user`) - one asked for
-    by a request that says nothing of where it is from starts at Auto-edit files."""
+    by a request that says nothing of where it is from starts at the lowest level, Full auto."""
     from app.db.settings_models import app_settings  # (it imports this module)
     from app.llm.providers import NotListed, allowed, stand_in  # (they import this module)
 
@@ -204,7 +205,7 @@ def new_chat(session, project: Project | None, by_user: bool = False) -> Convers
         project_id=project.id if project else None,
         also_in=list(project.also_in) if project else [],
         read_in=list(project.read_in) if project else [],
-        permission_mode=own.new_chat_mode if by_user else "auto_edit",
+        permission_mode=own.new_chat_mode if by_user else "full_auto",
         plan_first=own.new_chat_plan_first,
         provider_id=provider.id if provider else None,
         model_id=model if provider else None,
