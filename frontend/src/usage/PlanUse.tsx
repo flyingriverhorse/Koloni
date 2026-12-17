@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Limits, Provider } from '../api/types'
 import { paidOf } from '../models/cards'
-import { type Near, nearOf, nearWords, readAgo, windowName } from './limitsText'
+import { type Near, nearOf, nearWords, onCredits, readAgo, windowName } from './limitsText'
 
 type Window = Limits['windows'][number]
 
@@ -68,15 +68,16 @@ export function PlanUse({ providers, onLimits, every, onOpen, onNear }: Props) {
   const plans = clis.flatMap(provider => {
     const limits = read[provider.id]
     const w = limits && !limits.unknown ? shownWindow(limits) : null
-    return w ? [{ provider, limits: limits!, w, used: Math.round(w.used_percent!) }] : []
+    return w ? [{ provider, limits: limits!, w, used: Math.round(w.used_percent!), on: onCredits(limits!) }] : []
   })
   if (plans.length === 0) return null
-  const label = `Plan use: ${plans.map(({ provider, w, used }) => `${provider.name} ${used}% of ${windowName(w)}`).join(', ')}; open Usage`
+  const label = `Plan use: ${plans.map(({ provider, w, used, on }) => `${provider.name} ${used}% of ${windowName(w)}${on ? `, ${on}` : ''}`).join(', ')}; open Usage`
   // How old each reading is, and why the last read failed, as its Models card says it.
   const title = plans
-    .map(({ provider, limits, w, used }) =>
+    .map(({ provider, limits, w, used, on }) =>
       [
         `${provider.name}: ${used}% of ${windowName(w)} used`,
+        on,
         limits.read_at && readAgo(limits.read_at),
         limits.failed && `not read now: ${limits.failed}`,
       ]
@@ -86,7 +87,7 @@ export function PlanUse({ providers, onLimits, every, onOpen, onNear }: Props) {
     .join('\n')
   return (
     <button type="button" className="btn plan-use" aria-label={label} title={title} onClick={onOpen}>
-      {plans.map(({ provider, used }) => (
+      {plans.map(({ provider, used, on }) => (
         <span key={provider.id} className={used >= 80 ? 'plan-use-meter plan-use-hot' : 'plan-use-meter'}>
           {/* Its own name (K-claude-hesap: two Claude Code accounts side by side), cut short where long. */}
           <span className="plan-use-name" title={provider.name}>
@@ -95,7 +96,8 @@ export function PlanUse({ providers, onLimits, every, onOpen, onNear }: Props) {
           <span className="plan-use-bar" aria-hidden="true">
             <span style={{ width: `${Math.min(used, 100)}%` }} />
           </span>
-          {used}%
+          {used}%{/* A plan used up that its credits carry on: how many are left, in sight. */}
+          {on && ` · ${on}`}
         </span>
       ))}
     </button>

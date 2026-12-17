@@ -66,6 +66,16 @@ export function balance(written: string): string {
   return whole.replace(/\B(?=(\d{3})+$)/g, ',') + (rest ? `.${rest.slice(0, 2)}` : '')
 }
 
+/** A plan with a window used up that its account's credits carry on (Codex's `has_credits` or `unlimited`), as each
+ *  face of its fill says it: "on credits: 15,476.37 left", "on credits: unlimited"; null where no window is used up or
+ *  no credits to run on are known (the credits a woken answer runs on too: agent/living_mixin.py `_lead_wakes`). */
+export function onCredits({ windows, credits }: Limits): string | null {
+  const full = windows.some(w => !w.stale && w.used_percent !== null && w.used_percent >= 100)
+  if (!full || !(credits?.has_credits === true || credits?.unlimited === true)) return null
+  const left = credits.unlimited ? 'unlimited' : credits.balance ? `${balance(credits.balance)} left` : null
+  return left ? `on credits: ${left}` : 'on credits'
+}
+
 /** What an OpenAI-compatible server says of itself where it says nothing of its limits (llm/limits.py NO_PLAN): no row. */
 export const NO_PLAN = 'a model server does not say what is left of a plan'
 
@@ -110,11 +120,14 @@ export function limitsLine(limits: Limits): string {
         ? apiWindow(w, again)
         : planWindow(w, again),
   )
-  const credits = limits.credits?.unlimited
-    ? ['credits unlimited']
-    : limits.credits?.balance
-      ? [`credits ${balance(limits.credits.balance)}`]
-      : []
+  const on = onCredits(limits)
+  const credits = on
+    ? [on]
+    : limits.credits?.unlimited
+      ? ['credits unlimited']
+      : limits.credits?.balance
+        ? [`credits ${balance(limits.credits.balance)}`]
+        : []
   return [...(limits.plan ? [limits.plan] : []), ...windows, ...credits].join(' · ') || 'not known'
 }
 
