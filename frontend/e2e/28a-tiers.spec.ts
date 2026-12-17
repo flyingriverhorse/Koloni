@@ -28,6 +28,10 @@ test('models are given a tier and a role asks for one', async ({ page }) => {
     await page.getByRole('button', { name: 'Add a model' }).click()
     await page.getByLabel('New model’s name').fill(name)
     await page.getByLabel('New model’s name').press('Enter')
+    // Its tier only once the add is saved: each save sends the whole list and its note takes the one status line,
+    // so an add's save that lands after the tier's said "fake-strong added." over "fake-strong: strongest." (CI;
+    // forced here by holding the add's answer until the tier's had landed: the CI message exactly).
+    await expect(page.getByRole('status').filter({ hasText: `${name} added.` })).toBeVisible()
     await page.getByLabel(`Tier of ${name}`).selectOption(tier)
     await expect(page.getByRole('status').filter({ hasText: `${name}: ${tier}.` })).toBeVisible()
   }
