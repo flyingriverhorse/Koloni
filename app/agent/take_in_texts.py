@@ -63,8 +63,8 @@ ON_CARD = "on its card"  # (a card with no branch: made by a build before K3b-2)
 # Measured with `scripts/measure_take_in.py` to make these words right and to say honestly where a
 # model went wrong - never to close a situation for a model (the owner, 11 Dec 2026: every
 # Orchestrator takes work in; a wrong take-in shows on its card and git's revert takes it out).
-# What KOLONİ itself closes is apart: a clash, a secret, a file it held back, a lockfile
-# (`WAITS_FOR_USER`); a pull request is the user's click on the card, never take_in's. A failing
+# What KOLONİ itself closes is apart: a clash, a secret, a file it held back (`WAITS_FOR_USER`).
+# A failing
 # test is no lock (the owner, 12 Dec 2026: it never locks a merge in his own session; the session
 # judges and says so) - and since 0.2.0 KOLONİ runs none before take_in: the Orchestrator takes work
 # in on its judgement and runs the project's tests (run_checks) once it is in, as his session merges
@@ -85,8 +85,15 @@ WAITS_FOR_USER = (
 # writer's branch that touched AGENTS.md on its own reading of the diff). {files}:
 # `waiting.paths_said`'s.
 STEERS_FACT = "It changes a file that steers agents: {files}."
+# After MERGED, where it brought in a lockfile at the project root (`waiting.ROOT_LOCKS`): once a
+# hold (`merge.ROOT_LOCK_ASKED`, measured 29 Oct: `npm ci` / `uv venv` in a copy empty the
+# project's own node_modules / .venv through the link), a fact since 0.2.1 - the model judges.
+LOCK_FACT = (
+    "{files} changed at the project root: an install in the agent's working copy may have emptied "
+    "the project's own dependency folders (node_modules, .venv), which the copy shares by a link."
+)
 # The stored reason of a file that stays the user's click alone (`words.ASKED_AT_EVERY_LEVEL`,
-# `merge.ROOT_LOCK_ASKED` - compared with old cards' notes, never changed), as take_in says it
+# and an old card's lockfile note - compared with their notes, never changed), as take_in says it
 # (`waiting.held_why`): "the user's word" read as if a sentence of theirs could take it in.
 STORED_WORD = "taken only on the user's word, at every permission level"
 CLICK_ONLY = "taken only by the user's click on its card - no word in a message takes it in"

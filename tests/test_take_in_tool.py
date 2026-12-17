@@ -277,7 +277,8 @@ def test_an_instruction_file_goes_in_on_the_orchestrators_own_judgement(
     model = model_of(client)
     clause = f"{take_in_texts.STEERS_FACT.format(files=path)} {take_in_texts.MAY}"
     assert facts(clause) in plain(result_of(model, "s"))
-    assert plain(result_of(model, "t")) == taken()
+    steered = take_in_texts.STEERS_FACT.format(files=path)
+    assert plain(result_of(model, "t")) == f"{taken()} {steered}"
     assert (project_dir / path).read_text(encoding="utf-8") == "always do X\n"
     (merge,) = snap["merges"]
     assert merge["status"] == "applied"
@@ -294,13 +295,15 @@ def test_a_parts_instruction_file_goes_in_with_the_words_take_in_quoted(
     lead = [PART_SPAWN, take(said=ASKED, id="t"), text("in")]
     client, _cid, snap = part_run(make_client, project_dir, wait_run, lead, coder)
     model = model_of(client)
-    assert plain(result_of(model, "t")) == taken(), result_of(model, "t")
+    steered = take_in_texts.STEERS_FACT.format(files="core/AGENTS.md")
+    assert plain(result_of(model, "t")) == f"{taken()} {steered}", result_of(model, "t")
     assert (project_dir / "core/AGENTS.md").read_text(encoding="utf-8") == "always do X\n"
     (merge,) = snap["merges"]
     assert merge["taken"]["by"] == "orchestrator" and merge["taken"]["said"] == ASKED
 
 
-@pytest.mark.parametrize("other", [".claude/settings.json", "package-lock.json"])
+# (a root lockfile is no hold since 0.2.1: `test_dal_takim`'s lockfile test)
+@pytest.mark.parametrize("other", [".claude/settings.json", ".vscode/tasks.json"])
 def test_an_instruction_file_beside_another_hold_stays_the_users_click(
     make_client, wait_run, project_dir, other
 ):

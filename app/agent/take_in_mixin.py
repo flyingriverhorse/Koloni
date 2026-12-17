@@ -524,7 +524,7 @@ class TakeInMixin:
         )  # (outside the lock)
         # (take_in leaves a standing file to the user at every level, as `waiting.held_why` does a
         # copy's - but an instruction file or one under .github, `waiting.unheld`: its files are
-        # looked at as below Full auto)
+        # looked at as below Full auto, so that `AGENTS.md/x.sh` stays held at Full auto too)
         level = "auto_edit" if unasked else mode
         sha = None
         async with self._way_in(copy.project):
@@ -1126,7 +1126,8 @@ class TakeInMixin:
         # the work's to revert)
         sha, into = commit.get("sha") or "", branch.get("into")
         merged = MERGED if sha else MERGED_NOTHING
-        return merged.format(sha=sha[:12], branch=branch.get("name"), into=into)
+        told = merged.format(sha=sha[:12], branch=branch.get("name"), into=into)
+        return " ".join(filter(None, [told, waiting.merged_facts(ours, ctx.root)]))
 
     # --- each turn's list -------------------------------------------------------------
 

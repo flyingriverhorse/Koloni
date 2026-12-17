@@ -178,7 +178,6 @@ from app.agent.merge import (
     _moved,
     _no_diff_no_trust,
     _prune_taken_back,
-    _root_lock,
     _secret_forms,
     _secret_in,
     _show_kept,
@@ -2982,10 +2981,8 @@ class AgentRunner(
             _shown_again(one, _merge_file(copy, path))
             return False
         # Nobody watched its turn: what no trigger lets such a turn change stays refused.
-        name = stands_over_later_turns(ws, path) if unattended else None
-        lock = _root_lock(copy, path) if unattended else None
-        if name or lock:
-            one["state"], one["note"] = "refused", lock or NO_TRIGGER_ALLOWS.format(name=name)
+        if unattended and (name := stands_over_later_turns(ws, path)):
+            one["state"], one["note"] = "refused", NO_TRIGGER_ALLOWS.format(name=name)
             return False
         return True
 
@@ -2996,10 +2993,10 @@ class AgentRunner(
         Take in all): a file that is as the card showed it, in the project and in the copy (its
         "shown": the two digests its diff was made from) - never a conflict (`_taken_now`). Not
         taken, and marked so: a file that is not as it was shown; one whose path leads out of
-        the project through a link; and, of a turn nobody watched (`unattended`), a lockfile at
-        the project root (`_root_lock`) or a file that tells later turns what they may do
-        (`stands_over_later_turns`), each with its reason. A file the copy no longer changes
-        leaves the list: nothing of it was taken. A file that could not be written - one holding
+        the project through a link; and, of a turn nobody watched (`unattended`), a file that
+        tells later turns what they may do (`stands_over_later_turns`), with its reason. A file
+        the copy no longer changes leaves the list: nothing of it was taken. A file that could
+        not be written - one holding
         a secret too (`_apply_file`) - stays to be taken, with why. Nothing here waits. Returns
         the paths written."""
         ws = Workspace(ctx.folder)

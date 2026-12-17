@@ -22,6 +22,7 @@ from app.agent.take_in_texts import (
     CLICK_ONLY,
     FILES_MANY,
     FILES_ONE,
+    LOCK_FACT,
     MAY,
     NOTHING_WAITS,
     ON_BRANCH,
@@ -44,8 +45,12 @@ from app.workspace import INSTRUCTION_FILES, _name, copies, secret_in_branch, st
 
 TAKEN_ALONE = ("ready", "merged")  # (a file KOLONİ takes in with nobody asked)
 # What steers later agents and goes in on take_in like any file, said in its facts (`steering`): an
-# instruction file, a file under .github - never .claude, .git, .koloni, a secret or a lockfile.
+# instruction file, a file under .github - never .claude, .git, .koloni or a secret.
 STEERS = INSTRUCTION_FILES | {".github"}
+# A lockfile at the project root: taken in as any file, said after MERGED (`merged_facts`).
+ROOT_LOCKS = frozenset(
+    {"package-lock.json", "pnpm-lock.yaml", "yarn.lock", "uv.lock", "poetry.lock"}
+)
 SAID_MOST = 300  # characters of the user's words kept beside a take-in
 TASK_MOST = 80  # characters of an agent's task its waiting line shows
 NAME_MOST = 120  # characters of a path KOLONİ's own sentence names to a model (`paths_said`)
@@ -302,10 +307,11 @@ def waiting_block(lines: list[str]) -> str:
 def held_why(files: list[dict], but: Collection[str] = ()) -> str | None:
     """Why take_in leaves a piece on its card, all of it: a file KOLONİ would not take with nobody
     asked - a clash with the project's own change, one refused (a secret, a path through a link),
-    left out, a steering file or a lockfile (its card's note) - each reason once with its files, a
-    secret's file by none; a stored "on the user's word" said as their click (`CLICK_ONLY`). None
-    where every file goes in by itself. `but`: paths left out - an instruction file or a file under
-    .github, which take_in puts in like any other (`steering`)."""
+    left out, a file that stands over later turns (its card's note) - each reason once with its
+    files, a secret's file by none; a stored "on the user's word" said as their click
+    (`CLICK_ONLY`). None where every file goes in by itself. `but`: paths left out - an
+    instruction file or a file under .github, which take_in puts in like any other
+    (`steering`)."""
     by: dict[str, list[str]] = {}
     hidden = 0
     for one in counted(files):
@@ -354,6 +360,15 @@ def clause_of(files: list[dict], project: str | Path | None, why: str | None, st
     if others or why:
         return WAITS_FOR_USER
     return f"{STEERS_FACT.format(files=paths_said(steer))} {MAY}" if steer else MAY
+
+
+def merged_facts(paths: list[str], project: str | Path | None) -> str:
+    """What MERGED says of the paths a take_in brought in: a root lockfile (`LOCK_FACT`), a file
+    that steers agents (`STEERS_FACT`); "" for neither. Blocking: a few paths followed."""
+    locks = [path for path in paths if path.casefold() in ROOT_LOCKS]
+    steer = [path for path in paths if project is not None and _steers(Path(project), path)]
+    said = [LOCK_FACT.format(files=paths_said(locks))] if locks else []
+    return " ".join(said + ([STEERS_FACT.format(files=paths_said(steer))] if steer else []))
 
 
 def steer_holds(files: list[dict], project: str | Path | None) -> tuple[list[str], str | None]:
