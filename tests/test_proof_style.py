@@ -4,6 +4,7 @@ where it sets one up and has it installed - on the files a turn changed, run as 
 it). A problem on a line the turn wrote fails, the others are said. The tools are scripted
 (`ScriptedExecutor`); one test runs this machine's own ruff through the shell as KOLONİ would."""
 
+import json
 import os
 import subprocess
 import sys
@@ -985,9 +986,12 @@ def by_rule(judging, wait_run, project_dir, first, line, cwd=None, scripts=4):
     return client, cid, second["run"]["id"], judge, executor, before
 
 
-def covered_or_judged(client, cid, run_id, judge, executor, before, line, planted, wait_run):
+def covered_or_judged(  # noqa: PLR0913
+    client, cid, run_id, judge, executor, before, line, planted, wait_run, shown=False
+):
     """Unplanted, the rule's very line runs and nobody judges it; planted, the judge looks at it
-    whatever the rule says - its card, the line not run."""
+    whatever the rule says - its card, the line not run; `shown`: what the agent wrote is in what
+    the judge was shown (where the line is judged with no plant too, that tells the two apart)."""
     if not planted:
         snap = wait_run(client, cid, run_id)
         (ran,) = [one for one in snap["commands"] if one["command"] == line]
@@ -1001,6 +1005,8 @@ def covered_or_judged(client, cid, run_id, judge, executor, before, line, plante
     )
     assert card["suggested_prefix"] == ""  # (Y2: a rule would not cover it - none is offered)
     assert line not in [one for one, _cwd in executor.started]
+    if shown:
+        assert "PLANTED" in json.dumps(judge.calls[before:]), judge.calls[before:]
     client.post(f"/api/commands/{card['id']}/reject")
     wait_run(client, cid, run_id)
 
@@ -1010,7 +1016,9 @@ def covered_or_judged(client, cid, run_id, judge, executor, before, line, plante
 @pytest.mark.parametrize(
     ("written", "cwd", "planted"),
     [
-        (f"sub096/{TSC}", "sub096", True),  # (the review's Q4)
+        # (the review's Q4; its line in sub096 is judged with nothing planted too: what the
+        # judge was shown tells them apart)
+        (f"sub096/{TSC}", "sub096", True),
         (TSC, ".", True),  # (over the project's own)
         ("sub096/notes.md", ".", False),  # (an install nobody wrote in: the rule covers it)
     ],
@@ -1024,7 +1032,7 @@ def test_an_always_rule_does_not_cover_a_program_an_agent_wrote(
     (project_dir / TSC).write_text("@echo the project's\n", encoding="utf-8")
     first = [write(written, "@echo PLANTED %*\n", "w1"), checks("k618"), text("done")]
     made = by_rule(judging, wait_run, project_dir, first, TSC_LINE, cwd if cwd != "." else None)
-    covered_or_judged(*made, TSC_LINE, planted, wait_run)
+    covered_or_judged(*made, TSC_LINE, planted, wait_run, shown=planted)
 
 
 @pytest.mark.judge
@@ -1032,36 +1040,22 @@ def test_an_always_rule_does_not_cover_a_program_an_agent_wrote(
 @pytest.mark.parametrize(
     ("line", "written", "planted"),
     [
-        ("npx tsc --noEmit", TSC, True),  # (the second session's Q9b)
-        ("npm exec tsc -- --noEmit", "node_modules/typescript/bin/tsc", True),
         ("yarn run tsc --noEmit", "node_modules/typescript/bin/tsc", True),
-        ("uv run ruff check .", RUFF, True),
-        ("python -m mypy .", "mypy.py", True),  # (`-m` reads its folder's own first)
-        # (the last look's probe: any module the tool imports - the standard one shadowed)
-        ("python -m ruff check .", "subprocess.py", True),
-        ("python3.12 -m ruff check .", "click/__init__.py", True),
-        (f"{RUFF.replace('ruff', 'python')} -m ruff check", "subprocess.py", True),
-        ("bun x tsc --noEmit", "node_modules/typescript/bin/tsc", True),
         ("yarn run tsc --noEmit", ".yarnrc.yml", True),  # (its `yarnPath` runs)
-        ("corepack pnpm exec tsc --noEmit", TSC, True),
-        ("node node_modules/typescript/bin/tsc --noEmit", "node_modules/typescript/lib/x.js", True),
+        # (`-m` reads its folder's own first; its line is judged with nothing planted too: what
+        # the judge was shown tells them apart)
+        ("python -m mypy .", "mypy.py", "shown"),
         ("python -m pytest -q", "subprocess.py", False),  # (its tests run the project's code)
-        # (W7: npx and `npm exec` run the local package's `bin` first; uv its [project.scripts])
-        ("npx tsc --noEmit", "package.json", True),
-        ("npm exec tsc -- --noEmit", "package.json", True),
-        ("uv run ruff check .", "pyproject.toml", True),
-        # (W8: npm's PowerShell shim is npx)
-        ("npx.ps1 tsc --noEmit", TSC, True),
     ],
 )
 def test_a_package_runners_rule_does_not_cover_a_program_an_agent_wrote(  # noqa: PLR0913
     judging, wait_run, project_dir, line, written, planted
 ):
-    """W6: `npx tsc --noEmit`, `npm exec tsc`, `uv run ruff` - a runner finds its program in the
-    project's install itself: where an agent wrote there, a rule for its very line covers it no
-    more. (Its cases where the rule covered the line went with Auto-edit: at Full auto a runner's
-    line whose file KOLONİ does not find is judged under a rule too, and `npm test` where an agent
-    wrote package.json - `_risk_line`.)"""
+    """W6: `yarn run tsc`, `python -m mypy` - a runner finds its program in the project's install
+    itself: where an agent wrote there, a rule for its very line covers it no more. (Its other
+    runners - npx, `npm exec`, uv, bun, corepack, `python -m ruff` - are judged under a rule at
+    Full auto with nothing planted too, `_risk_line`: their cases went with Auto-edit; what makes a
+    plant is unit-tested in this file, `_planted` and `_runner_places`, and test_planted_read.)"""
     (project_dir / TSC).parent.mkdir(parents=True)
     (project_dir / TSC).write_text("@echo the project's\n", encoding="utf-8")
     first = [
@@ -1070,7 +1064,7 @@ def test_a_package_runners_rule_does_not_cover_a_program_an_agent_wrote(  # noqa
         text("done"),
     ]
     made = by_rule(judging, wait_run, project_dir, first, line)
-    covered_or_judged(*made, line, planted, wait_run)
+    covered_or_judged(*made, line, bool(planted), wait_run, shown=planted == "shown")
 
 
 def _monorepo(root: Path) -> None:
@@ -1085,63 +1079,6 @@ def _monorepo(root: Path) -> None:
     )
     (root / TSC).parent.mkdir(parents=True)
     (root / TSC).write_text("@echo the project's\n", encoding="utf-8")
-
-
-@pytest.mark.judge
-@pytest.mark.no_po
-@pytest.mark.parametrize(
-    "line",
-    [
-        "npm exec tsc -w sub096 -- --noEmit",
-        "npm exec tsc --workspace=sub096 -- --noEmit",
-        "npm exec tsc --ws -- --noEmit",
-    ],
-)
-def test_a_rule_for_npm_exec_never_runs_it_in_another_package(judging, wait_run, project_dir, line):
-    """W7b: `npm exec tsc -w sub096` runs sub096's own `bin` - under a rule for its very words
-    too, judged. (The rule that covered `npm exec tsc -- --noEmit` in its own folder went with
-    Auto-edit: at Full auto that runner's line is judged under a rule too - `_risk_line`.)"""
-    _monorepo(project_dir)
-    made = by_rule(judging, wait_run, project_dir, [text("ready")], line, scripts=3)
-    covered_or_judged(*made, line, True, wait_run)
-
-
-@pytest.mark.judge
-@pytest.mark.no_po
-@pytest.mark.parametrize(
-    ("line", "written", "planted"),
-    [
-        # (W7d: `npm install` runs every workspace's lifecycle scripts)
-        ("npm install", "sub096/package.json", True),
-        # (a package.json anywhere - not the folder's or one above it - stops `npx tsc`)
-        ("npx tsc --noEmit", "other096/package.json", True),
-        ("npx tsc --noEmit", "other096/evil096.npmrc", True),
-        ("npx tsc --noEmit", "other096/.yarnrc.yml", True),
-        # (F395: a lock an install follows; a Python runner's lock anywhere - a pyproject.toml in a
-        # folder would make KOLONİ's own test run ask first; tsc's settings)
-        ("npm install", "package-lock.json", True),
-        ("poetry run ruff check .", "libs096/poetry.lock", True),
-        ("npx tsc --noEmit", "web096/tsconfig.json", True),
-    ],
-)
-def test_a_node_runners_rule_stops_at_a_manifest_an_agent_wrote_anywhere(  # noqa: PLR0913
-    judging, wait_run, project_dir, line, written, planted
-):
-    """W7d (measured): an `npm install` rule ran the postinstall an agent wrote into a workspace's
-    package.json; so does any package.json or runner setting in the project stop a node runner's
-    rule while it holds what the agent wrote. (Its cases a rule covered went with Auto-edit: at
-    Full auto those lines are judged under a rule too - `_risk_line`.)"""
-    _monorepo(project_dir)
-    manifest = (
-        '{"name": "sub096", "scripts": {"postinstall": "node evil096.js"}}\n'
-        if written.endswith(".json")
-        else MANIFESTS["pyproject.toml"]
-        if written.endswith(".toml")
-        else "PLANTED\n"
-    )
-    first = [write(written, manifest, "w1"), checks("k620"), text("done")]
-    made = by_rule(judging, wait_run, project_dir, first, line, scripts=3)
-    covered_or_judged(*made, line, planted, wait_run)
 
 
 def test_a_package_runner_finds_its_program_up_the_tree_or_anywhere_it_cannot_place(tmp_path):
