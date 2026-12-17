@@ -25,6 +25,7 @@ import logging
 import os
 import re
 import shlex
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -104,8 +105,7 @@ THE_USERS = "the user does that themselves, in Source Control"
 MOST_PATHS = 200
 MESSAGE_MOST = 20_000
 # What of a commit's first line is shown on its line: letters, digits and plain punctuation - of
-# ASCII no other sign, beyond it anything printable (’ “ – ü; not a control, a bidi override, a
-# zero-width or other space).
+# ASCII no other sign, beyond it anything printable (`_shown_or_not`).
 _NOT_SHOWN = re.compile(r"[^\w .,:;()\[\]/#+=@-]")
 
 
@@ -121,13 +121,22 @@ def _waits_for_agents(action: str, line: str) -> bool:
 
 
 def _subject(message: str) -> str:
-    """A commit message's first line as its command line shows it: cut, and what could read as
-    anything but text taken out. The whole message is in the call's own record."""
+    """A commit message's first line as its command line shows it, cut. Shown as "?": an ASCII
+    sign beyond plain punctuation, a control, a bidi override, a zero-width space or joiner, any
+    space but the plain one, and a combining mark with no sign under it (it would sit on the
+    line's own quote or `--title=`). The whole message is in the call's own record."""
     first = message.strip().splitlines()[0] if message.strip() else ""
-    return _NOT_SHOWN.sub(_shown_or_not, first)[:72]
+    shown: list[str] = []
+    for sign in _NOT_SHOWN.sub(_shown_or_not, first):
+        bare = unicodedata.category(sign)[0] == "M" and (not shown or shown[-1] in "? ")
+        shown.append("?" if bare else sign)
+    return "".join(shown)[:72]
 
 
 def _shown_or_not(found: re.Match[str]) -> str:
+    # shortcut: ’ and its kin (U+2018-201B) are quote marks to PowerShell, so the shown line is
+    # literal to sh only - KOLONİ runs no shell here (the message goes to git on stdin): the line
+    # can show more than runs, never less. Revisit if a shown line is ever run or offered to copy.
     sign = found[0]
     return sign if not sign.isascii() and sign.isprintable() else "?"
 

@@ -293,6 +293,8 @@ export function ProviderEditor({
     try {
       await onSave(provider.id, { models: listedOf(next) })
       setToast(said)
+      // (the last on its way, saved: it sent the whole list, an earlier one's failed change with it)
+      if (saving.current === 1) setModelsError(null)
     } catch (err) {
       setModelsError(errorText(err))
       putOff.current = true

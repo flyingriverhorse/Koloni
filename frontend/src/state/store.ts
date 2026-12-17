@@ -1100,6 +1100,8 @@ export const useApp = create<AppStore>()((set, get) => {
     },
 
     saveProvider(providerId, values) {
+      // shortcut: the requests have no timeout (api/client.ts), so a save that never answers nor errors holds this
+      // provider's later saves for ever; give the chain a timeout if that is ever seen.
       const saved = (providerSaves.get(providerId) ?? Promise.resolve()).then(async () => {
         await api.patch(`/providers/${providerId}`, values)
         await get().loadProviders()

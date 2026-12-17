@@ -22,6 +22,7 @@ from app.agent.git_tool_mixin import (
     THE_USERS,
     WENT_WRONG,
     _secret_in_push,
+    _subject,
 )
 from app.db.models import Command
 from tests.test_agent_writes import wait_status
@@ -141,6 +142,10 @@ def test_a_commit_line_keeps_a_curly_apostrophe_and_a_non_latin_word(make_client
         ["git", "log", "-1", "--format=%B"], cwd=repo, capture_output=True, check=True
     )
     assert kept.stdout.decode("utf-8").strip() == message
+    # a combining mark keeps its letter ("naïve" written decomposed); with none under it, it is "?"
+    assert _subject("nai\u0308ve") == "nai\u0308ve"
+    assert _subject("\u0338fix it") == "?fix it"
+    assert _subject("a `\u0301b \u0301c") == "a ??b ?c"
 
 
 def test_a_no_on_the_card_does_nothing_and_the_orchestrator_is_told(make_client, wait_run, repo):  # noqa: F811

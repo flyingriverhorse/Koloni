@@ -462,25 +462,29 @@ test('Codex can run natively, and the page says plainly how it is asked first', 
   expect(h.onSave).toHaveBeenCalledWith('p5', expect.objectContaining({ mode: 'native' }))
 })
 
-test('a model added and its tier picked at once: the tier’s save waits for the add’s answer, and neither is lost', async () => {
-  // The server answers each save when the test says (the add's came late on CI, 28a); it takes each list as it answers.
-  let held = provider({})
-  const sent: unknown[] = []
-  const answers: (() => void)[] = []
+/**
+ * The Models page on the store, with a server that answers each save when the test says (the add's came late on CI,
+ * 28a) - with an error's words, or by taking the list it was sent.
+ */
+async function onSlowServer() {
+  const server = { held: provider({}), sent: [] as unknown[], answers: [] as ((failed?: string) => void)[] }
   const patch = vi.spyOn(client, 'patch').mockImplementation(async (_path, body) => {
-    sent.push((body as Pick<Provider, 'models'>).models)
-    await new Promise<void>(go => answers.push(go))
-    held = { ...held, ...(body as Pick<Provider, 'models'>), updated_at: `t${sent.length}` }
-    return held as never
+    server.sent.push((body as Pick<Provider, 'models'>).models)
+    const failed = await new Promise<string | undefined>(go => server.answers.push(go))
+    if (failed) throw new Error(failed)
+    server.held = { ...server.held, ...(body as Pick<Provider, 'models'>), updated_at: `t${server.sent.length}` }
+    return server.held as never
   })
   const get = vi
     .spyOn(client, 'get')
-    .mockImplementation(path => (path === '/providers' ? Promise.resolve([held] as never) : new Promise(() => {})))
+    .mockImplementation(path =>
+      path === '/providers' ? Promise.resolve([server.held] as never) : new Promise(() => {}),
+    )
   onTestFinished(() => {
     patch.mockRestore()
     get.mockRestore()
   })
-  useApp.setState({ providers: [held] })
+  useApp.setState({ providers: [server.held] })
   function Live() {
     return (
       <ModelsPage
@@ -495,14 +499,32 @@ test('a model added and its tier picked at once: the tier’s save waits for the
   await userEvent.click(screen.getByRole('button', { name: 'Add a model' }))
   await userEvent.type(screen.getByLabelText('New model’s name'), 'fresh{Enter}')
   await userEvent.selectOptions(screen.getByLabelText('Tier of fresh'), 'fast')
-  expect(sent).toHaveLength(1) // (the tier's save waits while the add's is not answered)
-  answers[0]()
+  expect(server.sent).toHaveLength(1) // (the tier's save waits while the add's is not answered)
+  return server
+}
+
+test('a model added and its tier picked at once: the tier’s save waits for the add’s answer, and neither is lost', async () => {
+  const server = await onSlowServer()
+  server.answers[0]()
   // The add's answer is on the page; the tier's save is sent only now, and the tier is not drawn back meanwhile.
-  await waitFor(() => expect(sent).toHaveLength(2))
-  expect(sent.at(-1)).toEqual([expect.objectContaining({ name: 'fresh', tier: 'fast' })])
+  await waitFor(() => expect(server.sent).toHaveLength(2))
+  expect(server.sent.at(-1)).toEqual([expect.objectContaining({ name: 'fresh', tier: 'fast' })])
   expect(screen.getByLabelText('Tier of fresh')).toHaveValue('fast')
-  answers[1]()
+  server.answers[1]()
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('fresh: fast.'))
-  expect(held.models).toEqual([expect.objectContaining({ name: 'fresh', tier: 'fast' })])
+  expect(server.held.models).toEqual([expect.objectContaining({ name: 'fresh', tier: 'fast' })])
+  expect(screen.getByLabelText('Tier of fresh')).toHaveValue('fast')
+})
+
+test('an add that failed and the tier saved after it: both are on the server, and no error stays', async () => {
+  const server = await onSlowServer()
+  server.answers[0]('The server is busy.')
+  expect(await screen.findByText('The server is busy.')).toBeInTheDocument()
+  // (the tier's save, built after the add, sends the whole list: the add with it)
+  await waitFor(() => expect(server.sent).toHaveLength(2))
+  server.answers[1]()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('fresh: fast.'))
+  expect(screen.queryByText('The server is busy.')).not.toBeInTheDocument()
+  expect(server.held.models).toEqual([expect.objectContaining({ name: 'fresh', tier: 'fast' })])
   expect(screen.getByLabelText('Tier of fresh')).toHaveValue('fast')
 })
