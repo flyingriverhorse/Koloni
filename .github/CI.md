@@ -126,7 +126,10 @@ newer Python by hand (`py -3.14`).
   `GITHUB_TOKEN` with `contents: write` on the one job that writes. To release: set the version in
   `pyproject.toml`, move the `[Unreleased]` entries under `## [X.Y.Z] - YYYY-MM-DD`, and merge to
   `main`; the release and its tag `vX.Y.Z` (at the merge commit) come out by themselves. Check the
-  notes first with `python .github/scripts/release_notes.py --ready`. Pushing a tag by hand
+  notes first with `python .github/scripts/release_notes.py --ready`; notes longer than GitHub
+  takes (125,000 characters; 0.2.0's were 147,527) come out shortened, whole sections' entries
+  left out - Fixed first, then Changed, Removed, Added, Security - each as one line that points at
+  `CHANGELOG.md`, for the draft too. Pushing a tag by hand
   (`git tag vX.Y.Z && git push origin vX.Y.Z`) still works. `release.yml` refuses a tag on a commit
   that is not on `main`, never moves an existing tag and never replaces a release already
   published. The full suite runs in `scripts/verify.ps1` locally and in the pull request's checks;
