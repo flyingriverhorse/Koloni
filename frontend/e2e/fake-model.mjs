@@ -526,7 +526,7 @@ function nextStep(all, tools = [], model = '') {
     return say('On it: Send a code by mail.')
   }
   // K-vekil-karar: the Lead is asked to answer for the user, who is away - the first option, and why.
-  if (String(messages[0].content).startsWith('The user has not answered it in time and lets you')) {
+  if (String(messages[0].content).startsWith('The user is at Full auto and, by their rule, lets you')) {
     const first = /The options:\n- (".*")/.exec(String(messages[0].content))
     return say(
       JSON.stringify({
