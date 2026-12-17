@@ -840,7 +840,8 @@ def test_a_sub_agent_stopped_by_its_cli_leads_end_leaves_no_command_card_waiting
             {"exit": 3, "stderr": "boom"},
         ],
         default_steps={
-            "Coder": [step(call("run_command", {"command": 'python -c "print(1)"'}, "r"))],
+            # (a delete: its card waits at Full auto)
+            "Coder": [step(call("run_command", {"command": "rm -rf build"}, "r"))],
             "Coder 2": [
                 step(call("write_file", {"path": "t.txt", "content": "t\n"}, "w")),
                 text("written"),

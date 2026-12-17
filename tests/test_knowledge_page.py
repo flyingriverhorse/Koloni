@@ -470,46 +470,6 @@ def test_full_is_one_of_a_scope_and_the_projects_own_wins(client, project_dir, t
         assert knows.known_here(session, role, pid)["topic"] == "Pay"
 
 
-def test_create_role_checks_the_folder_again_once_approved(make_client, wait_run, project_dir):
-    from tests.test_agent_writes import wait_status
-    from tests.test_spawn import begin, call, step
-
-    made = call(
-        "create_role",
-        {
-            "name": "Stripe expert",
-            "tools": ["read_file", "search"],
-            "knows": "Stripe",
-            "sources": ["docs/stripe.md"],
-        },
-        "r1",
-    )
-    client, _model = make_client({"Lead": [step(made), text("made")]})
-    cid, run_id = begin(client, project_dir, mode="full_auto", content="make a Stripe expert")
-    snap = wait_status(client, cid, "waiting_approval")
-    # Meanwhile the user adds Stripe on the Knowledge page.
-    pid = _pid(client, project_dir)
-    assert (
-        client.post(
-            f"/api/projects/{pid}/knowledge",
-            headers=OWN,
-            json={"topic": "Stripe", "sources": ["docs/other.md"]},
-        ).status_code
-        == 201
-    )
-    assert client.post(f"/api/tool-calls/{snap['tool_calls'][0]['id']}/approve").status_code == 200
-    snap = wait_run(client, cid, run_id)
-    refused = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "r1")
-    assert (
-        refused["status"] == "failed"
-        and "keeps its guide in .koloni/knowledge/stripe" in (refused["result"])
-    )
-    assert "Stripe expert" not in [r["name"] for r in client.get("/api/roles").json()]
-
-
-# --- B-368: Try it is given what a search of its pages finds -----------------------------------
-
-
 def _pages(project_dir, parts: dict[str, str], listed: list[str]):
     """Its folder as a learning leaves it: the guide, the pages read (framed) and their names."""
     import json

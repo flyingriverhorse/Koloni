@@ -8,6 +8,7 @@ routes (a)-(g), `tasarim/plans/2026-12-16-k3b-plan.md` §1)."""
 import os
 from pathlib import Path
 
+import pytest
 from sqlalchemy import select
 
 from app.agent.candidates_pick import LEFT
@@ -369,21 +370,27 @@ def test_left_candidate_copies_stay_on_disk_after_a_restart_with_no_card(
 
 
 @needs_git
+@pytest.mark.usefixtures("this_python_first")  # (its approved python runs)
 def test_an_asked_about_first_command_makes_the_architects_branch_only_once_it_may_run(
     make_client, wait_run, project_dir
 ):
     """Moved from the parked old-order tests (K3b-1) onto the Architect line's lazy branch: a
     first command that waits on its card makes nothing; refused, nothing either; let run, it makes
     the Architect's branch there, and the work waits on the Architect's card."""
-    from tests.test_copy_runner import commands, python
+    from tests.test_copy_runner import commands, run
     from tests.test_parallel import until as snap_until
 
     ready(project_dir)
-    made = "open('notes.txt','w').write('m')"
+    made, secret = "open('notes.txt','w').write('m')", ".env"
     script = {
         "Lead": [step(call("spawn_agent", ARCHITECT, "a")), text("led")],
         "Architect": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "c")), text("ok")],
-        "Coder": [step(python("print('no')", "c1")), step(python(made, "c2")), text("A done")],
+        # (each names .env: a card at Full auto)
+        "Coder": [
+            step(run(f'python -c "print(1)" {secret}', "c1")),
+            step(run(f'python -c "{made}" {secret}', "c2")),
+            text("A done"),
+        ],
     }
     client, cid, run_id = turn(make_client, project_dir, script, permission_mode="full_auto")
     snap = snap_until(client, cid, lambda s: [st for _c, st in commands(s)] == ["proposed"], LONG)
