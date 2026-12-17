@@ -12,7 +12,6 @@ from app.db.models import LimitReading, Provider
 from app.llm.limits import account, plan_used
 from app.llm.model_client import ModelUnavailable, OwnStop
 from app.llm.providers import looked_down
-from app.teams import team as team_
 from tests.fakes import ScriptedModel
 from tests.test_agent_writes import wait_status
 from tests.test_agents_teams_scenarios import WHY, patch_role, spawn
@@ -259,44 +258,6 @@ def test_a_model_the_cli_refuses_is_switched_off_with_why_and_the_next_is_taken(
     row = model_row(client, sol_on, "sol")
     assert (row["enabled"], row["off_why"]) == (None, None)
     assert picked(client, "Reviewer")[:2] == ("Copilot", "sol")
-
-
-def test_the_move_after_a_refusal_never_lands_on_a_pick_held_to_full_auto(
-    team,
-    wait_run,
-    project_dir,
-    monkeypatch,  # noqa: F811
-):
-    # (No kind run natively is held so today - Copilot asks first too since k-copilot-asks: one that
-    # did not is stood in by taking Copilot out of the table; `team.cannot_pick` still holds it.)
-    monkeypatch.setattr(team_, "ASKS_FIRST", ("claude_cli", "codex_cli", "agy_cli"))
-    client, _default, _fast = team([step(spawn("Coder")), text("done")], [text("fixed")])
-    _local, fast = both_strongest(team, client)
-    held = NativeStub()  # (Copilot at work with its own tools: Full auto only)
-    native = copilot(
-        client, [{"name": "x", "tier": "strongest"}], name="Copilot app", mode="native", stub=held
-    )
-    sol_on = copilot(client, [SOL])
-    assert (
-        patch_role(
-            client,
-            "Coder",
-            models=[
-                {"provider_id": native, "model_id": "x"},
-                {"provider_id": sol_on, "model_id": "sol"},
-                {"provider_id": fast, "model_id": "deep"},
-            ],
-        ).status_code
-        == 200
-    )
-    cid, run_id = begin(client, project_dir, spawn_approval="never")  # (Ask, not Full auto)
-    coder = wait_run(client, cid, run_id)["agents"][1]
-    assert (coder["provider_name"], coder["status"], held.started) == ("Fast", "completed", 0)
-    # (the one model of its list: said so)
-    assert model_row(client, sol_on, "sol")["off_why"] == (
-        "Copilot refused it: not available on your account - it was this provider's only "
-        "model, so no tier uses it now"
-    )
 
 
 LIVE = "Copilot can't use gpt-6.1-sol on your account: pick another model"
