@@ -359,7 +359,7 @@ test('Stop on a running command’s row', async ({ page }) => {
   await page.getByLabel('Message', { exact: true }).fill('run slow.py')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   try {
-    const stop = chat.getByRole('button', { name: 'Stop python -u slow.py', exact: true })
+    const stop = chat.getByRole('button', { name: 'Stop python -u slow.py .env', exact: true })
     await expect(stop).toBeVisible({ timeout: 15_000 })
     await expect(chat.locator('.tool-row-detail')).toContainText('tick 2')
     await settled(page)

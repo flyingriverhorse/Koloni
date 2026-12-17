@@ -1214,7 +1214,10 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c6', 'spawn_agent', { role: 'Reviewer', task: 'Review hello.py' })
     }
     if (/slow/i.test(last.content)) {
-      return toolCall('c4', 'run_command', { command: 'python -u slow.py' })
+      // "run slow.py" runs at once, as any plain command at Full auto; "the slow job" and "slowly" wait on its card -
+      // the line names a secret file (slow.py reads no argument, as `CARDED`).
+      const carded = !/slow\.py/i.test(last.content)
+      return toolCall('c4', 'run_command', { command: carded ? 'python -u slow.py .env' : 'python -u slow.py' })
     }
     // K-web-komut: with web off on the Tools page, a command that reaches the internet is a card at Full auto too.
     if (/fetch the page, k-web-komut/i.test(last.content))

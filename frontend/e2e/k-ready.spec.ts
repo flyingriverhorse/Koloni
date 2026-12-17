@@ -66,7 +66,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(row).toBeVisible({ timeout: 15_000 })
     // Decision 1: the whole command beside Run once, never cut.
     const shown = row.locator('pre.cmd-approval-command')
-    await expect(shown).toHaveText('python check.py')
+    await expect(shown).toHaveText('python check.py .env')
     expect(
       await shown.evaluate(pre => pre.scrollWidth <= pre.clientWidth && pre.scrollHeight <= pre.clientHeight),
     ).toBe(true)

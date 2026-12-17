@@ -13,7 +13,7 @@ test('a command is asked for, runs once, and shows its real output and exit code
   await ask(page, 'run the tests')
   await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
   await expect(chat.getByText('Run this command?')).toBeVisible()
-  await expect(chat.getByText('This machine')).toBeVisible()
+  await expect(chat.getByText('This machine', { exact: true })).toBeVisible()
 
   await chat.getByRole('button', { name: 'Run once' }).click()
   await expect(chat.getByText('The tests pass.')).toBeVisible()
@@ -28,8 +28,8 @@ test('a running command streams its output, survives a reload, and Stop kills it
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
 
-  // (At Full auto, the one level since 0.2.1, it runs with no card.)
   await ask(page, 'run the slow job')
+  await chat.getByRole('button', { name: 'Run once' }).click()
   // (In the chat a command opens by itself as its output comes: 0.1.5.)
   const row = chat.locator('.tool-row-head').filter({ hasText: 'python -u slow.py' })
   const output = chat.locator('.tool-row-detail')
