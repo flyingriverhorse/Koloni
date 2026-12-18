@@ -45,7 +45,10 @@ NO_PROJECT = "this chat has no project folder"
 # of the user's words (the owner, 19 Dec 2026: "if the judge cannot look, the model looks itself and
 # decides"), and the record says so.
 NO_JUDGE = "no judge model to ask: none is chosen, and the Fast tier has none"
-DAY_TOO_LONG = "the user's words are longer than it reads whole"
+DAY_TOO_LONG = (
+    "the user's newest words are longer than KOLONİ's judge reads whole - ask for the push in a "
+    "short message"
+)
 DAY_NO_ROOM = (
     "the work on this message is past its token limit, or its model's provider has no room"
 )
@@ -74,7 +77,8 @@ def _answered(answer: str, push: dict, words: list, used: set[str], model: str) 
     if push_ask.strict(answer) is None:
         if push_ask.said_no(answer):
             return Asked(no=push_ask.SAID_NO, model=model)
-        answer = answer.strip().split("\n", 1)[0]
+        # (a fence's first line is no answer: the first line that opens an object is)
+        answer = next((one for one in answer.splitlines() if one.strip().startswith("{")), "")
         if push_ask.strict(answer) is None:
             return Asked(not_looked=PUSH_UNREAD, model=model)
     leave, why = push_ask.says(answer, push, words, used)
@@ -184,23 +188,23 @@ class JudgeMixin:
     async def _push_leave(self: "AgentRunner", ctx: Ctx, push: dict) -> Asked:
         """A push's one key at Full auto (`RiskJudgeMixin._push_goes`; take_in's and the git tool's
         pull request, `_pr_judged`): the sentence of the user's own typed words in this chat that
-        asks for this very push (`push`: what was looked at - its branch, remote, kind and
-        commits; a pull request's `pr`, and where given its `commits`, `in_hand` and `github`), as
-        the push question finds it (`push_ask.prompt`, one request of the judge's model,
-        `_judge_said`) and KOLONİ reads its strict answer (`push_ask.says`: a whole sentence of
-        their prose, in a turn that gives leave, not negated nor taken back, bound to this turn and
-        the branch in hand or a standing word naming it, and for a force push, one to main, a
-        delete, a tag or another remote the model's word that it asks for those kinds) - with the
-        digest of their words it was asked on (the caller looks at them again after its last look
-        at the repository: `_push_words_still`).
+        asks for this very push (`push`: what was looked at - its branch, remote, kind and commits;
+        a pull request's `pr`, and where given its `commits`, `in_hand` and `github`), as the push
+        question finds it (`push_ask.prompt`, one request of the judge's model, `_judge_said`) and
+        KOLONİ reads its strict answer (`push_ask.says`: a whole sentence of their prose, in a turn
+        that gives leave, not negated nor taken back, bound to this turn and the branch in hand or
+        a standing word naming it, and for a force push, one to main, a delete, a tag or another
+        remote the model's word that it asks for those kinds) - with the digest of their words it
+        was asked on (the caller looks at them again after its last look at the repository:
+        `_push_words_still`).
         A no (`Asked.no`): a turn that is not the user's own (`Run.by_user`: a To-do task's, a
         recipe's, the Scout's, a job's, one KOLONİ went on with), no message they typed that may
         ask, the model's no or a yes the reader does not take, an answer not read whole that says
-        no, KOLONİ's own look at what is sent failing.
+        no, KOLONİ's own look at what is sent failing, their newest words longer than it reads
+        whole (never cut: a "don't" may stand past the cut - they ask again in a short message).
         No look (`Asked.not_looked`): no judge model, the turn past its token limit or no room on
-        its provider, their words longer than it reads whole (never cut: a "don't" may stand past
-        the cut), no answer, or one that cannot be read - the push goes on the Orchestrator's own
-        reading of the user's words (the owner, 19 Dec 2026)."""
+        its provider, no answer, or one that cannot be read - the push goes on the
+        Orchestrator's own reading of the user's words (the owner, 19 Dec 2026)."""
         with self._factory() as session:
             if (turn := self._push_turn(session, ctx)) is None:
                 return Asked(no=DAY_NOT_YOURS)
@@ -211,7 +215,7 @@ class JudgeMixin:
             asks = self._judge_model(session, ctx, conversation, project)
             words, said, digest, short, standing = self._push_words(session, ctx, project, turn)
             if short:  # (their newest words alone past what it reads: never cut inside them)
-                return Asked(not_looked=DAY_TOO_LONG)
+                return Asked(no=DAY_TOO_LONG)
             if not any(one.leave for one in words):
                 return Asked(no=PUSH_NO_SENTENCE)
             if asks is None:

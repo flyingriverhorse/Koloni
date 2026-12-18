@@ -109,8 +109,9 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   and wherever either key was missing, it waited on its card. Now one question decides it, asked of whichever model
   is your judge: do your own typed words in this chat ask for this very push? Its yes runs it; its **no refuses it
   - no card -** and the agent is told why and that you can ask for it in a message. **Where the judge cannot look**
-  - no judge model, a failed or late request, an answer it cannot read, no room, words longer than it reads - **the
-  push goes on the Orchestrator's own reading of your words**, said plainly on its row and in Decided for you. A
+  - no judge model, a failed or late request, an answer it cannot read, no room - **the push goes on the
+  Orchestrator's own reading of your words**, said plainly on its row and in Decided for you; a newest message
+  longer than the question reads whole is a no (ask in a short message). A
   push KOLONİ cannot read, a CLI's own push (Claude Code's Bash: use the git tool's push), a push from an agent's
   working copy, one in work that is not yours, and one whose commits bring in a secret by its name are refused,
   saying why. `take_in`'s pull request and the git tool's go on the same question, of what is really sent, and keep

@@ -770,7 +770,7 @@ const toolGit = (...args: string[]) =>
     .toString()
     .trim()
 
-test('the Orchestrator’s git tool: a stage and a commit go at Full auto; with no judge model to look, its push goes on the Orchestrator’s own reading, said on its row', async ({
+test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a push to main the user’s words do not name is refused, saying why', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -798,31 +798,51 @@ test('the Orchestrator’s git tool: a stage and a commit go at Full auto; with 
   expect(
     (await page.request.patch(`/api/conversations/${cid}`, { data: { plan_first: false }, headers: OWN })).ok(),
   ).toBe(true)
-  await page.goto('about:blank')
-  await page.goto(LINK)
-  await page.getByLabel('Message', { exact: true }).waitFor()
-  await page.getByLabel('Message', { exact: true }).fill('k-git-araci: commit what changed and push it')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-
-  // At Full auto, the one level since 0.2.1, `stage` and `commit` go without a card (ordinary local git).
-  const chat = page.getByRole('region', { name: 'Chat' })
-  const WAIT = { timeout: 20_000 }
-  await expect(chat.getByText("git commit -m 'Say hi there'").first()).toBeVisible(WAIT)
-  // The push would go to main. No judge model is set here, so the push question cannot be asked: the push goes on the
-  // Orchestrator's own reading of the words (0.2.1, the owner's choice - no card), its row saying so plainly.
-  await expect(chat.getByText('git push origin main').first()).toBeVisible(WAIT)
-  expect(toolGit('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
-  await expect
-    .poll(async () => {
-      const commands = (await (await page.request.get(`/api/conversations/${cid}`)).json()).commands
-      const push = commands.find((one: { command: string }) => one.command === 'git push origin main')
-      return push ? `${push.status}: ${push.judged?.unjudged}` : ''
-    }, WAIT)
-    .toBe('exited: no judge model to ask: none is chosen, and the Fast tier has none')
-  await expect(chat.getByText('the push to main is yours to decide')).toBeVisible(WAIT)
+  // The fake model given the Fast tier: the judge model the push question is asked of (as 109 does), put back after.
+  const local = (await (await page.request.get('/api/providers')).json()).find(
+    (p: { name: string }) => p.name === 'Local',
+  )
+  const tiered = local.models.map((m: { name: string; tier: string | null }) =>
+    m.name === 'fake-qwen' ? { ...m, tier: 'fast' } : m,
+  )
+  const withTier = [
+    ...tiered,
+    ...(tiered.some((m: { name: string }) => m.name === 'fake-qwen') ? [] : [{ name: 'fake-qwen', tier: 'fast' }]),
+  ]
   expect(
-    execFileSync('git', ['rev-parse', 'main'], { cwd: `${TOOL_REPO}-origin.git` })
-      .toString()
-      .trim(),
-  ).toBe(toolGit('rev-parse', 'HEAD'))
+    (await page.request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models: withTier } })).ok(),
+  ).toBe(true)
+  try {
+    await page.goto('about:blank')
+    await page.goto(LINK)
+    await page.getByLabel('Message', { exact: true }).waitFor()
+    await page.getByLabel('Message', { exact: true }).fill('k-git-araci: commit what changed and push it')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+
+    // At Full auto, the one level since 0.2.1, `stage` and `commit` go without a card (ordinary local git).
+    const chat = page.getByRole('region', { name: 'Chat' })
+    const WAIT = { timeout: 20_000 }
+    await expect(chat.getByText("git commit -m 'Say hi there'").first()).toBeVisible(WAIT)
+    // The push would go to main: the push question (0.2.1, no card - Full auto's judge's switch does not touch it) finds
+    // "push it", which does not name main - refused, its row saying why, with the line KOLONİ wrote.
+    await expect(chat.getByText('git push origin main').first()).toBeVisible(WAIT)
+    expect(toolGit('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
+    await expect
+      .poll(async () => {
+        const commands = (await (await page.request.get(`/api/conversations/${cid}`)).json()).commands
+        const push = commands.find((one: { command: string }) => one.command === 'git push origin main')
+        return push ? `${push.status}: ${push.judged?.why}` : ''
+      }, WAIT)
+      .toMatch(/^refused: .*does not ask for that by name$/)
+    await expect(chat.getByText('the push to main is yours to decide')).toBeVisible(WAIT)
+    expect(
+      execFileSync('git', ['rev-parse', 'main'], { cwd: `${TOOL_REPO}-origin.git` })
+        .toString()
+        .trim(),
+    ).toBe(toolGit('rev-parse', 'HEAD~1'))
+  } finally {
+    expect(
+      (await page.request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models: local.models } })).ok(),
+    ).toBe(true)
+  }
 })

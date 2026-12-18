@@ -468,9 +468,9 @@ What is not framed:
   a push from an agent's working copy or in work that is not yours - each refused, saying why; and
   what leaves is what was looked at (KOLONİ's own git sends that commit by its sha). The question's
   "no" refuses the push and tells the agent why; **where the judge cannot look - no judge model, its
-  request failed or came too late, an answer it cannot read, no room, your words longer than it reads
-  whole - the push goes on the Orchestrator's own reading of your words** (the owner's choice, 19 Dec
-  2026, "as it is in a Claude Code session"), said plainly on its row and in Decided for you. There,
+  request failed or came too late, an answer it cannot read, no room - the push goes on the Orchestrator's own reading of your words** (the owner's choice, 19 Dec
+  2026, "as it is in a Claude Code session"), said plainly on its row and in Decided for you (your newest message longer than the question reads
+  whole is a no, never cut). There,
   nothing but that model's reading stands between your words and the push. Full auto's judge's switch does
   not touch it. What stays on the list at every level, whatever the model: a send off this machine -
   the judge reads its words, not what curl, ssh, rsync or the shell make of them (a glob, a protocol, a

@@ -540,15 +540,17 @@ def test_no_answer_in_time_goes_on_the_orchestrators_reading(
         release.set()
 
 
-def test_words_longer_than_it_reads_whole_go_on_the_orchestrators_reading(
+def test_words_longer_than_it_reads_whole_are_refused_asking_for_a_short_message(
     measured,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
 ):
-    client, _lead, judged, _executor = measured([cmd("git push"), text("x")], [], [Script([])])
-    pid, cid, run_id = go(client, pushed, "Fix the footer. " * 300 + "Push it.")
-    goes_unjudged(client, pid, cid, run_id, wait_run, pushed, DAY_TOO_LONG)
-    assert judged.calls == []
+    # (never cut, never let go unread: a "don't" may stand past the cut; a pasted log is common)
+    client, _lead, judged, executor = measured([cmd("git push"), text("x")], [], [])
+    _, cid, run_id = go(client, pushed, "Fix the footer. " * 300 + "Push it.")
+    ran = refused(client, cid, run_id, wait_run)
+    assert ran["judged"]["why"] == DAY_TOO_LONG and "short message" in DAY_TOO_LONG
+    assert judged.calls == [] and executor.started == [] and not sent_on_word(pushed)
 
 
 def test_past_the_turns_token_limit_it_goes_on_the_orchestrators_reading(
@@ -579,6 +581,29 @@ def test_an_answer_it_cannot_read_goes_on_the_orchestrators_reading(measured, wa
     )
     pid, cid, run_id = go(client, pushed, "Push it.")
     goes_unjudged(client, pid, cid, run_id, wait_run, pushed, PUSH_UNREAD)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        lambda one: one + "\nI read it as their word for the push.",
+        lambda one: "```json\n" + one + "\n```\nThat is my answer.",
+    ],
+    ids=["prose after", "in a fence"],
+)
+def test_a_yes_with_prose_around_it_is_read_and_checked(measured, wait_run, pushed, said):  # noqa: F811
+    # (its first line that opens an object is the answer: read, so main unnamed is refused -
+    # never "could not look", which would let it go)
+    git(pushed, "switch", "-q", "main")
+    git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
+    answer = text(said(strict("yes", "Push it.")), i=30, o=10)
+    client, _lead, _judged, executor = measured(
+        [cmd("git push origin main"), text("x")], [answer], []
+    )
+    _, cid, run_id = go(client, pushed, "Push it.")
+    ran = refused(client, cid, run_id, wait_run)
+    assert "does not ask for that by name" in ran["judged"]["why"], ran
+    assert not ran["judged"].get("unjudged") and executor.started == []
 
 
 def test_an_answer_not_read_whole_that_says_no_is_a_no(measured, wait_run, pushed):  # noqa: F811

@@ -47,7 +47,7 @@ in the chat and on [Decided for you](decisions.md)), git, and **Stop**.
 | A command that keeps running, such as a dev server | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
 | A command that sends data off the machine (`scp`, a `curl` that posts data, …) | Card - a push goes on [one key](#two-keys-for-a-push) instead; any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
-| A push (`git push`, `git push -u origin feature/x`, a force push of it, a push to main, a tag, a delete, another remote by name) and a pull request | [One key](#two-keys-for-a-push), no card: it runs where a sentence you typed asks for this very push, as the judge model reads your words - any judge model; refused, the agent told why, where it finds none; where the judge cannot look, it runs on the Orchestrator's own reading and its record says so. A push KOLONİ cannot read, a CLI's own push or one from an agent's copy is refused. A card with the judge off |
+| A push (`git push`, `git push -u origin feature/x`, a force push of it, a push to main, a tag, a delete, another remote by name) and a pull request | [One key](#two-keys-for-a-push), no card: it runs where a sentence you typed asks for this very push, as the judge model reads your words - any judge model; refused, the agent told why, where it finds none; where the judge cannot look, it runs on the Orchestrator's own reading and its record says so. A push KOLONİ cannot read, a CLI's own push or one from an agent's copy is refused. Full auto's judge's switch does not touch it |
 | A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branch deleted by a line KOLONİ cannot read (`git push origin :x`) | Card - a force push or a delete KOLONİ reads goes on [your sentence that names it](#two-keys-for-a-push) |
 | A delete KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Runs |
 | A command handed to a shell (`cmd /c`, `powershell -c`, `sh -c`) | Runs, unless Full auto's judge finds it risky; a card where what it runs deletes, sends or is asked at every level |
@@ -1030,10 +1030,12 @@ itself.
   not push: <why>. A push leaves this machine and goes only where the user's own words in this chat
   ask for it - a force push, main, a tag, a delete or another remote by name. Do not push another way;
   say in your answer that the work is ready to push, and they can ask for it in a message." Its row
-  says "Not pushed: <why>". Ask for it in a message and the next push goes.
+  says "Not pushed: <why>". Ask for it in a message and the next push goes. Your newest message longer
+  than the question reads whole (a pasted log) is a no too - never cut, since a "don't" may stand past
+  the cut: ask for the push in a short message.
 - **Where the judge cannot look** - no judge model, its request failed or came too late, an answer it
-  cannot read (one that still says no is a no), the work on this message past its token limit, no room
-  on the judge's provider, or your words longer than it reads whole -: **the push runs on the
+  cannot read (one that still says no is a no), the work on this message past its token limit, or no
+  room on the judge's provider -: **the push runs on the
   Orchestrator's own reading of your words**, as a Claude Code session decides by itself where nobody
   checks it. This is the owner's choice (19 Dec 2026: "if the judge cannot look, the model looks itself
   and decides"); it is said plainly where you look: the row reads "KOLONİ's judge could not look at
