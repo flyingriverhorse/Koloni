@@ -86,6 +86,10 @@ def test_two_looks_commands_in_one_copy_leave_neither_ones_report(tmp_path):
         _look_trace = staticmethod(ReviewMixin._look_trace)
 
     runner = Runner()
+
+    async def where():
+        return copy.workspace()
+
     a = Ctx("r", "c", "x", "rev", "Reviewer", (), 1, parent_id="lead")
     b = Ctx("r", "c", "x", "sec", "Security reviewer", (), 1, parent_id="lead")
 
@@ -94,14 +98,16 @@ def test_two_looks_commands_in_one_copy_leave_neither_ones_report(tmp_path):
         a_in, a_go, b_in, b_go = (asyncio.Event() for _ in range(4))
 
         async def look_a():
-            async with runner._look_kept(a, True):
+            async with runner._look_kept(a, True, where) as (go, _said):
+                await go()  # (it may run: its window taken)
                 (copy.root / "report_a.xml").write_text("<a/>\n", encoding="utf-8")
                 a_in.set()
                 await a_go.wait()
 
         async def look_b():
             await a_in.wait()
-            async with runner._look_kept(b, True):
+            async with runner._look_kept(b, True, where) as (go, _said):
+                await go()
                 (copy.root / "report_b.xml").write_text("<b/>\n", encoding="utf-8")
                 b_in.set()
                 await b_go.wait()
@@ -122,6 +128,62 @@ def test_two_looks_commands_in_one_copy_leave_neither_ones_report(tmp_path):
         assert (copy.root / "calc.py").read_text(encoding="utf-8") == "x = 2  # the work\n"
     finally:
         copies.remove(runtime, "two-looks")
+
+
+def test_a_looks_command_takes_its_window_only_once_it_may_run(tmp_path):
+    # (k-dokum-21: a Reviewer's command is asked about as any agent's now - while its card waits,
+    # its copy's window is not held: KOLONİ's test runs and other looks go on, and a Coder's writes
+    # meanwhile are no part of what it puts back. A card said no to never takes it.)
+    import asyncio
+
+    from app.agent.check_runs_mixin import CheckRunsMixin
+    from app.agent.ctx import Ctx
+    from app.agent.review_mixin import ReviewMixin
+    from app.workspace import copies
+
+    project, runtime = tmp_path / "proj", tmp_path / "rt"
+    project.mkdir()
+    runtime.mkdir()
+    (project / "calc.py").write_text("x = 1\n", encoding="utf-8")
+    copy = copies.make(project, runtime, "card")
+
+    class Runner:
+        _ctxs, _copies, _copy_locks = {"lead": object()}, {"lead": copy}, {}
+        _works_in = staticmethod(lambda _ctx: "lead")
+        _copy_lock = CheckRunsMixin._copy_lock
+        _look_kept, _look_untrace = ReviewMixin._look_kept, ReviewMixin._look_untrace
+        _look_trace = staticmethod(ReviewMixin._look_trace)
+
+    runner = Runner()
+    look = Ctx("r", "c", "x", "rev", "Reviewer", (), 1, parent_id="lead")
+
+    async def where():
+        return copy.workspace()
+
+    async def go():
+        lock = runner._copy_lock(copy)
+        async with runner._look_kept(look, True, where) as (_go, said):  # (said no to: never run)
+            (copy.root / "calc.py").write_text("x = 2  # the Coder's\n", encoding="utf-8")
+            assert not lock.locked()
+        assert said == [] and not lock.locked()
+        async with runner._look_kept(look, True, where) as (may_run, said):
+            (copy.root / "calc.py").write_text(
+                "x = 3  # the Coder's, as it waits\n", encoding="utf-8"
+            )
+            assert not lock.locked()
+            await may_run()
+            assert lock.locked()
+            (copy.root / "report.xml").write_text("<r/>\n", encoding="utf-8")
+        assert said == [""] and not lock.locked()
+
+    try:
+        asyncio.run(go())
+        assert (copy.root / "calc.py").read_text(
+            encoding="utf-8"
+        ) == "x = 3  # the Coder's, as it waits\n"
+        assert not (copy.root / "report.xml").exists()
+    finally:
+        copies.remove(runtime, "card")
 
 
 def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
@@ -170,6 +232,9 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
     # (the lead's worktree, its Reviewer reading there)
     runner._copies["lead"], runner._ctxs["lead"] = copy, lead
 
+    async def where():
+        return copy.workspace()
+
     async def both():
         slot = Slots(1)
         await slot.acquire()  # (another run has the machine)
@@ -181,8 +246,8 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
         )
         await asyncio.wait_for(check.started, 10)  # (past its card, waiting for the machine)
         async with asyncio.timeout(5):  # (the look's command goes on at once)
-            async with runner._look_kept(look, True):
-                pass
+            async with runner._look_kept(look, True, where) as (go, _said):
+                await go()
         slot.release()
         await asyncio.wait_for(going, 10)
 

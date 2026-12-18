@@ -109,7 +109,14 @@ def test_built_in_roles_match_the_design():
         *NOTEBOOK,
         *MEMORY,
     ]
-    assert tools["Reviewer"] == READ + ["ask_user", "message_agent", *NOTEBOOK, *MEMORY]
+    # (k-dokum-21: a Reviewer's commands are its run_command tile)
+    assert tools["Reviewer"] == READ + [
+        "run_command",
+        "ask_user",
+        "message_agent",
+        *NOTEBOOK,
+        *MEMORY,
+    ]
     # the Researcher also looks things up on the web (slice 18c)
     assert tools["Researcher"] == READ + [
         "web_search",
@@ -133,7 +140,7 @@ def test_built_in_roles_match_the_design():
         *talk,
     ]
     assert tools["Architect"] == READ + ["spawn_agent", *talk]
-    assert tools["Security reviewer"] == READ + talk
+    assert tools["Security reviewer"] == READ + ["run_command", *talk]
     assert tools["Docs writer"] == READ + ["write_file", "edit_file", *DIAGRAM, *talk]
     assert tools["Refactorer"] == READ + ["write_file", "edit_file", "run_command", *talk]
     # slice 43: the nine new roles, each with only what its work needs
@@ -228,6 +235,7 @@ def test_built_in_roles_exist_after_startup(client):
     assert all(r["builtin"] and not r["created_by_agent"] for r in listed[:32])
     assert roles(client)["Reviewer"]["tools"] == [
         *READ,
+        "run_command",
         "ask_user",
         "message_agent",
         *NOTEBOOK,
@@ -317,7 +325,14 @@ def test_built_in_roles_can_be_edited_and_reset_but_not_renamed_or_deleted(clien
     assert deleted.status_code == 409 and "cannot be deleted" in deleted.json()["detail"]
 
     reset = client.post(f"/api/roles/{reviewer['id']}/reset")
-    assert reset.json()["tools"] == [*READ, "ask_user", "message_agent", *NOTEBOOK, *MEMORY]
+    assert reset.json()["tools"] == [
+        *READ,
+        "run_command",
+        "ask_user",
+        "message_agent",
+        *NOTEBOOK,
+        *MEMORY,
+    ]
     assert reset.json()["instructions"] == BUILTIN_ROLES["Reviewer"].instructions
 
 

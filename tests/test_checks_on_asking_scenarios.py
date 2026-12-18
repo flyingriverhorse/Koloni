@@ -251,6 +251,32 @@ def test_run_checks_names_the_orchestrators_reviewer_that_looked_after_the_last_
     assert review == [("note", looked if after else checks_now.NO_REVIEW_ASKED)], review
 
 
+@pytest.mark.no_po
+@pytest.mark.parametrize("kind", ["check", "build"])
+def test_who_looked_counts_an_agent_of_a_check_role_not_two_names(
+    kind, make_client, wait_run, project_dir
+):
+    """k-dokum-21: the row counts a finished agent of a Check role - the category the user sets -
+    not the built-in Reviewer's and Security reviewer's names: a role of the user's own counts
+    where it is a Check one, and not where it is not."""
+    spawn = step(call("spawn_agent", {"role": "Auditor", "task": "look at a.py"}, "s"))
+    client, _model = make_client(
+        {
+            "Lead": [write("a.py", "x = 1\n"), asked("k1"), spawn, asked("k2"), text("done")],
+            "Auditor": [text("Findings: none")],
+        },
+        executor=ScriptedExecutor([PASS] * 2),
+    )
+    made = client.post("/api/roles", json={"name": "Auditor", "tools": ["read_file"], "kind": kind})
+    assert made.status_code in (200, 201), made.text
+    cid, run_id = begin(client, project_dir, check_command="python check.py")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    review = [(r["state"], r["text"]) for r in checked(snap) if r["kind"] == "review"]
+    looked = checks_now.REVIEWED_ASKED.format(who="Auditor")
+    assert review == [("note", looked if kind == "check" else checks_now.NO_REVIEW_ASKED)], review
+
+
 def _cid(session, run_id):
     from app.db.models import Run
 

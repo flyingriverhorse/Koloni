@@ -263,16 +263,3 @@ def git_secret(root: Path) -> str | None:
         held = secret_held(root)
         return None if held is None else IN_FOLDER.format(path=held)
     return tracked_secret(root)
-
-
-def git_held_back(command: str, root: Path, at_root: bool, cwd: str = ".") -> str | None:
-    """For a git line that would run unasked but for a secret (`commands.reads_here`): why, in
-    words (`git_secret`; "" where git did not say) - None where that is not why. Blocking."""
-    from app.shell import commands  # (here: it reads this module)
-
-    words = commands._words(command.strip())
-    if not (at_root and words and commands._program(words[0]) == "git"):
-        return None
-    if commands.looks_bare(root) or not commands.only_reads(command):
-        return None
-    return git_secret(root) if commands._named_here(command, root, cwd) else None

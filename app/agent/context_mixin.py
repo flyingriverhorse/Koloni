@@ -1472,8 +1472,12 @@ class ContextMixin:
         ):
             # (the whole suite is the Orchestrator's run_checks)
             system += "\n\n" + OWN_TESTS
-        if ctx.agent_id in self._review_commands and "run_command" in ctx.tools:
-            system += "\n\n" + REVIEW_TESTS_WHERE  # (a Reviewer: where its tests run)
+        if (
+            ctx.agent_id in self._review_commands
+            and "run_command" in ctx.tools
+            and self._copy_owner(ctx) is None
+        ):
+            system += "\n\n" + REVIEW_TESTS_WHERE  # (a Reviewer in the project: where tests run)
         if self._tells_findings(session, ctx):
             schema = _hands_back(ctx)  # (in REPORT_SCHEMA, not in words)
             system += (
