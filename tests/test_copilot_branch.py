@@ -25,8 +25,6 @@ from tests.test_wake_scenarios import woken_one
 
 pytestmark = needs_git
 
-# (held until the test answers it: the stand-in waits on KOLONİ's ask_user over the bridge)
-ASKED = {"koloni": "ask_user", "args": {"question": "which greeting?", "options": ["hello", "hey"]}}
 # (a Copilot asks first only on protocol 4 - `P4`)
 ASKS = "full_auto"
 # (its apply_patch at protocol 4's hook: its create and edit there write nothing in the stand-in)
@@ -39,42 +37,38 @@ def same(a, b):
     return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
-def pending(snap):
-    return [q for q in snap["questions"] if q["status"] == "pending"]
+# A Copilot held at work till the test lets it go on (k-soru: a sub-agent's ask_user no longer
+# holds it - its question goes to the Orchestrator, never to a card of the user's).
+HELD = {"say": "Looking at the greeting."}
 
 
-def answer(client, snap):
-    (question,) = pending(snap)
-    done = client.post(f"/api/questions/{question['id']}/answer", json={"answer": "hello"})
-    assert done.status_code == 200, done.text
+def looking(snap):
+    return any(m["content"] == HELD["say"] for m in snap["messages"])
 
 
 def test_copilot_works_in_its_worktree(copilot_native, wait_run, project_dir):  # noqa: F811
-    from tests.test_question_to_orchestrator import asked, when
-
     repository(project_dir)
-    holder: dict = {}
+    go = project_dir.parent / "go"
     lead = [
         step(bg("Coder", "Change the greeting", "s1")),
-        # (k-soru: its question goes to the Orchestrator, which reads it and leaves it to the user)
-        when(asked(holder), text("Coder is at work on it.")),
-        text("Its question is yours."),
+        text("Coder is at work on it."),
         step(call("take_in", {"agent": "Coder"}, "t")),
         text("Taken in."),
     ]
     client, provider = copilot_native(
-        [ASKED, PATCH, {"say": "Changed the greeting."}], default_steps=lead, **P4
+        [HELD, {"wait_for": str(go)}, PATCH, {"say": "Changed the greeting."}],
+        default_steps=lead,
+        **P4,
     )
-    holder["runner"] = client.app.state.runner
     cid, run_id = begin(client, project_dir, provider, mode=ASKS)
-    # The answer ends while the Copilot Coder works (its question waits for the user).
+    # The answer ends while the Copilot Coder works (held there till the test lets it go on).
     snap = until(
-        client, cid, lambda s: s["runs"][0]["status"] == "completed" and pending(s), timeout=30
+        client, cid, lambda s: s["runs"][0]["status"] == "completed" and looking(s), timeout=30
     )
     assert statuses(snap)["Coder"] != "completed"
     worked_in = copilot_native.record()["create"]["workingDirectory"]
     assert not same(worked_in, project_dir), worked_in  # (its worktree, not the project)
-    answer(client, snap)
+    go.write_text("", encoding="utf-8")
     # Its report wakes the Orchestrator, whose take_in merges its branch.
     woken = woken_one(client, cid, 30)
     assert (woken.status, woken.woken_by) == ("completed", run_id)
@@ -87,15 +81,18 @@ def test_where_git_holds_no_branch_copilot_works_in_the_project_and_is_waited_fo
     wait_run,
     project_dir,
 ):
+    go = project_dir.parent / "go"
     lead = [step(bg("Coder", "Change the greeting", "s1")), *[text("The Coder is done.")] * 4]
     client, provider = copilot_native(
-        [ASKED, PATCH, {"say": "Changed the greeting."}], default_steps=lead, **P4
+        [HELD, {"wait_for": str(go)}, PATCH, {"say": "Changed the greeting."}],
+        default_steps=lead,
+        **P4,
     )
     cid, run_id = begin(client, project_dir, provider, mode=ASKS)
-    snap = until(client, cid, pending, timeout=30)
+    snap = until(client, cid, looking, timeout=30)
     assert snap["runs"][0]["status"] != "completed"  # (waited for: no branch of its own)
     assert same(copilot_native.record()["create"]["workingDirectory"], project_dir)
-    answer(client, snap)
+    go.write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, 30)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert statuses(snap)["Coder"] == "completed" and len(snap["runs"]) == 1

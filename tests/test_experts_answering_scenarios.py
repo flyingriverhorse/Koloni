@@ -23,8 +23,6 @@ from tests.test_experts_scenarios import EXPERT, asker, known
 from tests.test_experts_scenarios import learn as learned_from
 from tests.test_experts_work_scenarios import docs, offered_to
 from tests.test_knowledge_page import expert
-from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import begin, call, spawn, step
 
 FOUND = "https://a.test/hooks/retry"
@@ -152,9 +150,17 @@ def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_
             "q1",
         )
     )
+    from app.agent.lead_questions import LEAD_ANSWER
+    from tests.test_question_to_orchestrator import tell
+
+    # (k-soru: its question goes to the Orchestrator, which answers it - never a card)
     client, model = make_client(
         {
-            "Lead": [spawn("Pay expert", "when was 3.0 out?", "e"), text("done")],
+            "Lead": [
+                spawn("Pay expert", "when was 3.0 out?", "e"),
+                tell("Pay expert", "No."),
+                *[text("done")] * 3,
+            ],
             "Pay expert": [ask, text("Not in my documents: I do not know.")],
         }
     )
@@ -163,8 +169,9 @@ def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_
     cid, run_id = begin(
         client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
     )
-    snap = until(client, cid, lambda s: asked(s) is not None)
-    assert asked(snap)["question"].startswith("Not in my documents - allow a web search?")
+    snap = wait_run(client, cid, run_id)
+    (said,) = [t["result"] for t in snap["tool_calls"] if t["provider_call_id"] == "q1"]
+    assert said == LEAD_ANSWER.format(answer='"No."') and snap["questions"] == []
     assert "ask_user" in offered_to(model, "Pay expert")
     told = next(
         str(sent[0]["content"])
@@ -172,8 +179,6 @@ def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_
         if "Your name here is Pay expert." in str(sent[0]["content"])
     )
     assert "allow a web search?" in told and "never answer it from memory" not in told
-    answer(client, asked(snap), "No")
-    wait_run(client, cid, run_id)
 
 
 # --- kept in the guide ------------------------------------------------------------------------

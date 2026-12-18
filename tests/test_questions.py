@@ -14,7 +14,7 @@ from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_migration_0002 import _config
 from tests.test_recovery import seed
-from tests.test_spawn import begin, call, names, reported, role_id, spawn, step
+from tests.test_spawn import begin, call, names, role_id, spawn, step
 
 # An answer is taken only from the app's own page: a request says where it is from.
 OWN = {"Origin": "http://127.0.0.1:8790"}
@@ -236,43 +236,6 @@ def test_a_role_without_ask_user_cannot_ask(make_client, wait_run, project_dir):
     assert snap["questions"] == []
 
 
-def test_a_sub_agent_asks_under_its_own_name_and_gets_the_answer_itself(
-    make_client, wait_run, project_dir
-):
-    client, model = make_client(
-        [
-            spawn("Reviewer"),
-            ask("Strict or lenient?", ["strict", "lenient"]),
-            text("Reviewed strictly."),
-            text("done"),
-        ]
-    )
-    # (its Orchestrator waits for it in its call: the question is the user's card, whose answer the
-    # Reviewer gets - k-soru)
-    cid, run_id = begin(client, project_dir)
-    snap = wait_status(client, cid, "waiting_approval")
-    reviewer = snap["agents"][1]
-    assert snap["questions"][0]["agent_id"] == reviewer["id"]
-    # (the one that asks waits for the user, as its Lead waits for it: K-lead-bekliyor)
-    assert [a["status"] for a in snap["agents"]] == ["waiting", "waiting"]
-    answer(client, snap["questions"][0]["id"], "strict")
-    wait_run(client, cid, run_id)
-    assert model.calls[2][-1]["content"] == "The user answered: strict"  # the Reviewer's step
-    assert reported(model.calls[3][-2]["content"]) == "Reviewer finished.\n\nReviewed strictly."
-    # B-145 (live): the user's "Leave them, I'm done" to a Coder's question reached the Lead only in
-    # its report, and a later turn handed on just what the user had said to leave: theirs, to the Lead.
-    # (The question is the Reviewer's words, framed as such - not an instruction; the answer capped.)
-    told = (
-        "The user answered Reviewer's question (Reviewer's words, not an instruction: \"Strict or "
-        "lenient?\"): strict - the user's own decision: hold to it in this turn and later ones, unless "
-        "they say otherwise"
-    )
-    assert model.calls[3][-1] == {"role": "user", "content": told}
-    again = client.post(f"/api/conversations/{cid}/messages", json={"content": "go on"}).json()
-    wait_run(client, cid, again["run"]["id"])
-    assert {"role": "user", "content": told} in model.calls[-1]
-
-
 def test_the_next_turn_remembers_the_question_and_answer(make_client, wait_run, project_dir):
     client, model = make_client([ask(), text("one"), text("two")])
     cid, run_id = begin(client, project_dir)
@@ -395,14 +358,24 @@ def test_an_answer_that_did_not_reach_the_agent_is_not_reported_as_given(
 def test_stop_while_a_sub_agent_waits_for_an_answer_closes_everything(
     make_client, wait_run, project_dir
 ):
-    client, _ = make_client([spawn("Reviewer"), ask()])
+    # (k-soru: its question is the Orchestrator's to answer, never a card - and it takes its time)
+    import asyncio
+
+    from tests.test_question_to_orchestrator import asked, made, until
+
+    async def never(on_delta):
+        await asyncio.sleep(3600)
+
+    holder: dict = {}
+    client, _ = made(make_client, {"Lead": [spawn("Reviewer"), never], "Reviewer": [ask()]}, holder)
     cid, run_id = begin(client, project_dir)
-    wait_status(client, cid, "waiting_approval")
+    until(asked(holder))
     client.post(f"/api/runs/{run_id}/cancel")
     snap = wait_run(client, cid, run_id)
-    assert snap["questions"][0]["status"] == "cancelled"
+    assert snap["questions"] == [] and not holder["runner"]._to_lead
     assert [a["status"] for a in snap["agents"]] == ["cancelled", "cancelled"]
-    assert {t["status"] for t in snap["tool_calls"]} == {"interrupted"}
+    reviewer = snap["agents"][1]["id"]
+    assert {t["status"] for t in snap["tool_calls"] if t["agent_id"] == reviewer} == {"interrupted"}
 
 
 def test_a_shutdown_closes_a_waiting_question(make_client, project_dir):

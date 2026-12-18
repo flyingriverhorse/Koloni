@@ -66,8 +66,8 @@ def by_the_cli(snap):
 
 def at_work(client, cid, said="Looking."):
     """Once the CLI at work in its copy said `said`: it is held there (its script's `wait_for`)
-    until the test lets it go on. (A sub-agent's ask_user no longer holds it: the Orchestrator
-    answers it at once at Full auto.)"""
+    until the test lets it go on. (A sub-agent's ask_user no longer holds it: its question goes
+    to the Orchestrator, never to a card of the user's.)"""
     return until(
         client,
         cid,
@@ -98,19 +98,19 @@ def test_what_is_written_in_the_project_is_not_looked_for_in_a_native_agents_cop
 ):
     """A CLI at work in a copy is not beside an agent that writes in the project: looked
     at for that, what its copy holds went on record as changed in the project."""
+    go = project_dir.parent / "go"
     client, provider, _ = native_app(
-        [{"koloni": "ask_user", "args": {"question": "Go on?"}}, {"say": "Done."}],
-        default_steps=LEAD,
+        [{"say": "Looking."}, {"wait_for": str(go)}, {"say": "Done."}], default_steps=LEAD
     )
     cid, run_id = begin(client, project_dir, provider)
-    snap = until(client, cid, lambda s: s["questions"], timeout=20)
+    at_work(client, cid)
     runner = client.app.state.runner
     (copy,) = [c for c in runner._copies.values() if c is not None]
     (copy.root / "silent.txt").write_text("not said yet\n", encoding="utf-8")
     lead = next(ctx for ctx in runner._ctxs.values() if ctx.depth == 0)
     client.portal.call(runner._seen_by_watchers, lead, {"elsewhere.txt"})
     assert client.get(f"/api/conversations/{cid}").json()["file_changes"] == []
-    client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
+    go.write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=20)
     # never on record as changed in the project; in the project only once its branch went in
     assert not [c for c in changes(snap) if c[1] == "applied"], changes(snap)
@@ -178,6 +178,7 @@ def test_what_a_command_of_native_claude_code_writes_into_the_project_is_found_a
     auto a command that wrote into the project by a path it did not name was found only at the
     turn's end, and a write of KOLONİ's there meanwhile (`seen_in_project`) took it in unseen.
     Now the project is looked at after each of its commands, as native agy's is."""
+    go = project_dir.parent / "go"
     client, provider, _ = claude_app(
         [
             {
@@ -186,18 +187,23 @@ def test_what_a_command_of_native_claude_code_writes_into_the_project_is_found_a
                 "write": ["PROJECT/hello.py", "print('straight in')\n"],
                 "result": "",
             },
-            {"koloni": "ask_user", "args": {"question": "Go on?"}},
+            {"say": "Looking."},
+            {"wait_for": str(go)},
             {"say": "Done."},
         ],
-        # (At Full auto the Lead is asked first to answer for the user: it leaves it to them.)
-        default_steps=[LEAD[0], text("Leave it to the user."), LEAD[1]],
+        default_steps=LEAD,
     )
     cid, run_id = begin(client, project_dir, provider)
-    # found by the look after the command, while it is still at work (its question open)
-    snap = until(client, cid, lambda s: s["questions"] and s["file_changes"], timeout=20)
+    # found by the look after the command, while it is still at work (held there)
+    snap = until(
+        client,
+        cid,
+        lambda s: s["file_changes"] and any(m["content"] == "Looking." for m in s["messages"]),
+        timeout=20,
+    )
     assert changes(snap) == [("hello.py", "applied", "cli")], by_the_cli(snap)
     assert f"{IN_THE_PROJECT}: hello.py (+1 -1)" in by_the_cli(snap)
-    client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
+    go.write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert changes(snap) == [("hello.py", "applied", "cli")]
@@ -225,33 +231,37 @@ def test_a_change_written_into_the_project_again_after_it_went_back_is_on_record
         call("spawn_agent", {"role": "Coder", "task": "fix A"}, "s1"),
         call("spawn_agent", {"role": "Coder", "task": "fix B"}, "s2"),
     )
-    leave = text("Leave it to the user.")  # (at Full auto the Lead is asked first, for each)
+    go = project_dir.parent / "go"  # (each Coder held till it takes the file: one at a time)
     client, provider, _ = claude_app(
-        [{"koloni": "ask_user", "args": {"question": "Go on?"}}, straight, {"say": "Done."}],
-        default_steps=[both, leave, leave, text("The coders did it.")],
+        [{"say": "Looking."}, {"wait_for": str(go), "take": True}, straight, {"say": "Done."}],
+        default_steps=[both, text("The coders did it.")],
     )
     was = hello(project_dir)
     cid, run_id = begin(client, project_dir, provider)
     # Both at work, each having seen the project before anything was written there.
-    snap = until(client, cid, lambda s: len(s["questions"]) >= 2, timeout=20)
-    first, second = snap["questions"][:2]
-    client.post(f"/api/questions/{first['id']}/answer", json={"answer": "yes"})
     until(
         client,
         cid,
-        lambda s: any(
-            a["id"] == first["agent_id"] and a["status"] == "completed" for a in s["agents"]
-        ),
+        lambda s: [m["content"] for m in s["messages"]].count("Looking.") >= 2,
         timeout=20,
     )
+    go.write_text("", encoding="utf-8")
+    done = until(
+        client,
+        cid,
+        lambda s: [a for a in s["agents"] if a["depth"] and a["status"] == "completed"],
+        timeout=20,
+    )
+    (first,) = [a for a in done["agents"] if a["depth"] and a["status"] == "completed"]
     (project_dir / "hello.py").write_text(was, encoding="utf-8")  # (back, by hand)
-    client.post(f"/api/questions/{second['id']}/answer", json={"answer": "yes"})
+    go.write_text("", encoding="utf-8")
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     said = by_the_cli(snap)
     assert said.count(f"{IN_THE_PROJECT}: hello.py (+1 -1)") == 2, said
     by = {c["agent_id"] for c in snap["file_changes"] if c["path"] == "hello.py"}
-    assert by == {first["agent_id"], second["agent_id"]}, snap["file_changes"]
+    coders = {a["id"] for a in snap["agents"] if a["depth"]}
+    assert by == coders and first["id"] in by, snap["file_changes"]
 
 
 def test_one_look_over_a_mid_size_project_after_a_command_costs_little(tmp_path):
@@ -415,15 +425,15 @@ def test_a_native_codex_copy_has_the_projects_dependency_folders_linked_in(
     """Its sandbox keeps it to its folder: it gets them as every other agent does."""
     (project_dir / "node_modules" / "pkg").mkdir(parents=True)
     (project_dir / "node_modules" / "pkg" / "index.js").write_text("dep", encoding="utf-8")
+    go = project_dir.parent / "go"
     client, provider, _ = native_app(
-        [{"koloni": "ask_user", "args": {"question": "Go on?"}}, {"say": "Done."}],
-        default_steps=LEAD,
+        [{"say": "Looking."}, {"wait_for": str(go)}, {"say": "Done."}], default_steps=LEAD
     )
     cid, run_id = begin(client, project_dir, provider)
-    snap = until(client, cid, lambda s: s["questions"], timeout=20)
+    at_work(client, cid)
     copy = the_copy(client)
     assert list(copy.links) and (copy.root / "node_modules" / "pkg" / "index.js").is_file()
-    client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
+    go.write_text("", encoding="utf-8")
     wait_run(client, cid, run_id, timeout=20)
 
 
@@ -903,20 +913,21 @@ def test_one_patch_of_a_native_sub_agent_to_two_of_the_projects_files_is_refused
                 "also": [str(project_dir / "other.py")],
                 "content": "print('straight in')\n",
             },
-            {"koloni": "ask_user", "args": {"question": "Go on?"}},
+            {"say": "Looking."},
+            {"wait_for": str(project_dir.parent / "go")},
             {"say": "Done."},
         ],
         default_steps=LEAD,
     )
     cid, run_id = begin(client, project_dir, provider)
-    snap = until(client, cid, lambda s: s["questions"], timeout=20)
+    snap = at_work(client, cid)
     assert changes(snap) == []
     assert hello(project_dir) == "print('hi')\n"
     assert (project_dir / "other.py").read_text(encoding="utf-8") == "print('other')\n"
     assert [a["answer"] for a in native_app.record()["answers"] if "fileChange" in a["method"]] == [
         {"decision": "decline"}
     ]
-    client.post(f"/api/questions/{snap['questions'][0]['id']}/answer", json={"answer": "yes"})
+    (project_dir.parent / "go").write_text("", encoding="utf-8")
     wait_run(client, cid, run_id, timeout=20)
 
 

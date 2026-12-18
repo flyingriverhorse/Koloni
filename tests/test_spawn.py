@@ -701,7 +701,9 @@ def test_stop_while_a_spawn_waits_for_approval(make_client, wait_run, project_di
     kid = wait_status(client, cid, "waiting_approval")["agents"][1]
     client.post(f"/api/runs/{run_id}/cancel")
     snap = wait_run(client, cid, run_id)
-    assert [a["status"] for a in snap["agents"]] == ["cancelled", "rejected"]
+    # (k-soru: a spawn the Orchestrator waits for goes the way of one a question may let go of -
+    # its card's agent stopped with the turn is "cancelled", as a To-do task's spawn's always was)
+    assert [a["status"] for a in snap["agents"]] == ["cancelled", "cancelled"]
     assert client.post(f"/api/agents/{kid['id']}/approve").status_code == 409
 
 

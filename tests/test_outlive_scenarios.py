@@ -18,6 +18,7 @@ import pytest
 
 from app.agent import AgentRunner
 from app.agent.ctx import Ctx
+from app.agent.lead_questions import NO_ANSWER
 from app.agent.merge import recover_interrupted
 from app.agent.words import CANARY_STOPPED
 from app.db.models import Agent, Merge, Message, Run, now
@@ -611,20 +612,15 @@ def test_the_answers_stop_leaves_a_living_coders_question(make_client, wait_run,
     client, cid, run_id, hold = stopped_answer(
         make_client, wait_run, project_dir, [asked, text("A done")]
     )
-    # (k-soru: its question is with the Orchestrator, whose step is held: the answer's Stop makes it
-    # the user's card, which outlives the answer as the Coder does)
+    # (k-soru: its question is with the Orchestrator, whose step is held: the answer's Stop leaves it
+    # unanswered - the Coder, which outlives the answer, goes on without one; never a card)
     until(client, cid, lambda s: client.app.state.runner._to_lead)
     assert client.post(f"/api/runs/{run_id}/cancel", headers=ORIGIN).status_code == 202
     wait_run(client, cid, run_id)
     hold.release()
-    snap = until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
-    (question,) = snap["questions"]
-    assert question["status"] == "pending", question
-    answered = client.post(
-        f"/api/questions/{question['id']}/answer", json={"answer": "red"}, headers=ORIGIN
-    )
-    assert answered.status_code == 200, answered.text
-    until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    snap = until(client, cid, lambda s: statuses(s)["Coder"] == "completed")
+    (said,) = [t["result"] for t in snap["tool_calls"] if t["provider_call_id"] == "q1"]
+    assert said == NO_ANSWER and snap["questions"] == []
     gone(client, run_id)
 
 

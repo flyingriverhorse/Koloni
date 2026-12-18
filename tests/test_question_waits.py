@@ -40,7 +40,7 @@ from tests.test_recipes_scenarios import step as part
 from tests.test_session_agent import FAKE as FAKE_SESSION
 from tests.test_session_agent import session_app as session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
-from tests.test_spawn import begin, role_id
+from tests.test_spawn import begin, call, role_id, step
 from tests.test_web_tool_scenarios import Net
 
 # (At Full auto its python runs through the shell unasked: the one running these tests.)
@@ -873,13 +873,19 @@ def test_a_question_handed_on_while_a_sibling_holds_the_place_leaves_the_place_f
         return ctx.cid, None
 
     monkeypatch.setattr(AgentRunner, "_native_place", one_place)
-    runs, go, built, asked = (tmp_path / n for n in ("runs.log", "go", "built", "asked"))
+    runs, go, built, asked, now = (
+        tmp_path / n for n in ("runs.log", "go", "built", "asked", "answer")
+    )
     client, provider, _default = native_app(
         [{"say": "unused"}],
         default_steps={
             "Lead": [
                 _spawn_in_background("ZZA ask first", "s1"),
                 _held_until(asked, _spawn_in_background("ZZB build", "s2")),
+                # (k-soru: A's question is the Orchestrator's to answer; it answers at the end)
+                _held_until(
+                    now, step(call("message_agent", {"to": "Coder", "message": "median"}, "m"))
+                ),
                 *[text("Done.")] * 3,
             ]
         },
@@ -899,18 +905,16 @@ def test_a_question_handed_on_while_a_sibling_holds_the_place_leaves_the_place_f
     )
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     runner = client.app.state.runner
-    # (k-soru: A's question goes to the Orchestrator first; it opens B, reads the question and ends
-    # its steps with no answer - the question is the user's card, as before)
+    # (k-soru: A's question goes to the Orchestrator, which opens B and answers it at the end)
     until(client, cid, lambda s: runner._to_lead, timeout=40)
     asked.touch()  # (B is opened now, and takes the place A stepped away from)
-    until(client, cid, lambda s: s["questions"], timeout=40)
     until(client, cid, lambda s: _runs_of(runs).count("start") == 2, timeout=40)
     go.touch()  # (A's turn ends while B holds the place: its question is handed on)
     until(client, cid, lambda s: asks_open._LATER, timeout=40)
     built.touch()
     snap = until(client, cid, lambda s: ("Coder 2", "completed") in agents(s), timeout=40)
     if end == "answer":
-        answer(client, snap["questions"][0], "median")
+        now.touch()
     else:
         client.post(f"/api/runs/{run_id}/cancel", headers=OWN)
     snap = wait_run(client, cid, run_id, 40)
