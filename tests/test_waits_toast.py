@@ -11,7 +11,16 @@ from app.agent.tiers_mixin import WAITS_SECONDS
 from tests.test_agent_writes import wait_status
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
-from tests.test_lead_decides import CODER, OWN, ask, fire, held, lead_timers, question_of, says
+from tests.test_lead_decides import (
+    OWN,
+    ask,
+    asked_me,
+    fire,
+    held,
+    lead_timers,
+    question_of,
+    says,
+)
 from tests.test_spawn import call, step
 
 
@@ -142,29 +151,41 @@ def test_cards_that_open_together_are_one_notice_and_an_answered_one_is_not_told
     assert shown == []
 
 
+def desktop_on(project_dir):
+    """`asked_me`'s `before`: the project's desktop notices on, as `chat` sets them."""
+
+    def on(client):
+        pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+        patched = client.patch(f"/api/projects/{pid}", json={"notify_desktop": True}, headers=OWN)
+        assert patched.status_code == 200
+
+    return on
+
+
+# (k-soru: a sub-agent's question goes to the Orchestrator's own session - what it still takes
+# for the user is a recipe's Ask me, the team's lead's card)
 @pytest.mark.parametrize(
-    "lead_says, told", [("By date", []), ("by size", ["Coder asks you a question"])]
+    "lead_says, told", [("go on", []), ("by size", ["Web app lead asks you a question"])]
 )
 def test_at_full_auto_a_question_the_lead_takes_is_told_only_once_it_did_not_answer(
     make_client, wait_run, project_dir, shown, lead_says, told
 ):
-    client, model = make_client([CODER, ask(), says(lead_says), text("ok"), text("done")])
-    clock = held(client)
-    _pid, cid = chat(client, project_dir, mode="full_auto")
-    run_id = say(client, cid)
-    wait_status(client, cid, "waiting_approval")
-    (waits,) = lead_timers(clock, WAITS_SECONDS)
+    client, model, clock, cid, run_id = asked_me(
+        make_client,
+        project_dir,
+        [says(lead_says), text("its lead reports")],
+        before=desktop_on(project_dir),
+    )
+    (waits,) = until(lambda: lead_timers(clock, WAITS_SECONDS))
     clock.set.remove(waits)
     fire(client, waits)  # (before the Lead has answered: not told)
-    fire(client, lead_timers(clock, 0.0)[0])
-    until(
-        lambda: len(model.calls) >= 3
-    )  # (answered, the Coder's and the Lead's ends follow at once)
+    fire(client, until(lambda: lead_timers(clock, 0.0))[0])
+    until(lambda: not client.app.state.runner._lead_taking)  # (the Lead is done with it)
     if told:
         assert [said for _title, said in tell(client, clock, shown)] == told
         client.post(
             f"/api/questions/{question_of(client, cid)['id']}/answer",
-            json={"answer": "by date"},
+            json={"answer": "Go on"},
             headers=OWN,
         )
     wait_run(client, cid, run_id)
@@ -174,17 +195,19 @@ def test_at_full_auto_a_question_the_lead_takes_is_told_only_once_it_did_not_ans
 def test_a_question_the_lead_gave_up_before_its_notice_is_told_once(
     make_client, wait_run, project_dir, shown
 ):
-    client, model = make_client([CODER, ask(), says("by size"), text("ok"), text("done")])
-    clock = held(client)
-    _pid, cid = chat(client, project_dir, mode="full_auto")
-    run_id = say(client, cid)
-    wait_status(client, cid, "waiting_approval")
-    fire(client, lead_timers(clock, 0.0)[0])  # (the Lead gives it up within the 2 s)
-    until(lambda: len(model.calls) == 3 and not client.app.state.runner._lead_taking)
-    assert [said for _title, said in tell(client, clock, shown)] == ["Coder asks you a question"]
+    client, model, clock, cid, run_id = asked_me(
+        make_client,
+        project_dir,
+        [says("by size"), text("its lead reports")],
+        before=desktop_on(project_dir),
+    )
+    fire(client, until(lambda: lead_timers(clock, 0.0))[0])  # (it gives it up within the 2 s)
+    until(lambda: not client.app.state.runner._lead_taking)
+    told = tell(client, clock, shown)
+    assert [said for _title, said in told] == ["Web app lead asks you a question"]
     client.post(
         f"/api/questions/{question_of(client, cid)['id']}/answer",
-        json={"answer": "by date"},
+        json={"answer": "Go on"},
         headers=OWN,
     )
     wait_run(client, cid, run_id)

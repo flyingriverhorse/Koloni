@@ -241,11 +241,12 @@ def test_an_agents_message_in_kolonis_wordings_carries_neither_mark(
 def test_the_note_has_no_record_where_its_text_lacks_the_line(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    # (The work broke after `_see_through` kept the record: the note says KOLONİ's INTERNAL.)
-    async def broke(*_args, **_kwargs):
+    # (The work broke after `_see_through` kept the record: the note says KOLONİ's INTERNAL. Its
+    # first step after it, since k-soru took `_add_to_guide` away: `_said_with_result`.)
+    def broke(*_args, **_kwargs):
         raise RuntimeError("broke after the report")
 
-    monkeypatch.setattr(AgentRunner, "_add_to_guide", broke)
+    monkeypatch.setattr(AgentRunner, "_said_with_result", broke)
     held = Gate()
     client, _model = make_client(
         {
