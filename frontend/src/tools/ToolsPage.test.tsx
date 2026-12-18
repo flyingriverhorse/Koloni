@@ -226,7 +226,7 @@ test('the Servers tab says in one line what a server is; that it runs with your 
   expect(about).toHaveFocus()
   await userEvent.keyboard('{Enter}')
   expect(more).toBeVisible()
-  expect(more).toHaveTextContent('A server you add is watched: every call asks, at every level, until you trust it.')
+  expect(more).toHaveTextContent('A server you add is watched: every call asks, Full auto too, until you trust it.')
   expect(more).toHaveTextContent('It is not held to the project folder, to working copies or to the permission level')
   expect(more).toHaveTextContent('“Runs without asking” is your word: KOLONİ cannot check that a tool only reads.')
   expect(more).toHaveTextContent('is not put on record as a change')
@@ -536,7 +536,7 @@ test('slice 92: a server not yet trusted says on its card that every call asks, 
   // the tab says how many are watched
   expect(screen.getByRole('tab', { name: 'Servers 1 watching' })).toBeInTheDocument()
   // that every call asks is on its head; the rest behind the ⓘ beside its trust button
-  const why = screen.getByText(/at every level, Full auto too, and “Runs without asking” waits/)
+  const why = screen.getByText(/of the tool, Full\s+auto too, and “Runs without asking” waits/)
   expect(why).not.toBeVisible()
   expect(screen.getByRole('button', { name: 'Trust this server: rea' }).parentElement).toContainElement(why)
   // its tools are listed with the server's words, as for any server
@@ -554,7 +554,7 @@ test('slice 92: a server not yet trusted says on its card that every call asks, 
   // one trusted (every server added before slice 92) says none of it
   render(<ToolsPage servers={[server()]} roles={[]} {...handlers()} />)
   expect(screen.getByRole('button', { name: /^rea/ })).toHaveTextContent(/^rea trustedrea-agents --stdio4 tools/)
-  expect(screen.queryByText(/at every level, Full auto too, and “Runs without asking” waits/)).toBeNull()
+  expect(screen.queryByText(/of the tool, Full\s+auto too, and “Runs without asking” waits/)).toBeNull()
   expect(screen.queryByRole('button', { name: 'Trust this server: rea' })).toBeNull()
   expect(screen.getByRole('tab', { name: 'Servers' })).toBeInTheDocument()
 })
@@ -1022,7 +1022,7 @@ test('KOLONİ’s tools: grouped as a role’s Tools tab, each with its cell; th
   )
   expect(
     within(screen.getByRole('tabpanel', { name: /^KOLONİ’s tools/ })).getByText(
-      /While Search the web or Web requests is off, a command that reaches the internet \(curl,\s+git clone, an https address\) asks you on a card at every level, Full auto too\./,
+      /While Search the web or Web requests is off, a command that reaches the internet \(curl,\s+git clone, an https address\) asks you on a card, Full auto too\./,
     ),
   ).toBeInTheDocument()
   await userEvent.click(group.getByRole('switch', { name: 'Search the web' }))

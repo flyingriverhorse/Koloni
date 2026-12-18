@@ -390,8 +390,8 @@ function CliNotes(props: CliProps) {
           Native: Claude Code works with its own file and shell tools, its own sub-agents and the project's own .claude
           settings. Skills, commands, your personal plugins, hooks and MCP servers come in only with “Use my own Claude
           Code setup” on. It asks KOLONİ before every tool of its own, its reads too. A change shows as a diff to
-          approve and a command as a command to approve, as the permission level says. A secret file is asked about at
-          every level; an ordinary read in the project is not. A read-only role stays read-only. {NATIVE_COPY}
+          approve and a command as a command to approve, as the permission level says. A secret file is always asked
+          about; an ordinary read in the project is not. A read-only role stays read-only. {NATIVE_COPY}
         </p>
       )}
       <AgyNotes agy={agy} runs={runs} />
