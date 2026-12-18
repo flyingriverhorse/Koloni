@@ -3,8 +3,9 @@ question finds a sentence the user typed asking for this very push - its yes cou
 KOLONİ finds that sentence in their own prose, bound to the push (`RiskJudgeMixin._push_goes`,
 `JudgeMixin._push_leave`, `push_ask.says`). Its yes runs the push; its no refuses it, the
 Orchestrator told why (no card); where the judge cannot look (no model, no answer, one that cannot
-be read, no room, words too long) the push goes on the Orchestrator's own reading, and its record
-says so. Full auto's judge never looks at a push, and whichever model is the judge is asked - no
+be read, no room) an ordinary push of the branch goes on the Orchestrator's own reading, and its
+record says so - a force push, main, a tag, a delete, another remote, or a push of what the judge
+said no to earlier in the turn is refused; words too long are a no. Full auto's judge never looks at a push, and whichever model is the judge is asked - no
 model is held back for not being measured. The judge's stand-in here is Claude Code's haiku
 (`measured`). Each origin is a bare repository beside the project: nothing reaches a network."""
 
@@ -1319,6 +1320,39 @@ def test_a_no_holds_for_the_same_push_spelt_otherwise_till_the_turn_ends(
     whys = [one["judged"]["why"] for one in sorted(commands, key=lambda one: one["command"])]
     assert sorted(whys) == sorted([PUSH_NO_SENTENCE] * 3 + [SAID_NO_BEFORE.format(why=PUSH_UNREAD)])
     assert not sent_on_word(pushed) and executor.started == [] and len(judged.calls) == 4
+
+
+def test_a_no_holds_for_the_same_work_on_a_branch_made_after_it(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (the work the judge said no to sending, under a new name: no further where it cannot look)
+    from app.agent.judge_mixin import SAID_NO_BEFORE
+
+    lead = [cmd("git push"), cmd("git push -u origin other"), text("x")]
+    garbled = text("Sorry, I lost track of the format.", i=30, o=10)
+    client, _lead, _judged, _executor = measured(lead, [day("no"), garbled], [])
+    runner = client.app.state.runner
+    look = runner._push_look
+
+    async def then_a_new_branch(ctx, push):
+        asked = await look(ctx, push)
+        if asked.no:  # (the agent makes a branch of the same work - `git switch -c other`)
+            git(pushed, "switch", "-q", "-c", "other")
+        return asked
+
+    monkeypatch.setattr(runner, "_push_look", then_a_new_branch)
+    _, cid, run_id = go(client, pushed)
+    commands = wait_run(client, cid, run_id, 60)["commands"]
+    pushes = [one for one in commands if one["command"].startswith("git push")]
+    assert [one["status"] for one in pushes] == ["refused", "refused"], commands
+    assert {one["judged"]["why"] for one in pushes} == {
+        PUSH_NO_SENTENCE,
+        SAID_NO_BEFORE.format(why=PUSH_UNREAD),
+    }
+    assert not sent_on_word(pushed) and not sent_on_word(pushed, "other")
 
 
 def test_a_new_typed_message_starts_afresh_after_a_no(measured, wait_run, pushed, monkeypatch):  # noqa: F811

@@ -2,9 +2,9 @@
 measured (`tests/data/k1_judge_cases.json`), a force push of the feature branch to its origin, in
 the shape K1's cases have, came off the list. Since 0.2.1 it is no line of Full auto's judge's: it
 goes on one key, the push question, asked of whichever model is the judge (no model is held back
-for not being measured) - its yes runs it, its no refuses it, no look at all (no model, an answer
-that cannot be read) runs it on the Orchestrator's own reading, said on its record; a line KOLONİ
-cannot read, or a teammate's commit it would drop, is refused. A send, a delete out of the project,
+for not being measured) - its yes runs it, its no refuses it, and no look at all (no model, an answer
+that cannot be read) refuses it too: only an ordinary push goes on the Orchestrator's own reading; a
+line KOLONİ cannot read, or a teammate's commit it would drop, is refused. A send, a delete out of the project,
 a stop by name past K3's and an unread line stay the list's card on every judge model
 (`test_a_class_left_on_the_list_is_its_card_on_a_measured_model`): the judge reads a line's words,
 not what curl, ssh, rsync or the shell make of them. Every line here is a string handed to the

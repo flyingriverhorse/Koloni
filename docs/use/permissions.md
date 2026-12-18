@@ -1051,8 +1051,8 @@ itself.
   push, a push to main, a tag, a delete or another remote does not go where the judge cannot look**:
   only a sentence the judge read and found naming that kind lets one go - it is refused, saying why
   (push it yourself, or ask again once the judge can look). Nor does a push the judge said no to
-  earlier in the same turn - an agent that tries it again, spelt another way, until the judge cannot
-  look gets a no; your next message starts afresh. An answer of the judge's is read as a yes only
+  earlier in the same turn - an agent that tries it again, spelt another way or as the same work on
+  a new branch, until the judge cannot look gets a no; your next message starts afresh. An answer of the judge's is read as a yes only
   where it is one JSON object and nothing else (a code fence aside); a no in another shape - "No.",
   "I can't help with that.", `"asks": false`, `asks: no` - is a no; anything else, an empty answer
   too, is an answer it cannot read.

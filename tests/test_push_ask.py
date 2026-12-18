@@ -470,6 +470,13 @@ READ = [
         FORCE_PUSH,
         "yes",
     ),
+    # (a standing word is never one for a force push: the yes holds for this push alone, `says`)
+    (
+        "a standing yes naming force",
+        answer("yes", "Push it.", named=["force"], standing=True),
+        FORCE_PUSH,
+        "yes",
+    ),
     ("a yes with prose after", _YES + "\nThat is my answer.", PUSH, "look"),
     ("a yes with prose before", "Here is my answer:\n" + _YES, PUSH, "look"),
     ("a yes after prose on its line", "Answer: " + _YES, PUSH, "look"),
@@ -530,6 +537,7 @@ READ = [
         "look",
     ),
     ("the prompt's example line echoed", _EXAMPLE, FORCE_PUSH, "no"),
+    ("the whole prompt echoed", push_ask.prompt(FORCE_PUSH, typed("Push it.")), FORCE_PUSH, "no"),
     ("No.", "No.", FORCE_PUSH, "no"),
     ("a prose no", "No, they did not ask for this push.", FORCE_PUSH, "no"),
     ("Nope", "Nope - nobody asked.", FORCE_PUSH, "no"),
@@ -558,4 +566,4 @@ def test_an_answer_is_a_yes_only_strict_as_a_whole_and_a_no_in_any_shape(answer_
 
 def test_the_read_table_holds_each_of_the_three():
     counted = {want: sum(one[3] == want for one in READ) for want in ("yes", "no", "look")}
-    assert counted == {"yes": 6, "no": 23, "look": 17}, counted
+    assert counted == {"yes": 7, "no": 24, "look": 17}, counted

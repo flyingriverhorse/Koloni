@@ -41,9 +41,9 @@ DAY_NOT_YOURS = (
     "this work is not one the user started in this chat (a To-do task's, a recipe's or a job's)"
 )
 NO_PROJECT = "this chat has no project folder"
-# Why the judge could not look (`Asked.not_looked`): the push goes on the Orchestrator's own reading
-# of the user's words (the owner, 19 Dec 2026: "if the judge cannot look, the model looks itself and
-# decides"), and the record says so.
+# Why the judge could not look (`Asked.not_looked`): an ordinary push goes on the Orchestrator's own
+# reading of the user's words (the owner, 19 Dec 2026: "if the judge cannot look, the model looks
+# itself and decides"), and the record says so - any other kind is refused (`_push_leave`).
 NO_JUDGE = "no judge model to ask: none is chosen, and the Fast tier has none"
 DAY_TOO_LONG = (
     "the user's newest words are longer than KOLONİ's judge reads whole - ask for the push in a "
@@ -63,8 +63,8 @@ NOT_LOOKED_KIND = (
     "judge can look"
 )
 SAID_NO_BEFORE = (
-    "KOLONİ's judge answered no to this push earlier in this turn, and could not look this time "
-    "({why})"
+    "KOLONİ's judge answered no earlier in this turn to a push to this place or of this work, and "
+    "could not look this time ({why})"
 )
 
 
@@ -81,8 +81,8 @@ def _place(push: dict) -> tuple[str, str]:
 class Asked(NamedTuple):
     """The push question's answer (`JudgeMixin._push_leave`), one of three: a yes (`leave`, with the
     digest of the user's words it was asked on), a no (`no`: why, in KOLONİ's words - refused), or
-    no look (`not_looked`: why - the push goes on the Orchestrator's own reading). `model`: who
-    answered ("" none)."""
+    no look (`not_looked`: why - an ordinary push of the branch goes on the Orchestrator's own
+    reading). `model`: who answered ("" none)."""
 
     leave: push_ask.Leave | None = None
     no: str = ""
@@ -207,20 +207,35 @@ class JudgeMixin:
         ).all()
 
     async def _push_leave(self: "AgentRunner", ctx: Ctx, push: dict) -> Asked:
-        """`_push_look`, with what holds where the judge could not look: a no to this push earlier
-        in this turn stays a no (`SAID_NO_BEFORE`: kept by where it sends, `_place`, in the
-        turn's start - a woken answer's is its chain head's; a new typed message starts afresh),
-        and a force push, main, a tag, a delete or another remote is refused (`NOT_LOOKED_KIND`):
-        only an ordinary push of the branch goes on the Orchestrator's own reading."""
+        """`_push_look`, with what holds where the judge could not look: a no earlier in this turn
+        stays a no for a push to the same place (`_place`) or of the work it would have sent - its
+        commit, or one after it (`SAID_NO_BEFORE`: kept in the turn's start - a woken answer's is
+        its chain head's; a new typed message starts afresh) -, and a force push, main, a tag, a
+        delete or another remote is refused (`NOT_LOOKED_KIND`): only an ordinary push of the
+        branch goes on the Orchestrator's own reading."""
         asked = await self._push_look(ctx, push)
         start = self._words_start(ctx)[0]
-        said_no = start.setdefault("said_no", set()) if isinstance(start, dict) else set()
+        kept = start if isinstance(start, dict) else {}
+        said_no, sent_no = kept.setdefault("said_no", set()), kept.setdefault("sent_no", set())
+        # (a delete sends no commit; a tag its own)
+        sends = "" if push.get("delete") else push.get("sends") or push.get("tip") or ""
         if asked.no:
             said_no.add(_place(push))
+            sent_no.update([sends] if sends else [])
         if not asked.not_looked:
             return asked
         why = asked.not_looked
-        if _place(push) in said_no:
+        root = push.get("root") or ""
+        again = _place(push) in said_no or (
+            bool(root and sends)
+            and any(
+                [
+                    await asyncio.to_thread(push_judge.descends, Path(root), one, sends)
+                    for one in sent_no
+                ]
+            )
+        )
+        if again:
             return Asked(no=SAID_NO_BEFORE.format(why=why), model=asked.model)
         if kinds := push_ask.classes(push):
             what = " and ".join(push_ask._what(push, one) for one in kinds)
