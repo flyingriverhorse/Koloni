@@ -1421,3 +1421,50 @@ def run_of(drawn, picks=("Coder", "Reviewer")):
         return [(one.who.role,)] if isinstance(one.who, WhoRole) else [picks]
 
     return recipe_run.begin(RecipeGraph.model_validate(drawn), "r", "x", who)
+
+
+def build_then_review(client):
+    return made(
+        client,
+        "Build then review",
+        graph(
+            [
+                part("build", "Build it", {"role": "Coder"}),
+                part("review", "Code review", {"role": "Reviewer"}, done_when="no_findings"),
+            ],
+            [("start", "build"), ("build", "review"), ("review", "end")],
+            loops=[{"from": "review", "to": "build", "rounds": 1}],
+        ),
+    )
+
+
+def test_a_review_that_found_nothing_and_wrote_no_checked_line_passes_its_record_is_told(
+    make_client, wait_run, project_dir
+):
+    # k-tarif (block 11): a review with no `Checked:` line was a blocking finding ("no pass") and
+    # sent the recipe back along its loop. Now it is no finding: the lead reads its report and the
+    # "What it did" line KOLONİ adds from its record, and judges - the recipe goes on.
+    client, _model = make_client(
+        {
+            "Lead": [spawn(LEAD, "the user's message", "l1"), text("its lead reports")],
+            LEAD: [
+                spawn("Coder", "build greet.py", "c1"),
+                spawn("Reviewer", "review it", "r1"),
+                text("all done"),
+            ],
+            "Coder": [step(write("greet.py", "print('Hello')\n")), text("built")],
+            "Reviewer": [
+                step(call("read_file", {"path": "greet.py"}, "rd")),
+                text("Looks fine.\n\nFindings: none"),
+            ],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = manual(client, project_dir, (web, build_then_review(client)))
+    snap = wait_run(client, cid, run_id)
+    reviewer = next(a for a in snap["agents"] if a["role_name"] == "Reviewer")
+    assert reviewer["findings"] == []
+    assert strip(row(snap)) == [("build", "done", 0), ("review", "done", 0), ("end", "done", 0)]
+    assert [a["role_name"] for a in snap["agents"]].count("Coder") == 1  # (not sent back)
+    said = by_call(snap)[-1][1]  # (the lead's spawn of the Reviewer)
+    assert "What it did" in said and "no pass" not in said, said

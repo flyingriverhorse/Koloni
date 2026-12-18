@@ -116,18 +116,18 @@ LANGUAGE_PROMPT = (
 )
 # With "Answer in" set, every agent is told to write in it (`kept.write_in`, in the Orchestrator's
 # place of LANGUAGE_PROMPT) - all but what KOLONİ reads off its answer, kept in English.
-# "Nothing" is said in English words (`summary.NOTHING_CHECKED`, `NO_FINDINGS`): told exactly.
+# "Nothing" is said in English words (`summary.NO_FINDINGS`): told exactly.
 # shortcut: what is read off free words in English (`handoff._ERROR`) goes unseen in another
 # language; COULD_NOT knows Turkish too. Add that language's words where a missed one is met.
 KEPT_ENGLISH = (
     "`## Findings`, a finding's `| kind: <kind> | role: <role> | blocking` (or `| suggestion`) "
-    f"with its kind ({', '.join(FINDING_KINDS)}) and the role's name as given, `Checked:`, "
+    f"with its kind ({', '.join(FINDING_KINDS)}) and the role's name as given, "
     "`Already failing before:`, `Pre-existing:`, `(pre-existing)`, `(already failing before)`, "
     "`| fixed:`, `| disputed:`, "
     + ", ".join(f"`## {heading}`" for heading in handoff.HEADINGS)
     + f", `{stories.STORY_NOTE}`, "
     f"`{stories.TASK_NOTE}`, `Say:`, and the keys of JSON and StructuredOutput; for nothing "
-    "found or nothing checked write exactly `Findings: none` or `Checked: none`"
+    "found write exactly `Findings: none`"
 )
 # Told to the Orchestrator only, while its conversation has it hand code to sub-agents:
 # it is not given the tools that write files, and "Do small jobs yourself" is not for those.
@@ -204,14 +204,13 @@ SCHEMA_FINDINGS_PROMPT = (
     "broken test, say) is no finding: it goes in `failing_before`."
 )
 SCHEMA_CHECKED_PROMPT = (
-    "Say what you checked in `checked`: the files you read, the commands you ran and what they "
-    "gave. A review that says nothing was found but not what it checked does not pass."
+    "Say in `report` what you checked: the files you read, the commands you ran and what they gave."
 )
-# Told after it to an agent of a recipe's review step - a pass needs what was checked.
+# Told after it to an agent of a recipe's review step: what it checked, for whoever reads the
+# report (KOLONİ reads its record instead - the "What it did" line under every report).
 CHECKED_PROMPT = (
     "Before that section, say what you checked in one line: `Checked: <the files you read, the "
-    "commands you ran and what they gave>`. A review that says nothing was found but not what "
-    "it checked does not pass."
+    "commands you ran and what they gave>`."
 )
 # ...and to one whose step goes on to a step that runs only if a problem was found (a fix).
 FIX_AFTER_PROMPT = (

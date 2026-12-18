@@ -204,14 +204,6 @@ PAID_NO = (
     "do this part another way, or say why it cannot be done"
 )
 
-# The finding a review that found nothing but said not what it checked (`NOT_CHECKED`) is on
-# record with, so Ready for you lists it as one left.
-UNCHECKED = {
-    "what": "it said nothing was found, but not what it checked",
-    "kind": "other",
-    "role": None,
-    "blocking": True,
-}
 # The finding a recipe's check whose job is running checks (`_held_to_run`) is
 # held to where it ran no command on record that checks something - no mere read, no `echo` or
 # `python -c "pass"` (`AgentRunner._ran_held`) - and what it is told under its task of that

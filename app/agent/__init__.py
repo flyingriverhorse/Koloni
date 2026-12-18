@@ -225,7 +225,6 @@ from app.agent.summary import TRIMMED as TRIMMED
 from app.agent.summary import TRIMMED_TAIL as TRIMMED_TAIL
 from app.agent.summary import (
     _blocking,
-    _checked,
     _failing_before,
     _findings,
     _hand_on,
@@ -275,7 +274,6 @@ from app.agent.words import (
     RUN_TO_PASS,
     SECRET_IN_COPY,
     SHARED_WITH_PROJECT,
-    UNCHECKED,
 )
 from app.agent.words import ANSWER_PREFIX as ANSWER_PREFIX
 from app.agent.words import MAX_FINDINGS as MAX_FINDINGS
@@ -4597,24 +4595,12 @@ class AgentRunner(
                     agent.name.casefold(): shown_name(agent.role_name)
                     for agent in session.scalars(select(Agent).where(Agent.run_id == child.run_id))
                 }
-                found, checked, before = (
+                found, before = (
                     _handed_findings(given, roles, agents)
                     if given is not None
-                    else (
-                        _findings(report or "", roles, agents),
-                        _checked(report or ""),
-                        _failing_before(report or ""),
-                    )
+                    else (_findings(report or "", roles, agents), _failing_before(report or ""))
                 )
                 held = self._on_record(session, child, found, before)
-                # A recipe's review with nothing found (suggestions at most) and nothing
-                # checked is no pass.
-                if (
-                    found is not None
-                    and not _blocking(found)
-                    and (child.agent_id in self._reviews and not checked)
-                ):
-                    found = [*found, UNCHECKED]
                 # Before a step that fixes, what was failing before is its to fix too.
                 failing = (
                     [

@@ -64,7 +64,6 @@ from app.agent.words import (
     STOPPED_BY,
     TEAM_STOPPED,
     TURN_ANSWERED,
-    UNCHECKED,
 )
 from app.api.usage import over_month, past_its_limit
 from app.checked import ledger
@@ -147,11 +146,6 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 log = logging.getLogger("app.agent")
-
-NOT_CHECKED = (
-    "{name} said it found nothing but not what it checked (no `Checked:` line): "
-    "that is no pass - its review counts as findings left"
-)
 
 # Said to the opener with the result of a spawn_agent where its role's skills were not all given.
 SKILLS_LEFT_OUT = "\n\nSkills: {given} given; left out: {left}."
@@ -2238,8 +2232,6 @@ class SpawnMixin:
                 raise
             finally:
                 self.claims.returned(ctx.agent_id, child.agent_id)
-        if UNCHECKED in (found or ()):
-            looked += "\n\n" + NOT_CHECKED.format(name=child.name)
         # Where a chat team's recipe is now, after this agent.
         looked += await self._after_step(ctx, child, status == "completed", found)
         # (A candidate of the user's /candidates: KOLONİ's measure - the last, its order.)

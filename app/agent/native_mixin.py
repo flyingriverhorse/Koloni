@@ -118,7 +118,6 @@ REPORT_SCHEMA = {
     "required": ["report", "findings"],
     "properties": {
         "report": _TEXT,
-        "checked": _TEXT,
         "failing_before": {"type": "array", "items": _TEXT},
         "findings": {
             "type": "array",
