@@ -865,3 +865,36 @@ def test_a_sub_agent_asking_the_same_again_is_told_it_stands_then_stopped(
     assert coder["status"] != "completed", coder
     assert ASKED_STOPPED.format(count=5, answer=stands) in str(snap), coder
     no_card(client, cid)
+
+
+def test_a_cli_orchestrators_reply_turn_is_not_let_go_and_its_asker_is_told_at_once(
+    session_app, wait_run, project_dir, tmp_path
+):
+    # (a CLI Orchestrator's message_agent waits for the reply in its call - nothing lets it go -,
+    # so a question asked in that turn is told at once to say what it needs in its reply; the
+    # chat says so, and no card is made)
+    go = tmp_path / "go"
+    holder: dict = {}
+    client, provider, _default = session_app(
+        [
+            {"call": "spawn_agent", "args": {"role": "Coder", "task": "review"}},
+            {"wait_for": str(go)},
+            {"call": "message_agent", "args": {"to": "Coder", "message": "One more thing."}},
+            {"say": "Done."},
+        ],
+        default_steps={
+            "Coder": [text("Reviewed."), ask(), text("Said what I need."), text("ok"), text("ok")]
+        },
+    )
+    holder["runner"] = client.app.state.runner
+    local = client.get("/api/providers").json()[0]  # (the Coder on the scripted model)
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
+    cid, run_id = start(client, project_dir, provider)
+    until(finished(holder, "Coder"))
+    go.touch()
+    snap = wait_run(client, cid, run_id, timeout=60)
+    asked_call = next(t for t in snap["tool_calls"] if t["name"] == "ask_user")
+    assert asked_call["result"] == lead_questions.IN_REPLY, snap["tool_calls"]
+    assert UNANSWERED_LINE in lines(snap)
+    no_card(client, cid)
+    assert not holder["runner"]._to_lead and not holder["runner"]._waited_on

@@ -236,11 +236,13 @@ async def reply_turn(
     Orchestrator's wait (`_background_offered`) is let go by a question, as a spawn's it waits for
     (`_word_first`): it is told so, and the reply comes to it later as a message (`_replied`, in
     `_answers_out`: its turn is not over before it), the turn going on as one of its own
-    (`_later_work`: Stop ends it). Elsewhere - a CLI's - it is waited for to its end, and a
-    question in it is told to say what it needs in its reply (`IN_REPLY`)."""
+    (`_later_work`: Stop ends it). Elsewhere - a CLI's, or an answer turn of one at work - it is
+    waited for to its end, and a question in it is told to say what it needs in its reply
+    (`IN_REPLY`)."""
     from app.agent import message_modes  # (it imports the runner's package)
 
-    if not runner._background_offered(ctx):
+    # (an answer turn of one at work is waited for: let go, its old status could take a second)
+    if kind != "continue" or not runner._background_offered(ctx):
         return await runner._reply_turn(ctx, target, kind, body)
     work = asyncio.ensure_future(runner._reply_turn(ctx, target, kind, body, let_go=True))
     if not await runner._word_first(ctx, target.agent_id, work, True):
@@ -248,12 +250,16 @@ async def reply_turn(
     runner._later_work.setdefault(ctx.run_id, []).append(
         (ctx.agent_id, target.agent_id, ctx.cid, work)
     )
+    runner._own_work[target.agent_id] = work  # (one Stop ends it alone: `stop_agent`)
+    runner._went_on.add(target.agent_id)  # (as `message_modes._turn`'s)
     runner._lend_slot(ctx)
 
     async def later() -> tuple[str, str, str]:
         try:
             status, result = await work
         finally:
+            if runner._own_work.get(target.agent_id) is work:
+                runner._own_work.pop(target.agent_id, None)
             await runner._take_slot_back(runner._ctxs.get(ctx.agent_id, ctx))
         return await message_modes._replied(runner, ctx, call_id, target, status, result)
 
