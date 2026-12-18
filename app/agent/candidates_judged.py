@@ -35,10 +35,11 @@ from typing import TYPE_CHECKING
 from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
 from app.checked import ledger
 from app.checked.checks_now import typed_of
+from app.checked.did_grades import AGAIN
 from app.checked.proof import is_test
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import Agent, Conversation, Project
-from app.teams import candidates, candidates_judge, evolve, recipe_run
+from app.teams import candidates, candidates_judge, evolve, handoff, recipe_run
 from app.teams.candidates import Change
 from app.teams.candidates_judge import Judged
 from app.teams.roles import LEAD, find_role, judge_role
@@ -401,8 +402,12 @@ async def _verdict(runner: "AgentRunner", ctx: "Ctx", shown: list[tuple[str, str
         asking, mode = runner._on(session, ctx, *picked)
         typed = typed_of(session, ctx.run_id)
         request = typed or getattr(session.get(Agent, agents[0]), "task", None) or ""
-        # (KOLONİ's record of what each ran - read here: the last one's `_did` is set after this)
-        records = {agent: ledger.did_parts(session, agent, False) for agent in agents}
+        # (KOLONİ's record of what each ran - read here: the last one's `_did` is set after this -
+        # its zeros said where its opener's line says them: `handoff.counted_on` its model; its
+        # context gone - the turn over - none is said.)
+        records = {
+            agent: ledger.did_parts(session, agent, _seen(runner, agent)) for agent in agents
+        }
         guidance = judge.instructions
         window = runner._catalogued_window(session, asking, asking.model_name)
     model = f"{asking.provider} · {asking.model_name}"
@@ -440,10 +445,18 @@ def _items(line: str) -> tuple[str, ...]:
 RECORD_ORDER = ("test", "ran", "wrote", "read", "web")
 
 
+def _seen(runner: "AgentRunner", agent: str) -> bool:
+    """Whether a candidate's work is on record whole, as its opener's line takes it
+    (`spawn_mixin`'s `ledger.did`): `handoff.counted_on` its model; False where its context is
+    gone."""
+    ctx = runner._ctxs.get(agent)
+    return ctx is not None and handoff.counted_on(ctx.model)
+
+
 def _ran_items(parts: dict[str, str]) -> tuple[str, ...]:
     """`ledger.did_parts` of a candidate as evidence items, in `RECORD_ORDER`; the first said as
-    KOLONİ's record."""
-    items = [parts[key] for key in RECORD_ORDER if key in parts]
+    KOLONİ's record. A pass is said without its word to the opener (`did_grades.AGAIN`)."""
+    items = [parts[key].removesuffix(AGAIN) for key in RECORD_ORDER if key in parts]
     return (f"{RECORD} {items[0]}", *items[1:]) if items else ()
 
 

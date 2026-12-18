@@ -27,7 +27,7 @@ export type TestRun = {
   how: string | null
   /** The command, unquoted - only where a pass says it ran it. */
   command: string | null
-  /** What follows the command in a pass: "exit 0: checked already - no need to run it again", or PICKED. */
+  /** A pass's grade, said with its command: "exit 0: checked already - no need to run it again", or PICKED. */
   note: string | null
 }
 
@@ -52,8 +52,9 @@ const WROTE = new RegExp(
 )
 const RAN = /ran (\d+) commands?(?: \((\d+) failed\))?/y
 const PICKED = 'on the tests it picked'
+// Its grade before its command ("exit 0" or PICKED), then the whole suite's "(checked already - …)".
 const PASSED = new RegExp(
-  String.raw`last test run passed(?: \((${QUOTED}), (exit 0: checked already - no need to run it again|${PICKED})\))?`,
+  String.raw`last test run passed(?:, (exit 0|${PICKED}): (${QUOTED})(?: \((checked already - no need to run it again)\))?)?`,
   'y',
 )
 const FAILED = /last test run failed \((exit -?\d+|no exit code reported)\)/y
@@ -81,10 +82,10 @@ function testRun(text: string, from: number): [TestRun, number] | null {
   const passed = at(PASSED, text, from)
   if (passed) {
     const run: TestRun = {
-      verdict: gradeOf(passed[2]),
+      verdict: gradeOf(passed[1]),
       how: null,
-      command: passed[1] ? unquote(passed[1]) : null,
-      note: passed[2] ?? null,
+      command: passed[2] ? unquote(passed[2]) : null,
+      note: passed[3] ? `${passed[1]}: ${passed[3]}` : (passed[1] ?? null),
     }
     return [run, PASSED.lastIndex]
   }

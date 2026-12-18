@@ -7,7 +7,7 @@ const HEAD = "What it did, from KOLONİ's record: "
 test('the line the user saw reads into its parts, the names and command unquoted', () => {
   const line =
     HEAD +
-    'read 4 files, wrote 3 ("docs/guide/setup.md", "docs/guide/upgrade.md", "CHANGELOG.md"), ran 1 command, last test run passed ("C:\\\\Users\\\\dev\\\\Desktop\\\\shop\\\\.venv\\\\Scripts\\\\python.exe -m p…", exit 0: checked already - no need to run it again), 0 web.'
+    'read 4 files, wrote 3 ("docs/guide/setup.md", "docs/guide/upgrade.md", "CHANGELOG.md"), ran 1 command, last test run passed, exit 0: "C:\\\\Users\\\\dev\\\\Desktop\\\\shop\\\\.venv\\\\Scripts\\\\python.exe -m p…" (checked already - no need to run it again), 0 web.'
   expect(parseDid(line)).toEqual({
     under: null,
     read: 4,
@@ -45,7 +45,7 @@ test.each([
   // (A test command KOLONİ could not read, or a whole run a file changed after: a plain pass.)
   ['last test run passed', { verdict: 'plain', how: null, command: null, note: null }],
   [
-    'last test run passed ("pytest -q -k smoke", on the tests it picked)',
+    'last test run passed, on the tests it picked: "pytest -q -k smoke"',
     { verdict: 'picked', how: null, command: 'pytest -q -k smoke', note: 'on the tests it picked' },
   ],
   ['last test run failed (exit 1)', { verdict: 'failed', how: 'exit 1', command: null, note: null }],

@@ -311,7 +311,7 @@ def test_a_spawn_result_says_what_the_agent_and_those_it_opened_did_by_the_recor
         assert "last test run failed (exit 0)" in ledger.did(session, tester)
         session.execute(update(Command).values(output="==== 5 passed ===="))
         assert (
-            'last test run passed ("python -m pytest -q", exit 0: checked already - no need '
+            'last test run passed, exit 0: "python -m pytest -q" (checked already - no need '
             "to run it again)"
         ) in ledger.did(session, tester)
         # Claude Code reports no exit code of a command that passed: not known, so neither a

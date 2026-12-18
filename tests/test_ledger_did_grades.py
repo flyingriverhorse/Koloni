@@ -9,7 +9,7 @@ from app.checked import did_grades, ledger
 from tests.test_ledger_tests import factory, record  # noqa: F401  (a fixture)
 
 DID = "What it did, from KOLONİ's record: read 0 files, wrote 0, "
-WHOLE = "exit 0: checked already - no need to run it again"
+AGAIN = " (checked already - no need to run it again)"
 PASSED = "== 5 passed =="
 
 
@@ -75,29 +75,29 @@ def test_a_failure_koloni_cannot_read_is_cleared_by_the_same_line_passing(factor
     ("command", "said"),
     [
         # Whole: read, nothing picked, no `#` - its command and "no need".
-        ("pytest -q", f'last test run passed ("pytest -q", {WHOLE})'),
+        ("pytest -q", f'last test run passed, exit 0: "pytest -q"{AGAIN}'),
         (
             "python -m pytest tests -q",
-            f'last test run passed ("python -m pytest tests -q", {WHOLE})',
+            f'last test run passed, exit 0: "python -m pytest tests -q"{AGAIN}',
         ),
         (
             "python -m unittest discover -s tests",
-            f'last test run passed ("python -m unittest discover -s tests", {WHOLE})',
+            f'last test run passed, exit 0: "python -m unittest discover -s tests"{AGAIN}',
         ),
         # Picked: read, and it named particular tests.
-        ("pytest -q -k x", 'last test run passed ("pytest -q -k x", on the tests it picked)'),
-        ("pytest -q -vk x", 'last test run passed ("pytest -q -vk x", on the tests it picked)'),
+        ("pytest -q -k x", 'last test run passed, on the tests it picked: "pytest -q -k x"'),
+        ("pytest -q -vk x", 'last test run passed, on the tests it picked: "pytest -q -vk x"'),
         (
             "pytest tests/test_ok.py",
-            'last test run passed ("pytest tests/test_ok.py", on the tests it picked)',
+            'last test run passed, on the tests it picked: "pytest tests/test_ok.py"',
         ),
         (
             "mvn -Dtest=FooTest test",
-            'last test run passed ("mvn -Dtest=FooTest test", on the tests it picked)',
+            'last test run passed, on the tests it picked: "mvn -Dtest=FooTest test"',
         ),
         (
             "rspec spec/a_spec.rb:12",
-            'last test run passed ("rspec spec/a_spec.rb:12", on the tests it picked)',
+            'last test run passed, on the tests it picked: "rspec spec/a_spec.rb:12"',
         ),
         # Plain: a command it cannot read, or one with a `#` that can hide a pick.
         ("echo pytest", "last test run passed"),
@@ -125,7 +125,7 @@ def test_a_key_in_the_test_command_is_hidden_before_the_cut(factory, monkeypatch
     command = f"pytest -q --tb=short --durations=5 -n 4 --api-key={key}"
     assert command.index(key) < ledger.SHORT < command.index(key) + len(key)
     said = did(factory, (command, 0, PASSED), (f"TOKEN={key} pytest -q", 0, PASSED))
-    assert key[:6] not in said and f'("TOKEN=*** pytest -q", {WHOLE})' in said, said
+    assert key[:6] not in said and f'exit 0: "TOKEN=*** pytest -q"{AGAIN}' in said, said
     with factory() as s:
         record(s, (command, 0, PASSED))
         assert key[:6] not in ledger.did(s, "t")
