@@ -76,7 +76,6 @@ def test_with_a_language_every_agents_brief_says_it_and_keeps_the_markers_englis
             "`## Findings`",
             "`| kind: <kind> | role: <role> | blocking`",
             "`| suggestion`",
-            "`Checked:`",
             "`Already failing before:`",
             "`Pre-existing:`",
             "`(pre-existing)`",
@@ -86,7 +85,7 @@ def test_with_a_language_every_agents_brief_says_it_and_keeps_the_markers_englis
             "`## Known problems`",
             "`Say:`",
             # "nothing" is read in English words only: said exactly
-            "write exactly `Findings: none` or `Checked: none`.",
+            "write exactly `Findings: none`.",
         ):
             assert marker in brief
     # one language, not two: the Lead is not told to follow the user's
@@ -94,9 +93,9 @@ def test_with_a_language_every_agents_brief_says_it_and_keeps_the_markers_englis
 
 
 def test_what_the_kept_markers_say_is_what_koloni_reads():
-    from app.agent.summary import BEFORE, NO_FINDINGS, NOTHING_CHECKED
+    from app.agent.summary import BEFORE, NO_FINDINGS
 
-    assert "none" in NO_FINDINGS and "none" in NOTHING_CHECKED
+    assert "none" in NO_FINDINGS
     for marked in ("Pre-existing: x", "x (pre-existing)", "x (already failing before)"):
         assert BEFORE.search(marked)
 

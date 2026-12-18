@@ -1,6 +1,6 @@
 """A conversation's history cut to fit its model: summaries and compaction (`_Summary`,
 `_summarised`, `_compacted`, `_trim_to_budget`), and what an agent's report says it found and
-checked (`_findings`, `_checked`, `_hand_on`).
+checked (`_findings`, `_hand_on`).
 `_lines_written_out` gives a model's text its line breaks back.
 """
 
@@ -21,8 +21,6 @@ from app.db.models import Agent, Flag, ToolCall
 from app.shell.commands import RECALL_HINT
 from app.workspace import attachments
 
-# What a `Checked:` that says nothing says (`_checked`).
-NOTHING_CHECKED = frozenset({"", "nothing", "none", "n/a", "-"})
 # (That line is skipped, in a Findings section a model writes it in too.)
 FAILING_BEFORE = "already failing before"
 # Seen live: a finding a reviewer marks so in its own line - starting "Pre-existing:" or
@@ -204,12 +202,12 @@ def _sections(state: str) -> dict[str, list[str]]:
 
 def _handed_findings(
     given: dict, roles: list[str], agents: dict[str, str] | None = None
-) -> tuple[list[dict], bool, list[str]]:
+) -> tuple[list[dict], list[str]]:
     """What a report handed back in REPORT_SCHEMA says, read from its fields, not its words:
     its findings (as `_findings` gives them: one of kind security, or one that says a failure,
-    is blocking whatever it is marked), whether it says what it checked, and what was failing
-    before. Findings it wrote in its words all the same, with none in `findings`, are read from
-    there as from any report: fail closed."""
+    is blocking whatever it is marked), and what was failing before. Findings it wrote in its
+    words all the same, with none in `findings`, are read from there as from any report: fail
+    closed."""
     found = [
         {
             "what": " ".join(f["what"].split())[:MAX_WHAT],
@@ -222,13 +220,12 @@ def _handed_findings(
     ][:MAX_FINDINGS]
     if not found:
         found = _findings(given["report"], roles, agents) or []
-    checked = given.get("checked", "").strip(" *`.").casefold() not in NOTHING_CHECKED
     failing = [
         " ".join(what.split())[:MAX_WHAT]
         for what in given.get("failing_before", [])
         if what.strip()
     ][:MAX_FINDINGS]
-    return found, checked, failing
+    return found, failing
 
 
 def _findings(
@@ -383,21 +380,6 @@ def _marked_before(line: str) -> str | None:
     ):
         return None
     return what[:MAX_WHAT]
-
-
-def _checked(report: str) -> bool:
-    """Whether a review says what it checked (`CHECKED_PROMPT`): a `Checked:` line outside a
-    fenced block, saying something ("nothing" is not)."""
-    fenced = False
-    for line in report.splitlines():
-        if fence(line):
-            fenced = not fenced
-            continue
-        name, _, rest = line.strip().lstrip("#-*• ").partition(":")
-        said = rest.strip(" *`.").casefold()
-        if not fenced and name.strip(" *").casefold() == "checked" and said not in NOTHING_CHECKED:
-            return True
-    return False
 
 
 def _agent_named(session, run_id: str, name: str) -> Agent | None:

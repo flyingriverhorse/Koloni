@@ -37,8 +37,6 @@ import type { LoadModels } from '../models/ModelNameInput'
 import { useSettings } from '../state/settings'
 import {
   agentsLine,
-  type End,
-  END_NAMES,
   GROUP_HEAD,
   MARKS,
   START,
@@ -51,7 +49,6 @@ import {
   attachedOf,
   before,
   branches,
-  changeEnd,
   boardBounds,
   drawnLoops,
   combId,
@@ -618,7 +615,6 @@ function PartPanel({ graph, id, roles, teams, problems, readOnly, onChange, onCh
   const kind = kindOf(graph, id)
   const step = graph.steps.find(one => one.id === id)
   const group = graph.groups.find(one => one.id === id)
-  const end = graph.ends.find(one => one.id === id)
   const name = nameOf(graph, id)
   const change = (part: Partial<RecipeStep>) => onChange(changeStep(graph, id, part))
   const loop = loopOf(graph, id)
@@ -887,23 +883,6 @@ function PartPanel({ graph, id, roles, teams, problems, readOnly, onChange, onCh
         </label>
       )}
       {step && stepRows(step)}
-      {end && (
-        <label className="recipe-row">
-          <span className="muted">Then</span>
-          <select
-            className="input"
-            aria-label="How it ends"
-            value={end.then}
-            onChange={e => onChange(changeEnd(graph, id, e.target.value as End['then']))}
-          >
-            {Object.entries(END_NAMES).map(([then, words]) => (
-              <option key={then} value={then}>
-                {words}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       {goesOn(graph, id) && goesOnRow()}
       {(step || group) && tried?.kind !== 'evolve' && loopRow()}
     </fieldset>
@@ -1247,7 +1226,7 @@ export function RecipesTab({ roles, teams, list, projectId, actions, reload, mod
             disabled={readOnly}
             onClick={() => add(addEnd(draft.graph, chosenPart))}
           >
-            + Ask me
+            + End
           </button>
           <button
             type="button"

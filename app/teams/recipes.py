@@ -45,7 +45,7 @@ FILE_NAME = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 START = "start"
 # The names the page draws the fixed ones by.
 START_NAME = "Your message"
-END_NAMES = {"in": "Ask me, then in", "report": "Tell me what was found"}
+END_NAME = "Tell me what was found"
 NO_NAME = "A step with no name"
 # A candidate's model the spawn would refuse (`team.ONLY_IN_THE_PROJECT`), said to the user.
 NOT_IN_A_COPY = (
@@ -120,7 +120,7 @@ def problems(session: Session, graph: RecipeGraph, providers: Providers) -> list
         START: START_NAME,
         **{i: s.name or NO_NAME for i, s in steps.items()},
         **{i: g.name or NO_NAME for i, g in groups.items()},
-        **{i: END_NAMES[end.then] for i, end in ends.items()},
+        **dict.fromkeys(ends, END_NAME),
     }
     found: list[dict] = []
 
@@ -133,7 +133,7 @@ def problems(session: Session, graph: RecipeGraph, providers: Providers) -> list
     if not nexts.get(START):
         say(START, f"{START_NAME} leads nowhere: draw an arrow from it to the first step")
     if not ends:
-        say(None, "The recipe has no end: add one (+ Ask me)")
+        say(None, "The recipe has no end: add one (+ End)")
     reached = _reached(steps, groups, ends, names, nexts, say)
     befores = _ending(steps, groups, ends, names, nexts, reached, say)
     _loops(graph, steps, groups, names, nexts, say)
@@ -533,7 +533,7 @@ DRAW = (
     "through, and who does each - from the user's sentence. Answer with one JSON object and "
     'nothing else: {"name": a short name, "graph": {"version": 1, "steps": [{"id", "name", '
     '"who", "done_when", "if_fails", "ask_me", "group"}], "groups": [{"id", "name"}], "ends": '
-    '[{"id", "then"}], "arrows": [{"from", "to"}], "loops": [{"from", "to", "rounds"}]}}. '
+    '[{"id"}], "arrows": [{"from", "to"}], "loops": [{"from", "to", "rounds"}]}}. '
     'Ids are short words of letters, digits, - or _. "who" is {"role": a role\'s name} - '
     'with "most": 2 to 5 where the sentence wants up to that many of it at once, each on a '
     "part of the work -, "
@@ -545,9 +545,9 @@ DRAW = (
     '"ask_me": true where the user approves the step\'s work before it goes on. Steps that '
     'run at the same time share a group ("group": its id; others leave it out); arrows go to '
     "and from the group, "
-    'never from a step in it. The first arrow is from "start", the user\'s message. "then" '
-    'is "in" (ask the user, then take the change into the project) or "report" (tell the '
-    "user what was found). A loop goes from a review back to the step that fixes, at most "
+    'never from a step in it. The first arrow is from "start", the user\'s message; the end is '
+    "where the team's lead reports what was found. A loop goes from a review back to the step "
+    "that fixes, at most "
     '"rounds" times (1 to 5): each loop the sentence names ("at most 2 rounds back to the '
     'Coder") is one of "loops", with its rounds. Candidates and Evolve go only where the '
     'sentence asks for them in some words, in any language ("try it 3 ways and keep the '

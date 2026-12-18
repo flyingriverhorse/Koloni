@@ -19,7 +19,7 @@ from app.config import load_settings
 from app.main import create_app
 from app.shapes.schemas import RecipeGraph
 from app.teams.recipe_run import cap, slot_map
-from tests.conftest import over
+from tests.conftest import answer_question, over
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
@@ -31,6 +31,7 @@ from tests.test_recipe_run_scenarios import by_call, made, manual, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, opens, spawn, step
+from tests.turn_helpers import HeldClock
 
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
@@ -55,11 +56,13 @@ def call_of(snap, name):
     return next((t["status"], t["result"]) for t in snap["tool_calls"] if t["name"] == name)
 
 
-def test_a_teams_lead_asks_the_user_nothing_while_its_recipe_runs_its_roles_do_the_work(
+def test_a_teams_lead_asks_the_user_while_its_recipe_runs_when_it_judges_a_question_worth_it(
     make_client, wait_run, project_dir
 ):
-    """B-202 (live): a team's lead, with no tool that writes, asked the user to route its file
-    work to a Coder - refused, told where its recipe is and that its roles do the work."""
+    """B-202 (live) asked a team's lead to route its file work to a Coder; since k-tarif a lead's
+    ask_user is no longer refused while its recipe runs - the question is put to the user like
+    any agent's, and the recipe goes on once it is answered. Its task still says its roles do
+    the work (it has no tool that writes), and no longer that it asks the user nothing."""
     client, model = make_client(
         {
             "Lead": [
@@ -99,13 +102,23 @@ def test_a_teams_lead_asks_the_user_nothing_while_its_recipe_runs_its_roles_do_t
         "Just write",
         graph([part("do", "Write", {"role": "Docs writer"})], [("start", "do"), ("do", "end")]),
     )
+    client.app.state.runner.call_later = HeldClock()  # (the Orchestrator does not answer it)
     cid, _run_id = manual(client, project_dir, (teams["Web app"], build), (teams["Docs"], words))
+    asked = until(
+        client,
+        cid,
+        lambda s: [q for q in s["questions"] if "route" in q["question"]],
+        timeout=20,
+    )
+    (question,) = [q for q in asked["questions"] if "route" in q["question"]]
+    assert question["status"] == "pending"  # (the user's card, not a refusal)
+    answer_question(client, cid, "Open the Coder step.")
     snap = until(client, cid, over, timeout=20)
-    (refused,) = [(t["status"], t["result"]) for t in snap["tool_calls"] if t["name"] == "ask_user"]
-    assert refused[0] == "denied" and "does not ask the user" in refused[1]
-    assert "Build step, for Coder" in refused[1]
-    assert not [q for q in snap["questions"] if "route" in q["question"]]  # never the user's card
-    assert "ask the user nothing" in json.dumps(model.calls_of["Web app lead"][0])
+    (put,) = [t for t in snap["tool_calls"] if t["name"] == "ask_user"]
+    assert put["status"] != "denied" and "Open the Coder step." in put["result"]
+    assert [a for a in snap["agents"] if a["role_name"] == "Coder"]  # the recipe went on
+    told = json.dumps(model.calls_of["Web app lead"][0])
+    assert "you write no file yourself" in told and "ask the user nothing" not in told
 
 
 # --- a discussion inside a step -----------------------------------------------------------------

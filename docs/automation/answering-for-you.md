@@ -13,7 +13,7 @@ no folder (0.1.11):
   it opens it in your place, and an Orchestrator on a CLI answers your agents' questions too.
 
 At either choice the Orchestrator answers, at once and in every chat, an agent's question to you, a recipe's "Ask me"
-and some of KOLONİ's own cards - a recipe's "Who checks?", an expert's "Add this to the guide?"; those answers are
+and some of KOLONİ's own cards - an expert's "Add this to the guide?"; those answers are
 under "Decided for you". Of questions, only the Orchestrator's own to you waits for you. The setting decides two things: whether a
 sub-agent to open waits for you, or the Orchestrator opens it after the minutes; and whether an Orchestrator on a
 CLI answers for you at all - with the first it answers nothing, and all of these wait for you. If you chose the first

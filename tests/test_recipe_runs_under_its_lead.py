@@ -4,7 +4,7 @@ team's lead, never by the Orchestrator - one team in the chat too, and the team'
 (the turn's one copy, Ready for you: T2). The holdout: the chat's team-less /candidates entry, which
 has no team and no lead, is still run by the Orchestrator (till T5)."""
 
-from app.agent.chat_rows_mixin import LEAD_RUNS_RECIPE, NO_LEAD, STEP_TO_LEAD
+from app.agent.chat_rows_mixin import LEAD_RUNS_RECIPE, NO_LEAD
 from tests.test_candidates_chat import offered
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, teams_of
@@ -52,30 +52,40 @@ def test_one_team_recipe_is_run_by_its_lead_not_the_orchestrator(
     # The Orchestrator is told to open the lead, not the step's role.
     told = LEAD_RUNS_RECIPE.format(team="Web app", recipe="Just build", lead="Web app lead")
     assert told in offered(model)[0][1], offered(model)[0][1]
-    # The lead is told the recipe it runs, one step after another.
+    # The lead is told the recipe it runs, one step after another - its instructions (k-tarif).
     (lead_task,) = [m for m in model.calls_of["Web app lead"][0] if m["role"] == "user"][:1]
-    assert "Your team's recipe, which KOLONİ keeps you to one step after another" in str(
+    assert "Your team's recipe, your instructions for the work, one step after another" in str(
         lead_task["content"]
     )
 
 
-def test_the_orchestrator_opening_a_steps_role_is_refused_with_open_its_lead(
+def test_the_orchestrator_opening_a_steps_role_itself_opens_it_outside_the_recipe(
     make_client, wait_run, project_dir
 ):
+    # (Until k-tarif refused: "Coder is not yours to open: ... open Web app lead". Now its own
+    # agent, in no step of the row; the lead runs the recipe all the same.)
     script = led("Web app lead", spawn("Coder", "build a.py", "c1"))
-    script["Lead"].insert(0, spawn("Coder", "build a.py", "c0"))
-    client, _model = make_client({**script, "Coder": [step(write("a.py", "a\n")), text("built")]})
+    script["Lead"].insert(0, spawn("Coder", "look at the project first", "c0"))
+    client, _model = make_client(
+        {
+            **script,
+            "Coder": [text("looked")],
+            "Coder 2": [step(write("a.py", "a\n")), text("built")],
+        }
+    )
     web = teams_of(client)["Web app"]
     cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
 
     snap = take_in(client, wait_run, cid, run_id)
-    refused = by_call(snap)[0]
-    assert refused[0] == "failed", refused
-    assert (
-        STEP_TO_LEAD.format(role="Coder", team="Web app", recipe="Just build", lead="Web app lead")
-        in refused[1]
-    ), refused
-    assert depths(snap)["Coder"] == (2, "Web app lead")
+    opened = by_call(snap)[0]
+    assert opened[0] == "succeeded" and "not yours to open" not in opened[1], opened
+    assert depths(snap)["Coder"] == (1, "Lead")
+    assert depths(snap)["Coder 2"] == (2, "Web app lead")
+    ids = {a["name"]: a["id"] for a in snap["agents"]}
+    state = row(snap)
+    assert ids["Coder"] not in state["agents"]  # (the Orchestrator's own, not the row's)
+    assert [p["agents"] for p in state["passes"]] == [[ids["Coder 2"]]]
+    assert state["status"] == "done", state
 
 
 def test_a_team_with_its_lead_off_runs_its_recipe_under_its_lead(
@@ -268,8 +278,9 @@ def test_a_refusal_that_is_no_step_of_the_recipe_keeps_its_own_words(
             "Lead": [
                 spawn("Judge", "compare", "j1"),
                 spawn("Tester", "test it", "t1"),
-                text("refused twice"),
-            ]
+                text("refused once"),
+            ],
+            "Tester": [text("tested")],
         }
     )
     web = teams_of(client)["Web app"]
@@ -278,5 +289,6 @@ def test_a_refusal_that_is_no_step_of_the_recipe_keeps_its_own_words(
     snap = wait_run(client, cid, run_id)
     judge, tester = by_call(snap)
     assert judge[0] == "failed" and "asked by KOLONİ itself" in judge[1], judge
-    assert tester[0] == "failed" and "not one of its roles now" in tester[1], tester
+    # (k-tarif: a role the recipe's step does not name is no longer refused for it)
+    assert tester[0] == "succeeded", tester
     assert "not yours to open" not in judge[1] + tester[1]

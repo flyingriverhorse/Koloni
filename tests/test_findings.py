@@ -6,7 +6,6 @@ from app.agent import (
     MAX_FINDINGS,
     MAX_WHAT,
     _carried,
-    _checked,
     _failing_before,
     _findings,
     _hand_on,
@@ -70,14 +69,10 @@ def test_nothing_found_said_in_other_words_is_an_empty_list(report):
     assert _findings(report, ROLES) == []
 
 
-def test_what_a_review_checked_is_no_finding_and_is_read_apart():
-    # G1.5: the `Checked:` line a recipe's review gives, after its findings too.
+def test_what_a_review_checked_is_no_finding():
+    # G1.5: the `Checked:` line a recipe's review gives, after its findings too. (k-tarif: KOLONİ
+    # no longer reads it - a review without one is no "no pass"; its record's line is read.)
     assert _findings("Findings: none\n- Checked: ran pytest, 3 passed", ROLES) == []
-    assert _checked("Fine.\n**Checked:** read greet.py\n\nFindings: none")
-    assert not _checked("Fine.\nChecked:\n\nFindings: none") and not _checked("Findings: none")
-    # (Nothing checked is no check, nor one inside a fenced block it quotes.)
-    assert not _checked("Checked: nothing.\nFindings: none")
-    assert not _checked("Like this:\n```\nChecked: read a.py\n```\nFindings: none")
 
 
 def test_what_was_already_failing_before_is_no_finding():

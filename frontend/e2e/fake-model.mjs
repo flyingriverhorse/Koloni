@@ -385,7 +385,7 @@ function nextStep(all, tools = [], model = '') {
   // (Not one opening the user's /candidates: it has a branch of its own.)
   const task = String(messages[1]?.content)
   if (
-    /Your team's recipe, which KOLONİ keeps you to one step after another/.test(task) &&
+    /Your team's recipe, your instructions for the work, one step after another/.test(task) &&
     !/The user asked for candidates/.test(task)
   )
     messages[0] = {

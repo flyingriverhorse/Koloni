@@ -204,46 +204,26 @@ PAID_NO = (
     "do this part another way, or say why it cannot be done"
 )
 
-# The finding a review that found nothing but said not what it checked (`NOT_CHECKED`) is on
-# record with, so Ready for you lists it as one left.
-UNCHECKED = {
-    "what": "it said nothing was found, but not what it checked",
-    "kind": "other",
-    "role": None,
-    "blocking": True,
-}
-# The finding a recipe's check whose job is running checks (`_held_to_run`) is
-# held to where it ran no command on record that checks something - no mere read, no `echo` or
-# `python -c "pass"` (`AgentRunner._ran_held`) - and what it is told under its task of that
-# (`_step_says`).
-RAN_NOTHING = {
-    "what": "it is a check that ran no test on record: nothing it says was run",
-    "kind": "test",
-    "role": None,
-    "blocking": True,
-}
+# What the opener of an agent at a recipe's review step is told under its report where it ran
+# no check of its own on record (`AgentRunner._ran_nothing`): a measured fact, no finding - the
+# opener decides.
+RAN_NOTHING = "KOLONİ's record: {name} has no test run of its own on record{why}."
+# ({why}: ' ("<the line>" was not run: declined or refused)', where `ledger.declined` found one)
 # A recipe's reproduce step that left on record no test run that failed - really ran
-# tests - showed no bug: held, as `RAN_NOTHING` holds a check that ran nothing.
-NOT_REPRODUCED = {
-    # (seen live twice: `python -m unittest; echo EXIT=$LASTEXITCODE` - the run on record exited 0)
-    "what": "Reproduce did not show a failing test: no test run of its own on record failed - a "
-    "pipe or a second command after the test line hides its exit code",
-    "kind": "test",
-    "role": None,
-    "blocking": True,
-}
+# tests - showed no bug (`reproduce_step.unshown`): a fact told, nothing held.
+# (seen live twice: `python -m unittest; echo EXIT=$LASTEXITCODE` - the run on record exited 0)
+NOT_REPRODUCED = (
+    "Reproduce did not show a failing test: no test run of its own on record failed - a "
+    "pipe or a second command after the test line hides its exit code"
+)
 # ...one whose failing run counts only with the copy's test files as they were then
-# (`reproduce_step.held`): changed since, or none kept of then (a run before 0.1.13).
+# (`reproduce_step.unshown`): changed since, or none kept of then (a run before 0.1.13).
 TESTS_CHANGED = (
     "Reproduce did not show a failing test: its test files changed after its failing run ({files})"
 )
 NONE_KEPT = (
     "Reproduce did not show a failing test: KOLONİ kept no record of its test files when its "
     "test run failed"
-)
-RUN_TO_PASS = (
-    "This check passes only on a command you run yourself that KOLONİ records - the "
-    "tests, or the check itself; a report of what you read, or a listing, is no pass."
 )
 # What the Orchestrator is told in every project answer (0.2.0: After a change is gone)
 # (`ContextMixin._checks_told`: decided once a turn, the same text at every step) - KOLONİ runs
@@ -303,8 +283,8 @@ PLAN_GO = "Go ahead: carry out the approved plan below."
 APPROVED = f"{PLAN_GO}\n\nThe approved plan:\n"
 # What the agent of a recipe's step with the id "reproduce" (the ready Bugfix's) is told
 # under its task (`AgentRunner._step_says`).
-# shortcut: told, not held - a step that wrote its test and ran none passes; `NOT_REPRODUCED`
-# holds it to a failing run on record.
+# Advice, not held: a step that wrote its test and ran none goes on - its lead is told
+# `NOT_REPRODUCED` and decides.
 REPRODUCE_FIRST = (
     "This step only shows the bug: write a test that fails because of it, run it, "
     "and report the failing output. Do not fix the bug in this step - the next step "
@@ -317,9 +297,9 @@ FIX_IN = (
     "The step before changed {files} beside its test: the fix may be in already. Run the failing "
     "test it wrote; where the fix holds, check it and finish - else fix it."
 )
-# A reproduce step that showed no failing test asks the user before its next step
-# (`reproduce_step.card`: Go on opens it, Ask for changes has the step again, Stop ends the run).
-NOT_SHOWN_CARD = "{team}: {step} is done - {why}. Go on to {next} with the {recipe} recipe?"
+# How such a step's why is told - to its lead under its report, and to the step after it under
+# its task (`reproduce_step.fixed_before`).
+UNSHOWN_TOLD = "KOLONİ's record: {why}."
 
 # What it changed in the recipe's copy stays there, taken in with the recipe's work.
 OUTRUN = (

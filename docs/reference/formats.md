@@ -16,7 +16,7 @@ hand. A file KOLONİ cannot read is listed with the reason.
       { "id": "test", "name": "Test it", "who": { "role": "Tester" }, "done_when": "no_findings" }
     ],
     "groups": [],
-    "ends": [{ "id": "end", "then": "in" }],
+    "ends": [{ "id": "end" }],
     "arrows": [
       { "from": "start", "to": "fix" },
       { "from": "fix", "to": "test" },
@@ -44,7 +44,9 @@ hand. A file KOLONİ cannot read is listed with the reason.
       Candidates attached to a step of that role; with a loop to itself (`{"from": "x", "to": "x", "rounds": 3}`,
       times back, so 4 rounds in all) as Evolve.
 - **groups** (at most 20): `id`, `name`, `pos`, `wait` (`all` or `first`). Steps join a group by its id.
-- **ends** (at most 10): `id`, `then` (`in`: take the work in; `report`: say what was found).
+- **ends** (at most 10): `id`. An end is where the team's lead reports what was found; what comes of the work is the
+  Orchestrator's to decide. A file written before 0.2.1 may still say `"then": "in"` or `"report"`: it is read and
+  dropped (one end since 0.2.1), and the file loses it the next time it is saved.
 - **arrows** (at most 200): `{"from", "to"}`.
 - **loops** (at most 20): `{"from", "to", "rounds"}`, going back, 1 to 5 rounds.
 - **checks** (before 0.2.0, optional): what a recipe's Checks step set - `tests`, `review`, `docs`, `ui`,

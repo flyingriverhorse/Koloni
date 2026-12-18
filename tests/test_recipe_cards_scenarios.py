@@ -1,7 +1,8 @@
 """Batch-17: a recipe's cards. G3 (`tasarim/specs/2026-10-25-referans-ikinci-tur.md`): a step whose
 provider is at its limit, or signed out, goes on with the same agent - at its reset, or signed in
-again - never on another model unasked. The user's Finish now on a looped recipe, and "Who checks?"
-where only the role that wrote the work could check it.
+again - never on another model unasked. The user's Finish now on a looped recipe; and, where only
+the role that wrote the work could check it, that role checks it - its lead told so (k-tarif: the
+"Who checks?" card is gone).
 """
 
 from datetime import UTC, datetime, timedelta
@@ -27,7 +28,7 @@ from tests.test_recipe_run_scenarios import (
     one_step,
     row,
 )
-from tests.test_spawn import begin, call, opens, spawn, step
+from tests.test_spawn import call, opens, spawn, step
 from tests.test_take_in_scenarios import LONG
 
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
@@ -284,84 +285,11 @@ def built_then_checked(client):
     )
 
 
-def test_who_checks_is_asked_where_only_the_writer_could_and_a_check_role_takes_its_place(
+def test_where_only_the_writer_could_check_it_checks_opened_anew_its_node_and_lead_say_so(
     make_client, wait_run, project_dir
 ):
-    client, _model = make_client(
-        {
-            "Lead": opens(LEAD),
-            LEAD: [
-                spawn("Coder", "build", "c1"),
-                spawn("Reviewer", "check it", "r1"),
-                text("done"),
-            ],
-            "Coder": [step(write("greet.py", "print('Hello')\n")), text("built")],
-            "Reviewer": [text(NONE)],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = manual(client, project_dir, (web, built_then_checked(client)))
-    card = asked(until(client, cid, asked))
-    assert card["question"].startswith(
-        "Web app: Check it: nobody but Coder, who did the work, can check it. Who checks?"
-    )
-    assert "Reviewer" in card["options"] and "Coder" not in card["options"]
-    assert card["options"][-2:] == ["Coder checks it itself", "Stop"] and len(card["options"]) == 6
-    answer(client, card, "reviewer")  # (written, not clicked: any check role that is on is taken)
-    snap = until(client, cid, over)
-    assert [a["role_name"] for a in snap["agents"] if a["depth"] == 2] == ["Coder", "Reviewer"]
-    assert "for Reviewer" in by_call(snap)[1][1] and not any(
-        s["own_check"] for s in row(snap)["steps"]
-    )
-    wait_run(client, cid, run_id)
-
-
-def test_at_full_auto_the_lead_picks_who_checks(make_client, wait_run, project_dir):
-    """K-fullauto-sorma 2: "Who checks?" is the Lead's at Full auto - a checker, never the writer
-    itself nor Stop (those are left off what it is offered)."""
-    from tests.test_lead_decides import says
-
-    client, _model = make_client(
-        {
-            # (the card is the Orchestrator's to answer at Full auto, its lead's call waiting)
-            "Lead": [
-                *opens(LEAD)[:1],
-                says("Reviewer", "A second pair of eyes."),
-                *opens(LEAD)[1:],
-            ],
-            LEAD: [
-                spawn("Coder", "build", "c1"),
-                spawn("Reviewer", "check it", "r1"),
-                text("done"),
-            ],
-            "Coder": [step(write("greet.py", "print('Hello')\n")), text("built")],
-            "Reviewer": [text(NONE)],
-        }
-    )
-    cid, run_id = begin(
-        client,
-        project_dir,
-        mode="full_auto",
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[
-            {
-                "team_id": teams_of(client)["Web app"]["id"],
-                "recipe_id": built_then_checked(client)["id"],
-            }
-        ],
-    )
-    snap = wait_run(client, cid, run_id, timeout=10)
-    (card,) = snap["questions"]
-    assert "Who checks?" in card["question"]
-    assert (card["answer"], card["lead_why"]) == ("Reviewer", "A second pair of eyes.")
-    assert [a["role_name"] for a in snap["agents"] if a["depth"] == 2] == ["Coder", "Reviewer"]
-    assert row(snap)["status"] == "done" and (project_dir / "greet.py").exists()
-
-
-def test_the_writer_checks_its_own_work_only_as_the_user_says_and_its_node_says_so(
-    make_client, wait_run, project_dir
-):
+    # k-tarif (block 14): no "Who checks?" card - the role that did the work checks, opened anew,
+    # and its lead is told that is the only role left to check it; it decides.
     client, _model = make_client(
         {
             "Lead": opens(LEAD),
@@ -373,17 +301,22 @@ def test_the_writer_checks_its_own_work_only_as_the_user_says_and_its_node_says_
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], built_then_checked(client))
     )
-    answer(client, asked(until(client, cid, asked)), "Coder checks it itself")
     snap = until(client, cid, over)
+    assert snap["questions"] == []  # (no card)
     assert [(s["id"], s["own_check"]) for s in row(snap)["steps"]] == [
         ("build", False),
         ("check", True),
         ("end", False),
     ]
+    assert (
+        "Check it: " + "the only role left to check it is the one that did the work"
+        in by_call(snap)[1][1]
+    ), by_call(snap)
+    assert [a["role_name"] for a in snap["agents"] if a["depth"] == 2] == ["Coder", "Coder"]
     wait_run(client, cid, run_id)
 
 
-def test_a_writer_only_review_fits_nobody_till_the_user_says_who_checks():
+def test_a_writer_only_review_fits_nobody_till_its_writer_is_let_check_it():
     from app.teams import recipe_run
     from tests.test_recipe_conditions import done
     from tests.test_recipe_run_scenarios import run_of
@@ -405,15 +338,16 @@ def test_a_writer_only_review_fits_nobody_till_the_user_says_who_checks():
     assert state["at"] == "build"  # (looked ahead, not moved)
     recipe_run.advance(state)
     assert recipe_run.open_to(state) == []
-    recipe_run.checks(state, "check", 0, None)
+    recipe_run.checks(state, "check", 0)
     assert recipe_run.open_to(state) == ["Coder"] and recipe_run.unchecked(state) == []
 
 
-def test_the_lead_is_told_the_way_on_is_the_steps_role_or_the_users_finish_now_or_stop(
+def test_the_lead_is_told_the_recipe_is_its_instructions_and_to_say_why_it_departs(
     make_client, wait_run, project_dir
 ):
     # R56 (live): refused another role, the Lead offered "(c) you approve me making the edit directly"; told
-    # "Stop here", it opened a Reviewer all the same.
+    # "Stop here", it opened a Reviewer all the same. (k-tarif: nothing is refused - the recipe is its
+    # instructions; where it departs it says why. Stop still holds.)
     client, model = make_client(
         {
             "Lead": opens(LEAD),
@@ -428,10 +362,9 @@ def test_the_lead_is_told_the_way_on_is_the_steps_role_or_the_users_finish_now_o
     offered = next(
         t["function"] for t in model.tool_args[1] if t["function"]["name"] == "spawn_agent"
     )  # (the lead's first call: the Orchestrator's opened it)
-    assert (
-        "the user's Finish now or Stop on the team - never offer the user a way round"
-        in offered["description"]
-    )
+    assert "A chosen team's recipe is your instructions" in offered["description"]
+    assert "say what and why in that agent's task and in your report" in offered["description"]
+    assert "never offer the user a way round" not in offered["description"]
     assert "When the user says to stop, open no other agent" in offered["description"]
 
 
@@ -527,7 +460,10 @@ def test_a_limit_still_reached_at_go_ons_time_with_credits_to_run_on_goes_on(
     assert "Coder replied:\n\nbuilt" in by_call(snap)[1][1]
 
 
-def test_who_checks_names_two_writers_and_stop_stops_the_recipe(make_client, wait_run, project_dir):
+def test_two_writers_check_their_own_work_with_no_card_their_lead_told(
+    make_client, wait_run, project_dir
+):
+    # (Before k-tarif: "nobody but Coder and Debugger, who did the work" on a card, with Stop.)
     from tests.test_recipe_run_scenarios import made, pair
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
@@ -535,9 +471,19 @@ def test_who_checks_names_two_writers_and_stop_stops_the_recipe(make_client, wai
     client, _model = make_client(
         {
             "Lead": opens(LEAD),
-            LEAD: [spawn("Coder", "a", "c1"), spawn("Debugger", "b", "d1"), text("done")],
+            LEAD: [
+                spawn("Coder", "a", "c1"),
+                spawn("Debugger", "b", "d1"),
+                step(
+                    call("spawn_agent", {"role": "Coder", "task": "check"}, "c2"),
+                    call("spawn_agent", {"role": "Debugger", "task": "check"}, "d2"),
+                ),
+                text("done"),
+            ],
             "Coder": [text("built a")],
             "Debugger": [text("built b")],
+            "Coder 2": [text(NONE)],
+            "Debugger 2": [text(NONE)],
         }
     )
     pair(client, None)
@@ -554,14 +500,14 @@ def test_who_checks_names_two_writers_and_stop_stops_the_recipe(make_client, wai
         ),
     )
     cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], recipe))
-    card = asked(until(client, cid, asked))
-    assert "nobody but Coder and Debugger, who did the work" in card["question"]
-    assert card["options"][-2:] == ["Coder and Debugger check it themselves", "Stop"]
-    answer(client, card, "Stop")
+    snap = wait_run(client, cid, run_id)
+    assert snap["questions"] == []
     assert (
-        row(wait_run(client, cid, run_id))["status"],
-        row(client.get(f"/api/conversations/{cid}").json())["why"],
-    ) == ("stopped", "Stopped by you")
+        "Check it: the only role left to check it is the one that did the work"
+        in by_call(snap)[2][1]
+    ), by_call(snap)
+    assert [s["own_check"] for s in row(snap)["steps"]] == [False, False, True, False]
+    assert row(snap)["status"] == "done", row(snap)
 
 
 def test_signed_out_is_reconnected_not_waited_for_whatever_window_is_full(

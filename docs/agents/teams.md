@@ -47,14 +47,14 @@ Each team has its own lead, shown as "*Team* lead". It runs the team where the c
 another team too, and whenever the team runs a recipe: "Runs its team’s recipe, one team in the chat
 too; with no recipe, steps in only when this team works beside another team - else the Orchestrator
 runs it." The Orchestrator then opens the lead with your message, and the lead opens the recipe's
-steps one after another. Switched off, the Orchestrator runs the team itself only where it has **No
+steps one after another - the recipe is its instructions; where it opens a role a step does not
+name or leaves a step out, the strip on the Canvas shows it and its report says why. Switched off, the Orchestrator runs the team itself only where it has **No
 recipe**; a recipe still runs under its lead.
 
 The lead works on a git branch of its own, and the steps' agents write in its worktree. When the recipe
 ends, the lead reports and the whole team's work waits on one card, the lead's
 (**Merge koloni/… into main?**): the Orchestrator takes it in with `take_in`, sends it back to the lead,
-or asks you - a recipe that ends **Ask me, then in** leaves it to `take_in` as any; KOLONİ does not make it ask you
-first. Two teams are two
+or asks you - its judgement, as for any work; KOLONİ does not make it ask you first. Two teams are two
 branches and two cards. See [How a recipe runs and ends](recipes.md#how-a-recipe-runs-and-ends).
 
 ## Teams for a chat

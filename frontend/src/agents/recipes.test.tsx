@@ -69,7 +69,7 @@ const FEATURE: Recipe = {
       step('ui', 'UI review', { group: 'g' }),
     ],
     groups: [{ id: 'g', name: 'All at once, wait for all', wait: 'all' }],
-    ends: [{ id: 'end', then: 'in' }],
+    ends: [{ id: 'end' }],
     arrows: [
       { from: 'start', to: 'build' },
       { from: 'build', to: 'g' },
@@ -146,7 +146,7 @@ test('the board lays parts out by rows from the start, a group’s steps inside 
   expect(places.build.y).toBeLessThan(places.g.y)
   expect(places.code).toMatchObject({ x: 12 })
   expect(places.ui.x).toBeGreaterThan(places.code.x) // two branches of one step each: side by side
-  expect(summary(FEATURE.graph)).toBe('Build it → 2 at once (≤2 rounds) → Ask me, then in')
+  expect(summary(FEATURE.graph)).toBe('Build it → 2 at once (≤2 rounds) → Tell me what was found')
 })
 
 // B-374: Checks = [Build it → Test it] ∥ [Write docs], the group going on once the first is done.
@@ -234,7 +234,7 @@ test('B-375: the one line shows a fork’s ways side by side, then where they me
       { id: 'g', name: 'Checks', wait: 'first' },
       { id: 'g1', name: 'All at once', wait: 'all' },
     ],
-    ends: [{ id: 'end', then: 'in' }],
+    ends: [{ id: 'end' }],
     arrows: [
       [START, 'g'],
       [START, 'g1'],
@@ -243,7 +243,7 @@ test('B-375: the one line shows a fork’s ways side by side, then where they me
       ['g1', 'end'],
     ].map(([from, to]) => ({ from, to })),
   }
-  expect(summary(twoGroups)).toBe('(3 at once ∥ 2 at once) → Ask me, then in')
+  expect(summary(twoGroups)).toBe('(3 at once ∥ 2 at once) → Tell me what was found')
   // A step forking into a line of two and one, met at a third.
   const diamond: RecipeGraph = {
     ...emptyGraph(),
@@ -254,7 +254,7 @@ test('B-375: the one line shows a fork’s ways side by side, then where they me
       step('c', 'Write docs'),
       step('d', 'Review'),
     ],
-    ends: [{ id: 'end', then: 'in' }],
+    ends: [{ id: 'end' }],
     arrows: [
       ['start', 'a'],
       ['a', 'b'],
@@ -265,7 +265,7 @@ test('B-375: the one line shows a fork’s ways side by side, then where they me
       ['d', 'end'],
     ].map(([from, to]) => ({ from, to })),
   }
-  expect(summary(diamond)).toBe('Build it → (Test it → Fix it ∥ Write docs) → Review → Ask me, then in')
+  expect(summary(diamond)).toBe('Build it → (Test it → Fix it ∥ Write docs) → Review → Tell me what was found')
 })
 
 test('parts no arrow from the start reaches are laid out under it along their own arrows, no row wider than four (B-108)', () => {
@@ -275,7 +275,7 @@ test('parts no arrow from the start reaches are laid out under it along their ow
     version: 1,
     steps: ten,
     groups: [],
-    ends: [{ id: 'end', then: 'in' }],
+    ends: [{ id: 'end' }],
     arrows,
     loops: [],
   }
@@ -445,11 +445,11 @@ test('a recipe drawn: steps added and connected, its Who, a loop’s round limit
   fireEvent.click(screen.getByRole('button', { name: '+ Loop back' }))
   fireEvent.change(within(panel()).getByRole('combobox', { name: 'At most' }), { target: { value: '3' } })
   expect(within(panel()).getByLabelText('Loops back to')).toHaveDisplayValue('to Code it, with the findings')
-  fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ End' }))
   // An arrow drawn from the panel: from the start to the end as well, then taken away.
   fireEvent.click(part(/^Your message/))
   fireEvent.change(within(panel()).getByLabelText('Add an arrow to'), { target: { value: 'end1' } })
-  fireEvent.click(within(panel()).getByRole('button', { name: 'No arrow to Ask me, then in' }))
+  fireEvent.click(within(panel()).getByRole('button', { name: 'No arrow to Tell me what was found' }))
   fireEvent.change(screen.getByLabelText('Recipe’s name'), { target: { value: 'Mine' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
   await waitFor(() => expect(given.saveRecipe).toHaveBeenCalled())
@@ -478,7 +478,7 @@ test('a step marked to run only if the step before found a problem says so on it
   expect(only).not.toBeChecked()
   fireEvent.click(only)
   expect(part(/^Fix it/)).toHaveTextContent('only if the step before found a problem')
-  fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ End' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
   await waitFor(() => expect(given.saveRecipe).toHaveBeenCalled())
   const [, body] = (given.saveRecipe as ReturnType<typeof vi.fn>).mock.calls[0]
@@ -502,7 +502,7 @@ test('K-rol-cogul: a role’s step draws at most 1 to 5 of it, said on its card;
   ).toEqual(['1 agent', '2 agents', '3 agents', '4 agents', '5 agents'])
   fireEvent.change(most, { target: { value: '2' } })
   expect(part(/^Build it/)).toHaveTextContent('Coder, up to 2')
-  fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ End' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
   await waitFor(() => expect(given.saveRecipe).toHaveBeenCalled())
   const [, body] = (given.saveRecipe as ReturnType<typeof vi.fn>).mock.calls[0]
@@ -531,7 +531,7 @@ test('K-evrim: + Candidates attaches 2 to 5 of the step’s role, said on its ca
   fireEvent.change(most, { target: { value: '3' } })
   expect(part(/^Candidates on Build it: 3 candidates, best one goes on$/)).toBeInTheDocument()
   // (With it chosen, a new part hangs after its step.)
-  fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ End' }))
   fireEvent.click(part(/^Build it/))
   expect(within(panel()).queryByLabelText('At most of its role')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
@@ -561,7 +561,7 @@ test('K-evrim: + Evolve has its rounds in all and a target; no other step goes r
   expect(within(attached()).getByLabelText('Target score')).toHaveValue(80)
   fireEvent.change(within(attached()).getByLabelText('Target score'), { target: { value: '85' } })
   fireEvent.change(within(attached()).getByRole('combobox', { name: 'Rounds' }), { target: { value: '4' } })
-  fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ End' }))
   fireEvent.click(part(/^Build it/))
   expect(within(panel()).queryByLabelText('Loops back to')).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
@@ -633,7 +633,7 @@ test('K-evrim-model: the candidates’ models are the Lead’s, the same, or you
     target: { value: '2' },
   })
   expect(within(each()).queryByLabelText('Candidate 3’s model')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ End' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
   await waitFor(() => expect(given.saveRecipe).toHaveBeenCalled())
   const [, body] = (given.saveRecipe as ReturnType<typeof vi.fn>).mock.calls[0]
@@ -684,8 +684,8 @@ test('a part’s panel: If it fails, Ask me to approve, a candidate’s model ta
   fireEvent.click(within(panel()).getByRole('button', { name: 'Remove it' }))
   expect(screen.getByRole('complementary', { name: 'Recipe part' })).toHaveTextContent(/^Choose a part of the drawing/)
   fireEvent.click(part(/^Build it/))
-  fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
-  fireEvent.change(within(panel()).getByLabelText('How it ends'), { target: { value: 'report' } })
+  fireEvent.click(screen.getByRole('button', { name: '+ End' }))
+  expect(within(panel()).queryByLabelText('How it ends')).toBeNull() // (one end since k-tarif)
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
   await waitFor(() => expect(given.saveRecipe).toHaveBeenCalled())
   const [, body] = (given.saveRecipe as ReturnType<typeof vi.fn>).mock.calls[0]
@@ -697,7 +697,8 @@ test('a part’s panel: If it fails, Ask me to approve, a candidate’s model ta
       who: { candidates: 'Coder', most: 2, models: [{ provider_id: 'local', model_id: null }] },
     }),
   ])
-  expect(body.graph.ends).toEqual([expect.objectContaining({ then: 'report' })])
+  expect(body.graph.ends).toHaveLength(1)
+  expect(body.graph.ends[0]).not.toHaveProperty('then') // (one end since k-tarif)
 })
 
 test('B-388: I pick each offers no provider whose agent of the role works in the project itself, not a copy', () => {
@@ -775,7 +776,7 @@ test('K-tarif-kol: an arrow drawn inside a group from its step’s panel, and th
   fireEvent.click(part(/^Second at once/))
   expect(panel()).toHaveTextContent('the work of First at once')
   fireEvent.click(part(/^All at once, first one done/)) // (its default name says it)
-  fireEvent.click(screen.getByRole('button', { name: '+ Ask me' }))
+  fireEvent.click(screen.getByRole('button', { name: '+ End' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save recipe' }))
   await waitFor(() => expect(given.saveRecipe).toHaveBeenCalled())
   const [, body] = (given.saveRecipe as ReturnType<typeof vi.fn>).mock.calls[0]
@@ -811,9 +812,9 @@ test('a recipe of yours is deleted only once you say so again', async () => {
 })
 
 test('what the server says keeps it from running is shown at its step', async () => {
-  const refused = new ApiError(422, 'Build it: “Wizard” is no role here; The recipe has no end: add one (+ Ask me)', [
+  const refused = new ApiError(422, 'Build it: “Wizard” is no role here; The recipe has no end: add one (+ End)', [
     { loc: ['body', 'graph'], msg: 'Build it: “Wizard” is no role here', at: 'build' },
-    { loc: ['body', 'graph'], msg: 'The recipe has no end: add one (+ Ask me)', at: null },
+    { loc: ['body', 'graph'], msg: 'The recipe has no end: add one (+ End)', at: null },
   ])
   draw(actions({ saveRecipe: vi.fn().mockRejectedValue(refused) }))
   fireEvent.click(screen.getByRole('button', { name: 'Copy it' }))
@@ -821,9 +822,7 @@ test('what the server says keeps it from running is shown at its step', async ()
   // (R57: the first part it is about is chosen, its words in its panel - none under the node, over its arrows)
   expect(await screen.findByText('Build it: “Wizard” is no role here')).toBeVisible()
   expect(within(panel()).getByRole('alert')).toHaveTextContent('“Wizard” is no role here')
-  expect(screen.getAllByRole('alert').map(one => one.textContent)).toContain(
-    'The recipe has no end: add one (+ Ask me)',
-  )
+  expect(screen.getAllByRole('alert').map(one => one.textContent)).toContain('The recipe has no end: add one (+ End)')
   // (the node's ⚠ comes in React Flow's own update after the words: on a busy machine, a moment later)
   await waitFor(() =>
     expect(document.querySelector('.react-flow__node[data-id="build"] [role="img"]')).toHaveAccessibleName(
@@ -1012,10 +1011,10 @@ test('whose each recipe is; a ready one says so, with Delete but no Save; its co
   expect(screen.getByRole('alert')).toHaveTextContent(/^bad\.json: not a recipe$/)
   const item = (name: RegExp) => screen.getByRole('button', { name })
   expect(item(/^Feature/)).toHaveTextContent(
-    /^FeatureBuild it → 2 at once \(≤2 rounds\) → Ask me, then in · 3–9 agents · ready$/,
+    /^FeatureBuild it → 2 at once \(≤2 rounds\) → Tell me what was found · 3–9 agents · ready$/,
   )
-  expect(item(/^Mine/)).toHaveTextContent(/then in · 1 agent · yours$/)
-  expect(item(/^Fix/)).toHaveTextContent(/then in · this folder’s$/)
+  expect(item(/^Mine/)).toHaveTextContent(/was found · 1 agent · yours$/)
+  expect(item(/^Fix/)).toHaveTextContent(/was found · this folder’s$/)
   expect(item(/^Feature/).className).toBe('recipe-item recipe-item-chosen')
   expect(item(/^Mine/).className).toBe('recipe-item')
   expect(item(/^Mine/)).toHaveAttribute('aria-pressed', 'false')
@@ -1036,7 +1035,7 @@ test('whose each recipe is; a ready one says so, with Delete but no Save; its co
   expect(screen.getByRole('button', { name: '+ Loop back' })).toBeDisabled()
   fireEvent.click(part(/^Build it/))
   expect(screen.getByRole('button', { name: '+ Loop back' })).toBeDisabled()
-  fireEvent.click(part(/^Ask me, then in/))
+  fireEvent.click(part(/^Tell me what was found/))
   expect(screen.getByRole('button', { name: '+ Loop back' })).toBeEnabled()
   expect(screen.getByLabelText('Where it is kept')).toHaveValue('koloni')
   fireEvent.change(screen.getByLabelText('Where it is kept'), { target: { value: 'folder' } })
@@ -1077,7 +1076,7 @@ test('K-uzman: a step of the team’s experts says whose, and its Who keeps it',
         step('check', 'Experts check the plan', { who: { experts: 'all' }, done_when: 'no_findings' }),
       ],
       groups: [],
-      ends: [{ id: 'end', then: 'in' }],
+      ends: [{ id: 'end' }],
       arrows: [
         { from: 'start', to: 'learn' },
         { from: 'learn', to: 'check' },
@@ -1180,7 +1179,7 @@ const above = (graph: RecipeGraph, top: string, below: string) => {
   return places[top].y + places[top].h <= places[below].y
 }
 
-// k-tahta-ust-uste: no two parts of the board drawn on one another (an end not joined yet, a new recipe's "+ Ask me") ---------------
+// k-tahta-ust-uste: no two parts of the board drawn on one another (an end not joined yet, a new recipe's "+ End") ---------------
 
 /** The board's parts that are drawn on one another, as "a/b" pairs - a step's comb a part too; a group's steps and combs among
  * themselves, placed inside it (and a comb out of its group, "comb/group"). */
@@ -1270,9 +1269,9 @@ test('k-tahta-ust-uste: no two parts of the board are drawn on one another - an 
   }
   const states: Record<string, RecipeGraph> = {
     'an empty recipe': emptyGraph(),
-    'a new recipe, + Ask me with nothing chosen': loneEnd,
-    '+ Ask me with the start chosen': joined,
-    '+ Ask me twice, the second with the first end chosen': addEnd(joined, joinedEnd)[0],
+    'a new recipe, + End with nothing chosen': loneEnd,
+    '+ End with the start chosen': joined,
+    '+ End twice, the second with the first end chosen': addEnd(joined, joinedEnd)[0],
     'two ends, neither joined': addEnd(loneEnd, null)[0],
     'a step, then an end joined to it': addEnd(one, first)[0],
     'a step, then an end not joined': addEnd(one, null)[0],
@@ -1315,7 +1314,7 @@ test('k-tahta-ust-uste: no two parts of the board are drawn on one another - an 
 })
 
 test('k-tahta-ust-uste: every board the toolbar and arrows can draw, up to three steps and an end - no two parts on one another', () => {
-  // Every graph from an empty recipe by + Step, + At once, + Ask me (after each part, or nothing chosen) and each arrow the board
+  // Every graph from an empty recipe by + Step, + At once, + End (after each part, or nothing chosen) and each arrow the board
   // lets be drawn; a loop is drawn beside the parts, not laid out. (~4300 boards; four steps or two ends grow it past a second.)
   const key = (graph: RecipeGraph) =>
     JSON.stringify([
