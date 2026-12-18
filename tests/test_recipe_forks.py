@@ -329,7 +329,7 @@ def test_r172_the_second_group_runs_beside_the_first_and_both_go_to_the_end(
     steps = row(snap)["steps"]
     assert [(one["name"], one["state"], one["group"]) for one in steps] == [
         ("Checks + All at once", "done", True),
-        ("You", "done", False),
+        ("Report", "done", False),  # (one end since k-tarif: "You" was an "in" end's)
     ]
     assert strip_of(snap) == [
         [("Build it", "stopped"), ("Test it", "stopped")],

@@ -35,7 +35,6 @@ from app.agent.cards import (
     _unasked,
 )
 from app.agent.chain import chain_of
-from app.agent.chat_rows_mixin import STEP_TO_LEAD
 from app.agent.ctx import Ctx, _NobodyToAsk, _through_stops
 from app.agent.merge import _merge_file
 from app.agent.model_gate import carried, for_agent, listed_as, on_list
@@ -64,7 +63,6 @@ from app.agent.words import (
     STOPPED_BY,
     TEAM_STOPPED,
     TURN_ANSWERED,
-    UNCHECKED,
 )
 from app.api.usage import over_month, past_its_limit
 from app.checked import ledger
@@ -108,7 +106,6 @@ from app.teams.roles import (
     effective_tools,
     find_agent_role,
     find_role,
-    is_judge,
     list_roles,
     names_said,
     shown_name,
@@ -147,11 +144,6 @@ if TYPE_CHECKING:
     from app.agent import AgentRunner
 
 log = logging.getLogger("app.agent")
-
-NOT_CHECKED = (
-    "{name} said it found nothing but not what it checked (no `Checked:` line): "
-    "that is no pass - its review counts as findings left"
-)
 
 # Said to the opener with the result of a spawn_agent where its role's skills were not all given.
 SKILLS_LEFT_OUT = "\n\nSkills: {given} given; left out: {left}."
@@ -233,12 +225,6 @@ BRANCH_ON = "{done} was done: KOLONİ opened {roles} for {step}, next in its bra
 GROUP_BEING_OPENED = (
     "{role} is not opened again: KOLONİ opened it beside another of its step's "
     "roles, all at once, and its report comes with that call's result"
-)
-# A role the user named, of a chat team with a lead, refused to the Orchestrator.
-NAMED_TO_LEAD = (
-    "{role} is in {team}, which its lead runs: hand it to {lead} - open {lead} "
-    "with the work and what the user said of {role} - and tell the user: “{role} is "
-    "in {team}: I handed it to its lead”"
 )
 LEAD_BEING_OPENED = (
     "{lead} is not opened again: KOLONİ is opening it beside another team's "
@@ -702,52 +688,6 @@ class SpawnMixin:
         ):
             return frozenset()
         return self._named(session, ctx.run_id)
-
-    def _to_its_lead(self: "AgentRunner", session, ctx: Ctx, role: Role) -> str | None:
-        """A role the user's message names, of a chat team with a lead, is handed to that lead
-        where the message's names pass for nobody (`_names_past`): what the Orchestrator is told,
-        refused it (`NAMED_TO_LEAD`). In a chat of one team whose recipe its lead runs, a step's
-        role the door shuts for that alone is handed to it (`STEP_TO_LEAD`); any other refusal
-        keeps its own words. None: not the Orchestrator, or no such role."""
-        rows = [] if ctx.depth else self._rows(session, ctx.cid)
-        if len(rows) == 1 and rows[0][2] and self._a_step_shut(session, ctx, role, rows[0]):
-            found = self._recipe_of(session, rows[0][0], rows[0][1])
-            return STEP_TO_LEAD.format(
-                role=role.name,
-                team=rows[0][1].name,
-                recipe=found[0] if found else "own",
-                lead=rows[0][2].name,
-            )
-        if (
-            ctx.depth
-            or role.name.casefold() not in self._named(session, ctx.run_id)
-            or (self._names_past(session, ctx))
-        ):
-            return None
-        return next(
-            (
-                NAMED_TO_LEAD.format(role=role.name, team=team.name, lead=lead.name)
-                for _row, team, lead in self._rows(session, ctx.cid)
-                if lead and role.name in team_roles(session, team)
-            ),
-            None,
-        )
-
-    def _a_step_shut(self: "AgentRunner", session, ctx: Ctx, role: Role, row) -> bool:
-        """Whether the door's refusal of `role` is the recipe's step's own (`closed`): a role of a
-        step of the row's recipe, on, not the Judge, not named by the user, not open now."""
-        door, named = self._door(session, ctx), self._names_past(session, ctx)
-        found = self._recipe_of(session, row[0], row[1])
-        steps = {(recipe_run.role_of(s) or "").casefold() for s in found[1].steps} if found else ()
-        wanted = role.name.casefold()
-        return (
-            wanted in steps
-            and role.enabled
-            and not is_judge(role)
-            and wanted not in named
-            and door.step is not None
-            and wanted not in door.step[0]
-        )
 
     def _open_roles(self: "AgentRunner", session, ctx: Ctx, now: bool = False) -> list[str]:
         """The roles an agent of this turn may be opened in, by the names agents are shown:
@@ -1368,9 +1308,6 @@ class SpawnMixin:
                 shut = (
                     self._outrun_role(session, ctx, role) or closed(role, door, named) or untiered
                 )
-                shut = shut and (self._to_its_lead(session, ctx, role) or shut)
-                if shut and door.step is not None and role.name.casefold() not in door.step[0]:
-                    self._refused_roles.setdefault(ctx.run_id, set()).add(role.name)
             # The sub-agent's own model (its role's choice, else the tier, else the
             # conversation's), and what may be picked for it instead: what the table of who
             # uses what shows - for this turn, and for the tools this opener leaves it.
@@ -1700,10 +1637,10 @@ class SpawnMixin:
         if way:
             # (Seen live: told none of this, a lead set out to write a page itself.)
             task += (
-                "\n\nYour team's recipe, which KOLONİ keeps you to one step after another "
-                f"(spawn_agent opens only the step's roles): {way}. Its roles do the "
+                "\n\nYour team's recipe, your instructions for the work, one step after another: "
+                f"{way}. Its roles do the "
                 "work, with the tools you are not given (writing files, running commands) "
-                "- you write no file yourself and ask the user nothing. Report to the "
+                "- you write no file yourself. Report to the "
                 "Orchestrator when it is at its end."
             )
         elif members:
@@ -2235,8 +2172,8 @@ class SpawnMixin:
                 raise
             finally:
                 self.claims.returned(ctx.agent_id, child.agent_id)
-        if UNCHECKED in (found or ()):
-            looked += "\n\n" + NOT_CHECKED.format(name=child.name)
+        if status == "completed":
+            looked += self._record_told(child)  # (facts told, nothing held)
         # Where a chat team's recipe is now, after this agent.
         looked += await self._after_step(ctx, child, status == "completed", found)
         # (A candidate of the user's /candidates: KOLONİ's measure - the last, its order.)

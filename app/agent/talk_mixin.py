@@ -119,21 +119,20 @@ def _named(name: str) -> str:
 
 
 # What a recipe's runner is told with where its recipe is (else an Orchestrator asks mid-recipe
-# whether to copy the work into the project, then ends its turn). (Seen live: in Manual an
-# Orchestrator reviewed the work itself instead of running the chosen recipe.)
+# whether to copy the work into the project, then ends its turn). The recipe is its instructions
+# (k-tarif): nothing refuses another way; where it departs, it says why, and the strip shows the
+# steps as they ran.
 RECIPE_RULES = (
-    "Work a chosen team's recipe covers runs through the recipe: open its step's "
-    "roles - never do a step's work (writing, reviewing, testing) yourself in its "
-    "place. "
-    "While a recipe runs, do not ask the user yourself (no ask_user): the recipe "
-    "asks at its Ask me steps. Its work waits on its lead's branch card, for the "
-    "Orchestrator's take_in or the user's Merge - never offer to copy it in another way. "
-    "Go on step by step to its end. With findings left it goes back along its loop by "
-    "itself: open the step it names - never end your turn to ask the user what to do "
-    "with them; your report says them and the Orchestrator decides. A role the step "
-    "does not name is refused: the way on is the step's own role, or the user's Finish "
-    "now or Stop on the team - never offer the user a way round the recipe (you or another role "
-    "doing the step's work). When the user says to stop, open no other agent"
+    "A chosen team's recipe is your instructions for the work it covers: open each step's "
+    "roles, step by step to its end. Where the work needs another way - a role the step does "
+    "not name, a step left out or done another way - you may take it: say what and why in "
+    "that agent's task and in your report; the strip shows the steps as they ran. An Ask me "
+    "step is the user's own approval: where you leave the order past one, ask the user "
+    "yourself with ask_user first. Its work "
+    "waits on its lead's branch card, for the Orchestrator's take_in or the user's Merge - "
+    "never offer to copy it in another way. With findings left it goes back along its loop by "
+    "itself: open the step it names; your report says them and the Orchestrator decides. When "
+    "the user says to stop, open no other agent"
 )
 
 log = logging.getLogger(__name__)
@@ -424,27 +423,10 @@ class TalkMixin:
         running: bool,
     ) -> None:
         """In a recipe's step (`Door.step`), tell spawn_agent where the recipe is: the step now,
-        the roles refused in this turn that the step does not name, and, while the recipe runs,
-        its rules (`RECIPE_RULES`)."""
-        # Where the chat's recipes are, read at every step as the roles are - and the roles
-        # refused in this turn, else one of them is asked for again first.
-        refused = sorted(
-            role
-            for role in self._refused_roles.get(ctx.run_id, ())
-            if role.casefold() not in step[0]
-        )
+        and, while the recipe runs, how it is read (`RECIPE_RULES`)."""
+        # Where the chat's recipes are, read at every step as the roles are.
         for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
-            spawn["description"] += (
-                f"\nNow: {step[1]}."
-                + (
-                    f"\nRefused in this turn, and no role of this step either: "
-                    f"{', '.join(refused)}. Do not ask for {'it' if len(refused) == 1 else 'them'}"
-                    " again here: open the step's own roles."
-                    if refused
-                    else ""
-                )
-                + (f"\n{RECIPE_RULES}." if running else "")
-            )
+            spawn["description"] += f"\nNow: {step[1]}." + (f"\n{RECIPE_RULES}." if running else "")
             if (
                 not ctx.depth and ASK_ME_SAID in step[1]
             ):  # (a recipe's lead to open: `_ask_me_said`)

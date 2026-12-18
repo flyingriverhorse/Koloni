@@ -1,8 +1,8 @@
 """The ready Bugfix's two steps, as a tester met them (10 Dec 2026): Reproduce it with a failing
 test, then Fix it. A failing test on record opens Fix it; a Debugger that fixed the bug too in its
 step (red, then green) goes on to Fix it, which checks that fix; one that showed no failing test
-asks the user - Go on to Fix it, Ask for changes, Stop - before the work is ever called ready. No
-row says "ready" with a step still to come. The team's lead runs the row (T1, `k-tarif-lider`): the
+is a measured fact told to its lead and to Fix it, which starts - the card that asked before Fix it
+went with k-tarif (block 13). No row says "ready" with a step still to come. The team's lead runs the row (T1, `k-tarif-lider`): the
 steps are opened under it."""
 
 import json
@@ -12,14 +12,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import reproduce_step
-from app.agent.words import FIX_IN, NOT_REPRODUCED, TESTS_CHANGED
+from app.agent.words import FIX_IN, NOT_REPRODUCED, TESTS_CHANGED, UNSHOWN_TOLD
 from app.config import load_settings
 from app.llm.model_native import ClaudeNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
 from app.teams import recipe_run
-from app.teams.recipe_run import BY_YOU
 from app.teams.roles import Door, closed
 from tests.conftest import over
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
@@ -41,15 +39,16 @@ from tests.test_recipe_proof_scenarios import (
     opened,
     ran_tests,
     scripts,
+    told,
 )
-from tests.test_recipe_run_scenarios import answer, asked, by_call, row, strip
+from tests.test_recipe_run_scenarios import by_call, row, strip
 from tests.test_spawn import call, opens, role_id, step, under
 from tests.test_take_in_scenarios import needs_git
 
 GREEN = Script(["1 passed\n"], exit_code=0)
 TEST = "tests/test_repro.py"
 RUN = f"{PYTEST} {TEST}"
-NOT_SHOWN = f"Not checked: {NOT_REPRODUCED['what']}"
+NOT_SHOWN = UNSHOWN_TOLD.format(why=NOT_REPRODUCED)
 ALL_DONE = [("reproduce", "done", 0), ("fix", "done", 0), ("end", "done", 0)]
 LEAD = "Backend / API lead"
 
@@ -88,11 +87,6 @@ def approving(client, cid, there):
                 f"/api/commands/{ran['id']}/approve", json={"remember": False}, headers=OWN
             )
             assert approved.status_code == 200, approved.text
-
-
-def card_at_reproduce(client, cid):
-    """Its own commands approved, the reproduce step's card."""
-    return approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
 
 
 def test_a_failing_test_on_record_opens_fix_it(make_client, wait_run, project_dir):
@@ -139,51 +133,39 @@ def test_a_debugger_that_fixed_it_too_goes_on_to_fix_it_which_checks_it(
     assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
 
 
-def test_no_failing_test_asks_before_fix_it_and_go_on_opens_it(make_client, wait_run, project_dir):
-    # (c) Its test passed: no bug shown - the user is asked with Fix it still to come.
+def test_no_failing_test_is_told_to_the_lead_and_to_fix_it_which_starts(
+    make_client, wait_run, project_dir
+):
+    # (c) Its test passed: no bug shown. Until k-tarif a card asked the user with Fix it still to
+    # come; now its lead is told the fact under its report, Fix it under its task, and it goes on -
+    # the lead's decision, on record in what it was told and in Fix it's task.
     client, cid, run_id = bugfix(make_client, project_dir, passing(), [GREEN], mode="full_auto")
-    snap = card_at_reproduce(client, cid)
-    card = asked(snap)
-    assert card["options"] == ["Go on", "Ask for changes", "Stop"], card
-    assert card["question"] == (
-        f"Backend / API: Reproduce it with a failing test is done - {NOT_REPRODUCED['what']}"
-        ". Go on to Fix it with the Bugfix recipe?"
-    )
-    state = row(snap)
-    assert state["status"] == "running" and strip(state) == [
-        ("reproduce", "now", 0),
-        ("fix", "next", 0),
-        ("end", "next", 0),
-    ], state
-    answer(client, card, "Go on")
     snap = wait_run(client, cid, run_id)
+    assert not [q for q in snap["questions"] if "Go on to" in q["question"]]  # (no card)
     assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
-    # (At its end the user still hears no bug was shown - the row's why; T2: no Take in card.)
-    assert (row(snap)["status"], row(snap)["why"]) == ("done", NOT_SHOWN), row(snap)
-    assert strip(row(snap)) == ALL_DONE, row(snap)
+    assert NOT_SHOWN in told(snap, "Debugger")
+    assert NOT_SHOWN in agent(snap, "Coder")["task"]
+    assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
+    # (On the row's why too, as before k-tarif: the page shows it, the Orchestrator is told it.)
+    assert row(snap)["why"] == NOT_REPRODUCED, row(snap)
 
 
-def test_no_failing_test_and_stop_ends_the_run_there(make_client, wait_run, project_dir):
-    client, cid, run_id = bugfix(make_client, project_dir, passing(), [GREEN], mode="full_auto")
-    snap = card_at_reproduce(client, cid)
-    answer(client, asked(snap), "Stop")
-    snap = wait_run(client, cid, run_id)
-    assert opened(snap, 2) == ["Debugger"], by_call(snap)
-    assert (row(snap)["status"], row(snap)["why"]) == ("stopped", BY_YOU), row(snap)
-
-
-def test_a_row_with_no_step_open_tells_no_role_to_open():
-    # (Seen live: "the Bugfix recipe ... is ready: the Debugger role is not one of its roles now -
-    # open the step's role named there now" - a ready row offers none.)
-    debugger = SimpleNamespace(name="Debugger", builtin=False, enabled=True)
+def test_a_running_recipe_refuses_no_role_and_opens_its_steps_whatever_team():
+    # (Until k-tarif a recipe's step was the door: "the Debugger role is not one of its roles
+    # now - open the step's role named there now", and none at all where no step was open. The
+    # recipe is its runner's instructions now: nothing is refused for it.)
+    debugger = SimpleNamespace(name="Debugger", builtin=False, enabled=True, teams=[])
     where = "the Bugfix recipe of Web app is ready"
-    said = closed(debugger, Door([], step=(frozenset(), where)), frozenset())
-    assert said == (
-        f"{where}: the Debugger role is not one of its roles now - none of its steps is open: "
-        "open no agent for it"
+    assert closed(debugger, Door([], step=(frozenset(), where)), frozenset()) is None
+    assert closed(debugger, Door([], step=(frozenset({"coder"}), where)), frozenset()) is None
+    # (The step's own role opens whatever team it is in - the chat's teams hold any other.)
+    other = SimpleNamespace(id="o", lead_role_id=None, lead_may_pick=False, name="Other")
+    team = SimpleNamespace(id="w", lead_role_id=None, lead_may_pick=False, name="Web app")
+    coder = SimpleNamespace(id="c", name="Coder", builtin=False, enabled=True, teams=[other])
+    assert closed(coder, Door([team], step=(frozenset({"coder"}), where)), frozenset()) is None
+    assert "neither in nor the lead" in (
+        closed(coder, Door([team], step=(frozenset({"tester"}), where)), frozenset()) or ""
     )
-    said = closed(debugger, Door([], step=(frozenset({"coder"}), where)), frozenset())
-    assert said is not None and "open the step's role named there now" in said
 
 
 # A red run shows the bug only where the test files it names are unchanged since it ran (review of
@@ -307,18 +289,12 @@ def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
     client, cid, run_id = bugfix(
         make_client, project_dir, [*debugger, text("done")], runs, "full_auto"
     )
-    snap = approving(
-        client,
-        cid,
-        lambda s: (asked(s) and "Go on" in asked(s)["options"]) or over(s),
-    )
-    if want != "in":
-        said = TESTS_CHANGED.split("(")[0] if want == "held" else NOT_REPRODUCED["what"]
-        assert said in asked(snap)["question"], asked(snap)
-        assert opened(snap, 2) == ["Debugger"], by_call(snap)
-        answer(client, asked(snap), "Stop")
-    else:
-        assert opened(snap, 2) == ["Debugger", "Coder"], (by_call(snap), asked(snap))
+    snap = approving(client, cid, over)
+    # (k-tarif: what is measured is told to the lead and to Fix it, which starts either way.)
+    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
+    said = TESTS_CHANGED.split("(")[0] if want == "held" else NOT_REPRODUCED
+    assert (said in told(snap, "Debugger")) is (want != "in"), told(snap, "Debugger")
+    assert (said in agent(snap, "Coder")["task"]) is (want != "in")
     wait_run(client, cid, run_id)
 
 
@@ -336,8 +312,9 @@ def test_fix_it_hears_the_fix_may_be_in_not_on_a_loops_round(make_client, wait_r
     assert FIX_IN.split("{")[0] not in agent(snap, "Coder 2")["task"], agent(snap, "Coder 2")
 
 
-def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
-    # (Two agents at the step, the one that showed no bug back first: the card still asks.)
+def test_a_rows_why_outlives_a_last_reviews_findings():
+    # (A why the row holds - a check that failed, unchecked - is kept as a last review's
+    # findings add to it. Until k-tarif the reproduce card's Go on set it too.)
     from tests.test_recipe_conditions import done
     from tests.test_recipe_run_scenarios import run_of
     from tests.test_recipes_scenarios import graph
@@ -352,10 +329,6 @@ def test_the_card_hears_every_agent_of_the_step_and_its_why_outlives_findings():
             [("start", "fix"), ("fix", "code"), ("code", "end")],
         )
     )
-    state["here"] = [{"unshown": NOT_SHOWN}, {"unshown": None}, {}]
-    assert reproduce_step.unshown(state) == NOT_SHOWN
-    state["here"] = []
-    # (After Go on: `unchecked` and the why kept - a last review's findings add to it.)
     state["unchecked"], state["why"] = True, NOT_SHOWN
     done(state, "Coder")
     recipe_run.advance(state)
@@ -398,8 +371,8 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
     client, cid, run_id = bugfix(
         make_client, project_dir, [RED_W, red_then_gut, text("done")], [REPRO], "full_auto"
     )
-    snap = approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
-    assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in asked(snap)["question"], asked(snap)
+    snap = approving(client, cid, over)
+    assert TESTS_CHANGED.format(files=f'"{TEST}"') in told(snap, "Debugger"), by_call(snap)
     from app.db.models import ConversationTeam
 
     with client.app.state.session_factory() as session:
@@ -411,7 +384,6 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
     debugger = next(one for one in snap["agents"] if one["role_name"] == "Debugger")
     assert debugger["copy"] is None, debugger["copy"]
     assert (project_dir / TEST).read_text(encoding="utf-8") == "def test_calc(): pass\n"
-    answer(client, asked(snap), "Stop")
     wait_run(client, cid, run_id)
 
 
@@ -445,8 +417,8 @@ def test_on_a_git_project_the_red_is_kept_and_scanned_off_the_event_loop(
     client, cid, run_id = bugfix(
         make_client, repo, [RED_W, red_then_gut, text("done")], [REPRO], "full_auto"
     )
-    snap = approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
-    assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in asked(snap)["question"], asked(snap)
+    snap = approving(client, cid, over)
+    assert TESTS_CHANGED.format(files=f'"{TEST}"') in told(snap, "Debugger"), by_call(snap)
     assert on_loop and not any(on_loop), on_loop
     # (where it worked: its lead's branch's worktree - its gutted test is not in the project)
     states = {one["name"]: (one["copy"] or {}).get("state") for one in snap["agents"]}
@@ -454,7 +426,6 @@ def test_on_a_git_project_the_red_is_kept_and_scanned_off_the_event_loop(
     assert not (repo / TEST).exists() or (repo / TEST).read_text(encoding="utf-8") != (
         "def test_calc(): pass\n"
     )
-    answer(client, asked(snap), "Stop")
     wait_run(client, cid, run_id)
 
 
@@ -579,26 +550,19 @@ def test_a_cli_sessions_red_through_koloni_s_tool_is_kept_as_it_ended(
     else:
         client = cli_debugger(Session(made), runs)
     cid, run_id = bugfix_run(client, project_dir, mode="full_auto", ready=True)
-    snap = approving(
-        client,
-        cid,
-        lambda s: (asked(s) and "Go on" in asked(s)["options"]) or over(s),
-    )
-    question = (asked(snap) or {}).get("question")
+    snap = approving(client, cid, over)
+    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)  # (k-tarif: told, not held)
     if want == "in":
-        assert opened(snap, 2) == ["Debugger", "Coder"], (by_call(snap), question)
         (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]
         assert list(kept_reds(client)) == [red] and set(kept_reds(client)[red]) == {TEST}
+        assert NOT_REPRODUCED.split(":")[0] not in told(snap, "Debugger")
     else:
-        said = TESTS_CHANGED.format(files=TEST) if want == "held" else NOT_REPRODUCED["what"]
-        assert said in question, question
-        assert opened(snap, 2) == ["Debugger"], by_call(snap)
-        answer(client, asked(snap), "Stop")
+        said = TESTS_CHANGED.format(files=f'"{TEST}"') if want == "held" else NOT_REPRODUCED
+        assert said in told(snap, "Debugger"), by_call(snap)
     wait_run(client, cid, run_id)
 
 
 NATIVE = [sys.executable, str(Path(__file__).with_name("fake_claude_native_cli.py"))]
-GO_ON = text('{"answer": "Go on", "why": "the fix is asked for"}')
 
 
 def bash(command, **did):
@@ -620,26 +584,23 @@ def test_a_native_clis_red_by_its_own_shell_holds_to_its_own_shell_too(
     plan = tmp_path / "plan.json"
     plan.write_text(json.dumps({"record": str(tmp_path / "record.json"), "script": script}))
     cli = ClaudeNativeClient(launcher=NATIVE, timeout=30, env={"FAKE_CLI_PLAN": str(plan)})
-    client = cli_debugger(cli, [], kind="claude_cli", mode="native", said=[GO_ON] if gut else [])
+    client = cli_debugger(cli, [], kind="claude_cli", mode="native")
     cid, run_id = bugfix_run(client, project_dir, ready=True)
-    if gut:
-        snap = until(client, cid, over)
-        assert row(snap)["why"] == f"Not checked: {TESTS_CHANGED.format(files=TEST)}", row(snap)
-    else:  # (at Full auto, shown: taken in unasked)
-        snap = wait_run(client, cid, run_id)
-        assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
+    snap = wait_run(client, cid, run_id)
+    assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
+    # (k-tarif: a gutted test is told to its lead - nothing held, no card for the Orchestrator)
+    gutted = UNSHOWN_TOLD.format(why=TESTS_CHANGED.format(files=f'"{TEST}"'))
+    assert (gutted in told(snap, "Debugger")) is gut, told(snap, "Debugger")
     assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
     (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]
     assert list(kept_reds(client)) == [red], kept_reds(client)
-    if gut:
-        wait_run(client, cid, run_id)
 
 
-def test_the_step_is_told_to_run_its_test_plain_and_its_card_says_why_a_red_may_not_show():
+def test_the_step_is_told_to_run_its_test_plain_and_its_lead_is_told_why_a_red_may_not_show():
     # (seen live twice: `python -m unittest; echo EXIT=$LASTEXITCODE` - exit 0 on record, red test)
     from app.agent.words import REPRODUCE_FIRST
 
     assert "no pipe, no `; echo`, nothing after it: KOLONİ reads its exit code" in REPRODUCE_FIRST
-    assert NOT_REPRODUCED["what"].endswith(
+    assert NOT_REPRODUCED.endswith(
         "- a pipe or a second command after the test line hides its exit code"
     )

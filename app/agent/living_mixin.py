@@ -1018,7 +1018,6 @@ class LivingMixin:
         team_requests.ended(self, run_id)
         # (Cancelled here, waited for last: a second Stop skips none of what follows.)
         ended_later = self._cancel_later(run_id)
-        self._refused_roles.pop(run_id, None)
         with contextlib.suppress(Exception):  # (a line of KOLONİ's fails nothing)
             self._closed_not_opened(run_id, cid)
         self._slots.pop(run_id, None)

@@ -360,7 +360,7 @@ test('G1.3, B-84: the kept copy of a recipe turn says how its teams that ended e
       team,
       recipe: 'Build then test',
       status: 'stopped' as const,
-      why: 'rule broken: Test it was not done',
+      why: 'Test it was not run as a step',
       steps: [],
       agents,
       ended_ready: false,
@@ -384,7 +384,7 @@ test('G1.3, B-84: the kept copy of a recipe turn says how its teams that ended e
   render(<MergeCard merge={kept} name="Lead" also={also} onDecide={vi.fn()} />)
   expect(
     screen.getByText(
-      'Web app: rule broken: Test it was not done. The card also takes in what Web app left before it stopped.',
+      'Web app: Test it was not run as a step. The card also takes in what Web app left before it stopped.',
     ),
   ).toBeInTheDocument()
 })

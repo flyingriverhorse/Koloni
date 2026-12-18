@@ -38,6 +38,7 @@ from sqlalchemy import delete, literal_column, select
 from app.db import models
 from app.llm.model_client import ModelUnavailable
 from app.llm.providers import looked_down
+from app.shapes.schemas import RecipeGraph
 from app.teams import recipes as kept_recipes
 
 if not hasattr(models, "Recipe"):  # written before the code: skipped until it exists
@@ -51,7 +52,7 @@ from tests.test_team import team  # noqa: E402, F401  (a fixture)
 from tests.test_tier_scenarios import ORIGIN, tiered  # noqa: E402
 
 OWN = {"Origin": ORIGIN}
-END = {"id": "end", "then": "in"}
+END = {"id": "end"}  # (one end since k-tarif)
 
 
 def graph(steps, arrows, loops=(), groups=(), ends=(END,)):
@@ -132,9 +133,10 @@ def test_the_five_ready_recipes_come_first_and_hold(make_client):
     # other three reviews at once were KOLONİ's Checks' work again).
     assert [s["id"] for s in feature["steps"]] == ["spec", "build", "ui"] and not feature["groups"]
     assert [(loop["to"], loop["rounds"]) for loop in feature["loops"]] == [("build", 2)]
-    assert [end["then"] for end in feature["ends"]] == ["in"]
+    # (One end, no "then", since k-tarif: what comes of the work is the Orchestrator's.)
+    assert [sorted(end) for end in feature["ends"]] == [["id"]]
     quality = recipes[2]["graph"]
-    assert [end["then"] for end in quality["ends"]] == ["report"]
+    assert [sorted(end) for end in quality["ends"]] == [["id"]]
     # Each one would be saved as it is: it passes the server's own check.
     for ready in recipes[:5]:
         copy = save(client, f"{ready['name']} copy", ready["graph"])
@@ -213,8 +215,8 @@ def test_ready_recipes_are_added_by_name_and_each_one_not_added_is_said(make_cli
     # Each drawn as it would be added, with no id: the list's summary words for it.
     assert offered["Spec"]["graph"] == kept_recipes.READY["Spec"]
     assert (offered["Spec"]["id"], offered["Spec"]["ready"]) == ("", True)
-    # (Review only reports what it found and changes nothing.)
-    assert [end["then"] for end in offered["Review only"]["graph"]["ends"]] == ["report"]
+    # (Review only reports what it found and changes nothing: one end, as every recipe's.)
+    assert [sorted(end) for end in offered["Review only"]["graph"]["ends"]] == [["id"]]
 
     def add(*names):
         return client.post("/api/recipes/ready", json={"names": list(names)}, headers=OWN)
@@ -287,7 +289,15 @@ def test_the_ready_catalogue_is_what_the_migrations_draw(make_client):
                 .order_by(literal_column("recipes.rowid"))
             )
         ]
-    assert drawn == [(n, g) for n, g in kept_recipes.READY.items() if n in kept_recipes.KEPT]
+
+    # (As read: a migration's end still says "then", which the file no longer does - k-tarif's one
+    # end drops it as a recipe is read, `RecipeEnd`.)
+    def read(one):
+        return RecipeGraph.model_validate(one).model_dump(mode="json", by_alias=True)
+
+    assert [(n, read(g)) for n, g in drawn] == [
+        (n, read(g)) for n, g in kept_recipes.READY.items() if n in kept_recipes.KEPT
+    ]
     assert {name for name, _graph in drawn} == set(kept_recipes.KEPT)
     assert len(OTHERS) == 9
 
@@ -323,7 +333,7 @@ def test_a_recipe_needs_a_start_and_an_end_and_every_step_reached(make_client):
         )
     )
     assert ("start", "Your message leads nowhere: draw an arrow from it to the first step") in found
-    assert (None, "The recipe has no end: add one (+ Ask me)") in found
+    assert (None, "The recipe has no end: add one (+ End)") in found
     assert ("b", "Lost one is not reached from Your message") in found
     # An arrow to an end that is not drawn: said, not taken for one.
     found = problems(
@@ -1002,3 +1012,27 @@ def test_a_teams_default_recipe_is_kept_and_goes_with_the_recipe(make_client):
     client.patch(f"/api/teams/{web['id']}", json={"default_recipe_id": feature["id"]}, headers=OWN)
     cleared = client.patch(f"/api/teams/{web['id']}", json={"default_recipe_id": None}, headers=OWN)
     assert cleared.json()["default_recipe_id"] is None
+
+
+def test_a_stored_recipe_with_an_ask_me_then_in_end_reads_as_the_one_end(client):
+    # k-tarif: "Ask me, then in" is gone - one end. A recipe saved before still says
+    # "then": "in" (or "report"): it loads, saves and runs as the plain end, the word dropped.
+    from app.teams import recipe_run
+
+    old = graph(
+        [step("do", "Build it", {"role": "Coder"})],
+        [("start", "do"), ("do", "end")],
+        ends=({"id": "end", "then": "in"},),
+    )
+    drawn = RecipeGraph.model_validate(old)
+    assert "then" not in drawn.model_dump(mode="json", by_alias=True)["ends"][0]
+    assert recipe_run.name_of(drawn, "end") == "Report"
+    saved = save(client, "Old end", old)
+    assert saved.status_code == 201, saved.text
+    assert saved.json()["graph"]["ends"] == [{"id": "end"}], saved.text
+    report = graph(
+        [step("do", "Build it", {"role": "Coder"})],
+        [("start", "do"), ("do", "end")],
+        ends=({"id": "end", "then": "report"},),
+    )
+    assert RecipeGraph.model_validate(report).ends == drawn.ends

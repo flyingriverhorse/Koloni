@@ -11,7 +11,8 @@ export type End = RecipeGraph['ends'][number]
 /** The user's message: where every recipe begins (no part of the graph of its own). */
 export const START = 'start'
 export const START_NAME = 'Your message'
-export const END_NAMES: Record<End['then'], string> = { in: 'Ask me, then in', report: 'Tell me what was found' }
+/** A recipe's one end: its lead reports, and what comes of the work is the Orchestrator's to decide (k-tarif). */
+export const END_NAME = 'Tell me what was found'
 export const GROUP_NAME = 'All at once, wait for all'
 const FIRST_NAME = 'All at once, first one done'
 const ROUNDS = 2
@@ -29,7 +30,7 @@ export function kindOf(graph: RecipeGraph, id: string): Kind | null {
 export function nameOf(graph: RecipeGraph, id: string): string {
   if (id === START) return START_NAME
   const end = graph.ends.find(one => one.id === id)
-  return end ? END_NAMES[end.then] : ([...graph.steps, ...graph.groups].find(one => one.id === id)?.name ?? id)
+  return end ? END_NAME : ([...graph.steps, ...graph.groups].find(one => one.id === id)?.name ?? id)
 }
 
 const stepOf = (graph: RecipeGraph, id: string) => graph.steps.find(step => step.id === id)
@@ -302,10 +303,10 @@ export function stepRoles(who: Who, teams: Team[], roles: Role[]): string[] {
   return roles.filter(role => ids.includes(role.id)).map(role => role.name)
 }
 
-/** "Ask me, then in": an end, after the part that is chosen. */
+/** An end, after the part that is chosen. */
 export function addEnd(graph: RecipeGraph, after: string | null): [RecipeGraph, string] {
   const id = fresh(graph, 'end')
-  const added = { ...graph, ends: [...graph.ends, { id, then: 'in' as const }] }
+  const added = { ...graph, ends: [...graph.ends, { id }] }
   return [goesOn(graph, after) ? connect(added, after, id) : added, id]
 }
 
@@ -366,11 +367,6 @@ export const waitFor = (graph: RecipeGraph, id: string, wait: RecipeGraph['group
   }),
 })
 
-export const changeEnd = (graph: RecipeGraph, id: string, then: End['then']): RecipeGraph => ({
-  ...graph,
-  ends: graph.ends.map(end => (end.id === id ? { ...end, then } : end)),
-})
-
 /** A part taken off the board, with its arrows and loops; a group with its steps. */
 export function remove(graph: RecipeGraph, id: string): RecipeGraph {
   if (id === START) return graph
@@ -398,8 +394,8 @@ export function gets(graph: RecipeGraph, id: string): string {
   return looped.length ? `${first}, and the findings of ${looped.join(' and ')} when looped back` : first
 }
 
-/** One line of what the recipe does, in the order it does it: "Write the spec → Build it → UI review (≤2 rounds) → Ask me, then in";
- * a fork's ways side by side (B-375): "(3 at once ∥ 2 at once) → Ask me, then in". */
+/** One line of what the recipe does, in the order it does it: "Write the spec → Build it → UI review (≤2 rounds) → Tell me what was found";
+ * a fork's ways side by side (B-375): "(3 at once ∥ 2 at once) → Tell me what was found". */
 export function summary(graph: RecipeGraph): string {
   const word = (id: string) => {
     const loop = loopOf(graph, id)

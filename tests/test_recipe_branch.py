@@ -274,8 +274,8 @@ def test_a_message_to_a_lead_after_its_end_goes_on_on_its_branch(
 def test_after_the_leads_end_the_orchestrator_opens_any_role_of_the_chat(
     make_client, wait_run, project_dir
 ):
-    # While its recipe runs, the Coder is its lead's to open (`STEP_TO_LEAD`); once the recipe has
-    # ended in this turn the Orchestrator opens it itself, on a branch of its own.
+    # Once the recipe has ended in this turn the Orchestrator opens the Coder itself, on a branch
+    # of its own. (Until k-tarif it was refused while the recipe ran: its lead's to open.)
     script = led(LEAD, spawn("Coder", "build a.py", "c1"))
     script["Lead"] = [script["Lead"][0], spawn("Coder", "look at the card", "c2"), text("both")]
     client, _model = make_client(

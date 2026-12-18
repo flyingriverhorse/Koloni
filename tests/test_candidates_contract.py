@@ -139,7 +139,7 @@ def stored(name, who, loops):
                 }
             ],
             "groups": [],
-            "ends": [{"id": "end", "then": "in"}],
+            "ends": [{"id": "end"}],  # (no "then" since k-tarif: a file before it loses it saved)
             "arrows": [{"from": "start", "to": "try"}, {"from": "try", "to": "end"}],
             "loops": loops,
         },
