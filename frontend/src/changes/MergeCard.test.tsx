@@ -390,7 +390,7 @@ test('G1.3, B-84: the kept copy of a recipe turn says how its teams that ended e
 })
 
 test('K-dikkat-satiri: one "Worth a look" line names each reason with a few of its files; none on a clean card', () => {
-  const env = ['.env', 'a/.env', 'b/.env', 'c/.env'].map(path => file(path))
+  const env = ['.husky/a', 'a/.husky/b', 'b/.husky/c', 'c/.husky/d'].map(path => file(path))
   const { container, rerender } = render(
     <MergeCard
       merge={merge({
@@ -401,7 +401,7 @@ test('K-dikkat-satiri: one "Worth a look" line names each reason with a few of i
     />,
   )
   expect(screen.getByRole('note', { name: 'Worth a look' })).toHaveTextContent(
-    'Worth a look config or env: .env, a/.env, b/.env +1 more · deleted: old.py',
+    'Worth a look git hook: runs when you commit: .husky/a, a/.husky/b, b/.husky/c +1 more · deleted: old.py',
   )
   expect(container.textContent).not.toMatch(/score|risk/i)
   rerender(
