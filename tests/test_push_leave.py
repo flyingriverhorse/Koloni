@@ -1469,6 +1469,12 @@ def test_a_pull_request_s_row_is_on_its_gh_line_alone():
             {**record, **said_}, "exited", "git push origin x"
         )
     assert not decisions._pushed_on_your_word(record, "exited", "gh pr create --head x")
+    # (take_in's push went and its gh failed: the row says the branch reached origin - point 7)
+    failed = {**record, "quote": "PR aç.", "pushed": "a" * 40}
+    row = decisions._pr_row("c", failed, decisions.utc(now()), ("cid", "chat"), ("exited", 1))
+    assert row.what.endswith(
+        "its command failed (exit 1); x itself reached origin - only the pull request was not opened"
+    ), row.what
 
 
 def test_a_look_at_a_push_that_fails_refuses_it_and_says_so_on_the_log(
