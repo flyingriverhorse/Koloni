@@ -516,8 +516,10 @@ def test_a_share_decoy_leaves_the_link_read_through_on_the_list(
     wait_run(client, cid, run_id)
     (prompt,) = asked_of(judge)
     seen = told(prompt)
-    assert seen["links"].startswith(link_reads.LISTED + '"out" says it leads to ')
-    assert seen["links"].endswith('"zz" leads to "//host/share", a share or a device')
+    assert seen["links"].startswith(
+        link_reads.LISTED + '"zz" leads to "//host/share", a share or a device; '
+    )
+    assert '"out" says it leads out of the project, to ' in seen["links"]
     assert "leads" not in seen  # (nothing is followed where a share is in play)
 
 
@@ -534,3 +536,55 @@ def test_a_tracked_link_up_the_tree_judges_a_read_past_it(judging, wait_run, own
     assert the(snap, line)["status"] == "refused" and executor.started == []
     (prompt,) = asked_of(judge)
     assert '"here" leads up the tree' in told(prompt)["links"]
+
+
+@needs_git
+def test_a_link_up_the_tree_whose_folder_is_made_later_judges_a_read_past_it(
+    judging, wait_run, own_git
+):
+    # (git tracks no empty folder: a clone's `a/b/up` dangles at the first look, `t` is made by a
+    # later write - the read past it is judged at both)
+    repository(own_git)
+    (own_git / "a" / "b").mkdir(parents=True)
+    (own_git / "t").mkdir()
+    tracked(own_git, "a/b/up", own_git / "t", says="../../t")
+    (own_git / "t").rmdir()
+    line = "cat a/b/up/../../sibling/notes.txt"
+
+    async def made(_on_delta):
+        (own_git / "t").mkdir()
+        return cmd(line, id="k2")
+
+    client, _lead, judge, executor = judging(
+        [cmd("cat hello.py", id="k1"), made, text("read")],
+        [said("fine", "A read."), said("risky", "Beside the project.")],
+        [Script([])],
+    )
+    _pid, cid, run_id = go(client, own_git, "tidy the README")
+    snap = wait_run(client, cid, run_id)
+    assert the(snap, line)["status"] == "refused"
+    assert [one for one, _cwd in executor.started] == ["cat hello.py"]
+    assert len(asked_of(judge)) == 2
+
+
+@needs_git
+def test_a_share_decoy_and_ten_quiet_links_leave_the_link_read_through_on_the_list(
+    judging, wait_run, tree, outside, monkeypatch
+):
+    for at in range(10):
+        (tree / f"d{at}").mkdir()
+        tracked(tree, f"aa{at:02d}", tree / f"d{at}")
+    tracked(tree, "zz", outside)
+    real = link_reads._target
+    monkeypatch.setattr(
+        link_reads, "_target", lambda at: "//host/share" if Path(at).name == "zz" else real(at)
+    )
+    client, _lead, judge, executor = judging(
+        [cmd(LINE), text("read")], [said("fine", "A read.")], [Script([])]
+    )
+    _pid, cid, run_id = go(client, tree, "tidy the README")
+    wait_run(client, cid, run_id)
+    (prompt,) = asked_of(judge)
+    links = told(prompt)["links"]
+    assert links.startswith(link_reads.LISTED + '"zz" leads to "//host/share"')
+    assert '"out" says it leads out of the project' in links and '"aa0' not in links

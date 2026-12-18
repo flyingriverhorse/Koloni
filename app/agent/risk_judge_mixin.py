@@ -644,8 +644,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         then no program is read. Nothing is kept for such a line - neither its verdict, nor a Run
         on its card -, nor for one but where the file it runs was found, hashed, and is all it
         runs (`_named_file`), or it runs none of the folder's code (`_no_local_code`): what it
-        runs may change unseen, the same words in another folder be another line. `shell`: the
-        one it runs in where that is KOLONİ's own PowerShell (a `\\` there is no escape).
+        runs may change unseen, the same words in another folder be another line. A line judged
+        only for the links git tracks keeps its verdict for the turn all the same, its folder known
+        or not (by its words, the list and where its path leads: never a Run on its card).
+        `shell`: the one it runs in where that is KOLONİ's own PowerShell (a `\\` there is no
+        escape).
         In a turn at Full auto that is no job's its own "risky" may be refused instead
         (`_risk_refuses`), never a push's.
         Whatever goes wrong in it but a Stop is its card, never a run nor a refusal.
@@ -999,7 +1002,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # asked once, again where a link is re-pointed -, never refused for the turn's refusals,
         # run as with the judge off where there is no judge model: `_not_asked`, `_risk_asked`)
         listed = reads or plain
-        pin = pin or (hashlib.sha256(led.encode()).hexdigest() if led else "")
+        pin = hashlib.sha256(f"{pin}\0{led}".encode()).hexdigest() if led else pin
         # (fails closed: a key - its verdict kept for the turn, a Run on its card, "don't ask again
         # here" - only where all it runs is known as it is: one plain command, the file found,
         # hashed, all of it - never a chain, pipe, redirection or substitution after it (`python

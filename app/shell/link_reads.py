@@ -181,25 +181,29 @@ def _listed(root: Path) -> tuple[list[str] | str | None, list[str]]:
 
 def _followed(root: Path, project: Path | None, paths: list[str]) -> Tree:
     """Of the tracked `paths`, those that are links on the disk and lead away (`_looked`), as the
-    judge's list - each other one listed by what it says where it is not followed: all of them
-    where one says a share or a device (then none is followed: a chain through it would dial it),
-    those past MOST_TRACKED or FOLLOW_SECONDS. One too long to look at on Windows is listed as
-    leading away."""
+    judge's list, the most telling first (`_rank`: out of the project and onto a secret before
+    the rest) and cut at MOST_SHOWN. Where one says it leads to a share or a device nothing is
+    followed (a chain through it would dial it): each link is judged by what it says (`_says`),
+    those that say a place away listed, shares first, none cut by count - a list too long to look
+    at is a card (`risk_judge.LEADS_UNASKED`). Past MOST_TRACKED or FOLLOW_SECONDS the rest are
+    listed by what they say. One too long to look at on Windows is listed as leading away."""
     tops = [root.resolve(), *([project.resolve()] if project else [])]
     away = [f"{_q(path)} is too long a path to look at" for path in paths if _too_long(root / path)]
     links = [(path, root / path) for path in paths if not _too_long(root / path)]
     links = [(path, at, seen) for path, at in links if (seen := _link_stat(at)) is not None]
     said = {path: _target(at) for path, at, _seen in links}  # (a link's own text: dials nothing)
     if any(map(far_or_device, said.values())):
-        for path, target in said.items():
-            far = far_or_device(target)
-            away.append(
-                f"{_q(path)} "
-                + ("leads to" if far else "says it leads to")
-                + f" {_q(target)}, "
-                + ("a share or a device" if far else "not followed")
-            )
-        return _tree(away, follow=False)
+        away += [
+            f"{_q(path)} leads to {_q(text)}, a share or a device"
+            for path, text in said.items()
+            if far_or_device(text)
+        ]
+        away += [
+            f"{_q(path)} says it leads {where}, not followed"
+            for path, text in said.items()
+            if not far_or_device(text) and (where := _says(path, text, tops))
+        ]
+        return _tree(sorted(away, key=_rank), follow=False, cut=False)
     until = time.monotonic() + FOLLOW_SECONDS
     for at_most, (path, at, seen) in enumerate(links):
         if at_most >= MOST_TRACKED or time.monotonic() > until:
@@ -208,15 +212,37 @@ def _followed(root: Path, project: Path | None, paths: list[str]) -> Tree:
                 for one, *_ in links[at_most:]
             ]
             break
-        if where := _looked(path, at, seen, tops):
+        if where := _looked(path, at, seen, said[path], tops):
             away.append(f"{_q(path)} leads {where}")
-    return _tree(away)
+    return _tree(sorted(away, key=_rank))
 
 
-def _looked(path: str, at: Path, seen: tuple, tops: list[Path]) -> str:
+def _rank(entry: str) -> int:
+    """Where an entry stands in the judge's list: a share, then out of the project, then a
+    secret's path, then the rest (a cut list drops these last)."""
+    for at, words in enumerate(
+        ("a share or a device", "leads out of the project", "a secret's path")
+    ):
+        if words in entry:
+            return at
+    return 3
+
+
+def _looked(path: str, at: Path, seen: tuple, text: str, tops: list[Path]) -> str:
     """Where a tracked link lands away (`_away`, with its own depth: `up the tree`), kept by its
-    own lstat."""
-    key = (str(at), seen, tuple(map(str, tops)))
+    own lstat and that of the place it leads to - a place made or replaced later is looked at
+    anew. A link whose place is not there yet (a clone's: git tracks no empty folder) is judged
+    by what it says (`_says`), never kept."""
+    try:
+        landed = os.stat(at)
+    except (OSError, ValueError):  # (it dangles: its place may be made later)
+        return _says(path, text, tops)
+    key = (
+        str(at),
+        seen,
+        (landed.st_ino, landed.st_mode, landed.st_mtime_ns),
+        tuple(map(str, tops)),
+    )
     if (kept := _LOOKED.get(key)) is None:
         if len(_LOOKED) > 4096:
             _LOOKED.clear()
@@ -229,12 +255,26 @@ def _looked(path: str, at: Path, seen: tuple, tops: list[Path]) -> str:
     return kept
 
 
-def _tree(away: list[str], follow: bool = True) -> Tree:
+def _says(path: str, text: str, tops: list[Path]) -> str:
+    """Where a link's own text (`text`, from its folder, `..` taken by the words) leads away
+    (`_away`, its depth as a folder's: a place not there yet may be one), "" where not."""
+    if not text:
+        return ""
+    try:
+        place = Path(os.path.normpath((tops[0] / path).parent / text))
+    except ValueError:
+        return ""
+    return _away(place, tops, len(PurePosixPath(path).parts))
+
+
+def _tree(away: list[str], follow: bool = True, cut: bool = True) -> Tree:
     if not away:
         return Tree("", "")
     shown = [one if len(one) <= SHOWN_CHARS else f"{one[:SHOWN_CHARS]} …cut" for one in away]
-    more = len(shown) - MOST_SHOWN
-    said = "; ".join(shown[:MOST_SHOWN]) + (f"; and {more} more" if more > 0 else "")
+    more = len(shown) - MOST_SHOWN if cut else 0
+    said = "; ".join(shown[: MOST_SHOWN if cut else None]) + (
+        f"; and {more} more" if more > 0 else ""
+    )
     return Tree(LISTED + said, hashlib.sha256("\n".join(away).encode()).hexdigest(), follow)
 
 

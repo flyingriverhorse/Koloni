@@ -120,8 +120,8 @@ def test_a_tracked_link_inside_the_project_flags_it_only_onto_a_secret_or_koloni
     tracked(repo, "k", repo / ".koloni")
     tree = link_reads.tracked_away(repo)
     assert tree is not None and tree.said == link_reads.LISTED + (
-        '"k" leads to ".koloni", a path asked about by its name; '
-        '"neutral" leads to ".ssh", a secret\'s path'
+        '"neutral" leads to ".ssh", a secret\'s path; '
+        '"k" leads to ".koloni", a path asked about by its name'
     )
 
 
@@ -188,8 +188,9 @@ def test_a_tracked_link_too_long_to_look_at_is_listed_beside_the_others(repo, ou
     git(repo, "update-index", "--add", "--cacheinfo", f"120000,{blob},{deep}")
     tracked(repo, "out", outside)
     tree = link_reads.tracked_away(repo)
-    assert tree is not None and tree.follow and tree.said.startswith(link_reads.LISTED + '"L')
-    assert '"out" leads out of the project, to ' in tree.said
+    assert tree is not None and tree.follow  # (the share-free rest is followed, `out` first)
+    assert tree.said.startswith(link_reads.LISTED + '"out" leads out of the project, to ')
+    assert '; "L' in tree.said
 
 
 def test_past_the_cap_the_rest_are_listed_by_what_they_say(repo, outside, monkeypatch):
@@ -434,23 +435,6 @@ def test_a_link_into_a_folder_of_secrets_is_a_secrets_path(repo, home):
     )
 
 
-def test_a_share_decoy_does_not_hide_the_other_links(repo, outside, monkeypatch):
-    # (each listed by what it says: reading a link's text dials nothing - none resolved)
-    tracked(repo, "out", outside)
-    tracked(repo, "zz", outside)
-    real = link_reads._target
-    monkeypatch.setattr(
-        link_reads, "_target", lambda at: "//host/share" if Path(at).name == "zz" else real(at)
-    )
-    monkeypatch.setattr(link_reads, "_looked", lambda *_args: pytest.fail("resolved"))
-    tree = link_reads.tracked_away(repo)
-    assert tree is not None and not tree.follow
-    assert tree.said == link_reads.LISTED + (
-        f'"out" says it leads to {_q(_said(repo / "out"))}, not followed; '
-        '"zz" leads to "//host/share", a share or a device'
-    )
-
-
 def test_a_cut_list_says_how_many_more_and_a_name_cannot_forge_an_entry(repo, outside):
     names = [f"o{at}" for at in range(link_reads.MOST_SHOWN + 2)]
     # (a `"` is no name on Windows: there a backtick and `; ` try it)
@@ -499,3 +483,68 @@ def test_a_nul_in_a_path_is_no_path_on_any_python(monkeypatch):
 
     monkeypatch.setattr(os.path, "realpath", realpath)
     assert risk_judge.on_disk(Path.cwd(), "rm a\x00b") is False
+
+
+# Re-check of the tree-keyed design: a link whose place is made after the first look, and ten
+# early-sorting quiet links beside a share decoy.
+
+
+def test_a_link_up_the_tree_whose_folder_is_not_there_yet_is_judged_by_what_it_says(repo):
+    # (git tracks no empty folder: in a clone `a/b/up -> ../../t` dangles until `t` is made)
+    (repo / "a" / "b").mkdir(parents=True)
+    (repo / "t").mkdir()
+    tracked(repo, "a/b/up", repo / "t", says="../../t")
+    (repo / "t").rmdir()
+    entry = '"a/b/up" leads up the tree, to "t": a `..` after it climbs out of the project'
+    assert link_reads.tracked_away(repo).said == link_reads.LISTED + entry
+    (repo / "t").mkdir()
+    assert link_reads.tracked_away(repo).said == link_reads.LISTED + entry
+
+
+def test_a_quiet_link_is_kept_until_its_place_is_made_anew(repo):
+    (repo / "pkg").mkdir()
+    tracked(repo, "shared", repo / "pkg", says="pkg")
+    assert link_reads.tracked_away(repo) == link_reads.Tree("", "")
+    real = link_reads._away
+    calls = []
+    link_reads_away = lambda *args: calls.append(args) or real(*args)  # noqa: E731
+    try:
+        link_reads._away = link_reads_away
+        link_reads.tracked_away(repo)
+        assert calls == []  # (warm: not followed again)
+        (repo / "pkg").rmdir()
+        (repo / "pkg").mkdir()
+        link_reads.tracked_away(repo)
+        assert calls  # (a place made anew is looked at anew)
+    finally:
+        link_reads._away = real
+
+
+def test_a_share_decoy_lists_what_leads_away_first_and_drops_the_quiet(repo, outside, monkeypatch):
+    for at in range(10):
+        (repo / f"d{at}").mkdir()
+        tracked(repo, f"aa{at:02d}", repo / f"d{at}")
+    tracked(repo, "out", outside)
+    tracked(repo, "zz", outside)
+    real = link_reads._target
+    monkeypatch.setattr(
+        link_reads, "_target", lambda at: "//host/share" if Path(at).name == "zz" else real(at)
+    )
+    # (reading a link's text dials nothing: none resolved)
+    monkeypatch.setattr(link_reads, "_looked", lambda *_args: pytest.fail("resolved"))
+    tree = link_reads.tracked_away(repo)
+    assert tree is not None and not tree.follow
+    assert tree.said == link_reads.LISTED + (
+        '"zz" leads to "//host/share", a share or a device; '
+        f'"out" says it leads out of the project, to {_q(Path(os.path.normpath(_said(repo / "out"))))}, '
+        "not followed"
+    )
+
+
+def test_a_cut_list_keeps_what_leads_out_first(repo, outside):
+    for at in range(link_reads.MOST_SHOWN + 2):
+        tracked(repo, f"aa{at:02d}", repo, says=".")  # (up the tree: each telling, less so)
+    tracked(repo, "zz", outside)
+    said = link_reads.tracked_away(repo).said
+    assert said.startswith(link_reads.LISTED + '"zz" leads out of the project')
+    assert said.endswith("; and 3 more")
