@@ -1719,7 +1719,7 @@ def test_a_github_branch_card_offers_open_pull_request_and_its_click_pushes_it(
     assert "--head=koloni/fix" in create and "--base=main" in create
     assert "--title=fix two" in create and "--repo=owner/repo" in create
     body = log.with_name("gh.log.body").read_text(encoding="utf-8")
-    assert "```\nlines.txt (M)\n```" in body and "```\nA done\n```" in body  # (L-3: fenced)
+    assert "```\nlines.txt (M)\n```" in body and "```\nDone: A done\n```" in body  # (L-3: fenced)
     assert run(repo, "branch", "--list", "koloni/*") == "" and len(worktrees(repo)) == 1
     assert "finish_way" not in client.get("/api/projects").json()[0]  # (nothing saved)
 

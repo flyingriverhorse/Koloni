@@ -712,7 +712,8 @@ def test_take_in_has_no_although(make_client, wait_run, project_dir):
     one is answered as one without it, and its card keeps no `although` or `tests`."""
     from app.db.models import Merge
 
-    assert set(TAKE_IN_SCHEMA["function"]["parameters"]["properties"]) == {"agent", "said", "way"}
+    named = set(TAKE_IN_SCHEMA["function"]["parameters"]["properties"])
+    assert named == {"agent", "said", "way", "message"}  # (0.2.1: the words it goes in with)
     sent = {"agent": "Coder", "although": "red, but it is fine"}
     lead = [SPAWN, step(call("take_in", sent, "t")), text("in")]
     client, _cid, snap = run(
@@ -745,7 +746,10 @@ def test_red_work_by_its_agents_report_goes_in_on_take_in(make_client, wait_run,
     pid = snap["conversation"]["project_id"]
     rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
     (row,) = [one for one in rows if one["kind"] == "take_in"]
-    assert row["what"] == "Took Coder's work into the project (2 files) - on its own judgement"
+    assert row["what"] == (
+        "Took Coder's work into the project (2 files), titled "
+        f'"{merge["commit"]["message"]}" - on its own judgement'
+    )
     assert row["why"] is None
 
 

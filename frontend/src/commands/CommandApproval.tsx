@@ -12,6 +12,27 @@ export type CommandDecision = 'once' | 'always' | 'disposable' | 'line' | 'rejec
 
 /** How a card of Full auto's judge starts its line (`risk_judge.CARD`), as the server's `cards` knows it too. */
 const JUDGE_SAYS = "KOLONİ's judge: "
+/** How take_in's `gh pr create` card starts its reason (`cards.PR_SHOWN_HEAD`): KOLONİ's line, then the pull request's
+ * title and body as they are sent - the Orchestrator's words, shown quoted, never as KOLONİ's note. */
+const PR_SAYS = 'It reaches beyond this machine (gh) and opens this pull request, as it is sent:'
+
+/** A card's reason: KOLONİ's sentence - and, where it shows what a pull request sends, that apart, in a quoted block. */
+function Reason({ said }: { said: string }) {
+  const [line, sent] = said.startsWith(PR_SAYS) ? [PR_SAYS, said.slice(PR_SAYS.length + 1)] : [said, null]
+  return (
+    <>
+      <div role="note" className="cmd-approval-danger">
+        <WarningCircle size={14} color="var(--warn)" aria-hidden="true" />
+        {line}
+      </div>
+      {sent !== null && (
+        <pre className="mono cmd-approval-command cmd-approval-sent" aria-label="The pull request it sends">
+          {sent}
+        </pre>
+      )}
+    </>
+  )
+}
 
 interface Props {
   command: Command
@@ -145,19 +166,9 @@ function Ask({ command, why, onDecide }: Props) {
     <div className="cmd-approval">
       <div className="kicker cmd-approval-kicker">Run this command?</div>
       <pre className="mono cmd-approval-command">{command.command}</pre>
-      {command.danger && (
-        // (Deletes, overwrites a git remote or opens a secret file: no rule covers it.)
-        <div role="note" className="cmd-approval-danger">
-          <WarningCircle size={14} color="var(--warn)" aria-hidden="true" />
-          {command.danger}
-        </div>
-      )}
-      {why && why !== command.danger && (
-        <div role="note" className="cmd-approval-danger">
-          <WarningCircle size={14} color="var(--warn)" aria-hidden="true" />
-          {why}
-        </div>
-      )}
+      {/* (Deletes, overwrites a git remote or opens a secret file: no rule covers it.) */}
+      {command.danger && <Reason said={command.danger} />}
+      {why && why !== command.danger && <Reason said={why} />}
       <div className="cmd-approval-where">
         <span className="tag">{placeLabel(command)}</span>
         {command.cwd && command.cwd !== '.' && <span className="mono muted">in {command.cwd}</span>}

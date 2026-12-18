@@ -126,6 +126,14 @@
   font-size: var(--text-meta);
 }
 
+/* take_in's pull request, as gh is given it: the Orchestrator's words, quoted apart from KOLONİ's line. */
+.cmd-approval-sent {
+  white-space: pre-wrap;
+  border-left: 3px solid var(--border);
+  max-height: 28em;
+  overflow: auto;
+}
+
 /* A long button ("Always allow GET to <host>", "Always run <prefix>") wraps, as a question's options do: in a turn's
    card in the narrowest chat it ran past the chat's edge (0.1.4). */
 .cmd-approval .change-actions .btn {

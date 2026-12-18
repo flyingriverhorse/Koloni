@@ -311,7 +311,7 @@ function TakenBy({ merge, taken, step }: { merge: Merge; taken: NonNullable<Merg
         {decidedBy(merge)}
         {branch && (
           <>
-            {' · left on branch '}
+            {' · its work was left on branch '}
             <span className="mono">{branch}</span>
           </>
         )}

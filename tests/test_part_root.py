@@ -87,6 +87,8 @@ def test_a_sub_agent_given_a_part_runs_its_commands_there_in_its_copy_and_is_tol
     )
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert snap["runs"][0]["status"] == "completed"
+    spawned = [(c["status"], c["result"]) for c in snap["tool_calls"] if c["name"] == "spawn_agent"]
+    assert any(a["name"] == "Coder" for a in snap["agents"]), spawned  # (once: StopIteration, why)
     assert agent(snap, "Coder")["copy"]["state"] == "own"
     ((status, said),) = calls(snap, "Coder", "run_command")
     assert status == "succeeded"

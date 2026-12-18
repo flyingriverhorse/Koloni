@@ -17,6 +17,7 @@ Change, and Change and redo, clear the Orchestrator's why (`app.api.questions.ch
 down, rejected on To-do - is deleted (`backlog.decide`); give decisions a table of their own if
 the log must keep those."""
 
+import json
 import unicodedata
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -865,9 +866,9 @@ def _taken_undo(merge: Merge) -> str:
     commit on its card)."""
     if merge.status == "discarded":
         left = (merge.taken or {}).get("left")
-        kept = (
-            f"its branch {(merge.branch or {}).get('name')} is kept in git" if merge.branch else ""
-        )
+        # (G69: said as it was then - its agent may have gone on there since, and merged it)
+        branch = (merge.branch or {}).get("name")
+        kept = f"it was left on branch {branch} when it was discarded" if merge.branch else ""
         return "; ".join(filter(None, [kept, left and f"its folder stays in {left}"])) or "-"
     if (merge.commit or {}).get("state") == "pull_request":
         return "the pull request is on GitHub: close it there"
@@ -894,12 +895,18 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     n = f"{files} file{'' if files == 1 else 's'}"
     # (0.2.1: its way is the card's - a pull request sent, or a discard that left it on its branch)
     commit, branch = merge.commit or {}, (merge.branch or {}).get("name")
+    # (the title it went in with: its commit's - the Orchestrator's message, or KOLONİ's)
+    named = said((commit.get("message") or "").partition("\n")[0]) if commit.get("sha") else None
     did = (
         f"Discarded {name}'s work" + (f", left on branch {branch}" if branch else "")
         if merge.status == "discarded"
         else f"Sent {name}'s work as a pull request ({commit.get('url')})"
         if commit.get("state") == "pull_request"
         else f"Took {name}'s work into the project ({n})"
+    ) + (
+        f", titled {json.dumps(named, ensure_ascii=False)}"
+        if named and merge.status == "applied"
+        else ""
     )
     return Decision(
         id=f"take_in:{merge.id}",

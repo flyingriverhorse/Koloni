@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import os
 import re
+import unicodedata
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -27,6 +28,7 @@ from app.agent.take_in_texts import (
     LEFT_OFF_BRANCH,
     LEFT_ON_BRANCH,
     NOT_ALONE,
+    PR_SHOWN,
     PUSH_GITHUB,
     PUSHED_ONLY,
     PUSHED_ROW,
@@ -34,9 +36,10 @@ from app.agent.take_in_texts import (
 )
 from app.agent.waiting import _unsaved_names
 from app.agent.words import PLAN_GO
-from app.db.models import Agent, Merge
+from app.db.models import Agent, Merge, now
 from app.judge import masking
 from app.shapes.serialize import merge_out
+from app.toolbox.tools import ToolError
 from app.workspace import copies, standing_names
 
 if TYPE_CHECKING:
@@ -62,15 +65,19 @@ class TakeInWaysMixin:
         steer: list[str],
         line: tuple[str, str | None],
         call_id: str,
+        message: str | None = None,
     ) -> str:
         """take_in's pull request: first the step looked at with nothing that reaches out
         (`look_only`: the project off the branch the card was made for, a secret, the user's
         commits origin lacks as this repository last fetched it, a branch begun from their
         uncommitted work, git's config changed) - so nobody Runs a card for a call that then
         waits -, then its two asks (`_pr_asked`), then the step itself, every hold looked at
-        again (`_taken_kept`). `line`: the card's branch and the branch it was made for."""
+        again (`_taken_kept`). `line`: the card's branch and the branch it was made for. Its
+        title and body are made once, by that look (`message`: take_in's), and sent as shown."""
         shows: dict = {}
         asks = {"take_in": True, "steer": steer, "way": "pull_request", "look_only": shows}
+        if message:  # (read with `said.get("message")`: none is no key)
+            asks["message"] = message
         try:
             looked = await self.decide_kept(merge_id, "approve", said=asks)
         except git.Refused as exc:
@@ -80,7 +87,8 @@ class TakeInWaysMixin:
         why, asked = await self._pr_asked(ctx, call_id, line, shows)
         if why:
             return WAITS.format(why=why)
-        return await to_its_end(self._taken_kept(ctx, merge_id, name, said, steer, asked))
+        told = {"message": message, "words": shows.get("words")}
+        return await to_its_end(self._taken_kept(ctx, merge_id, name, said, steer, asked, told))
 
     async def _pr_asked(
         self: "AgentRunner", ctx: Ctx, call_id: str, line: tuple[str, str | None], shows: dict
@@ -88,8 +96,10 @@ class TakeInWaysMixin:
         """take_in's pull request goes the git tool's own way (`_git_gate`): its push and its
         `gh pr create`, each a line KOLONİ writes - the request's repository, title and the length
         of its body as `_pull_request` sends them (`shows`) - asked as the git tool's push and
-        pull_request are: nothing here opens what that rule holds. No push where it went already
-        at this tip (`shows["sent"]`). Its push's card says where it sends a file under .github.
+        pull_request are: nothing here opens what that rule holds. gh's card shows its title and
+        body whole (`PR_SHOWN`, beside its line: never judged as a command's words). No push where
+        it went already at this tip (`shows["sent"]`). Its push's card says where it sends a file
+        under .github.
         Why not, where either is refused or a Stop comes (the one allowed before it closed as not
         run); else each command's action and id, closed once the step is done (`_asked_ended`)."""
         from app.agent.git_tool_mixin import (
@@ -99,8 +109,9 @@ class TakeInWaysMixin:
 
         branch, into = line
         repo = [f"--repo={shows['repo']}"] if shows.get("repo") else []
-        body = f"--body=({shows.get('body', 0)} characters, not shown here)"
-        title = f"--title={_subject(shows.get('title') or branch)}"
+        title_said, body_said = shows.get("words") or (branch, "")
+        body = f"--body=({len(body_said)} characters, shown below)"
+        title = f"--title={_subject(title_said)}"
         lines = [] if shows.get("sent") else [("push", _line("git", "push", "origin", branch))]
         lines.append(
             (
@@ -113,17 +124,25 @@ class TakeInWaysMixin:
         github = shows.get("github") or []
         why_push = PUSH_GITHUB.format(files=waiting.paths_said(github)) if github else False
         asked: list[tuple[str, str]] = []
+        shown = PR_SHOWN.format(title=title_said, body=body_said)
         try:
             for action, written in lines:
                 always = why_push if action == "push" else False
-                allowed, command_id, told = await self._git_gate(ctx, call_id, written, always)
+                words = shown if action == "pull_request" else ""
+                allowed, command_id, told = await self._git_gate(
+                    ctx, call_id, written, always, words
+                )
                 if not allowed:
                     self._asked_ended(ctx, asked, 1, NOT_SENT)
                     return f"{written} was not run - {told.rstrip('.')}", []
                 asked.append((action, command_id))
+                # (G77: allowed, it runs only once the next is too - till then, approved; not run)
+                self.commands._set(ctx.cid, command_id, status="approved", started_at=None)
         except asyncio.CancelledError:
             self._asked_ended(ctx, asked, 1, NOT_SENT)  # (allowed, never run)
             raise
+        for _action, command_id in asked:  # (the step runs them now)
+            self.commands._set(ctx.cid, command_id, status="running", started_at=now())
         return None, asked
 
     def _asked_ended(
@@ -311,8 +330,8 @@ def origin_here(project: Path) -> set[str]:
 
 def pr_shown(project: Path, look: dict, state: dict, words: tuple[str, str]) -> dict:
     """What take_in's asks show of its pull request (`_pr_asked`): the GitHub repository origin
-    names, its title, its body's length, whether its push went at this tip already, and the files
-    under .github it sends. For a thread."""
+    names, its title and body (sent as they are shown: `_pull_request`'s `words`), whether its
+    push went at this tip already, and the files under .github it sends. For a thread."""
     found = _ON_GITHUB.search(git._origin(project) or "")
     github = [
         path
@@ -321,7 +340,33 @@ def pr_shown(project: Path, look: dict, state: dict, words: tuple[str, str]) -> 
     ]
     sent = (state.get("sent") or {}).get("tip") == look["tip"]
     repo = found.group(1) if found else None
-    return {"repo": repo, "title": words[0], "body": len(words[1]), "sent": sent, "github": github}
+    return {"repo": repo, "words": words, "sent": sent, "github": github}
+
+
+def _message(message: object, way: str) -> str | None:
+    """take_in's `message`, as its tool takes it: none for a discard (it makes no commit and no
+    pull request) or where it holds nothing; refused as the git tool's own are - longer than its
+    commit's (`MESSAGE_MOST`), or, of a pull request, a title longer than its own
+    (`TITLE_MOST`)."""
+    from app.agent.git_tool_mixin import MESSAGE_MOST, TITLE_MOST  # (it imports this module's)
+
+    if way == "discard":  # (not read at all)
+        return None
+    if message is not None and not isinstance(message, str) or len(message or "") > MESSAGE_MOST:
+        raise ToolError(f"message: the commit's or pull request's words, at most {MESSAGE_MOST}")
+    # (no control or format sign but a line's end and a tab, as a title has none - `titled`: a
+    # bidi override would turn what is shown, a zero-width sign would split a secret the mask
+    # looks for)
+    told = "".join(
+        sign
+        for sign in message or ""
+        if sign in "\n\t" or unicodedata.category(sign) not in ("Cc", "Cf")
+    ).strip()
+    if way == "pull_request" and len(told.partition("\n")[0]) > TITLE_MOST:
+        raise ToolError(
+            f"message: its first line is the pull request's title, at most {TITLE_MOST}"
+        )
+    return told or None
 
 
 def _holds_work(project: Path, folder: Path, branch: str) -> list[str] | bool:

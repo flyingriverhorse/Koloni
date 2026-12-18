@@ -853,10 +853,16 @@ class GitToolMixin:
             self._set_call(ctx.cid, call_id, why_asked=why)
 
     async def _git_gate(
-        self: "AgentRunner", ctx: Ctx, call_id: str, line: str, always: bool | str
+        self: "AgentRunner",
+        ctx: Ctx,
+        call_id: str,
+        line: str,
+        always: bool | str,
+        shown: str = "",
     ) -> tuple[bool, str, str]:
         """The command's gate for an action's line, run at the project's top: whether it may be
-        done, its command's id, and - where not - what the Orchestrator is told."""
+        done, its command's id, and - where not - what the Orchestrator is told. `shown`: what its
+        card shows beside the line (take_in's pull request's words) - never judged as the line."""
         root = Path(ctx.root or ".")
         # (Web off on the Tools page: what reaches the internet is asked at every level.)
         web_off = web_off_reason(line, self._off())
@@ -869,8 +875,8 @@ class GitToolMixin:
         night, judged = await self._risk_judged(
             ctx, line, ".", root, (night, None), exempt=bool(always or ours), tool=True
         )
-        if night:  # (on its card)
-            self._set_call(ctx.cid, call_id, why_asked=night)
+        if night or shown:  # (on its card - `shown` in its place: it says why, and what is sent)
+            self._set_call(ctx.cid, call_id, why_asked=shown or night)
         allowed, command_id = await self.commands.ask_for(
             ctx.run_id,
             ctx.cid,
