@@ -42,7 +42,7 @@ from app.shapes.schemas import (
     TopicOut,
     WebRequestOut,
 )
-from app.shell.cards import CHECK_ON_CARD, PLANTED_SAYS, USE_IT
+from app.shell.cards import CHECK_ON_CARD, PLANTED_SAYS, PR_SHOWN_HEAD, USE_IT
 from app.shell.commands import SEARCHES_FOLDER, danger, harms, suggest_prefix, with_cwd
 from app.workspace import unified_diff
 
@@ -142,7 +142,9 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
             # The card's reason, a send-off's too (else `danger` alone left a push's empty), and
             # one its call was given (a branch switch, a copy's link - `why_asked`).
             # (Said on its card alone, while it waits: so a live event and a reload say the same.)
-            "danger": harms(with_cwd(command.command, command.cwd))
+            # (take_in's pull request: what it sends is shown, its card says - `PR_SHOWN_HEAD`)
+            "danger": (_why_asked(command) if _why_asked(command).startswith(PR_SHOWN_HEAD) else "")
+            or harms(with_cwd(command.command, command.cwd))
             or _why_asked(command)
             or (SEARCHES_FOLDER if held and command.status == "proposed" else ""),
             "keep_running": command.keep_running,

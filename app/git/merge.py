@@ -869,33 +869,47 @@ def merge_branch(
             )
         # The squash's own paths alone, as git names them (raw bytes, NUL-ended): what the user
         # stages meanwhile stays out of KOLONİ's commit.
-        code, staged, said = core._in(
-            project, git, *core.UNASKED, "diff", "--cached", "--name-only", "-z", "--no-renames"
-        )
+        try:
+            code, staged, said = core._in(
+                project, git, *core.UNASKED, "diff", "--cached", "--name-only", "-z", "--no-renames"
+            )
+        except core.Refused as exc:  # (the squash is staged: said so)
+            raise core.Refused(f"git diff failed{core.HALF_SAID}: {exc}") from None
         if code == 0 and not staged:  # (nothing came in: KOLONİ's own note of it goes)
             with contextlib.suppress(OSError):
                 (folder / "SQUASH_MSG").unlink()
             return ""
         if code == 0:
-            code, out, said = core._fed(
-                project,
-                git,
-                staged,
-                *core.UNASKED,
-                *own,
-                "commit",
-                "-q",
-                "--no-verify",
-                "-m",
-                message,
-                "--pathspec-from-file=-",
-                "--pathspec-file-nul",
-                seconds=core.COMMIT_SECONDS,
-                **core.UNASKED_ENV,
-                **core.KOLONI_ID,
-                **off,
-                GIT_LITERAL_PATHSPECS="1",
-            )
+            # (The message from a file, as `open_pr`'s body: on Windows' command line one of
+            # 16,000 `"` was too long - after the squash was staged. Whatever fails from here on
+            # leaves that squash: said so.)
+            try:
+                # (a file held open meanwhile on Windows: a commit that went is no failure)
+                with tempfile.TemporaryDirectory(
+                    prefix="message-", dir=no_hooks, ignore_cleanup_errors=True
+                ) as held:
+                    written = Path(held) / "message"
+                    written.write_bytes(message.encode("utf-8"))
+                    code, out, said = core._fed(
+                        project,
+                        git,
+                        staged,
+                        *core.UNASKED,
+                        *own,
+                        "commit",
+                        "-q",
+                        "--no-verify",
+                        f"--file={written}",
+                        "--pathspec-from-file=-",
+                        "--pathspec-file-nul",
+                        seconds=core.COMMIT_SECONDS,
+                        **core.UNASKED_ENV,
+                        **core.KOLONI_ID,
+                        **off,
+                        GIT_LITERAL_PATHSPECS="1",
+                    )
+            except (core.Refused, OSError) as exc:
+                raise core.Refused(f"git commit failed{core.HALF_SAID}: {exc}") from None
         if code != 0:
             raise core.Refused(
                 f"git commit failed{core.HALF_SAID}: {core._text(out, said)[-core.TAIL :]}"

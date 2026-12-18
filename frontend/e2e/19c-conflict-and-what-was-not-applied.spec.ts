@@ -83,7 +83,7 @@ for (const theme of ['light', 'dark'] as const) {
     await discarded(chat)
   })
 
-  test(`K-dikkat-satiri (${theme}): a config file the agent wrote is worth a look - the card says why and which file, no score`, async ({
+  test(`K-dikkat-satiri (${theme}): a large file the agent wrote is worth a look - the card says why and which file, no score`, async ({
     page,
   }) => {
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
@@ -91,14 +91,14 @@ for (const theme of ['light', 'dark'] as const) {
     const chat = page.getByRole('region', { name: 'Chat' })
     await expect(page.getByRole('button', { name: /^Permission level:/ })).toBeAttached() // (the chat's level: there with a chat)
     await askBeforeOpening(page, root)
-    await page.getByLabel('Message', { exact: true }).fill('a coder on the config file')
+    await page.getByLabel('Message', { exact: true }).fill('a coder on the large file')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await chat.getByRole('button', { name: 'Open agent' }).click()
     await expect(chat.getByText(`Merge ${await branchOf(page, cid, 'Coder')} into main? · 1 file`)).toBeVisible({
       timeout: 15_000,
     })
     const look = chat.getByRole('note', { name: 'Worth a look' })
-    await expect(look).toHaveText('Worth a look config or env: config/app.yaml')
+    await expect(look).toHaveText('Worth a look over 300 lines: big.txt')
     expect((await look.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
     await shot(page, `19c-worth-a-look-${theme}`)
     await discarded(chat)

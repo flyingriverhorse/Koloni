@@ -161,7 +161,9 @@ watching".
 **Agents write notes.** An agent with the **Remember** tool ("note what it found") adds a note to
 the journal. A few rules apply:
 
-- A note about a file must name the lines, and the agent must have read those lines while it worked.
+- A note about a file must name the lines. Its card says how the file was looked at: "read by the agent
+  in the answer it was noted in", "changed by an agent in the answer it was noted in", or "not seen by
+  KOLONİ" - lines the agent did not read with `read_file` in that answer, or read with a CLI's own tools.
 - Text that reads like an instruction is refused.
 - A newer note on the same subject replaces the older one.
 
@@ -274,7 +276,7 @@ Memory page after the answer, add it there yourself, or say it again in one plai
 A sentence of yours longer than 300 characters is never kept cut (its end may be the condition that
 matters): the Orchestrator is told to say it in its answer, and you can write it in yourself. Either
 way a line is masked, one that reads like orders to an agent is refused, a
-line you have or that waits already is not kept twice, and at most 3 are kept in an answer; one that would
+line you have or that waits already is not kept twice; one that would
 not fit in your preferences is refused and leaves nothing behind. A sub-agent
 cannot do it. Your words it came from are kept with it, with the Orchestrator's call (standing, this
 project or every project), what KOLONİ did and your answer.

@@ -1308,7 +1308,7 @@ class TalkMixin:
             try:
                 project_id = backlog.project_of(session, ctx.cid)
                 said = (
-                    backlog.add_task(session, project_id, args, ctx.cid, orders, ctx.run_id, by)
+                    backlog.add_task(session, project_id, args, ctx.cid, orders, by)
                     if name == "add_task"
                     else backlog.change_task(session, project_id, args, by, ctx.cid)
                     if name == "change_task"

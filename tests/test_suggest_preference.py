@@ -1,7 +1,7 @@
 """suggest_preference (the user, 28 Nov): when the user states how they want work done from now on,
 the Orchestrator keeps it for Your preferences - only from the user's own prose of the turn (never
-a pasted, fenced, `>`-quoted or backticked line), masked and capped, at most 3 a turn. As their
-setting "New preferences from your words" says: "add" (the default) keeps their own sentence at
+a pasted, fenced, `>`-quoted or backticked line), masked and capped, as many a turn as it finds. As
+their setting "New preferences from your words" says: "add" (the default) keeps their own sentence at
 once - never the model's wording - with Undo in the chat; "ask" puts the model's line on a card,
 their quote above it, for their Add or Not now."""
 
@@ -10,7 +10,7 @@ import pytest
 from app import memory as kept
 from app.db.models import Message, UserPreferences
 from app.memory import preference_words
-from app.toolbox.tools_at_work import NOT_OPEN, SUGGESTED, SUGGESTED_FULL
+from app.toolbox.tools_at_work import NOT_OPEN, SUGGESTED
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import ORIGIN
@@ -228,7 +228,7 @@ def test_a_sub_agent_is_not_given_it(make_client, wait_run, project_dir):
     assert not memory(client, pid)["preferences"]
 
 
-def test_three_a_turn_and_no_line_twice(make_client, wait_run, project_dir):
+def test_no_line_twice_and_a_fourth_waits_too(make_client, wait_run, project_dir):
     said = "From now on: answer briefly, use pnpm, test with vitest, and lint with oxlint."
     client, model, pid, cid, run_id = begin(
         make_client,
@@ -252,9 +252,10 @@ def test_three_a_turn_and_no_line_twice(make_client, wait_run, project_dir):
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     told = {one: tool_result(model.calls_of["Lead"][1], one) for one in ("p1", "p2", "p5")}
     assert told["p2"].startswith("error: this is on record already")  # (waiting already)
-    assert told["p5"] == f"error: {SUGGESTED_FULL}"
+    assert not told["p5"].startswith("error")  # (a fourth was refused once: three a turn)
     assert sorted(one["text"] for one in memory(client, pid)["suggestions"]) == [
         "Answer briefly",
+        "Lint with oxlint",
         "Test with vitest",
         "Use pnpm",
     ]

@@ -32,6 +32,10 @@ CHECK_ON_CARD = "a test command that is not yours: below Full auto it runs on it
 # Run once · Always run · Reject: Use it made it the user's, no rule (old cards' reason; Auto-edit
 # made them, none is made now).
 USE_IT = "use_it"
+# take_in's `gh pr create` card (k-take-in-mesaj): KOLONİ's one line, then the pull request's title
+# and body as they are sent - the page shows them quoted, apart from it (`CommandApproval`'s
+# `PR_SAYS`): the card's reason in place of "what it sends is not seen", which is not so here.
+PR_SHOWN_HEAD = "It reaches beyond this machine (gh) and opens this pull request, as it is sent:"
 
 # The families of why a card was asked, in KOLONİ's words (a parked card's why: `parked`).
 REASONS = {

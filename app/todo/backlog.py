@@ -40,10 +40,6 @@ LISTED, CRITERIA_SHOWN = 60, 300
 # What an agent may set a task's status to (review is a night's job's, set as its turn ends). Doing
 # starts nothing: it marks the task worked on in the chat that set it (`_apply`).
 PROPOSED_STATUSES = ("todo", "doing", "blocked", "done")
-# add_task adds at most this many tasks in a turn, as note_decision notes at most 10 (a model at a
-# loop floods no list); change_task is not counted.
-ADDED_MOST = 10
-ADDED_FULL = f"add_task added {ADDED_MOST} tasks in this turn: name the rest in your answer"
 # Who did it, where it was the turn's own agent (its sub-agents go by their names).
 ORCHESTRATOR = "the Orchestrator"
 # The agents' last adds and changes of a task kept on it for the decision log (`po["log"]`).
@@ -615,19 +611,6 @@ def _filtered(
     return tasks
 
 
-def _added_in(session: Session, project_id: str, run_id: str) -> int:
-    """How many tasks add_task added - or proposed, their words read like orders - to the project
-    in turn `run_id` (`po["run"]`; committed with each, so calls side by side are each counted)."""
-    return sum(
-        (task.po or {}).get("run") == run_id
-        for task in session.scalars(
-            select(BacklogTask).where(
-                BacklogTask.project_id == project_id, BacklogTask.po.is_not(None)
-            )
-        )
-    )
-
-
 def _logged(task: BacklogTask, did: str, by: str, chat: str | None, **more) -> None:
     """An agent's add or change of `task` kept on it (`po["log"]`, the last LOGGED) for the decision
     log (`decisions._todo`): what it did, who, when, in which chat. `po` is replaced whole."""
@@ -644,16 +627,13 @@ def add_task(
     args: dict,
     chat: str | None = None,
     orders: list[str] | None = None,
-    run_id: str | None = None,
     by: str = ORCHESTRATOR,
 ) -> str:
-    """An agent's add_task: a task on the list at once (`by` added it, in turn `run_id`: at most
-    ADDED_MOST there), in the story it names, said back with an open task it looks like. `chat`:
-    the one it is added in. `orders`: the injection rules its words break
-    (`injection.scan`) - then it is not on the list but proposed, on a card that names them."""
+    """An agent's add_task: a task on the list at once (`by` added it), in the story it names,
+    said back with an open task it looks like. `chat`: the one it is added in. `orders`: the
+    injection rules its words break (`injection.scan`) - then it is not on the list but proposed,
+    on a card that names them."""
     fields = _fields(args, title_required=True)
-    if run_id and _added_in(session, project_id, run_id) >= ADDED_MOST:
-        raise Refused(ADDED_FULL)
     # The first task not done yet that looks like this one: said, never refused - a likeness
     # wrongly seen must not hold the work up.
     like = next(
@@ -672,9 +652,9 @@ def add_task(
         "agent",
     )
     if orders:  # (as before 0.2.0: the user reads it first)
-        task.po = {"chat": chat, "injection": orders, "run": run_id}
+        task.po = {"chat": chat, "injection": orders}
     else:
-        task.status, task.po = "todo", {"added_by": by, "run": run_id}
+        task.status, task.po = "todo", {"added_by": by}
         _logged(task, "added", by, chat)
     session.flush()
     said = (

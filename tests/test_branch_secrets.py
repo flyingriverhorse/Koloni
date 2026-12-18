@@ -217,7 +217,7 @@ def test_a_teams_pull_request_body_fences_what_an_agent_wrote():
     # role's name too. 0.2.0: no "### Check" section - no test runs before it)
     body = team_pr_body("t", "Co`der @me", "koloni/x", {"a.py": "M"}, "Fixes #1 @me", [])
     assert "```\nFixes #1 @me\n```" in body and "```\na.py (M)\n```" in body
-    assert "### `` Co`der @me ``'s notes" in body and "### Check" not in body
+    assert "### ``Co`der @me``'s notes" in body and "### Check" not in body
     assert (
         titled("Fixes #12, closes o/r#3 - see #5") == "Fixes #\u200d12, closes o/r#\u200d3 - see #5"
     )

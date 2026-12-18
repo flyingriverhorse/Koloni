@@ -37,7 +37,6 @@ import { TodoMessage } from './TodoMessage'
 import { Minis } from './Attach'
 import { linksIn } from './attachments'
 import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
-import { WAITS_FOR_A_PLACE } from '../changes/changeLabel'
 import { hasCard, pendingMerge } from '../changes/copies'
 import { MergeCard, type Shown } from '../changes/MergeCard'
 import { NotApplied } from '../changes/NotApplied'
@@ -45,7 +44,7 @@ import { callWaits } from '../claims/claims'
 import { CommandApproval, type CommandDecision } from '../commands/CommandApproval'
 import { OutsideApproval, type OutsideDecision } from '../commands/OutsideApproval'
 import { WebApproval } from '../commands/WebApproval'
-import { CommandRow } from '../commands/CommandRow'
+import { CallCommands, commandsOf } from '../commands/CallCommands'
 import { TERMINAL, type ConvState } from '../state/applyEvent'
 import { discussionLine } from '../discussion/discussionText'
 import { MemoryTold } from '../memory/MemoryTold'
@@ -1019,27 +1018,11 @@ export function MessageList({
     </div>
   )
 
-  /** A command's call: its row, and while it waits for your word or a place, that. */
-  const commandCall = (call: ToolCall, command: Command): View => ({
-    stands: command.status === 'proposed' || command.status === 'approved',
-    folds: commandFolds(command),
-    node: (
-      <Fragment key={call.id}>
-        <CommandRow command={command} failed={call.status === 'failed'} live />
-        {command.status === 'proposed' && (
-          <CommandApproval
-            command={command}
-            why={call.why_asked}
-            onDecide={decision => onDecideCommand(command.id, decision)}
-          />
-        )}
-        {command.status === 'approved' && (
-          <div role="note" className="muted cmd-approval-note">
-            Approved — {WAITS_FOR_A_PLACE}
-          </div>
-        )}
-      </Fragment>
-    ),
+  /** A command's call: each command's row, and while one waits for your word or a place, that. */
+  const commandCall = (call: ToolCall, commands: Command[]): View => ({
+    stands: commands.some(c => c.status === 'proposed' || c.status === 'approved'),
+    folds: commands.every(commandFolds),
+    node: <CallCommands key={call.id} call={call} commands={commands} onDecide={onDecideCommand} />,
   })
 
   /** Any other call: its row, and under it what of it waits for your word. */
@@ -1095,7 +1078,7 @@ export function MessageList({
    */
   const callView = (call: ToolCall): View => {
     const change = state.fileChanges.find(f => f.tool_call_id === call.id)
-    const command = state.commands.find(c => c.tool_call_id === call.id)
+    const commands = commandsOf(state.commands, call.id)
     const child = state.agents.find(a => a.tool_call_id === call.id)
     // (A recipe's own questions - "Go on?", then "Take the work in?" - are put in the call that opened the agent of its
     // step, one after another: B-99.)
@@ -1113,7 +1096,7 @@ export function MessageList({
     // was given and what came back, and the question stands under it.
     const leave = call.origin !== 'cli' && call.name !== 'ask_user'
     if (question && !leave) return { stands: true, folds: !pending && !clashOf(call), node: question }
-    if (command) return commandCall(call, command)
+    if (commands.length) return commandCall(call, commands)
     return toolCallRow(call, { question, asked, pending, change })
   }
   // A Lead's calls in a row, no words between them: one line, at its first call (K-ozet-satiri).

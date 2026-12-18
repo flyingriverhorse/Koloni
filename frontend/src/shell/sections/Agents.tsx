@@ -50,7 +50,7 @@ export const OPENING: [value: AppSettings['spawn_approval'], label: string][] = 
  */
 export function useAgents(settings: AppSettings, rows: AppRows, projectId: string | null, more?: number) {
   const [leadWork, setLeadWork] = useField(settings.lead_work)
-  const { answerIn, compaction } = rows
+  const { answerIn, compaction, advisorAsks } = rows
   const advisor = useAdvisorModel()
   const fromWords = useFromWords()
   const experimental = useExperimental()
@@ -68,6 +68,7 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
     compaction.set,
     kinds.set ? 'Check by kind of work' : null,
     advisor.set,
+    advisorAsks.set,
     fromWords.set,
     experimental.set,
   ]
@@ -105,7 +106,7 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
       {answerIn.row}
       {start.view}
       <More
-        count={projectId ? 6 : 5}
+        count={projectId ? 7 : 6}
         set={yours.filter((one): one is string => one !== null)}
         bad={compaction.bad}
         asked={more}
@@ -117,6 +118,9 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
             "not saved" mark); keep it mounted if that bites.) */}
         <div role="presentation" onKeyDown={noSubmit}>
           {advisor.view}
+        </div>
+        <WholeRow setting={advisorAsks} />
+        <div role="presentation" onKeyDown={noSubmit}>
           {fromWords.view}
           {experimental.view}
           {projectId && <OwnCommands projectId={projectId} />}
@@ -124,6 +128,6 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
       </More>
       <Legend />
     </>,
-    { others: [answerIn.other, compaction.other] },
+    { others: [answerIn.other, compaction.other, advisorAsks.other] },
   )
 }

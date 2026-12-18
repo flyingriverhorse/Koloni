@@ -1,14 +1,15 @@
 """Task 9 (0.1.11): ask_advisor - the Orchestrator asks a second model for advice: another
 provider's than its own unless the user chose one (Settings' Advisor model), sent its summary,
-question, last steps and who is at work - masked, as data -, tool-less, three times a turn; its
-answer is data too, and where nobody can be asked it is told why and goes on."""
+question, last steps and who is at work - masked, as data -, tool-less; where it is paid per token
+as many times a turn as the user's setting says (3 unless changed, or no limit), on a subscription
+uncounted; its answer is data too, and where nobody can be asked it is told why and goes on."""
 
 import json
 
 import pytest
 from sqlalchemy import select
 
-from app.db.models import OwnRequest
+from app.db.models import OwnRequest, Provider
 from app.judge import injection
 from app.toolbox import advisor
 from tests.conftest import Gate
@@ -59,6 +60,18 @@ def test_the_advisor_is_another_provider_asked_tool_less_with_what_is_masked_as_
         assert (own.provider_name, own.model_id) == ("Fast", "quick")  # in the turn's spend
 
 
+def statuses_of(snap):
+    asks = [c for c in snap["tool_calls"] if c["name"] == "ask_advisor"]
+    return {c["provider_call_id"]: (c["status"], c["result"]) for c in asks}
+
+
+def on_a_plan(client, plan=True):
+    """Fast, the advisor, as a subscription: no longer paid per token (`providers.per_token`)."""
+    with client.app.state.session_factory() as session:
+        session.scalars(select(Provider).where(Provider.name == "Fast")).one().plan = plan
+        session.commit()
+
+
 def test_a_fourth_ask_in_a_turn_is_refused(judging, wait_run, project_dir):
     client, lead, quick, _ = judging(
         [step(ask("a1"), ask("a2"), ask("a3"), ask("a4")), text("done")],
@@ -71,8 +84,87 @@ def test_a_fourth_ask_in_a_turn_is_refused(judging, wait_run, project_dir):
     asks = {c["provider_call_id"]: c for c in snap["tool_calls"] if c["name"] == "ask_advisor"}
     assert sorted(c["status"] for c in asks.values()) == ["failed", *["succeeded"] * 3]
     (refused,) = [c for c in asks.values() if c["status"] == "failed"]
-    assert advisor.TOO_MANY in refused["result"]
+    assert advisor.TOO_MANY.format(most=3) in refused["result"]  # (Fast: an API key, per token)
     assert sum(sent[0]["content"] == advisor.ADVICE for sent in quick.calls) == 3
+
+
+@pytest.mark.parametrize("most", [1, None])
+def test_the_users_setting_is_the_most_or_no_limit(judging, wait_run, project_dir, most):
+    client, lead, quick, _ = judging(
+        [step(*(ask(f"a{n}") for n in range(1, 5))), text("done")],
+        [text(f"advice {n}") for n in range(4)],
+        [],
+    )
+    assert client.put("/api/advisor/asks", json={"asks_most": most}, headers=OWN).json() == {
+        "asks_most": most
+    }
+    _pid, cid, run_id = begin(client, project_dir, "go")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    said = statuses_of(snap)
+    if most is None:  # (No limit: never refused)
+        assert {status for status, _ in said.values()} == {"succeeded"}, said
+    else:
+        assert sorted(status for status, _ in said.values()) == ["failed"] * 3 + ["succeeded"]
+        assert all(
+            advisor.TOO_MANY.format(most=1) in result
+            for status, result in said.values()
+            if status == "failed"
+        )
+
+
+def test_an_advisor_on_a_subscription_is_never_counted(judging, wait_run, project_dir):
+    client, lead, quick, _ = judging(
+        [step(*(ask(f"a{n}") for n in range(1, 6))), text("done")],
+        [text(f"advice {n}") for n in range(5)],
+        [],
+    )
+    on_a_plan(client)
+    client.put("/api/advisor/asks", json={"asks_most": 1}, headers=OWN)
+    _pid, cid, run_id = begin(client, project_dir, "go")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert {status for status, _ in statuses_of(snap).values()} == {"succeeded"}
+    assert sum(sent[0]["content"] == advisor.ADVICE for sent in quick.calls) == 5
+
+
+def test_only_the_asks_paid_per_token_are_counted(judging, wait_run, project_dir):
+    held = Gate()
+    client, lead, quick, _ = judging(
+        [step(ask("a1")), held.step(step(ask("a2"))), step(ask("a3")), text("done")],
+        [text("on the plan"), text("per token")],
+        [],
+    )
+    on_a_plan(client)
+    client.put("/api/advisor/asks", json={"asks_most": 1}, headers=OWN)
+    _pid, cid, run_id = begin(client, project_dir, "go")
+    held.wait_partial()  # (a1 was asked on the plan)
+    on_a_plan(client, False)
+    held.release()
+    snap = wait_run(client, cid, run_id)
+    said = statuses_of(snap)
+    assert [said[one][0] for one in ("a1", "a2", "a3")] == ["succeeded", "succeeded", "failed"]
+    assert advisor.TOO_MANY.format(most=1) in said["a3"][1]
+
+
+def test_the_most_asks_is_the_users_from_the_apps_page(judging):
+    client, *_ = judging([], [], [])
+    assert client.get("/api/advisor/asks").json() == {"asks_most": 3}
+    assert (
+        client.put("/api/advisor/asks", json={"asks_most": 5}, headers=NO_ORIGIN).status_code == 403
+    )
+    for wrong in (0, 101, "5"):
+        assert (
+            client.put("/api/advisor/asks", json={"asks_most": wrong}, headers=OWN).status_code
+            == 422
+        )
+    assert client.put("/api/advisor/asks", json={"asks_most": 5}, headers=OWN).json() == {
+        "asks_most": 5
+    }
+    assert client.put("/api/advisor/asks", json={"asks_most": None}, headers=OWN).json() == {
+        "asks_most": None
+    }
+    assert client.get("/api/advisor/asks").json() == {"asks_most": None}  # (no limit, kept)
 
 
 def test_where_nobody_can_be_asked_it_is_told_why_and_goes_on(judging, wait_run, project_dir):

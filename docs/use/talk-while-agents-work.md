@@ -372,7 +372,11 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   it under **Plan (its own words)** (a Codex Orchestrator's own plan shows there too), and the line over
   the chat says its step. The plan goes with the answer. A CLI's own plan is its own, so a CLI is not given
   it.
-- **ask_advisor** - a second model's advice on a hard choice, at most 3 times in one answer. The advisor is
+- **ask_advisor** - a second model's advice on a hard choice. Where the advisor is paid per token (an API key;
+  not a CLI, a model on this machine or a key marked as a plan) it is asked at most 3 times in one answer, or as
+  many as Settings › How agents work › More › **Advisor asks in one answer, where it is paid per token** says - empty: no limit; on a
+  subscription its asks are not counted at all, and where a plan at its limit runs on your account's credits
+  they spend those credits with no count. The advisor is
   your **Advisor model** (Settings › How agents work, under More: "A model the Orchestrator may ask for advice. It
   sees the Orchestrator's summary and its recent steps, masked."); with none chosen, a model
   on another provider than the Orchestrator's, the strongest first. Only models that can answer with
@@ -384,7 +388,7 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   request counts in the answer's spend and on [Usage](../money/usage.md) under its model.
 - **note_decision** - a decision the Orchestrator took for you without asking (a library, an
   approach) goes under **Decided for you** on Ready for you: "Orchestrator · Decided: "Use SQLite for
-  the cart"" with its reason, marked **new** until your **OK**. At most 10 in one answer, each one line of 200
+  the cart"" with its reason, marked **new** until your **OK**. Each is one line of 200
   characters. It changes nothing by itself. **Change** takes your own words: while that answer is still
   at work they go into it as your message ("I change your decision …: …"), else a new answer of
   KOLONİ's in that chat tells the Orchestrator. See [Decisions](decisions.md#ok-and-change).

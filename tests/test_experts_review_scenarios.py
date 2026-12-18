@@ -1,10 +1,14 @@
 """K-uzman, part 1's review round, an agent and its expert: an agent that makes no web request
 of its own gets no expert that does, and one with an address is shown on its card; an expert
-learns once a turn, with its own model where it has one; an unattended turn learns only where
+learns as often as it is asked - once an answer on a model paid per token -, with its own model
+where it has one; an unattended turn learns only where
 its trigger lets it write; a project with no network learns from no address.
 Contract: `tests/test_experts_scenarios.py`.
 """
 
+import pytest
+
+from app.agent import rooms_mixin
 from app.teams.roles import ALL_TOOLS
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN
@@ -72,7 +76,14 @@ def test_an_expert_reads_an_address_only_under_one_that_makes_web_requests(
     assert "learn" not in offered_to(model, "Pay expert")
 
 
-def test_an_expert_learns_an_address_once_a_turn(make_client, wait_run, project_dir, monkeypatch):
+@pytest.mark.parametrize("paid", [False, True])
+def test_an_expert_learns_again_in_the_same_turn_unless_paid_per_token(
+    make_client, wait_run, project_dir, monkeypatch, paid
+):
+    # Refused once on every model: "it learned in this turn already: answer from that guide" -
+    # now only where its learning model is paid per token (the scripts' own is on this machine).
+    if paid:
+        monkeypatch.setattr(rooms_mixin, "per_token", lambda _provider: True)
     Site(
         monkeypatch,
         {
@@ -83,7 +94,8 @@ def test_an_expert_learns_an_address_once_a_turn(make_client, wait_run, project_
     )
     client, _model = make_client(
         {
-            "Lead": [spawn("Pay expert", "learn", "e"), text(GUIDE), text("done")],
+            # (the guide is written by a request with no agent's name: the Lead's script)
+            "Lead": [spawn("Pay expert", "learn", "e"), text(GUIDE), text(GUIDE), text("done")],
             "Pay expert": [
                 step(call("learn", {}, "l1")),
                 step(call("learn", {}, "l2")),
@@ -103,7 +115,11 @@ def test_an_expert_learns_an_address_once_a_turn(make_client, wait_run, project_
     by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
     assert by_id["l1"]["status"] == "succeeded", by_id["l1"]["result"]
     assert by_id["l1"]["result"].startswith("learned: 1 read")
-    assert by_id["l2"]["status"] == "failed" and "in this turn already" in by_id["l2"]["result"]
+    if paid:
+        assert by_id["l2"]["status"] == "failed", by_id["l2"]["result"]
+        assert "it learned in this turn already" in by_id["l2"]["result"]
+    else:
+        assert by_id["l2"]["status"] == "succeeded", by_id["l2"]["result"]
 
 
 def test_it_learns_with_its_own_model_one_its_provider_may_run(make_client, wait_run, project_dir):

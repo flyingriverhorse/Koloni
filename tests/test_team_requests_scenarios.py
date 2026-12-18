@@ -785,30 +785,6 @@ def test_a_shared_file_another_team_wrote_is_not_written_over_and_koloni_numbers
     ) == "kept"
 
 
-def test_a_turn_asks_other_teams_at_most_ten_times(make_client, wait_run, project_dir):
-    seen = Seen()
-    # (Refused requests count too: a loop of them is what the cap is for.)
-    client, _model = made(
-        make_client,
-        seen,
-        {
-            **lead_of_web(
-                seen,
-                step(*(call("request_work", {"to": WEB, "what": "x"}, f"q{i}") for i in range(10))),
-                ask(id="q10"),
-                text("page built"),
-            ),
-        },
-    )
-    cid, run_id = two_teams(client, project_dir)
-    snap = wait_run(client, cid, run_id, timeout=20)
-    (last,) = [t for t in calls_of(snap, "request_work", "Coder") if t["provider_call_id"] == "q10"]
-    assert (
-        last["status"] == "failed"
-        and "at most 10 requests between teams in a turn" in last["result"]
-    )
-
-
 def test_an_agent_under_a_teams_lead_s_member_is_of_that_team_whatever_its_role(
     make_client, wait_run, project_dir
 ):

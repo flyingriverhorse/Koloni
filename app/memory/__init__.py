@@ -615,6 +615,8 @@ def shown(record, who: str | None, state: State, elsewhere: str | None = None) -
     if record.source_kind == "file":
         where = f"{one_line(record.source_path or '')}:{state.start}-{state.end}"
         rests = f"source {quoted(where)}; {SOURCE_SAYS[state.state]}"
+        if getattr(record, "checked_how", None) == NOT_SEEN:  # (as the Memory page says it)
+            rests += f"; {NOT_SEEN}"
     elif record.source_kind == "user":
         rests = "the user's own words, no file behind them"
     elif getattr(record, "checked_how", None) == FROM_WORKING_STATE and record.tier == "fact":
