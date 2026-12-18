@@ -1024,7 +1024,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # ("file": the digest of the file it runs whoever wrote it, "" none - an Allow's key too)
         record |= {"program": digest if key and not takes else None, "root": str(root)}
         record["file"] = digest
-        if why := risk_judge.risky_unasked(command, program[1] if program else None, earlier):
+        # (where a link leads is the judge's to read too - a repository's link may say anything)
+        told = f"{command}\n{led}" if led else command
+        if why := risk_judge.risky_unasked(told, program[1] if program else None, earlier):
             return CARD.format(why=why), {**record, "why": why}
         if (settled := self._not_asked(ctx, command, cwd, takes, record, spends)) is not None:
             return settled

@@ -337,7 +337,10 @@ messages.
   checked out - only a read through it is. Making such a link by a command is asked on a card. The
   paths are followed when the line is judged, not again as it starts; a line naming more than 64
   paths is judged without following them. Where KOLONİ does not know the command's folder (a CLI's
-  PowerShell after its own `cd`), the paths are followed from the project's top.
+  PowerShell after its own `cd`), the paths are followed from the project's top. A read that is not
+  plain by its words through such a link (a pipe, a glob, a chain) goes to the judge as before, which
+  is then not told where the link leads. A sub-agent's read in its working copy counts as inside
+  anywhere in your project, which is wider than `read_file`'s reach from a copy.
 - A `git diff` or `git status` command at the project's top runs unasked as a read at every level, and git
   runs a clean filter your git settings name on a changed file whose attributes (`.gitattributes`, which an
   agent may write) name it. The `git` tool asks first in that case; a typed `git diff` does not yet. The
