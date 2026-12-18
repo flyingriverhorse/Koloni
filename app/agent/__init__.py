@@ -4564,7 +4564,7 @@ class AgentRunner(
             return ""
         with self._factory() as session:
             for row, _team in self._runs(session, ctx):
-                state = self._live_state(row, ctx.run_id)
+                state = recipe_run.toward(self._live_state(row, ctx.run_id), role.name)
                 step = recipe_run.fills(state, role.name) if state else None
                 if step == "reproduce":
                     return "\n\n" + REPRODUCE_FIRST
@@ -4770,6 +4770,8 @@ class AgentRunner(
             state = self._live_state(row, ctx.run_id)
             if state is None:
                 continue
+            if self._runs_it(ctx, lead, state) and self._gives_slots(ctx):
+                state = recipe_run.toward(state, role.name) or state  # (a later step's: its count)
             if (
                 self._runs_it(ctx, lead, state)
                 and self._gives_slots(ctx)
@@ -4884,7 +4886,8 @@ class AgentRunner(
             if (
                 mine
                 and self._gives_slots(ctx)
-                and role.name.casefold() in recipe_run.allowed(state)
+                # (A later step's role: the row moves on to it first - `moves`.)
+                and role.name.casefold() in recipe_run.allowed(recipe_run.moves(state, role.name))
             ):
                 # By the first agent its part opens, where the user chose it.
                 if not recipe_run.at_work(state) and role.name.casefold() in (
@@ -5624,7 +5627,13 @@ class AgentRunner(
         answered: what was left is skipped) or fails (it broke). A lead whose session KOLONİ
         stopped leaves its step's agents at work - the row ends once the last of them is back
         (`_step_over`), at the step they came to: their work is the row's, offered at Ready for
-        you - unless a lead opened again owns the row by then (`_in_run`)."""
+        you - unless a lead opened again owns the row by then (`_in_run`). One that finished with
+        a report, nothing of its row at work, reached the row's end: the steps it left are
+        skipped, said in the row's why (`recipe_run.reported`; the recipe is its instructions, its
+        report says why) - not one sent back for findings (`found_left`), nor one that ended with
+        its step's agents at work, whose report came before theirs."""
+        with self._factory() as session:
+            said = ok and bool((session.get_one(Agent, lead_ctx.agent_id).report or "").strip())
 
         def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
             if lead_ctx.agent_id not in state["agents"]:
@@ -5634,9 +5643,12 @@ class AgentRunner(
             ):
                 self._leads_gone[lead_ctx.agent_id] = ok
                 return False
-            self._leads_gone.pop(lead_ctx.agent_id, None)
+            late = self._leads_gone.pop(lead_ctx.agent_id, None) is not None
             if state["status"] != recipe_run.RUNNING:
                 return False
+            if said and not late and recipe_run.found_left(state) is None:
+                recipe_run.reported(state)
+                return True
             state["status"] = recipe_run.STOPPED if ok else recipe_run.FAILED
             state["why"] = f"{lead_ctx.name} ended before its end" + (
                 f": {recipe_run.found_left(state) or recipe_run.skip(state)}" if ok else ""

@@ -310,8 +310,16 @@ def test_a_lead_opened_again_before_the_coder_is_back_owns_the_rows_end(
         then.release()
         # (the row ends once the last of its agents is back - `_step_over`)
         snap = until(client, cid, lambda s: row(s)["status"] != "running", timeout=30)
-        assert row(snap)["status"] == "stopped" and row(snap)["why"].startswith(
+        # (the new lead's end, not the old one's - whose failure would fail the row. k-tarif-3: one
+        # that reported with nothing of its row at work ends it done, Test it left out; one that
+        # ended with the Coder still at work, its report before the Coder's, still stopped.)
+        assert (row(snap)["status"], row(snap)["why"]) == (
+            ("stopped", row(snap)["why"])
+            if new_lead_ends_first
+            else ("done", "Test it was not run as a step")
+        )
+        assert not new_lead_ends_first or row(snap)["why"].startswith(
             "Web app lead 2 ended before its end"
-        )  # (the new lead's end, not the old one's)
+        )
         snap = wait_run(client, cid, run_id, timeout=30)
     assert (project_dir / "a.py").read_bytes() == b"a\n"

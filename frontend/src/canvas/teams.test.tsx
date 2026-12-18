@@ -477,6 +477,21 @@ test('B-83: a step its runner ended before is marked skipped on the strip', () =
   expect(within(strip).getAllByRole('listitem')[2]).toHaveClass('team-step-skipped')
 })
 
+test('k-tarif-3: a team its lead finished with a step left out is done, the step skipped and its why said', () => {
+  const state = team('done', 'Report')
+  const done = state.conversation.teams[0].state!
+  done.why = 'Reviews was not run as a step'
+  done.steps[2].state = 'skipped'
+  const data = deriveGraph(state).nodes.find(n => n.id === 'team:r:web')!.data as TeamData
+  expect(data.summary).toBe('done · 1 file · 1 round back · 32k tokens · Reviews was not run as a step')
+  draw(<TeamNode {...props('team:r:web', data)} />)
+  const steps = within(screen.getByRole('list', { name: 'Feature: its steps' })).getAllByRole('listitem')
+  expect(steps[2]).toHaveTextContent('Reviews · skipped')
+  expect(steps.at(-1)).not.toHaveClass('team-step-skipped')
+  expect(screen.queryByRole('button', { name: 'Stop Web app' })).toBeNull() // (done: no Stop)
+  expect(screen.queryByText(/stopped|failed/)).toBeNull()
+})
+
 test('a step that runs only if a problem was found, passed, says so on the strip - no step left undone', () => {
   const state = team('running', 'Reviews')
   Object.assign(state.conversation.teams[0].state!.steps[1], { state: 'skipped', unmet: 'no problem found' })

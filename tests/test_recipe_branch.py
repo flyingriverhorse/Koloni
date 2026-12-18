@@ -700,7 +700,7 @@ def test_a_row_ended_with_findings_left_is_told_the_orchestrator_by_koloni(
 ):
     # A review with findings and no loop: the row ends done, findings left. KOLONİ's record says
     # so to the Orchestrator beside the lead's report - not only the lead - quoted, as data.
-    from app.agent.chat_rows_mixin import ROW_LEFT
+    from app.agent.chat_rows_mixin import ROW_DONE
     from app.teams.team import quoted
 
     found = "Found one.\n\n## Findings\n- a.py has a typo | kind: code | role: Coder\n"
@@ -716,17 +716,20 @@ def test_a_row_ended_with_findings_left_is_told_the_orchestrator_by_koloni(
     snap = wait_run(client, cid, run_id, LONG)
     assert row(snap)["why"] == "findings are left after Look at it", row(snap)
     (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
-    said = ROW_LEFT.format(why=quoted("findings are left after Look at it"))
+    # (k-tarif-3: a done row's record says it finished - "it ended with" before.)
+    said = ROW_DONE.format(why=quoted("findings are left after Look at it"))
     assert said in opened["result"], opened["result"]
 
 
-def test_a_row_that_stopped_before_its_end_is_told_the_orchestrator_by_koloni(
+def test_a_row_its_lead_reported_before_its_review_is_told_the_orchestrator_by_koloni(
     make_client, wait_run, project_dir
 ):
     # G26 (live, F636): a row that ended stopped - its lead done before its review - was said only
     # in the row's state; the Orchestrator took the work in with the finding open. KOLONİ's record
     # goes beside the lead's report as for a row done with findings left: a fact, no gate.
-    from app.agent.chat_rows_mixin import ROW_LEFT
+    # (k-tarif-3: its lead reported, so the row is at its end, done, its review left out - it was
+    # "stopped", "<lead> ended before its end: ...".)
+    from app.agent.chat_rows_mixin import ROW_DONE
     from app.teams.team import quoted
 
     script = led(LEAD, spawn("Coder", "build a.py", "c1"))
@@ -736,7 +739,7 @@ def test_a_row_that_stopped_before_its_end_is_told_the_orchestrator_by_koloni(
     cid, run_id = on_its_branch(client, project_dir, (web, build_then_review(client)))
     snap = wait_run(client, cid, run_id, LONG)
     state = row(snap)
-    assert state["status"] == "stopped", (state["status"], state.get("why"))
-    assert state["why"].startswith(f"{LEAD} ended before"), state["why"]
+    assert state["status"] == "done", (state["status"], state.get("why"))
+    assert state["why"] == "Look at it was not run as a step", state["why"]
     (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
-    assert ROW_LEFT.format(why=quoted(state["why"])) in opened["result"], opened["result"]
+    assert ROW_DONE.format(why=quoted(state["why"])) in opened["result"], opened["result"]

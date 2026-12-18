@@ -668,6 +668,7 @@ class CandidatesMixin:
                 state = recipe_run.begin(
                     found[1], ctx.run_id, found[0], self._slots_of(session, team, ctx.root, ctx.cid)
                 )
+            state = recipe_run.toward(state, wanted)  # (a later step's candidates: that step)
             if state is None or wanted not in recipe_run.allowed(state):
                 continue
             step = next(
