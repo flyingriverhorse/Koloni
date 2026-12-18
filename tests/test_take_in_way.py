@@ -268,7 +268,7 @@ def test_a_steering_files_row_says_the_fact_and_a_claude_settings_row_the_users_
 ):
     """G63 (live, 0.2.1): an AGENTS.md row said "taken only on the user's word" though the
     Orchestrator takes it in on its own judgement - now the fact alone; `.claude/` keeps it."""
-    from app.agent.words import ASKED_AT_EVERY_LEVEL, STEERS_NOTE
+    from app.agent.words import USERS_WORD_ONLY, STEERS_NOTE
     from app.workspace import NOT_WRITTEN_UNATTENDED
     from tests.test_claim_scenarios import write
 
@@ -284,7 +284,7 @@ def test_a_steering_files_row_says_the_fact_and_a_claude_settings_row_the_users_
     notes = {one["path"]: one["note"] for one in card(snap)["files"]}
     what = NOT_WRITTEN_UNATTENDED["agents.md"]
     assert notes["AGENTS.md"] == STEERS_NOTE.format(name="agents.md", what=what), notes
-    assert notes[".claude/settings.json"] == ASKED_AT_EVERY_LEVEL.format(name=".claude"), notes
+    assert notes[".claude/settings.json"] == USERS_WORD_ONLY.format(name=".claude"), notes
 
 
 def test_a_pull_request_the_cards_own_question_holds_is_told_before_any_ask(

@@ -102,16 +102,16 @@ function SecretAsked({ call, who, onDecide, plain }: Props) {
       </div>
       {home && (
         <div className="muted cmd-approval-note">
-          Asked every time, at every permission level, and refused when nobody is watching. A key in it is a secret. One
-          KOLONİ knows by its shape is hidden from the model. This CLI’s logins and past conversations are never opened.
+          Asked every time, Full auto too, and refused when nobody is watching. A key in it is a secret. One KOLONİ
+          knows by its shape is hidden from the model. This CLI’s logins and past conversations are never opened.
         </div>
       )}
       {!plain && !home && (
         <div className="muted cmd-approval-note">
-          A secret file is asked about every time, at every permission level: by KOLONİ’s file tools, by a command that
-          names it and by a CLI’s own tools that ask KOLONİ first. agy started to only read does not ask. A script that
-          does not name the file can still read it, unless it runs in Copilot’s sandbox with secret files hidden
-          (Settings › When you’re asked, under More).
+          A secret file is asked about every time, Full auto too: by KOLONİ’s file tools, by a command that names it and
+          by a CLI’s own tools that ask KOLONİ first. agy started to only read does not ask. A script that does not name
+          the file can still read it, unless it runs in Copilot’s sandbox with secret files hidden (Settings › When
+          you’re asked, under More).
         </div>
       )}
       {error && (

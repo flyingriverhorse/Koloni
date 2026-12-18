@@ -83,7 +83,7 @@ test('agy is added by its command’s name and runs reading unless native is cho
   // what reading means here, and what it does not promise
   const note = screen.getByRole('note')
   expect(note).toHaveTextContent(/agy itself refuses to write a file or run a command/)
-  expect(note).toHaveTextContent(/at every permission level and for every role/)
+  expect(note).toHaveTextContent(/With nothing to ask, it runs unasked for every role/)
   expect(note).toHaveTextContent(/a role’s write and command tools do not apply/)
   expect(note).toHaveTextContent(/permission rules in your own agy settings can allow more/)
   expect(note).toHaveTextContent(

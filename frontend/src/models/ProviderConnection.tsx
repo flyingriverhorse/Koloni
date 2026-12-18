@@ -431,9 +431,9 @@ function AgyNotes({ agy, runs }: Pick<CliProps, 'agy' | 'runs'>) {
         <p role="note" className="composer-warning provider-note">
           Reads only: agy works in the project folder with its own reading tools. It is started without leave to do
           more, so agy itself refuses to write a file or run a command; KOLONİ records such a step as refused, and its
-          reads as its own tools. With nothing to ask, it runs at every permission level and for every role; a role’s
-          write and command tools do not apply here. KOLONİ does not enforce this itself: permission rules in your own
-          agy settings can allow more. {AGY_TOOLS}
+          reads as its own tools. With nothing to ask, it runs unasked for every role; a role’s write and command tools
+          do not apply here. KOLONİ does not enforce this itself: permission rules in your own agy settings can allow
+          more. {AGY_TOOLS}
         </p>
       )}
       {agy && runs === 'native' && (
