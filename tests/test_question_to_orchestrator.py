@@ -517,3 +517,45 @@ def test_an_orchestrator_on_a_cli_is_woken_by_the_question_and_answers_it(
     asked_call = next(t for t in snap["tool_calls"] if t["name"] == "ask_user")
     assert asked_call["result"] == LEAD_ANSWER.format(answer=quoted("Strict.")), snap["tool_calls"]
     assert snap["questions"] == []
+
+
+def test_a_to_do_tasks_orchestrator_waiting_for_its_coder_hears_its_question(
+    make_client, project_dir
+):
+    # (A turn outside the user's chain - a To-do task's - waits for the agents it opens: a question
+    # ends that wait, the spawn says "started" and why, and the Orchestrator answers it; its report
+    # still comes to it before the turn ends.)
+    from tests.test_backlog import setup, task_turn
+    from tests.test_todo_chat import ended
+    from tests.test_todo_turn_rules import chat_of
+
+    holder: dict = {}
+    client, model = made(
+        make_client,
+        {
+            "Lead": [
+                step(call("spawn_agent", {"role": "Coder", "task": "review"}, "s1")),
+                tell("Coder", "Strict."),
+                text("Answered it."),
+                text("Coder is done."),
+            ],
+            "Coder": [ask(), text("Reviewed strictly.")],
+        },
+        holder,
+    )
+    pid, (a,) = setup(client, project_dir, "a")
+    cid = chat_of(client, pid)
+    task_turn(client, cid, a)
+    (run,) = ended(client, cid, 1)
+    assert run["status"] == "completed", run["error"]
+    snap = snap_of(client, cid)
+    assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(answer=quoted("Strict.")), snap[
+        "tool_calls"
+    ]
+    spawned = next(m for m in model.calls_of["Lead"][1] if m.get("tool_call_id") == "s1")
+    assert (
+        spawned["content"].startswith("started: Coder")
+        and lead_questions.ASKS_YOU.format(name="Coder") in spawned["content"]
+    ), spawned
+    # (its report came to the Orchestrator, as a background agent's does)
+    assert any("Reviewed strictly." in str(m["content"]) for m in model.calls_of["Lead"][-1])

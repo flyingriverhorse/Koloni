@@ -601,10 +601,9 @@ class AtWorkMixin:
 
     def _background(self: "AgentRunner", ctx: Ctx, request: ToolCallRequest) -> bool | None:
         """Whether this call is a spawn_agent that goes on, by one it is offered to
-        (`_background_offered`): asked for (`background: true`: True), or by default where it
-        goes on (`_goes_on`; None: unless the agent may not outlive the answer, `_cli_call`) -
-        else (False) it waits as ever, whoever asks; `background: false` waits too - and in a plan
-        turn, whose answer is its plan (`candidates_plans`)."""
+        (`_background_offered`): asked for (`background: true`: True), or by default (None: unless
+        it may not outlive the answer - `_cli_call`, whose wait a word or a question ends); else
+        (False) it waits as ever: `background: false`, and a plan turn's (`candidates_plans`)."""
         if request.name != "spawn_agent" or not self._background_offered(ctx):
             return False
         if candidates_plans.of(self, ctx.run_id):
@@ -617,7 +616,7 @@ class AtWorkMixin:
             return False
         if asked.get("background") is True:
             return True
-        return None if self._goes_on(ctx) else False
+        return None
 
     async def _call_or_later(
         self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest
@@ -1146,10 +1145,11 @@ class AtWorkMixin:
             self._answers_out.setdefault(ctx.agent_id, []).append(later)
         self._later_work.setdefault(ctx.run_id, []).append((ctx.agent_id, child_id, ctx.cid, work))
         self._lend_slot(ctx)
+        said = told.result() + lead_questions.asks_below(self, ctx, child_id)  # (its wait's end)
         if self._background_offered(ctx):  # (its next step reads its history from the record)
             self._went_on_calls.add(call_id)
-            self._set_call(ctx.cid, call_id, status="succeeded", result=told.result())
-        return "succeeded", told.result()
+            self._set_call(ctx.cid, call_id, status="succeeded", result=said)
+        return "succeeded", said
 
     async def _word_first(
         self: "AgentRunner", ctx: Ctx, child_id: str, work: asyncio.Future
