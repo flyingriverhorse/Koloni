@@ -451,16 +451,6 @@ CARD_DECIDES = (
     "still waits for them or they already decided it - an answer here takes nothing "
     "in. Ask only what that card does not ask, without those options"
 )
-# Seen live: a team's lead, with no tool that writes, asked the user to route its file work
-# to a Coder step - while its recipe runs that work is its step's roles', and the user is the
-# Orchestrator's to ask.
-LEAD_ASKS_NOT = (
-    "A team's lead does not ask the user while its recipe runs: {where}. Its roles "
-    "do the work, with the tools you are not given (writing files, running "
-    "commands) - open them for it, with spawn_agent. A question for the user is "
-    "the role's to ask - or, where the step cannot go on without the user, end your "
-    "turn and say why in your report"
-)
 GOES_AGAIN = "Ask for changes at the card: {step} goes again. Open {roles} again for it{told}."
 WORDS_TOLD = " - KOLONİ adds the user's words to its task"
 OUTRUN_REOPEN = "{role} is not opened: {step} was its branch, and " + OUTRUN_TOLD
@@ -3710,8 +3700,6 @@ class AgentRunner(
         elif request.name == "ask_user" and not ctx.depth and self._card_decides(ctx, args):
             # (Only the Orchestrator's own question is the user's card, not a sub-agent's.)
             status, output = "denied", CARD_DECIDES
-        elif request.name == "ask_user" and (refused := self._lead_asks_not(ctx)):
-            status, output = "denied", refused
         elif request.name == "ask_user":
             # The Orchestrator's own question waits for the user; the Orchestrator answers only
             # its sub-agents' (a team lead's too).
@@ -4548,23 +4536,6 @@ class AgentRunner(
                     )
             self._recipe_turns.add(ctx.run_id)
             self._rows_changed(session, ctx.cid)
-
-    def _lead_asks_not(self, ctx: Ctx) -> str | None:
-        """Why a team's lead's ask_user is refused - a recipe of its runs, and where it is
-        (`LEAD_ASKS_NOT`). None: not a team's lead, or none of its recipes runs."""
-        if ctx.agent_id not in self._leads:
-            return None
-        with self._factory() as session:
-            where = next(
-                (
-                    self._where(team.name, state)
-                    for row, team in self._runs(session, ctx)
-                    if (state := self._live_state(row, ctx.run_id))
-                    and state["status"] == recipe_run.RUNNING
-                ),
-                None,
-            )
-        return None if where is None else LEAD_ASKS_NOT.format(where=where)
 
     def _step_says(self, ctx: Ctx, role: Role) -> str:
         """What the step an agent of `role` is opened for tells it under its task:

@@ -1705,7 +1705,7 @@ class SpawnMixin:
                 "\n\nYour team's recipe, which KOLONİ keeps you to one step after another "
                 f"(spawn_agent opens only the step's roles): {way}. Its roles do the "
                 "work, with the tools you are not given (writing files, running commands) "
-                "- you write no file yourself and ask the user nothing. Report to the "
+                "- you write no file yourself. Report to the "
                 "Orchestrator when it is at its end."
             )
         elif members:
