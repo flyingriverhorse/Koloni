@@ -270,17 +270,39 @@ const wakeAsked = messages => messages.findLastIndex(m => m.role === 'user' && W
 const woke92 = messages => wakeAsked(messages) >= 0 && /^Message from Coder \(/.test(String(messages.at(-1)?.content))
 const wokeHeld92 = messages => woke92(messages) && /hold it$/.test(String(messages[wakeAsked(messages)].content))
 
-// k-soru (0.2.1): "be careful" - the Reviewer's question comes to the Orchestrator, which answers it itself with
-// message_agent: no card for the user. Its report, once it comes, is said.
+// k-soru (0.2.1): a Reviewer told to ask how strict - its question comes to the Orchestrator, never as a card of its
+// own. "be careful": the Orchestrator answers it itself with message_agent; "review the greeting carefully": it asks
+// the user with its own ask_user, then passes their answer on. Its report, once it comes, is said.
 function careful(messages) {
-  if (!messages.some(m => m.role === 'user' && /careful/i.test(String(m.content)))) return null
+  const told = messages.find(m => m.role === 'user' && /careful/i.test(String(m.content)))
+  if (!told) return null
+  const relays = /carefully/i.test(String(told.content))
   const said = messages.map(m => String(m.content))
-  const answered = messages.some(m => m.tool_calls?.some(c => c.function?.name === 'message_agent'))
+  const called = name => messages.some(m => m.tool_calls?.some(c => c.function?.name === name))
   if (said.some(c => c.includes('Reviewer finished'))) return say('The reviewer found no problems.')
-  if (!answered && said.some(c => c.startsWith('KOLONİ: a question for you - Reviewer asks')))
-    return toolCall('c23', 'message_agent', { to: 'Reviewer', message: 'strict' })
+  const asked = said.some(c => c.includes('KOLONİ: a question for you - Reviewer asks'))
+  const answer = said.findLast(c => c.startsWith('The user answered: '))
+  if (asked && relays && !called('ask_user'))
+    return toolCall('c24', 'ask_user', { question: 'Strict or lenient?', options: ['strict', 'lenient'] })
+  if (asked && !called('message_agent') && (!relays || answer))
+    return toolCall('c23', 'message_agent', { to: 'Reviewer', message: relays ? answer.slice(19) : 'strict' })
   if (said.some(c => c.startsWith('started: Reviewer') || c.startsWith('answered: Reviewer')))
     return say('The reviewer is at work.')
+  return null
+}
+
+// K-bekleyenler (k-soru, 0.2.1): the Coder's question comes to the Orchestrator, which asks the user with its own
+// ask_user and passes their answer on - Ready for you holds the Orchestrator's question.
+function relayKb(messages) {
+  if (!messages.some(m => m.role === 'user' && /make it by the recipe, kb/i.test(String(m.content)))) return null
+  const said = messages.map(m => String(m.content))
+  if (!said.some(c => c.includes('KOLONİ: a question for you - Coder asks'))) return null
+  const called = name => messages.some(m => m.tool_calls?.some(c => c.function?.name === name))
+  const answer = said.findLast(c => c.startsWith('The user answered: '))
+  if (!called('ask_user'))
+    return toolCall('ckb5', 'ask_user', { question: 'Which name for it?', options: ['plain', 'fancy'] })
+  if (answer && !called('message_agent'))
+    return toolCall('ckb6', 'message_agent', { to: 'Coder', message: answer.slice(19) })
   return null
 }
 
@@ -438,6 +460,9 @@ function nextStep(all, tools = [], model = '') {
       }),
     )
   }
+  // (k-soru: before the recipe's own way below - the Coder's question waits on it)
+  const relayed = relayKb(messages)
+  if (relayed) return relayed
   const left = leave(messages)
   if (left) return left
   const led = toItsLead(messages, last, tools)

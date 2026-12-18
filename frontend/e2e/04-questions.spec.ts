@@ -47,8 +47,8 @@ test('a sub-agent’s question goes to the Orchestrator, which answers it: no ca
   await ask(page, 'be careful with the greeting')
   await expect(chat.getByText('The reviewer found no problems.')).toBeVisible()
   // (k-soru, 0.2.1: only the Orchestrator's own question is a card)
-  await expect(chat.getByText('Reviewer asks')).toHaveCount(0)
-  await expect(chat.getByRole('form', { name: 'Orchestrator asks' })).toHaveCount(0)
+  await expect(chat.getByRole('form', { name: /asks/ })).toHaveCount(0)
+  await expect(chat.getByRole('button', { name: 'strict', exact: true })).toHaveCount(0)
 
   // The Orchestrator's answer went to the Reviewer: its report says so.
   await chat.getByRole('tab', { name: /Talk/ }).click()

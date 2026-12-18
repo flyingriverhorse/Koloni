@@ -803,12 +803,12 @@ def test_a_question_in_a_reply_turn_the_orchestrator_waits_for_lets_its_wait_go(
     assert not lines(snap) and not holder["runner"]._waited_on
 
 
-def test_where_the_orchestrator_waits_in_a_reply_turn_it_cannot_let_go_the_asker_is_told():
-    # (a CLI Orchestrator's message_agent: waited for to its end - `_waited_on` -, so a question in
-    # it is told to say what it needs in its reply, at once; elsewhere on the line too)
+def test_where_the_orchestrator_waits_in_a_call_it_cannot_let_go_the_asker_is_told():
+    # (a CLI Orchestrator's message_agent, a spawn in an answer's call: waited for to its end -
+    # `_waited_on` -, so a question asked on that line is told at once to say what it needs in its
+    # reply or report; anywhere else it goes to the Orchestrator)
     class Runner:
         _waited_on: set = {"coder"}
-        _went_on: set = {"coder"}
 
     def ctx(agent_id, depth, parent=None):
         return Ctx(
@@ -825,10 +825,11 @@ def test_where_the_orchestrator_waits_in_a_reply_turn_it_cannot_let_go_the_asker
     runner = Runner()
     runner._ctxs = {"coder": ctx("coder", 1), "rev": ctx("rev", 2, "coder")}
     assert lead_questions.hears(runner, runner._ctxs["rev"]) == lead_questions.IN_REPLY
+    assert lead_questions.hears(runner, runner._ctxs["coder"]) == lead_questions.IN_REPLY
+    runner._waited_on = {"rev"}
+    assert lead_questions.hears(runner, runner._ctxs["coder"]) == ""
     runner._waited_on = set()
     assert lead_questions.hears(runner, runner._ctxs["rev"]) == ""
-    runner._went_on = set()  # (it waits on that line otherwise: an earlier agent gone on with)
-    assert lead_questions.hears(runner, runner._ctxs["rev"]) == lead_questions.NO_ANSWER
 
 
 def test_a_sub_agent_asking_the_same_again_is_told_it_stands_then_stopped(

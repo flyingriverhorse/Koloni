@@ -19,7 +19,7 @@ from sqlalchemy import func, literal_column, or_, select
 
 from app import git
 from app import memory as kept
-from app.agent import asks_open, chat_candidates, reproduce_step
+from app.agent import asks_open, chat_candidates, lead_questions, reproduce_step
 from app.agent.candidates_mixin import CANDIDATE_MODEL_KEPT as CANDIDATE_MODEL_KEPT
 from app.agent.candidates_mixin import CANDIDATE_MODEL_OFF as CANDIDATE_MODEL_OFF
 from app.agent.candidates_mixin import CANDIDATE_TASK as CANDIDATE_TASK
@@ -2074,6 +2074,7 @@ class SpawnMixin:
             # one the sub-agent's work may come to hang on, by whatever way round. (An
             # opener that goes on is refused a file its sub-agent holds: `_claim`.)
             self.claims.awaiting(ctx.agent_id, child.agent_id)
+            let_go = lead_questions.waits_on(self, ctx, child.agent_id, told is None)
             try:
                 status, error = await self._see_through_run(ctx, child)
                 moved = ""
@@ -2120,6 +2121,7 @@ class SpawnMixin:
                 raise
             finally:
                 self.claims.returned(ctx.agent_id, child.agent_id)
+                let_go()
         if status == "completed":
             looked += self._record_told(child)  # (facts told, nothing held)
         # Where a chat team's recipe is now, after this agent.

@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -77,10 +78,12 @@ NO_ANSWER = (
     "in your report what you assumed - or, where you cannot, stop and say in your report what you "
     "need."
 )
-# ...where the Orchestrator waits for its reply now (`_reply_turn`): its reply is where it asks.
+# ...where the Orchestrator waits for it in a call it cannot be let go of (`hears`): its reply or
+# report is where it asks.
 IN_REPLY = (
-    "Your question cannot reach the Orchestrator now: it waits for your reply. Go on with what you "
-    "can decide safely, and say in your reply what you assumed or what you need it to decide."
+    "Your question cannot reach the Orchestrator now: it waits for you to finish. Go on with what "
+    "you can decide safely, and say in your reply or report what you assumed or what you need it "
+    "to decide."
 )
 # The repeat guard's "answer" for a question asked again that was never answered (`ASKED_AGAIN`).
 UNANSWERED = "none - nobody answered it; decide it yourself or report what you need"
@@ -129,20 +132,27 @@ def offered(ctx: Ctx, schemas: list[dict]) -> list[dict]:
 
 
 def hears(runner: AgentRunner, ctx: Ctx) -> str:
-    """ "" where the Orchestrator can hear `ctx`'s question: it went on beside the asker's depth-1
-    line (`_went_on`: a spawn it waits for is let go by the question, `held`), and waits now for no
-    reply turn of an agent on that line, the asker's included (`_waited_on`). Else what the asker
-    is told at once: `IN_REPLY` in such a reply turn - its reply is where it asks -, `NO_ANSWER`
-    where it waits on that line otherwise (an earlier turn's agent gone on with, two CLIs in one
-    place: `_see_through_told`)."""
+    """Nothing ("") where the Orchestrator can hear `ctx`'s question: it waits now, in a call no
+    question lets go of, for no agent on the asker's own line, the asker included (`_waited_on`:
+    a CLI's message_agent reply turn, an earlier turn's agent gone on with, a spawn it waits for
+    in an answer's call or with two CLIs in one place). Else what the asker is told at once
+    (`IN_REPLY`): its reply or report is where it asks. A spawn it waits for that a question
+    lets go of (`held`) and its API reply turn (`reply_turn`) are no such waits."""
     one: Ctx | None = ctx
     while one is not None:
         if one.agent_id in runner._waited_on:
             return IN_REPLY
-        if one.depth <= 1:
-            break
-        one = runner._ctxs.get(one.parent_id or "")
-    return "" if one is not None and one.agent_id in runner._went_on else NO_ANSWER
+        one = runner._ctxs.get(one.parent_id or "") if one.depth > 1 else None
+    return ""
+
+
+def waits_on(runner: AgentRunner, ctx: Ctx, child_id: str, waited: bool) -> Callable[[], None]:
+    """`_see_through`'s wait of the Orchestrator for `child_id` in its own call (`waited`: no
+    question lets it go - `hears`), on record till the returned call ends it."""
+    if not waited or ctx.depth:
+        return lambda: None
+    runner._waited_on.add(child_id)
+    return lambda: runner._waited_on.discard(child_id)
 
 
 def held(runner: AgentRunner, ctx: Ctx, request: ToolCallRequest) -> bool:

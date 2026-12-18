@@ -1326,8 +1326,9 @@ class AgentRunner(
         self._native_in: dict[str, int] = {}  # (`_native_looks`)
         # Sub-agents whose opener went on beside them (`_see_through`), until the turn's end.
         self._went_on: set[str] = set()
-        # ...and of those, the ones the Orchestrator waits for now, in a reply turn (`_reply_turn`);
-        # a sub-agent's question with the Orchestrator, by its asker (`lead_questions`).
+        # The agents the Orchestrator waits for now in a call no question lets go of (a reply turn
+        # of a CLI's, a spawn in an answer's call: `lead_questions.hears`); a sub-agent's question
+        # with the Orchestrator, by its asker (`lead_questions`).
         self._waited_on: set[str] = set()
         self._to_lead: dict[str, lead_questions._Asked] = {}
         self._later_work: dict[str, list[tuple[str, str, str, asyncio.Future]]] = {}
