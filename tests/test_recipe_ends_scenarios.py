@@ -21,7 +21,7 @@ import pytest
 
 from app.db.models import Conversation, ConversationTeam
 from app.toolbox.tools import ToolError
-from tests.conftest import over
+from tests.conftest import over, scaled
 from tests.fakes import ScriptedModel
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import OWN, no_recipe, teams_of
@@ -97,11 +97,14 @@ def as_picked(monkeypatch):
 
 
 def together(name, result, started, of=3):
-    """A lead's first step, held until all `of` teams' leads are at work: alone, it fails."""
+    """A lead's first step, held until all `of` teams' leads are at work: alone, it fails.
+    (A ceiling, not a pace - `scaled`: on Windows CI the other leads' starts took over the 3 s it
+    once was, and the first lead failed, its row "failed".)"""
 
     async def held(on_delta):
         started.add(name)
-        for _ in range(300):
+        deadline = asyncio.get_running_loop().time() + scaled(3)
+        while asyncio.get_running_loop().time() < deadline:
             if len(started) == of:
                 return result
             await asyncio.sleep(0.01)
@@ -146,9 +149,13 @@ def test_the_teams_leads_work_at_the_same_time_opened_by_koloni_beside_the_first
         ],
     )
     snap = wait_run(client, cid, run_id)
-    assert [row(snap, at)["status"] for at in range(3)] == ["done"] * 3
-    assert (project_dir / "a.py").exists() and (project_dir / "b.md").exists()
     leads = [a for a in snap["agents"] if a["role_name"].endswith(" lead")]
+    # (a test that fails once in CI says why: each row's why, each lead's status and error)
+    assert [row(snap, at)["status"] for at in range(3)] == ["done"] * 3, (
+        [(row(snap, at)["status"], row(snap, at).get("why")) for at in range(3)],
+        [(a["name"], a["status"], a.get("error")) for a in leads],
+    )
+    assert (project_dir / "a.py").exists() and (project_dir / "b.md").exists()
     assert sorted(a["role_name"] for a in leads) == ["Docs lead", "Quality lead", "Web app lead"]
     first, again = [
         t

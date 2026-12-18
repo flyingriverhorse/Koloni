@@ -532,11 +532,18 @@ def test_a_sub_agents_question_goes_to_the_orchestrator_not_its_opener(
         holder,
     )
     cid, run_id = begin(client, project_dir)
-    snap = wait_run(client, cid, run_id)
+    # (the Architect only reads, so it outlives the answer: the turn may end before the Reviewer's
+    # ask_user is on record with its answer - CI on macOS read it once there, None. Wait for the
+    # chat to settle.)
+    snap = settled(client, cid)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     asker = next(a for a in snap["agents"] if a["name"] == "Reviewer")
     assert asker["depth"] == 2
-    assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(answer=quoted("Lenient."))
+    got = result_of(snap, "q1")
+    assert got["result"] == LEAD_ANSWER.format(answer=quoted("Lenient.")), (
+        got,
+        [(r["status"], r["woken"], r["error"]) for r in snap["runs"]],
+    )
     assert snap["questions"] == []
 
 
