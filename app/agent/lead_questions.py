@@ -125,9 +125,11 @@ async def ask(
             log.info("agent %s: no Orchestrator could be woken for its question: %s", name, why)
             fall(runner, asked)
         runner._set_agent(ctx.cid, ctx.agent_id, status="waiting")
-        word = await runner._users_word(ctx, asked.future, tell=False, back=False)
+        # (no place taken back yet: where it falls, its card follows at once - `_ask_user`)
+        await runner._users_word(ctx, asked.future, tell=False, back=False)
     finally:
         runner._to_lead.pop(ctx.agent_id, None)
+    word: tuple[str, str, str] | None = asked.future.result()
     if word is None:
         return None
     if await runner._settle(ctx) and not runner._waits(ctx.agent_id):

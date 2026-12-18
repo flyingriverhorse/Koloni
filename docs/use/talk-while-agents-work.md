@@ -64,6 +64,8 @@ word does, while it waits for its agents.
 
 ### A question waits for you
 
+A sub-agent's question goes to the Orchestrator first; it reaches you where the Orchestrator asks
+you, or leaves it to you ([Answering for you](../automation/answering-for-you.md#your-agents-questions)).
 A question an agent asks you - its question card, a folder it asks for, a secret, or the card
 of a file or folder it reads outside the project - waits however
 long you take, also where its CLI finishes or gives up on the call first (Codex did, minutes
