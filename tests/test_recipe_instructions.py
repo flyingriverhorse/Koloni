@@ -1,6 +1,7 @@
 """k-tarif: a recipe is its team lead's instructions - what no longer holds the work, and what
 still does (the chat's teams, a step's count), with what the lead is told instead."""
 
+from app.agent.chat_rows_mixin import LEAD_RUNS_RECIPE, RECIPE_UNUSED, ROW_LEFT
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -146,3 +147,92 @@ def test_beside_two_led_teams_the_chats_teams_still_hold_the_orchestrator_not_th
     ids = {a["name"]: a["id"] for a in snap["agents"]}
     assert ids["Coder"] not in row(snap, 0)["agents"] + row(snap, 1)["agents"]
     assert [row(snap, 0)["status"], row(snap, 1)["status"]] == ["done", "done"]
+
+
+# --- k-tarif-2: a chosen recipe the Orchestrator did not use is said so ------------------------
+
+
+def koloni_lines(snap):
+    return [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+
+
+def test_the_orchestrator_doing_a_recipes_team_work_itself_leaves_a_line_of_koloni(
+    make_client, wait_run, project_dir
+):
+    # (Seen live with a cheap model: "Use the team for this ... no UI review is needed: have a
+    # Tester check it instead" - its own Coder and Tester, no lead, and the page said nothing.)
+    client, model = make_client(
+        {
+            "Lead": [
+                spawn("Coder", "add titleCase", "c1"),
+                spawn("Tester", "check it", "t1"),
+                text("done"),
+            ],
+            "Coder": [text("added")],
+            "Tester": [text("fine")],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+    snap = wait_run(client, cid, run_id)
+    assert RECIPE_UNUSED.format(team="Web app", recipe="Just build", agents="Coder, Tester") in (
+        koloni_lines(snap)
+    ), koloni_lines(snap)
+    assert snap["conversation"]["teams"][0]["state"] is None  # (no row of it ran)
+    # What it was told: the work the team covers goes to its lead, the user's words on its steps
+    # in the lead's task; its roles opened itself leave the recipe, said in its answer.
+    told = next(
+        t["function"]["description"]
+        for t in model.tool_args[0]
+        if t["function"]["name"] == "spawn_agent"
+    )
+    assert LEAD_RUNS_RECIPE.format(team="Web app", recipe="Just build", lead="Web app lead") in told
+
+
+def test_a_team_default_recipe_unused_by_one_coder_of_the_orchestrators_is_said_too(
+    make_client, wait_run, project_dir
+):
+    # ("A bug for the team: ... have the team look into it" - one Coder of its own, called "the team".)
+    client, _model = make_client(
+        {"Lead": [spawn("Coder", "fix it", "c1"), text("the team fixed it")], "Coder": [text("ok")]}
+    )
+    web = teams_of(client)["Web app"]
+    own_test(client, project_dir)
+    cid, run_id = begin(
+        client,
+        project_dir,
+        mode="full_auto",
+        spawn_approval="never",
+        teams_mode="manual",
+        teams=[{"team_id": web["id"]}],  # (its default recipe: Feature)
+    )
+    snap = wait_run(client, cid, run_id)
+    assert RECIPE_UNUSED.format(team="Web app", recipe="Feature", agents="Coder") in koloni_lines(
+        snap
+    ), koloni_lines(snap)
+
+
+def test_a_recipe_its_lead_ran_leaves_no_such_line(make_client, wait_run, project_dir):
+    client, _model = make_client(
+        {
+            "Lead": [spawn(LEAD, "the user's message", "l1"), text("its lead reports")],
+            LEAD: [spawn("Coder", "build", "c1"), text("built")],
+            "Coder": [text("built")],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+    snap = wait_run(client, cid, run_id)
+    assert not [one for one in koloni_lines(snap) if "was not used" in one], koloni_lines(snap)
+    assert row(snap)["status"] == "done"
+
+
+def test_the_texts_that_carry_the_recipe_to_the_orchestrator():
+    told = LEAD_RUNS_RECIPE.format(team="Web app", recipe="Feature", lead="Web app lead")
+    assert told.startswith(
+        "the Web app team works by its Feature recipe: open Web app lead with the user's message"
+    )
+    assert "the lead leaves a step out, not you" in told
+    assert "Opening the Web app team's roles yourself leaves the recipe" in told
+    assert "say in your answer that the Feature recipe was not used, and why" in told
+    assert ROW_LEFT.endswith("Say this in your answer to the user.")

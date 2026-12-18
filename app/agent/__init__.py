@@ -1692,6 +1692,7 @@ class AgentRunner(
         """The end of `execute`'s turn: put on record, then what is done after it."""
         if status == "completed":
             self._mark_not_run(ctx)
+            self._recipe_unused(ctx)  # (a chosen recipe whose team's roles it opened itself)
         # Before the turn is on record as over: nothing of it holds a file after.
         await self._keep_given_back(run_id)
         self._release_run(run_id)
