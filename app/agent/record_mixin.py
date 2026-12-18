@@ -688,7 +688,9 @@ class RecordMixin:
                     continue
                 what = f"{team.name} ({state.get('recipe') or 'no recipe'}"
                 if state["status"] in (recipe_run.DONE, recipe_run.IN):
-                    done.append(what + ")")
+                    # (One done with steps its lead left out says which, as a stopped one's why.)
+                    out = state.get("skipped") and state.get("why")
+                    done.append(what + (f": {recipe_run.told(out)}" if out else "") + ")")
                 elif state["status"] != recipe_run.READY:  # (its copy waits: above)
                     why = f": {recipe_run.told(state['why'])}" if state.get("why") else ""
                     left.append(f"{what}, {state['status']}{why})")

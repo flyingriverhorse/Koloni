@@ -37,7 +37,7 @@ from app.shapes.schemas import (
     WhoTeam,
 )
 from app.shapes.serialize import conversation_out, question_out
-from app.teams import evolve, recipe_run
+from app.teams import evolve, recipe_moves, recipe_run
 from app.teams.roles import (
     Door,
     chat_teams,
@@ -405,7 +405,8 @@ class ChatRowsMixin:
                 # lift that too if a follow-up is wanted there.
                 continue
             narrowed = True
-            allowed |= recipe_run.allowed(state)
+            # (And the roles of the steps it moved past: the row's agents in no step since.)
+            allowed |= recipe_run.allowed(state) | recipe_moves.passed_roles(state)
             said.append(self._where(team.name, state, _cli(ctx)))
         busy = [  # (a lead at work for an earlier answer: not one to open again, `_start_runs`)
             why

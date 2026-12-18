@@ -2,10 +2,10 @@
 The Lead - or the team's lead, beside another team - opens each step's roles itself; an agent of a
 role the step names takes its place (`allowed`, `opened`), and the row moves on as the step's
 agents finish (the runner's `ended`, `complete`, `advance`). One of a later step's role moves the
-row on to that step, those passed over skipped (`moves`, k-tarif-3); an agent of any other role is
-the row's, in no step: the recipe is its runner's instructions, never refused (k-tarif). Nothing
-here reads the record: the row's state is a dict kept on the row (`ConversationTeam.state`), and
-a step's roles come from the caller (`Slots`).
+row on to that step, those passed over skipped (`recipe_moves`, k-tarif-3); an agent of any other
+role is the row's, in no step: the recipe is its runner's instructions, never refused (k-tarif).
+Nothing here reads the record: the row's state is a dict kept on the row
+(`ConversationTeam.state`), and a step's roles come from the caller (`Slots`).
 
 A part is what the arrows join: a step outside a group, or a group (its steps at once). It is done
 when each of its slots has an agent that finished: a step whose Who is a role has one slot, "the
@@ -24,7 +24,6 @@ they meet again waits for all of them. A step that runs only if the part before 
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime
-from itertools import takewhile
 
 from app.shapes.schemas import (
     RecipeGraph,
@@ -853,6 +852,8 @@ def opened(state: dict, agent_id: str, role: str) -> dict:
             "found": False,
         }
     )
+    if moving := state.pop("moving", None):  # (`_move`: undone if the user declines it)
+        entry["moved"] = moving
     # The canvas draws its work line by these: each time the run came to a part, who it opened -
     # a round of a loop to itself (a step of candidates) a pass of its own, to fold.
     # shortcut: a part run again right after itself (Ask for changes) adds to its last pass - but
@@ -1112,10 +1113,19 @@ def advance(state: dict, on_branch: bool = False) -> str:
         # (An "all at once" group opens each of its roles. shortcut: one of its steps that
         # takes a choice of roles is said with "and" too.)
         roles = (" and " if is_group(graph, state["at"]) else " or ").join(open_to(state))
+        # (An agent of its role the lead opened before, in no step - two steps' roles in one
+        # reply: said, not given the step's place. shortcut: adopt it there if that is felt.)
+        off = outside(state, state["at"])
         return (
             f"Next: {name_of(graph, state['at'])}"
             + (f" - open {roles}" if roles else "")
             + f".{left}"
+            + (
+                f" ({' and '.join(off)} already worked in its role, outside the step: its report "
+                "is its spawn_agent result.)"
+                if off
+                else ""
+            )
         )
     # (Its work, where a step changed a file, waits on its lead's branch card - at a "report"
     # end too: a Quality check's Debugger's fix, a Spec writer's docs/spec.md.)
@@ -1210,18 +1220,50 @@ def skip(state: dict) -> str:
 
 
 def not_run(state: dict) -> str:
-    """What is said of its parts skipped (`skip`, `_move`): not run as steps - the recipe is its
-    runner's instructions; its report says why. "" for none."""
+    """What is said of its parts skipped (`skip`, `_move`), in the strip's order: not run as steps
+    - the recipe is its runner's instructions; its report says why. Its own part, where it was
+    worked (`worked`), was not finished as a step; an agent of the row in no step in a part's role
+    worked outside it (`outside`). "" for none."""
     graph = graph_of(state)
-    # (Measured: no agent of the step ran as it - its work may have been done another way, off
-    # the steps, which the lead's report says. A drawn Ask me there was never asked: said so.)
-    names = [
-        name_of(graph, part)
-        + (" (its Ask me not asked)" if any(s.ask_me for s in steps_of(graph, part)) else "")
-        for part in state.get("skipped", ())
-    ]
-    said = "was not run as a step" if len(names) == 1 else "were not run as steps"
-    return f"{' and '.join(names)} {said}" if names else ""
+    skipped = state.get("skipped", ())
+    begun = state["at"] if worked(state) and state["at"] in skipped else None
+
+    def said(part: str) -> str:
+        # (Measured: no agent of the step ran as it - its work may have been done another way, off
+        # the steps, which the lead's report says. A drawn Ask me there was never asked: said so.)
+        off = outside(state, part)
+        asked = part != begun and any(s.ask_me for s in steps_of(graph, part))
+        notes = [
+            *(["its Ask me not asked"] if asked else []),
+            *([f"{' and '.join(off)} worked outside it"] if off else []),
+        ]
+        return name_of(graph, part) + (f" ({'; '.join(notes)})" if notes else "")
+
+    names = [said(part) for part in strip(graph) if part in skipped and part != begun]
+    verb = "was not run as a step" if len(names) == 1 else "were not run as steps"
+    return "; ".join(
+        [
+            *([f"{said(begun)} was not finished as a step"] if begun else []),
+            *([f"{' and '.join(names)} {verb}"] if names else []),
+        ]
+    )
+
+
+def worked(state: dict) -> bool:
+    """Whether its part was worked since the run came to it: an agent opened for it there (its
+    last pass is this part's, not all of it declined) or the user's words for it."""
+    last = (state.get("passes") or [None])[-1]
+    gone = {e["agent"] for e in state["here"] if e.get("gone")}
+    return bool(words(state)) or bool(
+        last and last["part"] == state["at"] and set(last["agents"]) - gone
+    )
+
+
+def outside(state: dict, part: str) -> list[str]:
+    """The names of the row's agents in no step its runner opened in a role of `part`
+    (`recipe_moves.off_step`)."""
+    roles = {role.casefold() for role in roles_at(state, part)}
+    return [one["name"] for one in state.get("off", ()) if one["role"].casefold() in roles]
 
 
 def reported(state: dict) -> None:
@@ -1230,83 +1272,6 @@ def reported(state: dict) -> None:
     way = strip(graph_of(state))
     state["why"] = "; ".join(filter(None, [state.get("why"), skip(state)]))
     state["at"], state["status"] = way[-1], DONE  # (its end: the strip draws Report done)
-
-
-def later(state: dict, role: str) -> str | None:
-    """The part an agent of `role` its runner opens now moves the run on to (`moves`): the nearest
-    after its part along the way with a place `role` may take, where its part's steps do not name
-    `role` (`_named_here`: one there, its place full or kept off, stays) and nobody was opened for
-    its part. None: it stays - an earlier part's role (a drawn loop alone
-    goes back, on a review's findings: `advance`) or one of no part is the row's agent in no step.
-    shortcut: two parts' roles asked in one reply (Spec writer and Coder) move it by the first
-    alone - the other is in no step; move it on as the first's part is done if that is met.
-    shortcut: a later part's role outside the chat's teams is refused at the door (`_door` opens
-    its part's only) till the run comes to it; add the later parts' roles there if that is met."""
-    if state["status"] != RUNNING or role.casefold() in _named_here(state) or at_work(state):
-        return None
-    graph = graph_of(state)
-    way, ends = strip(graph), {end.id for end in graph.ends}
-    for part in way[way.index(state["at"]) + 1 :] if state["at"] in way else []:
-        if part in ends:
-            continue
-        _move(moved := _copy(state), part)
-        if role.casefold() in allowed(moved):
-            return part
-    return None
-
-
-def _named_here(state: dict) -> set[str]:
-    """The roles (casefolded) its part's steps name as drawn, whether a place is free or not: its
-    slots' - and at a step of the team's experts, or right after one passed with nobody to fill it
-    (`_ahead`), every expert of the team the run knows: an expert opened to learn there is still
-    Learn's kind of work, not the later Check's."""
-    graph = graph_of(state)
-    experts = {s.id for s in graph.steps if isinstance(s.who, WhoExperts)}
-    way, unmet = strip(graph), state.get("unmet", {})
-    back = way[: way.index(state["at"])] if state["at"] in way else []
-    passed = list(takewhile(lambda part: part in unmet, reversed(back)))
-    here = state["slots"].get(state["at"], [])
-    every = (
-        [roles for held in state["slots"].values() for step, roles in held if step in experts]
-        if any(s.id in experts for part in [state["at"], *passed] for s in steps_of(graph, part))
-        else []
-    )
-    return {role.casefold() for roles in [*(r for _s, r in here), *every] for role in roles}
-
-
-def toward(state: dict | None, role: str) -> dict | None:
-    """`state` as an agent of `role` opened now finds it: a copy moved on to its part (`later`),
-    else itself - what its opener is told and held to before it opens (`AgentRunner._in_run`)."""
-    if state is None or (part := later(state, role)) is None:
-        return state
-    _move(moved := _copy(state), part)
-    return moved
-
-
-def moves(state: dict, role: str) -> dict:
-    """An agent of `role` is opened (`AgentRunner._in_run`): the run moves on to its part, if it is
-    a later one (`later`). Returns `state`."""
-    if (part := later(state, role)) is not None:
-        _move(state, part)
-    return state
-
-
-def _copy(state: dict) -> dict:
-    """A run's state to change, its own left as it is."""
-    return json.loads(json.dumps(state))
-
-
-def _move(state: dict, part: str) -> None:
-    """The run moves on to `part`, a later one: the parts from its own to there are skipped - not
-    run as steps (`not_run`) - and the run comes to it."""
-    way = strip(graph_of(state))
-    passed = way[way.index(state["at"]) : way.index(part)]
-    state["skipped"] = [*state.get("skipped", ()), *(p for p in passed if p not in state["done"])]
-    state["here"] = []
-    state.pop("picked", None)
-    state.pop("words", None)  # (the user's for the part left)
-    state["at"] = part
-    _reached(state)
 
 
 def strip(graph: RecipeGraph) -> list[str]:

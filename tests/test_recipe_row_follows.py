@@ -4,7 +4,7 @@ lead that reported has reached the row's end: done, with what it left out in its
 with a cheap model: the Coder built the page, and the strip said "Build it was not run as a step";
 a lead that knowingly left a step out and reported was "stopped", "ended before its end".)"""
 
-from app.agent.chat_rows_mixin import LEAD_OPENS, ROW_DONE
+from app.agent.chat_rows_mixin import LEAD_OPENS, ROW_DONE, ROW_LEFT
 from app.teams.team import quoted
 from app.toolbox.tools import spawn_schema
 from tests.test_chat_flow import text
@@ -131,6 +131,9 @@ def test_a_lead_that_ends_with_no_report_still_ended_before_its_end(
     assert state["status"] == "stopped", state
     assert state["why"].startswith(f"{LEAD} ended before its end: Write the spec"), state["why"]
     assert [s["state"] for s in state["steps"]] == ["skipped", "done", "skipped", "next"]
+    # (KOLONİ's record of a stopped row goes to the Orchestrator beside the lead's report.)
+    (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
+    assert ROW_LEFT.format(why=quoted(state["why"])) in opened["result"], opened["result"]
 
 
 def test_a_role_of_two_later_steps_takes_the_nearest_and_an_earlier_ones_is_off_step(
@@ -175,7 +178,10 @@ def test_a_role_of_two_later_steps_takes_the_nearest_and_an_earlier_ones_is_off_
     looked = next(a for a in snap["agents"] if a["name"] == "Debugger")
     assert looked["id"] in state["agents"]  # (the row's, in no step: it did not go back)
     assert [s["state"] for s in state["steps"]] == ["skipped", "done", "done", "done", "done"]
-    assert (state["status"], state["why"]) == ("done", "Look first was not run as a step")
+    assert (state["status"], state["why"]) == (
+        "done",
+        "Look first (Debugger worked outside it) was not run as a step",
+    )
 
 
 def test_a_later_steps_drawn_count_still_refuses(make_client, wait_run, project_dir):
@@ -291,7 +297,7 @@ def test_an_expert_opened_where_learn_was_passed_stays_learns_kind_of_work():
     # learn at Plan stays the row's agent in no step - not Check's, which would leave Plan skipped
     # under the Planner that comes next.)
     from app.shapes.schemas import RecipeGraph
-    from app.teams import recipe_run
+    from app.teams import recipe_moves, recipe_run
     from tests.test_experts_work_scenarios import EXPERTS
 
     experts = [("Pay expert",), ("Users expert",)]
@@ -302,10 +308,10 @@ def test_an_expert_opened_where_learn_was_passed_stays_learns_kind_of_work():
     drawn = RecipeGraph.model_validate(EXPERTS)
     state = recipe_run.begin(drawn, "r", "Integration", slots)
     assert state["at"] == "plan"
-    assert recipe_run.later(state, "Pay expert") is None
-    assert recipe_run.later(state, "Coder") == "build"  # (a later step's own role moves it)
+    assert recipe_moves.later(state, "Pay expert") is None
+    assert recipe_moves.later(state, "Coder") == "build"  # (a later step's own role moves it)
     stale = recipe_run.begin(
         drawn, "r", "Integration", lambda s: [("Pay expert",)] if s.id == "learn" else slots(s)
     )
     assert stale["at"] == "learn"  # (an expert whose guide is fresh, at Learn: Learn's too)
-    assert recipe_run.later(stale, "Users expert") is None
+    assert recipe_moves.later(stale, "Users expert") is None

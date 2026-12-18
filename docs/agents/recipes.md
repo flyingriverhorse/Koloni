@@ -175,16 +175,26 @@ decided otherwise on record:
   written -, the row moves on to that step: the agent is that step's ("Build it" reads done when the
   Coder is back), and the steps passed over are drawn skipped. A role two later steps name moves it to
   the nearer one; a role of an earlier step, opened after the row moved on, does not take it back (only
-  a drawn loop does, on a review's findings) - it is the row's agent in no step. The row moves only
-  where nobody was opened for its step yet, and not for a role its step names itself (its place full,
-  or an expert opened to learn at a Learn step - or right after one passed with no guide to learn);
+  a drawn loop does, on a review's findings) - it is the row's agent in no step, and the why says so
+  beside the step of its role: "Write the spec (Spec writer worked outside it)". The row moves only
+  from a step not worked yet since the row came to it - nobody opened for it, no **Ask for changes**
+  of yours waiting -, not for a role its step names itself (its place full, or an expert opened to
+  learn at a Learn step - or right after one passed with no guide to learn), and not for an agent you
+  decline: the row is back where it was. A step's role outside the chat's teams that the row moved
+  past still opens, as the row's agent in no step. Two steps' roles asked for in one reply open
+  together: the first the row takes is its step's, the other is in no step - said so in the why, and
+  where its step comes next the lead is told that agent already worked in its role;
 - a step left out or done another way has no agent of its own: when the lead ends, the strip draws it
-  skipped and the row's why says "<step> was not run as a step", which the Orchestrator is told beside
-  the lead's report. **A lead that ends with a report has reached the row's end**: the row is done,
-  Report done, its why "UI review was not run as a step", and the Orchestrator is told "it finished,
-  with" that. Only a lead that ended with no report, failed, or ended while its step's agents were
-  still at work leaves the row stopped or failed, "Web app lead ended before its end: ..."; your Stop
-  says "Stopped by you". A drawn **Ask me** of a step not run as a step is never asked by KOLONİ: the
+  skipped and the row's why says "<step> was not run as a step" ("was not finished as a step" for the
+  step it was at, where an agent of it ran), which the Orchestrator is told beside the lead's report.
+  **A lead that ends with a report has reached the row's end**: the row is done, Report done, its why
+  "UI review was not run as a step", and the Orchestrator is told "it finished, with" that; the next
+  turn's note says it too. A lead that ended with no report, that opened no step's agent at all ("I
+  could not do it"), that failed, or ended while its step's agents were still at work, a row whose
+  step waits with your **Ask for changes** words (they go to your next message) and a row sent back
+  for findings it did not fix leave the row stopped or failed, "Web app lead ended before its end:
+  ..."; your Stop says "Stopped by you". A message after a done row starts the recipe anew, its lead
+  opened again ("now do the UI review too"). A drawn **Ask me** of a step not run as a step is never asked by KOLONİ: the
   lead reads its recipe with each Ask me step marked ("Ask me: the user approves its work before it
   goes on") and is told that such a step is your own approval - where it leaves the order past one, it
   asks you itself first -, and the why names it: "Write the spec (its Ask me not asked)". A step the

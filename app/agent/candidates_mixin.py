@@ -42,7 +42,7 @@ from app.llm.model_client import ToolCallRequest
 from app.llm.providers import per_token
 from app.shapes.schemas import RecipeStep, WhoCandidates
 from app.shell.commands import web_off_reason
-from app.teams import evolve, recipe_run
+from app.teams import evolve, recipe_moves, recipe_run
 from app.teams.candidates import Change, Evidence, beats, evidence_of
 from app.teams.roles import effective_tools, find_agent_role
 from app.teams.team import quoted, would_run
@@ -668,7 +668,7 @@ class CandidatesMixin:
                 state = recipe_run.begin(
                     found[1], ctx.run_id, found[0], self._slots_of(session, team, ctx.root, ctx.cid)
                 )
-            state = recipe_run.toward(state, wanted)  # (a later step's candidates: that step)
+            state = recipe_moves.toward(state, wanted)  # (a later step's candidates: that step)
             if state is None or wanted not in recipe_run.allowed(state):
                 continue
             step = next(
