@@ -5,6 +5,10 @@ import http from 'node:http'
 import path from 'node:path'
 import { OUTSIDE_DIR, SKILL_DIR } from './paths.mjs'
 
+// A command that waits on its card at Full auto, the one level since 0.2.1 (Auto-edit, where a plain command asked, is
+// gone): it names a secret file, which asks at every level. check.py reads no argument: it prints "2 passed" as before.
+const CARDED = 'python check.py .env'
+
 const PORT = Number(process.env.FAKE_MODEL_PORT || 8081)
 
 function sse(res, chunks) {
@@ -289,7 +293,8 @@ function leave(messages) {
   if (told(LEAVE_CODER))
     return acted ? say('Wrote bye.py.') : toolCall('lv-a', 'write_file', { path: 'bye.py', content: "print('bye')\n" })
   if (told(LEAVE_TESTER))
-    return acted ? say('The check is done.') : toolCall('lv-b', 'run_command', { command: 'python check.py' })
+    // (it names a secret file, so its card waits at Full auto, the one level since 0.2.1 - check.py reads no argument)
+    return acted ? say('The check is done.') : toolCall('lv-b', 'run_command', { command: CARDED })
   const asked = messages.findLastIndex(m => m.role === 'user' && String(m.content) === LEAVE)
   if (asked < 0) return null
   const report = messages.findLastIndex(m => /^Message from (Coder|Tester) \(/.test(String(m.content)))
@@ -520,8 +525,14 @@ function nextStep(all, tools = [], model = '') {
     if (last.role === 'tool' && listed) return toolCall('sd2', 'change_task', { task_id: listed[1], status: 'doing' })
     return say('On it: Send a code by mail.')
   }
-  // K-vekil-karar: the Lead is asked to answer for the user, who is away - the first option, and why.
-  if (String(messages[0].content).startsWith('The user has not answered it in time and lets you')) {
+  // K-vekil-karar: the Lead is asked to answer for the user - the first option, and why. (Its scenario's alone: at Full
+  // auto, the one level since 0.2.1, every sub-agent's question comes here first, and the other specs' stand-in gives no
+  // answer that counts, so their question still reaches the user.)
+  const forUser = String(messages[0].content)
+  if (
+    forUser.startsWith('The user is at Full auto and, by their rule, lets you') &&
+    /Which greeting should I use\?|vk ask the greeting|vk: greet/.test(forUser)
+  ) {
     const first = /The options:\n- (".*")/.exec(String(messages[0].content))
     return say(
       JSON.stringify({
@@ -830,7 +841,7 @@ function nextStep(all, tools = [], model = '') {
       const called = name => messages.some(m => m.tool_calls?.some(c => c.function.name === name))
       if (!called('ask_user'))
         return toolCall('ckb1', 'ask_user', { question: 'Which name for it?', options: ['plain', 'fancy'] })
-      if (!called('run_command')) return toolCall('ckb2', 'run_command', { command: 'python check.py' })
+      if (!called('run_command')) return toolCall('ckb2', 'run_command', { command: CARDED })
       if (!called('write_file')) return toolCall('ckb3', 'write_file', { path: waits[1], content: 'waited for you\n' })
       return say(`Wrote ${waits[1]}.`)
     }
@@ -1022,7 +1033,7 @@ function nextStep(all, tools = [], model = '') {
     if (/write the checked file, k-kanit/i.test(last.content))
       return toolCall('ckanit', 'write_file', { path: 'kanit.py', content: 'x = 1\n' })
     // 0.2.0: the same pages and note in `.github/`, a folder that steers agents - so their change waits on its card at
-    // Auto-edit files, where any other file is written at once.
+    // Full auto, where any other file is written at once.
     if (/make a view page in \.github/i.test(last.content))
       return toolCall('c391g', 'write_file', { path: '.github/view39.html', content: viewPage('one') })
     if (/change the view page in \.github/i.test(last.content))
@@ -1031,9 +1042,10 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c394g', 'write_file', { path: '.github/move39.html', content: movingPage })
     if (/write the diagram note in \.github/i.test(last.content))
       return toolCall('c681g', 'write_file', { path: '.github/diagram68.md', content: DIAGRAM_NOTE })
-    // ...and AGENTS.md, which steers agents too: a change that waits, its file held meanwhile.
+    // ...and an AGENTS.md under .github, which steers agents too: a change that waits, its file held meanwhile. (Under
+    // .github: an AGENTS.md at the top is written at once at Full auto, the one level since 0.2.1.)
     if (/flip the agents file/i.test(last.content))
-      return toolCall('cagents', 'write_file', { path: 'AGENTS.md', content: `${last.content}\n` })
+      return toolCall('cagents', 'write_file', { path: '.github/AGENTS.md', content: `${last.content}\n` })
     // Slice 39: a page written to be seen beside the chat, written again; a picture shown.
     if (/make a view page/i.test(last.content))
       return toolCall('c391', 'write_file', { path: 'view39.html', content: viewPage('one') })
@@ -1208,13 +1220,16 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c6', 'spawn_agent', { role: 'Reviewer', task: 'Review hello.py' })
     }
     if (/slow/i.test(last.content)) {
-      return toolCall('c4', 'run_command', { command: 'python -u slow.py' })
+      // "run slow.py" runs at once, as any plain command at Full auto; "the slow job" and "slowly" wait on its card -
+      // the line names a secret file (slow.py reads no argument, as `CARDED`).
+      const carded = !/slow\.py/i.test(last.content)
+      return toolCall('c4', 'run_command', { command: carded ? 'python -u slow.py .env' : 'python -u slow.py' })
     }
     // K-web-komut: with web off on the Tools page, a command that reaches the internet is a card at Full auto too.
     if (/fetch the page, k-web-komut/i.test(last.content))
       return toolCall('cwk', 'run_command', { command: 'curl https://example.com' })
     if (/run the tests/i.test(last.content)) {
-      return toolCall('c3', 'run_command', { command: 'python check.py' })
+      return toolCall('c3', 'run_command', { command: CARDED })
     }
     // Full auto's judge (0.1.9): the command named runs - the stand-in judge above finds one with JUDGE-RISKY risky.
     const judged = /^Judge 109: run (.+)$/.exec(last.content)

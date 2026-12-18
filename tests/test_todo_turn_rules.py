@@ -17,7 +17,7 @@ from tests.test_todo_chat import ended, snap, task, turns
 OWN = {"Origin": "http://127.0.0.1:8790"}
 
 
-def chat_of(client, pid, mode="auto_edit"):
+def chat_of(client, pid, mode="full_auto"):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     answer = client.patch(f"/api/conversations/{cid}", json={"permission_mode": mode}, headers=OWN)
     assert answer.status_code == 200, answer.text
@@ -39,16 +39,16 @@ def test_a_try_again_asks_on_cards_as_the_chat_does(make_client, project_dir):
     assert (ran["command"], ran["status"]) == ("echo 1 | python", "exited"), ran
 
 
-def test_at_ask_a_try_agains_command_waits_on_its_card(make_client, project_dir):
+def test_a_try_agains_harmful_command_waits_on_its_card(make_client, project_dir):
     client, _model = make_client(
-        [step(call("run_command", {"command": "echo hi"}, "k1")), text("done")]
+        [step(call("run_command", {"command": "rm -rf build"}, "k1")), text("done")]
     )
     pid, (a,) = setup(client, project_dir, "a")
-    cid = chat_of(client, pid, "auto_edit")
+    cid = chat_of(client, pid, "full_auto")
     task_turn(client, cid, a)
     until(lambda: turns(client, cid) and turns(client, cid)[-1]["status"] == "waiting_approval")
     (asked,) = [c for c in snap(client, cid)["commands"] if c["status"] == "proposed"]
-    assert asked["command"] == "echo hi"
+    assert asked["command"] == "rm -rf build"
     until(lambda: client.get(f"/api/projects/{pid}/backlog").json()[0]["waiting"])
     assert (
         client.post(f"/api/commands/{asked['id']}/approve", json={}, headers=OWN).status_code == 200

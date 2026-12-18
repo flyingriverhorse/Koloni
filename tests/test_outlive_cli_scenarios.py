@@ -534,7 +534,7 @@ def typed(client, cid, words):
     )
 
 
-@pytest.mark.parametrize("level", ["full_auto", "auto_edit"])
+@pytest.mark.parametrize("level", ["full_auto"])
 def test_a_woken_answers_own_mcp_servers_tool_goes_as_in_your_own_answer(
     claude_app,  # noqa: F811
     project_dir,
@@ -599,7 +599,7 @@ WEB = {
 }
 
 
-@pytest.mark.parametrize("level", ["full_auto", "auto_edit"])
+@pytest.mark.parametrize("level", ["full_auto"])
 @pytest.mark.parametrize("tool", sorted(WEB))
 def test_a_woken_answers_own_web_tool_goes_as_in_your_own_answer(
     claude_app,  # noqa: F811

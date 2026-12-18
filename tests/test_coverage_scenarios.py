@@ -205,7 +205,7 @@ def test_your_own_command_keeps_its_leave_with_the_flags(make_client, wait_run, 
     client, _model = make_client(
         [write("a.py", THREE), asked("k307"), text("done")], executor=executor
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command=PYTEST)
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command=PYTEST)
     rows = texts(wait_run(client, cid, run_id))
     assert rows[1] == coverage_mixin.MEASURED.format(p=100, tool="pytest-cov"), rows
 

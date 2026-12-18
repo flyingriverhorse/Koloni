@@ -39,7 +39,7 @@ def led(client, project_dir, docs_lead=True, web_recipe=None, docs_recipe=None, 
     return chat(
         client,
         project_dir,
-        **({"mode": "auto_edit", "measure": None, "plan_first": True} | more),
+        **({"mode": "full_auto", "measure": None, "plan_first": True} | more),
         teams_mode="manual",
         teams=teams,
     )

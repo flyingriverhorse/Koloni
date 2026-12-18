@@ -4,7 +4,6 @@ import { expect, test, vi } from 'vitest'
 import { ApiError } from '../api/client'
 import type { Knowledge, KnowledgeItem, KnowledgeState, Role } from '../api/types'
 import { AgentsPage } from './AgentsPage'
-import { RoleCard } from './SpawnApproval'
 
 // K-uzman: an expert is made from the Expert template (only what it knows and its sources). K-bilgi (sample E): a role's
 // Knowledge tab is the project's knowledge, each switched on or off and, when on, Full or Map - the rest is the Knowledge page's.
@@ -220,38 +219,6 @@ test('every role has the Knowledge tab; with no folder open it says knowledge is
   await userEvent.click(screen.getByRole('button', { name: /^Pay expert/ }))
   await userEvent.click(screen.getByRole('tab', { name: 'Knowledge' }))
   expect(screen.getByText('Open a folder: knowledge is a project’s, added on its Knowledge page.')).toBeInTheDocument()
-})
-
-test('the card of an expert the Lead asks for says what it knows and where it learns it, and no cost', () => {
-  render(
-    <RoleCard
-      role={{
-        tool_call_id: 'c',
-        run_id: 'r',
-        agent_id: 'a',
-        name: 'Stripe expert',
-        description: '',
-        instructions: '',
-        tools: ['read_file'],
-        knowledge: {
-          topic: 'Stripe',
-          sources: ['https://docs.stripe.com/payments'],
-          max_pages: 20,
-          max_usd: 0.5,
-          max_code_files: 100,
-          learn_with: null,
-          weekly: false,
-          search_answering: false,
-        },
-      }}
-      onDecide={vi.fn()}
-    />,
-  )
-  expect(screen.getByText('knows: Stripe')).toBeInTheDocument()
-  expect(
-    screen.getByText(/Learns from: https:\/\/docs.stripe.com\/payments \(at most 20 pages, 0.5 USD\)/),
-  ).toBeInTheDocument()
-  expect(screen.queryByText(/≈/)).not.toBeInTheDocument()
 })
 
 test('a new expert of a topic to research may search while answering, unless unticked', async () => {

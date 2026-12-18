@@ -770,7 +770,7 @@ const toolGit = (...args: string[]) =>
     .toString()
     .trim()
 
-test('the Orchestrator’s git tool: each action a card with the line KOLONİ wrote; a push to main is yours to refuse', async ({
+test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a push to main is yours to refuse, on a card with the line KOLONİ wrote', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -804,14 +804,11 @@ test('the Orchestrator’s git tool: each action a card with the line KOLONİ wr
   await page.getByLabel('Message', { exact: true }).fill('k-git-araci: commit what changed and push it')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 
-  // At Auto-edit `stage` goes without a card, as a file's edit does; a commit waits on a card, with the command line
-  // KOLONİ wrote for it.
+  // At Full auto, the one level since 0.2.1, `stage` and `commit` go without a card (ordinary local git).
   const chat = page.getByRole('region', { name: 'Chat' })
   const WAIT = { timeout: 20_000 }
   await expect(chat.getByText("git commit -m 'Say hi there'").first()).toBeVisible(WAIT)
-  expect(toolGit('diff', '--cached', '--name-only')).toBe('hello.py') // (staged, not committed before the yes)
-  await chat.getByRole('button', { name: 'Run once' }).click()
-  // The push would go to main: asked about, and refused here.
+  // The push would go to main: asked about, on a card with the line KOLONİ wrote, and refused here.
   await expect(chat.getByText('git push origin main').first()).toBeVisible(WAIT)
   expect(toolGit('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
   await chat.getByRole('button', { name: 'Reject' }).click()

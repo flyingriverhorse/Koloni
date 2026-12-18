@@ -200,10 +200,10 @@ def test_a_change_codex_made_can_be_reverted(native_app, wait_run, project_dir):
     assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"
 
 
-def test_native_codex_runs_below_full_auto_now_that_it_asks(native_app, wait_run, project_dir):
+def test_native_codex_runs_at_full_auto_now_that_it_asks(native_app, wait_run, project_dir):
     # (At Ask its change is shown first: tests/test_codex_app_server_scenarios.py.)
     client, provider, _ = native_app([{"write": "hello.py", "content": "x"}])
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [c["status"] for c in snap["file_changes"]] == ["applied"]
@@ -676,7 +676,7 @@ def test_the_level_can_be_lowered_under_native_codex_at_work_now_that_it_asks(
         if client.get(f"/api/conversations/{cid}").json()["commands"]:
             break
         time.sleep(0.02)
-    lowered = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "auto_edit"})
+    lowered = client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
     assert lowered.status_code == 200, lowered.text
     assert wait_run(client, cid, run_id, timeout=30)["runs"][0]["status"] == "completed"
 

@@ -305,21 +305,16 @@ class SkillsMixin:
         return call_id in self._outside_asks
 
     def role_waits(self: "AgentRunner", call_id: str) -> bool:
-        """Whether a role an agent asked to create, a path outside the project or a skill an
-        agent asked to add still waits for the user's word."""
-        return (
-            call_id in self._role_requests
-            or call_id in self._outside_asks
-            or call_id in self._skill_requests
-        )
+        """Whether a path outside the project or a skill an agent asked to add still waits for the
+        user's word."""
+        return call_id in self._outside_asks or call_id in self._skill_requests
 
     def decide_role(self: "AgentRunner", call_id: str, decision: str) -> bool:
-        """Deliver the user's word on a role an agent asked to create ("reject", or
-        anything else for yes), or on a path outside the project: "reject", "folder", or
-        "once" (a plain "approve" too). A skill an agent asked to add is answered the same way
-        as a role ("reject", "ask_scripts", or anything else for yes). False where nothing waits
-        on `call_id` or it is already answered."""
-        request = self._role_requests.get(call_id) or self._skill_requests.get(call_id)
+        """Deliver the user's word on a path outside the project: "reject", "folder", or "once" (a
+        plain "approve" too); or on a skill an agent asked to add ("reject", "ask_scripts", or
+        anything else for yes). False where nothing waits on `call_id` or it is already
+        answered."""
+        request = self._skill_requests.get(call_id)
         if request is not None:
             future: asyncio.Future[str] | None = request[2]
         else:

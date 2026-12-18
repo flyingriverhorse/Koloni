@@ -86,7 +86,7 @@ def test_an_opened_reviewer_reads_the_branch_runs_the_tests_and_nothing_else_nev
     added = client.patch(f"/api/roles/{role_id(client, role)}", json={"tools": [*tools, *given]})
     assert added.status_code == 200, added.text
     # (At Ask, a command not held would be a card - none of the Reviewer's is.)
-    cid, run_id = begin(client, repo, mode="auto_edit", check_command=TESTS)
+    cid, run_id = begin(client, repo, mode="full_auto", check_command=TESTS)
     snap = wait_run(client, cid, run_id, 30)
     (agent,) = [a for a in snap["agents"] if a["role_name"] == role]
     assert "run_command" in agent["tools"], agent["tools"]
@@ -169,7 +169,7 @@ def test_a_role_of_the_users_own_named_reviewer_is_no_built_in_reviewer(
         builtin = session.query(Role).filter(Role.name == "Reviewer").one()
         builtin.builtin = False  # (as a role the user made and named so)
         session.commit()
-    cid, run_id = begin(client, repo, mode="auto_edit")
+    cid, run_id = begin(client, repo, mode="full_auto")
     snap = wait_run(client, cid, run_id, 30)
     (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
     assert "run_command" not in agent["tools"], agent["tools"]
@@ -230,7 +230,7 @@ def test_a_reviewer_reads_the_branch_beside_a_secret_git_ignores_and_is_told_why
     secret_in(repo, kind)
     steps, _lines = reviewing("Reviewer")
     client, _model = make_client(steps)
-    cid, run_id = begin(client, repo, mode="auto_edit", check_command=TESTS)
+    cid, run_id = begin(client, repo, mode="full_auto", check_command=TESTS)
     snap = wait_run(client, cid, run_id, 30)
     (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
     said = results(snap, agent["id"])
@@ -362,7 +362,7 @@ def test_the_admitted_reads_run_for_a_reviewer_and_it_is_told_where_its_tests_ru
             "Reviewer": [step(*runs), text("Verdict: MERGE\n\nFindings: none")],
         }
     )
-    cid, run_id = begin(client, repo, mode="auto_edit", check_command=TESTS)
+    cid, run_id = begin(client, repo, mode="full_auto", check_command=TESTS)
     snap = wait_run(client, cid, run_id, 60)
     (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
     said = results(snap, agent["id"])
@@ -1039,7 +1039,7 @@ def test_a_reviewers_rg_of_a_folder_is_refused_naming_the_part_and_of_a_file_run
             "Reviewer": [step(*runs), text("Verdict: MERGE\n\nFindings: none")],
         }
     )
-    cid, run_id = begin(client, repo, mode="auto_edit", check_command=TESTS)
+    cid, run_id = begin(client, repo, mode="full_auto", check_command=TESTS)
     snap = wait_run(client, cid, run_id, 60)
     (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
     said = results(snap, agent["id"])

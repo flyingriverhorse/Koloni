@@ -251,7 +251,7 @@ def test_the_answer_to_an_error_nobody_caught_may_not_be_framed_either(settings)
 # --- a CLI's own write tool is given no leave for such a file either --------------------------
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_claude_code_gets_no_leave_to_write_a_file_with_another_name(
     claude_app,
     wait_run,

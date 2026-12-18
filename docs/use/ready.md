@@ -142,7 +142,6 @@ not: it only tells now. Work an answer kept for it waits as a kept copy, on its 
 | Card | Buttons | When |
 |---|---|---|
 | **Run this command?** | **Run once**, **Always run …**, **Reject** | Before an agent's command runs. |
-| **The Orchestrator says this project's tests run with `…`. Use it?** | **Use it**, **Not this** | KOLONİ's own test run would run a test command the Orchestrator named, in an answer to your own message below Full auto. **Use it** makes it the project's own test command; **Not this** turns it down. See [Checked › Asking](checked.md#asking). |
 | A file change (the file's name and lines changed) | **View diff**, **Approve**, **Reject**; after: **Revert** | An agent wants to write a file. |
 | **Search the web?** | **Search once**, **Always allow searching in this conversation**, **Reject** | Before a web search. |
 | **Make this request?** | **Send once**, **Always allow GET to …**, **Reject** | Before a web request. |

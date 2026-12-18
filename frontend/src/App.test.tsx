@@ -54,7 +54,6 @@ const snapshot = {
   allowed_commands: [],
   agents: [],
   channel_messages: [],
-  pending_roles: [],
   questions: [],
   discussions: [],
   discussion_posts: [],
@@ -1009,7 +1008,7 @@ test('To-do asked at a task opens there once: Work opened again from the rail is
   expect(screen.queryByRole('complementary', { name: 'Without a story' })).toBeNull()
 })
 
-test('To-do’s Plan it in a chat starts its chat at Auto-edit files whatever Settings say, as a chat KOLONİ opens itself does - its ask is KOLONİ’s words', async () => {
+test('To-do’s Plan it in a chat starts its chat at Full auto, the lowest level, whatever Settings say, as a chat KOLONİ opens itself does - its ask is KOLONİ’s words', async () => {
   const posted: [string, unknown][] = []
   vi.stubGlobal(
     'fetch',
@@ -1028,5 +1027,5 @@ test('To-do’s Plan it in a chat starts its chat at Auto-edit files whatever Se
   await userEvent.type(await screen.findByRole('textbox', { name: 'Your rough note' }), 'reports as PDF')
   await userEvent.click(screen.getByRole('button', { name: 'Plan it in a chat' }))
   await vi.waitFor(() => expect(posted.some(([url]) => url === '/api/conversations/c/messages')).toBe(true))
-  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', permission_mode: 'auto_edit' }])
+  expect(posted).toContainEqual(['/api/conversations', { project_id: 'p', permission_mode: 'full_auto' }])
 })

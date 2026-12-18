@@ -36,8 +36,8 @@ class AppSettings(Base):
     when_away: Mapped[str] = mapped_column(String(5), default="lead", server_default="lead")
     away_minutes: Mapped[int] = mapped_column(Integer, default=5, server_default="5")
     spawn_approval: Mapped[str] = mapped_column(String(8), default="auto", server_default="auto")
-    # A delete KOLONİ checked is disposable goes without a card (Auto-edit,
-    # Full auto, a watched turn). Off until the user allows it.
+    # A delete KOLONİ checked is disposable goes without a card (a watched turn). Off until the
+    # user allows it.
     disposable_deletes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The longest a command (KOLONİ's own test runs too) may take, 1 to 1440 minutes; 0 (the
     # default): no limit.
@@ -98,12 +98,12 @@ class AppSettings(Base):
     # The local time ("HH:MM") each project's day summary was sent at: no longer read or written
     # since 0.2.0 (the summary is gone; the column stays, no migration).
     day_note_at: Mapped[str | None] = mapped_column(String(5), default=None)
-    # A new chat starts with (`app.db.models.new_chat`): its permission level ("auto_edit",
-    # "full_auto" - only where the user opened it from the app's own page), Plan first (a plain
+    # A new chat starts with (`app.db.models.new_chat`): its permission level ("full_auto", the
+    # one since 0228 - only where the user opened it from the app's own page), Plan first (a plain
     # chat plans once moved into a folder), its model (None: the Models page's first; one that
     # cannot be used now is none). A chat then keeps its own.
     new_chat_mode: Mapped[str] = mapped_column(
-        String(12), default="auto_edit", server_default="auto_edit"
+        String(12), default="full_auto", server_default="full_auto"
     )
     new_chat_plan_first: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false()

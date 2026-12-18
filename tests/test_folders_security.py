@@ -25,6 +25,7 @@ from app.llm import model_native
 from app.shell.commands import search_reason, secret_files
 from app.toolbox.tools import ToolError, plan_write
 from app.workspace import NUL_IN_PATH, Workspace, WorkspaceError, copies, not_a_project, opened
+from tests.conftest import set_settings
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import wait_status, write
 from tests.test_chat_flow import text
@@ -437,8 +438,11 @@ def test_a_reads_card_opens_the_folder_to_read_only(make_client, project_dir, tm
         [read(other / "notes.md"), write(str(other / "out.md"), "x\n", id="w"), text("ok")]
     )
     pid = project(client, project_dir)
-    # (Auto-edit: at Full auto in a chat watched a read outside asks nobody since 0.1.13 - not read)
-    cid, _run_id = start(client, pid, mode="auto_edit")
+    # (at Full auto in a chat watched a read outside is the judge's since 0.1.13: off, a card)
+    set_settings(
+        client, full_auto_judge=False
+    )  # (at watched Full auto a read outside is the judge's: off, its card)
+    cid, _run_id = start(client, pid, mode="full_auto")
     (asked,) = wait_status(client, cid, "waiting_approval")["tool_calls"]
     client.post(f"/api/tool-calls/{asked['id']}/approve", json={"scope": "folder"}, headers=ORIGIN)
     snap = wait_status(client, cid, "waiting_approval")  # the write is asked about still

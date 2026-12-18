@@ -331,7 +331,7 @@ def test_a_native_copilot_is_given_kolonis_web_tools_only_where_its_role_has_the
     assert (BRIDGED & given) == (BRIDGED if web else set())
 
 
-def test_a_bridged_http_request_at_auto_edit_is_a_card_as_in_a_session(
+def test_a_bridged_http_request_with_a_body_is_a_card_as_in_a_session(
     copilot_native,  # noqa: F811
     wait_run,
     project_dir,
@@ -340,12 +340,16 @@ def test_a_bridged_http_request_at_auto_edit_is_a_card_as_in_a_session(
     net = Net(monkeypatch)
     url = "https://docs.example.com/guide"
     client, provider = copilot_native(
-        [{"koloni": "http_request", "args": {"method": "GET", "url": url}}, {"say": "ok"}],
-        **P4,  # (below Full auto a Copilot on protocol 3 runs as its session)
+        # (at Full auto a bare GET goes unasked; one that sends a body is a card)
+        [
+            {"koloni": "http_request", "args": {"method": "POST", "url": url, "body": "x"}},
+            {"say": "ok"},
+        ],
+        **P4,
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     _snap, asked = asked_of(client, cid)
-    assert (asked["kind"], asked["method"], asked["host"]) == ("http", "GET", "docs.example.com")
+    assert (asked["kind"], asked["method"], asked["host"]) == ("http", "POST", "docs.example.com")
     assert decide(client, asked, "reject").json()["status"] == "rejected"
     snap = wait_run(client, cid, run_id)
     ((status, said),) = results(snap, "http_request")

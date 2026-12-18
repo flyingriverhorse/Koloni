@@ -294,6 +294,7 @@ def test_a_folder_in_a_place_koloni_never_opens_is_refused_to_the_user_too(make_
 # --- what runs unasked ----------------------------------------------------------------------
 
 
+@pytest.mark.judge  # (at Full auto such a script is the judge's: none to ask, its card)
 @pytest.mark.parametrize("changed", ["check.py", "SKILL.md"])
 def test_a_skill_changed_since_it_was_copied_has_its_scripts_asked_about(
     make_client, project_dir, tmp_path, changed
@@ -306,7 +307,7 @@ def test_a_skill_changed_since_it_was_copied_has_its_scripts_asked_about(
     skill = add(client, folder_of(tmp_path / "tidy", {"SKILL.md": SKILL_MD, "check.py": "1"}))
     Path(skill["folder"], changed).write_text("changed", encoding="utf-8")
     give(client, "Lead", "tidy")
-    cid, _run_id = begin(client, project_dir, mode="auto_edit")
+    cid, _run_id = begin(client, project_dir, mode="full_auto")
     wait_status(client, cid, "waiting_approval")
     assert executor.started == []
 

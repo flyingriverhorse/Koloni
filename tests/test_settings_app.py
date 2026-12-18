@@ -109,7 +109,7 @@ def test_a_new_app_has_a_projects_defaults(client):
         "search_order": "cli",
         "search_agy": False,
         "notify_desktop": False,
-        "new_chat_mode": "auto_edit",
+        "new_chat_mode": "full_auto",
         "new_chat_plan_first": False,
         "new_chat_provider_id": None,
         "new_chat_model_id": None,
@@ -312,7 +312,7 @@ def test_a_chat_with_no_folder_follows_the_app(make_client):
     app = {"spawn_approval": "always", "when_away": "lead", "away_minutes": 10}
     assert client.patch("/api/settings", json=app, headers=OWN).status_code == 200
     cid = client.post("/api/conversations", headers=OWN).json()["id"]
-    level = {"permission_mode": "auto_edit"}
+    level = {"permission_mode": "full_auto"}
     assert client.patch(f"/api/conversations/{cid}", json=level, headers=OWN).status_code == 200
     client.post(f"/api/conversations/{cid}/messages", json={"content": "sort it"}, headers=OWN)
     # (Always ask: opening the Coder waits for the user - at Auto-edit "Ask when it matters" would not)

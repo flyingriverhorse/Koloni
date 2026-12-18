@@ -196,15 +196,11 @@ class KindsMixin:
         self: "AgentRunner", ctx: Ctx, ws: Workspace, paths: list[str], held: "Proof"
     ) -> list[Row]:
         """Code style and types: the project's own tools on the turn's files, where the work is
-        (`proof_style.planned`), each run as KOLONİ's own command. What asks at every level still
-        does; else no card at Full auto, nor where an Always
-        run rule of the chat covers the line; at Auto-edit a card, whose Always run rule is
-        the line's fixed part - the program and its options up to the first file it is given -,
-        never the bare program. A yes covers that exact line in that folder for the turn
-        (`held.yes`, as the test command's); a no stands for the tool in that folder. Never a
-        program the turn planted (`proof_style.planted`); a tool the project's own check ran in this
-        pass is not run again. They run in the app-wide slot of KOLONİ's test runs; in a copy, in
-        its one window, and what one writes there (a cache) is put back. A problem on a line the
+        (`proof_style.planned`), each run as KOLONİ's own command. What asks for a reason of
+        KOLONİ's still does; else no card. A no on a card stands for the tool in that folder. Never
+        a program the turn planted (`proof_style.planted`); a tool the project's own check ran in
+        this pass is not run again. They run in the app-wide slot of KOLONİ's test runs; in a copy,
+        in its one window, and what one writes there (a cache) is put back. A problem on a line the
         turn wrote fails (a fix round, its words as data); the others are said. `STYLE_SECONDS` is
         the time for them all, the wait for the slot too. Returns the rows."""
         runs, notes = await asyncio.to_thread(proof_style.planned, ws.root, paths)
@@ -419,7 +415,6 @@ class KindsMixin:
                     run.command,
                     call_id,
                     ask=how == "ask",
-                    once=held.yes.setdefault(run.cwd, set()),
                     cwd=run.cwd,
                     seconds=proof_style.STYLE_SECONDS,
                     where=given,

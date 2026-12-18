@@ -21,7 +21,6 @@ import type {
   FileChange,
   Merge,
   Message,
-  PendingRole,
   Provider,
   Question,
   Run,
@@ -58,8 +57,6 @@ interface Props {
   renderSpawnApproval?: (agent: Agent) => ReactNode
   /** Rendered for what the selected agent changed in its working copy, while you are asked about it. */
   renderMerge?: (merge: Merge, agent: Agent) => ReactNode
-  /** Rendered for a role the selected agent asked to create. */
-  renderRoleApproval?: (role: PendingRole) => ReactNode
   /** Rendered for a question the selected agent is waiting on. */
   renderQuestion?: (question: Question) => ReactNode
 }
@@ -182,7 +179,6 @@ function agentPanel({
   onSelect,
   renderSpawnApproval,
   renderMerge,
-  renderRoleApproval,
   renderQuestion,
   renderCommandApproval,
 }: Shown): ReactNode {
@@ -222,7 +218,6 @@ function agentPanel({
             onSelectAgent={id => onSelect?.(`agent:${id}`)}
             renderSpawnApproval={renderSpawnApproval}
             renderMerge={renderMerge}
-            renderRoleApproval={renderRoleApproval}
             renderQuestion={renderQuestion}
             renderCommandApproval={renderCommandApproval}
           />

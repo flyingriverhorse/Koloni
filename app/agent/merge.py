@@ -269,17 +269,21 @@ def _files_on_record(changes: list[FileChange], state: str, note: str) -> list[d
 
 
 def _branch_files(
-    copy: copies.Copy, look: dict, level: str, held: Mapping[str, str] | None = None
+    copy: copies.Copy, look: dict, held: Mapping[str, str] | None = None
 ) -> dict[str, dict]:
     """What a branch changed (`look`, `git.branch_look`'s) as a card shows a copy's
     files: each with its diff from where the two parted - the first `MOST_BRANCH_DIFFS`, none
     of a secret (`git.branch_diffs`), and none of a file git does not diff as text. A file that
-    waits for the user's word at this `level` as Take in has it - one that stands over later
-    turns - says why in its note: no such branch is merged unasked. `held`:
+    waits for the user's word as Take in has it - one that stands over later turns, but an
+    instruction file alone (`standing_asks`) - says why in its note: no such branch is merged
+    unasked; an instruction file or one under .github by its own path (`waiting._steers`, never a
+    folder named so: `AGENTS.md/x.sh` is a plain file) says the fact alone. `held`:
     files not committed, each with why (a secret given this turn, the project's own file
     there) - refused, as Take in refuses them; one the branch has all the same (an agent's own
     commit) is shown as the branch holds it.
     For a thread."""
+    from app.agent.waiting import _steers  # (it imports this module)
+
     listed = list(look["files"].items())
     try:
         # (From the snapshot it began from - the user's uncommitted work is not the branch's.)
@@ -302,7 +306,7 @@ def _branch_files(
             "kind": {"A": "new", "D": "deleted"}.get(letter, "changed"),
             "state": "ready",
             "note": _standing_note(copy.project, path, standing)
-            if standing and standing_asks(standing, level)
+            if standing and (standing_asks(standing) or _steers(copy.project, path))
             else None,
             "diff": "\n".join(lines[hunk - 2 :]) if body and hunk is not None else None,
             "additions": sum(line.startswith("+") for line in body) if body else None,

@@ -1,19 +1,28 @@
 # Answering for you
 
-When you are away, questions can wait for you, or the Orchestrator can answer the safe ones itself.
+The Orchestrator answers its agents' questions for you, at once. When you are away, a sub-agent to open can wait for
+you, or the Orchestrator can open it in your place.
 
 ## Switching it on
 
 Settings › When you're asked › **When you're away** - the same in every project, and in a chat with
 no folder (0.1.11):
 
-- **Everything waits for you**;
-- **The Orchestrator answers what it safely can**, after a number of minutes (0 to 1440).
+- **A sub-agent to open waits for you**;
+- **The Orchestrator answers what it safely can**: once a sub-agent to open has waited a number of minutes (0 to 1440)
+  it opens it in your place, and an Orchestrator on a CLI answers your agents' questions too.
 
-A new KOLONİ has the second, after 5 minutes; where any of your projects waited before 0.1.11, everything
-waits - turn it on here. A chat with no folder follows it too (since 0.1.11): the Orchestrator answers its
-agents' questions there after the same minutes, and may open a sub-agent on its role's own model in your
-place. With it, once you have not answered a card for that many minutes, "the Orchestrator picks,
+At either choice the Orchestrator answers, at once and in every chat, an agent's question to you, a recipe's "Ask me"
+and some of KOLONİ's own cards - a recipe's "Who checks?", an expert's "Add this to the guide?"; those answers are
+under "Decided for you". Of questions, only the Orchestrator's own to you waits for you. The setting decides two things: whether a
+sub-agent to open waits for you, or the Orchestrator opens it after the minutes; and whether an Orchestrator on a
+CLI answers for you at all - with the first it answers nothing, and all of these wait for you. If you chose the first
+and worked at Auto-edit files before 0.2.1, the agents' questions answered at once are new for you.
+
+A new KOLONİ has the second, after 5 minutes; where any of your projects waited before 0.1.11, it has the first -
+turn the second on here. A chat with no folder follows it too (since 0.1.11): there too the Orchestrator answers its
+agents' questions, and after the same minutes may open a sub-agent on its role's own model in your place. With it,
+once a sub-agent to open has waited that many minutes, "the Orchestrator picks,
 says why, and you see it under "Decided for you"". The minutes are the same whether you are there or not
 (since 0.2.0 nothing decides at once because you left - [Leaving work running](overnight.md)). While you
 type an answer to a question, it waits (2 minutes after your last key).
@@ -53,13 +62,6 @@ undone any more, the row says why. The chat says it beside its tabs, "3 decided 
 opens Ready for you with **Decided for you** in view. See
 [Decisions](../use/decisions.md). A chat with no folder keeps its own **Decided for you**
 box, with the same **OK** and **Change →**.
-
-At **Full auto** the Orchestrator also answers questions in a chat you watch, at once, and some of
-KOLONİ's own cards - a recipe's "Who checks?", an expert's "Add this to the guide?"; those answers are
-in the same list.
-Full auto alone does not let it open a sub-agent for you, and none of KOLONİ's own cards is decided
-while you're away. An Orchestrator on a CLI answers at Full auto only where **When you're away** is set
-to **The Orchestrator answers what it safely can**.
 
 A decision the Orchestrator took without a card - a library, an approach - it can note for you with
 `note_decision` (0.1.11): it is in the same list, "Orchestrator · Decided: …" with its reason, until

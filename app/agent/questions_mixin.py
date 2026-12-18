@@ -56,10 +56,11 @@ log = logging.getLogger("app.agent")
 # plan or a paid API alike - while that provider has room (not at its plan's limit, out
 # of credits, or over the project's month's budget; past its own limit it opens nothing). The kind
 # is set by KOLONİ where it asks, never read from what is asked; anything else waits for the
-# user: a command its level does not run, a change, the web or installing, a secret, a folder,
-# a role or a skill, deleting, Take in, Discard, Commit, another model that may cost money.
+# user: a command that asks (the list's card, the judge's), a change, the web or installing, a
+# secret, a folder, a role or a skill, deleting, Take in, Discard, Commit, another model that may
+# cost money.
 DELEGABLE = frozenset({"ask_user", "ask_me", "spawn"})
-# KOLONİ's own cards the Orchestrator answers at Full auto: "Who checks?" of a recipe
+# KOLONİ's own cards the Orchestrator answers at once: "Who checks?" of a recipe
 # ("checker"), a "card" - kept work before a recipe starts again, an expert's "Add this to the
 # guide?".
 FULL_AUTO_CARDS = frozenset({"card", "checker"})
@@ -74,10 +75,8 @@ LEAD_ASKED = (
     "do is answer. {how} Reply with one line of JSON and nothing else: "
     '{{"answer": "...", "why": "one sentence"}}'
 )
-# Why the Orchestrator answers: the card waited the user's minutes (`when_away`), or at Full auto
-# in a turn they watch - said to the Orchestrator and to the agent that asked, never one for
-# the other.
-LETS_AWAY = "The user has not answered it in time and lets you, their Orchestrator,"
+# Why the Orchestrator answers - said to the Orchestrator and to the agent that asked, never one
+# for the other.
 LETS_FULL_AUTO = "The user is at Full auto and, by their rule, lets you, their Orchestrator,"
 
 # Seen live: its reasons were English to a user who writes Turkish. The question and
@@ -98,7 +97,7 @@ LEAD_WRITES = "Give a short answer, one line."
 LEAD_COULD_NOT = "The Orchestrator could not answer for you: {why}"
 # A CLI's one-shot answers in a turn, each a request of the user's plan.
 LEAD_CLI_MOST = 10
-# The Orchestrator's answer for the user, in words (`how`: `HOW_AWAY`...).
+# The Orchestrator's answer for the user, in words (`how`: `HOW_FULL_AUTO`).
 LEAD_ANSWERED = (
     "The Orchestrator answered for the user ({how}): {answer} (its reason: {why}). "
     "The user may change it."
@@ -329,13 +328,13 @@ class QuestionsMixin:
         self: "AgentRunner", ctx: Ctx, kind: str | None, conversation: Conversation
     ) -> float | None:
         """The one "when": the seconds before the Orchestrator decides a card for the user; 0 at
-        once, None never. At once in a turn they watch at Full auto: the kinds of `DELEGABLE` and
-        KOLONİ's own cards (`FULL_AUTO_CARDS`), but not a sub-agent to open, which costs money.
-        Otherwise only a kind of `DELEGABLE`: after the app's minutes where the user lets the
-        Orchestrator (`when_away`). The kind is set by KOLONİ where it asks, never read from what
-        is asked: a command, a change, the web, a secret, a folder, another model never come here;
-        nor the Orchestrator's own question, which waits for the user."""
-        if kind != "spawn" and kind in DELEGABLE | FULL_AUTO_CARDS and self._full_auto(ctx):
+        once, None never. At once: the kinds of `DELEGABLE` and KOLONİ's own cards
+        (`FULL_AUTO_CARDS`), but not a sub-agent to open, which costs money: that one after the
+        app's minutes where the user lets the Orchestrator (`when_away`). The kind is set by KOLONİ
+        where it asks, never read from what is asked: a command, a change, the web, a secret, a
+        folder, another model never come here; nor the Orchestrator's own question, which waits
+        for the user."""
+        if kind != "spawn" and kind in DELEGABLE | FULL_AUTO_CARDS:
             return 0.0
         if kind not in DELEGABLE:
             return None
@@ -377,14 +376,12 @@ class QuestionsMixin:
         kind: str | None = None,
         decision: "_Decision | None" = None,
     ) -> None:
-        """The Orchestrator's one answer, with no tools, to a question asked of the user while
-        they are away or at Full auto (`_lead_may_answer`): the question and its options are
-        data, quoted; what
-        comes back is taken only as one of the options (any one short line where there are none)
-        with a reason. Anything else (the user's choice taken back (the chat's Full auto, or the
-        app's away setting), no Orchestrator at work, the turn's limit reached,
-        a failure) and the question waits for the user; a
-        failure, or an answer that does not count, is said in the chat (`LEAD_COULD_NOT`).
+        """The Orchestrator's one answer, with no tools, to a question asked of the user
+        (`_lead_may_answer`): the question and its options are data, quoted; what comes back is
+        taken only as one of the options (any one short line where there are none) with a reason.
+        Anything else (the app's away setting off, for an Orchestrator on a CLI; no Orchestrator at
+        work, the turn's limit reached, a failure) and the question waits for the user; a failure,
+        or an answer that does not count, is said in the chat (`LEAD_COULD_NOT`).
         An Orchestrator on a CLI is asked by a one-shot run of its own CLI with its tools off
         (`ask_once`: its `talker`, or a session with none of KOLONİ's tools), never in its session
         at work, and only where the app's away setting lets it: it is a request of the user's
@@ -413,9 +410,7 @@ class QuestionsMixin:
             lets = app_settings(session).when_away == "lead"  # (the app's away setting)
             # (Over the month's budget or the provider's limits: KOLONİ asks nothing itself.)
             if (
-                not lets
-                and conversation.permission_mode != "full_auto"
-                or lead is None
+                lead is None
                 or provider is None
                 or mode_of(provider) is not None
                 and not lets
@@ -464,7 +459,7 @@ class QuestionsMixin:
             {
                 "role": "user",
                 "content": LEAD_ASKED.format(
-                    lets=LETS_FULL_AUTO if self._full_auto(ctx) else LETS_AWAY,
+                    lets=LETS_FULL_AUTO,
                     who=who,
                     how=how,
                 )
@@ -735,7 +730,7 @@ class _Decision:
         self.asked, self.says, self.question_id = asked, says, question_id
         self.timer: asyncio.TimerHandle | None = None
         self.going: list[asyncio.Task] = []
-        self.delay = 0.0  # (its time as armed: at once at Full auto, else the app's minutes)
+        self.delay = 0.0  # (its time as armed: at once, else the app's minutes - a spawn's)
         self.since = asyncio.get_running_loop().time()  # (when it was asked)
 
     def left(self, delay: float) -> float:

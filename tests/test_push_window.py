@@ -35,7 +35,7 @@ def test_a_take_back_answered_on_a_card_never_falls_out_while_the_standing_word_
     # (the review: answers were cut to the newest 6 alone - six more answers after "Stop pushing"
     # pushed it out while the standing word stayed quotable)
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "full_auto")
+    cid = chat_at(client, project_dir)
     run_id = _sent(client, cid, STANDING)
     with client.app.state.session_factory() as session:
         agent = session.scalar(select(Agent.id).where(Agent.run_id == run_id))
@@ -66,7 +66,7 @@ def test_the_window_is_cut_by_characters_too_and_an_ask_older_than_it_is_gone(
     make_client, project_dir
 ):
     client, _model = make_client([text("ok"), text("ok")])
-    cid = chat_at(client, project_dir, "full_auto")
+    cid = chat_at(client, project_dir)
     _sent(client, cid, "Push it.")
     second = _sent(client, cid, "Fix the footer. " + "x" * (judge.MOST_CHARS - 20))
     with client.app.state.session_factory() as session:
@@ -79,7 +79,7 @@ def test_the_window_is_cut_by_characters_too_and_an_ask_older_than_it_is_gone(
 def test_a_word_queued_after_this_turn_can_take_back(make_client, project_dir):
     # (the review: "Wait - do not push yet." sent After this turn never reached the question)
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "full_auto")
+    cid = chat_at(client, project_dir)
     run_id = _sent(client, cid, "Fix the footer. Push it.")
     with client.app.state.session_factory() as session:
         turn = session.get_one(Run, run_id)
@@ -111,7 +111,7 @@ def test_fix_it_s_reply_by_its_own_route_can_take_back(make_client, project_dir)
     # (`app/api/runs.py` held fix: a turn KOLONİ starts with the user's reply in it - not theirs to
     # quote, theirs to take back with)
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "full_auto")
+    cid = chat_at(client, project_dir)
     run_id = _sent(client, cid, "Fix the footer. Push it.")
     with client.app.state.session_factory() as session:
         turn = session.get_one(Run, run_id)
@@ -142,7 +142,7 @@ NO = "No, don't push it yet."
 def _planned(make_client, project_dir):
     """A plan's request, the planner's question answered "no", then its work on the user's click."""
     client, _model = make_client([text("ok")])
-    cid = chat_at(client, project_dir, "full_auto")
+    cid = chat_at(client, project_dir)
     plan = _sent(client, cid, REQUEST)
     with client.app.state.session_factory() as session:
         agent = session.scalar(select(Agent.id).where(Agent.run_id == plan))

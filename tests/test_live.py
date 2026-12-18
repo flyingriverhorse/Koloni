@@ -90,10 +90,6 @@ def _where_it_stood(snap, head):
                 f"the command {_short(command.get('command'))} of {who(command)}, still running"
             )
     waits += [
-        f"your approval of the role {r.get('name')} ({who(r)})"
-        for r in of_turn(snap.get("pending_roles"))
-    ]
-    waits += [
         f"the discussion {json.dumps(_short(d.get('topic')))}, in round "
         f"{d.get('round')} of {d.get('max_rounds')}"
         for d in snap.get("discussions") or []
@@ -1480,7 +1476,7 @@ def _agy_turn(tmp_path, content):
         # Auto-edit files, the lowest level: nothing has to be asked, the CLI changes nothing
         client.patch(
             f"/api/conversations/{cid}",
-            json={"permission_mode": "auto_edit", "provider_id": provider["id"]},
+            json={"permission_mode": "full_auto", "provider_id": provider["id"]},
         )
         client.post(f"/api/conversations/{cid}/messages", json={"content": content})
         deadline = time.monotonic() + 300

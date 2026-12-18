@@ -181,7 +181,7 @@
    "type": "function",
    "function": {
     "name": "browser_open",
-    "description": "Open a page in your own headless browser and wait for it to load. This machine's pages (a preview you started with keep_running, or a file in the project), and sites out on the internet: below Full auto one not on the user's list is asked about first; never while nobody watches. On a site, sending a form, typing into a password field and clicking Sign in, Pay, Buy and the like wait for the user's yes. A preview's page can reach the other ports of this machine; a site's page reaches only https out. Opening a site after a preview, or the other way, starts the browser anew. The browser is yours for the rest of your work; one page at a time.",
+    "description": "Open a page in your own headless browser and wait for it to load. This machine's pages (a preview you started with keep_running, or a file in the project), and sites out on the internet: one the user marked Ask first is asked about first; never while nobody watches. On a site, sending a form, typing into a password field and clicking Sign in, Pay, Buy and the like wait for the user's yes. A preview's page can reach the other ports of this machine; a site's page reaches only https out. Opening a site after a preview, or the other way, starts the browser anew. The browser is yours for the rest of your work; one page at a time.",
     "parameters": {
      "type": "object",
      "properties": {

@@ -30,7 +30,9 @@ from app.agent.words import (
 )
 from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
+from app.llm.copilot_own_agents import TASK as OWN_TASK
 from app.llm.model_native import (
+    CLAUDE_AGENTS,
     CLAUDE_REACHES,
     CLAUDE_READS,
     CLAUDE_RUNS,
@@ -46,7 +48,6 @@ from app.shell.command_runner import CARRY_ON, refused_by_rule, rejected
 from app.shell.commands import (
     harms,
     reaches_shared_git,
-    reads_here,
     search_reason,
     sends_canary,
     switches_branch,
@@ -72,6 +73,7 @@ from app.workspace import (
     secret_in_project,
     secret_named,
     sha256_text,
+    standing_asks,
     stands_over_later_turns,
 )
 from app.workspace.browser_profile import browser_own
@@ -230,7 +232,7 @@ class ApprovalsMixin:
         command = with_cwd(plain, cwd)
         if scratch_delete_only(command, scratch_of):
             return ""
-        return harms(command, not self._full_auto(ctx))
+        return harms(command, False)
 
     async def _runs_as_patch(
         self: "AgentRunner", ctx: Ctx, watch: "_Watch", arguments: str
@@ -279,7 +281,7 @@ class ApprovalsMixin:
         """Answer a permission request of a CLI working with its own tools, as its protocol takes
         it: allow (what is allowed goes back exactly as it came: what was approved is what runs) or
         deny with words for the CLI. The role's limits first, then the conversation's permission
-        level, the user where it says so.
+        rules, the user where they say so.
         Refused with no card, in this order: a request KOLONİ cannot read; a tool of a role run
         inside the CLI that its role does not give - KOLONİ's own tools among them. A tool of
         KOLONİ's own (`koloni_tool`) is then allowed, announced or not: it is judged where it runs.
@@ -293,9 +295,9 @@ class ApprovalsMixin:
         `_approve_read`, which refuses some and asks the user about a path outside the project or a
         secret file. The output or end of a command it was let run (`CLAUDE_SHELL_OUTPUT`) is
         allowed where the role runs commands. What is left, where the CLI gives no reason of its
-        own, is allowed with no further question if it is a read of the CLI's own or the level is
-        Full auto (not for an Orchestrator that hands code on); else the user is asked in words
-        (`_ask_leave`)."""
+        own, is allowed with no further question (not for an Orchestrator that hands code on, but
+        for its web tools; nor its own sub-agent where Opening a sub-agent is Always ask); else the
+        user is asked in words (`_ask_leave`)."""
         try:
             asked = json.loads(arguments or "{}")
         except ValueError:
@@ -396,8 +398,6 @@ class ApprovalsMixin:
             self._over_budget(ctx.run_id, CANARY_STOPPED)
             return deny(CANARY_REFUSED, fixed=True)
 
-        with self._factory() as session:
-            level = session.get_one(Conversation, ctx.cid).permission_mode
         # Where the CLI works: the project, or the working copy it was started in.
         root, copy = watch.view.root.resolve(), watch.copy
         ours = Workspace(root)
@@ -432,7 +432,6 @@ class ApprovalsMixin:
                 under=under,
                 allow=allow,
                 deny=deny,
-                level=level,
                 root=root,
                 copy=copy,
                 inside=inside,
@@ -452,7 +451,6 @@ class ApprovalsMixin:
                 allow=allow,
                 deny=deny,
                 who=who,
-                level=level,
                 root=root,
                 copy=copy,
                 inside=inside,
@@ -476,14 +474,18 @@ class ApprovalsMixin:
         # (A woken answer's - one an agent's report started -, a tool of the user's own MCP servers
         # too: asked exactly as in the answer the user typed, its card waited on; the owner, 14 Dec
         # 2026.)
-        # Full auto is the conversation's level. Why it asks (native agy: a tool KOLONİ does not
-        # know) makes it a card at every level - a read too (Copilot's, to go outside its
-        # sandbox). So does one of an Orchestrator that hands code on: it may write, and that
-        # Orchestrator may not - but for its web tools (`CLAUDE_REACHES`), which write nothing.
-        if not given.get("reason") and (
-            tool in CLAUDE_READS
-            or level == "full_auto"
-            and (tool in CLAUDE_REACHES or not self._hands_code(ctx))
+        # Why it asks (native agy: a tool KOLONİ does not know) makes it a card - a read too
+        # (Copilot's, to go outside its sandbox). So does one of an Orchestrator that hands code
+        # on: it may write, and that Orchestrator may not - but for its web tools
+        # (`CLAUDE_REACHES`), which write nothing. So does a sub-agent the CLI opens by itself
+        # where Settings' Opening a sub-agent is Always ask, read as it comes (`_inside_asks`).
+        # shortcut: that hold is a list of names (`CLAUDE_AGENTS`, Copilot's `task`): a CLI that
+        # opens a sub-agent under a new name opens it unasked, as before; an input over the card's
+        # size (`CARD_CHARS`) is refused, not asked. Add a name once a CLI is measured using one.
+        if (
+            not given.get("reason")
+            and (tool in CLAUDE_READS or tool in CLAUDE_REACHES or not self._hands_code(ctx))
+            and not (tool in (*CLAUDE_AGENTS, OWN_TASK) and self._inside_asks())
         ):
             return allow  # recorded when it reports it done
         return await self._ask_leave(
@@ -510,7 +512,6 @@ class ApprovalsMixin:
         under: str | None,
         allow: dict,
         deny: Callable[..., dict],
-        level: str,
         root: Path,
         copy: copies.Copy | None,
         inside: Callable[[str], tuple[Path, str | None]],
@@ -524,8 +525,8 @@ class ApprovalsMixin:
         working-copy, branch or shared-install rule, a folder out of the one it works in, or one to
         read in only named by its full path - or where the CLI gives one itself. A harm
         (`_harm_asks`: a delete, an overwrite, a send off this machine) is a card at every level
-        too, but not a delete the user lets go as disposable. Else the permission level decides,
-        with Full auto's judge. Its paths
+        too, but not a delete the user lets go as disposable. Else Full auto's judge decides. Its
+        paths
         and addresses, where the CLI reports them, are judged too. A role that may not run commands
         is refused; one started read-only is told to read with KOLONİ's tools. A no is final for
         this call, in KOLONİ's own words."""
@@ -647,8 +648,6 @@ class ApprovalsMixin:
             cli=True,  # (its own shell: a push there is never on the user's word - `pinned`)
         )
         reason = before or night
-        if not reason and given.get("urls") and level != "full_auto":
-            reason = f"it may reach {given['urls'][0]}"  # (as KOLONİ's web tools are asked)
         why = (ours or night or CLI_ASKED) if asked else reason
         noted = {
             "command": command,
@@ -684,15 +683,6 @@ class ApprovalsMixin:
             always=always or bool(reason),
             held=bool(searched),
             web_off=bool(web_off),
-            # shortcut: a git read where its folder is not known (`unnamed` None) is judged at the
-            # root below Full auto, as Copilot's ordinary commands often are such (bash, and any
-            # its version was not read for); Full auto's judge takes it as below (`git_below`).
-            # Not a sub-agent's of the CLI's own (`under`): known not to start where its CLI does
-            # (Copilot's own) - its git asks.
-            reads=not given.get("not_read_only")
-            and await asyncio.to_thread(
-                reads_here, command, root, where in ("", ".") and under is None, where or "."
-            ),
             # (One out of the folder it works in: as the CLI gave it. Where it gave none:
             # `unnamed` - "." for Claude Code's Bash tool, whose every call starts in the project
             # (`ClaudeNativeClient.cwd_from`, measured), and Copilot's in a new shell; None for
@@ -745,7 +735,6 @@ class ApprovalsMixin:
         allow: dict,
         deny: Callable[..., dict],
         who: str,
-        level: str,
         root: Path,
         copy: copies.Copy | None,
         inside: Callable[[str], tuple[Path, str | None]],
@@ -858,9 +847,7 @@ class ApprovalsMixin:
             )
         ) is not None:
             return no
-        asks = (self._standing_asks(ctx.run_id, standing, level) or bool(reason)) and (
-            copy is None or bool(reason)
-        )
+        asks = (standing_asks(standing) or bool(reason)) and (copy is None or bool(reason))
         if not asks and not outside:
             # Written by the CLI; recorded when it reports it done. In a working copy
             # at every level: the user is asked once, when the copy is taken in.

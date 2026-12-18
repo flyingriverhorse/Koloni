@@ -140,13 +140,9 @@ whatever ran.
 KOLONİ's test run is asked about as the Orchestrator's own command would be:
 
 - Your own command and your approved CI lines run without a card, at every level.
-- A command the Orchestrator named waits on its card at **Auto-edit files**: "The Orchestrator says
-  this project's tests run with `pytest -q`. Use it?" **Use it** makes it your own command on the
-  project map; **Not this** turns it down until the Orchestrator names another.
-- At **Full auto**, a named line that is not ordinary work goes to [Full auto's
-  judge](permissions.md#full-autos-judge) first.
-
-![The Use it? card: The Orchestrator says this project's tests run with python check.py. Use it? - with Use it and Not this](../images/use-it-card.png)
+- A command the Orchestrator named, where it is not ordinary work, goes to [Full auto's
+  judge](permissions.md#full-autos-judge) first. (Its "Use it?" card, which made such a line your own, went with
+  Auto-edit files in 0.2.1.)
 
 ## When the tests fail
 

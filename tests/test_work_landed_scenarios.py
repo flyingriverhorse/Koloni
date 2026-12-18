@@ -17,8 +17,6 @@ from tests.test_claim_scenarios import write
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import (
-    answer,
-    asked,
     by_call,
     made,
     manual,
@@ -74,7 +72,7 @@ def test_try_again_goes_on_from_what_the_failed_agent_wrote(
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
     )
-    answer(client, asked(until(client, cid, asked, timeout=LONG)), "Try again")
+    # (its failure's Try again is KOLONİ's own word at Full auto, the one level: no card)
     snap = until(client, cid, over, timeout=LONG)
     # The new agent read the failed one's file: the copy is the recipe's, not the agent's.
     read = next(t for t in snap["tool_calls"] if t["name"] == "read_file")
@@ -102,7 +100,7 @@ def test_a_rejected_card_says_nothing_reached_the_project(
         make_client,
         repo,
         [step(write("notes.txt", "A")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], LONG)
     client.headers["Origin"] = ORIGIN
@@ -120,7 +118,7 @@ def test_a_lead_that_writes_in_the_project_itself_is_said_in_it_and_a_plain_answ
         {"Lead": [step(write("b.py", "b = 1\nc = 2\n")), text("written"), text("just words")]}
     )
     # (The Lead writes itself: slice 48's default hands code to a Coder.)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", lead_hands_code=False)
+    cid, run_id = begin(client, project_dir, mode="full_auto", lead_hands_code=False)
     snap = wait_run(client, cid, run_id)
     assert landed(snap) == ["In the project: b.py (+2 −0)."]
     posted = client.post(

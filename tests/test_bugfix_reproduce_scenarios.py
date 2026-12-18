@@ -141,7 +141,7 @@ def test_a_debugger_that_fixed_it_too_goes_on_to_fix_it_which_checks_it(
 
 def test_no_failing_test_asks_before_fix_it_and_go_on_opens_it(make_client, wait_run, project_dir):
     # (c) Its test passed: no bug shown - the user is asked with Fix it still to come.
-    client, cid, run_id = bugfix(make_client, project_dir, passing(), [GREEN], mode="auto_edit")
+    client, cid, run_id = bugfix(make_client, project_dir, passing(), [GREEN], mode="full_auto")
     snap = card_at_reproduce(client, cid)
     card = asked(snap)
     assert card["options"] == ["Go on", "Ask for changes", "Stop"], card
@@ -164,7 +164,7 @@ def test_no_failing_test_asks_before_fix_it_and_go_on_opens_it(make_client, wait
 
 
 def test_no_failing_test_and_stop_ends_the_run_there(make_client, wait_run, project_dir):
-    client, cid, run_id = bugfix(make_client, project_dir, passing(), [GREEN], mode="auto_edit")
+    client, cid, run_id = bugfix(make_client, project_dir, passing(), [GREEN], mode="full_auto")
     snap = card_at_reproduce(client, cid)
     answer(client, asked(snap), "Stop")
     snap = wait_run(client, cid, run_id)
@@ -305,7 +305,7 @@ def test_a_red_run_shows_the_bug_only_with_its_test_unchanged_since(
     (project_dir / "tests").mkdir(exist_ok=True)
     (project_dir / EXISTING).write_text("def test_e(): assert 0\n")  # (the project's own)
     client, cid, run_id = bugfix(
-        make_client, project_dir, [*debugger, text("done")], runs, "auto_edit"
+        make_client, project_dir, [*debugger, text("done")], runs, "full_auto"
     )
     snap = approving(
         client,
@@ -396,7 +396,7 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
         call("write_file", {"path": TEST, "content": "def test_calc(): pass\n"}, "wg"),
     )
     client, cid, run_id = bugfix(
-        make_client, project_dir, [RED_W, red_then_gut, text("done")], [REPRO], "auto_edit"
+        make_client, project_dir, [RED_W, red_then_gut, text("done")], [REPRO], "full_auto"
     )
     snap = approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
     assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in asked(snap)["question"], asked(snap)
@@ -443,7 +443,7 @@ def test_on_a_git_project_the_red_is_kept_and_scanned_off_the_event_loop(
         call("write_file", {"path": TEST, "content": "def test_calc(): pass\n"}, "wg"),
     )
     client, cid, run_id = bugfix(
-        make_client, repo, [RED_W, red_then_gut, text("done")], [REPRO], "auto_edit"
+        make_client, repo, [RED_W, red_then_gut, text("done")], [REPRO], "full_auto"
     )
     snap = approving(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
     assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in asked(snap)["question"], asked(snap)
@@ -578,7 +578,7 @@ def test_a_cli_sessions_red_through_koloni_s_tool_is_kept_as_it_ended(
         client = cli_debugger(cli, runs, kind="claude_cli")
     else:
         client = cli_debugger(Session(made), runs)
-    cid, run_id = bugfix_run(client, project_dir, mode="auto_edit", ready=True)
+    cid, run_id = bugfix_run(client, project_dir, mode="full_auto", ready=True)
     snap = approving(
         client,
         cid,

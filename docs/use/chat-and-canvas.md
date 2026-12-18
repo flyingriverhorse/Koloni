@@ -90,9 +90,9 @@ unread and how many things wait for you.
   What is not known is left out: a CLI that does not tell its tokens shows none. Where the line is narrow, the
   tier goes first, then the tokens, then the time, then the model's name (down to its icon); what it does is cut last.
 - Under the message, one row: **Attach**, the permission level as two comb cells and its name (a click
-  lists the levels, each with a line on what it does, and the **Plan first** switch - see
-  [Permission levels](permissions.md) and [Plan first](plan-first.md); while Plan first is on, the level
-  reads, say, "Auto-edit · plan"), **Auto-read**, **Dictate** and **Send**.
+  opens its menu: the level - Full auto, the one since 0.2.1 - with a line on what it does, Full auto's judge and
+  the **Plan first** switch - see [Permission levels](permissions.md) and [Plan first](plan-first.md); while Plan
+  first is on, the level reads "Full auto · plan"), **Auto-read**, **Dictate** and **Send**.
 - Under the box, quiet words: **Workspace** with its number, **New topic**, **More** (**Candidates** and **Evolve**, which put `/candidates` or `/evolve` in the box) and, at the right,
   how many things wait elsewhere ("2 more wait elsewhere"), which opens Ready for you.
 - No settings under the box (0.1.11): each of a chat's own is set where it is used
@@ -104,7 +104,7 @@ unread and how many things wait for you.
   every chat.
 - In a narrow chat the model shows as its arrow alone (its tooltip and its window say the whole name); while the
   row under the box has no room for all its words, what waits reads "2 wait"; at the narrowest **New topic** and **More** keep only their icon. The level always shows its name
-  ("Auto-edit", "Full auto").
+  ("Full auto").
 - Type `/` for slash commands: `/new`, `/stop`, `/model`, `/mode`, `/plan`, `/candidates` and `/evolve`
   ([Candidates from the chat](candidates.md)), a role's name to hand it a task, and your own commands (Settings › How agents work › More).
 
@@ -185,8 +185,7 @@ in a terminal:
 - **Work an agent did** reaches the project as one commit, when it is merged (its card's **Merge**, or the
   Orchestrator's take-in; the card names it: "Committed 2 files of Coder's as abc1234…"). Say "take that back" in the chat: the Orchestrator
   reverts that commit with the git tool's `revert`, which makes one new commit that takes its changes out
-  (`git revert abc1234`). At **Auto-edit** it is a card first; at **Full auto**, with Full
-  auto's judge on, it goes to the judge, which may let it run, give it a card or refuse it
+  (`git revert abc1234`). With Full auto's judge on it goes to the judge, which may let it run, give it a card or refuse it
   ([the Orchestrator's git tool](source-control.md#the-orchestrators-git-tool)). The Orchestrator's
   take-in is told which commit that is and that the git tool's `revert` of it takes the work out; where
   the merge brought nothing new (your branch held all of it already), no commit is made: its card says

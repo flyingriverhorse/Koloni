@@ -48,7 +48,7 @@ def led_candidates_chat(client, project_dir):
         {"team_id": ids["Docs"]["id"], "no_recipe": True},
     ]
     return chat(
-        client, project_dir, mode="auto_edit", measure=None, teams_mode="manual", teams=rows
+        client, project_dir, mode="full_auto", measure=None, teams_mode="manual", teams=rows
     )
 
 

@@ -142,7 +142,7 @@ class StoryBranchMixin:
 
         with self._factory() as session:
             conversation = session.get_one(Conversation, owner.cid)
-            mode, project_id = conversation.permission_mode, conversation.project_id
+            project_id = conversation.project_id
         branch, start = copy.branch or "", copy.start
         held, secrets = self._held_before(branch, project_id)
         secrets = max(secrets, len(self._secrets_given.get(owner.run_id, {})))
@@ -152,7 +152,7 @@ class StoryBranchMixin:
             return gone  # (a secret given this turn: never kept on a card a later click merges)
         files: dict[str, dict] = {}
         if look is not None and look["tip"]:
-            files = await asyncio.to_thread(_branch_files, copy, look, mode, None)
+            files = await asyncio.to_thread(_branch_files, copy, look, None)
         # (Named as a secret in its agent's own commits: said first on the card, as `_branch_ready`
         # says it - its Merge is the user's word on it.)
         named = _named_in((look or {}).get("files") or {})

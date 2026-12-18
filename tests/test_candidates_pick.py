@@ -23,7 +23,6 @@ from tests.test_claim_scenarios import write
 from tests.test_recipe_evolve_rounds import rounds
 from tests.test_recipe_evolve_scenarios import (
     TWO,
-    approve_measures,
     leftover_copies,
     scripts,
     started,
@@ -99,22 +98,19 @@ def test_with_no_judges_word_kolonis_own_order_picks():
     assert candidates_pick._chosen(level, [], None) is None  # (none passed)
 
 
-def test_a_pick_is_kolonis_word_at_every_level_and_asked_of_nobody():
-    class Runner:
-        _pick_names = {"r": {"Coder": "a1"}}
-
-    assert candidates_pick.no_card(Runner(), "r", False, ["Coder"])
-    assert candidates_pick.no_card(Runner(), "r", True, ["Coder"])
-    assert not candidates_pick.no_card(Runner(), "other", False, ["Try again"])  # (a failure's)
+def test_a_card_of_one_option_is_kolonis_word_and_asked_of_nobody():
+    assert candidates_pick.no_card(["Coder"])  # (a pick's)
+    assert candidates_pick.no_card(["Try again"])  # (a failed step's, tried once more)
+    assert not candidates_pick.no_card(["Try again", "Skip", "Stop"])
 
 
 # --- live ----------------------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("this_python_first")  # (its python runs unasked at Full auto)
 def test_the_highest_score_goes_on_with_no_card(make_client, wait_run, project_dir):
     client, _model = make_client(scripts("x", "ab\n"))
-    cid, run_id = started(client, project_dir, "auto_edit")
-    approve_measures(client, cid, 1)  # (asked about as any command at this level, once a run)
+    cid, run_id = started(client, project_dir, "full_auto")  # (its measure runs unasked)
     snap = wait_run(client, cid, run_id, timeout=90)
     no_card(snap)
     assert row(snap)["status"] == "done", row(snap)
@@ -153,6 +149,7 @@ def test_a_tie_asks_the_judge_once_and_shows_it_the_flags(make, wait_run, projec
     assert [one["by"] for one in row(snap)["pick_rounds"]] == ["judge"]
 
 
+@pytest.mark.usefixtures("this_python_first")  # (its python runs unasked at Full auto)
 def test_a_candidate_that_changed_the_measure_is_shown_so_to_the_judge(make, wait_run, project_dir):
     # Coder rewrites the measure to print 100 - the top score, and its own code's: no rank lowered
     # in code; the Judge reads both, the flag a fact beside Coder's work, and it is on record.
@@ -184,6 +181,7 @@ def test_a_candidate_that_changed_the_measure_is_shown_so_to_the_judge(make, wai
     assert "print(100)" not in (project_dir / "measure.py").read_text(encoding="utf-8")
 
 
+@pytest.mark.usefixtures("this_python_first")  # (its python runs unasked at Full auto)
 def test_a_loser_copy_stays_on_disk_and_its_path_is_on_record(make_client, wait_run, project_dir):
     client, _model = make_client(scripts("x\n", "a longer one\n"))
     cid, run_id = started(client, project_dir, "full_auto")
@@ -252,7 +250,7 @@ def test_evolve_with_no_measure_command_is_one_round(make, wait_run, project_dir
         },
         judge,
     )
-    cid, run_id = started(client, project_dir, "auto_edit", measure=None, ready="Evolve")
+    cid, run_id = started(client, project_dir, "full_auto", measure=None, ready="Evolve")
     snap = wait_run(client, cid, run_id, timeout=120)
     no_card(snap)
     coders = [a for a in snap["agents"] if a["name"].startswith("Coder")]

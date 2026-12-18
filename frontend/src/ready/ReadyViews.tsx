@@ -90,7 +90,6 @@ const CARD_WORD: Record<WaitingRow['what'], string> = {
   change: 'File change',
   web: 'Web request',
   spawn: 'New agent',
-  role: 'New role',
   skill: 'New skill',
   outside: 'Outside the folder',
   plan: 'Plan',

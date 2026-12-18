@@ -29,7 +29,6 @@ from app.api.usage import month_spend
 from app.db.models import (
     Agent,
     Command,
-    Conversation,
     FileChange,
     Flag,
     Merge,
@@ -48,7 +47,6 @@ from app.llm.model_session import SessionStop
 from app.llm.providers import works_with_own_tools
 from app.teams.roles import find_role, shown_name
 from app.toolbox import signs, web
-from app.workspace import standing_asks
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -1128,21 +1126,6 @@ class LimitsMixin:
             who=f"{provider} · {model}" if model else provider, minutes=WATCHED_SLOW_MINUTES
         )
         self._koloni_line(ctx.cid, run_id, said)
-
-    def _full_auto(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether the turn runs at Full auto: its chat's level is Full auto (a To-do task's turn
-        counts). What that changes is decided where it is read: a command's checks, and which of
-        KOLONİ's cards the Orchestrator answers for the user (`_decide_after`): Full auto alone
-        never lets it answer a sub-agent's opening - the app's away setting after its minutes
-        does.
-        shortcut: a session per call, at every command look too; cache it per run once a
-        turn is seen to feel it (the level may change mid-turn: read it then)."""
-        with self._factory() as session:
-            return session.get_one(Conversation, ctx.cid).permission_mode == "full_auto"
-
-    def _standing_asks(self: "AgentRunner", run_id: str, standing: str | None, level: str) -> bool:
-        """`standing_asks` at the turn's level (a To-do task's turn too)."""
-        return standing_asks(standing, level)
 
     @staticmethod
     def _cannot_be_held(model: ModelClient | None, provider: Provider | None = None) -> bool:

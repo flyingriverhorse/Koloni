@@ -14,7 +14,6 @@ from tests.test_recipe_evolve_rounds import picked, rounds, writes
 from tests.test_recipe_evolve_scenarios import (
     ONE,
     TWO,
-    approve_measures,
     scripts,
     started,
     taking_in,
@@ -22,6 +21,10 @@ from tests.test_recipe_evolve_scenarios import (
 from tests.test_recipe_run_scenarios import row, run_of
 from tests.test_spawn import call, step, under
 from tests.test_team import team  # noqa: F401  (a fixture)
+
+# (At Full auto its python runs through the shell unasked: the one running these tests.)
+pytestmark = pytest.mark.usefixtures("this_python_first")
+
 
 LEAD_OF_WEB = "Web app lead"
 
@@ -96,8 +99,8 @@ def test_a_call_for_one_candidate_too_many_is_not_on_the_card_nor_in_the_note(
         *(call("spawn_agent", {"role": "Coder", "task": "write a.py"}, f"c{n}") for n in (1, 2, 3))
     )
     client, _model = make_client({**scripts("x", "ab\n"), "Lead": [three, text("done")]})
-    cid, run_id = started(client, project_dir, "auto_edit")
-    approve_measures(client, cid, 1)
+    cid, run_id = started(client, project_dir, "full_auto")
+    # (the measure: no card at Full auto, the one level)
     snap = wait_run(client, cid, run_id, timeout=60)
     refused = [
         t["result"]

@@ -314,7 +314,6 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 
 | Level | What happens |
 |---|---|
-| **Auto-edit** | `stage` and `unstage` are done without a card, as a file's edit is - with none of your repository's hooks and none of its filters; `commit` (it runs your hooks), `revert`, `branch`, `stash`, `fetch`, `pull`, `push` and `pull_request` are cards with their line: **Run** or **Reject**. **Always run** on the card works as for a command. |
 | **Full auto** | What KOLONİ has no reason to ask about is done; with Full auto's judge on, a `revert`, unlike a `commit`, goes to the judge, which may let it run, give it a card or refuse it; a push is checked against your words and by Full auto's judge, as a `git push` command is ([Permission levels](permissions.md)). |
 
 A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` is a card at every level that says which filter it would run; approved, it stages with that filter alone. A `commit`, a `revert`, a `stash` set aside and a new `branch` are cards at every level, saying so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index; a `revert` is such a card too where a file the commit touches is named for one, and wherever the commit touches a `.gitattributes` or one in the folder is changed, as long as your settings have any such driver. A switch to a branch that is there, a `stash` brought back and a `pull` are cards so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
@@ -370,8 +369,8 @@ What no level and no word of yours opens for the tool:
 - It does not commit while such a file is staged.
 - It does not push commits that bring one in.
 - A push that goes elsewhere than a plain `git push` would is a card at every level, Full auto too. So
-  is dropping a stash. A push to `main`, `master` or the remote's default branch is a card at
-  Auto-edit, whatever rule you keep; at Full auto it goes the door a typed push goes since 0.2.0 - your
+  is dropping a stash. A push to `main`, `master` or the remote's default branch goes the door a typed push goes
+  since 0.2.0 - your
   sentence naming main, read by a judge model measured for that question (Codex's `gpt-6.2-astra`,
   Claude Code's `sonnet`; with any other, a card)
   ([two keys](permissions.md#two-keys-for-a-push)).

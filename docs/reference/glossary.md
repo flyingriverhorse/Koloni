@@ -210,7 +210,7 @@ KOLONİ's own words, as they appear on screen.
   steps.
 
 **Permission level**
-: What agents may do without asking: **Auto-edit files** or **Full auto**.
+: What agents may do without asking: **Full auto**, the one level since 0.2.1.
   See [Permission levels](../use/permissions.md).
 
 **Plain chat**
@@ -239,8 +239,7 @@ KOLONİ's own words, as they appear on screen.
 
 **Read pages**
 : A tool (`read_page`) that reads one web page for a question: a CLI reads it and gives back what it made
-  of the page for that question, framed as data. Below Full auto it asks on the same card as a web request
-  (**Make this request?**) unless you allowed that site. Every role with **Web requests** has it. See
+  of the page for that question, framed as data. Every role with **Web requests** has it. See
   [Reading a page](../tools/built-in.md#reading-a-page).
 
 **Ready for you**

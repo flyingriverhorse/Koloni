@@ -50,7 +50,7 @@ for (const theme of ['light', 'dark'] as const) {
     const set = await request.patch(`/api/conversations/${id}`, {
       headers: OWN,
       data: {
-        permission_mode: 'auto_edit',
+        permission_mode: 'full_auto',
         teams_mode: 'manual',
         teams: [{ team_id: web!.id, recipe_id: recipe!.id }],
       },
@@ -116,7 +116,7 @@ test('a recipe’s Ask me is answered in the chat, and its work goes on to its e
   await setProject(page, { spawn_approval: 'never' })
   const set = await request.patch(`/api/conversations/${id}`, {
     headers: OWN,
-    data: { permission_mode: 'auto_edit', teams_mode: 'manual', teams: [{ team_id: web!.id, recipe_id: recipe!.id }] },
+    data: { permission_mode: 'full_auto', teams_mode: 'manual', teams: [{ team_id: web!.id, recipe_id: recipe!.id }] },
   })
   expect(set.ok()).toBe(true)
 

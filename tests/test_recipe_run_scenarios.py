@@ -45,6 +45,7 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_recovery import seed
 from tests.test_spawn import begin, call, opens, role_id, spawn, step
+from tests.turn_helpers import HeldClock
 
 READY = "Ready for you"  # (an older chat's card: T2 asks none at a recipe's end)
 
@@ -117,12 +118,12 @@ def one_step(client, name, role):
 
 
 def manual(client, project_dir, *rows):
-    # (Auto-edit: at Full auto a recipe's cards go to the Lead or nobody - K-fullauto-sorma 2.)
+    # (At Full auto, the one level, a recipe's cards go to the Lead or nobody - K-fullauto-sorma 2.)
     own_test(client, project_dir)
     return begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": team["id"], "recipe_id": recipe["id"]} for team, recipe in rows],
@@ -345,23 +346,28 @@ def test_stop_ends_one_teams_agents_and_the_other_team_goes_on(
     assert (project_dir / "b.md").exists() and row(snap, 1)["status"] == "done"
 
 
-def test_a_failed_steps_card_takes_only_one_of_its_options(make_client, wait_run, project_dir):
+SIGNED_OUT = "model server returned 401: invalid api key"
+
+
+def test_a_signed_out_steps_card_takes_only_one_of_its_options(make_client, wait_run, project_dir):
     # B-326 (live): any other word was taken, and the card asked again at once - 25 times in 3 minutes.
+    # (a step whose provider signed out asks on KOLONİ's own card of options at Full auto too)
     client, _model = make_client(
         {
             "Lead": opens(LEAD),
             LEAD: [spawn("Coder", "build", "c1"), text("done")],
-            "Coder": [RuntimeError("its model broke")],
+            "Coder": [ModelUnavailable(SIGNED_OUT)],
         }
     )
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
     )
     card = asked(until(client, cid, asked))
+    assert card["options"] == ["Reconnect", "Skip", "Stop"], card
     said = client.post(f"/api/questions/{card['id']}/answer", json={"answer": "maybe"}, headers=OWN)
     assert (said.status_code, said.json()["detail"]) == (
         422,
-        "answer with one of its options: Try again, Skip, Stop",
+        "answer with one of its options: Reconnect, Skip, Stop",
     )
     snap = client.get(f"/api/conversations/{cid}").json()
     assert [(q["id"], q["status"]) for q in snap["questions"]] == [(card["id"], "pending")]
@@ -408,7 +414,7 @@ def test_a_step_whose_provider_is_out_of_its_limit_asks_to_run_there_on_one_with
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="always",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": build["id"]}],
@@ -664,7 +670,7 @@ def test_the_ready_feature_recipe_runs_to_its_end_on_a_default_chat(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": feature["id"]}],
@@ -722,7 +728,7 @@ def test_one_step_opens_what_it_draws_whatever_the_chats_limit(make_client, wait
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         spawn_max_agents=1,
@@ -846,23 +852,18 @@ def test_a_recipe_deleted_mid_run_runs_on_as_it_started(make_client, wait_run, p
     assert row(snap)["status"] == "done" and row(snap)["recipe"] == "Build then test"
 
 
-def test_try_again_opens_a_steps_agent_anew_within_what_it_draws(
+def test_kolonis_own_try_again_opens_a_steps_agent_anew_within_what_it_draws(
     make_client, wait_run, project_dir
 ):
-    # (Slice 84e: one that failed gives its place back; the user's Try again is the word for it.)
+    # (Slice 84e: one that failed gives its place back. At Full auto nobody is asked: KOLONİ's own
+    # Try again tells the lead, and its next open fits in what the run draws, 1 agent.)
     broke = RuntimeError("its model broke")
     client, _model = make_client(
         {
             "Lead": opens(LEAD),
-            LEAD: [
-                spawn("Coder", "a", "c1"),
-                spawn("Coder", "b", "c2"),
-                spawn("Coder", "c", "c3"),
-                text("done"),
-            ],
+            LEAD: [spawn("Coder", "a", "c1"), spawn("Coder", "b", "c2"), text("done")],
             "Coder": [broke],
-            "Coder 2": [broke],
-            "Coder 3": [step(write("c.txt", "c\n")), text("built")],
+            "Coder 2": [step(write("c.txt", "c\n")), text("built")],
         }
     )
     web = teams_of(client)["Web app"]
@@ -870,45 +871,25 @@ def test_try_again_opens_a_steps_agent_anew_within_what_it_draws(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         spawn_max_agents=1,
         teams=[{"team_id": web["id"], "recipe_id": build["id"]}],
     )
-    for _ in range(2):
-        card = asked(until(client, cid, asked))
-        answer(client, card, "Try again")
-        until(client, cid, lambda s, card=card: asked(s) is None or asked(s)["id"] != card["id"])
-    snap = until(client, cid, over)
     snap = wait_run(client, cid, run_id)
-    assert [status for status, _ in by_call(snap)[1:]] == ["failed", "failed", "succeeded"]
+    calls = by_call(snap)[1:]
+    assert [status for status, _ in calls] == ["failed", "succeeded"], calls
+    assert ": Try again." in calls[0][1] and "Open Coder again" in calls[0][1], calls[0][1]
+    assert snap["questions"] == []
 
 
-def test_only_skip_skips_and_a_step_nobody_can_open_is_refused(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            "Lead": opens(LEAD),
-            LEAD: [spawn("Coder", "build"), spawn("Reviewer", "review", "r"), text("done")],
-            "Coder": [RuntimeError("its model broke")],
-        }
-    )
-    web = teams_of(client)["Web app"]
-    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
-    card = asked(until(client, cid, asked))
-    assert card["options"] == ["Try again", "Skip", "Stop"]
-    # (B-326: another word is refused, not asked again)
-    assert (
-        client.post(
-            f"/api/questions/{card['id']}/answer",
-            json={"answer": "whatever you think"},
-            headers=OWN,
-        ).status_code
-        == 422
-    )
-    answer(client, card, "Stop")
-    wait_run(client, cid, run_id)
-    # A step whose role is off is refused as the recipe starts.
+def test_a_step_whose_role_is_off_is_refused_as_the_recipe_starts(
+    make_client, wait_run, project_dir
+):
+    # (0.2.1: a failed step's Try again / Skip / Stop card went with Auto-edit - at Full auto it is
+    # tried once more, then skipped, nobody asked; another word on a card of options stays refused,
+    # test_a_signed_out_steps_card_takes_only_one_of_its_options)
     client2, _ = make_client(
         {"Lead": opens(LEAD), LEAD: [spawn("Helper", "help"), text("could not")]}
     )
@@ -940,7 +921,7 @@ def test_a_declined_agent_does_not_use_up_its_step(make_client, wait_run, projec
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="always",
         teams_mode="manual",
         spawn_max_agents=1,
@@ -990,7 +971,7 @@ def test_a_step_agents_own_helpers_are_held_to_the_chats_limit_per_agent(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         spawn_max_agents=1,
@@ -1049,7 +1030,7 @@ def test_a_declined_agent_does_not_leave_a_finished_step_waiting(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="always",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": pair(client, "Just build")["id"]}],
@@ -1109,11 +1090,22 @@ def test_stop_answers_the_card_its_step_waits_on(make_client, wait_run, project_
         {
             "Lead": opens(LEAD),
             LEAD: [spawn("Coder", "build"), text("done")],
-            "Coder": [RuntimeError("its model broke")],
+            "Coder": [text("built")],
         }
     )
+    # (0.2.1: a failed step's card is KOLONİ's own word at Full auto, the one level - the card the
+    # step waits on is its Ask me, the Orchestrator's at once: its clock held, it waits for the user)
+    client.app.state.runner.call_later = HeldClock()
     web = teams_of(client)["Web app"]
-    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+    build = made(
+        client,
+        "Just build",
+        graph(
+            [part("do", "Just build", {"role": "Coder"}, ask_me=True)],
+            [("start", "do"), ("do", "end")],
+        ),
+    )
+    cid, run_id = manual(client, project_dir, (web, build))
     until(client, cid, asked)
     assert (
         client.post(f"/api/conversations/{cid}/teams/{web['id']}/stop", headers=OWN).status_code
@@ -1166,7 +1158,7 @@ def test_the_word_on_a_card_in_a_declined_agents_call_is_heard(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="always",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": two["id"]}],
@@ -1226,7 +1218,7 @@ def test_a_teams_lead_opens_no_more_planners_than_the_chat_allows(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         spawn_max_agents=1,
@@ -1366,7 +1358,7 @@ def test_the_ready_quality_check_recipe_runs_the_tests_then_two_reviews_at_once_
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": quality["id"], "recipe_id": None}],

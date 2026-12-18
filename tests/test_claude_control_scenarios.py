@@ -20,9 +20,11 @@ from tests.test_agent_writes import wait_status
 from tests.test_attachment_agents import FAKE_CLAUDE, answered, nothing, plan, record
 from tests.test_chat_flow import text
 from tests.test_claude_native import (
+    HELD,
     ORIGIN,
     claude_app,  # noqa: F401  (a fixture)
     hello,
+    standing,
     start,
 )
 from tests.test_codex_app_server_scenarios import steered, watched
@@ -77,7 +79,7 @@ def test_it_is_started_over_the_control_protocol_with_one_hook_for_every_tool(
     project_dir,  # noqa: F811
 ):
     client, provider, _ = claude_app([{"say": "done"}])
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     seen = claude_app.record()
     argv = seen["argv"]
@@ -239,16 +241,16 @@ def test_a_standing_files_an_ordinary_write_is_one_card_and_approved_it_is_writt
     wait_run,
     project_dir,  # noqa: F811
 ):
-    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
-    client, provider, _ = claude_app([write("AGENTS.md", "print('hello')\n"), {"say": "done"}])
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    standing(project_dir)
+    client, provider, _ = claude_app([write(HELD, "print('hello')\n"), {"say": "done"}])
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_status(client, cid, "waiting_approval")
     (change,) = snap["file_changes"]
     assert snap["questions"] == []  # one card: the diff
     client.post(f"/api/file-changes/{change['id']}/approve")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "print('hello')\n"
+    assert (project_dir / HELD).read_text(encoding="utf-8") == "print('hello')\n"
     assert (decisions(claude_app), verdicts(claude_app)) == (["ask"], ["allow"])
     assert [c["status"] for c in snap["file_changes"]] == ["applied"]
 
@@ -258,18 +260,18 @@ def test_a_standing_files_a_rejected_write_is_denied_and_not_made(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
-    client, provider, _ = claude_app([write("AGENTS.md", "print('hello')\n"), {"say": "done"}])
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    held = standing(project_dir)
+    client, provider, _ = claude_app([write(HELD, "print('hello')\n"), {"say": "done"}])
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     (change,) = wait_status(client, cid, "waiting_approval")["file_changes"]
     client.post(f"/api/file-changes/{change['id']}/reject")
     snap = wait_run(client, cid, run_id)
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "print('hi')\n"
+    assert (project_dir / HELD).read_text(encoding="utf-8") == held
     assert verdicts(claude_app) == ["deny"]
     assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
 
 
-def test_at_ask_an_ordinary_read_inside_the_project_is_no_card(
+def test_at_full_auto_an_ordinary_read_inside_the_project_is_no_card(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
@@ -283,14 +285,14 @@ def test_at_ask_an_ordinary_read_inside_the_project_is_no_card(
         ]
     )
     statuses = watched(client)
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert "waiting_approval" not in statuses
     assert verdicts(claude_app) == ["allow", "allow", "allow"]
 
 
-def test_at_ask_reading_a_background_commands_output_is_no_card(
+def test_at_full_auto_reading_a_background_commands_output_is_no_card(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
@@ -303,7 +305,7 @@ def test_at_ask_reading_a_background_commands_output_is_no_card(
         ]
     )
     statuses = watched(client)
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     assert "waiting_approval" not in statuses
     assert verdicts(claude_app) == ["allow", "allow"]
@@ -320,7 +322,7 @@ def test_kolonis_own_tools_are_let_through_by_the_hook(
     client, provider, _ = claude_app(
         [{"koloni": "post_note", "args": {"text": "looked at hello.py"}}, {"say": "done"}]
     )
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert decisions(claude_app) == ["allow"] and claude_app.record()["asked"] == []
@@ -338,7 +340,8 @@ def test_a_tool_koloni_does_not_know_is_a_card_and_denied_it_does_not_run(
             {"say": "done"},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    # (a card at Full auto for an Orchestrator that hands code on: it may write)
+    cid, run_id = start(client, project_dir, provider, "full_auto", hands_code=True)
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert "mcp__theirs__do" in question["question"]
     client.post(
@@ -356,19 +359,20 @@ def test_its_monitor_tool_is_asked_about_as_a_command(
     wait_run,
     project_dir,  # noqa: F811
 ):
+    env(project_dir)  # (a line that reads a secret: a card at Full auto)
     client, provider, _ = claude_app(
         [
             {
                 "tool": "Monitor",
-                "input": {"command": "tail -f app.log", "description": "log"},
+                "input": {"command": "tail -f .env", "description": "log"},
                 "result": "line",
             },
             {"say": "done"},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     (asked,) = wait_status(client, cid, "waiting_approval")["commands"]
-    assert (asked["status"], asked["command"]) == ("proposed", "tail -f app.log")
+    assert (asked["status"], asked["command"]) == ("proposed", "tail -f .env")
     client.post(f"/api/commands/{asked['id']}/reject")
     wait_run(client, cid, run_id)
     assert verdicts(claude_app) == ["deny"]
@@ -566,7 +570,7 @@ def test_the_roles_skills_go_as_koloni_s_plugin_from_2_1_311_and_load_without_a_
     kept(client, tmp_path, TIDY)
     kept(client, tmp_path, BANG)
     give(client, "Lead", "tidy", "bang")
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
     seen = claude_app.record()
@@ -628,7 +632,7 @@ def test_a_run_with_no_skill_to_give_safely_keeps_every_command_off(
     if projects:
         (project_dir / ".claude" / projects).parent.mkdir(parents=True)
         (project_dir / ".claude" / projects).write_text("x", encoding="utf-8")
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed"
     argv = claude_app.record()["argv"]
@@ -663,7 +667,7 @@ def test_its_version_is_asked_each_run(claude_app, wait_run, project_dir, tmp_pa
     client, provider, _ = claude_app([{"say": "done"}])  # 2.1.310
     kept(client, tmp_path, TIDY)
     give(client, "Lead", "tidy")
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     assert "--plugin-dir" not in claude_app.record()["argv"]
     plan = tmp_path / "plan.json"  # (claude_app's) - it is updated in between
@@ -685,7 +689,7 @@ def test_the_users_own_setup_goes_as_it_is_without_koloni_s_plugin(
     client, provider, _ = claude_app([{"say": "done"}], version="2.1.311", own_setup=True)
     kept(client, tmp_path, TIDY)
     give(client, "Lead", "tidy")
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     argv = claude_app.record()["argv"]
     assert "--plugin-dir" not in argv and "--disable-slash-commands" not in argv
@@ -806,16 +810,16 @@ def test_a_prompt_it_withdraws_closes_its_card_and_nothing_is_written(
     wait_run,
     project_dir,  # noqa: F811
 ):
-    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    held = standing(project_dir)
     client, provider, _ = claude_app(
-        [{**write("AGENTS.md", "print('hello')\n"), "cancel": 1.0}, {"say": "done"}]
+        [{**write(HELD, "print('hello')\n"), "cancel": 1.0}, {"say": "done"}]
     )
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     snap = wait_run(client, cid, run_id, timeout=15)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert claude_app.record()["cancelled"] == 1
     assert [c["status"] for c in snap["file_changes"]] == ["rejected"]
-    assert (project_dir / "AGENTS.md").read_text(encoding="utf-8") == "print('hi')\n"
+    assert (project_dir / HELD).read_text(encoding="utf-8") == held
     assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
 
 

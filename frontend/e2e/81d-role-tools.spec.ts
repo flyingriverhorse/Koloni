@@ -56,7 +56,7 @@ for (const theme of ['light', 'dark'] as const) {
     await web.click()
     await expect(panel.getByRole('status')).toHaveText('Search the web: on, saved.')
     await expect.poll(async () => (await one(request, 'Coder')).tools).toContain('web_search')
-    await expect(web).toContainText('asks')
+    await expect(web).not.toContainText('asks') // (a search runs unasked at Full auto, 0.2.1)
     await shot(panel, `81d-tools-on-${theme}`)
     await web.focus()
     await page.keyboard.press('Space')

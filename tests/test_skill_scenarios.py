@@ -125,7 +125,7 @@ def test_a_skill_s_own_script_runs_without_asking_once_given_leave_and_nothing_e
     )
     skill = add(client, skill_dir)
     give(client, "Lead", "tidy")
-    cid, run_id = begin(client, project_dir, mode="auto_edit")  # every other command would be asked
+    cid, run_id = begin(client, project_dir, mode="full_auto")  # every other command would be asked
     snap = wait_run(client, cid, run_id)
     assert len(executor.started) == 1
     command, _cwd = executor.started[0]
@@ -136,6 +136,7 @@ def test_a_skill_s_own_script_runs_without_asking_once_given_leave_and_nothing_e
     assert refused["status"] in ("failed", "denied")
 
 
+@pytest.mark.judge  # (at Full auto such a script is the judge's: none to ask, its card)
 def test_without_that_leave_a_skill_s_script_is_asked_for(make_client, project_dir, skill_dir):
     executor = ScriptedExecutor([Script(["ok\n"])])
     client, _model = make_client(
@@ -151,7 +152,7 @@ def test_without_that_leave_a_skill_s_script_is_asked_for(make_client, project_d
     )
     assert changed.status_code == 200, changed.text
     give(client, "Lead", "tidy")
-    cid, _run_id = begin(client, project_dir, mode="auto_edit")
+    cid, _run_id = begin(client, project_dir, mode="full_auto")
     wait_status(client, cid, "waiting_approval")
     assert executor.started == []
 

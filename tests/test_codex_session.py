@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from app.agent import AgentRunner
-from app.agent.cards import _needs_its_tools, needs_full_auto
+from app.agent.cards import _needs_its_tools
 from app.config import load_settings
 from app.db.models import Provider
 from app.llm.model_native import (
@@ -282,7 +282,6 @@ def test_it_is_held_as_a_session_cli_not_as_one_with_tools_of_its_own():
     assert not AgentRunner._cannot_be_held(session, as_session)
     assert not works_with_own_tools(as_session)
     assert AgentRunner._cannot_be_held(native, as_native) and works_with_own_tools(as_native)
-    assert needs_full_auto(session, "auto_edit") is None
     assert not _needs_its_tools(session, ["read_file", "list_dir"])  # (no `looks_by_running`)
 
 

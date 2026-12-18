@@ -371,7 +371,7 @@ def test_a_failure_there_at_the_start_is_checked_against_the_branchs_start(
         assert 'tests failed: 1 new ("test_last_two")' in lines, lines
 
 
-def test_below_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
+def test_at_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
     make_client, wait_run, project_dir
 ):
     # (Auto-edit, no measure command: no card to answer; the user's message asked for the work)
@@ -384,7 +384,7 @@ def test_below_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
             "Coder 2": coder(30, gates[1]),
         }
     )
-    cid = chat(client, project_dir, measure=None, mode="auto_edit")
+    cid = chat(client, project_dir, measure=None, mode="full_auto")
     wait_run(client, cid, send(client, cid, most=2), 30)
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()

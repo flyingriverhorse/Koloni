@@ -137,23 +137,25 @@ def test_kolonis_hook_never_answers_allow(root):
                 assert modified is None, (root, name, output)
 
 
-def test_a_read_only_command_is_a_card_at_ask_shown_without_the_prefix_and_runs_once_approved(
+def test_a_read_only_command_is_a_card_shown_without_the_prefix_and_runs_once_approved(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
 ):
     # (1.0.114 asked nothing of a read-only command, a read outside the project among them,
-    # measured 20 Nov 2026; its hook's "ask" makes it ask, and KOLONİ judges it)
+    # measured 20 Nov 2026; its hook's "ask" makes it ask, and KOLONİ judges it - at Full auto a
+    # read of a secret is a card)
+    (project_dir / ".env").write_text("TOKEN=x\n", encoding="utf-8")
     client, provider = p4(
         copilot_native,
         [
-            {"shell": "Get-Content ../note.txt", "quiet": True, "touches": {"ran.txt": "x"}},
+            {"shell": "Get-Content .env", "quiet": True, "touches": {"ran.txt": "x"}},
             {"say": "ok"},
         ],
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (asked["command"], asked["status"]) == ("Get-Content ../note.txt", "proposed")
+    assert (asked["command"], asked["status"]) == ("Get-Content .env", "proposed")
     assert copilot_native.record()["ran"] == [] and not (project_dir / "ran.txt").exists()
     assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -249,16 +251,18 @@ def test_its_native_request_after_its_hook_opens_no_second_card(
     wait_run,
     project_dir,  # noqa: F811
 ):
+    # (a delete: a card at Full auto)
     client, provider = p4(
-        copilot_native, [{"shell": "pytest -q", "output": "ok", "then_native": True}, {"say": "ok"}]
+        copilot_native,
+        [{"shell": "rm -rf build", "output": "ok", "then_native": True}, {"say": "ok"}],
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     client.post(f"/api/commands/{asked['id']}/approve", json={})
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert answers(copilot_native) == [("hook", APPROVE), ("shell", APPROVE)]
-    assert [(c["command"], c["status"]) for c in snap["commands"]] == [("pytest -q", "exited")]
+    assert [(c["command"], c["status"]) for c in snap["commands"]] == [("rm -rf build", "exited")]
 
 
 def test_a_native_request_naming_something_else_after_its_hook_is_a_second_card(
@@ -271,7 +275,7 @@ def test_a_native_request_naming_something_else_after_its_hook_is_a_second_card(
         copilot_native,
         [{"shell": "pytest -q", "then_native": True, "native_command": other}, {"say": "ok"}],
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     client.post(f"/api/commands/{asked['id']}/approve", json={})
     second = card_for(client, cid, other)
@@ -296,7 +300,7 @@ def test_kolonis_own_and_its_quiet_tools_pass_its_hook_without_a_card(
         ],
     )
     statuses = watched(client)
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert answers(copilot_native) == [("hook", APPROVE)] * 3
@@ -460,10 +464,11 @@ def test_a_shell_asking_to_leave_its_sandbox_at_its_hook_says_so():
         assert mapped["requestSandboxBypass"] is True
 
 
-# Files that steer agents: each asked at Auto-edit (0.2.0), where any other is written at once.
+# Files that steer agents: each asked at Full auto under .github (0.2.0; an instruction file alone,
+# AGENTS.md at the root, is written at once there as any other file).
 MOVE = (
-    "*** Begin Patch\n*** Update File: AGENTS.md\n*** Move to: CLAUDE.md\n@@\n-print('hi')\n"
-    "+print('hello')\n*** End Patch"
+    "*** Begin Patch\n*** Update File: .github/AGENTS.md\n*** Move to: .github/CLAUDE.md\n@@\n"
+    "-print('hi')\n+print('hello')\n*** End Patch"
 )
 
 
@@ -476,9 +481,10 @@ def test_a_patch_that_moves_a_file_closes_every_card_it_opened(
 ):
     from tests.test_copilot_headless_scenarios import ORIGIN, question
 
-    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    (project_dir / ".github").mkdir()
+    (project_dir / ".github/AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
     client, provider = p4(copilot_native, [{"patch": MOVE}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     # each file of it is asked: the one it updates, then the one it moves it to
     for number in (1, 2) if allow else (1,):
         asked = question(client, cid, number)
@@ -561,42 +567,6 @@ def test_its_hook_is_answered_at_once_while_a_record_is_still_being_kept(
     assert [c["command"] for c in snap["commands"]] == ["pytest -q", "Get-ChildItem"]
 
 
-def test_a_follow_up_copilot_says_more_of_is_judged_again(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    # One card a call - but where its own request adds what the hook's did not show (an address
-    # it may reach), that is judged: an "always run" rule does not cover it.
-    origin = {"Origin": "http://127.0.0.1:8790"}
-    client, provider = p4(
-        copilot_native,
-        [
-            {"shell": "pytest -q", "then_native": True, "urls": ["https://example.com"]},
-            {"say": "ok"},
-        ],
-    )
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    client.patch(
-        f"/api/conversations/{cid}",
-        json={"permission_mode": "auto_edit", "provider_id": provider["id"]},
-        headers=origin,
-    )
-    assert client.post(
-        f"/api/conversations/{cid}/allowed-commands", headers=origin, json={"prefix": "pytest -q"}
-    ).status_code in (200, 201)
-    run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[
-        "run"
-    ]["id"]
-    snap = wait_status(client, cid, "waiting_approval")
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert "it may reach https://example.com" in json.dumps(asked)
-    client.post(f"/api/commands/{asked['id']}/reject")
-    wait_run(client, cid, run_id)
-    assert answers(copilot_native) == [("hook", APPROVE), ("shell", REJECT)]
-
-
 def test_a_shell_hook_under_the_id_of_one_of_kolonis_calls_is_judged_as_a_shell():
     request = {
         "kind": "hook",
@@ -614,8 +584,8 @@ def test_a_shell_hook_under_the_id_of_one_of_kolonis_calls_is_judged_as_a_shell(
 
 
 MOVE_AND_ADD = (
-    "*** Begin Patch\n*** Update File: AGENTS.md\n*** Move to: CLAUDE.md\n@@\n"
-    "-print('hi')\n+print('hello')\n*** Add File: GEMINI.md\n+made c\n*** End Patch"
+    "*** Begin Patch\n*** Update File: .github/AGENTS.md\n*** Move to: .github/CLAUDE.md\n@@\n"
+    "-print('hi')\n+print('hello')\n*** Add File: .github/GEMINI.md\n+made c\n*** End Patch"
 )
 
 
@@ -627,22 +597,24 @@ def test_a_patch_that_moves_a_file_before_another_closes_each_card_by_the_id_it_
     from tests.test_codex_app_server_scenarios import proposed
     from tests.test_copilot_headless_scenarios import ORIGIN, question
 
-    (project_dir / "AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
+    (project_dir / ".github").mkdir()
+    (project_dir / ".github/AGENTS.md").write_text("print('hi')\n", encoding="utf-8")
     client, provider = p4(copilot_native, [{"patch": MOVE_AND_ADD}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     for number in (1, 2):  # AGENTS.md, then the file it moves to: asked in words
         asked = question(client, cid, number)
         client.post(
             f"/api/questions/{asked['id']}/answer", json={"answer": "Allow"}, headers=ORIGIN
         )
-    card = proposed(client, cid, "GEMINI.md")
+    card = proposed(client, cid, ".github/GEMINI.md")
     client.post(f"/api/file-changes/{card['id']}/approve")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert (project_dir / "CLAUDE.md").read_text(encoding="utf-8") == "print('hello')\n"
+    assert (project_dir / ".github/CLAUDE.md").read_text(encoding="utf-8") == "print('hello')\n"
     # GEMINI.md is its card's change, closed by the id it was asked under - not found again
-    assert [(f["path"], f["status"]) for f in snap["file_changes"] if f["path"] == "GEMINI.md"] == [
-        ("GEMINI.md", "applied")
+    gemini = ".github/GEMINI.md"
+    assert [(f["path"], f["status"]) for f in snap["file_changes"] if f["path"] == gemini] == [
+        (gemini, "applied")
     ]
     assert not [
         t
@@ -677,11 +649,12 @@ def test_a_follow_up_judged_again_is_shown_without_kolonis_prefix_and_closes_the
     wait_run,
     project_dir,  # noqa: F811
 ):
+    # (a delete: a card at Full auto)
     client, provider = p4(
         copilot_native,
-        [{"shell": "npm run build", "then_native": True, "paths": ["dist"]}, {"say": "ok"}],
+        [{"shell": "rm -rf build", "then_native": True, "paths": ["dist"]}, {"say": "ok"}],
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     first = wait_status(client, cid, "waiting_approval")["commands"][0]
     client.post(f"/api/commands/{first['id']}/approve", json={})
     deadline, second = time.monotonic() + scaled(10), None
@@ -692,7 +665,7 @@ def test_a_follow_up_judged_again_is_shown_without_kolonis_prefix_and_closes_the
             None,
         )
         time.sleep(0.02)
-    assert second is not None and second["command"] == "npm run build"  # (no prefix shown)
+    assert second is not None and second["command"] == "rm -rf build"  # (no prefix shown)
     client.post(f"/api/commands/{second['id']}/approve", json={})
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -772,17 +745,17 @@ def test_a_two_file_apply_patch_is_asked_at_its_hook_file_by_file(
     from tests.test_copilot_headless_scenarios import TWO_STANDING
 
     client, provider = p4(copilot_native, [{"patch": TWO_STANDING}, {"say": "ok"}])
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
-    for path, made in (("AGENTS.md", "a"), ("CLAUDE.md", "b")):
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    for path, made in ((".github/AGENTS.md", "a"), (".github/CLAUDE.md", "b")):
         card = proposed(client, cid, path)
-        assert f"+made {made}" in card["diff"] and not (project_dir / "AGENTS.md").exists()
+        assert f"+made {made}" in card["diff"] and not (project_dir / ".github/AGENTS.md").exists()
         client.post(f"/api/file-changes/{card['id']}/approve")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert answers(copilot_native) == [("hook", APPROVE)]
     assert isinstance(copilot_native.record()["hooks"][1]["input"]["toolArgs"], str)
     assert sorted((f["path"], f["status"]) for f in snap["file_changes"]) == [
-        ("AGENTS.md", "applied"),
-        ("CLAUDE.md", "applied"),
+        (".github/AGENTS.md", "applied"),
+        (".github/CLAUDE.md", "applied"),
     ]
     assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]

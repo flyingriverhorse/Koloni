@@ -174,10 +174,9 @@ You can always merge or discard the card yourself on [Ready for you](../use/read
 pushed. Once the work is in, the Orchestrator runs the main check, `run_checks`, where it judges the
 tests worth running ([Checked](../use/checked.md)).
 
-A recipe drawn to end **Ask me, then in** - as most ready recipes are - says so to the Orchestrator in words, below Full auto
-and where the lead's branch waits on its card - "This recipe's end is drawn "Ask me, then in": unless the user's message
-already asked for this work to go in, ask them before you take it in." - and the card waits; KOLONİ does not
-lock `take_in` for it. Where a recipe ended with findings left or with nothing checked, KOLONİ says that to the
+A recipe drawn to end **Ask me, then in** - as most ready recipes are - leaves its work to the Orchestrator's
+`take_in`, as any; KOLONİ does not lock `take_in` for it. (Until 0.2.1 it was told, below Full auto, to ask you first:
+that sentence went with Auto-edit files.) Where a recipe ended with findings left or with nothing checked, KOLONİ says that to the
 Orchestrator too, beside the lead's report. **Tell me what was found** ends the same way: the lead reports, the card waits
 where a step changed a file.
 

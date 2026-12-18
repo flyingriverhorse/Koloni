@@ -38,7 +38,7 @@ def test_slice_1_data_is_carried_into_permission_modes(tmp_path):
     with sqlite3.connect(db) as conn:
         modes = dict(conn.execute("SELECT id, permission_mode FROM conversations"))
         columns = [row[1] for row in conn.execute("PRAGMA table_info(conversations)")]
-    assert modes == {"a": "auto_edit", "b": "auto_edit"}  # (Ask before changes: gone in 0226)
+    assert modes == {"a": "full_auto", "b": "full_auto"}  # (Ask before changes: gone in 0226)
     assert "edit_mode" not in columns
 
     with make_engine(db).connect() as conn:

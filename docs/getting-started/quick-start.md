@@ -57,9 +57,9 @@ is pushed ([Source Control](../use/source-control.md)).
 
 ## 4. Write your first message
 
-Next to the message box, check the permission level. Keep **Auto-edit files** for now:
-commands that do more than read wait for you, and each file change can be reverted on its row.
-See [Permission levels](../use/permissions.md).
+Next to the message box is the permission level, **Full auto**: changes and commands run without asking, harmful
+ones ask, and each file change can be reverted on its row. KOLONİ reads a command's line, it does not wall it in:
+see [Permission levels](../use/permissions.md) for what that holds.
 
 Write what you want done, for example "Add a README that explains how to run this project", and
 send it.
@@ -95,7 +95,7 @@ passed, what failed and what was not run. See
 
 If you let the Orchestrator change the files itself (Settings › How agents work › **Who
 changes the files**), or git can hold no branch here (a repository with no commit yet, a very large
-project), each change goes into your folder as it is written - at **Auto-edit files** with no card, except for a
+project), each change goes into your folder as it is written - with no card, except for a
 file that steers agents (`AGENTS.md`, `.github/`, …) - and **Revert** on its row in **Changes** puts it
 back.
 

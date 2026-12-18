@@ -72,11 +72,8 @@ test('"asks" is on the tools that wait for your yes at the permission level, whe
     'write_file',
     'edit_file',
     'run_command',
-    'web_search',
     'http_request',
-    'read_page',
     'browser_open',
-    'create_role',
     'add_skill',
     'ask_folder',
   ])

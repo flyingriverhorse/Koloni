@@ -22,7 +22,6 @@ from tests.test_claims import start as claims_start
 from tests.test_claude_native import (
     STANDING_WRITE,
     claude_app,  # noqa: F401  (a fixture)
-    standing,
 )
 from tests.test_claude_native import start as start_on
 from tests.test_codex_app_server_scenarios import ADD_B, card_for
@@ -32,7 +31,7 @@ from tests.test_copilot_headless_scenarios import (  # noqa: F401  (a fixture)
     REJECT,
     answers,
     here_string,
-    p3_below_full_auto,
+    p3_natively_where_it_asks,
 )
 from tests.test_parallel import until
 from tests.test_places import _at_once
@@ -40,9 +39,13 @@ from tests.test_spawn import step
 from tests.turn_helpers import on_loop
 from tests.turn_helpers import until as until_true
 
-# AGENTS.md steers agents: a change of it waits on its card at Auto-edit, where any other file's is
-# written at once - the change a holder's work waits on in the claims tests.
-AGENTS = "AGENTS.md"
+# `.github/` steers agents: a change in it waits on its card at Full auto, where any other file's is
+# written at once - the change a holder's work waits on in the claims tests. (0.2.1: AGENTS.md alone
+# is written unasked at Full auto, the one level.)
+AGENTS = ".github/AGENTS.md"
+# A command the list asks about at Full auto: the card a command waits on here.
+HARM = "rm -rf build"
+HELLO = "print('hello')\n"
 
 
 def test_after_a_wait_a_change_is_made_when_the_file_is_as_the_waiter_read_it(
@@ -52,6 +55,7 @@ def test_after_a_wait_a_change_is_made_when_the_file_is_as_the_waiter_read_it(
     read exactly that, so its change is made and put before the user - it is not sent to
     read again for nothing. (Since slice 19b the user is asked once per agent, for what
     it changed in its working copy, and the agent holds its files until they have said.)"""
+    (project_dir / AGENTS).parent.mkdir()
     (project_dir / AGENTS).write_text("print('hi')\n", encoding="utf-8")
     second = Gate()
     client, model = make_client(
@@ -68,7 +72,7 @@ def test_after_a_wait_a_change_is_made_when_the_file_is_as_the_waiter_read_it(
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    run_id = claims_start(client, cid, permission_mode="auto_edit")
+    run_id = claims_start(client, cid, permission_mode="full_auto")
 
     # (0.2.0: no git here - both work in the project itself, each change of AGENTS.md asked on
     # its own card while its agent holds the file, as before slice 19b)
@@ -112,13 +116,17 @@ def test_a_change_is_not_reverted_around_the_agent_that_is_changing_the_file_now
             "Writer": [step(write(AGENTS, "two")), text("B done")],
         },
     )
-    snap = wait_run(client, first, claims_start(client, first))
+    run = claims_start(client, first)
+    asked = until(client, first, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
+    (mine,) = asked["file_changes"]  # (.github/ asks at Full auto too: yes to the first one)
+    assert client.post(f"/api/file-changes/{mine['id']}/approve").status_code == 200
+    snap = wait_run(client, first, run)
     change = snap["file_changes"][0]
     assert change["status"] == "applied" and snap["claims"] == []
     # another agent now holds the file: its own change waits for the user (0.2.0: no git
     # here, it works in the project itself and its change is asked on its own card), nothing
     # is written to the project yet - so nothing but the claim stands in the way of the revert
-    other = claims_start(client, second, permission_mode="auto_edit")
+    other = claims_start(client, second, permission_mode="full_auto")
     snap = until(client, second, lambda s: [c["status"] for c in s["file_changes"]] == ["proposed"])
     assert agent(snap, "Writer")["copy"] == {"state": "no_branch"}
     refused = client.post(f"/api/file-changes/{change['id']}/revert")
@@ -138,17 +146,19 @@ def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_
     wait_run,
     project_dir,  # noqa: F811
 ):
-    standing(project_dir)  # (its write of AGENTS.md waits on its card at Auto-edit)
+    (project_dir / AGENTS).parent.mkdir()  # (its write in .github/ waits on its card)
+    (project_dir / AGENTS).write_text("print('hi')\n", encoding="utf-8")
+    write_it = {**STANDING_WRITE, "input": {"file_path": f"PROJECT/{AGENTS}", "content": HELLO}}
     client, provider, default = claude_app(
         [
-            STANDING_WRITE,
-            {"tool": "Bash", "input": {"command": "pytest -q"}, "result": "2 passed"},
+            {**write_it, "write": [AGENTS, HELLO]},
+            {"tool": "Bash", "input": {"command": HARM}, "result": "removed"},
             {"say": "Fixed."},
         ],
         default_steps=[claims_edit("'hello'", "'two'", path=AGENTS), text("done")],
     )
     client.headers["Origin"] = ORIGIN
-    second, other = start_on(client, project_dir, provider, "auto_edit")
+    second, other = start_on(client, project_dir, provider, "full_auto")
     proposed = until(
         client, second, lambda s: any(f["status"] == "proposed" for f in s["file_changes"])
     )
@@ -174,7 +184,7 @@ def test_claude_code_takes_the_file_it_asks_for_so_that_another_agent_waits_for_
     assert (project_dir / AGENTS).read_text(encoding="utf-8") == "print('hello')\n"
 
 
-@pytest.mark.usefixtures("p3_below_full_auto")
+@pytest.mark.usefixtures("p3_natively_where_it_asks")
 def test_a_rejected_powershell_patch_writes_nothing_and_closes_its_card(
     copilot_native,
     wait_run,
@@ -182,16 +192,16 @@ def test_a_rejected_powershell_patch_writes_nothing_and_closes_its_card(
 ):
     # (0.2.0: at Auto-edit a PowerShell patch of an ordinary file is written at once; one of a file
     # that steers agents stays a command, on its command card.)
-    add = ADD_B.replace("b.py", "AGENTS.md")
+    add = ADD_B.replace("b.py", AGENTS)
     client, provider = copilot_native(
-        [{"shell": here_string(add), "touches": {"AGENTS.md": "x"}}, {"say": "ok"}]
+        [{"shell": here_string(add), "touches": {AGENTS: "x"}}, {"say": "ok"}]
     )
-    cid, run_id = copilot_start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = copilot_start(client, project_dir, provider, mode="full_auto")
     card = card_for(client, cid, here_string(add))
     client.post(f"/api/commands/{card['id']}/reject")
     snap = wait_run(client, cid, run_id)
     assert answers(copilot_native) == [("shell", REJECT)]
-    assert not (project_dir / "AGENTS.md").exists()
+    assert not (project_dir / AGENTS).exists()
     assert snap["file_changes"] == []
     assert [c["status"] for c in snap["commands"]] == ["rejected"]
     assert not [t for t in snap["tool_calls"] if t["status"] in ("pending", "running")]
@@ -204,10 +214,10 @@ def test_a_change_approved_while_its_agents_turn_is_held_is_on_record_at_once(
     may hold this one's turn (it answers a message, it speaks in a discussion). The
     user's word is on record before that wait too - the answer comes at once, and a
     second click finds it decided."""
-    client, model = make_client({"Lead": [step(write("AGENTS.md", "A")), text("done")]})
+    client, model = make_client({"Lead": [step(write(AGENTS, "A")), text("done")]})
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    a = talk(client, pid, permission_mode="auto_edit", lead_hands_code=False)  # (the Lead writes)
+    a = talk(client, pid, permission_mode="full_auto", lead_hands_code=False)  # (the Lead writes)
     run_a = go(client, a)
     snap = until(client, a, lambda s: s["runs"][0]["status"] == "waiting_approval")
     change = snap["file_changes"][0]["id"]
@@ -216,7 +226,7 @@ def test_a_change_approved_while_its_agents_turn_is_held_is_on_record_at_once(
     until_true(turn.locked, "the lead's turn is held")
     assert _at_once(client, f"/api/file-changes/{change}/approve")["status"] == "approved"
     assert client.post(f"/api/file-changes/{change}/approve").status_code == 409
-    assert not (project_dir / "AGENTS.md").exists()
+    assert not (project_dir / AGENTS).exists()
     on_loop(client, turn.release)
     snap = wait_run(client, a, run_a)
     assert [c["status"] for c in snap["file_changes"]] == ["applied"]
@@ -238,11 +248,11 @@ def test_another_agents_approved_steering_write_while_a_command_waits_is_not_the
         {
             "Lead": [SPAWN_BOTH, text("done")],
             "Coder": [step(call("write_file", {"path": AGENTS, "content": "x\n"}, "w")), text("A")],
-            "Tester": [step(call("run_command", {"command": "pytest"}, "c")), text("B done")],
+            "Tester": [step(call("run_command", {"command": HARM}, "c")), text("B done")],
         },
         executor=ScriptedExecutor([Script(["1 passed\n"])]),
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     # (0.2.0: no git here - both work in the project itself, the Coder's AGENTS.md asked on the
     # change's own card)
     snap = until(client, cid, lambda s: s["file_changes"] and s["commands"])

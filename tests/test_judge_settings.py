@@ -84,7 +84,7 @@ def test_the_judge_model_is_the_fast_tiers_first_until_the_user_chooses(client):
 
 def test_a_judges_card_is_a_family_of_its_own():
     why = "KOLONİ's judge: it sends .env to a server."
-    assert cards.card_reason("python gen.py", False, why) == "judge"
+    assert cards.card_reason("python gen.py", why) == "judge"
     assert "judge" in cards.REASONS
     assert cards.family("KOLONİ's judge said fine") == "other"  # (its card's line alone)
 

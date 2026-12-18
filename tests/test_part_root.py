@@ -65,7 +65,7 @@ def system(model, name):
     return model.calls_of[name][0][0]["content"]
 
 
-@pytest.mark.usefixtures("map_ready")
+@pytest.mark.usefixtures("map_ready", "this_python_first")  # (WHERE: `python` through the shell)
 def test_a_sub_agent_given_a_part_runs_its_commands_there_in_its_copy_and_is_told_the_part(
     make_client, wait_run, tmp_path, monkeypatch
 ):
@@ -152,6 +152,7 @@ def test_a_part_that_turned_into_a_link_is_refused(tmp_path, monkeypatch):
     assert project_map.part_of(str(root), ".") is None
 
 
+@pytest.mark.usefixtures("this_python_first")  # (WHERE: `python` through the shell)
 def test_the_chats_part_is_the_leads_and_its_sub_agents_unless_the_lead_says(
     make_client, wait_run, tmp_path
 ):
@@ -317,42 +318,20 @@ def run_in(command, cwd=None, id="c"):
 
 
 @pytest.mark.usefixtures("map_ready")
-def test_the_users_own_test_command_runs_unasked_in_its_part_below_full_auto(
+def test_a_chat_in_a_part_is_told_the_users_own_test_command_runs_there_as_it_is(
     make_client, wait_run, tmp_path
 ):
-    """Slice 4: what the user wrote for a part counts as a ticked rule there - exactly it, in
-    that folder; KOLONİ's guess, another folder or a further argument are asked as before."""
-    lines = [
-        ("pytest -q", None),
-        ("pytest -q", "core"),
-        ("pytest -q", "."),
-        ("npm test", "web"),
-        ("pytest -q --tb=short", None),
-    ]
+    """Slice 4: what the user wrote for a part is the agent's to run there, and it is told so."""
     client, model, pid, cid = in_part(
-        make_client,
-        two_parts(tmp_path / "repo"),
-        [*(run_in(line, cwd, f"c{at}") for at, (line, cwd) in enumerate(lines)), text("done")],
-        ran=2,
-        permission_mode="auto_edit",
+        make_client, two_parts(tmp_path / "repo"), [run_in("pytest -q"), text("done")], ran=1
     )
-    assert (
-        client.put(
-            f"/api/projects/{pid}/map/test", json={"path": "core/", "command": "pytest -q"}
-        ).status_code
-        == 200
+    put = client.put(
+        f"/api/projects/{pid}/map/test", json={"path": "core/", "command": "pytest -q"}
     )
-    run_id = go(client, cid)
-    for at in (3, 4, 5):
-        card = waiting(client, cid, at)[at - 1]
-        client.post(f"/api/commands/{card['id']}/reject")
-    snap = wait_run(client, cid, run_id, timeout=15)
+    assert put.status_code == 200, put.text
+    snap = wait_run(client, cid, go(client, cid), timeout=15)
     assert [(c["command"], c["cwd"], c["status"]) for c in snap["commands"]] == [
-        ("pytest -q", "core", "exited"),
-        ("pytest -q", "core", "exited"),
-        ("pytest -q", ".", "rejected"),
-        ("npm test", "web", "rejected"),
-        ("pytest -q --tb=short", "core", "rejected"),
+        ("pytest -q", "core", "exited")
     ]
     assert (
         'its test command is "pytest -q", run in that folder (the user\'s own: run_command '

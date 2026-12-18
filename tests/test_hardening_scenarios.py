@@ -20,14 +20,11 @@ if "search_seconds" not in {field.name for field in dataclasses.fields(Settings)
     pytest.skip("slice 36 is not built yet", allow_module_level=True)  # written before the code
 
 from app.shell.commands import matches, suggest_prefix  # noqa: E402
-from tests.fakes import Script, ScriptedExecutor  # noqa: E402
 from tests.test_agent_commands import cmd  # noqa: E402
 from tests.test_agent_writes import edit, wait_status, write  # noqa: E402
 from tests.test_chat_flow import start, start_in_mode, text  # noqa: E402
+from tests.test_judge_scenarios import judging  # noqa: E402, F401  (a fixture)
 from tests.test_spawn import begin, call, step  # noqa: E402
-
-ORIGIN = "http://127.0.0.1:8790"
-
 
 # --- a file with another name outside the project ---------------------------------------------
 
@@ -40,7 +37,7 @@ def link(outside, inside):
         pytest.skip(f"no hard links here: {exc}")
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 @pytest.mark.parametrize(
     "change",
     [write("inside.txt", "changed\n"), edit("inside.txt", "outside", "changed")],
@@ -68,7 +65,7 @@ def test_a_file_that_has_another_name_outside_the_project_is_not_written_through
 def relinked(project_dir, tmp_path, name="hello.py"):
     """The project's file made, meanwhile, another name of a file outside that holds the
     very same text: nothing but the link is other than it was."""
-    outside = tmp_path / f"outside-{name}"
+    outside = tmp_path / f"outside-{name.rpartition('/')[2]}"
     outside.write_bytes((project_dir / name).read_bytes())
     (project_dir / name).unlink()
     link(outside, project_dir / name)
@@ -78,12 +75,13 @@ def relinked(project_dir, tmp_path, name="hello.py"):
 def test_a_change_that_waited_is_not_applied_through_a_link_made_meanwhile(
     make_client, project_dir, tmp_path
 ):
-    # (a file that steers agents: its change waits on its card at Auto-edit)
-    (project_dir / "AGENTS.md").write_bytes(b"print('hi')\n")
-    client, _model = make_client([edit("AGENTS.md", "hi", "hello"), text("done")])
+    # (a file that steers agents: its change waits on its card at Full auto - one under .github)
+    (project_dir / ".github").mkdir()
+    (project_dir / ".github/AGENTS.md").write_bytes(b"print('hi')\n")
+    client, _model = make_client([edit(".github/AGENTS.md", "hi", "hello"), text("done")])
     cid, _run_id = start(client, project_dir)
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
-    outside, held = relinked(project_dir, tmp_path, "AGENTS.md")
+    outside, held = relinked(project_dir, tmp_path, ".github/AGENTS.md")
     answer = client.post(f"/api/file-changes/{change['id']}/approve")
     assert answer.status_code >= 400 or answer.json()["status"] != "applied"
     assert outside.read_bytes() == held == b"print('hi')\n"
@@ -128,21 +126,29 @@ def test_no_rule_is_offered_or_honoured_for_a_word_that_runs_what_it_is_given(co
     assert not matches(command, word) and not matches(command, word.lower())
 
 
-def test_a_rule_for_such_a_word_runs_nothing_unasked(make_client, project_dir):
-    executor = ScriptedExecutor([Script(["ran\n"])])
-    client, _model = make_client(
-        [cmd("iex 'Set-Content -LiteralPath only.txt marker'", id="k1"), text("done")],
-        executor=executor,
+@pytest.mark.judge  # (Full auto's judge stands aside in tests unless marked: conftest)
+def test_a_rule_for_such_a_word_does_not_let_its_line_past_the_judge(
+    judging,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    # (At Full auto a rule lifts no card; a narrow one lets its very line by the judge unjudged.
+    # Kept from before, for the word or for the very line, neither lets this one by: it is judged.)
+    from tests.test_full_auto_judge import card, go, said
+    from tests.test_full_auto_judge_asks import again, rule
+
+    line = "iex 'Get-Location'"
+    client, _lead, judge, executor = judging(
+        [text("ok"), cmd(line), text("left it")], [said("risky", "It runs what it is given.")], []
     )
-    client.headers["Origin"] = ORIGIN
-    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    # (refused when it is written, or kept and matching nothing: either way it runs nothing)
-    written = client.post(f"/api/conversations/{cid}/allowed-commands", json={"prefix": "iex"})
-    assert written.status_code in (200, 201, 422), written.text
-    client.post(f"/api/conversations/{cid}/messages", json={"content": "set it"})
-    command = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (command["status"], command["suggested_prefix"]) == ("proposed", "")
+    pid, cid, first = go(client, project_dir, risky="ask")
+    wait_run(client, cid, first)
+    rule(client, pid, cid, "iex")
+    rule(client, pid, cid, line)
+    run_id = again(client, cid)
+    asked = card(client, cid)
+    wait_run(client, cid, run_id)
+    assert asked["danger"] == "KOLONİ's judge: It runs what it is given." and len(judge.calls) == 1
     assert executor.started == []
 
 

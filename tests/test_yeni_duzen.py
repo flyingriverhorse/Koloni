@@ -204,7 +204,7 @@ def test_stopped_after_the_user_took_a_branch_in_the_turn_is_completed(
     coder = [step(write("notes.txt", "A")), text("A done")]
     first, *rest = circles(LOOP)
     lead = [SPAWN, held.step(first), *rest, *circles(LOOP, LOOP), text("never said")]
-    client, cid, run_id = begin(make_client, repo, {"Lead": lead, "Coder": coder}, mode="auto_edit")
+    client, cid, run_id = begin(make_client, repo, {"Lead": lead, "Coder": coder}, mode="full_auto")
     seen = []
 
     def kept_card():
@@ -249,7 +249,7 @@ def kept_at_close(settings_env, project_dir):
         client.headers["Origin"] = ORIGIN
         pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-        settings = {"permission_mode": "auto_edit", "spawn_approval": "never"}
+        settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
         assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
         client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
         until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"], 3 * LONG)

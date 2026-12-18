@@ -44,7 +44,7 @@ def test_the_users_choice_on_a_card_of_some_of_an_all_at_once_steps_roles_opens_
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": recipe_named(client, "Review only")["id"]}],
@@ -91,7 +91,7 @@ def test_a_choice_that_names_a_role_not_opened_leaves_the_step_as_drawn(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": recipe_named(client, "Review only")["id"]}],
@@ -120,7 +120,7 @@ def review_only(client, project_dir):
     return begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": recipe_named(client, "Review only")["id"]}],
@@ -243,7 +243,7 @@ def test_a_card_answered_before_the_step_was_come_to_does_not_narrow_it(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": build_and_review(client)["id"]}],
@@ -307,7 +307,7 @@ def test_a_loop_round_back_to_the_step_does_not_keep_its_narrowing(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": web["id"], "recipe_id": reviews_fix_check(client)["id"]}],

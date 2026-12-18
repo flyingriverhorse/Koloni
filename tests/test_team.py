@@ -193,7 +193,7 @@ def test_picking_what_the_role_would_get_anyway_is_no_choice_at_all(team, wait_r
         json={"provider_id": team.providers["Fast"]["id"], "model_id": "deep"},
     )
     # Ask level, "ask when it matters": a Reviewer changes nothing, so nothing is asked.
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     reviewer = snap["agents"][1]
     assert (reviewer["status"], reviewer["provider_name"], reviewer["chosen"]) == (
@@ -248,7 +248,7 @@ def test_a_sub_agent_without_a_pick_gets_its_roles_model_as_before(team, wait_ru
     [
         ("full_auto", "Coder"),
         ("full_auto", "Reviewer"),
-        ("auto_edit", "Reviewer"),
+        ("full_auto", "Reviewer"),
     ],
 )
 def test_a_pick_is_asked_about_at_every_level_and_for_every_role(
@@ -276,7 +276,7 @@ def test_never_ask_does_not_ask_about_a_pick_either(team, wait_run, project_dir)
     client, _default, fast = team(
         [step(pick("Coder", "Fast", why=WHY)), text("done")], [text("ok")]
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id)
     assert snap["agents"][1]["status"] == "completed" and len(fast.calls) == 1
 
@@ -416,12 +416,10 @@ def test_an_agent_carrying_on_is_held_to_the_same_rules(team, wait_run, project_
 # --- a CLI that works with its own tools --------------------------------------------
 
 
+# (its Auto-edit case - a Coder's native pick held to Full auto, base team.py RUNS_OWN - went with
+# that level: a native pick has no level now)
 @pytest.mark.parametrize(
-    "mode, role, why",
-    [
-        ("auto_edit", "Coder", "Full auto"),
-        ("full_auto", "Reviewer", "write files and run commands"),
-    ],
+    "mode, role, why", [("full_auto", "Reviewer", "write files and run commands")]
 )
 def test_a_native_pick_that_could_not_open_is_refused_before_anyone_is_asked(
     team, wait_run, project_dir, mode, role, why
@@ -452,7 +450,7 @@ def test_a_native_pick_that_can_open_is_asked_about_like_any_other(team, wait_ru
 def test_a_cli_that_asks_first_can_be_picked_at_any_level(team, wait_run, project_dir):
     client, default, _fast = team([step(pick("Reviewer", "Codex", why=WHY)), text("fine")])
     team.stubs["Codex"].asks = True
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     kid = wait_status(client, cid, "waiting_approval")["agents"][1]
     assert (kid["status"], kid["provider_name"], kid["chosen"]) == ("proposed", "Codex", True)
     client.post(f"/api/agents/{kid['id']}/reject")

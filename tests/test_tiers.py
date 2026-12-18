@@ -387,7 +387,7 @@ def test_a_reviewer_whose_own_model_is_codex_runs_there_read_only(
             ).status_code
             == 200
         )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id)
     row = table(client, cid)["Reviewer"]
     assert (row["provider_name"], row["source"]) == ("Codex", "role")

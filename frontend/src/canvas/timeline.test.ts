@@ -366,13 +366,6 @@ test('B-316: at Full auto a command that ran on no card waited for its start, no
     ['rg KEY', 'you', true, 'c4'],
   ])
   expect(dbg.status[0]).toBe('waits for you')
-  // Below Full auto a command is asked unless a rule or a read lets it through: taken as asked.
-  const asks = timeline(
-    { ...state, conversation: { ...state.conversation, permission_mode: 'auto_edit' } },
-    'r',
-    ms(90),
-  )!
-  expect(asks.lanes[0].waits[0].who).toBe('you')
 })
 
 test('B-316: an agent waiting on the agents it opened says whom it waits for; one with a card open waits for you', () => {

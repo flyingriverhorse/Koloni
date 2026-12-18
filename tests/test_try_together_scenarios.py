@@ -521,10 +521,10 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
     """Two agents opened in the background each end with their Take in card waiting - each wrote a
     file that steers agents (AGENTS.md, CLAUDE.md: at Auto-edit the card's), beside a program of
     its own, taken in by itself: the Orchestrator, at work meanwhile, tries the two together, and
-    the cards wait on for the user. Below Full auto the user's own test command, run where agents
-    wrote programs Python imports (`_planted`), waits on its card as any command of KOLONİ's would
-    there (the command gate's). (An agent's note comes once its card is decided: the Orchestrator
-    meets the two cards at work - here a step held open.)"""
+    the cards wait on for the user. (0.2.1: the card of the user's own test command run where
+    agents wrote programs Python imports went with Auto-edit - at Full auto it runs.) (An agent's
+    note comes once its card is decided: the Orchestrator meets the two cards at work - here a step
+    held open.)"""
     lead = Gate()
     client, model, cid, run_id = kept_two(
         make_client,
@@ -538,15 +538,12 @@ def test_work_waiting_on_take_in_cards_is_tried_and_the_cards_still_wait(
             text("one read"),  # (a step for each agent's note, once its card is decided)
             text("two read"),
         ],
-        mode="auto_edit",
+        mode="full_auto",
         lead_first=step(bg("Coder", "do A", "s1"), bg("Coder", "do B", "s2")),
     )
     # (0.2.0: each on a branch of its own, its work kept on its card for take_in)
     until(client, cid, lambda s: [m["status"] for m in s["merges"]] == ["kept"] * 2, timeout=60)
     lead.release()
-    snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
-    (card,) = snap["commands"]
-    assert client.post(f"/api/commands/{card['id']}/approve", json={}).status_code == 200
     snap = until(client, cid, lambda s: any(result for _s, result in answers(s)), timeout=20)
     ((status, said),) = answers(snap)
     assert status == "succeeded" and said.startswith("TOGETHER: green\n"), said

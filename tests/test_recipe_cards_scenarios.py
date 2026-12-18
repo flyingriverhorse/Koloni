@@ -57,13 +57,13 @@ def no_margin(monkeypatch):
     monkeypatch.setattr(app.agent, "RESET_MARGIN", 1)
 
 
-def test_go_on_at_the_reset_has_the_same_agent_go_on_once_and_a_limit_hit_again_asks_again(
-    make_client, wait_run, project_dir
+def test_go_on_at_the_reset_has_the_same_agent_go_on_once_and_a_limit_hit_again_is_tried_again(
+    make_client, wait_run, project_dir, gate
 ):
     client, model = make_client(
         {
             "Lead": opens(LEAD),
-            LEAD: [spawn("Coder", "build"), text("done")],
+            LEAD: [spawn("Coder", "build"), gate.step(text("done"))],
             "Coder": [hit(2), hit()],
         }
     )
@@ -78,10 +78,16 @@ def test_go_on_at_the_reset_has_the_same_agent_go_on_once_and_a_limit_hit_again_
     # While it waits, its row says till when.
     waiting = until(client, cid, lambda s: (row(s)["why"] or "").startswith("waits till "))
     assert row(waiting)["why"] == f"waits till {go_on.removeprefix('Go on at ')} for Coder's limit"
-    # (Its second limit names no reset: nothing to wait for, and a short window's is tried again.)
-    again = asked(until(client, cid, other(card), timeout=15))
-    assert again["options"] == ["Try again", "Skip", "Stop"]
-    agents = client.get(f"/api/conversations/{cid}").json()["agents"]
+    # (Its second limit names no reset: nothing to wait for, and a short window's is tried again -
+    # at Full auto, the one level since 0.2.1, KOLONİ's word on its card: no card, said to its lead.)
+    gate.wait_partial()  # (its lead's step after the spawn's result: the row as it went on)
+    # (its wait's words gone once it went on - read before its lead ends the row)
+    assert row(client.get(f"/api/conversations/{cid}").json())["why"] is None
+    gate.release()
+    snap = wait_run(client, cid, run_id, timeout=15)
+    ((_status, again),) = by_call(snap)[1:]  # (the lead's: the Orchestrator's opened it)
+    assert "KOLONİ's word on" in again and ": Try again." in again, again
+    agents = snap["agents"]
     assert len(model.calls_of["Coder"]) == 2 and [a["name"] for a in agents if a["depth"] == 2] == [
         "Coder"
     ]
@@ -89,10 +95,7 @@ def test_go_on_at_the_reset_has_the_same_agent_go_on_once_and_a_limit_hit_again_
     assert model.calls_of["Coder"][1][-1]["content"].startswith(
         "KOLONİ: your provider can be used again"
     )
-    snap = client.get(f"/api/conversations/{cid}").json()
-    assert row(snap)["why"] is None and not [m for m in snap["messages"] if m["role"] == "agent"]
-    answer(client, again, "Stop")
-    assert row(wait_run(client, cid, run_id))["status"] == "stopped"
+    assert not [m for m in snap["messages"] if m["role"] == "agent"]
 
 
 def test_reconnect_has_the_same_agent_go_on_once_signed_in(make_client, wait_run, project_dir):
@@ -178,10 +181,12 @@ def test_a_long_window_is_not_waited_for_nor_tried_again(make_client, wait_run, 
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], one_step(client, "Just build", "Coder"))
     )
-    card = asked(until(client, cid, asked))
-    assert card["options"] == ["Skip", "Stop"] and "(its limit is reached)." in card["question"]
-    answer(client, card, "Stop")
-    wait_run(client, cid, run_id)
+    # (at Full auto, the one level since 0.2.1, KOLONİ's word on its card: no card, said to its
+    # lead - Skip, neither waited for nor tried again)
+    snap = wait_run(client, cid, run_id)
+    assert snap["questions"] == []
+    ((_status, said),) = by_call(snap)[1:]  # (the lead's: the Orchestrator's opened it)
+    assert '(its limit is reached).": Skip.' in said, said
 
 
 def test_stop_ends_the_wait_for_a_reset_and_the_agent_does_not_go_on(

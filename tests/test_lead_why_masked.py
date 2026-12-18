@@ -25,9 +25,10 @@ def test_the_reason_for_a_card_the_orchestrator_answered_is_kept_masked(
         [CODER, ask(), says("By date", why=why), text("Sorted by date."), text("done")]
     )
     clock = held(client)
-    cid, run_id = begin(client, project_dir, mode="auto_edit", when_away="lead", away_minutes=10)
+    # (0.2.1: a sub-agent's question is the Orchestrator's at once - its timer held till fired)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     wait_status(client, cid, "waiting_approval")
-    (timer,) = lead_timers(clock, 600.0)
+    (timer,) = lead_timers(clock, 0.0)
     fire(client, timer)
     question = until_answered(client, cid)  # (QuestionOut, as the chat reads it)
     assert (question["answer"], question["lead_why"]) == ("by date", "The key *** sorts by date.")

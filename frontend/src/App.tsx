@@ -9,7 +9,6 @@ import { BacklogPage, type TodoAsked } from './backlog/BacklogPage'
 import { OPEN_TODO } from './chat/TodoCards'
 import { ConflictStrip } from './board/ConflictStrip'
 import { QuestionCard } from './agents/QuestionCard'
-import { RoleApproval } from './agents/RoleApproval'
 import { SpawnApproval } from './agents/SpawnApproval'
 import { staysOn } from './agents/staysOn'
 import { keptNote, turnTeams } from './agents/teamRun'
@@ -521,13 +520,6 @@ export function App() {
             onDecide={decision => useApp.getState().decideCommand(command.id, decision)}
           />
         ),
-        renderRoleApproval: role => (
-          <RoleApproval
-            key={role.tool_call_id}
-            role={role}
-            onDecide={decision => useApp.getState().decideRole(role.tool_call_id, decision)}
-          />
-        ),
       }
     : {}
 
@@ -822,8 +814,8 @@ export function App() {
         onDraft={useApp.getState().draftTasks}
         onAddTree={useApp.getState().addTree}
         onPlan={async (message, typed, pasted) => {
-          // (KOLONİ's words, sent unshown: its chat at Auto-edit files, the lowest level, as one KOLONİ opens itself - and into it)
-          const id = await useApp.getState().newConversation(project.id, { permission_mode: 'auto_edit' })
+          // (KOLONİ's words, sent unshown: its chat at Full auto, the lowest level, as one KOLONİ opens itself - and into it)
+          const id = await useApp.getState().newConversation(project.id, { permission_mode: 'full_auto' })
           // (what the user typed of it is theirs: KOLONİ's words around it are not - `Message.typed`)
           await useApp.getState().send(message, { typed, pasted }, id)
           setView('canvas')

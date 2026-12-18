@@ -239,7 +239,7 @@ test('in the dark theme Recent and an agent’s node stand out from what they ar
   await expect(work).toContainText('1 agent')
   expect((await work.evaluate(contrasts)).filter(piece => piece.ratio < 4.5)).toEqual([])
   // A turn in which something waits: its row says so.
-  // (0.2.0: AGENTS.md steers agents, so its change waits at Auto-edit files.)
+  // (0.2.0: .github/AGENTS.md steers agents, so its change waits at Full auto.)
   await page.getByLabel('Message', { exact: true }).fill('edit the greeting: flip the agents file')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const list = page.getByRole('complementary', { name: 'Recent' })

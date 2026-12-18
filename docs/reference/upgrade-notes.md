@@ -23,8 +23,34 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migration 0227 ([the table](#021-migrations)), and going back to 0.2.0 does not
-bring back which projects ran their commands in Docker.
+upgrades the database with migrations 0227 and 0228 ([the table](#021-migrations)), and going back to 0.2.0 does not
+bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files.
+
+**A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
+auto is the one level, and every chat is at it after the upgrade - Settings' level for a new chat too, and a chat
+KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
+judge looks at the rest ([Permission levels](../use/permissions.md)). What still asks is what Full auto asked
+before: a secret file or a command that names one, a file that steers agents (`AGENTS.md` alone does not), `.koloni/`,
+a send off the machine and a push (its two keys), a delete out of the project, a change outside the project, a read
+outside it with the judge off (with the judge on, the judge decides), a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or
+payment in the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid
+model and Plan first's plan. A sub-agent's question and a recipe's Ask me step are answered by the Orchestrator at
+once (an Orchestrator on a CLI only where **When you're away** is **The Orchestrator answers what it safely can**);
+only the Orchestrator's own question waits for you. If you chose "Everything waits for you" (now **A sub-agent
+to open waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
+outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
+plain line runs, a harmful one goes to the judge. Cards that lived only at Auto-edit are gone: **Create this role?**
+(a role an agent proposes is made at once), **Search the web?**, a plain GET's request card, an unlisted site's card
+and the test line's **Use it?**. KOLONİ's own file tools stay in the project folder unless you open a path on its
+card - or, for a read, the judge lets it through; a command's line is read as text
+- no wall against a command written to hide, nor a sandbox: if you kept a chat at Auto-edit for its command cards,
+look at the [security model](../security/model.md#the-short-version) before you work in it again.
+
+- **Settings › When you're asked › When you're away** stays: it still decides when the Orchestrator answers a
+  sub-agent's opening for you, and whether an Orchestrator on a CLI may answer for you at all. Settings › How agents
+  work › **A new chat starts with** shows no level row while there is one level.
+- A page left open from before that sends Auto-edit (its level, a message, a plan approved) is told "Auto-edit is
+  gone in 0.2.1 - every chat is at Full auto now" and does nothing: reload it.
 
 **Before you upgrade, write down which of your projects run their commands in Docker.** After the upgrade
 nothing in KOLONİ says which they were. In 0.2.0 such a project shows a `docker` tag beside the folder button,
@@ -63,6 +89,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | Migration | What it does to your data |
 |---|---|
 | 0227 | A project's **Run commands on**, Docker image and network access are dropped: every project runs its commands on this machine. A command's own record keeps where it ran: an old row still shows the Docker image. Going back adds the three again as a new project has them - this machine, no image, no network. |
+| 0228 | Every chat's permission level and Settings' level for a new chat that is not Full auto - Auto-edit files, or anything else a row held - becomes Full auto, and Full auto is both columns' default. Going back makes Auto-edit files the default again and leaves the rows at Full auto: which chats were at Auto-edit is not kept. |
 
 ### 0.2.0
 

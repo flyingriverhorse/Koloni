@@ -39,7 +39,7 @@ def _calls(client, cid):
 
 
 def _turn(client, wait_run, cid):
-    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "auto_edit"})
+    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "look"}).json()[
         "run"
     ]["id"]

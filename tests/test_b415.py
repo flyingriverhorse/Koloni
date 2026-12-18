@@ -104,7 +104,7 @@ def two_teams(settings_env, project_dir, lead_steps, recipe, thinks=None):
             cid, run_id = begin(
                 client,
                 project_dir,
-                mode="auto_edit",
+                mode="full_auto",
                 spawn_approval="never",
                 teams_mode="manual",
                 teams=[
@@ -216,7 +216,7 @@ def lead_stopped_on_its_branch(settings_env, project_dir, monkeypatch):
             cid, run_id = begin(
                 client,
                 project_dir,
-                mode="auto_edit",
+                mode="full_auto",
                 spawn_approval="never",
                 teams_mode="manual",
                 teams=[{"team_id": web["id"], "recipe_id": build["id"]}],

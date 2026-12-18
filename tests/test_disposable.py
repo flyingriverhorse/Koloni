@@ -280,7 +280,7 @@ def runner_at(tmp_path, mode, allows=True, calls=9):
 def test_a_disposable_delete_goes_without_its_levels_card_only_where_the_project_allows_it(
     tmp_path,
 ):
-    runner, factory = runner_at(tmp_path, "auto_edit")
+    runner, factory = runner_at(tmp_path, "full_auto")
 
     def asked(call, line="rm -rf build", **given):
         ran, command_id = asyncio.run(runner.ask_for("r", "c", "a", call, line, cwd=".", **given))
@@ -292,13 +292,8 @@ def test_a_disposable_delete_goes_without_its_levels_card_only_where_the_project
     # (what asks at every level still asks: a secret, a reason of the caller's)
     assert asked("t1", "rm -rf build .env", disposable=BUILD)[1]
     assert asked("t2", always=True, disposable=BUILD)[1:] == (True, {**unasked, "unasked": False})
-    # (one not found allowed asks, and keeps what was disposable of it for its card)
-    assert asked("t3", disposable={**BUILD, "allowed": False}) == (
-        False,
-        True,
-        {**unasked, "unasked": False},
-    )
-    assert asked("t4") == (False, True, None)
+    # (One not found allowed, or none disposable, is asked at Full auto by its caller's harm -
+    # `_harm_asks` - never by `ask_for` alone: the level's card that asked them here is gone.)
     # (a turn nobody watches runs it by its trigger's leave, not as disposable)
     assert asked("t5", ask=False, disposable=BUILD) == (True, False, {**unasked, "unasked": False})
     # Read again as it is decided: with the app's switch off, the card stays.
@@ -544,7 +539,7 @@ def allowing(client, project_dir, allows):
 
 
 @needs_git
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_where_the_user_allowed_it_a_merged_branch_and_a_build_folder_go_without_a_card(
     make_client, wait_run, at_git, mode
 ):
@@ -706,9 +701,7 @@ def test_a_clis_delete_where_its_folder_is_its_models_word_or_not_known_is_never
 
 
 @needs_git
-def test_only_a_watched_turn_of_its_own_at_auto_edit_or_full_auto_gets_it_unasked(
-    make_client, at_git
-):
+def test_only_a_watched_turn_of_its_own_at_full_auto_gets_it_unasked(make_client, at_git):
     client, _ = make_client([])
     runner = client.app.state.runner
     pid = allowing(client, at_git, True)
@@ -728,7 +721,7 @@ def test_only_a_watched_turn_of_its_own_at_auto_edit_or_full_auto_gets_it_unaske
         assert found["what"] == "branch old"
         return found["allowed"]
 
-    assert allowed() is True and allowed("auto_edit") is True
+    assert allowed() is True and allowed("full_auto") is True
     set_settings(client, disposable_deletes=False)
     assert allowed() is False
 

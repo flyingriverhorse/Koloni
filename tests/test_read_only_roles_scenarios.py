@@ -282,14 +282,15 @@ def test_a_codex_tester_runs_its_command_in_the_read_only_sandbox_through_koloni
 ):
     client, providers = clis(
         [spawn("Tester", "run the tests", "t0"), text("done")],
-        codex=[{"run": "pytest -q", "output": "1 passed"}, {"say": "1 passed"}],
+        # (a line that deletes: its card waits at Full auto - a plain test line runs unasked)
+        codex=[{"run": "rm -rf build", "output": "1 passed"}, {"say": "1 passed"}],
     )
     on(client, providers, "Codex", "Tester")
-    cid, run_id = begin(client, project_dir, mode="auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = until(
         client, cid, lambda s: any(c["status"] == "proposed" for c in s["commands"]), timeout=30
     )
-    # at Ask its command is a card, as any command of a role that runs them
+    # its command is a card, as such a command of any role that runs them is
     (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     assert client.post(f"/api/commands/{card['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -528,7 +529,7 @@ def test_the_conversations_provider_a_step_cannot_run_on_gives_way_to_the_next(
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         provider_id=providers["agy"]["id"],
@@ -649,17 +650,17 @@ def test_a_read_only_role_on_a_copilot_past_its_share_says_its_model_and_why(
 MADE = "*** Begin Patch\n*** Add File: made.py\n+x\n*** End Patch"
 
 
-def test_at_auto_edit_a_tester_tier_lands_on_a_native_copilot_whose_command_is_asked(
+def test_a_tester_tier_lands_on_a_native_copilot_whose_write_is_refused_and_harmful_command_asked(
     clis, wait_run, project_dir
 ):
     # A Tester runs commands, which Copilot has no read-only sandbox for: it works with its own
     # tools, each asked through KOLONİ's hook (protocol 4), as a Claude Code one's is - its write
-    # refused by its role, its command a card.
+    # refused by its role, its harmful command a card (a plain one runs unasked at Full auto).
     client, providers = clis([spawn("Tester", "test hello.py", "t0"), text("done")])
-    steps = [{"patch": MADE}, {"shell": "python hello.py"}, {"say": "ok"}]
+    steps = [{"patch": MADE}, {"shell": "rm -rf build"}, {"say": "ok"}]
     clis.plan("Copilot", steps, protocol=4, version="1.0.114")
     only_copilot(client, providers, 10)
-    cid, run_id = begin(client, project_dir, "auto_edit", spawn_approval="never")
+    cid, run_id = begin(client, project_dir, "full_auto", spawn_approval="never")
     asked = until(
         client,
         cid,
@@ -669,7 +670,7 @@ def test_at_auto_edit_a_tester_tier_lands_on_a_native_copilot_whose_command_is_a
         ),
         timeout=30,
     )
-    assert [(c["command"], c["origin"]) for c in asked["commands"]] == [("python hello.py", "cli")]
+    assert [(c["command"], c["origin"]) for c in asked["commands"]] == [("rm -rf build", "cli")]
     tester = next(a for a in asked["agents"] if a["role_name"] == "Tester")
     assert (tester["provider_name"], tester["provider_mode"]) == ("Copilot", "native"), tester
     assert client.post(f"/api/commands/{asked['commands'][0]['id']}/reject").status_code == 200

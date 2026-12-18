@@ -46,7 +46,7 @@ test('at 700 px the top bar shows the plans used beside a turn, all on the scree
     )
   }
   await openFreshConversation(page)
-  // (0.2.0: an ordinary file is written at once at Auto-edit files - AGENTS.md steers agents, so its change waits.)
+  // (0.2.0: an ordinary file is written at once at Full auto - .github/AGENTS.md steers agents, so its change waits.)
   await page.getByLabel('Message', { exact: true }).fill('flip the agents file, 42d')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   const bar = page.getByRole('banner')

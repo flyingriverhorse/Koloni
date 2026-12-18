@@ -281,7 +281,7 @@ def test_a_conditional_step_saves_and_one_that_could_never_tell_is_refused(make_
 # --- the ready Quality check, with the fake model -------------------------------------------------
 
 
-def quality_run(client, project_dir, mode="auto_edit"):
+def quality_run(client, project_dir, mode="full_auto"):
     quality = teams_of(client)["Quality"]
     assert quality["default_recipe_id"] == recipe_named(client, "Quality check")["id"]
     own_test(client, project_dir)

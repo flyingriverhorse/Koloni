@@ -1130,7 +1130,7 @@ def test_a_file_changed_since_the_agent_read_it_is_not_written_over_though_nobod
     assert [f["status"] for f in snap["file_changes"]] == ["applied", "applied"]
 
 
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
+@pytest.mark.parametrize("mode", ["full_auto"])
 def test_an_agents_own_writes_one_after_another_are_made_and_a_file_it_never_read_as_before(
     make_client, wait_run, project_dir, mode
 ):

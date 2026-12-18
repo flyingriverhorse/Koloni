@@ -41,7 +41,7 @@ def reproduce(make_client, project_dir, case, git=False):
         project_dir,
         [*debugger, text("done")],
         [bugfix_scenarios.REPRO, bugfix_scenarios.GREEN],
-        "auto_edit",
+        "full_auto",
     )
     snap = approving(
         client, cid, lambda s: (asked(s) and "Go on" in asked(s)["options"]) or over(s)

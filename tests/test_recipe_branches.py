@@ -5,6 +5,7 @@ candidates may be in a branch, one a group."""
 
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import select
 
 from app.db.models import ConversationTeam
@@ -13,6 +14,9 @@ from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
 from app.teams.recipes import problems
 from tests.conftest import Gate, over
+from tests.test_candidates_evidence import (
+    _this_python_first,  # noqa: F401  (a fixture: autouse - at Full auto its python runs through the shell)
+)
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -23,6 +27,10 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import call, opens, step
 from tests.test_take_in_tool import take
+
+# (At Full auto its python runs through the shell unasked: the one running these tests.)
+pytestmark = pytest.mark.usefixtures("this_python_first")
+
 
 LEAD = "Web app lead"  # (runs its team's recipe row since T1, `k-tarif-lider`)
 
@@ -725,7 +733,7 @@ def test_the_box_says_which_steps_agent_the_turns_end_cut(make_client, wait_run,
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         spawn_max_parallel=1,

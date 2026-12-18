@@ -213,7 +213,7 @@ def ran(make_client, project_dir, team, lead, said, ready=True):
     cid, _run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         teams_mode="manual",
         teams=[{"team_id": former(client, team)[team]["id"], "recipe_id": None}],

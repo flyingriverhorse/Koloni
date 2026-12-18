@@ -71,8 +71,7 @@ given by no tile ([below](#the-orchestrators-own-tools)).
 ### Reading a page { #reading-a-page }
 
 **Read pages** (`read_page`, 0.2.0) reads one web page for a question - the address and what you want from
-it. It is a plain GET to KOLONİ's rules: refused for an address on this machine or your network, asked on
-the same card as a GET (**Make this request?**) below Full auto unless you allowed that site, and counted
+it. It is a plain GET to KOLONİ's rules: refused for an address on this machine or your network, and counted
 with the web requests. Then a CLI reads it: your Claude Code (with its `WebFetch` alone) or Codex (its web
 search, read-only), and only after them your GitHub Copilot CLI (its `web_fetch` alone, allowed for that
 address's site only) - each Copilot read is one premium request of your Copilot plan, counted whether or
@@ -195,8 +194,7 @@ temporary copy of the project, as it makes a working copy, brings each named age
 the order given - file by file, a file two of them changed merged line by line by git;
 what Take in leaves out or refuses (a file holding a secret given in the work on this message - as UTF-8 or UTF-16,
 whatever its size, or in its name -, a link out of the copy) is not brought, and named - and runs the project's
-test commands there, as `run_checks` runs them (one the Orchestrator named, or one that would run a
-program an agent wrote, on its card below Full auto). Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
+test commands there, as `run_checks` runs them. Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
 the end of the failing output), `TOGETHER: conflict` (the file and the agents whose lines clash:
 nothing is resolved, no test runs) or `TOGETHER: not complete` (an agent none of whose work could be
 brought, a file that could not be read, a command not run, a command that is not
@@ -281,8 +279,7 @@ it out again with the git tool's revert of the `MERGED` commit, and says so. Whe
 or its team, its facts say "the user stopped it before it finished".
 
 **Taking it back out.** Say "take that back": the Orchestrator calls the git tool's `revert` with the
-commit a `MERGED` answer named - one new commit that takes the work out again, a card at
-**Auto-edit**, Full auto's judge's at **Full auto**. Work that went in without a commit has its own
+commit a `MERGED` answer named - one new commit that takes the work out again, Full auto's judge's. Work that went in without a commit has its own
 **Revert** on each of its changes under **Changes**. See
 [Taking work back](../use/chat-and-canvas.md#taking-work-back).
 

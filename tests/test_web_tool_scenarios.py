@@ -143,30 +143,6 @@ def test_a_search_that_cannot_be_made_says_so_and_makes_nothing_up(
     assert ("CLI", "python docs", None) in net.asked  # every way was tried
 
 
-def test_where_the_user_is_asked_a_search_waits_for_a_yes_and_always_is_remembered(
-    make_client, wait_run, project_dir, monkeypatch
-):
-    net = Net(monkeypatch, {"duckduckgo.com": (200, "text/html", DDG_PAGE)})
-    client, model, pid, cid = setup(
-        make_client,
-        project_dir,
-        [step(search("first")), step(search("second", "s2")), text("done")],
-        permission_mode="auto_edit",
-    )
-    run_id = go(client, cid)["id"]
-    snap = until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"])
-    (asked,) = snap["web_requests"]
-    assert (asked["kind"], asked["target"]) == ("search", "first")
-    assert snap["runs"][0]["status"] == "waiting_approval" and net.asked == []
-    assert (
-        client.post(f"/api/web-requests/{asked['id']}/approve", json={"remember": True}).status_code
-        == 200
-    )
-    snap = wait_run(client, cid, run_id)
-    assert [status for status, _ in results(snap, "web_search")] == ["succeeded", "succeeded"]
-    assert len(snap["web_requests"]) == 1  # the second was not asked
-
-
 @pytest.mark.parametrize(
     "url",
     [
@@ -235,7 +211,7 @@ def test_a_secret_in_a_header_is_in_no_record(make_client, wait_run, project_dir
             step(get("https://example.com/api", headers={"Authorization": "Bearer TOP-SECRET-1"})),
             text("done"),
         ],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     run_id = go(client, cid)["id"]
     snap = until(client, cid, lambda s: [w["status"] for w in s["web_requests"]] == ["proposed"])

@@ -161,7 +161,6 @@ export type DayWords = Schemas['DayWordsOut']
 /** The decision log (karar defteri): what was decided for you in a project, by whom and why, newest first. */
 export type DecisionLog = Schemas['DecisionLog']
 export type Decision = Schemas['Decision']
-export type PendingRole = Schemas['PendingRoleOut']
 /** Text from outside that read like orders to an agent (93-A4): the rule and where, never the text. */
 export type InjectionWarning = Schemas['WarningOut']
 /** A skill KOLONİ keeps (a SKILL.md and files beside it), and one as it is read from a folder before it is kept. */

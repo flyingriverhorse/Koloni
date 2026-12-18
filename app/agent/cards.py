@@ -1,6 +1,6 @@
-"""Card and permission helpers: what an agent on a model may do where (`needs_full_auto`,
-`sandbox_denied`, `_changes_nothing`), which folders a card covers
-(`folders_of`, `within`), and the words of a few cards (`_cant_card`, `lead_pick`).
+"""Card and permission helpers: what an agent on a model may do where (`sandbox_denied`,
+`_changes_nothing`), which folders a card covers (`folders_of`, `within`), and the words of a few
+cards (`_cant_card`, `lead_pick`).
 """
 
 import contextlib
@@ -32,17 +32,6 @@ from app.workspace.claims import place
 # commands, once; Copilot's own tools; Claude Code: a tool past its hook): its turn goes on,
 # and the record says so (`_unasked_note`). (Native agy's run is stopped there: `AgyClient._heard`.)
 UNASKED_BY_CLI = "ran without KOLONİ being asked ({who}'s own rules)"
-NATIVE_NEEDS_FULL_AUTO = (
-    "{provider} works here with its own tools and cannot ask before it writes or runs "
-    "something. Set the permission level to Full auto to use it, or switch the provider "
-    "to one step at a time on the Models page."
-)
-# The same for a CLI that has no "one step at a time", but can be set to read only.
-NATIVE_OR_READS = (
-    "{provider} works here with its own tools and cannot ask before it writes or runs "
-    "something. Set the permission level to Full auto to use it, or switch the provider "
-    "to reads only on the Models page."
-)
 LEAD_WHY_CHARS, LEAD_ANSWER_CHARS = 300, 300
 
 
@@ -173,19 +162,6 @@ def _cant_card(
     return text, [*options, "Skip", "Stop"]
 
 
-def needs_full_auto(model: object, level: str) -> str | None:
-    """Why a CLI with tools of its own cannot work at this permission level ({provider}
-    to be filled in), or None: one that neither asks first nor only reads needs Full auto."""
-    if (
-        not getattr(model, "native", False)
-        or getattr(model, "asks", False)
-        or getattr(model, "reads", False)
-        or level == "full_auto"
-    ):
-        return None
-    return NATIVE_OR_READS if getattr(model, "can_read_only", False) else NATIVE_NEEDS_FULL_AUTO
-
-
 def _links_in_copy(model: object) -> bool:
     """Whether an agent on this model may work in a copy with the project's dependency
     folders linked in: not one that writes there unasked and unwatched (native agy)."""
@@ -207,7 +183,7 @@ def _unasked_note(ctx: Ctx) -> str:
 
 def _unasked(model: object) -> bool:
     """Whether an agent on this model works with tools of its own that neither ask KOLONİ
-    first nor only read: what `team.cannot_pick` holds to Full auto and to the tools."""
+    first nor only read: what `team.cannot_pick` holds to the tools."""
     return bool(getattr(model, "native", False)) and not (
         getattr(model, "asks", False) or getattr(model, "reads", False)
     )

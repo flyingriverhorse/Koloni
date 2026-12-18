@@ -1006,12 +1006,10 @@ test('KOLONİ’s tools: grouped as a role’s Tools tab, each with its cell; th
   ])
   const row = (name: string) => group.getByText(name, { selector: 'label, span' }).closest('.tools-tool')!
   // each tool's cell says how it runs: asks first (by the permission level), without asking, or off
-  expect(within(row('Search the web') as HTMLElement).getByRole('img')).toHaveAccessibleName(
-    'asks you first, on a card',
-  )
+  expect(within(row('Search the web') as HTMLElement).getByRole('img')).toHaveAccessibleName('runs without asking')
   expect(within(row('Web requests') as HTMLElement).getByRole('img')).toHaveAccessibleName('off: given to no agent')
   expect(within(row('Read files') as HTMLElement).getByRole('img')).toHaveAccessibleName('runs without asking')
-  // a new skill and a folder outside the project always go to a card; a page off the browser's list below Full auto
+  // a new skill and a folder outside the project always go to a card; an Ask-first site's page too
   for (const name of ['New skills', 'Ask for a folder', 'Open a page'])
     expect(within(row(name) as HTMLElement).getByRole('img')).toHaveAccessibleName('asks you first, on a card')
   expect(row('Read attached files').closest('.tools-group')).toHaveTextContent(/^FFiles/)

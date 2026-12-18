@@ -153,20 +153,17 @@ class OutsideMixin:
         through as the turn stands, then made. Returns the call's status and its text.
 
         What is never reachable is refused first, before anybody is asked. A request is asked
-        about unless it is a bare GET or HEAD (no body, no header of the agent's own) at Full
-        auto, or a bare GET to a host the conversation has a rule for: a body, a header or
-        another verb is asked at Full auto too. A search is asked about below Full auto unless
-        the conversation has a search rule, and an expert's search below Full auto whatever the
-        rules. A notification is not asked about - it goes only where the user said.
+        about unless it is a bare GET or HEAD (no body, no header of the agent's own), or a bare
+        GET to a host the conversation has a rule for: a body, a header or another verb is asked.
+        A search is not asked about. A notification is not asked about - it goes only where the
+        user said.
         """
         cid = ctx.cid
         with self._factory() as session:
             conversation = session.get_one(Conversation, cid)
             project = project_of(session, conversation)
-            asks = conversation.permission_mode != "full_auto"
-            # An expert's search (while answering) is asked below Full auto whatever
-            # the rules, and never paid for by the search: the user switched on something
-            # that costs.
+            # An expert's search (while answering) is never paid for by the search: the user
+            # switched on something that costs.
             expert = (
                 knows.known_here(
                     session,
@@ -184,9 +181,7 @@ class OutsideMixin:
             if name == "notify":
                 return await self._web_notify(ctx, args, on_desktop, title)
             if name == "web_search":
-                return await self._web_search(
-                    ctx, call_id, args, asks, expert, search_url, order, search_agy
-                )
+                return await self._web_search(ctx, args, expert, search_url, order, search_agy)
             if name == "read_page":  # a bare GET's rules, all of them (`web.read_page`)
                 question = web.question_of(args.get("question"))  # (before anybody is asked)
                 args = {"method": "GET", "url": args.get("url"), "question": question}
@@ -204,9 +199,9 @@ class OutsideMixin:
             bare = body is None and not headers
             # A rule is for a GET with nothing of the agent's own on it, here too.
             plain = verb == "GET" and bare
-            # At Full auto only a bare GET or HEAD goes unasked - as in a job while the user is
-            # away: a body, a header or another verb carries anything out.
-            if (asks or not (reads and bare)) and not (plain and host in self._web_rules(cid)[1]):
+            # Only a bare GET or HEAD goes unasked: a body, a header or another verb carries
+            # anything out.
+            if not (reads and bare) and not (plain and host in self._web_rules(cid)[1]):
                 asked = WebRequest(
                     kind="http",
                     method=verb,
@@ -218,19 +213,10 @@ class OutsideMixin:
                 if await self._ask_web(ctx, call_id, asked) == "reject":
                     return "denied", WEB_REJECTED.format(what="request")
 
-            def may(other: str) -> bool:
-                """Whether a redirect to another place is followed: a request to it
-                needs the leave this one had - a rule of the conversation covers it. (The
-                user's yes was for the one asked.)"""
-                return verb == "GET" and other in self._web_rules(cid)[1]
-
             self._within(self._requests, cid, "30 requests")
             if name == "read_page":
-                read = await web.read_page(url, args["question"], may if asks else None)
-                return "succeeded", read
-            return "succeeded", await web.request(
-                verb, url, headers, args.get("body"), may if asks else None
-            )
+                return "succeeded", await web.read_page(url, args["question"], None)
+            return "succeeded", await web.request(verb, url, headers, args.get("body"), None)
         except web.WebError as exc:
             raise ToolError(str(exc)) from None
 
@@ -253,27 +239,19 @@ class OutsideMixin:
     async def _web_search(
         self: "AgentRunner",
         ctx: Ctx,
-        call_id: str,
         args: dict,
-        asks: bool,
         expert: bool,
         search_url: str | None,
         order: str,
         search_agy: bool,
     ) -> tuple[str, str]:
-        """Make `_web`'s search, asked about first as the turn stands (`asks`, `expert`, the
-        conversation's search rule); at most 10 searches a minute for one conversation."""
+        """Make `_web`'s search; at most 10 searches a minute for one conversation."""
         cid = ctx.cid
         query = args.get("query")
         if not isinstance(query, str) or not query.strip():
             raise ToolError("missing required argument: query")
         query = web.query_of(query)
-        # (at Full auto the expert's search is not asked either -
-        # it costs nothing, `paid=not expert`.)
-        if asks and (expert or not self._web_rules(cid)[0]):
-            asked = WebRequest(kind="search", target=query)
-            if await self._ask_web(ctx, call_id, asked) == "reject":
-                return "denied", WEB_REJECTED.format(what="search")
+        # (the expert's search costs nothing: `paid=not expert`)
         self._within(self._searches, cid, "10 searches")
         # A search the API made is paid for in tokens: they are this agent's.
         return "succeeded", await web.search(
@@ -796,7 +774,7 @@ class OutsideMixin:
         there, a read the judge did not let through (risky, no verdict, not asked, past
         MOST_JUDGED_READS, moved while it looked), one of a kind it is not asked of
         (`outside_read.UNREAD`). "card" - anything else: a change or a run, a place always asked
-        about, another level, the switch off, whatever fails here but a Stop.
+        about, a turn nobody watches, the switch off, whatever fails here but a Stop.
         shortcut: between the tool's own resolve and its open nothing holds the file; a link
         swapped there is read as the tool finds it - hold a handle from the look to the read if a
         swap is ever seen."""
@@ -805,7 +783,7 @@ class OutsideMixin:
             return "card", ""
         try:
             level = self._outside_level(ctx)
-            # (at another level the answer is the card whatever the file holds: nothing is read)
+            # (the judge off, or nobody watching: the card whatever the file holds - nothing read)
             if level != "full_auto":
                 return "card", ""
             kind = await asyncio.to_thread(self._outside_kind, ctx, ws, name, path, real)
@@ -877,13 +855,12 @@ class OutsideMixin:
 
     def _outside_level(self: "AgentRunner", ctx: Ctx) -> str:
         """The turn's level for `outside_read.decide`: "off" where Full auto's judge is switched
-        off (read each time); "unwatched" at Full auto where nobody watches (`_watched`, the
-        command judge's rule: a To-do task's turn); else its chat's."""
+        off (read each time); "unwatched" where nobody watches (`_watched`, the command judge's
+        rule: a To-do task's turn); else "full_auto"."""
         with self._factory() as session:
-            level = session.get_one(Conversation, ctx.cid).permission_mode
             if not app_settings(session).full_auto_judge:
                 return "off"
-        return "unwatched" if level == "full_auto" and not self._watched(ctx) else level
+        return "full_auto" if self._watched(ctx) else "unwatched"
 
     def _reads_judged(self: "AgentRunner", run_id: str) -> int:
         """How many reads outside the project the judge let through in this turn."""

@@ -66,12 +66,6 @@ CODEX_NATIVE_NO_RECIPE = (
     "'How it runs' to step on the Models page."
 )
 
-ROLE_REJECTED = (
-    "rejected: the user declined to create the role {name}. This is their decision, not a "
-    "tool error: do not create it again under another name. Use an existing role, or stop "
-    "and ask what they would like instead."
-)
-
 
 def _taken(session: Session, role: Role) -> str:
     """What an agent that would make a role of a name already taken is told."""
@@ -245,19 +239,17 @@ class RoomsMixin:
     async def _create_role(
         self: "AgentRunner", ctx: Ctx, call_id: str, args: dict
     ) -> tuple[str, str]:
-        """Add a role an agent proposes to the user's list: ("succeeded", words), or ("denied",
-        words) where the user declines. `args`: its name, description, instructions and tools - and,
-        for an expert, what it knows and its sources. The user is asked on a card
-        (`_create_role_card`) below Full auto: a role is instructions later agents run under, as
-        a standing file is (`standing_asks`). ToolError where the arguments are wrong, the name or
-        the expert's folder is taken, or an expert's sources need web tools the creating agent's
-        role does not make. The new role is in no team."""
+        """Add a role an agent proposes to the user's list, at once: ("succeeded", words). `args`:
+        its name, description, instructions and tools - and, for an expert, what it knows and its
+        sources. ToolError where the arguments are wrong, the name or the expert's folder is taken,
+        or an expert's sources need web tools the creating agent's role does not make. The new role
+        is in no team."""
         description, instructions = args.get("description", ""), args.get("instructions", "")
         if not isinstance(description, str) or not isinstance(instructions, str):
             raise ToolError("description and instructions must be strings")
         name, tools, known = self._create_role_args(args)
         # An address it is to read is one more GET of this agent's, a topic to research one more
-        # search too: only one that makes them (the card lists the sources).
+        # search too: only one that makes them.
         if known and (missing := knowledge.web_tools(known) - set(ctx.tools)):
             raise ToolError(
                 f"an address or a topic to learn from is a web request "
@@ -265,35 +257,8 @@ class RoomsMixin:
                 "give the expert files of the project, or none"
             )
         with self._factory() as session:
-            existing = name_taken(session, name)
             project_id = session.get_one(Conversation, ctx.cid).project_id
-            taken = (
-                existing
-                and _taken(session, existing)
-                or (known and knows.folder_taken(session, project_id, known))
-            )
-            mode = session.get_one(Conversation, ctx.cid).permission_mode
-        if taken:
-            raise ToolError(taken)
-
-        if mode != "full_auto":
-            proposal = {
-                "tool_call_id": call_id,
-                "run_id": ctx.run_id,
-                "agent_id": ctx.agent_id,
-                "name": name,
-                "description": description.strip(),
-                "instructions": instructions.strip(),
-                "tools": tools,
-                "knowledge": known,
-            }
-            decision = await self._create_role_card(ctx, call_id, proposal)
-            if decision == "reject":
-                return "denied", ROLE_REJECTED.format(name=name)
-
-        with self._factory() as session:
-            existing = name_taken(session, name)  # the user may have added it meanwhile
-            if existing:
+            if existing := name_taken(session, name):
                 raise ToolError(_taken(session, existing))
             if known and (taken := knows.folder_taken(session, project_id, known)):
                 raise ToolError(taken)  # (and its knowledge's folder)
@@ -358,29 +323,6 @@ class RoomsMixin:
         except ValueError as exc:
             raise ToolError(str(exc)) from None
         return name, tools, known
-
-    async def _create_role_card(self: "AgentRunner", ctx: Ctx, call_id: str, proposal: dict) -> str:
-        """`_create_role`'s card: the role put before the user, and their word on it."""
-        future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-        self._role_requests[call_id] = (ctx.cid, proposal, future)
-        self.bus.emit(ctx.cid, ctx.run_id, "role_request.created", proposal)
-        self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
-
-        def resolved(*_heard) -> None:
-            # Once, and the moment the user has spoken: the agent may stand in line
-            # for a place before it goes on, and the card is not left to be decided
-            # a second time.
-            if self._role_requests.pop(call_id, None) is not None:
-                self.bus.emit(
-                    ctx.cid, ctx.run_id, "role_request.resolved", {"tool_call_id": call_id}
-                )
-
-        try:
-            decision = await self._users_word(ctx, future, resolved)
-        finally:
-            resolved()
-            self._update_run(ctx.run_id, ctx.cid, status="running")
-        return decision
 
     def _mapped(self: "AgentRunner", ctx: Ctx) -> list[dict]:
         """The knowledge its role uses as a map (`knows.MAP_MODE`) where it works, as dicts."""

@@ -37,7 +37,7 @@ test('a page an agent writes is drawn beside the chat - while it waits, as it wi
 }) => {
   test.setTimeout(90_000)
   // A page not there yet: kept by an earlier run of this test, the same write would change nothing. (In `.github/`,
-  // which steers agents: its change waits on its card at Auto-edit files - the picture it names beside it there too.)
+  // which steers agents: its change waits on its card at Full auto - the picture it names beside it there too.)
   rmSync(path.join(PROJECT_DIR, '.github', 'view39.html'), { force: true })
   mkdirSync(path.join(PROJECT_DIR, '.github'), { recursive: true })
   copyFileSync(path.join(PROJECT_DIR, 'chart39.png'), path.join(PROJECT_DIR, '.github', 'chart39.png'))

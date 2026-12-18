@@ -41,12 +41,12 @@ for (const theme of ['light', 'dark'] as const) {
     const web = ((await (await request.get('/api/teams')).json()) as { id: string; name: string }[]).find(
       t => t.name === 'Web app',
     )
-    // (Auto-edit files: the command is asked about.)
+    // (Its command names a secret file: asked about at Full auto - fake-model.mjs CARDED.)
     await setProject(page, { spawn_approval: 'never' })
     const set = await request.patch(`/api/conversations/${id}`, {
       headers: OWN,
       data: {
-        permission_mode: 'auto_edit',
+        permission_mode: 'full_auto',
         teams_mode: 'manual',
         teams: [{ team_id: web!.id, recipe_id: recipe!.id }],
       },
@@ -90,7 +90,7 @@ for (const theme of ['light', 'dark'] as const) {
     await decisions.getByRole('button', { name: 'Run once' }).click()
 
     // T2: then no Ready for you for a recipe - here (a folder inside the checkout's repository: git holds no branch)
-    // its lead works in the project itself, so its Coder's write is written at once at Auto-edit, as any agent's
+    // its lead works in the project itself, so its Coder's write is written at once at Full auto, as any agent's
     // there; the work is in at its end and nothing waits.
     await expect.poll(() => existsSync(file), { timeout: 20_000 }).toBe(true)
     await expect(panel.getByText('Nothing waits for you.')).toBeVisible({ timeout: 20_000 })

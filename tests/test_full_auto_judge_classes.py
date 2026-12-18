@@ -469,15 +469,6 @@ def test_k3_s_own_lines_and_a_plain_push_need_no_measured_model(judging, wait_ru
     assert risk_judge_mixin._lock({"main": True}) is None  # (main: the day's set alone)
 
 
-def test_auto_edit_never_calls_the_judge(measured, wait_run, pushed):
-    client, _lead, judged, executor = measured([cmd(FORCE), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed, mode="auto_edit")
-    asked = card(client, cid, seconds=30)
-    wait_run(client, cid, run_id, 30)
-    assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None
-    assert judged.calls == [] and executor.started == []
-
-
 def test_a_force_push_is_never_the_judges_where_the_turn_is_not_watched_here(
     judging, monkeypatch, pushed
 ):

@@ -66,7 +66,7 @@ def test_the_third_opening_is_asked_on_its_card_and_a_yes_starts_the_count_again
     cid, run_id = begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         spawn_approval="never",
         when_away="lead",
         away_minutes=10,

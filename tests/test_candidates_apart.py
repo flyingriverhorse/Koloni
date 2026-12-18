@@ -172,6 +172,7 @@ def test_a_candidates_helper_is_heard_by_its_candidate_and_not_by_the_sibling(
     assert "HELPER: a.py needs a test" in said_to(model, "Coder")
 
 
+@pytest.mark.usefixtures("this_python_first")  # (its python runs unasked at Full auto)
 def test_round_two_is_given_the_round_note_and_never_round_ones_own_notes(
     make_client, wait_run, project_dir
 ):
@@ -198,6 +199,7 @@ def test_round_two_is_given_the_round_note_and_never_round_ones_own_notes(
     assert SIBLING not in result(snap, "r3")["result"]
 
 
+@pytest.mark.usefixtures("this_python_first")  # (its python runs unasked at Full auto)
 def test_a_candidate_may_not_message_a_sibling_but_its_opener_and_the_lead_it(
     make_client, wait_run, project_dir
 ):

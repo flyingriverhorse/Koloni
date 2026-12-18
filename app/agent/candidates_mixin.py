@@ -1,9 +1,9 @@
-"""Candidates: a recipe step whose Who is Candidates - two to five agents of one role, each its
-own way in a copy of its own seeded from the recipe's (`_candidate_copy`). KOLONİ opens those a
-reply did not (`_candidates_beside`), on the models the step's Models say (`_candidate_model`);
-measures each that finished with the project's measure command (`_measure`, asked once a run:
-`_measure_once`); and the pick (`_pick_card`, no card) brings the winner's work into its lead's
-worktree (`_pick`), the others' copies left on disk (`_leave_copy`) - `CandidatesMixin`."""
+"""Candidates: a recipe step whose Who is Candidates - two to five agents of one role, each its own
+way in a copy of its own seeded from the recipe's (`_candidate_copy`). KOLONİ opens those a reply
+did not (`_candidates_beside`), on the models the step's Models say (`_candidate_model`); measures
+each that finished with the project's measure command (`_measure`); and the pick (`_pick_card`, no
+card) brings the winner's work into its lead's worktree (`_pick`), the others' copies left on disk
+(`_leave_copy`) - `CandidatesMixin`."""
 
 import asyncio
 import contextlib
@@ -110,8 +110,6 @@ NO_START = "the start could not be rebuilt"
 NO_NAMES = "no plain test names to run again"
 WOULD_ASK = "that run would need a card"
 RECIPE_MOVED = "the recipe's copy changed under the round"
-# The card a candidate's test line runs on where its role runs no command (below Full auto).
-NO_COMMANDS_CARD = "a candidate whose role runs no command: its tests run on this card"
 # A changed file's text is read for its lines up to so many bytes, so many files.
 # shortcut: a file past these is counted, its lines not (`Change.known`); diff in a stream if met.
 TEXT_READ = 256 * 1024
@@ -465,18 +463,17 @@ class CandidatesMixin:
             return {"score": None, "line": None, "exit_code": None, "why": off}
         moved = await asyncio.to_thread(lambda: [path for path, _kind, _state in copy.changes()])
         was, held = await asyncio.to_thread(copy.snapshot, moved)
-        async with self._measure_once(child, command, moved) as once:
-            request = ToolCallRequest(
-                f"koloni_{uuid.uuid4().hex[:16]}", "run_command", json.dumps({"command": command})
+        request = ToolCallRequest(
+            f"koloni_{uuid.uuid4().hex[:16]}", "run_command", json.dumps({"command": command})
+        )
+        ((call_id, _payload),) = self._record_calls(child, message_id, [request])
+        self._set_call(child.cid, call_id, status="running", started_at=now())
+        try:
+            code, output, said, ended = await self._run_in_copy(
+                child, copy.workspace(), command, call_id, ask=True
             )
-            ((call_id, _payload),) = self._record_calls(child, message_id, [request])
-            self._set_call(child.cid, call_id, status="running", started_at=now())
-            try:
-                code, output, said, ended = await self._run_in_copy(
-                    child, copy.workspace(), command, call_id, ask=True, once=once
-                )
-            except ToolError as exc:
-                code, output, said, ended = None, "", f"error: {exc}", None
+        except ToolError as exc:
+            code, output, said, ended = None, "", f"error: {exc}", None
         touched = await asyncio.to_thread(copy.moved_since, was)
         if stuck := copy.put_back(touched, was, held):
             said += f"\n\n{CHECK_LEFT.format(files=', '.join(stuck[:MAX_PATHS_TOLD]))}"
@@ -513,42 +510,6 @@ class CandidatesMixin:
             "tail": tail or None,
         }
 
-    @contextlib.asynccontextmanager
-    async def _measure_once(self: "AgentRunner", ctx: Ctx, command: str, moved: list[str]):
-        """One card for the measure a run - KOLONİ's of each candidate, and a candidate's own run
-        of it (once seen: 85 cards in a run). Gives the `once` its run takes (`self.commands.run`):
-        a measure that would be asked while another is waits for that word, its place free -
-        after a yes it is not asked again (the user's yes alone, never a gate that asks every
-        time). None where its copy differs from the project in a file the command names -
-        "measure.py", "-m measure", "-m tools.measure" (`moved`) - by the candidate, a step before
-        it, or a round's winner: the yes was for the script as the project has it, and it is asked
-        again (over-asking is fine).
-        shortcut: by design the candidates' own code runs under the measure, as it does under
-        the project's own test command (`project_map.own_test`): after one yes in a run, later
-        candidates' code in that run runs too - and a module the script imports is not looked
-        at; ask each time if a candidate is seen steering the measure through its code."""
-        once = (
-            None
-            if evolve.names_one(command, moved)
-            else (self._measure_yes.setdefault(ctx.run_id, set()))
-        )
-        while (
-            once is not None
-            and command.strip() not in once
-            and (asking := self._measure_asking.get(ctx.run_id)) is not None
-        ):
-            async with self._handing_over(ctx):
-                await asyncio.shield(asking)
-        mine = None
-        if once is not None and command.strip() not in once and not self._full_auto(ctx):
-            mine = self._measure_asking[ctx.run_id] = asyncio.get_running_loop().create_future()
-        try:
-            yield once
-        finally:
-            if mine is not None:  # (said or not: the next asks itself where it was no yes)
-                self._measure_asking.pop(ctx.run_id, None)
-                mine.set_result("")
-
     async def _evidence(self: "AgentRunner", child: Ctx) -> Evidence | None:
         """KOLONİ's evidence of a candidate that finished (`candidates.evidence_of`): what it
         changed in its copy since that was seeded (`_seeded`) - read from disk, never from its
@@ -565,7 +526,7 @@ class CandidatesMixin:
             if run not in self._recipe_copy and not chat_candidates.of_run(self, run)
         ]:
             del self._evidence_held[over]  # (turns that ended: theirs are let go here)
-        lock, yes = self._evidence_held.setdefault(child.run_id, (asyncio.Lock(), {}))
+        lock = self._evidence_held.setdefault(child.run_id, asyncio.Lock())
         try:
             async with lock:
                 moved = await asyncio.to_thread(copy.moved_since, seeded[0])
@@ -575,7 +536,7 @@ class CandidatesMixin:
                     candidates_judged.changes_of, self, child, copy, seeded[0], moved
                 )
                 old = [path for path in moved if seeded[0].get(path) is not None]
-                runs = await self._tests_in(child, copy, moved, old, yes)
+                runs = await self._tests_in(child, copy, moved, old)
                 failed = [
                     one for one in runs if one["state"] == "failed" or one["why"] == TIMED_OUT
                 ]
@@ -643,7 +604,6 @@ class CandidatesMixin:
         copy: copies.Copy,
         paths: list[str],
         old: list[str],
-        yes: dict[str, set[str]],
         start: "_Start | None" = None,
     ) -> list[Ran]:
         """The evidence step runs only command lines the end check would run for this project,
@@ -655,17 +615,13 @@ class CandidatesMixin:
         candidate's changed files (`_test_runs`, the end check's reader), each narrowed to the
         tests related to `old` - those of them there at the start: never by a file the candidate
         added, so its own new test is not "the related tests" - in its `copy`
-        (`proof_related.related`) only where the end check narrows one - at Full auto, or where it
-        runs unasked (`_related_first`) -, else whole; a narrowed run is said so (`narrowed`). Of
+        (`proof_related.related`), as the end check narrows one (`_related_first`); a narrowed run
+        is said so (`narrowed`). Of
         those, one the end check would not run is not run: the web off and it needs it
         (`_may_run_tests`), one that ran past a watched turn's wait before (`proof.too_slow`), one
         that ran past it this round for another candidate (`ROUND_TIME`). The rest run in the
-        candidate's `copy` (`_test_now`), asked as the end check asks: no card where it runs
-        unasked (`_runs_unasked`, as its `held.yes`), else on its card, once a turn and folder
-        (`yes`) - again where the copy changed a file the line names (`_measure_once`'s rule). A
-        candidate whose role has no run_command: below Full auto on a card each run
-        (`NO_COMMANDS_CARD`, as Take in's check asks of a line not the user's), at Full auto not
-        run (`NO_COMMANDS`) - nobody would answer that card. `start`: instead, the failing tests
+        candidate's `copy` (`_test_now`), asked as the end check asks. A candidate whose role has
+        no run_command: not run (`NO_COMMANDS`). `start`: instead, the failing tests
         of those of its lines that failed, run again where the round's candidates started, as the
         end check runs failing tests again on the old code (`failing_before`: the line
         `proof_before.alone` makes of the run's own, with no card, only where `_may_rerun`) - once
@@ -679,18 +635,12 @@ class CandidatesMixin:
         if not proof.needs_tests(paths):
             return [] if start else [_unrun(run, CHECKS_OFF) for run in runs if run.command]
         ran: list[Ran] = []
-        moved = (
-            [] if start else await asyncio.to_thread(lambda: [p for p, _k, _s in copy.changes()])
-        )
-        full, commands = self._full_auto(child), "run_command" in child.tools
+        commands = "run_command" in child.tools
         round_ = self._candidates_round(child) if start is None else None
         spent = set((round_[0].get("timed_out") or {}).get(round_[1], [])) if round_ else set()
         for run in [one for one in runs if one.command]:
-            narrow = full or self._runs_unasked(child, run)
             found = (
-                await asyncio.to_thread(proof_related.related, run, old, copy.root)
-                if narrow and old
-                else None
+                await asyncio.to_thread(proof_related.related, run, old, copy.root) if old else None
             )
             line = found or run
             if start is not None:
@@ -706,18 +656,10 @@ class CandidatesMixin:
                 made = _unrun(line, SLOW_ALONE if found is None else SLOW_RELATED)
             elif base in spent:
                 made = _unrun(line, ROUND_TIME)
-            elif not commands and full:
+            elif not commands:
                 made = _unrun(line, NO_COMMANDS)
             else:
-                once = (
-                    None
-                    if evolve.names_one(line.command, moved) or not commands
-                    else yes.setdefault(line.cwd, set())
-                )
-                if once is not None and self._runs_unasked(child, line):
-                    once.add(line.command.strip())
-                asked = "" if commands else NO_COMMANDS_CARD
-                made = await self._test_now(child, copy, line, once, True, asked)
+                made = await self._test_now(child, copy, line, True)
                 if made["why"] == TIMED_OUT and round_:  # (the round's others: not again)
                     spent.add(base)
                     self._keep_round(child, "timed_out", round_[1], sorted(spent))
@@ -763,7 +705,7 @@ class CandidatesMixin:
             free = how in ("run", "ask") and self._may_rerun(child, proof_mixin.Proof(), again)
             where = await self._start_copy(child, start) if free else None
             start.known[key] = (
-                await self._test_now(child, where, again, {again.command.strip()}, False)
+                await self._test_now(child, where, again, False)
                 if where is not None
                 else _unrun(again, NO_START if free else WOULD_ASK)
             )
@@ -774,18 +716,15 @@ class CandidatesMixin:
         child: Ctx,
         where: copies.Copy,
         run: TestRun,
-        once: set[str] | None,
         card: bool,
-        asked: str = "",
     ) -> Ran:
         """One line `_tests_in` gave, run in `where` as the end check runs one (`_run_tests_now`),
         and only from there: KOLONİ's call on the candidate's last answer, aside of the turn's work
         (`ledger.ASIDE_CALL`: no check reads it as a run of the work); judged as the end check
         judges a line not the user's (`_tests_judged`); its card the end check's (`card`:
-        `_may_use`, `_used`) - asked as `once` says; in KOLONİ's test slot once it may start, with
-        its processes (`WORKERS_ENV`) and a watched turn's wait (`END_WAIT_SECONDS`). What it
-        writes in `where` is put back, as the measure's is. `asked`: a reason of KOLONİ's own that
-        puts it on a card at every level (`NO_COMMANDS_CARD`), beside the judge's."""
+        `_used`); in KOLONİ's test slot once it may start, with its processes (`WORKERS_ENV`) and
+        a watched turn's wait (`END_WAIT_SECONDS`). What it writes in `where` is put back, as the
+        measure's is."""
         with self._factory() as session:
             message_id = session.scalar(
                 select(Message.id)
@@ -815,20 +754,17 @@ class CandidatesMixin:
 
         try:
             judged = await self._tests_judged(child, run, run.command, where.root)
-            if card:
-                await self._may_use(child, run, run.command, call_id)
             code, output, said, ended = await self._run_in_copy(
                 child,
                 where.workspace(),
                 run.command,
                 call_id,
                 ask=True,
-                once=once,
                 cwd=run.cwd,
                 seconds=seconds,
                 where=in_slot,
                 env={WORKERS_ENV: str(workers)},
-                judged=(judged[0] or asked, judged[1]),
+                judged=judged,
             )
         except _GateRefused as exc:
             code, output, said, ended = None, "", str(exc), "refused"
@@ -841,7 +777,6 @@ class CandidatesMixin:
             )
             raise
         finally:
-            self.commands.use_it.pop(call_id, None)
             if taken:
                 slot.release()
         touched = await asyncio.to_thread(where.moved_since, was)
@@ -921,7 +856,7 @@ class CandidatesMixin:
             hung={key_of(one) for one in failed if one["why"] == TIMED_OUT},
         )
         try:
-            await self._tests_in(child, copy, moved, old, {}, start)
+            await self._tests_in(child, copy, moved, old, start)
         finally:
             if start.name:
                 await self._drop_throwaway(start.name)
@@ -996,39 +931,9 @@ class CandidatesMixin:
             ).measure_command
         return MEASURE_AS_IS.format(command=measure.strip()) if measure and measure.strip() else ""
 
-    async def _own_measure(
-        self: "AgentRunner", ctx: Ctx, owner: str | None, command: str, cwd: str
-    ) -> list[str] | None:
-        """A candidate's own run of the project's measure command - its exact text, at its copy's
-        root or its part's folder (where its commands run), not in a night's job: what its copy
-        changed (`_measure_once`); None: not such a run, asked as any
-        command is - nor where its copy has a new file, which the measure could import first
-        (a `json.py`, `sitecustomize.py`, `conftest.py`) and so run unasked again and again.
-        shortcut: by its text alone - `python measure.py` and `python ./measure.py` are two;
-        match them as one if candidates are seen running it otherwise.
-        shortcut: a planted `__pycache__/*.pyc` is not in `changes()` (`copies.NOT_COPIED`), nor
-        is an edit to a file the script imports looked at; ask each time if that is seen."""
-        copy = self._copies.get(owner or "")
-        if owner not in self._candidates or copy is None or cwd not in (".", ctx.part or "."):
-            return None
-        with self._factory() as session:
-            measure = session.get_one(
-                Project, session.get_one(Conversation, ctx.cid).project_id
-            ).measure_command
-        if not measure or measure.strip() != command:
-            return None
-        changes = await asyncio.to_thread(copy.changes)
-        return (
-            None
-            if any(kind == "new" for _path, kind, _state in changes)
-            else [path for path, _kind, _state in changes]
-        )
-
-    async def _judge_now(self: "AgentRunner", ctx: Ctx, child: Ctx) -> bool:
-        """The Judge asked for a pick that waits on it (`candidates_judged.now`); whether the chat
-        is at Full auto now - read again after the wait, as the pick is built again."""
+    async def _judge_now(self: "AgentRunner", ctx: Ctx, child: Ctx) -> None:
+        """The Judge asked for a pick that waits on it (`candidates_judged.now`)."""
         await candidates_judged.now(self, ctx, child)
-        return self._full_auto(ctx)
 
     async def _pick_taken(
         self: "AgentRunner", ctx: Ctx, child: Ctx, word: str | None, options: list[str]

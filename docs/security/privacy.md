@@ -45,7 +45,7 @@ Only these, and each only when you set it up or an agent is allowed to:
    last steps in the answer, masked, to the **Advisor model** - by default a provider other than the Orchestrator's.
 2. **Web searches**: to your own SearXNG if you set one, then a CLI's search and DuckDuckGo, in the
    order you set (a CLI first unless you chose otherwise), and last the Anthropic API with a provider's
-   key. Below Full auto a search asks first, unless you allowed searching in that chat.
+   key.
 3. **Web requests** agents make, to public addresses, after a card or a rule. A page an agent reads for a
    question (**Read pages**) is such a request: its address and the question also go to the CLI that reads
    it (Claude Code's or Codex's vendor), unless the address holds what looks like a secret - then KOLONİ

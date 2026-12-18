@@ -59,9 +59,8 @@ function CardNotes({ command, rememberable, offers }: { command: Command; rememb
       {offers && (
         <div>
           KOLONİ checked {command.disposable?.what}: disposable. Allow such deletes in every project runs this one, and
-          from now on, in every project, at Auto-edit and Full auto in a chat you watch, such deletes (clean worktrees
-          and merged branches you no longer use, build and cache folders) go without a card. {TURNED_OFF_IN} turns it
-          off.
+          from now on, in every project, in a chat you watch, such deletes (clean worktrees and merged branches you no
+          longer use, build and cache folders) go without a card. {TURNED_OFF_IN} turns it off.
         </div>
       )}
     </CardMore>

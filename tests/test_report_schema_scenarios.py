@@ -178,8 +178,13 @@ def test_the_lead_is_given_no_schema_and_its_structured_output_is_asked_about(
     client, provider, _ = claude_app(
         [{"tool": "StructuredOutput", "input": {"x": 1}}, {"say": "done"}]
     )
-    cid, run_id = start(client, project_dir, provider, "auto_edit")
+    # (an Orchestrator that hands code on - the product's default - is asked of its own tool on a
+    # card; `start`'s default hands none, where its own tools go unasked)
+    cid, run_id = start(client, project_dir, provider, "full_auto", hands_code=True)
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
+    assert question["question"].startswith(
+        "Claude Code wants to use its own tool StructuredOutput"
+    ), question
     client.post(
         f"/api/questions/{question['id']}/answer",
         json={"answer": "Deny"},

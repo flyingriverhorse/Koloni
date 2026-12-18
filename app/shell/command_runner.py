@@ -30,7 +30,7 @@ from app.db.settings_models import app_settings
 from app.executors.base import Executor, StartError
 from app.judge import push_judge, risk_judge
 from app.shapes.serialize import allowed_command_out, command_event, command_out
-from app.shell.cards import PLANTED, PLANTED_READ, PLANTED_SAYS, card_reason, rule_kept_off
+from app.shell.cards import PLANTED, PLANTED_READ, PLANTED_SAYS, card_reason
 from app.shell.commands import (
     _INTERPRETER,
     MAX_STORED_OUTPUT,
@@ -44,9 +44,7 @@ from app.shell.commands import (
     for_model,
     harms,
     held_back,
-    is_allowed,
     names_secret,
-    reads_here,
     recallable,
     rules_here,
     search_reason,
@@ -58,7 +56,7 @@ from app.shell.commands import ANSI as _ANSI
 from app.shell.disposable import allow_such_deletes
 from app.shell.foreground import Ended, Foreground, told
 from app.toolbox.tools import ToolError, plan_command
-from app.workspace import Workspace, project_map
+from app.workspace import Workspace
 
 FLUSH_SECONDS = 0.5
 # How long output may keep arriving after the process itself has exited.
@@ -138,14 +136,14 @@ def refused_by_rule(judgement: dict) -> str:
     return risk_judge.REFUSED + stop
 
 
-def _gate_open(mode: str, judgement: dict | None, judge: bool, line: str) -> bool:
-    """Whether what Full auto's judge said of a command (`kind` "risk") still holds: at any level,
-    but on a harmful line (`harms` of `line`: a harm the judge decides, a push) only at Full auto
-    with `judge` (its switch on, `risk_judge.on_disk` as written). Any other record - one of the
+def _gate_open(judgement: dict | None, judge: bool, line: str) -> bool:
+    """Whether what Full auto's judge said of a command (`kind` "risk") still holds: on a harmful
+    line (`harms` of `line`: a harm the judge decides, a push) only with `judge` (its switch on,
+    `risk_judge.on_disk` as written). Any other record - one of the
     check of the user's words kept from before 0.2.0 - holds nowhere: its card."""
     kind = judgement.get("kind") if judgement is not None else None
     if kind == "risk" and harms(line, False):
-        return mode == "full_auto" and judge
+        return judge
     return kind == "risk"
 
 
@@ -170,9 +168,9 @@ def _kept(judgement: dict | None, asks: bool, gate: bool) -> dict | None:
 
 
 def _free(ask: bool, disposable: dict | None, allows: bool) -> bool:
-    """Whether a delete found disposable goes without the level's own card: the caller found it so
-    in a turn the user watches (`allowed`) and, read again as it is decided, the app allows such
-    deletes (`allows`). What asks at every level is asked all the same."""
+    """Whether a delete found disposable goes without its card: the caller found it so in a turn
+    the user watches (`allowed`) and, read again as it is decided, the app allows such deletes
+    (`allows`). What asks for its own reason is asked all the same."""
     return ask and disposable is not None and disposable["allowed"] and allows
 
 
@@ -605,7 +603,6 @@ class CommandRunner:
         self._decisions: dict[str, asyncio.Future[str]] = {}
         # The commands whose own card the user answered "Always run" or Use it (`said_always`).
         self._always: set[str] = set()
-        self.use_it: dict[str, bool] = {}  # (calls whose card may ask "Use it?": `FoundMixin`)
         # command id -> (conversation id, output so far) while the command runs
         self._live: dict[str, tuple[str, str]] = {}
         # command id -> what hides the secrets in its output, while it runs
@@ -665,7 +662,6 @@ class CommandRunner:
         where: Callable[[], Awaitable[Workspace]] | None = None,
         always: bool = False,
         web_off: bool = False,
-        once: set[str] | None = None,
         judgement: dict | None = None,
         disposable: dict | None = None,
         env: Mapping[str, str] | None = None,
@@ -676,14 +672,12 @@ class CommandRunner:
         Run): it runs, whatever the conversation says. `ws` is where it runs: the project folder, or
         the agent's working copy. `where`: asked once the command may run, for where it then runs -
         an agent's working copy is made by its first command, and not for one that is refused.
-        `always`: asked about at every level, as `ask_for`'s (`copy_reason`). `web_off`: that is
-        because web is off (`web_off_reason`): no rule is offered. `once`: commands the user said
-        yes to on a card, exactly as written, that the level alone does not ask again - what
-        asks at every level still does; a yes on this one's card is added to it.
+        `always`: asked about whatever was allowed before, as `ask_for`'s (`copy_reason`).
+        `web_off`: that is because web is off (`web_off_reason`): no rule is offered.
         `judgement`: what Full auto's judge said of it (`AgentRunner._risk_judged`) - not
         kept as a run where it is asked all the same; one it refused (`_refuses`) goes on record
         ended, "refused", and is neither asked nor run. `disposable`: what of it KOLONİ found
-        disposable, {"what", "allowed"}: `allowed` lifts the level's own ask only (`_free`), and its
+        disposable, {"what", "allowed"}: `allowed` lifts a delete's ask (`_free`), and its
         card offers "Allow such deletes in every project" where it is asked. `env`: what its
         environment gets besides (KOLONİ's own test runs: their processes) - never an agent's
         command. `seen`: with `where`, the tree the judge looked at - the agent's copy, made already
@@ -691,11 +685,13 @@ class CommandRunner:
         cap = self.longest(cid)
         planned = plan_command(ws, args, cap)
         searched = await asyncio.to_thread(search_reason, planned.command, ws.root, planned.cwd_rel)
-        planted = await asyncio.to_thread(
-            _planted, self._factory, cid, ws.root, planned.command, planned.cwd_rel
-        )
-        reads = await asyncio.to_thread(
-            reads_here, planned.command, ws.root, planned.cwd_rel == ".", planned.cwd_rel
+        # Never a program an agent wrote by a trigger's leave, where nobody can be asked: refused.
+        planted = (
+            None
+            if ask
+            else await asyncio.to_thread(
+                _planted, self._factory, cid, ws.root, planned.command, planned.cwd_rel
+            )
         )
         moved = await asyncio.to_thread(push_judge.moved, judgement, planned.command)
         with self._factory() as session:
@@ -708,7 +704,7 @@ class CommandRunner:
             # (a "fine" holds where what it names is where it was, a push's branch too)
             seen = ws.root if where is None else seen  # (the copy's tree, where it is made)
             on = judge and seen is not None and risk_judge.on_disk(seen, judged) and not moved
-            gate = _gate_open(conversation.permission_mode, judgement, on, judged)
+            gate = _gate_open(judgement, on, judged)
             forbidden = _refuses(judgement, gate)
             if planned.keep_running and not forbidden:
                 self._may_serve(
@@ -720,7 +716,6 @@ class CommandRunner:
                     where,
                     lead=session.get_one(Agent, agent_id).depth == 0,
                 )
-            prefixes = [rule.prefix for rule in session.scalars(rules_here(conversation))]
             # (Its id is said beside a cut output only where recall_output would give it.)
             asked = session.get(ToolCall, call_id) if call_id else None  # (a check: none)
             recall = (
@@ -729,47 +724,25 @@ class CommandRunner:
                 and recallable(asked.name, asked.outside_folder, None, planned.command)
                 else None
             )
-            # One the user is not asked about runs on a yes given before - a rule, the
-            # level, its trigger's leave: "approved" from the first, so that while its
-            # start is waited for it is not shown as waiting for the user, and a turn
-            # that ends before it starts does not leave it "rejected". A server is asked
-            # for every time but in Full auto: no rule covers one. One that names a secret
-            # file is asked for at every level, and so is one that searches the
-            # whole folder while it holds one, or names `.koloni` or another file that
-            # steers later turns (`names_standing`), or has a reason in a working copy
-            # (`copy_reason`, which its card shows from its call's record). One that only reads
-            # is not, nor the user's own test command run in its part's folder
-            # (`project_map.own_test`).
-            own = project_map.own_test(project.test_commands, planned.command, planned.cwd_rel)
-            # (At Full auto an instruction file alone is not asked.)
+            # One the user is not asked about runs: "approved" from the first, so that while its
+            # start is waited for it is not shown as waiting for the user, and a turn that ends
+            # before it starts does not leave it "rejected". One that names a secret file is
+            # asked for, and so is one that searches the whole folder while it holds one, or
+            # names `.koloni` or another file that steers later turns (`names_standing`; an
+            # instruction file alone is not), or has a reason in a working copy (`copy_reason`,
+            # which its card shows from its call's record).
             free = _free(ask, disposable, apps.disposable_deletes)
-            covered = (
-                is_allowed(planned.command, prefixes)
-                or reads
-                or own
-                or free
-                or planned.command in (once or ())
-            )
-            # Never a program an agent wrote by a rule or a yes given before - on its card -,
-            # nor by a trigger's leave where nobody can be asked: refused. (Full auto, watched:
-            # it runs, as any command does.)
-            by_leave = conversation.permission_mode != "full_auto" and covered
-            planted = planted if by_leave or not ask else None
-            refused = bool(planted) and not ask
+            refused = bool(planted)
             if planted and asked is not None and not asked.why_asked:
                 asked.why_asked = planted
             asks = ask and (
                 always
                 or names_secret(judged)
-                or bool(standing_asked(judged, conversation.permission_mode != "full_auto"))
+                or bool(standing_asked(judged, False))
                 or bool(searched)
                 or judgement is not None
                 and not gate
                 or _lapsed(disposable, free)
-                or (
-                    conversation.permission_mode != "full_auto"
-                    and (planned.keep_running or not covered or bool(planted))
-                )
             )
             command = Command(
                 run_id=run_id,
@@ -791,18 +764,14 @@ class CommandRunner:
                 # (Cards measured: why it is asked, as the gate sees it now - KOLONİ's words.)
                 asked_reason=card_reason(
                     judged,
-                    conversation.permission_mode != "full_auto",
                     (asked.why_asked or "") if asked is not None else "",
                     searched=bool(searched),
                     web_off=web_off,
-                    keep_running=planned.keep_running,
-                    use_it=self.use_it.pop(call_id, False),
                 )
                 if asks and not forbidden
                 else None,
             )
             session.add(command)
-            rule_kept_off(session, command, prefixes, conversation.permission_mode != "full_auto")
             session.commit()
             command_id = command.id
             payload = command_out(command, held=bool(searched))
@@ -819,8 +788,6 @@ class CommandRunner:
             if decision == "reject":
                 self._set(cid, command_id, status="rejected", ended_at=now())
                 return "denied", rejected(planned.command)
-            if once is not None:
-                once.add(planned.command)
 
         try:
             if where is not None:
@@ -1143,7 +1110,6 @@ class CommandRunner:
         ask: bool = True,
         always: bool = False,
         held: bool = False,
-        reads: bool = False,
         web_off: bool = False,
         cwd: str | None = None,
         judgement: dict | None = None,
@@ -1155,7 +1121,7 @@ class CommandRunner:
         KOLONİ does not run it; the record is completed when the CLI reports the end.
         `always`: asked about at every level, whatever was allowed before - as one that
         names a secret file always is. `held`: as `command_out`'s; `web_off`: as `run`'s.
-        `reads`: it only reads (`reads_here`), so below Full auto it is not asked. `cwd`: where the
+        `cwd`: where the
         CLI says it runs, on the record as KOLONİ's own commands' is ("." for the root), so that the
         card is judged the same when it is read again. What it prints comes from the CLI, hidden
         there (`AgentRunner._observe_command`) for the screen and the record - the CLI's own model
@@ -1164,32 +1130,20 @@ class CommandRunner:
         KOLONİ's reason for its card (`card_reason`), never the CLI's words, shown on it as well."""
         moved = await asyncio.to_thread(push_judge.moved, judgement, command)
         with self._factory() as session:
-            conversation = session.get_one(Conversation, cid)
-            mode = conversation.permission_mode
-            prefixes = [rule.prefix for rule in session.scalars(rules_here(conversation))]
-            tests = session.execute(
-                select(Project.test_commands).where(Project.id == conversation.project_id)
-            ).scalar_one()
             apps = app_settings(session)
             judge, allows = apps.full_auto_judge, apps.disposable_deletes
             # (judged in its folder, as `run`'s: `> settings.json` in `.claude`)
             judged = with_cwd(command, cwd)
-            gate = _gate_open(mode, judgement, judge and not moved, judged)
+            gate = _gate_open(judgement, judge and not moved, judged)
             forbidden = _refuses(judgement, gate)
-            # (as `run`'s: the user's own test command in its part's folder is not asked)
-            own = project_map.own_test(tests, command, cwd)
             free = _free(ask, disposable, allows)
             asks = ask and (
                 always
                 or names_secret(judged)
-                or bool(standing_asked(judged, mode != "full_auto"))
+                or bool(standing_asked(judged, False))
                 or judgement is not None
                 and not gate
                 or _lapsed(disposable, free)
-                or (
-                    mode != "full_auto"
-                    and not (is_allowed(command, prefixes) or reads or own or free)
-                )
             )
             row = Command(
                 run_id=run_id,
@@ -1206,14 +1160,11 @@ class CommandRunner:
                 # (as `run`'s: what the check said holds only while its gate is open)
                 judged=_kept(judgement, asks, gate),
                 disposable=_noted(disposable, free and not asks),
-                asked_reason=card_reason(
-                    judged, mode != "full_auto", why, searched=held, web_off=web_off
-                )
+                asked_reason=card_reason(judged, why, searched=held, web_off=web_off)
                 if asks and not forbidden
                 else None,
             )
             session.add(row)
-            rule_kept_off(session, row, prefixes, mode != "full_auto")
             session.commit()
             command_id, payload = row.id, command_out(row, held=held)
         self.bus.emit(cid, run_id, "command.created", payload)

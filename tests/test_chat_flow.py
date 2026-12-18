@@ -395,10 +395,10 @@ def test_conversations_are_listed_newest_first_and_can_be_renamed(make_client, p
     b = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     renamed = client.patch(
         f"/api/conversations/{a}",
-        json={"title": "  Renamed  ", "permission_mode": "auto_edit"},
+        json={"title": "  Renamed  ", "permission_mode": "full_auto"},
         headers={"Origin": "http://127.0.0.1:8790"},
     )
-    assert (renamed.json()["title"], renamed.json()["permission_mode"]) == ("Renamed", "auto_edit")
+    assert (renamed.json()["title"], renamed.json()["permission_mode"]) == ("Renamed", "full_auto")
     assert [c["id"] for c in client.get(f"/api/projects/{pid}/conversations").json()] == [a, b]
     assert (
         client.patch(f"/api/conversations/{a}", json={"permission_mode": "yolo"}).status_code == 422

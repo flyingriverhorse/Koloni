@@ -24,7 +24,7 @@ for (const [width, title] of [
     await page.setViewportSize({ width, height: 800 })
     sent = await openFreshConversation(page)
     // (The first message is the conversation's title.)
-    // (0.2.0: an ordinary file is written at once at Auto-edit files - AGENTS.md steers agents, so its change
+    // (0.2.0: an ordinary file is written at once at Full auto - .github/AGENTS.md steers agents, so its change
     // waits.)
     await page
       .getByLabel('Message', { exact: true })

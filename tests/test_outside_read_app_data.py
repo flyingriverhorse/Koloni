@@ -178,7 +178,8 @@ PLACES = [
     ("~/Games/pfx/drive_c/users/me/AppData/Local/App", True, "too_broad"),
     ("~/Games/pfx/drive_c/users/me/AppData/LocalLow/App/save.json", False, "app_data"),
 ]
-LEVELS = ("auto_edit", "full_auto", "unwatched", "away", "off")
+# (one level since 0.2.1; "away" and "off" as the rule still reads them)
+LEVELS = ("full_auto", "unwatched", "away", "off")
 # What a read at Full auto in a chat you watch is not read for, no card (0.1.13): the rest the card.
 NOT_READ_KINDS = {"plain", "app_data", "too_broad", "key", "odd", "never"}
 # What Full auto's judge is asked of, written out: anything else is the card.
@@ -606,8 +607,8 @@ def test_a_judge_that_does_not_say_fine_reads_nothing(
     assert len(asked_of(judge)) == {"risky": 1, "unread": 2}.get(how, 0)
 
 
-@pytest.mark.parametrize("mode", ["auto_edit", "full_auto"])
-def test_below_full_auto_nothing_of_the_file_is_read_before_the_card(
+@pytest.mark.parametrize("mode", ["full_auto"])
+def test_at_full_auto_nothing_of_the_file_is_read_before_the_card(
     judging, wait_run, project_dir, data, monkeypatch, mode
 ):
     target = data / "settings.toml"
@@ -630,19 +631,6 @@ def test_below_full_auto_nothing_of_the_file_is_read_before_the_card(
         assert len(looked) >= 1 and len(asked_of(judge)) == 1
     else:
         assert looked == [] and asked_of(judge) == []
-
-
-@pytest.mark.parametrize("mode", ["auto_edit"])
-def test_below_full_auto_program_data_is_the_card_unasked(
-    judging, wait_run, project_dir, data, mode
-):
-    client, _lead, judge, _ = judging(
-        [read(data / "settings.toml"), text("read")], [said("fine")], []
-    )
-    _pid, cid, run_id = start(client, project_dir, TASK, mode=mode)
-    decide(client, card(client, cid), "once")
-    (made,) = wait_run(client, cid, run_id)["tool_calls"]
-    assert made["status"] == "succeeded" and asked_of(judge) == [] and kept(client) == []
 
 
 @pytest.mark.parametrize("how", ["write", "run"])
@@ -790,7 +778,7 @@ def test_a_typed_files_folder_joins_the_read_list_never_a_root_and_its_secrets_s
     named = [user / "settings.json", roaming, local, home, home / ".ssh" / "config"]
     message = "Look at " + ", ".join(f"`{one}`" for one in named) + "."
     client, _model = make_client([text("ok")])
-    _pid, cid, _run = start(client, project_dir, message, mode="auto_edit")
+    _pid, cid, _run = start(client, project_dir, message, mode="full_auto")
     read_list = client.get(f"/api/conversations/{cid}").json()["conversation"]["read_in"]
     assert [Path(one) for one in read_list] == [user.resolve()]  # (the file's folder alone)
     ws = Workspace(project_dir, also=[user.resolve()])

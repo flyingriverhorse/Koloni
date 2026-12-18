@@ -108,9 +108,10 @@ def test_a_waited_child_stops_and_its_card_closes(make_client, wait_run, project
                 step(call("spawn_agent", {"role": "Coder", "task": "run the tests"}, "s1")),
                 text("it was stopped"),
             ],
-            "Coder": [cmd("pytest -q"), text("never")],
+            # (a line that deletes: its card waits at Full auto)
+            "Coder": [cmd("rm -rf build"), text("never")],
         },
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     snap = until(client, cid, lambda s: [c["status"] for c in s["commands"]] == ["proposed"])
     assert stop(client, agent(snap, "Coder")["id"]).status_code == 204

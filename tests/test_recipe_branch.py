@@ -25,7 +25,7 @@ pytestmark = needs_git
 LEAD = "Web app lead"
 
 
-def on_its_branch(client, project_dir, *rows, tests=RUNS, mode="auto_edit", repo=True):
+def on_its_branch(client, project_dir, *rows, tests=RUNS, mode="full_auto", repo=True):
     """A chat in a git project (`repo`; else a folder with no git) whose root part runs `tests`,
     its teams in Manual with `rows` (team, recipe): the user's message starts the turn."""
     if repo:
@@ -449,7 +449,7 @@ def test_candidates_under_a_lead_in_a_folder_with_no_git_below_full_auto_the_pic
     # T4: the pick is KOLONİ's at every level (no card of its own); the winner's copy is then left
     # on disk with no card (K3b-1, route (a)) - nothing goes in, at Auto edit as at Full auto.
     from tests.test_candidates_gate import picked
-    from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT, approve_measures
+    from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT
 
     client, _model = make_client(
         {
@@ -466,9 +466,9 @@ def test_candidates_under_a_lead_in_a_folder_with_no_git_below_full_auto_the_pic
     assert patched.status_code == 200, patched.text
     web = teams_of(client)["Web app"]
     cid, run_id = on_its_branch(
-        client, project_dir, (web, tries(client, "Try", "Coder")), mode="auto_edit", repo=False
+        client, project_dir, (web, tries(client, "Try", "Coder")), mode="full_auto", repo=False
     )
-    approve_measures(client, cid, 1)  # (asked about as any command at this level, once a run)
+    # (the measure: no card at Full auto, the one level)
     snap = wait_run(client, cid, run_id, LONG)
     assert not [q for q in snap["questions"] if "Which candidate" in q["question"]]
     assert snap["merges"] == []  # (no card: left on disk, in its folder)
@@ -630,22 +630,13 @@ def test_two_teams_candidates_bring_each_winner_into_its_own_leads_worktree(
     assert "KOLONİ's pick: Docs writer 2, because it has the highest score" in said, said
 
 
-@pytest.mark.parametrize(
-    "mode, repo, asks_first",
-    [
-        ("auto_edit", True, True),
-        # (Full auto: "you may take it in yourself" - no contrary sentence beside it.)
-        ("full_auto", True, False),
-        # (No git: the lead wrote in the project - nothing waits to be asked of, nor a branch.)
-        ("auto_edit", False, False),
-    ],
-)
-def test_a_recipe_drawn_to_end_ask_me_then_in_tells_the_orchestrator_to_ask_first(
-    make_client, wait_run, project_dir, mode, repo, asks_first
+# (No git: the lead wrote in the project - nothing waits to be asked of, nor a branch.)
+@pytest.mark.parametrize("repo", [True, False])
+def test_a_recipe_drawn_to_end_ask_me_then_in_tells_its_lead_where_its_branch_waits(
+    make_client, wait_run, project_dir, repo
 ):
-    # (`ASK_FIRST_END`, in words with the lead's report: no lock - its card waits for take_in.
-    # The merge of 0.2.0 brought a CLI's `_asks_first` of the same name: this held them apart.)
-    from app.agent.chat_rows_mixin import ASK_FIRST_END
+    # (Full auto: "you may take it in yourself" - no contrary sentence beside it: the end's "ask
+    # first" sentence went with Auto-edit, 0.2.1.)
     from app.teams.recipe_run import AT_END, ON_BRANCH
 
     client, _model = make_client(
@@ -664,10 +655,10 @@ def test_a_recipe_drawn_to_end_ask_me_then_in_tells_the_orchestrator_to_ask_firs
         ),
     )
     web = teams_of(client)["Web app"]
-    cid, run_id = on_its_branch(client, project_dir, (web, asks), mode=mode, repo=repo)
+    cid, run_id = on_its_branch(client, project_dir, (web, asks), mode="full_auto", repo=repo)
     snap = wait_run(client, cid, run_id, LONG)
     (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
-    assert (ASK_FIRST_END in opened["result"]) == asks_first, opened["result"]
+    assert "Ask me, then in" not in opened["result"], opened["result"]
     # The lead was told its branch waits only where there is one; a full stop either way.
     (built,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "c1"]
     assert f"The recipe is at its end. {AT_END}" in built["result"], built["result"]

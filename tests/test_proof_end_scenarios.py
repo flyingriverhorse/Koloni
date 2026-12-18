@@ -161,42 +161,12 @@ def test_a_turn_that_changed_nothing_gets_no_checked(make_client, wait_run, proj
     assert checked(wait_run(client, cid, run_id)) is None
 
 
-def test_a_named_line_at_auto_edit_waits_on_one_card_and_the_next_pass_is_not_asked_again(
-    make_client, wait_run, project_dir
-):
-    executor = ScriptedExecutor([failing(), PASS])
-    client, _model = make_client(
-        [
-            write("a.py", "x = 1\n"),
-            asked(),
-            write("a.py", "x = 2\n", "w2"),
-            asked("k2"),
-            text("fixed"),
-        ],
-        executor=executor,
-    )
-    named(client, project_dir, "python check.py")
-    cid, run_id = begin(client, project_dir, mode="auto_edit")
-    snap = wait_status(client, cid, "waiting_approval")
-    (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert card["command"] == "python check.py" and executor.started == []
-    assert (
-        client.post(
-            f"/api/commands/{card['id']}/approve", json={"remember": False}, headers=OWN
-        ).status_code
-        == 200
-    )
-    snap = wait_run(client, cid, run_id)  # (no second card: it would wait here)
-    assert len(executor.started) == 2
-    assert ran_rows(snap) == ["Tests passed: python check.py - 4 passed in 0.1s"]
-
-
 def test_the_users_own_command_runs_unasked(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([PASS])
     client, _model = make_client(
         [write("a.py", "x = 1\n"), asked(), text("done")], executor=executor
     )
-    cid, run_id = begin(client, project_dir, mode="auto_edit", check_command="python check.py")
+    cid, run_id = begin(client, project_dir, mode="full_auto", check_command="python check.py")
     snap = wait_run(client, cid, run_id)
     assert len(executor.started) == 1 and checked(snap)[0]["state"] == "passed"
 
@@ -428,6 +398,7 @@ def test_a_change_after_the_last_run_is_said_untested(make_client, wait_run, pro
     ]
 
 
+@pytest.mark.judge  # (a line the Orchestrator named: Full auto's judge, none to ask - its card)
 def test_a_card_waiting_holds_up_no_other_turns_tests(make_client, wait_run, tmp_path):
     executor = ScriptedExecutor([PASS, PASS])
     client, _model = make_client(
@@ -444,8 +415,8 @@ def test_a_card_waiting_holds_up_no_other_turns_tests(make_client, wait_run, tmp
     first, second = tmp_path / "one", tmp_path / "two"
     first.mkdir()
     second.mkdir()
-    named(client, first, "python check.py")  # (the first project's: asked on a card at Auto-edit)
-    cid1, run1 = begin(client, first, mode="auto_edit")
+    named(client, first, "python check.py")  # (the first project's: its card, no judge to ask)
+    cid1, run1 = begin(client, first, mode="full_auto")
     snap = wait_status(client, cid1, "waiting_approval")
     (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     cid2, run2 = begin(client, second, check_command="python check.py")
@@ -459,6 +430,7 @@ def test_a_card_waiting_holds_up_no_other_turns_tests(make_client, wait_run, tmp
     assert checked(wait_run(client, cid1, run1))[0]["state"] == "passed"
 
 
+@pytest.mark.judge  # (a line the Orchestrator named: Full auto's judge, none to ask - its card)
 def test_a_yes_for_one_folders_command_is_not_another_folders(make_client, wait_run, project_dir):
     # (The user's own `npm test` at the root ran unasked; the Orchestrator named the same text for
     # the agent's new web/package.json: asked on its card, never covered by the root's.)
@@ -472,7 +444,7 @@ def test_a_yes_for_one_folders_command_is_not_another_folders(make_client, wait_
         executor=executor,
     )
     named(client, project_dir, "npm test", "web")
-    cid, run_id = begin(client, project_dir, mode="auto_edit", parts={"./": "npm test"})
+    cid, run_id = begin(client, project_dir, mode="full_auto", parts={"./": "npm test"})
     snap = wait_status(client, cid, "waiting_approval")
     (card,) = [c for c in snap["commands"] if c["status"] == "proposed"]
     assert (card["command"], card["cwd"]) == ("npm test", "web")

@@ -116,9 +116,7 @@ class TakeInWaysMixin:
         try:
             for action, written in lines:
                 always = why_push if action == "push" else False
-                allowed, command_id, told = await self._git_gate(
-                    ctx, call_id, action, written, always
-                )
+                allowed, command_id, told = await self._git_gate(ctx, call_id, written, always)
                 if not allowed:
                     self._asked_ended(ctx, asked, 1, NOT_SENT)
                     return f"{written} was not run - {told.rstrip('.')}", []

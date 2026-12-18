@@ -4,7 +4,7 @@ user's sentence as spawn_agent's `said` (route B: no model call per card). KOLON
 the words are the user's own in this turn (`preference_words.sentence_of`, as suggest_preference's
 quote); whether they mean "don't ask me" is the Orchestrator's reading - no word list. Words that are
 not theirs are set aside and said so: the lead opens all the same, its cards asked as ever. Only the
-Ask me step: a failure's card and the recipe's drawn end (`ASK_FIRST_END`, words) are as they were,
+Ask me step: a failure's card is as it was,
 and the user's Stop still stops the row. The card goes on record as the Orchestrator's answer on the
 user's words (`lead_why`): never the user's own. Seen live: "... don't ask me, decide yourselves" -
 two teams sat at their Ask me cards till morning."""
@@ -12,8 +12,9 @@ two teams sat at their Ask me cards till morning."""
 import pytest
 
 from app.agent import push_words
-from app.agent.chat_rows_mixin import ASK_FIRST_END, NOT_ASKED, SAID_NOT_HERE
+from app.agent.chat_rows_mixin import NOT_ASKED, SAID_NOT_HERE
 from app.db.models import Project
+from app.llm.model_client import ModelUnavailable
 from app.toolbox.tools_at_work import NOT_THEIRS as TURN_NOT_THEIRS
 from app.toolbox.tools_at_work import OWN_SENTENCE
 from tests.conftest import over
@@ -65,7 +66,7 @@ def chat(client, project_dir, *rows, content=MESSAGE, repo=False, **more):
     return begin(
         client,
         project_dir,
-        mode="auto_edit",
+        mode="full_auto",
         content=content,
         spawn_approval="never",
         teams_mode="manual",
@@ -297,20 +298,21 @@ def test_a_card_of_a_step_that_showed_no_bug_still_asks(make_client, wait_run, p
     assert not not_asked_lines(snap), lines(snap)
 
 
-def test_the_sentence_does_not_answer_a_failed_steps_card_and_stop_still_stops(
+def test_the_sentence_does_not_answer_a_signed_out_steps_card_and_stop_still_stops(
     make_client, wait_run, project_dir
 ):
+    # (a card that is not an Ask me card - here KOLONİ's own, its step's provider signed out)
     client, _model = make_client(
         {
             "Lead": [opens(), text("its lead reports")],
             LEAD: [spawn("Coder", "build", "c1"), text("stopped")],
-            "Coder": [RuntimeError("its model broke")],
+            "Coder": [ModelUnavailable("model server returned 401: invalid api key")],
         }
     )
     web = teams_of(client)["Web app"]
     cid, run_id = chat(client, project_dir, (web, asks_after(client, "Build", "Coder", "Build it")))
     card = asked(until(client, cid, asked))
-    assert card["options"] == ["Try again", "Skip", "Stop"], card
+    assert card["options"] == ["Reconnect", "Skip", "Stop"], card
     answer(client, card, "Stop")
     snap = wait_run(client, cid, run_id)
     assert (row(snap)["status"], row(snap)["why"]) == ("stopped", "Stopped by you"), row(snap)
@@ -460,11 +462,11 @@ def test_a_row_whose_lead_was_not_given_the_sentence_asks(make_client, wait_run,
 
 
 @needs_git
-def test_the_recipes_drawn_end_still_tells_the_orchestrator_to_ask_first(
+def test_a_recipe_drawn_to_end_ask_me_then_in_says_its_ask_me_step_was_not_asked(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    # (The end "Ask me, then in" is words to the Orchestrator - unless the user's message asked for
-    # the work to go in: its reading, as before. The sentence for the steps does not reach it.)
+    # (The end "Ask me, then in" told the Orchestrator to ask first below Full auto alone - gone
+    # with Auto-edit, 0.2.1; the step's Ask me is still said not asked, on the user's words.)
     client, _model = make_client(
         {
             "Lead": [opens(), text("its lead reports")],
@@ -482,6 +484,4 @@ def test_the_recipes_drawn_end_still_tells_the_orchestrator_to_ask_first(
     snap = until(client, cid, card_or_end, timeout=LONG)
     assert asked(snap) is None, asked(snap)
     snap = wait_run(client, cid, run_id, LONG)
-    (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
-    assert ASK_FIRST_END in opened["result"], opened["result"]
     assert NOT_ASKED.format(step="Build it", team="Web app", said=QUOTED) in lines(snap)

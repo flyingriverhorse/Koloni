@@ -20,8 +20,8 @@ from tests.test_chat_flow import text
 # app's address, its key in hand) starts at Auto-edit files; another page is refused, as before.
 FROM = [
     (OWN, "full_auto"),
-    (NO_ORIGIN, "auto_edit"),
-    ({"Origin": ""}, "auto_edit"),
+    (NO_ORIGIN, "full_auto"),
+    ({"Origin": ""}, "full_auto"),
     ({"Origin": "http://evil.example"}, 403),
     ({"Origin": "null"}, 403),
 ]
@@ -132,7 +132,7 @@ def test_a_new_chat_automatic_stored_before_0_1_14_is_read_by_nothing(client, pr
         session.commit()
     assert "new_chat_lead_auto" not in client.get("/api/settings").json()
     chat = _chat(client, _project(client, project_dir))
-    assert "lead_auto" not in chat and pick(chat) == ("auto_edit", False, None, None)
+    assert "lead_auto" not in chat and pick(chat) == ("full_auto", False, None, None)
 
 
 def test_automatic_sent_by_a_script_is_refused_in_settings_and_ignored_by_a_chat(
@@ -164,7 +164,7 @@ def test_a_new_kolonis_chats_start_as_before(client, project_dir):
         client.post(f"/api/projects/{pid}/conversations", headers=OWN).json(),
     )
     for chat in made:
-        assert pick(chat) == ("auto_edit", False, None, None)
+        assert pick(chat) == ("full_auto", False, None, None)
 
 
 @pytest.mark.parametrize("route", ["chats", "folder", "plain"])
@@ -188,7 +188,7 @@ def test_a_chat_starts_at_settings_level_only_from_the_apps_own_page(
 
 
 @pytest.mark.parametrize("route", ["chats", "folder", "plain"])
-@pytest.mark.parametrize("level", ["auto_edit", "full_auto"])
+@pytest.mark.parametrize("level", ["full_auto"])
 def test_the_page_starts_a_chat_at_the_level_it_picked(client, project_dir, route, level):
     """A chat is born with what the page picked for it: the level picked in the message box
     before there was a chat, or To-do's Plan it in a chat's Auto-edit files - above Settings'
@@ -196,7 +196,7 @@ def test_the_page_starts_a_chat_at_the_level_it_picked(client, project_dir, rout
     pid, prov = _project(client, project_dir), _provider(client)
     set_settings(
         client,
-        new_chat_mode="auto_edit",
+        new_chat_mode="full_auto",
         new_chat_plan_first=True,
         new_chat_provider_id=prov,
         new_chat_model_id="big",
@@ -236,12 +236,12 @@ def test_a_chat_asked_for_from_elsewhere_takes_of_the_body_only_what_narrows(
     asked = {"permission_mode": "full_auto", "plan_first": False}
     made = _made(client, route, pid, headers, **asked, provider_id=prov, lead_effort="max")
     assert made.status_code == 201, made.text
-    assert pick(made.json()) == ("auto_edit", True, None, None)
+    assert pick(made.json()) == ("full_auto", True, None, None)
     assert made.json()["lead_effort"] is None
     set_settings(client, new_chat_plan_first=False)
     set_settings(client, new_chat_mode="full_auto")
     planned = _made(client, route, pid, headers, plan_first=True, permission_mode="full_auto")
-    assert pick(planned.json())[:2] == ("auto_edit", True)
+    assert pick(planned.json())[:2] == ("full_auto", True)
     assert _chats(client) == before + 2
 
 
@@ -274,41 +274,41 @@ def test_a_chat_you_start_takes_what_settings_say_and_then_keeps_its_own(client,
     pid, prov = _project(client, project_dir), _provider(client)
     set_settings(
         client,
-        new_chat_mode="auto_edit",
+        new_chat_mode="full_auto",
         new_chat_plan_first=True,
         new_chat_provider_id=prov,
         new_chat_model_id="big",
     )
     first = _chat(client, pid)
-    assert pick(first) == ("auto_edit", True, prov, "big")
+    assert pick(first) == ("full_auto", True, prov, "big")
     made = client.post(f"/api/projects/{pid}/conversations", headers=OWN).json()
     assert pick(made) == pick(first)  # (the other route makes the same)
     # its own from here: a chat's change changes no setting, a setting's change no chat made before
     lowered = client.patch(
-        f"/api/conversations/{first['id']}", json={"permission_mode": "auto_edit"}, headers=OWN
+        f"/api/conversations/{first['id']}", json={"permission_mode": "full_auto"}, headers=OWN
     )
     assert lowered.status_code == 200, lowered.text
-    assert client.get("/api/settings").json()["new_chat_mode"] == "auto_edit"
+    assert client.get("/api/settings").json()["new_chat_mode"] == "full_auto"
     set_settings(client, new_chat_mode="full_auto", new_chat_plan_first=False)
     kept = client.get(f"/api/conversations/{made['id']}").json()["conversation"]
-    assert (kept["permission_mode"], kept["plan_first"]) == ("auto_edit", True)
+    assert (kept["permission_mode"], kept["plan_first"]) == ("full_auto", True)
     assert pick(_chat(client, pid))[:2] == ("full_auto", False)
 
 
 def test_a_chat_with_no_folder_takes_plan_first_and_plans_once_moved(client, project_dir):
     pid = _project(client, project_dir)
-    set_settings(client, new_chat_mode="auto_edit", new_chat_plan_first=True)
+    set_settings(client, new_chat_mode="full_auto", new_chat_plan_first=True)
     plain = _chat(client)
-    assert pick(plain)[:2] == ("auto_edit", True)
+    assert pick(plain)[:2] == ("full_auto", True)
     moved = client.patch(f"/api/conversations/{plain['id']}", json={"project_id": pid}, headers=OWN)
     assert moved.status_code == 200, moved.text
     # (its level and Plan first go with it: its next message is a plan turn - `post_message`)
-    assert (moved.json()["permission_mode"], moved.json()["plan_first"]) == ("auto_edit", True)
+    assert (moved.json()["permission_mode"], moved.json()["plan_first"]) == ("full_auto", True)
 
 
-def test_a_chat_asked_for_from_elsewhere_stays_at_auto_edit_moved_or_raised(client, project_dir):
-    """A move applies nothing of Settings again (and is the user's alone); raising the level is
-    the user's, as before."""
+def test_a_chat_asked_for_from_elsewhere_is_at_full_auto_moved_or_not(client, project_dir):
+    """A move applies nothing of Settings again (and is the user's alone); one level since 0.2.1:
+    the level it is at is no raise, from anywhere."""
     pid = _project(client, project_dir)
     set_settings(client, new_chat_mode="full_auto")
     plain = _chat(client, headers=NO_ORIGIN)
@@ -316,15 +316,15 @@ def test_a_chat_asked_for_from_elsewhere_stays_at_auto_edit_moved_or_raised(clie
     assert client.patch(url, json={"project_id": pid}, headers=NO_ORIGIN).status_code == 403
     moved = client.patch(url, json={"project_id": pid}, headers=OWN)
     assert moved.status_code == 200, moved.text
-    assert moved.json()["permission_mode"] == "auto_edit"
-    raised = client.patch(url, json={"permission_mode": "full_auto"}, headers=NO_ORIGIN)
-    assert raised.status_code == 403
-    assert client.get(url).json()["conversation"]["permission_mode"] == "auto_edit"
+    assert moved.json()["permission_mode"] == "full_auto"
+    same = client.patch(url, json={"permission_mode": "full_auto"}, headers=NO_ORIGIN)
+    assert same.status_code == 200, same.text
+    assert client.get(url).json()["conversation"]["permission_mode"] == "full_auto"
 
 
 def test_no_chat_takes_a_message_from_no_page_however_it_was_made(make_client, project_dir):
     """The two rules meet: a chat the page starts at Settings' Full auto takes no message from no
-    page (403); one started from no page is at Auto-edit files, and takes none either (0.2.0)."""
+    page (403); one started from no page is at Full auto too, and takes none either (0.2.0)."""
     client, model = make_client([cmd()])
     pid = _project(client, project_dir)
     set_settings(client, new_chat_mode="full_auto")
@@ -336,7 +336,7 @@ def test_no_chat_takes_a_message_from_no_page_however_it_was_made(make_client, p
     assert sent.status_code == 403, sent.text
     assert model.calls == []
     elsewhere = _made(client, "chats", pid, NO_ORIGIN).json()
-    assert elsewhere["permission_mode"] == "auto_edit"
+    assert elsewhere["permission_mode"] == "full_auto"
     url = f"/api/conversations/{elsewhere['id']}/messages"
     sent = client.post(url, json={"content": "run the tests"}, headers=NO_ORIGIN)
     assert sent.status_code == 403, sent.text

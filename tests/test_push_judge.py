@@ -668,16 +668,6 @@ def test_with_no_model_for_your_words_main_is_its_card_at_once(
     assert not [one for one in ran if added & set(one) and "--get-url" not in one], ran
 
 
-@pytest.mark.parametrize("mode", ["auto_edit"])
-def test_ask_and_auto_edit_keep_the_lists_card(judging, wait_run, pushed, mode):
-    client, _lead, judge, executor = judging([cmd("git push"), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed, mode=mode)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["danger"] == harms("git push") and asked["judged"] is None
-    assert judge.calls == [] and executor.started == []
-
-
 @pytest.mark.parametrize("why", ["no model", "switch off"])
 def test_with_no_judge_to_decide_it_is_the_lists_card(judging, wait_run, pushed, monkeypatch, why):
     client, _lead, judge, executor = judging([cmd("git push"), text("left")], [], [])
@@ -795,7 +785,7 @@ def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_look
     pid, cid, run_id = go(client, pushed)
     assert looked.wait(scaled(10))
     path, body = (
-        (f"/api/conversations/{cid}", {"permission_mode": "auto_edit"})
+        (f"/api/conversations/{cid}", {"permission_mode": "full_auto"})
         if changed == "level"
         else ("/api/settings", {"full_auto_judge": False})
     )
@@ -910,7 +900,6 @@ def test_a_plain_push_at_the_projects_top_is_the_judges_to_take(judging, pushed,
     runner = client.app.state.runner
     pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    monkeypatch.setattr(runner, "_full_auto", lambda _ctx: True)
     monkeypatch.setitem(runner._git_at, "r", {"push": at_start(pushed)})
     ctx = Ctx(run_id="r", cid=cid, root=str(pushed), agent_id="a", role="Lead", tools=(), depth=0)
     found = (harms("git push", False), None)

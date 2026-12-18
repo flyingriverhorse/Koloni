@@ -286,7 +286,7 @@ def test_asked_a_merge_waits_for_the_users_files_in_the_way_and_discard_drops_th
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), held.step(text("A done"))],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     started(held)
     held.wait_partial()
@@ -313,7 +313,7 @@ def test_asked_a_merge_waits_for_the_users_files_in_the_way_and_discard_drops_th
     assert len(worktrees(repo)) == 1 and (repo / "notes.txt").read_text() == "mine\n"
 
 
-def test_below_full_auto_the_card_waits_with_no_test_run_and_the_merge_goes_in_on_their_yes(
+def test_at_full_auto_the_card_waits_with_no_test_run_and_the_merge_goes_in_on_their_yes(
     make_client, wait_run, repo
 ):
     client, cid, run_id = on_branch(
@@ -321,7 +321,7 @@ def test_below_full_auto_the_card_waits_with_no_test_run_and_the_merge_goes_in_o
         repo,
         [step(edit("two", "TWO-agent")), own_test("TWO-agent"), text("A done")],
         project=root_runs(f"{RUNS} -s"),  # (-s: what check.py prints is in its output)
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     wait_run(client, cid, run_id, timeout=LONG)  # (the turn ends: its card waits)
     merge = card(client, cid, "kept")
@@ -465,9 +465,7 @@ def test_a_file_holding_a_secret_given_this_turn_is_not_committed_and_says_why(r
     (copy.root / "b.txt").write_text("plain\n")
     assert _secret_in(copy, "a.txt") and not _secret_in(copy, "b.txt")
     git.commit_branch(copy.root, copy.branch, ["b.txt"], "m", runtime / "no-hooks")
-    files = _branch_files(
-        copy, git.branch_look(repo, copy.branch), "full_auto", {"a.txt": SECRET_IN_COPY}
-    )
+    files = _branch_files(copy, git.branch_look(repo, copy.branch), {"a.txt": SECRET_IN_COPY})
     assert files["a.txt"]["state"] == "refused" and files["a.txt"]["note"] == SECRET_IN_COPY
     assert files["b.txt"]["state"] == "ready" and files["b.txt"]["note"] is None
 
@@ -1572,7 +1570,7 @@ def test_a_branch_kept_after_its_merge_stays(make_client, wait_run, repo):
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     merge = kept(client, cid, wait_run, run_id)
     assert (
@@ -1598,7 +1596,7 @@ def test_a_branch_is_not_kept_where_its_agents_commits_hold_a_secret(
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     merge = kept(client, cid, wait_run, run_id)
     assert (
@@ -1694,7 +1692,7 @@ def test_a_github_branch_card_offers_open_pull_request_and_its_click_pushes_it(
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     merge = kept(client, cid, wait_run, run_id)
     assert merge["branch"]["pr_offered"] is True and gh_calls(log) == []  # (git's config alone)
@@ -1951,7 +1949,7 @@ def test_open_pull_request_where_gh_cannot_open_one_pushes_nothing_and_says_why(
         make_client,
         repo,
         [step(edit("two", "TWO-agent")), text("A done")],
-        permission_mode="auto_edit",
+        permission_mode="full_auto",
     )
     merge = kept(client, cid, wait_run, run_id)
     pushed_main(repo)

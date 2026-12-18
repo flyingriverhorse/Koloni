@@ -49,32 +49,30 @@ beforeEach(() => useApp.setState({ providers: [local, second, off] }))
 
 const group = () => screen.getByRole('group', { name: 'A new chat starts with' })
 
-test('A new chat starts with: as a new KOLONİ has it - Auto-edit files, no Plan first, the Models page’s first; nothing to save', () => {
+test('A new chat starts with: as a new KOLONİ has it - Full auto, no Plan first, the Models page’s first; nothing to save', () => {
   renderApp(vi.fn())
-  expect(within(group()).getByLabelText('Permission level')).toHaveValue('auto_edit')
+  // (one level since 0.2.1: no level to pick - the row is back where there are two)
+  expect(within(group()).queryByLabelText('Permission level')).toBeNull()
   expect(within(group()).getByRole('checkbox', { name: /^Plan first/ })).not.toBeChecked()
   expect(within(group()).getByLabelText('Model')).toHaveDisplayValue('Models page’s first (now: Local · small)')
   expect(within(group()).queryByRole('checkbox', { name: /^Orchestrator model: automatic/ })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  expect(document.querySelector('.set-said')!.textContent).toContain('A new chat starts at Auto-edit files.')
+  expect(document.querySelector('.set-said')!.textContent).toContain('A new chat starts at Full auto.')
   // (unlike the rows over it, which every chat follows: only the chats started from now on)
   expect(
     screen.getByText(
-      'Only chats you start from now on. A chat made before keeps its own level, Plan first and model - change those under its message box.',
+      'Only chats you start from now on. A chat made before keeps its own Plan first and model - change those under its message box.',
     ),
   ).toBeVisible()
 })
 
-test('each of the three is sent when changed, the model as its provider and name; the Models page’s first sends both null', async () => {
+test('each of the two is sent when changed, the model as its provider and name; the Models page’s first sends both null', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
-  await userEvent.selectOptions(within(group()).getByLabelText('Permission level'), 'full_auto')
   await userEvent.click(within(group()).getByRole('checkbox', { name: /^Plan first/ }))
   await userEvent.selectOptions(within(group()).getByLabelText('Model'), 'Second · big')
-  expect(screen.getByRole('status')).toHaveTextContent('New chats’ permission level')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({
-    new_chat_mode: 'full_auto',
     new_chat_plan_first: true,
     new_chat_provider_id: 'second',
     new_chat_model_id: 'big',
@@ -87,30 +85,23 @@ test('each of the three is sent when changed, the model as its provider and name
   expect(onSave).toHaveBeenLastCalledWith({ new_chat_provider_id: null, new_chat_model_id: null })
 })
 
-test('Full auto says commands run on this machine without asking, in every chat you start', () => {
-  renderApp(vi.fn(), { new_chat_mode: 'full_auto' })
-  expect(screen.getByText('Commands run on this machine without asking. In every chat you start.')).toBeVisible()
-  // (0.2.0: no 'no checks' line - After a change is gone)
-  expect(screen.queryByText(/no checks/)).toBeNull()
-})
-
 test('a model that cannot be used now stays chosen and says so; a new chat starts on the Models page’s first', () => {
   renderApp(vi.fn(), { new_chat_provider_id: 'second', new_chat_model_id: 'old' })
   expect(within(group()).getByLabelText('Model')).toHaveDisplayValue('old (cannot be used now)')
   expect(screen.getByText(/^Your choice, old, cannot be used now/)).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  expect(document.querySelector('.set-said')!.textContent).toContain('A new chat starts at Auto-edit files.')
+  expect(document.querySelector('.set-said')!.textContent).toContain('A new chat starts at Full auto.')
 })
 
 test('the section’s sentence says what a new chat starts with', () => {
   renderApp(vi.fn(), {
-    new_chat_mode: 'auto_edit',
+    new_chat_mode: 'full_auto',
     new_chat_plan_first: true,
     new_chat_provider_id: 'second',
     new_chat_model_id: 'big',
   })
   expect(document.querySelector('.set-said')!.textContent).toContain(
-    'A new chat starts at Auto-edit files, planning first, on Second · big.',
+    'A new chat starts at Full auto, planning first, on Second · big.',
   )
 })
 
@@ -156,9 +147,7 @@ test('a model its provider does not run with stays chosen and says so', () => {
 })
 
 test('the sentence leaves out what a new chat does not start with', () => {
-  expect(newChatSaid({ mode: 'auto_edit', planFirst: false, model: null })).toBe(
-    'A new chat starts at Auto-edit files.',
-  )
+  expect(newChatSaid({ mode: 'full_auto', planFirst: false, model: null })).toBe('A new chat starts at Full auto.')
   expect(newChatSaid({ mode: 'full_auto', planFirst: false, model: 'Local · small' })).toBe(
     'A new chat starts at Full auto, on Local · small.',
   )

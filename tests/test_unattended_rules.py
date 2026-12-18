@@ -146,13 +146,6 @@ def test_a_living_agent_at_full_auto_meets_the_cards_and_the_judge_of_any_turn(
     assert outcome(client, judge, cid) == LINES[name][1]
 
 
-@pytest.mark.parametrize("name", ["N1 a shell's line", "N2 an install", "N19b a disposable delete"])
-def test_below_full_auto_a_living_agent_stops_at_its_first_command(judging, project_dir, name):  # noqa: F811
-    (project_dir / "build").mkdir()
-    client, judge, cid = living_coder_runs(judging, project_dir, LINES[name][0], "auto_edit")
-    assert outcome(client, judge, cid) == "card"
-
-
 @pytest.mark.parametrize("name", list(LINES))
 def test_a_woken_answer_at_full_auto_meets_the_same_rules(judging, project_dir, name):  # noqa: F811
     (project_dir / "build").mkdir()
@@ -183,12 +176,10 @@ def test_n5_a_living_agents_mcp_call_waits_on_its_card_at_full_auto(
     assert events(record, "call") == []  # (nothing reached the server: it waits for the user)
 
 
-@pytest.mark.parametrize("mode", ["full_auto", "auto_edit"])
-def test_n4_claude_codes_own_shell_is_judged_at_full_auto_and_asked_below(
+def test_n4_claude_codes_own_shell_is_judged_at_full_auto(
     claude_app,  # noqa: F811
     wait_run,
     project_dir,
-    mode,
 ):
     # (the night refused a CLI whose own shell is not held to its copy; the day judges its line)
     line = "cd ~ && echo x > koloni-n4.txt"
@@ -197,11 +188,7 @@ def test_n4_claude_codes_own_shell_is_judged_at_full_auto_and_asked_below(
         default_steps=[said("fine")],
     )
     judged_by_local(client, cli)
-    _pid, cid, run_id = begin(client, project_dir, "tidy up", provider=cli, mode=mode)
-    if mode == "auto_edit":
-        status, _output = first_command(client, cid)
-        assert status == "proposed"
-        return
+    _pid, cid, run_id = begin(client, project_dir, "tidy up", provider=cli, mode="full_auto")
     snap = wait_run(client, cid, run_id, 30)
     (ran,) = snap["commands"]
     assert (ran["command"], ran["origin"], ran["status"]) == (line, "cli", "exited")

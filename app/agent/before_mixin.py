@@ -423,15 +423,9 @@ class BeforeMixin:
             held.rows.append(row)
 
     def _may_rerun(self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun) -> bool:
-        """Whether `run` may be run again - alone, or on the old code - with no card: at Full
-        auto in a turn the user watches, or where it goes unasked (`_runs_unasked`: the user's
-        own command; while the user is away, any but a line the Orchestrator named that is no
-        ordinary work). A named line whose card was said yes to is not: no second card is raised
-        for it."""
-        how = self._may_run_tests(ctx, run)
-        return (
-            how == "run" or how == "ask" and (self._full_auto(ctx) or self._runs_unasked(ctx, run))
-        )
+        """Whether `run` may be run again - alone, or on the old code - with no card: where it may
+        run at all (`_may_run_tests`)."""
+        return self._may_run_tests(ctx, run) in ("run", "ask")
 
     async def _run_aside(
         self: "AgentRunner", ctx: Ctx, held: "Proof", run: TestRun, place=None
@@ -441,7 +435,6 @@ class BeforeMixin:
         how = self._may_run_tests(ctx, run)
         if how not in ("run", "ask"):
             return None
-        held.yes.setdefault(run.cwd, set()).add(run.command.strip())
         held.place = place
         try:
             return await self._run_tests(ctx, run, how, held, None)

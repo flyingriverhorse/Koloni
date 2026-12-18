@@ -5222,11 +5222,11 @@ _git_looks = git_reads.looks  # (git's that only read: `git_reads`)
 def only_reads(command: str) -> bool:
     """Whether a command only reads or lists what it names in the folder it runs in: one plain
     command (`Get-Content x`, `ls src`, `git diff`), naming no secret file, nothing outside the
-    folder, and no search of the whole folder or listing of every folder below. Below Full auto it
-    runs unasked. shortcut: a table of programs, not a sandbox; `rg foo a.py` is judged a folder
-    search and asked - tell a named file apart if that is met. shortcut: git's diff and log run a
-    diff driver or textconv set in its config; writing .git or running `git config` is asked, so one
-    got there only on the user's word. Where git's may run unasked: `reads_here`."""
+    folder, and no search of the whole folder or listing of every folder below. shortcut: a table of
+    programs, not a sandbox; `rg foo a.py` is judged a folder search and asked - tell a named file
+    apart if that is met. shortcut: git's diff and log run a diff driver or textconv set in its
+    config; writing .git or running `git config` is asked, so one got there only on the user's word.
+    Where git's may run unasked: `reads_here`."""
     # (`_harm`, not `danger`: a read of AGENTS.md is a read - `names_standing` asks this)
     if (
         not is_plain(git_reads.inert(command))  # (`HEAD~1`, a format's `%H`: inert to a shell)
@@ -5281,7 +5281,7 @@ def only_looks(command: str) -> bool:
 
 
 def reads_here(command: str, root: Path, at_root: bool, cwd: str = ".") -> bool:
-    """Whether a command runs unasked below Full auto (`only_reads`): git's only at the root of the
+    """Whether a command only reads here (`only_reads`): git's only at the root of the
     folder it works in (a repository shaped in a folder below could set what git runs; the root
     itself shaped as a bare one: `looks_bare`) and while git tracks no file named as a secret
     there (`git_secret`) - its diff, log and show print a committed one's lines without naming it.
@@ -5916,7 +5916,7 @@ def harms(command: str, instructions: bool = True) -> str:
     (`_commands_in` opens one quoted level; a night job still asks through `runs_another`).
     shortcut: at Full auto this check is a courtesy for honest commands, not a wall against
     obfuscation - a name spliced or escaped (`r`i`, `& (gcm ri)`, `&('r'+'i')`, `$c='ri'; & $c`)
-    is not seen; Auto-edit is the wall (and `runs_another` at night).
+    is not seen, and no wall stands behind it (`runs_another` at night).
     shortcut: no harm is seen in `ssh host 'rm -rf /'`, `find . -exec rm {} ;` or `python -c
     "shutil.rmtree('..')"` - they run at Full auto, and are never put to the check of the user's
     words (no harm, no check); add them to `danger` / `_sends` when the user meets one. A line

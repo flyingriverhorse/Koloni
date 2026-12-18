@@ -11,13 +11,23 @@ import pytest
 
 from app import agent
 from app.agent import recover_interrupted
-from app.db.models import Agent, Command, Conversation, Message, Project, Run, ToolCall
+from app.db.models import (
+    Agent,
+    AllowedCommand,
+    Command,
+    Conversation,
+    Message,
+    Project,
+    Run,
+    ToolCall,
+)
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.llm.model_client import StepResult, ToolCallRequest
 from app.shell.command_runner import PATCH_REJECTED, WRITE_REJECTED, CommandRunner
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import start, start_in_mode, text
+from tests.test_judge_scenarios import begin, judging  # noqa: F401  (a fixture)
 
 
 def cmd(command="pytest -q", id="k1", **extra):
@@ -29,14 +39,19 @@ def approve(client, command_id, remember=False):
     return client.post(f"/api/commands/{command_id}/approve", json={"remember": remember})
 
 
-def test_ask_level_waits_then_runs_once(make_client, wait_run, project_dir):
+# A line that is a card at Full auto: it deletes (`harms`).
+HARMS = "rm -rf build"
+
+
+def test_a_card_waits_then_runs_once(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([Script(["2 passed\n"], exit_code=0)])
-    client, model = make_client([cmd(), text("They pass.")], executor=executor)
+    client, model = make_client([cmd(HARMS), text("They pass.")], executor=executor)
     cid, run_id = start(client, project_dir, "run the tests")
     snap = wait_status(client, cid, "waiting_approval")
     command = snap["commands"][0]
-    assert (command["status"], command["command"], command["cwd"]) == ("proposed", "pytest -q", ".")
-    assert (command["location"], command["suggested_prefix"]) == ("host", "pytest")
+    assert (command["status"], command["command"], command["cwd"]) == ("proposed", HARMS, ".")
+    # (a delete's card offers no rule)
+    assert (command["location"], command["suggested_prefix"]) == ("host", "")
     # (0.1.11: no limit unless the user set one or the call asks for one - 0 on its record)
     assert command["timeout_seconds"] == 0 and executor.started == []
 
@@ -49,59 +64,8 @@ def test_ask_level_waits_then_runs_once(make_client, wait_run, project_dir):
     result = model.calls[1][-1]["content"]
     assert result.startswith("exit code 0 (") and result.endswith("2 passed\n")
     assert snap["allowed_commands"] == []
-    assert executor.started == [("pytest -q", str(project_dir.resolve()))]
+    assert executor.started == [(HARMS, str(project_dir.resolve()))]
     assert snap["runs"][0]["status"] == "completed"
-
-
-def test_always_run_adds_the_rule_and_skips_the_next_ask(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([Script(["a"]), Script(["b"]), Script(["c"])])
-    client, _ = make_client(
-        [
-            cmd("pytest -q", "k1"),
-            cmd("pytest -q tests", "k2"),
-            cmd("pytest; rm x", "k3"),
-            text("done"),
-        ],
-        executor=executor,
-    )
-    cid, run_id = start(client, project_dir)
-    first = wait_status(client, cid, "waiting_approval")["commands"][0]
-    approve(client, first["id"], remember=True)
-
-    # the second pytest runs without a question; the chained one asks again
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [c["status"] for c in snap["commands"]] == ["exited", "exited", "proposed"]
-    assert [r["prefix"] for r in snap["allowed_commands"]] == ["pytest"]
-    approve(client, snap["commands"][2]["id"])
-    wait_run(client, cid, run_id)
-    assert len(executor.started) == 3
-
-
-def test_a_card_says_why_a_rule_whose_words_begin_its_line_does_not_cover_it(
-    make_client, wait_run, project_dir
-):
-    """F394: the card of a line a rule's words begin, kept off by an option past them, said only
-    "Run once · Reject · Details" - now it says why, in KOLONİ's words (not the line's)."""
-    from app.shell.cards import OPTION_WHY
-
-    executor = ScriptedExecutor([Script(["a"]), Script(["b"])])
-    client, _ = make_client(
-        [cmd("pytest -q", "k1"), cmd("pytest -p evil096 tests", "k2"), text("done")],
-        executor=executor,
-    )
-    cid, run_id = start(client, project_dir)
-    approve(client, wait_status(client, cid, "waiting_approval")["commands"][0]["id"], True)
-    snap = wait_status(client, cid, "waiting_approval")
-    card = snap["commands"][1]
-    assert card["status"] == "proposed" and card["suggested_prefix"] == ""
-    assert card["danger"] == (
-        f"your rule “pytest” does not cover this line: {OPTION_WHY} - run it once or reject it"
-    )
-    assert "evil096" not in card["danger"]
-    with client.app.state.session_factory() as session:
-        assert session.get(Command, card["id"]).asked_reason == "rule"
-    approve(client, card["id"])
-    wait_run(client, cid, run_id)
 
 
 def test_reject_tells_the_model_it_was_the_users_decision(make_client, wait_run, project_dir):
@@ -120,22 +84,25 @@ def test_reject_tells_the_model_it_was_the_users_decision(make_client, wait_run,
     assert executor.started == []
 
 
+@pytest.mark.judge
 @pytest.mark.parametrize(
     "patch",
     ["git apply --whitespace=fix fix.diff", "$patch = @'\n*** Begin Patch\n'@\napply_patch $patch"],
 )
 def test_a_patch_command_refused_says_to_change_the_file_with_the_file_tools(
-    make_client, wait_run, project_dir, patch
+    judging, wait_run, project_dir, patch
 ):
     # B-389 (R187, live): refused, the agent gave its change up instead of using edit_file.
-    client, model = make_client([cmd(patch), text("Understood.")], executor=ScriptedExecutor([]))
-    cid, run_id = start(client, project_dir)
+    # (Its card at Full auto: the judge's "risky", where the user said Ask me.)
+    verdict = text(json.dumps({"verdict": "risky", "why": "It changes files."}), i=30, o=10)
+    client, model, _judge, _executor = judging([cmd(patch), text("Understood.")], [verdict], [])
+    _pid, cid, run_id = begin(client, project_dir, "fix it", risky="ask")
     command = wait_status(client, cid, "waiting_approval")["commands"][0]
     client.post(f"/api/commands/{command['id']}/reject")
     wait_run(client, cid, run_id)
     said = model.calls[1][-1]["content"]
     assert said == PATCH_REJECTED and "make it with edit_file / write_file" in said
-    # (Not "theirs to refuse": at Auto-edit and Full auto a file change is not asked.)
+    # (Not "theirs to refuse": at Full auto a file change is not asked.)
     assert "refuse" not in said
 
 
@@ -225,12 +192,6 @@ def test_a_refusal_forbids_that_action_only_and_says_to_carry_on(refusal):
     ), refusal
     assert (agent.CARRY_ON in refusal) is (refusal is not agent.READ_ONLY_WRITE), refusal
     assert "stop" not in refusal.lower(), refusal
-
-
-def test_auto_edit_level_still_asks_for_commands(make_client, project_dir):
-    client, _ = make_client([cmd()], executor=ScriptedExecutor([Script([])]))
-    cid, _run_id = start_in_mode(client, project_dir, "auto_edit")
-    assert wait_status(client, cid, "waiting_approval")["commands"][0]["status"] == "proposed"
 
 
 def test_full_auto_runs_without_asking(make_client, wait_run, project_dir):
@@ -343,44 +304,21 @@ def test_a_command_runs_in_the_requested_subfolder(make_client, wait_run, projec
     assert executor.started == [("ls", str((project_dir / "pkg").resolve()))]
 
 
-def test_a_pending_command_still_needs_the_decision_after_the_level_goes_up(
-    make_client, wait_run, project_dir
-):
-    executor = ScriptedExecutor([Script(["ok"])])
-    client, _ = make_client([cmd(), text("done")], executor=executor)
+def test_a_rule_kept_from_before_is_removed_once(make_client, wait_run, project_dir):
+    # (At Full auto no card gives a plain command's rule: one kept from before, as a judge's
+    # test makes it.)
+    client, _ = make_client([text("one")], executor=ScriptedExecutor([]))
     cid, run_id = start(client, project_dir)
-    command = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (
-        client.patch(
-            f"/api/conversations/{cid}",
-            json={"permission_mode": "full_auto"},
-            headers={"Origin": "http://127.0.0.1:8790"},
-        ).status_code
-        == 200
-    )
-    time.sleep(0.2)
-    still = client.get(f"/api/conversations/{cid}").json()
-    assert still["commands"][0]["status"] == "proposed" and executor.started == []
-
-    approve(client, command["id"])
-    snap = wait_run(client, cid, run_id)
-    assert snap["commands"][0]["location"] == "host"
-
-
-def test_removing_a_rule_makes_the_command_ask_again(make_client, wait_run, project_dir):
-    executor = ScriptedExecutor([Script(["a"]), Script(["b"])])
-    client, _ = make_client([cmd(), text("one"), cmd(id="k2"), text("two")], executor=executor)
-    cid, run_id = start(client, project_dir)
-    first = wait_status(client, cid, "waiting_approval")["commands"][0]
-    approve(client, first["id"], remember=True)
-    snap = wait_run(client, cid, run_id)
-    rule = snap["allowed_commands"][0]
+    wait_run(client, cid, run_id)
+    with client.app.state.session_factory() as session:
+        pid = session.get_one(Conversation, cid).project_id
+        session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix="pytest"))
+        session.commit()
+    (rule,) = client.get(f"/api/conversations/{cid}").json()["allowed_commands"]
 
     assert client.delete(f"/api/allowed-commands/{rule['id']}").status_code == 204
     assert client.delete(f"/api/allowed-commands/{rule['id']}").status_code == 404
-    client.post(f"/api/conversations/{cid}/messages", json={"content": "again"})
-    snap = wait_status(client, cid, "waiting_approval")
-    assert snap["allowed_commands"] == [] and snap["commands"][1]["status"] == "proposed"
+    assert client.get(f"/api/conversations/{cid}").json()["allowed_commands"] == []
 
 
 def test_snapshot_and_sync_carry_live_output(make_client, project_dir, gate):
@@ -406,7 +344,7 @@ def test_snapshot_and_sync_carry_live_output(make_client, project_dir, gate):
 
 
 def test_approving_twice_or_after_the_run_ended_is_409(make_client, wait_run, project_dir):
-    client, _ = make_client([cmd(), text("done")], executor=ScriptedExecutor([Script(["ok"])]))
+    client, _ = make_client([cmd(HARMS), text("done")], executor=ScriptedExecutor([Script(["ok"])]))
     cid, run_id = start(client, project_dir)
     command = wait_status(client, cid, "waiting_approval")["commands"][0]
     assert approve(client, command["id"]).status_code == 200
@@ -418,7 +356,7 @@ def test_approving_twice_or_after_the_run_ended_is_409(make_client, wait_run, pr
 
 def test_cancel_while_a_command_waits_rejects_it(make_client, wait_run, project_dir):
     executor = ScriptedExecutor([])
-    client, _ = make_client([cmd()], executor=executor)
+    client, _ = make_client([cmd(HARMS)], executor=executor)
     cid, run_id = start(client, project_dir)
     wait_status(client, cid, "waiting_approval")
     client.post(f"/api/runs/{run_id}/cancel")

@@ -101,10 +101,10 @@ from app.todo.topics import title_from
 from app.workspace import attachments, named_folders, project_map
 
 router = APIRouter(prefix="/api", tags=["conversations"])
-# The permission levels, from the one that asks most to the one that asks nothing.
-LEVELS = ("auto_edit", "full_auto")
+# The permission levels, from the narrowest up (one since 0.2.1: Auto-edit is gone).
+LEVELS = ("full_auto",)
 # Each level as the page names it under the message box (`chat/levels.ts` LEVELS).
-LEVEL_NAMES = {"auto_edit": "Auto-edit files", "full_auto": "Full auto"}
+LEVEL_NAMES = {"full_auto": "Full auto"}
 # A chat above the level the box showed as the user acted (`refuse_above_shown`).
 ABOVE_SHOWN = (
     "Nothing was done: this chat is at {now} now, and the box showed {shown}. "
@@ -190,9 +190,9 @@ def _made(
     """A new chat as Settings › How agents work › A new chat starts with says (`new_chat`) - its
     level only where the request is from the app's own page: one that says nothing of where it
     is from (a command an agent runs against the app's address) is not the user's, and its chat
-    starts at Auto-edit files (raising a chat's level is the user's alone, `patch_conversation`;
-    a message, too, `post_message`). What the page picked for it (`NewChatIn`) is taken in place
-    of Settings'; from elsewhere only Plan first on, which narrows."""
+    starts at the lowest level, Full auto (raising a chat's level is the user's alone,
+    `patch_conversation`; a message, too, `post_message`). What the page picked for it (`NewChatIn`)
+    is taken in place of Settings'; from elsewhere only Plan first on, which narrows."""
     project = session.get(Project, project_id) if project_id is not None else None
     if project_id is not None and project is None:
         raise HTTPException(404, "project not found")
@@ -499,7 +499,6 @@ async def snapshot(
         "allowed_web": [allowed_web_out(rule) for rule in web_rules],
         "agents": [agent_out(agent) for agent in agents],
         "channel_messages": [channel_message_out(message) for message in channel],
-        "pending_roles": request.app.state.runner.pending_roles(conversation_id),
         "pending_skills": request.app.state.runner.pending_skills(conversation_id),
         "questions": [question_out(question) for question in questions],
         "discussions": [discussion_out(session, talk) for talk in discussions],
@@ -839,8 +838,7 @@ async def patch_conversation(
     """Change a chat's title, folder, permission level, settings, archived mark or model.
     From a request that does not say it is from the app's own page only the title, a lower
     level, Plan first on, page scripts off and fewer folders to write in are taken; any other
-    change is 403 from there. A level other than Full auto is 409 while an agent works with its
-    own tools."""
+    change is 403 from there."""
     conversation = _conversation(session, conversation_id)
     # (put away while an agent of it works on: stop it first, as for a move or a delete)
     if body.archived and (why := outlived(session, Run.conversation_id == conversation.id)):
@@ -858,13 +856,6 @@ async def patch_conversation(
             # of an MCP server's tool neither: the user's to give from the app's own
             # page, not a command's that an agent runs against the app's address.
             require_own_origin(request)
-        lowering = body.permission_mode != "full_auto"
-        if lowering and request.app.state.runner.native_active(conversation_id):
-            raise HTTPException(
-                409,
-                "An agent is working with its own tools, which KOLONİ cannot stop to ask "
-                "about. Stop the turn before lowering the permission level.",
-            )
         conversation.permission_mode = body.permission_mode
     _change_switches(request, conversation, body)
     _change_teams(session, request, conversation, body)

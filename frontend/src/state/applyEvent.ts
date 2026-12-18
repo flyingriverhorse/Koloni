@@ -14,7 +14,6 @@ import type {
   InjectionWarning,
   Merge,
   Message,
-  PendingRole,
   PendingSkill,
   Question,
   Run,
@@ -42,8 +41,6 @@ export interface ConvState {
   allowedWeb: AllowedWeb[]
   agents: Agent[]
   channelMessages: ChannelMessage[]
-  /** Roles an agent asked to create and you have not decided on yet. */
-  pendingRoles: PendingRole[]
   /** Skills an agent asked to add and you have not decided on yet. */
   pendingSkills: PendingSkill[]
   /** Everything agents asked you, answered or not. */
@@ -129,7 +126,6 @@ function workOf(s: Snapshot) {
     allowedWeb: s.allowed_web ?? [],
     agents: s.agents,
     channelMessages: s.channel_messages,
-    pendingRoles: s.pending_roles,
     // (A server from before skills sends none.)
     pendingSkills: s.pending_skills ?? [],
   }
@@ -293,18 +289,9 @@ function sharedEvent(state: ConvState, type: string, payload: unknown): ConvStat
   }
 }
 
-/** A role or a skill an agent asked for, and your decision on it. */
+/** A skill an agent asked for, and your decision on it. */
 function requestEvent(state: ConvState, type: string, payload: unknown): ConvState | null {
   switch (type) {
-    case 'role_request.created': {
-      const request = payload as PendingRole
-      const others = state.pendingRoles.filter(r => r.tool_call_id !== request.tool_call_id)
-      return { ...state, pendingRoles: [...others, request] }
-    }
-    case 'role_request.resolved': {
-      const { tool_call_id } = payload as { tool_call_id: string }
-      return { ...state, pendingRoles: state.pendingRoles.filter(r => r.tool_call_id !== tool_call_id) }
-    }
     case 'skill_request.created': {
       const request = payload as PendingSkill
       const others = state.pendingSkills.filter(r => r.tool_call_id !== request.tool_call_id)

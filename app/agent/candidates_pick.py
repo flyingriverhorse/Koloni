@@ -251,10 +251,10 @@ def card(
     return text, [won]
 
 
-def no_card(runner: "AgentRunner", run_id: str, full: bool, options: list[str]) -> bool:
+def no_card(options: list[str]) -> bool:
     """Whether a row's card of one option is KOLONİ's word, asked of nobody (`_step_over`): a
-    pick's, at every level (`card` kept its names), and any at Full auto."""
-    return len(options) == 1 and (full or run_id in runner._pick_names)
+    pick's (`card` kept its names), a failed step's."""
+    return len(options) == 1
 
 
 def _counted(runner: "AgentRunner", state: dict, agents: list[str]) -> dict | None:

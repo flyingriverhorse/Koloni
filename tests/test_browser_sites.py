@@ -1,6 +1,7 @@
 """K-tarayici-disari A1: the agent's browser opens the sites the user allows - a project's list
-(`allowed_web` kind "page"), each site with its Ask first mark; one not on it, or marked, on the
-web card at every level; never in a turn nobody watches. A site is faked by a name of a test's
+(`allowed_web` kind "page"), each site with its Ask first mark; one marked on the web card, one not
+on it opened unasked at Full auto (the one level since 0.2.1) and not listed; never in a turn
+nobody watches. A site is faked by a name of a test's
 own (site.test) for a server on loopback: the stand-in browser fetches it there, the real Chrome
 is told so by --host-resolver-rules. Nothing reaches the network."""
 
@@ -279,53 +280,6 @@ def _allow(client, cid, host, ask_first=False):
     return rule
 
 
-def test_a_site_not_on_the_list_is_asked_and_allow_this_site_keeps_it_for_the_project(
-    fake, site, make_client, wait_run, project_dir
-):
-    port, asked = site
-    url = f"http://site.test:{port}/?token=abc"
-    open_it = step(call("browser_open", {"url": url}, "b1"))
-    client, pid, cid = _setup(
-        make_client,
-        project_dir,
-        [
-            open_it,
-            step(call("browser_read", {}, "b2")),
-            text("done"),
-            step(call("browser_open", {"url": f"http://site.test:{port}/two"}, "b3")),
-            text("done"),
-        ],
-        "auto_edit",
-    )
-    run_id = _go(client, cid)
-    card = _asked(client, cid)
-    # Below Full auto a site not on the list is the user's to say.
-    assert (card["kind"], card["host"], card["method"]) == ("page", "site.test", "GET")
-    assert asked == []  # (nothing opened before the yes)
-    assert (
-        client.post(f"/api/web-requests/{card['id']}/approve", json={"remember": True}).status_code
-        == 200
-    )
-    snap = wait_run(client, cid, run_id)
-    made = _calls(client, cid)
-    assert made["browser_open"]["status"] == "succeeded", made["browser_open"]["result"]
-    assert made["browser_open"]["result"].startswith(f"opened {url} - Site")
-    assert "SITE-MARKER" in made["browser_read"]["result"]
-    (rule,) = snap["allowed_web"]
-    assert (rule["kind"], rule["host"], rule["ask_first"]) == ("page", "site.test", False)
-    # (the address on the card's record is kept as a request's is)
-    assert "abc" not in snap["web_requests"][0]["target"]
-    # Another chat of the project opens it unasked: the site is the project's.
-    cid2 = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    assert [r["host"] for r in client.get(f"/api/conversations/{cid2}").json()["allowed_web"]] == [
-        "site.test"
-    ]
-    client.patch(f"/api/conversations/{cid2}", json={"permission_mode": "auto_edit"})
-    snap = wait_run(client, cid2, _go(client, cid2))
-    assert snap["web_requests"] == []
-    assert _calls(client, cid2)["browser_open"]["status"] == "succeeded"
-
-
 def test_a_site_marked_ask_first_is_asked_at_full_auto_and_this_time_keeps_no_rule(
     fake, site, make_client, wait_run, project_dir
 ):
@@ -349,7 +303,7 @@ def test_a_site_marked_ask_first_is_asked_at_full_auto_and_this_time_keeps_no_ru
     assert [(r["host"], r["ask_first"]) for r in snap["allowed_web"]] == [("site.test", True)]
 
 
-def test_an_allowed_site_opens_unasked_below_full_auto_and_a_no_is_on_record_as_denied(
+def test_an_allowed_site_opens_unasked_and_a_no_is_on_record_as_denied(
     fake, site, make_client, wait_run, project_dir
 ):
     port, asked = site
@@ -361,9 +315,10 @@ def test_an_allowed_site_opens_unasked_below_full_auto_and_a_no_is_on_record_as_
             step(call("browser_open", {"url": f"http://other.test:{port}/"}, "b2")),
             text("done"),
         ],
-        "auto_edit",
+        "full_auto",
     )
     _allow(client, cid, "site.test")
+    _allow(client, cid, "other.test", ask_first=True)  # (its card at Full auto)
     run_id = _go(client, cid)
     card = _asked(client, cid)
     assert card["host"] == "other.test"
@@ -550,32 +505,31 @@ def test_a_site_unlisted_or_marked_while_the_browser_runs_is_out_from_the_next_c
         step(call("browser_open", {"url": f"http://{host}.test:{port}/"}, f"b{n}"))
         for n, host in enumerate(("site", "other", "third", "fourth"))
     ]
-    client, _pid, cid = _setup(make_client, project_dir, [*opens, text("done")], "auto_edit")
+    client, _pid, cid = _setup(make_client, project_dir, [*opens, text("done")], "full_auto")
+    rule = _allow(client, cid, "site.test")
+    _allow(client, cid, "third.test", ask_first=True)
+    _allow(client, cid, "fourth.test", ask_first=True)
     run_id = _go(client, cid)
     approve = "/api/web-requests/{}/approve"
-    # site.test: Allow this site (a rule); other.test: This time (held by the browser).
-    card = _asked(client, cid)
-    client.post(approve.format(card["id"]), json={"remember": True})
-    card = _asked(client, cid)
-    assert card["host"] == "other.test"
-    (rule,) = client.get(f"/api/conversations/{cid}").json()["allowed_web"]
-    client.post(approve.format(card["id"]), json={"remember": False})
+    # site.test is listed, other.test is not: both open unasked and the browser holds them.
     card = _asked(client, cid)
     assert card["host"] == "third.test"
-    agent_id = card["agent_id"]
-    one = client.app.state.runner._browsers[agent_id]
+    one = client.app.state.runner._browsers[card["agent_id"]]
     assert one.sites == {"site.test", "other.test"}
-    # The user takes site.test off the list: gone from the next call, not kept as a yes.
+    # The user takes site.test off the list and marks other.test Ask first: both are gone
+    # from the next call, not kept as a yes.
     assert client.delete(f"/api/allowed-web/{rule['id']}").status_code == 204
+    _allow(client, cid, "other.test", ask_first=True)
     client.post(approve.format(card["id"]), json={"remember": False})
     card = _asked(client, cid)
-    assert one.sites == {"other.test", "third.test"}
+    assert card["host"] == "fourth.test"
+    assert one.sites == {"third.test"}, one.sites
     client.post(f"/api/web-requests/{card['id']}/reject")
     wait_run(client, cid, run_id)
 
 
 def test_a_site_is_listed_by_its_name_and_only_a_site_is_marked(make_client, project_dir):
-    client, _pid, cid = _setup(make_client, project_dir, [], "auto_edit")
+    client, _pid, cid = _setup(make_client, project_dir, [], "full_auto")
     # Judged as an agent's open is (`site_of`), and said why in words of the user's.
     for bad, why in (
         ("localhost", "not a site"),
@@ -613,7 +567,7 @@ def test_a_site_is_listed_by_its_name_and_only_a_site_is_marked(make_client, pro
 def test_a_site_is_the_projects_added_on_its_settings_and_outlives_the_chat(
     make_client, project_dir
 ):
-    client, pid, cid = _setup(make_client, project_dir, [], "auto_edit")
+    client, pid, cid = _setup(make_client, project_dir, [], "full_auto")
     sites = f"/api/projects/{pid}/sites"
     made = client.post(sites, json={"host": "Docs.test", "ask_first": True})
     assert made.status_code == 200, made.text
@@ -658,7 +612,7 @@ def test_a_site_is_the_projects_added_on_its_settings_and_outlives_the_chat(
 
 
 def test_a_chat_moved_into_a_project_brings_its_sites_and_keeps_ask_first(make_client, project_dir):
-    client, pid, _cid = _setup(make_client, project_dir, [], "auto_edit")
+    client, pid, _cid = _setup(make_client, project_dir, [], "full_auto")
     plain = client.post("/api/conversations", json={}).json()["id"]
     marked = _allow(client, plain, "docs.test", ask_first=True)
     assert (marked["conversation_id"], marked["project_id"]) == (plain, None)
@@ -678,7 +632,7 @@ def test_a_chat_moved_into_a_project_brings_its_sites_and_keeps_ask_first(make_c
 
 
 def test_a_site_held_twice_is_asked_about_if_either_rule_says_so(make_client, project_dir):
-    client, pid, cid = _setup(make_client, project_dir, [], "auto_edit")
+    client, pid, cid = _setup(make_client, project_dir, [], "full_auto")
     client.post(f"/api/projects/{pid}/sites", json={"host": "docs.test"})
     runner = client.app.state.runner
     # (As a chat moved in before its sites went with it: its own marked rule beside the project's.)

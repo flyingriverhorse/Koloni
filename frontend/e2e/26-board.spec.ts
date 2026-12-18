@@ -25,7 +25,7 @@ async function ask(page: Page, message: string) {
 test('two conversations of one project: the limit, and the file both want', async ({ page }) => {
   const FIRST = 'flip the agents file, a first time'
   const SECOND = 'flip the agents file, a second time'
-  const WANTED = `AGENTS.md: held by Orchestrator in «${FIRST}», waited for by Orchestrator in «${SECOND}»`
+  const WANTED = `.github/AGENTS.md: held by Orchestrator in «${FIRST}», waited for by Orchestrator in «${SECOND}»`
   const strip = page.getByRole('status', { name: 'Another conversation wants the same file' })
   const changes = page.getByRole('region', { name: 'Workspace' })
 
@@ -41,7 +41,7 @@ test('two conversations of one project: the limit, and the file both want', asyn
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Settings' }).click()
   await expect(settings).toHaveCount(0)
 
-  // Its lead proposes a change to AGENTS.md - a file that steers agents: it waits on its card at Auto-edit.
+  // Its lead proposes a change to .github/AGENTS.md - a file that steers agents: it waits on its card at Full auto.
   await ask(page, FIRST)
   await expect(changes.getByRole('button', { name: 'Approve' })).toBeVisible()
 

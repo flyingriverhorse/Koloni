@@ -934,18 +934,19 @@ def test_the_git_tool_s_pinned_push_looks_again_against_the_remote_s_own_word(
     assert git(pushed.parent / "origin.git", "rev-parse", "main") == before
 
 
-def test_the_git_tool_s_push_of_main_at_auto_edit_is_a_card_whatever_rule(
+def test_the_git_tool_s_push_of_main_is_a_card_whatever_rule(
     measured,  # noqa: F811
     day_on,
     wait_run,
     pushed,  # noqa: F811
 ):
-    # (an "Always run" rule for git push, kept before the turn that pushes, covers no push)
+    # (an "Always run" rule for git push, kept before the turn that pushes, covers no push: its
+    # judge, given no answer here, fails closed - the card waits)
     git(pushed, "switch", "-q", "main")
     git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
     push = step(call("git", {"action": "push", "publish": True}, "g1"))
-    client, _lead, judged, _executor = measured([text("ok"), push, text("done")], [], [])
-    pid, cid, first = go(client, pushed, "Hello.", mode="auto_edit")
+    client, _lead, judged, executor = measured([text("ok"), push, text("done")], [], [])
+    pid, cid, first = go(client, pushed, "Hello.", mode="full_auto")
     wait_run(client, cid, first, 30)
     with client.app.state.session_factory() as session:
         session.add(AllowedCommand(conversation_id=cid, project_id=pid, prefix="git push"))
@@ -956,7 +957,9 @@ def test_the_git_tool_s_push_of_main_at_auto_edit_is_a_card_whatever_rule(
     assert sent.status_code == 201, sent.text
     asked = card(client, cid)
     wait_run(client, cid, sent.json()["run"]["id"], 30)
-    assert asked["command"] == "git push -u origin main" and judged.calls == []
+    assert asked["command"] == "git push -u origin main" and executor.started == []
+    assert judged.calls, "its judge was asked"
+    assert "It sends work off this machine (git push)" in (asked["danger"] or ""), asked
 
 
 def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(measured, pushed):  # noqa: F811

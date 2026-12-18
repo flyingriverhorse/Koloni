@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
-import type { Agent, Command, FileChange, Handed, Merge, PendingRole, Provider, Question } from '../api/types'
+import type { Agent, Command, FileChange, Handed, Merge, Provider, Question } from '../api/types'
 import { findingsLine } from '../canvas/deriveGraph'
 import { when as clock } from '../canvas/turns'
 import { Markdown } from '../chat/Markdown'
@@ -26,7 +26,6 @@ export const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'
 export interface AgentAsks {
   renderSpawnApproval?: (agent: Agent) => ReactNode
   renderMerge?: (merge: Merge, agent: Agent) => ReactNode
-  renderRoleApproval?: (role: PendingRole) => ReactNode
   renderQuestion?: (question: Question) => ReactNode
   renderCommandApproval?: (command: Command) => ReactNode
 }
@@ -151,7 +150,6 @@ export function asksNow(state: ConvState, agent: Agent): boolean {
   return (
     agent.status === 'proposed' ||
     cardMerges(state, agent.id).length > 0 ||
-    state.pendingRoles.some(r => r.agent_id === agent.id) ||
     state.questions.some(q => q.agent_id === agent.id && q.status === 'pending') ||
     waitingCommands(state, agent.id).length > 0
   )
@@ -159,14 +157,13 @@ export function asksNow(state: ConvState, agent: Agent): boolean {
 
 /**
  * What it waits on you for, each as the chat's own card (answered in one place, it is answered in all): its start, its
- * changes, a role, a question, a command. (No key here: each renderer keys its card - B-98.)
+ * changes, a question, a command. (No key here: each renderer keys its card - B-98.)
  */
 export function AsksNow({ state, agent, asks }: { state: ConvState; agent: Agent; asks: AgentAsks }) {
   return (
     <>
       {agent.status === 'proposed' && asks.renderSpawnApproval?.(agent)}
       {cardMerges(state, agent.id).map(m => asks.renderMerge?.(m, agent))}
-      {state.pendingRoles.filter(r => r.agent_id === agent.id).map(r => asks.renderRoleApproval?.(r))}
       {state.questions
         .filter(q => q.agent_id === agent.id && q.status === 'pending')
         .map(q => asks.renderQuestion?.(q))}

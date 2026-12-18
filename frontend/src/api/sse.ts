@@ -36,8 +36,6 @@ export const EVENT_TYPES = [
   'discussion.updated',
   'discussion_post.created',
   'board.posted',
-  'role_request.created',
-  'role_request.resolved',
   'role.created',
   // A skill an agent asked to add: its card, decided, and the skill once added.
   'skill_request.created',

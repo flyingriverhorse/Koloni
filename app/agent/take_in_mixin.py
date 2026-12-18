@@ -418,7 +418,7 @@ class TakeInMixin(TakeInWaysMixin):
         nothing."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, owner.cid)
-            mode, project_id = conversation.permission_mode, conversation.project_id
+            project_id = conversation.project_id
         if copy.start is None:
             return None
         first = self._first_line(owner, copy)
@@ -447,7 +447,7 @@ class TakeInMixin(TakeInWaysMixin):
         )
         if not look["files"] and not holds:
             return NOTHING_TO_MERGE
-        files = await asyncio.to_thread(_branch_files, copy, look, mode, held)
+        files = await asyncio.to_thread(_branch_files, copy, look, held)
         _merged, _secret, blocked, noted, _asks, said_too = await self._branch_stands(
             copy, look, files, project_id
         )
@@ -521,7 +521,7 @@ class TakeInMixin(TakeInWaysMixin):
             held = {one["path"]: one["note"] for one in merge.files if one["state"] == "refused"}
             kept = {**held, **(state.get("held") or {})}  # (and what its cards held back)
             conversation = session.get_one(Conversation, ctx.cid)
-            mode, project_id = conversation.permission_mode, conversation.project_id
+            project_id = conversation.project_id
             busy = session.get_one(Agent, ctx.agent_id).status not in AGENT_TERMINAL
         way = self._way_now(said)
         # (The card's own turn's secrets, and those of every turn at work now - the one take_in is
@@ -538,10 +538,6 @@ class TakeInMixin(TakeInWaysMixin):
             if way == "pull_request"
             else None
         )  # (outside the lock)
-        # (take_in leaves a standing file to the user at every level, as `waiting.held_why` does a
-        # copy's - but an instruction file or one under .github, `waiting.unheld`: its files are
-        # looked at as below Full auto, so that `AGENTS.md/x.sh` stays held at Full auto too)
-        level = "auto_edit" if unasked else mode
         sha = None
         async with self._way_in(copy.project):
             look = await self._branch_look(copy)
@@ -549,7 +545,7 @@ class TakeInMixin(TakeInWaysMixin):
                 look["tip"] is None
             ):  # (git could not look - a detached HEAD: the card stays as it is)
                 raise git.Refused(look["note"] or NOT_ALONE)
-            files = await asyncio.to_thread(_branch_files, copy, look, level, held)
+            files = await asyncio.to_thread(_branch_files, copy, look, held)
             back = _held_back(files, kept)
             seen = await asyncio.to_thread(waiting.unheld, files, said.get("steer"), copy.project)
             state["named"] = _named_in(look["files"])
@@ -938,7 +934,7 @@ class TakeInMixin(TakeInWaysMixin):
         Discard goes on as any kept card's (the branch, at the tip the card names)."""
         with self._factory() as session:
             merge = session.get_one(Merge, merge_id)
-            state, mode = dict(merge.branch or {}), session.get_one(Conversation, ctx.cid)
+            state = dict(merge.branch or {})
             held = {one["path"]: one["note"] for one in merge.files if one["state"] == "refused"}
             kept = {**held, **(state.get("held") or {})}
         branch = copy.branch or ""
@@ -963,9 +959,7 @@ class TakeInMixin(TakeInWaysMixin):
             async with self._way_in(copy.project):
                 look = await self._branch_look(copy)
             if look["tip"] == tip:  # (else git could not look: the card's files stay as they are)
-                files = await asyncio.to_thread(
-                    _branch_files, copy, look, mode.permission_mode, held
-                )
+                files = await asyncio.to_thread(_branch_files, copy, look, held)
                 _held_back(files, kept)
                 state.update({key: look[key] for key in ("conflicts", "dirty")})
                 with self._factory() as session:

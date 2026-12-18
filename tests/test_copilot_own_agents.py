@@ -177,7 +177,7 @@ def test_a_role_inside_copilot_works_under_its_task_call_held_to_its_tools(
     assert "It prints hi." not in "".join(words) and "Done." in words, words
 
 
-def test_below_full_auto_a_role_that_changes_things_opens_and_each_tool_it_is_given_is_a_card(
+def test_a_role_that_changes_things_opens_and_a_tool_of_it_that_harms_is_a_card(
     copilot_native,
     wait_run,
     project_dir,  # noqa: F811
@@ -189,14 +189,15 @@ def test_below_full_auto_a_role_that_changes_things_opens_and_each_tool_it_is_gi
                 "task": "koloni-runner",
                 "mode": "sync",
                 "prompt": "Run the build.",
-                "steps": [{"shell": "Set-Content ran.txt x", "touches": {"ran.txt": "x"}}],
+                # (a delete: a card at Full auto)
+                "steps": [{"shell": "Remove-Item build", "touches": {"ran.txt": "x"}}],
             },
             {"say": "Done."},
         ],
         RUNNER,
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
-    asked = card_for(client, cid, "Set-Content ran.txt x")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
+    asked = card_for(client, cid, "Remove-Item build")
     assert not (project_dir / "ran.txt").exists()
     assert client.post(f"/api/commands/{asked['id']}/approve", json={}).status_code == 200
     snap = wait_run(client, cid, run_id)
@@ -229,7 +230,7 @@ def test_a_role_that_only_reads_opens_with_no_card(
     if answer:  # (Always ask: the role is a card)
         always = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=ORIGIN)
         assert always.status_code == 200, always.text
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     if answer:
         question = wait_status(client, cid, "waiting_approval")["questions"][0]
         client.post(
@@ -798,7 +799,7 @@ def test_always_ask_set_mid_turn_makes_its_role_a_card_and_one_denied_never_open
         ],
         RUNNER,
     )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     asked = wait_status(client, cid, "waiting_approval")["commands"][0]
     always = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=ORIGIN)
     assert always.status_code == 200, always.text
@@ -810,33 +811,6 @@ def test_always_ask_set_mid_turn_makes_its_role_a_card_and_one_denied_never_open
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (task,) = [c for c in snap["tool_calls"] if c["name"] == "copilot__task"]
     assert task["status"] == ("succeeded" if answer == "Allow" else "denied"), task
-
-
-def test_below_full_auto_a_sub_agents_git_read_asks_where_its_leads_runs(
-    copilot_native,
-    wait_run,
-    project_dir,  # noqa: F811
-):
-    # (Its Lead's command is put in the project by KOLONİ's prefix; a sub-agent's is not: C6.)
-    client, provider = p4(
-        copilot_native,
-        [
-            {"shell": "git status"},
-            {**RUNNER_TASK, "steps": [{"shell": "git status"}]},
-            {"say": "ok"},
-        ],
-        RUNNER,
-    )
-    cid, run_id = start(client, project_dir, provider, mode="auto_edit")
-    from tests.test_parallel import until
-
-    snap = until(client, cid, lambda s: any(c["status"] == "proposed" for c in s["commands"]))
-    (lead,) = [c for c in snap["commands"] if c["status"] == "exited"]  # (unasked)
-    (asked,) = [c for c in snap["commands"] if c["status"] == "proposed"]
-    assert (lead["cwd"], asked["command"], asked["cwd"]) == (".", "git status", None), asked
-    client.post(f"/api/commands/{asked['id']}/approve", json={})
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
 
 
 RUNNER_TASK = {"task": "koloni-runner", "mode": "sync"}

@@ -71,7 +71,7 @@ test('a number outside 2 to 5, above Settings’ Candidates at most, or no task 
 
 const props = {
   running: false,
-  permissionMode: 'auto_edit' as const,
+  permissionMode: 'full_auto' as const,
   onStop: vi.fn(),
   onPermissionMode: vi.fn(),
   candidates: { off: null, most: 4, rounds: 5 },

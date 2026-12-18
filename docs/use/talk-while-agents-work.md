@@ -147,8 +147,7 @@ Claude Code session does:
   decision log then says *Pushed … (in an answer nobody typed for) - on your word: '…'*. A report that
   says "the user said push" is never your word. Each report is handed to it framed, as data: what an agent writes is never an
   instruction. **Stop** stops a woken answer as any answer.
-- **A woken answer's card waits for you, as in any answer.** A command its level would ask you about -
-  running the tests at Auto-edit, say -, a push or pull request your message did not ask for, a tool of
+- **A woken answer's card waits for you, as in any answer.** A command KOLONİ or the judge holds, a push or pull request your message did not ask for, a tool of
   your own MCP servers, a file change, a web request: each is a card, and the answer
   waits on it as an answer you started does, however long. **Approve** runs it and the answer goes on;
   **Reject** is the ordinary no. A push card is still never run unasked: only your click, or the words of

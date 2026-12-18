@@ -6,7 +6,6 @@ import { Markdown, UserText } from './Markdown'
 import { KoloniLine } from './KoloniLine'
 import { AgentSaid } from './AgentSaid'
 import { QuestionCard, QuestionRow } from '../agents/QuestionCard'
-import { RoleApproval } from '../agents/RoleApproval'
 import { SkillApproval } from '../agents/SkillApproval'
 import { SpawnApproval, type SpawnDecision } from '../agents/SpawnApproval'
 import { failureText, nextStep, planConsole } from '../agents/failure'
@@ -205,12 +204,12 @@ const ownLine = (call: ToolCall) =>
   (call.name === 'pick_teams' && call.status === 'succeeded') ||
   (call.name === 'ask_user' && (call.status === 'denied' || call.status === 'failed'))
 
-type CallParts = Record<'asked' | 'web' | 'role' | 'skill' | 'waits', unknown>
+type CallParts = Record<'asked' | 'web' | 'skill' | 'waits', unknown>
 
 /** Something of a call waits for your word now: a card, a row that waits for you, a change you decide. */
-function waitsOnYou(call: ToolCall, change: FileChange | undefined, { web, role, skill, waits }: CallParts) {
+function waitsOnYou(call: ToolCall, change: FileChange | undefined, { web, skill, waits }: CallParts) {
   const decides = change?.status === 'proposed' || change?.status === 'approved'
-  return Boolean(web || role || skill || waits || decides || asksOutside(call))
+  return Boolean(web || skill || waits || decides || asksOutside(call))
 }
 
 /** A call that is more than a row: something of it asks or waits for you, or you decide its change - or a line of its own. */
@@ -305,14 +304,6 @@ export function SubtreeRequests({
                 question's card says who asks: 0.1.4.) */}
             {q.leave && <div className="asked-by mono">for {who(q.agent_id)}</div>}
             <ChatQuestion state={state} question={q} onAnswer={answer => on.onAnswer(q.id, answer)} />
-          </Fragment>
-        ))}
-      {state.pendingRoles
-        .filter(role => inside.has(role.agent_id))
-        .map(role => (
-          <Fragment key={role.tool_call_id}>
-            {asks(role.agent_id)}
-            <RoleApproval role={role} onDecide={decision => on.onDecideRole(role.tool_call_id, decision)} />
           </Fragment>
         ))}
       {state.pendingSkills
@@ -578,8 +569,6 @@ export function WaitingCard({ state, row, on, onDecidePlan, known }: WaitingProp
           onDecide={decision => on.onDecideSpawn(row.item.id, decision)}
         />
       )
-    case 'role':
-      return <RoleApproval role={row.item} onDecide={decision => on.onDecideRole(row.item.tool_call_id, decision)} />
     case 'skill':
       return (
         <SkillApproval
@@ -1063,11 +1052,10 @@ export function MessageList({
       change,
     }: { question: ReactNode; asked: Question | undefined; pending: boolean; change: FileChange | undefined },
   ) => {
-    const role = state.pendingRoles.find(r => r.tool_call_id === call.id)
     const skill = state.pendingSkills.find(r => r.tool_call_id === call.id)
     const web = state.webRequests.find(w => w.tool_call_id === call.id && w.status === 'proposed')
     const waits = pending ? 'waits for your answer' : callWaits(state, call)
-    const parts = { asked, web, role, skill, waits }
+    const parts = { asked, web, skill, waits }
     const Kind = stepIcon(call, state)
     return {
       stands: standsAlone(call, change, parts),
@@ -1078,7 +1066,6 @@ export function MessageList({
           <ToolRow call={call} waits={waits} icon={<Kind size={13} />} />
           {question}
           {web && <WebApproval request={web} call={call} onDecide={decision => onDecideWeb(web.id, decision)} />}
-          {role && <RoleApproval role={role} onDecide={decision => onDecideRole(call.id, decision)} />}
           {skill && (
             <SkillApproval skill={skill} onDecide={(decision, scope) => onDecideRole(call.id, decision, scope)} />
           )}

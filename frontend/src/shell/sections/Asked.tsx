@@ -13,7 +13,7 @@ import { askedMore, askedSaid } from './said'
 import { USUAL } from './usual'
 
 const AWAY_WHY =
-  'Once a card has waited this many minutes the Orchestrator picks, says why, and you see it under “Decided for you”: its agents’ questions. It opens a sub-agent on its role’s own model unless that model is at its limit with no credits to run on, out of credit, or over this month’s budget; a move onto another model that may cost money, commands it may not run, deleting, reaching outside and Take in still wait.'
+  'Its agents’ questions, a recipe’s Ask me and Who checks? the Orchestrator answers at once at either choice (on a CLI only with the second); only its own question to you waits for you. With the second, once a sub-agent to open has waited this many minutes the Orchestrator picks, says why, and you see it under “Decided for you”. It opens a sub-agent on its role’s own model unless that model is at its limit with no credits to run on, out of credit, or over this month’s budget; a move onto another model that may cost money, commands it may not run, deleting, reaching outside and Take in still wait.'
 const OPENING_WHY =
   'Ask when it matters: before a sub-agent runs on a provider paid per token you have not said yes to in this answer, or on a model other than its role’s. Always: before every sub-agent. Never: sub-agents open on their own.'
 
@@ -249,9 +249,8 @@ function useDisposableDeletes(settings: AppSettings) {
           <span>
             Agents may delete what is disposable without asking
             <span className="choice-note">
-              (clean worktrees and merged branches you no longer use, build and cache folders) - at Auto-edit and Full
-              auto, in a chat you watch, in every project. KOLONİ checks each one first; any other delete asks as
-              before.
+              (clean worktrees and merged branches you no longer use, build and cache folders) - in a chat you watch, in
+              every project. KOLONİ checks each one first; any other delete asks as before.
             </span>
           </span>
         </label>

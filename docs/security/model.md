@@ -9,9 +9,12 @@ way, and where that ends.
 
 ## The short version
 
-- **Auto-edit files** is the wall. Below Full auto, every command that is
-  not plain read-only work waits for your card, unless a rule you made covers it, and rules cover only
-  simple commands.
+- **Full auto** is the one level since 0.2.1 (**Auto-edit files**, which held every command for your card,
+  is gone). KOLONİ's own file tools - read, write, edit, search - stay in the project folder and the folders you
+  added unless you open a path on its card - or, for a read, the judge lets it through: that is held by code. A
+  command's **line** is read as text: one that names a place outside, a secret, or
+  something KOLONİ cannot read is held - that works against an honest model, it is no wall against a deliberate one.
+  Nothing ties a command running on this machine to the project folder; what remains is the record, git and **Stop**.
 - **Full auto** runs commands without asking. Its check for harmful commands (deleting, force-pushing,
   sending data off the machine) is a courtesy for honest commands, not a wall: a command written to hide
   what it does is not seen. [Full auto's judge](../use/permissions.md#full-autos-judge), on by default,
@@ -85,7 +88,7 @@ may still do only this - nothing that lets an agent do more:
 
 | It may | Where |
 | --- | --- |
-| Start a new chat (it starts at **Auto-edit files**; of what it asks for its chat only **Plan first** on is taken, the rest is Settings' A new chat starts with) | `POST /api/conversations`, `POST /api/projects/{id}/conversations` |
+| Start a new chat (it starts at **Full auto**, the one level; of what it asks for its chat only **Plan first** on is taken, the rest is Settings' A new chat starts with) | `POST /api/conversations`, `POST /api/projects/{id}/conversations` |
 | Rename a chat, lower its level, turn **Plan first** on, turn page scripts off, take a folder to write in off it | `PATCH /api/conversations/{id}` (its other fields need the page) |
 | Rename a topic | `PATCH /api/topics/{id}` |
 | Stop an answer, end a discussion, take a file off the next message | `POST /api/runs/{id}/cancel`, `POST /api/discussions/{id}/end`, `DELETE /api/attachments/{id}` |
@@ -111,7 +114,7 @@ to an agent at work, a plan approved or Send again on Ready for you (no level is
 
 ## Cards and rules
 
-[Permission levels](../use/permissions.md) lists what asks at each level. A rule you make with **Always
+[Permission levels](../use/permissions.md) lists what asks at Full auto. At Full auto a rule decides no card: a narrow one lets its very line past the judge. A rule you make with **Always
 run** covers only a plain command. A rule never covers:
 
 - a command that is chained, piped, redirected, or handed to a shell or another program;
@@ -133,11 +136,9 @@ run** covers only a plain command. A rule never covers:
 
 KOLONİ's own test line is a command too. The one you wrote on the project map is yours, and runs with
 no card. One the Orchestrator named (since 0.1.11) is not - and KOLONİ guesses none: it is read as
-data (one plain line, a folder inside the project), it waits on its card below **Full auto**, and it
-goes to [Full auto's judge](../use/permissions.md#full-autos-judge) as an agent's command does. What still waits for any line is in
+data (one plain line, a folder inside the project), and it goes to [Full auto's judge](../use/permissions.md#full-autos-judge) as an agent's command does. What still waits for any line is in
 [Checked › Asking](../use/checked.md#asking) - one that asks at every level (a delete, a send, a
-shell), one that reaches the internet while web is off, and below Full auto one whose program an agent
-wrote. Be clear about what that is worth: a test run executes the
+shell), one that reaches the internet while web is off. Be clear about what that is worth: a test run executes the
 project's test code, and an agent may have written that code - a `conftest.py`, a test
 file, a script the line calls. The judge reads the line and what the agent did, not every file the
 run loads; it is a model, not a wall ([Checked › Asking](../use/checked.md#asking)).
@@ -171,11 +172,11 @@ by the same level, command gate and Full auto's judge as when you are there
 ([Leaving work running](../automation/overnight.md)). A card waits for you and holds only its own
 agent. What those rules mean for a line that runs another program, an install, a CLI agent's own shell
 and an MCP tool is listed in
-[Known limits](../reference/known-limits.md#work-while-youre-away). With Settings › When you're asked ›
-**When you're away** at **The Orchestrator answers what it safely can**, an agent's question that has
-waited your minutes is answered by the Orchestrator, and the row under
-[Decided for you](../use/decisions.md) says what it chose and why
-([Answering for you](../automation/answering-for-you.md)). A push of a woken answer goes only on
+[Known limits](../reference/known-limits.md#work-while-youre-away). The Orchestrator answers an agent's question to
+you, and a recipe's Ask me, at once - an Orchestrator on a CLI only with Settings › When you're asked ›
+**When you're away** at **The Orchestrator answers what it safely can**; with that setting it also opens a
+sub-agent that has waited your minutes, and the row under [Decided for you](../use/decisions.md) says what
+it chose and why ([Answering for you](../automation/answering-for-you.md)). A push of a woken answer goes only on
 your own message's words, through the same measured check as when you are there. A judge that gives no
 verdict gives the card, so such work waits for you; where every judge's provider has no room, the command
 goes as with the judge switched off, and the chat says so. With
@@ -196,7 +197,7 @@ turning it off.
   no card, listed under Decided for you; since 0.1.13 its "risky", or no answer, is not read - no card,
   the agent told why, a line of the answer's "Not done". So, there, are a search of your own
   programs' data, a file that holds a key and a folder too wide to judge (a home folder or one right in
-  it, a drive's root or one right in it, what holds the project) - cards below Full auto and in a To-do task's work. A change there,
+  it, a drive's root or one right in it, what holds the project) - cards in a To-do task's work. A change there,
   a command run there, a store's name in your programs' data, ProgramData, another user's home, another
   project's `.koloni/`, the working copies KOLONİ makes in your user-data folder and a CLI's settings stay
   cards at every level; the places above stay never opened.
@@ -255,7 +256,7 @@ such file stays your click.
 - Variables with secret names are not passed to commands or CLIs unless you name them (the
   [Project page](../use/project-page.md#commands) › **Secret variables commands may see**).
 - Keys in command output are shown and recorded as `***`.
-- **A new secret file an agent writes goes in.** At **Auto-edit files**, an agent that writes straight
+- **A new secret file an agent writes goes in.** An agent that writes straight
   into a folder that is no git repository writes a new `.env`, `id_rsa` or `credentials.json` there as
   any file - as a plain Claude Code session would write it. On an agent's branch, KOLONİ's own commit
   leaves a file named as a secret out ([Branches](../use/workspace.md#branches)), and a kept card's
@@ -417,7 +418,7 @@ What is not framed:
   card), and git's only where the project is its repository's top folder. Since 0.1.11 the same goes
   for a sub-agent in its working copy (the copy's disk looked at; a sub-agent's first command, which
   makes its copy, and a recursive delete where dependency folders are linked in keep the card). With the
-  judge off, no model to answer, at Auto-edit those are the list's
+  judge off, or no model to answer, those are the list's
   cards as before. Its own "risky" is a refusal (Refuse and go on, a new KOLONİ's default since 0.1.13) or
   a card (Ask me) - an error, a slow answer, an unreadable one, no model to ask or the work on the message past its token
   limit is a card, never a run nor a refusal (it fails closed). Since 0.1.13 the judge is always asked: no
