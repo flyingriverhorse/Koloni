@@ -252,6 +252,8 @@ it has its shell in the read-only sandbox, started where it works, and a read of
 untracked `.env` too) that Codex's own rules allow runs without KOLONİ being asked - as for an
 Orchestrator on Codex. On agy (**Reads** with its own tools) a Reviewer with **Run commands** is no
 recipe step, as a Tester there never was: untick **Run commands** on it, or run it on another provider.
+On agy in either mode, a Reviewer with **Run commands** is looked at as any agy agent that may change the
+project: a file someone else changes in the project while it holds its place can be put down to it.
 Unticked, it runs no command at all - not the git reads and approved tests the Reviewer of 0.2.0 ran -
 and reads with its file tools only, started read-only where a CLI can be.
 

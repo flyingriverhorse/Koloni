@@ -90,7 +90,9 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   and Edit stay withheld; on Codex its shell in the read-only sandbox, where a read that Codex's own
   rules allow runs without KOLONİ being asked, as for an Orchestrator on Codex. On agy (Reads with its
   own tools) a Reviewer with Run commands is no recipe step, as a Tester there never was: untick Run
-  commands on it, or run it on another provider - every ready recipe's Review step on agy needs that
+  commands on it, or run it on another provider - every ready recipe's Review step on agy needs that.
+  On agy in either mode it is looked at as any agy agent that may change the project, so a file
+  someone else changes in the project while it runs can be put down to it
   ([The review](../use/checked.md#the-review)).
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by
