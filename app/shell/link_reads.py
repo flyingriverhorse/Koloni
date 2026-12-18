@@ -69,7 +69,7 @@ class _Known(NamedTuple):
 # (folder, project) -> what `_listed` found by the index's stamp; (a link's path, its own lstat,
 # the tops) -> what it says and where it lands (`_looked`)
 _KNOWN: dict[tuple[str, str], _Known] = {}
-_LOOKED: dict[tuple[str, tuple, tuple[str, ...]], str] = {}
+_LOOKED: dict[tuple, str] = {}
 
 
 def _q(text: object) -> str:
