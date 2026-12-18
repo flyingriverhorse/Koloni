@@ -100,9 +100,8 @@ KOLONİ's own words, as they appear on screen.
 : The facts in a project's memory: what you approved or wrote yourself. See [Memory](../memory.md).
 
 **Decided for you**
-: Where you see the cards the Orchestrator decided for you once a
-  card waited the app's minutes (Settings › When you're asked › **When you're
-  away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
+: Where you see the cards the Orchestrator decided for you - a recipe's Ask
+  me (Settings › When you're asked › **When you're away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
   **Change** takes your own words); an answer's [Not done](../use/permissions.md#not-done-this-turn) - the
   commands KOLONİ's judge refused (with **Refuse and go on**) and the reads outside the project that were not read,
   with **Allow and go on** and **Leave**; an answer's commands that ran as with the judge off where every
