@@ -594,7 +594,6 @@ class TakeInMixin(TakeInWaysMixin):
                     )
                 except git.Refused as exc:
                     why = str(exc)
-        was = state.get("note")
         state.update(
             {key: look[key] for key in ("conflicts", "dirty", "tip")},
             note=why or noted,
@@ -610,9 +609,10 @@ class TakeInMixin(TakeInWaysMixin):
             words = self._pr_words(ctx, copy, look, first, said.get("message"))
             look_only.update(await asyncio.to_thread(pr_shown, copy.project, look, state, words))
             # (G73: a hold said before is gone - but a push that went at this tip with no pull
-            # request opened still holds: its note stays)
-            if (state.get("sent") or {}).get("tip") == look["tip"]:
-                state["note"] = was
+            # request opened still holds: the card says that, as it was said)
+            sent = state.get("sent") or {}
+            if sent.get("tip") == look["tip"] and sent.get("note"):
+                state["note"] = sent["note"]
             self._shown_again(ctx, merge_id, None, state)
             return True
         if pr is not None and not why:
@@ -692,6 +692,8 @@ class TakeInMixin(TakeInWaysMixin):
             )
         except git.Refused as exc:
             state["note"] = f"no pull request was opened: {exc}"
+            if sent.get("tip") == look["tip"]:  # (pushed: the fact stays with what it is of)
+                sent["note"] = state["note"]
             self._shown_again(ctx, merge_id, files, state)
             raise git.Refused(state["note"]) from None
         return await self._branch_in(ctx, merge_id, copy, look, files, state, said, opened)

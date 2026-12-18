@@ -130,7 +130,7 @@
 .cmd-approval-sent {
   white-space: pre-wrap;
   border-left: 3px solid var(--border);
-  max-height: 16em;
+  max-height: 28em;
   overflow: auto;
 }
 

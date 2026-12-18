@@ -884,7 +884,10 @@ def merge_branch(
             # 16,000 `"` was too long - after the squash was staged. Whatever fails from here on
             # leaves that squash: said so.)
             try:
-                with tempfile.TemporaryDirectory(prefix="message-", dir=no_hooks) as held:
+                # (a file held open meanwhile on Windows: a commit that went is no failure)
+                with tempfile.TemporaryDirectory(
+                    prefix="message-", dir=no_hooks, ignore_cleanup_errors=True
+                ) as held:
                     written = Path(held) / "message"
                     written.write_bytes(message.encode("utf-8"))
                     code, out, said = core._fed(

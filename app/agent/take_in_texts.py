@@ -57,7 +57,7 @@ TAKE_IN_SCHEMA = _fn(
             "type": "string",
             "description": "Optional: the words it goes in with, which you write - for merge the "
             "merge commit's message, for pull_request the pull request's title (its first line) "
-            "and body (the rest), under which KOLONİ adds the agent, its branch and the files "
+            "and body (the rest), which KOLONİ puts under the agent, its branch and the files "
             "changed. Where the user gave a message, theirs - but for invisible signs and a "
             "secret KOLONİ masks; else one line that says what the work does. Left out, KOLONİ "
             "writes one from the task. A discard makes neither and does not read it.",
@@ -155,7 +155,8 @@ STAYS_HERE = "The branch stays here, with all its commits."
 PUSHED_ONLY = (
     "PUSHED {sha}: {branch} was pushed to origin as one commit, but no pull request was opened "
     "({why}). Call take_in with way pull_request again to open it - nothing is pushed twice: "
-    "the commit pushed keeps this title, and a new message titles only the pull request."
+    "the commit pushed keeps the title it was pushed with, and a new message titles only the "
+    "pull request."
 )
 # ...on gh's card, beside its line (`_git_gate`'s `shown`: the words sent, never judged as the
 # command's): KOLONİ's line, then the pull request's title and body whole, as `gh pr create` is

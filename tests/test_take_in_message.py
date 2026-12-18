@@ -1,7 +1,8 @@
 """take_in's `message` (0.2.1, the owner, 18 Dec 2026: "add it"): the Orchestrator writes the
 words a merge commit or a pull request goes in with - the user's own where they gave some. Its
-first line is a pull request's title, the rest its body over the facts only KOLONİ knows; what gh's
-card shows is what is sent. Masked and capped as the git tool's own words are. With none, KOLONİ's
+first line is a pull request's title, the rest its body under the facts only KOLONİ knows; what
+gh's card shows is what is sent. Masked (known secrets, and any by its shape) and capped as the git
+tool's own words are capped. With none, KOLONİ's
 title ends at a word, and its body says nothing of KOLONİ's own waiting. And what a live look found
 beside it: the second card of a pull request in the chat (G77, `takeInCards.test.tsx`), a hold's
 note that stayed (G73), its words (G72), and read_status after a discard (G76)."""
@@ -507,3 +508,42 @@ def test_the_page_knows_gh_s_card_by_the_servers_own_words():
 
     page = Path(__file__).parent.parent / "frontend/src/commands/CommandApproval.tsx"
     assert f"const PR_SAYS = '{PR_SHOWN_HEAD}'" in page.read_text(encoding="utf-8")
+
+
+def test_a_pushed_note_comes_back_once_a_later_hold_no_longer_holds(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """S2, round 2: the push went and gh failed (its note says so); the user commits what origin
+    lacks - the next take_in waits on that hold, its note in their words; they push - the next
+    passes its look, and while gh's card waits the card says the push again, not the old hold."""
+    from tests.test_dal_takim import pushed_main
+    from tests.test_take_in_way import wait_status
+
+    _gh_fails_once(tmp_path, monkeypatch)
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request", "First\n\nb", "p1"), text("half")]
+    snap, _ran = approve_all(client, cid, said_later(client, cid, "a pull request"), wait_run)
+    pushed = card(snap)["branch"]["note"]
+    assert pushed and pushed.startswith("no pull request was opened: "), pushed
+    (repo / "mine.txt").write_text("the user's\n")
+    git(repo, "add", "mine.txt")
+    git(repo, "commit", "-qm", "the user's own")
+    model_of(client).by_agent["Lead"] += [take("pull_request", id="p2"), text("waits")]
+    snap = wait_run(client, cid, said_later(client, cid, "again"), timeout=LONG)
+    assert result_of(model_of(client), "p2").startswith("WAITS: the user has 1 commit not on")
+    held = card(snap)["branch"]["note"]
+    assert held.startswith("you have 1 commit not on origin yet"), held
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request", id="p3"), text("x")]
+    run_id = said_later(client, cid, "now")
+    snap = wait_status(client, cid, "waiting_approval")
+    assert card(snap)["branch"]["note"] == pushed, card(snap)["branch"]
+    client.post(f"/api/runs/{run_id}/cancel")
+    wait_run(client, cid, run_id, timeout=LONG)
