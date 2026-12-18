@@ -647,8 +647,8 @@ class LivingMixin:
             self._koloni_line(cid, run_id, said.format(who=who))
 
     def _lead_for(self: "AgentRunner", ctx: Ctx) -> Ctx | None:
-        """The Orchestrator an agent's question goes to (`_lead_answers`): its turn's at work, else
-        the one whose answer ended while the agent works on."""
+        """The Orchestrator an agent's question goes to (`lead_questions.ask`): its turn's at work,
+        else the one whose answer ended while the agent works on."""
         return self._lead_of(ctx.run_id) or self._leads_after.get(ctx.run_id)
 
     def _lead_later(self: "AgentRunner", ctx: Ctx, to: str, match: tuple | None) -> Ctx | None:
@@ -1040,9 +1040,6 @@ class LivingMixin:
             del self._secret_asks[call_id]  # (no card of it is answered any more)
         self._saving.pop(run_id, None)
         self._todo_turns.discard(run_id)
-        self._lead_slots.pop(run_id, None)
-        self._lead_spent.pop(run_id, None)
-        self._lead_said.pop(run_id, None)
         self._asked_again.pop(run_id, None)
         self._risk_cache.pop(run_id, None)
         if (timer := self._away_timers.pop(run_id, None)) is not None:

@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { BacklogTask, Provider } from '../api/types'
+import type { BacklogTask } from '../api/types'
 import { useApp } from '../state/store'
 import { agent, command, conversation, convState, question, run } from '../test-fixtures'
 import { WaitingList } from './MessageList'
@@ -174,88 +174,15 @@ test('the line counts what was decided and what waits besides, and is not there 
   expect(one).toBeEmptyDOMElement()
 })
 
-test('OK takes it off; Change sends your choice while the agent is at work; else it cannot be undone', async () => {
+test('an old row has OK alone - no Change: the Orchestrator answers no card or question for you since k-soru-2', async () => {
   const ok = vi.spyOn(useApp.getState(), 'decidedOk').mockResolvedValue()
-  const change = vi.spyOn(useApp.getState(), 'decidedChange').mockResolvedValue()
   render(<WaitingList state={state} on={on} onDecidePlan={vi.fn()} known={known} />)
-  const [sort, ask, slow] = screen
+  const [, , slow] = screen
     .getAllByRole('button', { name: 'OK' })
     .map(button => button.closest('.decided-item') as HTMLElement)
-  // the Spec writer is at work: Change → the other option
-  await userEvent.click(within(sort).getByRole('button', { name: 'Change → by name' }))
-  expect(change).toHaveBeenCalledWith('sort', 'by name')
-  // a card of KOLONİ's went on at once; the Tester has finished
-  expect(within(ask).queryByRole('button', { name: /Change/ })).toBeNull()
-  expect(within(ask).getByText("can't be undone: the next step ran")).toBeInTheDocument()
-  expect(within(slow).queryByRole('button', { name: /Change/ })).toBeNull()
-  expect(within(slow).getByText("can't be undone: Tester has finished")).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Change/ })).toBeNull()
   await userEvent.click(within(slow).getByRole('button', { name: 'OK' }))
   expect(ok).toHaveBeenCalledWith('slow')
-})
-
-test('Change is offered where a CLI at work hears it, and sent while it works; not into agy’s own (89d, B-164)', async () => {
-  const providers = [
-    { name: 'Claude', kind: 'claude_cli' },
-    { name: 'Copilot', kind: 'copilot_cli' },
-    { name: 'agy', kind: 'agy_cli' },
-  ] as Provider[]
-  useApp.setState({ providers })
-  const change = vi.spyOn(useApp.getState(), 'decidedChange').mockResolvedValue()
-  const cli = (provider_name: string, provider_mode: string, status: 'running' | 'completed' = 'running') => {
-    const coder = agent('r', status, {
-      id: 'coder',
-      name: 'Coder',
-      role_name: 'Coder',
-      depth: 1,
-      parent_agent_id: 'lead',
-      provider_name,
-      provider_mode,
-    })
-    return boxState({
-      ...state,
-      agents: [lead, coder],
-      questions: [
-        decided('colour', { agent_id: 'coder', question: 'red or blue?', options: ['red', 'blue'], answer: 'red' }),
-      ],
-    })
-  }
-  const at = (provider_name: string, provider_mode: string) =>
-    render(<WaitingList state={cli(provider_name, provider_mode)} on={on} onDecidePlan={vi.fn()} known={known} />)
-  for (const [name, mode] of [
-    ['agy', 'reads'],
-    ['agy', 'native'],
-  ]) {
-    const { unmount } = at(name, mode)
-    expect(screen.queryByRole('button', { name: /Change/ })).toBeNull()
-    expect(screen.getByText("can't be undone: Coder works on in its CLI, which hears nothing more")).toBeInTheDocument()
-    unmount()
-  }
-  for (const [name, mode] of [
-    ['Copilot', 'session'],
-    ['Copilot', 'native'], // (0.1.11: its word goes into its running turn, measured on 1.0.114)
-    ['Claude', 'native'],
-  ]) {
-    const { rerender, unmount } = at(name, mode)
-    await userEvent.click(screen.getByRole('button', { name: 'Change → blue' }))
-    expect(change).toHaveBeenLastCalledWith('colour', 'blue')
-    expect(screen.getByRole('status')).toHaveTextContent('Sent to Coder while it works')
-    // B-183: still said once that was the last one decided - Change takes it off the list
-    const taken = cli(name, mode)
-    rerender(
-      <WaitingList
-        state={{ ...taken, questions: taken.questions.map(q => ({ ...q, seen_at: '2026-10-27T08:00:00Z' })) }}
-        on={on}
-        onDecidePlan={vi.fn()}
-        known={known}
-      />,
-    )
-    expect(screen.getByRole('status')).toHaveTextContent('Sent to Coder while it works')
-    // (said only while it works: N3)
-    rerender(<WaitingList state={cli(name, mode, 'completed')} on={on} onDecidePlan={vi.fn()} known={known} />)
-    expect(screen.queryByRole('status')).toBeNull()
-    unmount()
-  }
-  useApp.setState({ providers: [] })
 })
 
 test('with nothing decided and nothing waiting, nothing waits', () => {

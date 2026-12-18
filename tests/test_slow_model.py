@@ -21,11 +21,10 @@ from tests.conftest import scaled
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
-from tests.test_lead_decides import fire
 from tests.test_parallel import now_snap, until
 from tests.test_spawn import begin, spawn
 from tests.test_team_requests_scenarios import agent
-from tests.turn_helpers import HeldClock, on_loop
+from tests.turn_helpers import HeldClock, fire, on_loop
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 SLOW = WATCHED_SLOW_MINUTES * 60.0

@@ -164,10 +164,7 @@ export function QuestionCard({ question, onAnswer, line }: Props) {
             placeholder={question.options.length > 0 ? 'Or answer in your own words…' : 'Your answer…'}
             value={draft}
             disabled={busy}
-            onChange={e => {
-              setDraft(e.target.value)
-              useApp.getState().typing(question.id)
-            }}
+            onChange={e => setDraft(e.target.value)}
           />
           <button
             type="submit"

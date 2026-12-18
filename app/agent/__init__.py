@@ -5,7 +5,7 @@ What is here, by module (what other code takes from them is importable from `app
 - `__init__` (this file): the constants, `AgentRunner`, and the helpers not moved out yet.
 - `ctx`: `Ctx`, a turn's transcript and watch state objects, `TERMINAL`, `announce`.
 - `words`: words and limits more than one module reads.
-- `cards`: card and permission helpers (`sandbox_denied`, `lead_pick`).
+- `cards`: card and permission helpers (`sandbox_denied`).
 - `merge`: a copy's files against the project's: merge, Take in, recovery at start-up.
 - `summary`: history cut to fit (summaries, compaction) and the findings read from a report.
 - `<topic>_mixin`: `AgentRunner`'s methods by topic, a mixin class each (`AgentRunner` derives
@@ -103,7 +103,6 @@ from app.agent.cards import (
 )
 from app.agent.cards import _then as _then
 from app.agent.cards import folders_of as folders_of
-from app.agent.cards import lead_pick as lead_pick
 from app.agent.cards import sandbox_denied as sandbox_denied
 from app.agent.chain import branch_held as branch_held
 from app.agent.chat_rows_mixin import ChatRowsMixin
@@ -200,10 +199,7 @@ from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OUTSIDE_REJECTED as OUTSIDE_REJECTED
 from app.agent.outside_mixin import OutsideMixin
 from app.agent.proof_mixin import Proof, ProofMixin
-from app.agent.questions_mixin import DELEGABLE as DELEGABLE
-from app.agent.questions_mixin import LEAD_ANSWERED as LEAD_ANSWERED
 from app.agent.questions_mixin import LEAD_TOLD as LEAD_TOLD
-from app.agent.questions_mixin import USER_CHANGED as USER_CHANGED
 from app.agent.questions_mixin import USER_TOLD as USER_TOLD
 from app.agent.questions_mixin import QuestionsMixin
 from app.agent.record_mixin import RecordMixin
@@ -420,8 +416,6 @@ ASK_ME_STEP = (
     "with ask_user whether its work is approved, and go on or have the step done again as it "
     "answers."
 )
-# Why the Lead answers, as a card says it (`LETS_FULL_AUTO`: `questions_mixin`).
-HOW_FULL_AUTO = "at Full auto, by their rule"
 # A chat's title before a message names it.
 NEW_CONVERSATION = "New conversation"
 # The tools that send something out, where the planted test key is looked for (MCP's too, by "__").
@@ -942,11 +936,6 @@ class AgentRunner(
         self._toasts, self._toast_turn = web.Rate(6), asyncio.Lock()
         # Conversation -> who waits for the user, and on what, till its notice
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
-        # ...and the questions the Lead answers at once for them (Full auto): not told
-        self._lead_taking: set[asyncio.Future] = set()
-        # Question id -> the loop's time the user last typed its answer (`typing`), let go as
-        # its card stands down.
-        self._typing_at: dict[str, float] = {}
         # proposed agent id -> future resolved with "approve" or "reject"
         self._spawn_decisions: dict[str, asyncio.Future[str]] = {}
         # PAID_SWITCH: (turn, provider id) -> the user's word on a move onto it; and a proposed
@@ -1190,13 +1179,6 @@ class AgentRunner(
         # where nothing moves (`_arm_todo_deadline`), and it waits for its checks before its end
         # (`_answer_waits`).
         self._todo_turns: set[str] = set()
-        self._lead_slots: dict[str, asyncio.Semaphore] = {}  # (`LEAD_AT_ONCE` a turn)
-        self._lead_spent: dict[str, int] = {}  # (`LEAD_CLI_MOST` a turn)
-        # run -> (agent, question, options) -> the answer, and the Lead's why (None: the
-        # user's own, by Change).
-        self._lead_said: dict[
-            str, dict[tuple[str, str, tuple[str, ...]], tuple[str, str | None]]
-        ] = {}
         # run -> (agent, question, options) -> how often it was asked, and its answer.
         self._asked_again: dict[str, dict[tuple[str, str, tuple[str, ...]], tuple[int, str]]] = {}
         # Full auto's judge: run -> a line's key -> its record or "approved"; -> why it stood aside
@@ -1297,8 +1279,7 @@ class AgentRunner(
         self._heard_later: dict[str, list[str]] = {}
         # agent id -> the user's queued messages it was handed instead of asking
         self._read_first: dict[str, set[str]] = {}
-        # The questions whose Change is on its way to the agent, and the agents a `steer` is on
-        # its way to (one at a time; ids of both are uuids, never the same).
+        # The agents a `steer` is on its way to (one at a time).
         self._changing: set[str] = set()
         # An agent at wait_for_team -> (turn, its team id, the team id it waits on).
         self._waiting_on: dict[str, tuple[str, str, str]] = {}
@@ -5277,11 +5258,6 @@ class AgentRunner(
             self._lead_ended(gone, self._leads_gone[gone.agent_id])
             self._row_end_note(gone)
         return went + said
-
-    def _how_lead(self, ctx: Ctx) -> str:
-        """Why the Orchestrator answers for the user, as the agents are told it: at Full auto, by
-        the user's rule."""
-        return HOW_FULL_AUTO
 
     async def _go_on_again(
         self, ctx: Ctx, child: Ctx, resets: datetime | None

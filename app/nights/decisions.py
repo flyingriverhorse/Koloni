@@ -222,19 +222,21 @@ def work(session: Session, question: Question) -> tuple[str | None, str | None]:
 
 Undo = Literal["change", "change_and_redo", "none"]
 
+# Why an old answer's row is not redone while the agent that asked works (`card_undo`).
+AT_WORK = "the agent that asked is still at work"
+
 
 def card_undo(
     question: Question, at_work: bool, gone: Callable[[], str | None]
 ) -> tuple[Undo, str | None]:
     """What still undoes the Orchestrator's answer on a card, and why nothing does where nothing
     does: nothing for a card with `leave` set, one the user said OK to, one with no other answer,
-    or one whose other answers all hold words masked here (`offered`). Else today's Change while
-    the agent that asked works (`app.api.questions.change`); once it has finished, Change and redo
-    (`app.nights.redo`) - not where its work was taken in, discarded or waits for a Take in
-    (`gone`: why, asked only then). The row and Change and redo's own click go by this; that
-    click also checks the rest (`redo._allowed`).
-    shortcut: Change not where its agent is a CLI that hears nothing more (`steer`) - known only
-    to the runner at work; the Change says so when pressed."""
+    or one whose other answers all hold words masked here (`offered`), nor while the agent that
+    asked works (k-soru-2: no Change into its work - the Orchestrator answers for the user no
+    more; such a row is an old one). Once it has finished, Change and redo (`app.nights.redo`) -
+    not where its work was taken in, discarded or waits for a Take in (`gone`: why, asked only
+    then). The row and Change and redo's own click go by this; that click also checks the rest
+    (`redo._allowed`)."""
     if question.leave:
         return "none", "the next step ran"
     if question.seen_at is not None:
@@ -244,7 +246,7 @@ def card_undo(
     if not offered(question):
         return "none", "its other answers hold words masked here"
     if at_work:
-        return "change", None
+        return "none", AT_WORK
     why = gone()
     return ("none", why) if why else ("change_and_redo", None)
 

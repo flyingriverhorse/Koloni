@@ -24,7 +24,6 @@ from tests.test_agent_writes import wait_status
 from tests.test_board import written
 from tests.test_chat_flow import text
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
-from tests.test_lead_decides import fire
 from tests.test_migration_0002 import _config
 from tests.test_model_cli import gone
 from tests.test_parallel import until
@@ -33,7 +32,7 @@ from tests.test_slow_model import armed, lines, told
 from tests.test_spawn import reported, role_id, spawn
 from tests.test_take_in_scenarios import LONG, needs_git
 from tests.test_wake_scenarios import settled
-from tests.turn_helpers import HeldClock
+from tests.turn_helpers import HeldClock, fire
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_codex_app_server.py"))]
 

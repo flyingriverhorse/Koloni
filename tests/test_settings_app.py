@@ -305,9 +305,10 @@ def test_a_chat_with_no_folder_follows_the_app(make_client):
     k-soru the card is the user's alone: the Orchestrator no longer answers it after the minutes.)"""
     from tests.test_agent_writes import wait_status
     from tests.test_chat_flow import text
-    from tests.test_lead_decides import CODER, held, lead_timers
+    from tests.test_spawn import spawn
+    from tests.turn_helpers import held, lead_timers
 
-    client, _model = make_client([CODER, text("never reached")])
+    client, _model = make_client([spawn("Coder", "sort the list"), text("never reached")])
     clock = held(client)
     app = {"spawn_approval": "always", "when_away": "lead", "away_minutes": 10}
     assert client.patch("/api/settings", json=app, headers=OWN).status_code == 200
