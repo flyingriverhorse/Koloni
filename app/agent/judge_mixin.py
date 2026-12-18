@@ -229,7 +229,7 @@ class JudgeMixin:
         model = (by[0] if by else None) or picked[0].model_name or ""
         if answer is None:
             return Asked(not_looked=PUSH_NO_ANSWER, model=model)
-        used = set(start.get("pushed_on") or ())
+        used: set[str] = set(start.get("pushed_on") or ())
         return _answered(answer, described, words, used, model)._replace(digest=digest)
 
     async def _push_described(
