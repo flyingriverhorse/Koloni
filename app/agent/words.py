@@ -204,18 +204,12 @@ PAID_NO = (
     "do this part another way, or say why it cannot be done"
 )
 
-# The finding a recipe's check whose job is running checks (`_held_to_run`) is
-# held to where it ran no command on record that checks something - no mere read, no `echo` or
-# `python -c "pass"` (`AgentRunner._ran_held`) - and what it is told under its task of that
-# (`_step_says`).
-RAN_NOTHING = {
-    "what": "it is a check that ran no test on record: nothing it says was run",
-    "kind": "test",
-    "role": None,
-    "blocking": True,
-}
+# What the opener of an agent at a recipe's review step is told under its report where it ran
+# no check of its own on record (`AgentRunner._ran_nothing`): a measured fact, no finding - the
+# opener decides.
+RAN_NOTHING = "KOLONİ's record: {name} has no test run of its own on record{why}."
 # A recipe's reproduce step that left on record no test run that failed - really ran
-# tests - showed no bug: held, as `RAN_NOTHING` holds a check that ran nothing.
+# tests - showed no bug.
 NOT_REPRODUCED = {
     # (seen live twice: `python -m unittest; echo EXIT=$LASTEXITCODE` - the run on record exited 0)
     "what": "Reproduce did not show a failing test: no test run of its own on record failed - a "
@@ -232,10 +226,6 @@ TESTS_CHANGED = (
 NONE_KEPT = (
     "Reproduce did not show a failing test: KOLONİ kept no record of its test files when its "
     "test run failed"
-)
-RUN_TO_PASS = (
-    "This check passes only on a command you run yourself that KOLONİ records - the "
-    "tests, or the check itself; a report of what you read, or a listing, is no pass."
 )
 # What the Orchestrator is told in every project answer (0.2.0: After a change is gone)
 # (`ContextMixin._checks_told`: decided once a turn, the same text at every step) - KOLONİ runs

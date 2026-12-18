@@ -271,7 +271,6 @@ from app.agent.words import (
     RECONNECT,
     REPRODUCE_FIRST,
     RUN_THERE,
-    RUN_TO_PASS,
     SECRET_IN_COPY,
     SHARED_WITH_PROJECT,
 )
@@ -854,21 +853,6 @@ def _project_key(project: Path | str) -> str:
     return os.path.normcase(str(Path(project).resolve()))
 
 
-# The recipe steps whose job is running the tests - by the
-# ready recipes' ids. shortcut: a step of a user's own recipe is known by these ids alone (or by
-# its Tester); give steps a kind in the editor if users' own test steps are to be held so.
-TEST_STEPS = frozenset({"test", "tests"})
-
-
-def _held_to_run(role: Role | None, step: str, tools) -> bool:
-    """Whether a recipe's check passes only on a command it ran - one whose job is running
-    checks: the built-in Tester, or any role at a test step (`TEST_STEPS`), that may run commands.
-    A Data analyst or a Performance engineer reading a change is not."""
-    return "run_command" in tools and (
-        step in TEST_STEPS or (role is not None and role.builtin and role.name == "Tester")
-    )
-
-
 class AgentRunner(
     RoomsMixin,
     SpawnMixin,
@@ -1260,8 +1244,7 @@ class AgentRunner(
         # The agents opened for a review step (done when no findings), each with its step's id:
         # told the findings' format and read for them, whatever their role's kind of work.
         self._reviews: dict[str, str] = {}
-        # A check whose command the user declined - why its step
-        # stops at Ready for you, not checked (`_ran_held`, `_after_step`).
+        # A reproduce step's agent that showed no bug - why (`reproduce_step.held`, `_after_step`).
         self._not_checked: dict[str, str] = {}
         # The report each agent last handed back in REPORT_SCHEMA, valid (`_found`).
         self._schema_reports: dict[str, dict] = {}
@@ -3162,9 +3145,9 @@ class AgentRunner(
         the Orchestrator's (an Architect, which cannot write, opens Coders that can), or its own
         where its opener is gone.
         shortcut: a core role's locked tools (`roles.CORE`) lock its role, not its agents - an
-        Orchestrator without run_command caps every Tester's, and a check held to a command it
-        ran then holds none of them (`_held_to_run`); lock the Orchestrator's tools a core role
-        needs too if that is met."""
+        Orchestrator without run_command caps every Tester's, which then runs no test (its opener
+        is told so, `_ran_nothing`); lock the Orchestrator's tools a core role needs too if that
+        is met."""
         while (
             ctx.agent_id not in self._leads
             and ctx.depth > 0
@@ -4538,8 +4521,7 @@ class AgentRunner(
     def _step_says(self, ctx: Ctx, role: Role) -> str:
         """What the step an agent of `role` is opened for tells it under its task:
         `REPRODUCE_FIRST` at a step with the id "reproduce" (the ready Bugfix recipe's first), and
-        `FIX_IN` at the step after it where it changed more than tests (`reproduce_step`);
-        `RUN_TO_PASS` at a review step it is held to run a check in (`_held_to_run`); ""
+        `FIX_IN` at the step after it where it changed more than tests (`reproduce_step`); ""
         anywhere else, and for a helper a step's agent opens.
         shortcut: keyed by the ready recipes' step ids; give recipe steps a note field in the
         editor if users' own recipes want the same."""
@@ -4553,13 +4535,6 @@ class AgentRunner(
                     return "\n\n" + REPRODUCE_FIRST
                 if state and step and (fixed := reproduce_step.fixed_before(session, state, step)):
                     return "\n\n" + fixed
-                if (
-                    state
-                    and step
-                    and recipe_run.fills_review(state, role.name)
-                    and _held_to_run(role, step, role.tools)
-                ):
-                    return "\n\n" + RUN_TO_PASS
         return ""
 
     def _tells_findings(self, session, ctx: Ctx) -> bool:
@@ -4633,12 +4608,11 @@ class AgentRunner(
 
     def _on_record(self, session, child: Ctx, found: list | None, before: list[str]) -> list[dict]:
         """For `_found`: what KOLONİ's record holds against a check whose report gave no
-        blocking finding (`_failing_held`, `_ran_held`, `reproduce_step.held`)."""
+        blocking finding (`_failing_held`, `reproduce_step.held`)."""
         if _blocking(found):
             return []
         return [
             *self._failing_held(session, child, before),
-            *self._ran_held(session, child, found),
             *reproduce_step.held(self, session, child),
         ]
 
@@ -4667,41 +4641,32 @@ class AgentRunner(
             ]
         return [{"what": ledger.failed_line(ran), "kind": "test", "role": None, "blocking": True}]
 
-    def _ran_held(self, session, child: Ctx, found: list | None) -> list[dict]:
-        """A recipe's check whose job is running checks (`_held_to_run`) that ran no command on
-        record that started and checks something - no mere read, no `echo` or `python -c "pass"`; on
-        code where the project's tests are known (`ledger.test_lines`), no command but a test run
-        that really ran tests (`ledger.ran_check`) - does not pass (`RAN_NOTHING`) - not one whose
-        report has no Findings section (no pass already), nor where its CLI's work is not seen
-        (`handoff.counted_on`: a command it ran may not be on record). Where the user declined its
-        command, or a rule of theirs refused it, it checked nothing for a fixer to act on: its step
-        stops at Ready for you, not checked (`_not_checked`, `_after_step`)."""
-        step = self._reviews.get(child.agent_id)
+    def _ran_nothing(self, child: Ctx) -> str:
+        """A measured fact its opener is told under the report of the built-in Tester at a recipe's
+        review step, where it may run commands (`RAN_NOTHING`): no command of its own on record
+        that started
+        and checks something - no mere read, no `echo` or `python -c "pass"`; on code where the
+        project's tests are known (`ledger.test_lines`), no test run that really ran tests
+        (`ledger.ran_check`) - and, where the user declined one or a rule of theirs refused it,
+        which. Nothing is held on it: the opener reads the report and decides. "" where it ran
+        one, or where its CLI's work is not seen (`handoff.counted_on`: a command may not be on
+        record)."""
         if (
-            found is None
-            or step is None
+            child.agent_id not in self._reviews
+            or "run_command" not in child.tools
             or not handoff.counted_on(child.model)
-            or not (_held_to_run(find_role(session, child.role), step, child.tools))
-            or (
-                ledger.ran_check(
-                    session,
-                    child.agent_id,
-                    ledger.test_lines(session, child.run_id, self._project(session, child.cid)),
-                )
-            )
         ):
-            return []
-        if (command := ledger.declined(session, child.agent_id)) is None:
-            return [RAN_NOTHING]
-        self._not_checked[child.agent_id] = f"Not checked: you declined {command}"
-        return [
-            {
-                "what": f"not checked: you declined {command}",
-                "kind": "test",
-                "role": None,
-                "blocking": True,
-            }
-        ]
+            return ""
+        with self._factory() as session:
+            role = find_role(session, child.role)
+            if role is None or not (role.builtin and role.name == "Tester"):
+                return ""
+            tests = ledger.test_lines(session, child.run_id, self._project(session, child.cid))
+            if ledger.ran_check(session, child.agent_id, tests):
+                return ""
+            command = ledger.declined(session, child.agent_id)
+        why = f" (the user declined {command})" if command else ""
+        return "\n\n" + RAN_NOTHING.format(name=child.name, why=why)
 
     def _reproduced(self, session, child: Ctx) -> set[str]:
         """The tests the agents of this run's step with the id "reproduce" showed failing
@@ -5710,7 +5675,7 @@ class AgentRunner(
             if child.agent_id in self._candidates
             else None
         )
-        declined = self._not_checked.pop(child.agent_id, None)  # (`_ran_held`, `reproduce_step`)
+        declined = self._not_checked.pop(child.agent_id, None)  # (`reproduce_step`)
 
         def ended(state: dict, entry: dict) -> None:
             # (A suggestion sends no work back - it is the user's, on the card.)

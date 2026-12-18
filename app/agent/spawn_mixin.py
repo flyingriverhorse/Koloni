@@ -2232,6 +2232,8 @@ class SpawnMixin:
                 raise
             finally:
                 self.claims.returned(ctx.agent_id, child.agent_id)
+        if status == "completed":
+            looked += self._ran_nothing(child)  # (a fact told, nothing held)
         # Where a chat team's recipe is now, after this agent.
         looked += await self._after_step(ctx, child, status == "completed", found)
         # (A candidate of the user's /candidates: KOLONİ's measure - the last, its order.)

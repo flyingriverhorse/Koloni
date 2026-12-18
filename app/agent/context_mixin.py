@@ -1462,7 +1462,7 @@ class ContextMixin:
         if about := self._about.get(ctx.agent_id):
             system += "\n\n" + about
         # One that writes and runs code runs the tests near its change - not a recipe's
-        # check, held to run its check (`RUN_TO_PASS`).
+        # check, whose job is the checking.
         if (
             "run_command" in ctx.tools
             and WRITE_TOOLS & set(ctx.tools)

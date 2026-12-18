@@ -2,14 +2,15 @@
 and Review it, as the ready one was drawn before T1 thinned it (`TESTED`; the rules hold for such
 a recipe of the user's): a failing test goes back to Fix it (R1); a check that reports nothing wrong while a test run on
 record failed is blocked (R2) - a later help, list or narrower run of the tool hides none; a
-Tester that ran no command but reads or ones that check nothing (`python -c "pass"`) does not pass
-(R3); Reproduce it writes a failing test and fixes nothing (R4). The team's lead runs the row (T1,
+Tester that ran no command but reads or ones that check nothing (`python -c "pass"`) is no longer
+held (R3, k-tarif): its lead is told the fact - no test run of its own on record - and decides;
+Reproduce it writes a failing test and fixes nothing (R4). The team's lead runs the row (T1,
 `k-tarif-lider`): each scenario's "Lead" steps are its lead's (`make_client` below, `under`), the
 steps opened under it. (T2: no end check, Ready for you nor Fix it of a recipe's.)"""
 
 import pytest
 
-from app.agent.words import RAN_NOTHING, REPRODUCE_FIRST, RUN_TO_PASS
+from app.agent.words import RAN_NOTHING, REPRODUCE_FIRST
 from tests.conftest import over
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
@@ -129,6 +130,16 @@ def ran_tests(report=NONE, id="k1"):
 
 def agent(snap, name):
     return next(a for a in snap["agents"] if a["name"] == name)
+
+
+def told(snap, name):
+    """What the lead was told of `name` as it finished: its spawn call's result."""
+    return next(said for _status, said in by_call(snap) if said.startswith(f"{name} finished"))
+
+
+def no_test_run(name, why=""):
+    """R3's fact, as its lead is told it (k-tarif: told, nothing held)."""
+    return RAN_NOTHING.format(name=name, why=why)
 
 
 def opened(snap, depth=2):
@@ -274,49 +285,57 @@ def test_a_narrower_pass_does_not_hide_a_whole_runs_failure(make_client, wait_ru
     assert agent(snap, "Tester 2")["findings"] == []
 
 
-def test_on_code_with_a_test_command_a_tester_passes_only_on_a_test_run(
+def test_on_code_with_a_test_command_only_a_test_run_counts_as_one(
     make_client, wait_run, project_dir
 ):
     # Review of the R3 fix: the project's tests are known (its own command) and the recipe changes
-    # code - a script of the Tester's own checks no test; the project's command does.
+    # code - a script of the Tester's own checks no test; the project's command does. (k-tarif: the
+    # fact is told to its lead, nothing held - the recipe goes on.)
     from tests.test_recipe_run_scenarios import OWN_TEST, own_test
 
-    executor = ScriptedExecutor(
-        [
-            REPRO,
-            Script(["all good\n"]),
-            Script(["git version 2.47\n"]),
-            Script(["git version 2.47\n"]),
-        ]
-    )
+    executor = ScriptedExecutor([REPRO, Script(["all good\n"]), Script(["git version 2.47\n"])])
     client, _model = make_client(
-        scripts([cmd("python check.py", "k0"), text(NONE)], [cmd(OWN_TEST, "k1"), text(NONE)]),
+        scripts([cmd("python check.py", "k0"), cmd(OWN_TEST, "k1"), text(NONE)]),
         executor=executor,
     )
     own_test(client, project_dir)
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)
-    assert opened(snap) == ["Debugger", "Coder", "Tester", "Coder", "Tester", "Reviewer"], by_call(
-        snap
-    )
-    assert agent(snap, "Tester")["findings"] == [RAN_NOTHING]
-    assert agent(snap, "Tester 2")["findings"] == []
+    assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
+    assert agent(snap, "Tester")["findings"] == []
+    assert no_test_run("Tester") not in told(snap, "Tester")  # (the project's command ran)
 
 
-def test_a_tester_that_ran_only_python_pass_does_not_pass(make_client, wait_run, project_dir):
-    # CL-305 (noop): `python -c "pass"` started and is no read - and checks nothing.
-    executor = ScriptedExecutor([REPRO, Script([]), PASSED])
+def test_on_code_with_a_test_command_a_script_of_its_own_is_told_as_no_test_run(
+    make_client, wait_run, project_dir
+):
+    from tests.test_recipe_run_scenarios import own_test
+
+    executor = ScriptedExecutor([REPRO, Script(["all good\n"])])
     client, _model = make_client(
-        scripts([cmd('python -c "pass"', "k0"), text(NONE)], ran_tests()), executor=executor
+        scripts([cmd("python check.py", "k0"), text(NONE)]), executor=executor
+    )
+    own_test(client, project_dir)
+    cid, run_id = bugfix_run(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
+    assert agent(snap, "Tester")["findings"] == []
+    assert no_test_run("Tester") in told(snap, "Tester")
+
+
+def test_a_tester_that_ran_only_python_pass_is_told_as_no_test_run(
+    make_client, wait_run, project_dir
+):
+    # CL-305 (noop): `python -c "pass"` started and is no read - and checks nothing.
+    executor = ScriptedExecutor([REPRO, Script([])])
+    client, _model = make_client(
+        scripts([cmd('python -c "pass"', "k0"), text(NONE)]), executor=executor
     )
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)
-    assert opened(snap) == ["Debugger", "Coder", "Tester", "Coder", "Tester", "Reviewer"], by_call(
-        snap
-    )
-    assert agent(snap, "Tester")["findings"] == [RAN_NOTHING]
-    assert "ran no test" in RAN_NOTHING["what"]
-    assert agent(snap, "Tester 2")["findings"] == []
+    assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
+    assert agent(snap, "Tester")["findings"] == []
+    assert no_test_run("Tester") in told(snap, "Tester")
 
 
 def test_a_tester_that_retried_with_another_spelling_passes(make_client, wait_run, project_dir):
@@ -331,41 +350,30 @@ def test_a_tester_that_retried_with_another_spelling_passes(make_client, wait_ru
     snap = wait_run(client, cid, run_id)
     assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
     assert agent(snap, "Tester")["findings"] == []
+    assert no_test_run("Tester") not in told(snap, "Tester")
 
 
-def test_a_tester_is_told_a_pass_needs_a_command_on_record(make_client, wait_run, project_dir):
-    client, _model = make_client(scripts(ran_tests()), executor=ScriptedExecutor([REPRO, PASSED]))
-    cid, run_id = bugfix_run(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert RUN_TO_PASS in agent(snap, "Tester")["task"]
-    assert all(
-        RUN_TO_PASS not in agent(snap, name)["task"] for name in ("Debugger", "Coder", "Reviewer")
-    )
-
-
-def test_a_tester_that_only_read_does_not_pass(make_client, wait_run, project_dir):
+def test_a_tester_that_only_read_is_told_as_no_test_run(make_client, wait_run, project_dir):
     # Review of S4: `ls` checks nothing - R3 counts a command that started and is no mere read.
-    executor = ScriptedExecutor([REPRO, Script(["calc.py\n"]), PASSED])
-    client, _model = make_client(
-        scripts([cmd("ls", "k0"), text(NONE)], ran_tests()), executor=executor
-    )
+    executor = ScriptedExecutor([REPRO, Script(["calc.py\n"])])
+    client, _model = make_client(scripts([cmd("ls", "k0"), text(NONE)]), executor=executor)
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)
-    assert opened(snap) == ["Debugger", "Coder", "Tester", "Coder", "Tester", "Reviewer"], by_call(
-        snap
-    )
-    assert agent(snap, "Tester")["findings"] == [RAN_NOTHING]
+    assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
+    assert agent(snap, "Tester")["findings"] == []
+    assert no_test_run("Tester") in told(snap, "Tester")
 
 
-def test_a_check_whose_command_the_user_declined_stops_the_recipe_not_checked(
+def test_a_check_whose_command_the_user_declined_is_told_so_and_the_lead_decides(
     make_client, wait_run, project_dir
 ):
-    # Review of S4: no loop back to a Coder who could not act on it - the user's, not checked.
+    # Review of S4 ended the recipe "not checked" here; k-tarif: the user's no is a fact its lead
+    # is told, with the command, and nothing is held - the recipe goes on to its end.
     # (0.2.1, Full auto the one level: the Debugger's reproduction and a plain test line run
     # unasked - the Tester's line that cleans first waits on its card, and is declined)
     line = f"rm -rf build && {PYTEST}"
     client, _model = make_client(
-        scripts([cmd(line, "k1"), text(NONE)], review=False),
+        scripts([cmd(line, "k1"), text(NONE)]),
         executor=ScriptedExecutor([REPRO]),
     )
     cid, run_id = bugfix_run(client, project_dir, mode="full_auto")
@@ -374,14 +382,10 @@ def test_a_check_whose_command_the_user_declined_stops_the_recipe_not_checked(
     assert proposed["command"] == line, proposed
     assert client.post(f"/api/commands/{proposed['id']}/reject", headers=OWN).status_code == 200
     snap = until(client, cid, over)
-    assert (row(snap)["status"], row(snap)["why"]) == (
-        "done",
-        f"Not checked: you declined {line}",
-    ), row(snap)
-    assert opened(snap) == ["Debugger", "Coder", "Tester"], by_call(snap)
-    assert [f["what"] for f in agent(snap, "Tester")["findings"]] == [
-        f"not checked: you declined {line}"
-    ]
+    assert (row(snap)["status"], row(snap)["why"]) == ("done", None), row(snap)
+    assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
+    assert agent(snap, "Tester")["findings"] == []
+    assert no_test_run("Tester", f" (the user declined {line})") in told(snap, "Tester")
 
 
 def test_a_tester_at_the_reproduce_step_may_see_the_test_fail(make_client, wait_run, project_dir):
@@ -435,18 +439,19 @@ def test_a_tester_at_the_reproduce_step_may_see_the_test_fail(make_client, wait_
     ]
 
 
-def test_a_tester_that_ran_nothing_does_not_pass(make_client, wait_run, project_dir):
-    # R3: it could run commands, and ran none - what it says of the tests is not on record.
-    executor = ScriptedExecutor([REPRO, PASSED])
-    client, _model = make_client(scripts([text(NONE)], ran_tests()), executor=executor)
+def test_a_tester_that_ran_nothing_is_told_as_no_test_run_and_the_recipe_goes_on(
+    make_client, wait_run, project_dir
+):
+    # R3: it could run commands, and ran none - what it says of the tests is not on record. (k-tarif
+    # (block 12): no blocking finding, no loop back to Fix it - its lead is told the fact.)
+    executor = ScriptedExecutor([REPRO])
+    client, _model = make_client(scripts([text(NONE)]), executor=executor)
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)
-    assert opened(snap) == ["Debugger", "Coder", "Tester", "Coder", "Tester", "Reviewer"], by_call(
-        snap
-    )
-    assert agent(snap, "Tester")["findings"] == [RAN_NOTHING]
-    assert "Findings are left: back to Fix it, round 1 of 2" in by_call(snap)[3][1]
-    assert agent(snap, "Tester 2")["findings"] == []
+    assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
+    assert agent(snap, "Tester")["findings"] == []
+    assert no_test_run("Tester") in told(snap, "Tester")
+    assert "Next: Review it" in told(snap, "Tester")
 
 
 def test_a_reviewer_without_run_command_is_not_held_to_r3(make_client, wait_run, project_dir):
@@ -459,6 +464,7 @@ def test_a_reviewer_without_run_command_is_not_held_to_r3(make_client, wait_run,
     # (It ran no command - it has none to run: its "none" stands.)
     assert not [c for c in snap["commands"] if c["agent_id"] == agent(snap, "Reviewer")["id"]]
     assert agent(snap, "Reviewer")["findings"] == []
+    assert "no test run of its own" not in told(snap, "Reviewer")
     assert row(snap)["status"] == "done"
 
 
@@ -472,6 +478,7 @@ def test_a_cli_tester_whose_commands_are_not_seen_is_not_held_to_r3(
     snap = wait_run(client, cid, run_id)
     assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
     assert agent(snap, "Tester")["findings"] == []
+    assert "no test run of its own" not in told(snap, "Tester")
 
 
 def test_bugfix_failing_test_goes_back_to_fix_twice_then_stops(make_client, wait_run, project_dir):
