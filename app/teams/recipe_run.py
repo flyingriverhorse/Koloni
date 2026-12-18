@@ -1188,13 +1188,17 @@ def found_left(state: dict) -> str | None:
 def skip(state: dict) -> str:
     """Its runner ended with the run at work, told what was left: skip the parts left.
     The parts from where it is to its end are skipped - kept on the state for the step strip. What
-    is said of them: not done (the recipe is its runner's instructions; its report says why)."""
+    is said of them: not run as steps (the recipe is its runner's instructions; its report says
+    why)."""
     graph = graph_of(state)
     way, ends = strip(graph), {end.id for end in graph.ends}
     left = way[way.index(state["at"]) :] if state["at"] in way else []
     state["skipped"] = [part for part in left if part not in ends and part not in state["done"]]
     names = [name_of(graph, part) for part in state["skipped"]]
-    return f"{' and '.join(names)} {'was' if len(names) == 1 else 'were'} not done"
+    # (Measured: no agent of the step ran as it - its work may have been done another way, off
+    # the steps, which the lead's report says.)
+    said = "was not run as a step" if len(names) == 1 else "were not run as steps"
+    return f"{' and '.join(names)} {said}"
 
 
 def strip(graph: RecipeGraph) -> list[str]:

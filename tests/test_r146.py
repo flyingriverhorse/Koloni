@@ -104,3 +104,47 @@ def test_a_role_its_step_does_not_name_opens_outside_the_step_and_the_strip_show
         if t["function"]["name"] == "spawn_agent"
     )
     assert "a role the step does not name" in told and "say what and why" in told
+
+
+def test_steps_done_out_of_order_run_off_step_and_a_later_ask_me_is_not_asked(
+    make_client, wait_run, project_dir
+):
+    # k-tarif, what the strip can and cannot follow: the lead leaves Build it unopened and opens
+    # Review it's and Ship it's roles in turn. The row stays at Build it - those agents are the
+    # row's, in no step -, the strip draws the three skipped when the lead ends, and Ship it's
+    # drawn Ask me is never asked: nothing opened it as its step. (Reported to the owner: a
+    # departure past an Ask me step goes by it.)
+    from tests.test_recipe_run_scenarios import made
+    from tests.test_recipes_scenarios import graph
+    from tests.test_recipes_scenarios import step as part
+
+    lead = [
+        spawn("Reviewer", "review", "r1"),
+        spawn("Tester", "ship", "t1"),
+        text("done: no build was needed"),
+        text("done: no build was needed"),  # (told the recipe's next step once, it ends)
+    ]
+    client, _model = make_client(
+        {
+            **under(LEAD, {"Lead": lead}),
+            "Reviewer": [text("Looks fine.\n\nFindings: none")],
+            "Tester": [text("shipped")],
+        }
+    )
+    drawn = graph(
+        [
+            part("build", "Build it", {"role": "Coder"}),
+            part("review", "Review it", {"role": "Reviewer"}),
+            part("ship", "Ship it", {"role": "Tester"}, ask_me=True),
+        ],
+        [("start", "build"), ("build", "review"), ("review", "ship"), ("ship", "end")],
+    )
+    cid, run_id = manual(
+        client, project_dir, (teams_of(client)["Web app"], made(client, "Out", drawn))
+    )
+    snap = wait_run(client, cid, run_id)
+    state = row(snap)
+    assert state["passes"] == [], state
+    assert [s["state"] for s in state["steps"]] == ["skipped", "skipped", "skipped", "next"]
+    assert "Build it and Review it and Ship it were not run as steps" in state["why"], state["why"]
+    assert not [q for q in snap["questions"] if "Ship it" in q["question"]]  # (not asked)

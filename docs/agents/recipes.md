@@ -155,8 +155,11 @@ decided otherwise on record:
 - a role a step does not name, opened by the lead (or the Orchestrator), works as the row's agent in
   no step - drawn under the lead, not in a step's column -, its task saying why (the lead is told to
   say what and why there and in its report);
-- a step left out or done another way stays undone: when the lead ends, the strip draws it skipped and
-  the row's why says "<step> was not done", which the Orchestrator is told beside the lead's report;
+- a step left out or done another way has no agent of its own: the row stays at that step, and a later
+  step's role opened meanwhile is the row's agent in no step too - so when the lead ends, the strip
+  draws each of them skipped and the row's why says "<step> was not run as a step", which the
+  Orchestrator is told beside the lead's report. A drawn **Ask me** of a step not run as a step is
+  never asked;
 - a check only the role that did the work could fill is filled by that role, opened anew: the strip
   says "checked by its own writer" and the lead is told so (until 0.2.1 a "Who checks?" card asked).
 

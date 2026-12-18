@@ -626,7 +626,7 @@ def test_a_turn_that_ends_mid_recipe_stops_the_row_where_it_was_and_keeps_its_wo
     )
     assert (row(snap)["status"], row(snap)["why"]) == (
         "stopped",
-        f"{LEAD} ended before its end: Test it was not done",
+        f"{LEAD} ended before its end: Test it was not run as a step",
     )
     assert [s["state"] for s in row(snap)["steps"]] == ["done", "skipped", "next"]
     # What it made: no git here - its lead worked in the project itself (T2), no card. (In a
