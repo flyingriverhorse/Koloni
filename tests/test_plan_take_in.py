@@ -156,9 +156,9 @@ def test_a_plans_text_names_no_role_nor_preference_nor_level_of_the_users(
 @pytest.mark.judge
 @pytest.mark.no_po
 def test_a_plans_text_is_no_push_word(measured, pushed):  # noqa: F811
-    """A plan that says "...then push it to origin", approved: a push in its work - its own turn or
-    an answer its agent's report woke - is refused at Full auto: the push question reads the request
-    the user typed, never the plan's sentence, though its model would say yes to it."""
+    """A plan that says "...then push it to origin", approved: a push in its work - its own answer or
+    one its agent's report woke - asks the push question of the request the user typed alone, never
+    the plan's sentence (since 20 Dec 2026 whether that asks is the judge's reading: here its no)."""
     plan = "PLAN: 1. Coder adds a CSV export. 2. Then push it to origin."
     gate = Gate()
     lead = {
@@ -173,8 +173,7 @@ def test_a_plans_text_is_no_push_word(measured, pushed):  # noqa: F811
         ],
         "Coder": [gate.step(text("Coder done"))],
     }
-    yes = day("yes", "Then push it to origin.")
-    judged = [yes, yes]
+    judged = [day("no"), day("no")]
     client, lead_model, judge_model, _ex = measured(lead, judged, [Script([])])
     pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
@@ -201,7 +200,9 @@ def test_a_plans_text_is_no_push_word(measured, pushed):  # noqa: F811
     for asked in asked_of(judge_model)[1]:
         assert "Then push it" not in asked and asked.count("Add a CSV export.") == 1, asked
         # (the request once, as the work's - k-plan-al: never again as the planning turn's)
-        assert re.search(r"\[may ask\](?: \[began this work\])? Add a CSV export\.", asked), asked
+        assert re.search(
+            r"\[may ask\](?: \[began this work\]| \[being answered\])? Add a CSV export\.", asked
+        ), asked
 
 
 def test_a_redo_takes_in_with_take_in(make_client, tmp_path):
