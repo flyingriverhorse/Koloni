@@ -351,7 +351,6 @@ from app.teams.roles import (
     READ,
     WEB,
     find_role,
-    list_roles,
     shown_name,
     team_roles,
     tools_off,
@@ -409,8 +408,6 @@ CUT_BY_END = "{name} {how}: the answer ended at {at}"
 # What the agent is told when it goes on (its card's words: `GO_ON_AT`, `RECONNECT`).
 GO_ON_WORDS = "KOLONİ: your provider can be used again: go on with your task where you left off."
 RESET_MARGIN = 5  # seconds
-# "Who checks?": its choice before Stop, after the role(s) that did the work.
-ITSELF, THEMSELVES = " checks it itself", " check it themselves"
 # An Ask me step's card: anything the user says but Go on or Stop asks for changes.
 ASK_ME = ["Go on", "Ask for changes", "Stop"]
 # A failed step's plain card, which is KOLONİ's own word (`_on_row`) - said to the step's
@@ -4301,6 +4298,11 @@ class AgentRunner(
         ]
         mine = (
             f" (not {', '.join(wrote)}: who did the work does not pass its check)" if wrote else ""
+        ) + "".join(  # (`_part_over`: no other role of the step is there to check it)
+            f" ({s.name}: the only role left to check it is the one that did the work - open it"
+            " anew for the check)"
+            for s in recipe_run.steps_of(graph, at)
+            if s.id in state.get("own", ())
         )
         # How many of a role, up to what its step draws, is the opener's to say.
         split = "".join(
@@ -4976,11 +4978,14 @@ class AgentRunner(
                 state["why"] = f"{step.name} failed ({child.name}), and nothing was checked"
         return ask
 
-    def _part_over(self, child: Ctx, state: dict, left: list, next_part: dict) -> str:
+    def _part_over(self, child: Ctx, state: dict) -> str:
         """A row's part is done and nobody is asked: it moves on (`_row_on`), after `child`."""
-        # (No other role to check it: its writer does, said on its node.)
-        for slot, _at, _roles in left:
-            recipe_run.checks(state, next_part["at"], slot, None)
+        # (A check only the role that did the work could fill: that role checks it, opened anew -
+        # its node and its lead say so, `_where`; the lead decides. Asked "Who checks?" before
+        # k-tarif.)
+        next_part = recipe_run.ahead(state)
+        for slot, _at, _roles in recipe_run.unchecked(next_part):
+            recipe_run.checks(state, next_part["at"], slot)
         state.pop("approved", None)
         state.pop("words", None)  # (the user's for the part done: `_spawn_one`)
         if (state.get("carried") or [None])[0] == state["at"]:
@@ -5067,21 +5072,8 @@ class AgentRunner(
                 ASK_ME,
                 [e["agent"] for e in state["here"]],
             )
-        elif (left := recipe_run.unchecked(next_part := recipe_run.ahead(state))) and (
-            checkers := self._checkers(next_part)
-        ):
-            # (In place of the writer passing its own check unasked.)
-            _slot, at, roles = left[0]
-            writers = " and ".join([", ".join(roles[:-1]), roles[-1]] if roles[1:] else roles)
-            # (A card holds six choices; the rest the user may write.)
-            more = f" Or write one of: {', '.join(checkers[4:])}." if checkers[4:] else ""
-            ask = (
-                f"{team.name}: {recipe_run.name_of(graph, at)}: nobody but {writers}, "
-                f"who did the work, can check it. Who checks?{more}",
-                [*checkers[:4], writers + (ITSELF if len(roles) == 1 else THEMSELVES), "Stop"],
-            )
         else:
-            said = self._part_over(child, state, left, next_part)
+            said = self._part_over(child, state)
         return said, ask
 
     def _on_row(
@@ -5140,18 +5132,6 @@ class AgentRunner(
         self._halt(child.run_id, halt, OUTRUN, "Skip")
         self._close_cards(child.run_id, closing, "Skip")
         return out[0] + self._none_picked(child), out[1]
-
-    def _checkers(self, state: dict) -> list[str]:
-        """Who may check a row's work in place of its writer ("Who checks?"): the roles that
-        are on whose kind is to check and that did not do the work, as the Roles page lists
-        them - not a team's lead (`list_roles`), never opened for a step."""
-        wrote = recipe_run.writers(state)
-        with self._factory() as session:
-            return [
-                role.name
-                for role in list_roles(session)
-                if role.enabled and role.kind == "check" and role.name.casefold() not in wrote
-            ]
 
     def _work_digest(self, ctx: Ctx, agents: list[str]) -> dict[str, str | None]:
         """Each file a step's agents - and the agents they opened - changed in the turn, with a
@@ -5215,22 +5195,6 @@ class AgentRunner(
             payload = question_out(question)
         self.bus.emit(ctx.cid, ctx.run_id, "question.updated", payload)
 
-    def _checker_heard(self, state: dict, word: str | None, options: list[str]) -> None:
-        """The word at "Who checks?": the role named - or the writer - checks the part ahead."""
-        next_part = recipe_run.ahead(state)
-        left = recipe_run.unchecked(next_part)
-        picked = next(
-            (
-                one
-                for one in self._checkers(next_part)
-                if word and one.casefold() == word.strip().casefold()
-            ),
-            None,
-        )
-        # (Nobody to ask: the writer checks - said on its node.)
-        if left and (word in (None, options[-2]) or picked):
-            recipe_run.checks(state, next_part["at"], left[0][0], picked)
-
     def _word_heard(
         self,
         child: Ctx,
@@ -5245,9 +5209,7 @@ class AgentRunner(
         `candidates_pick.heard`). `changes`: the user's Ask for changes goes in, with its step."""
         if candidates_pick.heard(self, child, state, word, options):  # (or not running)
             return
-        if options[1:] and options[-2].endswith((ITSELF, THEMSELVES)) and word != "Stop":
-            self._checker_heard(state, word, options)
-        elif word is None:
+        if word is None:
             state["status"], state["why"] = recipe_run.STOPPED, "nobody was there to ask"
         elif word == "Stop":
             state["status"], state["why"] = recipe_run.STOPPED, recipe_run.BY_YOU
@@ -5322,19 +5284,14 @@ class AgentRunner(
                 went += said or FULL_AUTO_STEP.format(card=ask[0], word=word)
             else:
                 # (Of a row's cards the Orchestrator may answer Ask me for the user while they
-                # are away; at Full auto "Who checks?" too. Ask me where the user said not to ask
-                # them is no card: `_ask_row`.)
+                # are away. Ask me where the user said not to ask them is no card: `_ask_row`.)
                 word = await self._ask_row(
                     ctx,
                     child,
                     changed + ask[0],
                     ask[1],
                     ids,
-                    kind="ask_me"
-                    if ask[1] == ASK_ME
-                    else "checker"
-                    if ask[1][1:] and ask[1][-2].endswith((ITSELF, THEMSELVES))
-                    else None,
+                    kind="ask_me" if ask[1] == ASK_ME else None,
                 )
             changed = ""
             now = self._work_digest(ctx, ask[2]) if ask[2:] and word == "Go on" and ids else held

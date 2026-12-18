@@ -112,7 +112,7 @@ class RecipePart(BaseModel):
     # How many times its loops came back to it; of how many rounds in all, an Evolve's (else None).
     round: int
     rounds: int | None = None
-    # A review its writer checks, as the user said, or nobody was there to ask ("Who checks?").
+    # A review its writer checks: no other role of the step was there to check it.
     own_check: bool = False
     # The names of its steps the user's choice on a card left out.
     left_out: list[str] = []

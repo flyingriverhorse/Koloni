@@ -627,8 +627,8 @@ def writers(state: dict) -> set[str]:
 
 
 def unchecked(state: dict) -> list[tuple[int, str, list[str]]]:
-    """Its part's review slots only roles that did the work could fill (`_fits`): who checks
-    is the user's ("Who checks?", `checks`). Each its index, its step and those roles."""
+    """Its part's review slots only roles that did the work could fill (`_fits`): that role
+    checks it (`checks`), its lead told so. Each its index, its step and those roles."""
     at = state["at"]
     if state["status"] != RUNNING:
         return []
@@ -640,13 +640,10 @@ def unchecked(state: dict) -> list[tuple[int, str, list[str]]]:
     ]
 
 
-def checks(state: dict, part: str, slot: int, role: str | None) -> None:
-    """The user's word on who checks a slot `unchecked` found: `role` in place of its roles;
-    None, the role that did the work - its step on record (`own`), the node says so."""
-    if role is not None:
-        state["slots"][part][slot][1] = [role]
-    else:
-        state["own"] = sorted({*state.get("own", ()), state["slots"][part][slot][0]})
+def checks(state: dict, part: str, slot: int) -> None:
+    """A slot `unchecked` found is checked by the role that did the work: its step on record
+    (`own`), the node says so."""
+    state["own"] = sorted({*state.get("own", ()), state["slots"][part][slot][0]})
 
 
 def own_checks(graph: RecipeGraph) -> list[tuple[str, str]]:
