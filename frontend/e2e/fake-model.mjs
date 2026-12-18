@@ -407,13 +407,16 @@ function nextStep(all, tools = [], model = '') {
     )
   }
   // The push question (0.2.1: a push's one key), first of all too - its prompt carries the user's words, which the
-  // branches below would take for what is asked: yes on their newest typed line, naming main where it says main.
+  // branches below would take for what is asked: yes on their newest typed line (its marks off), naming main where it
+  // says main - and, as a judge reads the kind it is told (20 Dec 2026), no for a push to main the line does not name.
   if (String(messages[0].content).startsWith('You check one thing for an app in which a model works for its user')) {
-    const typed = [...String(messages[0].content).matchAll(/^\d+\. \[may ask\] (.+)$/gm)].map(one => one[1])
+    const content = String(messages[0].content)
+    const typed = [...content.matchAll(/^\d+\. \[may ask\](?: \[[^\]]+\])* (.+)$/gm)].map(one => one[1])
     const quote = typed.at(-1) ?? ''
+    const main = content.includes('A plain "push it" asks for no push to main.')
     return say(
       JSON.stringify({
-        asks: quote ? 'yes' : 'no',
+        asks: quote && (!main || /\bmain\b/.test(quote)) ? 'yes' : 'no',
         quote,
         negated: false,
         taken_back: false,

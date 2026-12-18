@@ -823,8 +823,8 @@ test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a pus
     const chat = page.getByRole('region', { name: 'Chat' })
     const WAIT = { timeout: 20_000 }
     await expect(chat.getByText("git commit -m 'Say hi there'").first()).toBeVisible(WAIT)
-    // The push would go to main: the push question (0.2.1, no card - Full auto's judge's switch does not touch it) finds
-    // "push it", which does not name main - refused, its row saying why, with the line KOLONİ wrote.
+    // The push would go to main: the push question (0.2.1, no card - Full auto's judge's switch does not touch it) is told
+    // so, and its judge reads "push it" as no ask for main - refused, its row saying why, with the line KOLONİ wrote.
     await expect(chat.getByText('git push origin main').first()).toBeVisible(WAIT)
     expect(toolGit('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
     await expect
@@ -833,7 +833,7 @@ test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a pus
         const push = commands.find((one: { command: string }) => one.command === 'git push origin main')
         return push ? `${push.status}: ${push.judged?.why}` : ''
       }, WAIT)
-      .toMatch(/^refused: .*does not ask for that by name$/)
+      .toBe("refused: KOLONİ's judge found no sentence of the user's asking for this push")
     await expect(chat.getByText('the push to main is yours to decide')).toBeVisible(WAIT)
     expect(
       execFileSync('git', ['rev-parse', 'main'], { cwd: `${TOOL_REPO}-origin.git` })
