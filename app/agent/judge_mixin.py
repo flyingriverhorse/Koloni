@@ -231,7 +231,7 @@ class JudgeMixin:
             and any(
                 [
                     await asyncio.to_thread(push_judge.descends, Path(root), one, sends)
-                    for one in sent_no
+                    for one in tuple(sent_no)
                 ]
             )
         )
