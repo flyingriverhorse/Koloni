@@ -76,7 +76,8 @@ class TakeInWaysMixin:
         title and body are made once, by that look (`message`: take_in's), and sent as shown."""
         shows: dict = {}
         asks = {"take_in": True, "steer": steer, "way": "pull_request", "look_only": shows}
-        asks["message"] = message
+        if message:  # (read with `said.get("message")`: none is no key)
+            asks["message"] = message
         try:
             looked = await self.decide_kept(merge_id, "approve", said=asks)
         except git.Refused as exc:
