@@ -18,6 +18,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 from app.shell import commands
 from app.workspace import copies
 
@@ -178,3 +180,39 @@ def test_a_secrets_name_in_quoted_pieces_or_escaped_is_a_secrets_name():
     ]:
         assert not commands.names_secret(line), line
         assert commands.only_reads(line), line
+
+
+RECURSES = [
+    "grep --rec KEY .",
+    "grep --der KEY .",
+    "grep -d rec KEY .",
+    "grep --dir recurse KEY .",
+    "grep --directories=rec KEY .",
+    "grep -drecurse KEY .",
+]
+
+
+@pytest.mark.parametrize("line", RECURSES)
+def test_greps_shortened_ways_into_every_folder_are_a_folder_search(tmp_path, line):
+    # (grep takes any unambiguous prefix of a long option, and `-d` with any value: `--der` read
+    # through junctions out of the project, `--rec` printed a .env's line beside it unasked)
+    (tmp_path / ".env").write_text("API_KEY=made-up\n", encoding="utf-8")
+    assert not commands.only_reads(line) and commands.searches_folder(line), line
+    assert commands.search_reason(line, tmp_path), line
+
+
+LISTS_ALL = ["ls --recursive .", "ls --rec --dereference .", "gci -s", "gci -s ."]
+# (PowerShell takes `-Recurse:$true` as `-r:1`, and `-Depth` by any prefix: k-link-oku's review)
+LISTS_ALL += ["gci -r:1 sub", "gci -s:1", "gci -rec:1", "ls -r:1", "gci -d 3", "gci -de 3"]
+LISTS_ALL += ["gci -de:3", "gci -d:2 src"]
+
+
+@pytest.mark.parametrize("line", LISTS_ALL)
+def test_a_listers_long_or_aliased_recursion_is_no_plain_read(line):
+    assert not commands.only_reads(line), line
+
+
+@pytest.mark.parametrize("line", ["ls -d src", "ls -d", "gci src", "ls -la src"])
+def test_a_lister_of_one_folder_stays_a_plain_read(line):
+    # (`ls -d src` lists the folder itself: `-d` is `-Depth` only with a number)
+    assert commands.only_reads(line), line
