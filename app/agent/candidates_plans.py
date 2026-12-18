@@ -49,8 +49,8 @@ def lead_tools(runner: "AgentRunner", run_id: str, tools: list[str]) -> list[str
     """A plan turn's Orchestrator's tools (`_lead_tools`, as the turn begins): the plan turn's
     (`PLAN_TOOLS`) - and spawn_agent where its message asked for candidates (`chat_candidates`),
     the one way a plan turn opens agents: such a turn is kept (`of`). Its web reads too
-    (`WEB_READS`), never offered it nor called (`allowed`): a candidate's tools are capped by its
-    opener's (`_caps`), so it may read the web where its role has them."""
+    (`WEB_READS`), never offered it nor called (`allowed`). A candidate's tools are its role's
+    within the plan turn's reads (`_caps`), so it may read the web where its role has them."""
     from app.agent import PLAN_TOOLS, chat_candidates  # (it imports this module)
 
     opens = chat_candidates.of_run(runner, run_id) is not None and "spawn_agent" in tools

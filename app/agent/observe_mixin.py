@@ -34,21 +34,11 @@ from app.shell.commands import (
     recallable,
     secret_values,
 )
-from app.teams.team import quoted
 from app.workspace import copies, koloni, secret_in_project, sha256_text, unified_diff
 from app.workspace.changes import DELETED_SHA
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
-
-# A command of an Orchestrator that hands code on (`HANDED`) changed files: kept, on record
-# as its own (`how`), and it is told once a turn.
-LEAD_COMMAND = "changed by the Orchestrator's own command (it hands code on)"
-HANDS_CODE_WROTE = (
-    "Your own command changed {paths} - yours, as the Orchestrator, not a sub-agent's. It is "
-    "kept, on record as yours; but the Orchestrator hands code on here: have a helper make "
-    "changes to files - call spawn_agent with role Coder and the whole task."
-)
 
 # A tool of a CLI's own that it said it started and never said it ended.
 NEVER_ENDED = "the CLI started this and never said how it ended: not known whether it finished"
@@ -362,26 +352,6 @@ class ObserveMixin:
             )
         return hidden | {relative for relative, _before, _after in found}
 
-    def _tell_hands_on(self: "AgentRunner", ctx: Ctx, watch: "_Watch", changed: set[str]) -> None:
-        """Tell an Orchestrator whose own writes are refused (`_own_writes_refused`) that its
-        command changed files: they are kept, on record as its own (`LEAD_COMMAND`). It is told
-        once in its turn: into its turn (`steer`), else with its next KOLONİ tool result (a note).
-        shortcut: what changed beside it while its command ran (the user's editor) is put down
-        to the command too, as `_look` guesses; tell them apart if a Lead is told of one."""
-        if watch.told_hands_on or not changed:
-            return
-        watch.told_hands_on = True
-        named = ", ".join(quoted(one) for one in sorted(changed)[:10])
-        words = HANDS_CODE_WROTE.format(paths=named + (" and more" if len(changed) > 10 else ""))
-
-        async def tell() -> None:
-            # (Not awaited by the look: Codex's answer to it is read by the loop it runs in.)
-            if await self.steer(ctx, words) is not None:  # (busy, or its CLI hears no more)
-                self._send(ctx, ctx, words, delivered=False, koloni=True)
-
-        self._telling.add(task := asyncio.ensure_future(tell()))
-        task.add_done_callback(self._telling.discard)
-
     def _changed_under(self: "AgentRunner", ctx: Ctx, relative: str) -> str:
         """A change found on disk, made by a CLI that does not ask first, is to a file
         another agent holds: nothing could be held back, so it is said. Returns what the
@@ -428,7 +398,6 @@ class ObserveMixin:
             )
             return
         if kind == "bridge_not_started":  # (agy's `run_native`: before its task)
-            watch.unbridged = True
             self._note(ctx, transcript, "koloni_tools", {}, "failed", str(item.get("why")))
             return
         if kind == "inside_not_given":  # (`run_native`: they are KOLONİ's agents only)
@@ -802,16 +771,7 @@ class ObserveMixin:
             own=True,
         )
         # A command can change files without saying so.
-        lead = self._own_writes_refused(ctx, watch)
-        changed = await self._look(
-            ctx,
-            transcript,
-            watch,
-            LEAD_COMMAND if lead else "changed by a command the CLI ran",
-            under,
-        )
-        if lead:
-            self._tell_hands_on(ctx, watch, changed)
+        await self._look(ctx, transcript, watch, "changed by a command the CLI ran", under)
         if watch.unheld:
             await self._look_at_project(ctx, transcript, watch, under)
 

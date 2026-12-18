@@ -329,19 +329,23 @@ def test_kolonis_own_tools_are_let_through_by_the_hook(
     assert [t["name"] for t in snap["tool_calls"]] == ["post_note"]
 
 
-def test_a_tool_koloni_does_not_know_is_a_card_and_denied_it_does_not_run(
+def test_a_tool_koloni_does_not_know_asked_with_a_reason_is_a_card_and_denied_it_does_not_run(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
     client, provider, _ = claude_app(
         [
-            {"tool": "mcp__theirs__do", "input": {"what": "x"}, "write": ["did.txt", "x"]},
+            {
+                "tool": "mcp__theirs__do",
+                "input": {"what": "x", "reason": "to do it"},
+                "write": ["did.txt", "x"],
+            },
             {"say": "done"},
         ]
     )
-    # (a card at Full auto for an Orchestrator that hands code on: it may write)
-    cid, run_id = start(client, project_dir, provider, "full_auto", hands_code=True)
+    # (a card at Full auto: its input carries a reason, put to the user in the model's words)
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert "mcp__theirs__do" in question["question"]
     client.post(

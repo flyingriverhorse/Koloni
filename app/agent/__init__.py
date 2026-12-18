@@ -195,7 +195,6 @@ from app.agent.merge import unchosen as unchosen
 from app.agent.native_mixin import COLLABORATION_TOOLS as COLLABORATION_TOOLS
 from app.agent.native_mixin import REPORT_SCHEMA as REPORT_SCHEMA
 from app.agent.native_mixin import NativeMixin
-from app.agent.observe_mixin import LEAD_COMMAND as LEAD_COMMAND
 from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OUTSIDE_REJECTED as OUTSIDE_REJECTED
 from app.agent.outside_mixin import OutsideMixin
@@ -258,8 +257,6 @@ from app.agent.words import (
     CANARY_STOPPED,
     CHANGE_REJECTED,
     GO_ON_AT,
-    HANDED,
-    HANDS_CODE_REFUSED,
     NO_TRIGGER_ALLOWS,
     NOT_IN_A_COPY,
     NOT_ON_BRANCH_AGAIN,
@@ -565,12 +562,6 @@ PLAN_TURN = (
     "where this chat has teams (by name), which role should do which part, and the "
     "risks. The work itself starts in a later turn, once the user has approved the plan."
 )  # (team and recipe: once a plan named neither)
-# Added where the chat's Lead hands the files on ("delegates", `_lead_work`): its plan said
-# "I will append…" and the work turn could not (seen live).
-PLAN_DELEGATES = (
-    "In the work turn you change no files yourself: sub-agents do. For each change, say which "
-    "sub-agent or role makes it."
-)
 # A run a trigger started (`runs.unattended`) never runs again: triggers are gone since 0.1.10,
 # and no turn of the app's makes one (`_old_trigger_turn`).
 OLD_TRIGGER_TURN = "a trigger's turn from before 0.1.10 does not run"
@@ -1338,7 +1329,7 @@ class AgentRunner(
         self._went_on: set[str] = set()
         self._later_work: dict[str, list[tuple[str, str, str, asyncio.Future]]] = {}
         self._noting: set[asyncio.Future] = set()  # the Scout's proposals (`_propose_tasks`)
-        self._telling: set[asyncio.Future] = set()  # `_tell_hands_on`'s
+        self._telling: set[asyncio.Future] = set()  # what an agent is told unawaited
         self._answers_read: dict[str, list[tuple[str, str, str]]] = {}
         self._asks_late: dict[str, list[asyncio.Future]] = {}
         # The turns the Lead picked teams in (`pick_teams`).
@@ -1662,15 +1653,8 @@ class AgentRunner(
         # shortcut: only a turn the user's message started plans (`post_message`).
         planning = run.plan_turn
         if planning:
-            # (As `_lead_work` reads it for the work turn: a Lead that may open sub-agents.)
-            delegates = (
-                project is not None
-                and "spawn_agent" in lead_tools
-                and app_settings(session).lead_work == "delegates"
-            )
             lead_tools = candidates_plans.lead_tools(self, run.id, lead_tools)
-            plan = f"{PLAN_TURN} {PLAN_DELEGATES}" if delegates else PLAN_TURN
-            instructions = f"{instructions}\n\n{plan}".strip()
+            instructions = f"{instructions}\n\n{PLAN_TURN}".strip()
         if part_gone:
             instructions = f"{instructions}\n\n{PART_GONE.format(part=quoted(part_gone))}"
         return lead, lead_tools, instructions, planning
@@ -3196,43 +3180,19 @@ class AgentRunner(
             return tools_off(session)
 
     def _caps(self, ctx: Ctx) -> tuple[str, ...]:
-        """What this agent's sub-agents are capped by: its tools - a team's lead's, those of the
-        Orchestrator that opened it, so its team's agents can do their work; any other sub-agent's,
-        the Orchestrator's (an Architect, which cannot write, opens Coders that can), or its own
-        where its opener is gone.
-        A role's tools are its tiles, the user's alone: an Orchestrator without run_command caps
-        every Tester's, which then checks by reading, as a Tester whose own role lacks the tile
-        does (`_ran_nothing` says nothing of it: it could run no command)."""
-        while (
-            ctx.agent_id not in self._leads
-            and ctx.depth > 0
-            and (above := self._ctxs.get(ctx.parent_id or "")) is not None
-        ):
-            ctx = above
-        return self._leads.get(ctx.agent_id, tuple(ctx.tools))
-
-    def _lead_work(self, ctx: Ctx) -> str:
-        """Who changes the files (the app's `lead_work`), for an Orchestrator that can hand work
-        on: it may open sub-agents, in a project. Any other agent: "itself". Read each time: what
-        the user switches applies at the next step."""
-        # (Nor a plain chat's: it has no file to change.)
-        if ctx.depth != 0 or "spawn_agent" not in ctx.tools or ctx.root is None:
-            return "itself"
+        """What a sub-agent this agent opens may be given at most: its own role's tiles within the
+        turn's - every tool; a chat with no folder's (`PLAIN_TOOLS`), no notification where they
+        are off (`_lead_tools`), a turn of plans' candidates' reads (`candidates_plans`). Never its
+        opener's tiles: the Orchestrator's say only what it is offered itself. A tool switched off
+        on the Tools page is taken off where tools are offered and called (`_offered`)."""
+        tools = ALL_TOOLS if ctx.root is not None else PLAIN_TOOLS
+        if candidates_plans.of(self, ctx.run_id):
+            reads = (*PLAN_TOOLS, *candidates_plans.WEB_READS)
+            tools = tuple(tool for tool in tools if tool in reads)
         with self._factory() as session:
-            return app_settings(session).lead_work
-
-    def _hands_code(self, ctx: Ctx) -> bool:
-        """Whether this is an Orchestrator that hands every change to files to a sub-agent."""
-        return self._lead_work(ctx) == "delegates"
-
-    def _own_writes_refused(self, ctx: Ctx, watch: "_Watch | None") -> bool:
-        """Whether a CLI's own writes are refused as such an Orchestrator's: not one that can't be
-        handed spawn_agent (agy without KOLONİ's bridge): it can hand nothing on, and writes."""
-        return (
-            self._hands_code(ctx)
-            and getattr(ctx.model, "collaborates", True)
-            and not (watch is not None and watch.unbridged)
-        )
+            if ctx.root is not None and not app_settings(session).notify_desktop:
+                tools = tuple(tool for tool in tools if tool != "notify")
+        return tuple(tools)
 
     def _waiting_for(self, agent_id: str, path: str) -> dict:
         """Where an agent waits for a file another agent holds, perhaps behind another chat's
@@ -3862,8 +3822,6 @@ class AgentRunner(
             raise ToolError(f"{request.name} is not available to the {ctx.role} role")
         if request.name in self._off():  # (offered before it was switched off)
             raise ToolError(f"{request.name} is not available")
-        if request.name in HANDED and self._hands_code(ctx):
-            raise ToolError(HANDS_CODE_REFUSED.format(tool=request.name))
         return args
 
     async def _call_where(

@@ -34,7 +34,7 @@ def get_settings(session: Session = Depends(get_session)):
 async def patch_settings(
     body: AppSettingsPatch, request: Request, session: Session = Depends(get_session)
 ):
-    """Who changes the files, the follow-up tasks, Full auto's judge, who answers while you are
+    """The follow-up tasks, Full auto's judge, who answers while you are
     away, when a sub-agent asks, the deletes that go without a card, the longest command, what of
     your secrets commands see, which kinds of work run_checks checks, the budget and the limits, the
     search and the notifications, what a new chat starts with - in every project and chat: the

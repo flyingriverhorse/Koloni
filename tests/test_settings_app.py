@@ -12,7 +12,6 @@ from app.shapes.schemas_settings import CHECKS_GONE_SAID, COMMIT_GONE_SAID, AppS
 from tests.keyed import NO_ORIGIN, OWN
 
 ONE_EACH = {
-    "lead_work": "itself",
     "full_auto_judge": False,
     "judge_risky": "ask",
     "when_away": "waits",
@@ -42,7 +41,6 @@ ONE_EACH = {
 }
 # Slice 2's (How agents work, When you're asked): slice 3's are the rest of ONE_EACH.
 SLICE_2 = {
-    "lead_work",
     "full_auto_judge",
     "judge_risky",
     "when_away",
@@ -85,7 +83,6 @@ def test_a_settings_row_with_the_scouts_follow_up_tasks_loads_and_says_nothing_o
 def test_a_new_app_has_a_projects_defaults(client):
     got = client.get("/api/settings").json()
     assert got == {
-        "lead_work": "delegates",
         "full_auto_judge": True,
         "judge_risky": "refuse",
         "when_away": "lead",
@@ -226,6 +223,15 @@ def test_values_are_checked_as_a_projects_were(client, body):
     assert client.get("/api/settings").json() == before
 
 
+def test_who_changes_the_files_is_gone_and_refused_by_name(client):
+    """0.2.1: the Orchestrator's Tools tiles say whether it writes - "Who changes the files" is
+    gone; a page left open from before is told so, never a 200 that wrote nothing."""
+    assert "lead_work" not in client.get("/api/settings").json()
+    for value in ("itself", "delegates"):
+        sent = client.patch("/api/settings", json={"lead_work": value}, headers=OWN)
+        assert sent.status_code == 422 and "Tools tiles" in sent.text, sent.text
+
+
 def test_every_chat_is_told(client, project_dir, monkeypatch):
     told = []
     monkeypatch.setattr(
@@ -263,9 +269,9 @@ def test_an_answer_that_cannot_be_made_saves_nothing(client):
         app_settings(session).judge_risky = "?"
         session.commit()
     with pytest.raises(ValidationError):
-        client.patch("/api/settings", json={"lead_work": "itself"}, headers=OWN)
+        client.patch("/api/settings", json={"when_away": "waits"}, headers=OWN)
     with client.app.state.session_factory() as session:
-        assert app_settings(session).lead_work == "delegates"
+        assert app_settings(session).when_away == "lead"
 
 
 @pytest.mark.parametrize(

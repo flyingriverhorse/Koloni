@@ -120,7 +120,6 @@ def test_a_change_outside_the_project_is_reverted_where_it_is(
         f"/api/conversations/{cid}",
         json={
             "permission_mode": "full_auto",
-            "lead_hands_code": False,
         },  # (the Lead writes itself: slice 48's default off)
         headers={"Origin": ORIGIN},
     )

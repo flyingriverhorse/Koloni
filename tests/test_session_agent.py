@@ -83,7 +83,6 @@ def start(client, project_dir, provider, mode="full_auto", content="what does it
         json={
             "permission_mode": mode,
             "provider_id": provider["id"] if provider else None,
-            "lead_hands_code": False,
         },  # (the Lead writes itself: slice 48 off)
         headers=OWN,
     )  # a level is raised only from the app's own page
@@ -1028,7 +1027,6 @@ def _begin(client, project_dir, provider, mode, content="go", **settings):
         json={
             "permission_mode": mode,
             "provider_id": provider["id"] if provider else None,
-            "lead_hands_code": False,
             **settings,
         },
         headers=OWN,

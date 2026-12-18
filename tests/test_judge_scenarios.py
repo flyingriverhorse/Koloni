@@ -95,7 +95,6 @@ def begin(
         f"/api/conversations/{cid}",
         json={
             "permission_mode": mode,
-            "lead_hands_code": False,
             **({"provider_id": provider["id"]} if provider else {}),
         },
         headers=OWN,

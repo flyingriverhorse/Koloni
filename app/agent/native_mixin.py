@@ -233,13 +233,14 @@ class NativeMixin:
         """The roles the user lets run inside the CLI (`Role.inside_cli`: Claude Code, or, where
         `copilot`, GitHub Copilot CLI), as the CLI takes them (`--agents` for Claude Code), by name.
         Of the roles this agent may open now (as spawn_agent lists them: `_offered`) each is given
-        as its description, its instructions, its tools (capped by this agent's) as the CLI's own
-        and, on Claude Code, its model where it runs on this agent's provider and that provider may
-        run it. Nothing else of the role's or the user's goes. A role with no tools is not given (it
-        would get every tool of the CLI); nor, where this agent's own writes are withheld (it hands
-        code on, or has no write tool), one that would change things (its Bash would write in that
-        agent's folder, past any diff); nor one given no model here where this agent's own model is
-        closed to agents (`_closed_here`): each is opened as an agent of KOLONİ's. Each is put on
+        as its description, its instructions, its tools (its tiles within the turn's, `_caps`) as
+        the CLI's own and, on Claude Code, its model where it runs on this agent's provider and that
+        provider may run it. Nothing else of the role's or the user's goes. A role with no tools is
+        not given (it would get every tool of the CLI); nor one with a tool this agent's own run
+        lacks (the CLI was started without it); nor, where this agent's own writes are withheld (it
+        has no write tool), one that would change things (its Bash would write in that agent's
+        folder, past any diff); nor one given no model here where this agent's own model is closed
+        to agents (`_closed_here`): each is opened as an agent of KOLONİ's. Each is put on
         `watch` with its tools as `approve` is asked of them, and `_approve` holds it to those.
         Copilot's is also given `asks`: whether it is asked about before it opens, judged as its
         task comes (`_inside_asks`, `OwnAgents.gate`).
@@ -260,21 +261,24 @@ class NativeMixin:
             door, named = self._door(session, ctx), self._names_past(session, ctx)
             closed_here = self._closed_here(ctx)
             lead = session.get(Provider, ctx.provider_id) if ctx.provider_id else None
+            caps = self._caps(ctx)
             for role in list_roles(session):
                 name = inside_name(role.name)
-                capped = [t for t in role.tools if t in ctx.tools]
+                capped = [t for t in role.tools if t in caps]
                 if copilot:
                     tools, held = copilot_tools(capped, withheld)
                 else:
                     tools = held = claude_tools(capped, withheld)
-                # (No tools would be every tool to its CLI: such a role is not offered. Nor, under
-                # an Orchestrator that hands code on, one that would change things: its Bash would
-                # write in the Orchestrator's folder, past any diff - it is opened as KOLONİ's.)
+                # (No tools would be every tool to its CLI: such a role is not offered. Nor one
+                # with a tool its opener's run was started without, nor, under an opener that
+                # cannot write, one that would change things: its Bash would write in the opener's
+                # folder, past any diff - it is opened as KOLONİ's, with its own tiles.)
                 if (
                     not role.inside_cli
                     or not tools
                     or name in given
                     or closed(role, door, named)
+                    or not set(capped) <= set(ctx.tools)
                     or ("write" in withheld and can_change_things(capped))
                 ):
                     continue
@@ -363,17 +367,8 @@ class NativeMixin:
         withheld = tuple(
             what
             for what, has in (
-                # An Orchestrator that hands code on starts without its own writes (Claude Code).
-                # Copilot ignores what is withheld, and Codex keeps its sandbox: what they
-                # ask leave to write is refused in `_approve`; what a command of theirs
-                # wrote is kept, on record as its own command's, and it is told.
-                # shortcut: Codex is not started read-only for it - measured (codex 0.164.0,
-                # Windows) to block the write, but it would also refuse its tests' caches;
-                # start it so if such writes are seen often.
-                (
-                    "write",
-                    any(tool in ctx.tools for tool in WRITE_TOOLS) and not self._hands_code(told),
-                ),
+                # A role with no write tool starts without its own writes (Claude Code).
+                ("write", any(tool in ctx.tools for tool in WRITE_TOOLS)),
                 ("run", "run_command" in ctx.tools),
                 # Its own web tools, where KOLONİ's are switched off on the Tools page.
                 ("search", "web_search" not in off),

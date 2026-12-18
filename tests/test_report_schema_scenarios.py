@@ -14,7 +14,6 @@ from app.llm.delivery import UNKNOWN
 from app.llm.model_cli import CMD_ACTS_ON, MAX_SHIM_LINE
 from app.llm.model_native import ClaudeNativeClient, schema_errors
 from tests.test_agent_talk import message
-from tests.test_agent_writes import wait_status
 from tests.test_attachment_agents import FAKE_CLAUDE, plan, record
 from tests.test_chat_flow import text
 from tests.test_claude_native import ORIGIN, claude_app, start  # noqa: F401  (a fixture)
@@ -170,7 +169,7 @@ def test_a_check_role_answering_a_message_is_given_no_schema(
     assert "--json-schema" not in claude_app.record()["argv"]  # (its last run: the reply)
 
 
-def test_the_lead_is_given_no_schema_and_its_structured_output_is_asked_about(
+def test_the_lead_is_given_no_schema_and_its_structured_output_goes_as_its_own_tool(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
@@ -178,22 +177,13 @@ def test_the_lead_is_given_no_schema_and_its_structured_output_is_asked_about(
     client, provider, _ = claude_app(
         [{"tool": "StructuredOutput", "input": {"x": 1}}, {"say": "done"}]
     )
-    # (an Orchestrator that hands code on - the product's default - is asked of its own tool on a
-    # card; `start`'s default hands none, where its own tools go unasked)
-    cid, run_id = start(client, project_dir, provider, "full_auto", hands_code=True)
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert question["question"].startswith(
-        "Claude Code wants to use its own tool StructuredOutput"
-    ), question
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Deny"},
-        headers={"Origin": ORIGIN},
-    )
-    wait_run(client, cid, run_id)
+    # (at Full auto an Orchestrator's own tools go unasked, as any role's: no card)
+    cid, run_id = start(client, project_dir, provider, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert not snap["questions"]
     seen = claude_app.record()
     assert "--json-schema" not in seen["argv"]
-    assert [one["hookSpecificOutput"]["permissionDecision"] for one in seen["hooks"]] == ["ask"]
+    assert [one["hookSpecificOutput"]["permissionDecision"] for one in seen["hooks"]] == ["allow"]
 
 
 @pytest.mark.anyio

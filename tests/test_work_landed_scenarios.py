@@ -117,8 +117,7 @@ def test_a_lead_that_writes_in_the_project_itself_is_said_in_it_and_a_plain_answ
     client, _model = make_client(
         {"Lead": [step(write("b.py", "b = 1\nc = 2\n")), text("written"), text("just words")]}
     )
-    # (The Lead writes itself: slice 48's default hands code to a Coder.)
-    cid, run_id = begin(client, project_dir, mode="full_auto", lead_hands_code=False)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert landed(snap) == ["In the project: b.py (+2 −0)."]
     posted = client.post(
@@ -195,7 +194,7 @@ def test_a_file_changed_back_is_not_in_the_project_and_a_command_there_is_said(
         },
         executor=ScriptedExecutor([Script(["made\n"])]),
     )
-    cid, run_id = begin(client, project_dir, mode="full_auto", lead_hands_code=False)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert [c["status"] for c in snap["commands"]] == ["exited"]
     # (A change on record reached the project and was changed back: said so - "no file change on

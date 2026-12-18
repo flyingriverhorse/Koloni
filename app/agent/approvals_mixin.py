@@ -23,7 +23,6 @@ from app.agent.words import (
     CANARY_REFUSED,
     CANARY_STOPPED,
     CHANGE_REJECTED,
-    HANDS_CODE_REFUSED,
     NOT_IN_A_COPY,
     NOT_IN_THE_PART,
     SHARED_WITH_PROJECT,
@@ -33,7 +32,6 @@ from app.extensions import mcp_client
 from app.llm.copilot_own_agents import TASK as OWN_TASK
 from app.llm.model_native import (
     CLAUDE_AGENTS,
-    CLAUDE_REACHES,
     CLAUDE_READS,
     CLAUDE_RUNS,
     CLAUDE_SHELL_OUTPUT,
@@ -293,9 +291,8 @@ class ApprovalsMixin:
         `_approve_read`, which refuses some and asks the user about a path outside the project or a
         secret file. The output or end of a command it was let run (`CLAUDE_SHELL_OUTPUT`) is
         allowed where the role runs commands. What is left, where the CLI gives no reason of its
-        own, is allowed with no further question (not for an Orchestrator that hands code on, but
-        for its web tools; nor its own sub-agent where Opening a sub-agent is Always ask); else the
-        user is asked in words (`_ask_leave`)."""
+        own, is allowed with no further question (not its own sub-agent where Opening a sub-agent is
+        Always ask); else the user is asked in words (`_ask_leave`)."""
         try:
             asked = json.loads(arguments or "{}")
         except ValueError:
@@ -473,17 +470,13 @@ class ApprovalsMixin:
         # too: asked exactly as in the answer the user typed, its card waited on; the owner, 14 Dec
         # 2026.)
         # Why it asks (native agy: a tool KOLONİ does not know) makes it a card - a read too
-        # (Copilot's, to go outside its sandbox). So does one of an Orchestrator that hands code
-        # on: it may write, and that Orchestrator may not - but for its web tools
-        # (`CLAUDE_REACHES`), which write nothing. So does a sub-agent the CLI opens by itself
+        # (Copilot's, to go outside its sandbox). So does a sub-agent the CLI opens by itself
         # where Settings' Opening a sub-agent is Always ask, read as it comes (`_inside_asks`).
         # shortcut: that hold is a list of names (`CLAUDE_AGENTS`, Copilot's `task`): a CLI that
         # opens a sub-agent under a new name opens it unasked, as before; an input over the card's
         # size (`CARD_CHARS`) is refused, not asked. Add a name once a CLI is measured using one.
-        if (
-            not given.get("reason")
-            and (tool in CLAUDE_READS or tool in CLAUDE_REACHES or not self._hands_code(ctx))
-            and not (tool in (*CLAUDE_AGENTS, OWN_TASK) and self._inside_asks())
+        if not given.get("reason") and not (
+            tool in (*CLAUDE_AGENTS, OWN_TASK) and self._inside_asks()
         ):
             return allow  # recorded when it reports it done
         return await self._ask_leave(
@@ -934,11 +927,9 @@ class ApprovalsMixin:
         who: str,
         named: str,
     ) -> dict | None:
-        """`_approve_write`'s refusals by the role and the Orchestrator's rule: a role with no write
-        tool, an agent started read-only (it writes with KOLONİ's write tools), and an Orchestrator
-        that hands code on and can hand it on (`_own_writes_refused`: not a CLI handed none of
-        KOLONİ's tools), as for KOLONİ's own write tools. Returns the refusal as `deny` gives it, or
-        None where none applies."""
+        """`_approve_write`'s refusals by the role: a role with no write tool (the Orchestrator's
+        too: its tiles, as any role's), and an agent started read-only (it writes with KOLONİ's
+        write tools). Returns the refusal as `deny` gives it, or None where none applies."""
         if not any(name in ctx.tools for name in WRITE_TOOLS):
             self._note(
                 ctx,
@@ -953,11 +944,6 @@ class ApprovalsMixin:
         if reads_only(ctx.model, ctx.tools):
             # Started read-only, it writes with KOLONİ's write tools, not its own.
             why = READ_ONLY_WRITE.format(who=who, role=ctx.role, tool=tool)
-            self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
-            return deny(why, fixed=True)
-        # An Orchestrator that hands code on, as for KOLONİ's own write tools.
-        if self._own_writes_refused(ctx, watch):
-            why = HANDS_CODE_REFUSED.format(tool=f"{tool} to {named}")
             self._note(ctx, transcript, "edit_file", {"path": named}, "denied", why, parent=under)
             return deny(why, fixed=True)
         return None

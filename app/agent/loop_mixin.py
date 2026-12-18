@@ -250,8 +250,8 @@ class LoopMixin:
             if root is not None and knows.used_here(session, limits, project_id):
                 tools = [*tools, LOOKUP]
             # An expert's own - reading an address (researching a topic) only where
-            # its opener's helpers may make web requests (and search): `_caps`, the
-            # Orchestrator's tools, as for any tool a helper holds.
+            # the turn's sub-agents may make web requests (and search): `_caps`, as for any
+            # tool a helper holds.
             # (Not with a web tool switched off on the Tools page.) The code's is
             # scanned on the Knowledge page, with no model; the Project notes are
             # written from the user's ticks.

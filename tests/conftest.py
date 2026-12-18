@@ -207,44 +207,6 @@ def no_file_manager_or_program_is_started(monkeypatch):
     monkeypatch.setattr(opening, "startfile", refused)
 
 
-# Slice 48 has the Lead hand code to sub-agents in a new conversation. In these modules the
-# Lead's own writes are incidental to what is tested, and come through helpers that cannot
-# take the setting without changing what the tests read: there a new conversation starts
-# with it off, as all did before.
-LEAD_WRITES = {
-    # through helpers of earlier acceptance sets, which are not edited
-    "test_memory_scenarios",  # memory: a fact backed by what the Lead wrote
-    "test_places",  # places under a project's limit, through test_board_scenarios' helpers
-    "test_outside_folders_fixes",  # writes outside the project
-    "test_board_scenarios",  # the board shows who holds which file
-    "test_hardening_scenarios",  # a change that waited, applied through a link
-    "test_observer_scenarios",  # what the observer counts as a sign
-    "test_outside_folders_scenarios",  # tools in a folder of the project's list
-    "test_folders_scenarios",  # a write in a folder to read in only, through slice 41's helpers
-    "test_max_agents",  # places: a waiting change holds none
-    # through test_chat_flow.start, whose one more PATCH would be one more event in replays
-    "test_agent_writes",  # the write tools themselves
-    "test_review_fixes",  # a write the disk refuses
-    "test_views",  # a page written, then shown
-    "test_view_scenarios",  # pages an agent writes, listed beside the chat
-    "test_agent_tools",  # tool results in the history
-    # what every agent is sent, compared with what it was sent before the memory was built
-    "test_memory",
-    # Codex's own writes as its Lead, from before a Lead that hands code on was refused them
-    "test_codex_app_server_scenarios",
-}
-
-
-@pytest.fixture(autouse=True)
-def lead_writes_before_slice_48(request):
-    if request.module.__name__.rpartition(".")[2] not in LEAD_WRITES:
-        yield
-        return
-    # (the app's, every chat's since slice 2: set in each new database the test's app makes)
-    with _settled_with("UPDATE app_settings SET lead_work = 'itself'"):
-        yield
-
-
 # Full auto's judge (0.1.9) is on in a new project: at Full auto every command no read nor ordinary
 # would ask the judge's model - in a test, a scripted one's steps, or its line that none is there. It
 # stands aside (gives back what was found before it) but where a test is marked `judge`.

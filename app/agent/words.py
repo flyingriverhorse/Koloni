@@ -7,7 +7,7 @@ is read outside `app.agent` too (`app.api`, `app.nights`).
 from app.shell.command_runner import CARRY_ON
 from app.shell.commands import CANARY
 from app.teams.roles import LOOKUP
-from app.toolbox.tools import READ_TOOLS, WRITE_TOOLS
+from app.toolbox.tools import READ_TOOLS
 
 ANSWER_PREFIX = "The user answered: "
 
@@ -120,12 +120,6 @@ IN_THE_PROJECT = (
 MAX_SENT_BACK = 2
 TESTS_TAIL_LINES = 40
 
-# (Seen live: a Codex Orchestrator told this of its own patch spoke of a Coder's change refused.)
-HANDS_CODE_REFUSED = (
-    "your own {tool} was refused by KOLONİ - yours, as the Orchestrator, not a sub-agent's: the "
-    "Orchestrator hands code on here, so call spawn_agent with role Coder and the whole task"
-)
-
 # A turn that sent its planted test key out (`AppSettings.canary`): why it stopped, and what
 # the call that would have sent it is told.
 CANARY_STOPPED = (
@@ -158,10 +152,6 @@ NOT_IN_A_COPY = (
     "what tools write for themselves), so it would not reach the project: write it "
     "somewhere else"
 )
-
-# What an Orchestrator that hands code on is not given: the write tools, and
-# diagram_image, which writes a picture.
-HANDED = WRITE_TOOLS | {"diagram_image"}
 
 # Once the Orchestrator gave its last answer, no agent is opened in its turn.
 TURN_ANSWERED = (

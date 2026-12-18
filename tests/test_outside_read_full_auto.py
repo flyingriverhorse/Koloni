@@ -86,7 +86,7 @@ def start(client, project_dir, content=TASK, mode="full_auto", **patch):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     patched = client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": mode, "lead_hands_code": False, **patch},
+        json={"permission_mode": mode, **patch},
         headers=OWN,
     )
     assert patched.status_code == 200, patched.text

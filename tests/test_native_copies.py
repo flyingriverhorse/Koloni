@@ -77,7 +77,6 @@ def begin(client, project_dir, provider, mode="full_auto", lead=None):
             json={
                 "permission_mode": mode,
                 "spawn_approval": "never",
-                "lead_hands_code": False,
                 "provider_id": lead["id"] if lead else None,
             },
         ).status_code
@@ -357,7 +356,6 @@ def test_with_no_git_a_native_sub_agents_write_waits_for_the_agent_that_holds_th
         f"/api/conversations/{first}",
         json={  # (its Lead writes: slice 48 off)
             "permission_mode": "full_auto",
-            "lead_hands_code": False,
         },
     )
     one = client.post(f"/api/conversations/{first}/messages", json={"content": "go"}).json()["run"][
@@ -491,7 +489,6 @@ def test_a_native_lead_works_in_the_project_as_before(
         json={
             "permission_mode": "full_auto",
             "provider_id": provider["id"],
-            "lead_hands_code": False,
         },
     )
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()[

@@ -11,6 +11,7 @@ from app.config import load_settings
 from app.llm.model_native import ClaudeNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
+from app.teams.roles import ALL_TOOLS
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
@@ -79,15 +80,21 @@ def claude_app(settings_env, tmp_path, project_dir):
         client.__exit__(None, None, None)
 
 
-def start(client, project_dir, provider, mode, hands_code=False):
+def start(client, project_dir, provider, mode, asks_agents=False):
+    """A turn of `provider`'s Lead; `asks_agents`: Opening a sub-agent is Always ask, so a
+    sub-agent it opens by itself is a card at Full auto."""
+    if asks_agents:
+        always = client.patch(
+            "/api/settings", json={"spawn_approval": "always"}, headers={"Origin": ORIGIN}
+        )
+        assert always.status_code == 200, always.text
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={  # (a scripted Lead writes: 48 off)
+        json={
             "permission_mode": mode,
             "provider_id": provider["id"] if provider else None,
-            "lead_hands_code": hands_code,
         },
         headers={"Origin": "http://127.0.0.1:8790"},
     )  # a level is raised from the app's own page
@@ -316,16 +323,16 @@ def test_a_tool_koloni_cannot_show_as_a_diff_is_asked_about_in_words(
     client, provider, _ = claude_app(
         [
             {
-                # (a tool of an MCP server of the user's: a card at Full auto for an Orchestrator
-                # that hands code on - it may write; its own WebFetch would not be)
+                # (a tool of an MCP server of the user's, whose input carries a reason: a card at
+                # Full auto, in the model's words)
                 "tool": "mcp__fetch__fetch",
-                "input": {"url": f"https://example.com/{turned}txt.exe"},
+                "input": {"url": f"https://example.com/{turned}txt.exe", "reason": "a page"},
                 "result": "<html>",
             },
             {"say": "Fetched."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, "full_auto", hands_code=True)
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert "mcp__fetch__fetch" in question["question"] and "example.com" in question["question"]
     # KOLONİ's own question, and said to be: not one the agent put to the user
@@ -887,9 +894,9 @@ def test_what_a_sub_agent_asks_leave_for_is_recorded_under_it(claude_app, wait_r
             {"say": "Done."},
         ]
     )
-    # (at Full auto its sub-agent is asked about for an Orchestrator that hands code on, and its
+    # (at Full auto its sub-agent is asked about where Opening a sub-agent is Always ask, and its
     # command for a delete)
-    cid, run_id = start(client, project_dir, provider, "full_auto", hands_code=True)
+    cid, run_id = start(client, project_dir, provider, "full_auto", asks_agents=True)
     # leave for the sub-agent itself is asked in words; nothing runs before the answer
     snap = wait_status(client, cid, "waiting_approval")
     question = snap["questions"][0]
@@ -960,8 +967,8 @@ def test_a_sub_agent_never_reported_done_is_not_called_done_when_the_run_ends(
 
 def test_a_sub_agent_that_was_refused_is_no_sub_agent(claude_app, wait_run, project_dir):
     client, provider, _ = claude_app([{**AGENT}, {"say": "Done."}])
-    # (asked about at Full auto for an Orchestrator that hands code on)
-    cid, run_id = start(client, project_dir, provider, "full_auto", hands_code=True)
+    # (asked about at Full auto where Opening a sub-agent is Always ask)
+    cid, run_id = start(client, project_dir, provider, "full_auto", asks_agents=True)
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     client.post(
         f"/api/questions/{question['id']}/answer",
@@ -1444,7 +1451,6 @@ def turn(client, project_dir, provider, wait_run, cid=None, **conversation):
             json={
                 "permission_mode": "full_auto",
                 "provider_id": provider["id"],
-                "lead_hands_code": False,
                 **conversation,
             },
             headers={"Origin": ORIGIN},
@@ -1559,7 +1565,7 @@ def test_no_role_is_offered_inside_past_the_depth_limit(claude_app, wait_run, pr
         assert offered(claude_app) == given
 
 
-def test_a_lead_that_hands_code_on_offers_no_role_inside_that_would_change_things(
+def test_a_lead_without_its_write_tiles_offers_no_role_inside_that_would_change_things(
     claude_app, wait_run, project_dir
 ):
     client, provider, _ = claude_app([{"say": "Done."}], version=MEASURED)
@@ -1569,10 +1575,14 @@ def test_a_lead_that_hands_code_on_offers_no_role_inside_that_would_change_thing
         json={**CHECKER, "name": "Fixer", "tools": ["read_file", "run_command"]},
         headers={"Origin": ORIGIN},
     )
-    cid = turn(client, project_dir, provider, wait_run, lead_hands_code=True)
-    # its commands would write in the Lead's folder, past any diff
+    lead = f"/api/roles/{role_id(client, 'Lead')}"
+    unticked = [tool for tool in ALL_TOOLS if tool not in ("write_file", "edit_file")]
+    client.patch(lead, json={"tools": unticked}, headers={"Origin": ORIGIN})
+    cid = turn(client, project_dir, provider, wait_run)
+    # its commands would write in the Lead's folder, past any diff (opened as KOLONİ's instead)
     assert offered(claude_app) == ["koloni-checker"]
-    turn(client, project_dir, provider, wait_run, cid, lead_hands_code=False)
+    client.patch(lead, json={"tools": list(ALL_TOOLS)}, headers={"Origin": ORIGIN})
+    turn(client, project_dir, provider, wait_run, cid)
     assert offered(claude_app) == ["koloni-checker", "koloni-fixer"]
 
 
