@@ -802,8 +802,7 @@ POST_NOTE_SCHEMA = _fn(
         "text": {"type": "string", "description": "The note, at most 1500 characters."},
         "everyone": {
             "type": "boolean",
-            "description": "Optional, a team's lead only: the "
-            "note is for every team's agents, not only yours.",
+            "description": "Optional: the note is for every team's agents, not only yours.",
         },
     },
     ["text"],

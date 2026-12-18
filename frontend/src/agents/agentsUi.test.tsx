@@ -14,7 +14,6 @@ const role = (over: Partial<Role>): Role => ({
   tools: ['read_file', 'write_file'],
   builtin: false,
   created_by_agent: false,
-  locked_tools: [],
   models: null,
   provider_id: null,
   model_id: null,

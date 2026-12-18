@@ -56,9 +56,9 @@ LEADS_RUN = (
     "this chat's teams are run by their leads ({leads}): open only those the user's "
     f"message needs, with the work for each - {SAME_MESSAGE} - and they open their "
     "teams' roles; a message none of them is for, answer yourself; where two teams' "
-    "work meets (one file, API or contract), say so in both leads' tasks: a team's "
-    "lead writes the contract into the shared folder (contracts/) and asks the "
-    "other team for its part with request_work"
+    "work meets (one file, API or contract), say so in both leads' tasks: a contract can "
+    "go into the shared folder (contracts/), and a team asks the other for its part with "
+    "request_work"
 )
 # What the Orchestrator is told of a chat of one team whose recipe its lead runs (`_door`).
 LEAD_RUNS_RECIPE = (

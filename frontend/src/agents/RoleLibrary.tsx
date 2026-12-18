@@ -2,7 +2,7 @@ import { X } from '@phosphor-icons/react'
 import { type CSSProperties, type DragEvent, useEffect, useRef, useState } from 'react'
 import type { Category, Colour, Role } from '../api/types'
 import { fold } from '../shell/fold'
-import { BUILT_IN_CATEGORIES, COLOURS, colourVar, draggedRole, FROM_LIBRARY, groupsOf, hasSwitch } from './chart'
+import { BUILT_IN_CATEGORIES, COLOURS, colourVar, draggedRole, FROM_LIBRARY, groupsOf, canSwitch } from './chart'
 
 /** What changes the roles' categories (the store's methods, by their names). Each throws ApiError. */
 export interface CategoryActions {
@@ -326,7 +326,7 @@ export function RoleLibrary({
                     </span>
                   </button>
                   {/* The Lead and the Planner are always there: no switch. */}
-                  {hasSwitch(role) && (
+                  {canSwitch(role) && (
                     <input
                       type="checkbox"
                       role="switch"

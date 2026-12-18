@@ -119,7 +119,6 @@ test('the role editor shows the levels of the model picked for the role, before 
     tools: [],
     builtin: false,
     created_by_agent: false,
-    locked_tools: [],
     models: null,
     provider_id: null,
     model_id: null,

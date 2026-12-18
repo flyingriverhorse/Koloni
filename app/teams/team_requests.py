@@ -134,8 +134,7 @@ def schemas(runner: "AgentRunner", session, ctx: "Ctx") -> list[dict]:
             {
                 "path": {
                     "type": "string",
-                    "description": f"{shared.slug(mine)}/<name>, or "
-                    "contracts/<name> as a team's lead.",
+                    "description": f"{shared.slug(mine)}/<name>, or contracts/<name>.",
                 },
                 "text": {
                     "type": "string",
@@ -203,9 +202,9 @@ READ = (
 )
 WRITE = (
     "Write a file into the teams' shared folder: a spec, findings or a hand-over in your "
-    "team's folder ({own}/); a contract between teams in contracts/ if you are a team's "
-    "lead - yourself, at any step: it is coordination, not code, and no role is "
-    "opened for it. Every team reads it. Not part of the project: the user takes a file in."
+    "team's folder ({own}/); a contract between teams in contracts/ - yourself, at any "
+    "step: it is coordination, not code, and no role is opened for it. Every team reads it. "
+    "Not part of the project: the user takes a file in."
 )
 REQUEST = (
     "Ask another team of this chat for a piece of work you need from it (an endpoint, a "
@@ -474,7 +473,7 @@ def write_shared(runner: "AgentRunner", ctx: "Ctx", args: dict) -> str:
         others = [(team.id, team.name) for _row, team, _lead in runner._rows(session, ctx.cid)]
         if runner._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id):
             raise ToolError(candidates_apart.NO_SHARED_FILE)
-    why = shared.may(folder, mine, ctx.agent_id in runner._leads, others)
+    why = shared.may(folder, mine, others)
     if why or mine is None or mine[0] == CANDIDATES_TEAM:  # (candidates write in their own copies)
         raise ToolError(why or "only an agent of a team writes in the shared folder")
     team = mine[1]

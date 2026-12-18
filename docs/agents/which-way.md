@@ -40,8 +40,8 @@ it and runs that test, and the work waits on the lead's card; once the Orchestra
 your tests with `run_checks`. Cheaper than Feature: two agents, no spec and no review step.
 
 **"The backend and frontend teams must agree the API first."**
-Two teams. Ask the Orchestrator for both: each team's lead writes the contract into the shared
-folder (`contracts/`) and asks the other team for its part with `request_work`. To have the
+Two teams. Ask the Orchestrator for both: each team's lead - or any agent of the team with
+`write_shared` - writes the contract into the shared folder (`contracts/`) and asks the other team for its part with `request_work`. To have the
 leads talk it over, ask for a [discussion](discussions.md) between them: it takes a lead
 in once it waits (its part done, or waiting for the other team). (Rooms,
 where 2 to 6 agents wrote in one copy at once, are gone since 0.1.10.)

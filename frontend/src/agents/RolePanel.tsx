@@ -14,7 +14,7 @@ import {
 import { GUIDE } from '../shell/guide'
 import { Hint } from '../shell/Hint'
 import { titleOf } from './agentStatus'
-import { hasSwitch, kindColour, mayDo } from './chart'
+import { canSwitch, kindColour, mayDo } from './chart'
 import { Avatar, CategoryForm } from './RoleLibrary'
 import { type KnowledgeActions, KnowledgeTab } from './KnowledgeTab'
 import { ModelAnswers } from './ModelCards'
@@ -192,7 +192,7 @@ export function RolePanel({
         <span className="muted">{role.description}</span>
         {role.created_by_agent && <span className="tag tag-accent">Created by an agent</span>}
       </div>
-      {hasSwitch(role) && !teamLead && (
+      {canSwitch(role) && !teamLead && (
         <input
           type="checkbox"
           role="switch"
@@ -329,10 +329,8 @@ export function RolePanel({
             <div className="tool-tiles">
               {all.map(tool => {
                 const on = has.includes(tool.name)
-                // The server keeps a role with at least one tool: the last one stays on; and a core role's
-                // locked tools (Karar 5).
-                const locked = role.locked_tools?.includes(tool.name) ?? false
-                const keep = on && (locked || has.length === 1)
+                // The server keeps a role with at least one tool: the last one stays on.
+                const keep = on && has.length === 1
                 return (
                   <button
                     key={tool.name}
@@ -343,11 +341,7 @@ export function RolePanel({
                     aria-describedby={`tool-${tool.name}-line`}
                     disabled={keep}
                     title={
-                      locked
-                        ? "Kept: KOLONİ's ready recipes need it"
-                        : keep
-                          ? 'A role needs at least one tool: turn another on first'
-                          : `${tool.name}: ${tool.hint}`
+                      keep ? 'A role needs at least one tool: turn another on first' : `${tool.name}: ${tool.hint}`
                     }
                     onClick={() => flip(tool)}
                   >

@@ -27,7 +27,6 @@ def test_the_lead_is_told_only_the_roles_it_may_open_and_a_range_that_is_not_the
     web = no_recipe(client, "Web app")["Web app"]
     assert patch_role(client, "Coder", tier_max="balanced").status_code == 200
     assert patch_role(client, "Tester", tier="fast").status_code == 200
-    # (Karar 5: a core role - the Reviewer - is never off; the Refactorer may be.)
     assert patch_role(client, "Refactorer", enabled=False).status_code == 200
     cid, run_id = begin(client, project_dir, teams_mode="manual", teams=[{"team_id": web["id"]}])
     wait_run(client, cid, run_id)
@@ -212,7 +211,6 @@ def test_an_earlier_agent_in_a_role_now_off_is_not_gone_on_with(make_client, wai
         turn,
     )
 
-    # (Karar 5: the Coder is never off - a Refactorer in its place.)
     spawn_one = step(call("spawn_agent", {"role": "Refactorer", "task": OLD_TASK}, "s1"))
     go_on = step(call("message_agent", {"to": "Refactorer", "message": MORE}, "m1"))
     scripts = {
