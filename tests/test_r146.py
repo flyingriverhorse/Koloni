@@ -58,26 +58,13 @@ def test_after_its_recipe_ends_the_lead_opens_a_coder_outside_it(
 def test_a_role_its_step_does_not_name_opens_outside_the_step_and_the_strip_shows_so(
     make_client, wait_run, project_dir
 ):
-    # (Until k-tarif a running recipe's step was the door: "the Reviewer role is not one of its
-    # roles now". Now the recipe is the lead's instructions - the Reviewer opens, as the row's agent
+    # (Until k-tarif a running recipe's step was the door: "the Debugger role is not one of its
+    # roles now". Now the recipe is the lead's instructions - the Debugger opens, as the row's agent
     # in no step, with the reason the lead gave in its task; the steps run on, the strip and its
-    # passes as they ran.)
-    lead = [
-        spawn("Reviewer", "a first look before the build, to know the code", "r0"),
-        *RECIPE[:2],
-        step(
-            call(
-                "spawn_agent", {"role": "Coder", "task": "fix", "findings_from": "Reviewer 2"}, "c2"
-            )
-        ),
-        RECIPE[3],
-    ]
-    scripts = {
-        **SCRIPTS,
-        "Reviewer": [text("Looks fine.\n\nFindings: none")],
-        "Reviewer 2": [text(FOUND)],
-        "Reviewer 3": [text(FOUND)],
-    }
+    # passes as they ran. k-tarif-3: a role of no step - a Reviewer, Review it's role, would move
+    # the row on to its step.)
+    lead = [spawn("Debugger", "a first look before the build, to know the code", "r0"), *RECIPE]
+    scripts = {**SCRIPTS, "Debugger": [text("Looked: fine.")]}
     client, model = make_client({**under(LEAD, {"Lead": [*lead, text("done")]}), **scripts})
     cid, run_id = manual(
         client, project_dir, (teams_of(client)["Web app"], build_review_ship(client))
@@ -86,16 +73,16 @@ def test_a_role_its_step_does_not_name_opens_outside_the_step_and_the_strip_show
     first = by_call(snap)[1]  # (the lead's first: the Orchestrator's opened it)
     assert first[0] == "succeeded" and "not one of its roles" not in first[1], first
     names = {a["id"]: a["name"] for a in snap["agents"]}
-    away = next(a for a in snap["agents"] if a["name"] == "Reviewer")
+    away = next(a for a in snap["agents"] if a["name"] == "Debugger")
     assert "to know the code" in away["task"]  # (the lead's reason, on its record)
     state = row(snap)
     assert away["id"] in state["agents"]  # (the row's agent...)
     assert all(away["id"] not in one["agents"] for one in state["passes"])  # (...of no step)
     assert [(p["part"], [names[a] for a in p["agents"]]) for p in state["passes"]] == [
         ("build", ["Coder"]),
-        ("review", ["Reviewer 2"]),
+        ("review", ["Reviewer"]),
         ("build", ["Coder 2"]),
-        ("review", ["Reviewer 3"]),
+        ("review", ["Reviewer 2"]),
     ]
     assert [one["id"] for one in state["steps"]] == ["build", "review", "ship", "end"]
     told = next(
@@ -106,14 +93,15 @@ def test_a_role_its_step_does_not_name_opens_outside_the_step_and_the_strip_show
     assert "a role the step does not name" in told and "say what and why" in told
 
 
-def test_steps_done_out_of_order_run_off_step_and_a_later_ask_me_is_not_asked(
+def test_a_later_steps_role_moves_the_row_on_and_that_steps_ask_me_is_asked(
     make_client, wait_run, project_dir
 ):
-    # k-tarif, what the strip can and cannot follow: the lead leaves Build it unopened and opens
-    # Review it's and Ship it's roles in turn. The row stays at Build it - those agents are the
-    # row's, in no step -, the strip draws the three skipped when the lead ends, and Ship it's
-    # drawn Ask me is never asked: nothing opened it as its step. (Reported to the owner: a
-    # departure past an Ask me step goes by it.)
+    # k-tarif, what the strip follows: the lead leaves Build it unopened and opens Review it's and
+    # Ship it's roles in turn. k-tarif-3: each moves the row on to its step - Build it skipped, "not
+    # run as a step" -, and Ship it, run as its step, asks its drawn Ask me (here the Orchestrator's,
+    # at Full auto). (Before, the row stayed at Build it, those agents in no step, the three drawn
+    # skipped and Ship it's Ask me never asked.)
+    from tests.test_lead_decides import says
     from tests.test_recipe_run_scenarios import made
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
@@ -122,11 +110,15 @@ def test_steps_done_out_of_order_run_off_step_and_a_later_ask_me_is_not_asked(
         spawn("Reviewer", "review", "r1"),
         spawn("Tester", "ship", "t1"),
         text("done: no build was needed"),
-        text("done: no build was needed"),  # (told the recipe's next step once, it ends)
     ]
     client, _model = make_client(
         {
-            **under(LEAD, {"Lead": lead}),
+            "Lead": [
+                spawn(LEAD, "the user's message", "l1"),
+                says("Go on", "Shipped."),
+                text("ok"),
+            ],
+            LEAD: lead,
             "Reviewer": [text("Looks fine.\n\nFindings: none")],
             "Tester": [text("shipped")],
         }
@@ -144,13 +136,15 @@ def test_steps_done_out_of_order_run_off_step_and_a_later_ask_me_is_not_asked(
     )
     snap = wait_run(client, cid, run_id)
     state = row(snap)
-    assert state["passes"] == [], state
-    assert [s["state"] for s in state["steps"]] == ["skipped", "skipped", "skipped", "next"]
-    assert (
-        "Build it and Review it and Ship it (its Ask me not asked) were not run as steps"
-        in state["why"]
-    ), state["why"]
-    assert not [q for q in snap["questions"] if "Ship it" in q["question"]]  # (not asked)
+    names = {a["id"]: a["name"] for a in snap["agents"]}
+    assert [(p["part"], [names[a] for a in p["agents"]]) for p in state["passes"]] == [
+        ("review", ["Reviewer"]),
+        ("ship", ["Tester"]),
+    ], state
+    assert [s["state"] for s in state["steps"]] == ["skipped", "done", "done", "done"]
+    assert (state["status"], state["why"]) == ("done", "Build it was not run as a step")
+    (card,) = [q for q in snap["questions"] if "Ship it" in q["question"]]  # (asked)
+    assert card["answer"] == "Go on", card
     # (Its lead was told which step is the user's approval, and how to leave the order past it.)
     lead_task = next(a["task"] for a in snap["agents"] if a["name"] == LEAD)
     assert "Ship it (Tester) · Ask me: the user approves its work before it goes on" in lead_task

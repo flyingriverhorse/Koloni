@@ -416,8 +416,8 @@ class TakeInMixin(TakeInWaysMixin):
         is told). Else its files as its card shows them; the card's branch - the commit it is at
         ("tip"), where it began ("start", "snapshot"), the line its commit is named by, what it
         says (`_branch_stands`), whether it offers Open pull request (origin on GitHub, as git's
-        config says - no gh, no network: the click asks, `_pr_now`) and git's config as the
-        turn's first worktree found it (a pull request's push asks where it changed); and why
+        config says - no gh, no network: the click asks, `_pr_now`) and git's config as its work
+        first began (`Copy.config_at`: a pull request's push asks where it changed); and why
         take_in leaves it to the user. None: no start on record; `NOTHING_TO_MERGE` where it holds
         nothing."""
         with self._factory() as session:
@@ -465,7 +465,7 @@ class TakeInMixin(TakeInWaysMixin):
             "snapshot": copy.snapshot_sha,
             "line": first,
             "pr_offered": await asyncio.to_thread(git.github_remote, copy.project),
-            "config": (self._git_at_start.get(owner.run_id) or {}).get("all"),
+            "config": copy.config_at,
             # (What `_commit_line` held back, by path and why - never a secret's value: it stays
             # held at every later look of this card, whatever the branch holds then.)
             "held": {**carried, **{waiting.held_key(path): why for path, why in held.items()}},
@@ -849,6 +849,9 @@ class TakeInMixin(TakeInWaysMixin):
                 merge.status, merge.files, merge.kept_in = "discarded", [], None
                 merge.check, merge.decided_at = None, now()
                 where = session.get_one(Agent, earlier).copy or {}
+                # (git's settings as its work FIRST began, not as this turn found them: `_pr_held`;
+                # its card's, else its agent's record of them)
+                copy.config_at = (merge.branch or {}).get("config") or where.get("config") or None
                 session.commit()
                 self.bus.emit(run.conversation_id, run.id, "merge.updated", merge_out(merge))
                 break
@@ -1286,11 +1289,17 @@ def _pr_held(state: dict, pr: dict, look: dict, secret: list[str], unasked: bool
     """Why a waiting branch's pull request is not opened on this click, as 0.1.13's card holds
     one: git did not say, a secret KOLONİ knows in what it would push, gh cannot open one - or,
     said once on the card and opened on the next click (the card keeps what it said:
-    "asks_shown", "config_shown"), what `_pr_asks` says, or git's config changed since the turn's
-    first worktree. None: it may be opened. A file of it named as a secret for a push
-    (`secret_in_push`: credentials.py, never a deletion) is said once too, by its names (F12).
+    "asks_shown", "config_shown"), what `_pr_asks` says, or git's config changed since its work
+    first began, or no record of it then. None: it may be opened. A file of it named as a secret
+    for a push (`secret_in_push`: credentials.py, never a deletion) is said once too, by its
+    names (F12).
     `unasked`: take_in's - each is said at every call: a model's next call is not the user's yes."""
-    from app.agent import BRANCH_SECRET, PR_CONFIG, PR_NAMED_SECRET  # (it imports this)
+    from app.agent import (  # (it imports this)
+        BRANCH_SECRET,
+        PR_CONFIG,
+        PR_CONFIG_UNKNOWN,
+        PR_NAMED_SECRET,
+    )
 
     if why := (
         look["note"]
@@ -1310,7 +1319,7 @@ def _pr_held(state: dict, pr: dict, look: dict, secret: list[str], unasked: bool
         return pr["asks"]
     if pr["config"] != state.get("config") and pr["config"] != shown.get("config_shown"):
         shown["config_shown"] = pr["config"]
-        return PR_CONFIG
+        return PR_CONFIG if state.get("config") else PR_CONFIG_UNKNOWN
     return None
 
 

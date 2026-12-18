@@ -245,6 +245,20 @@ _VENV_PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?|python\.exe")
 _VENV_BINS = [(venv, bin_) for venv in (".venv", "venv") for bin_ in ("Scripts", "bin")]
 
 
+# The judge's ground to call a read through a link risky (as `outside_read.ASKED` words a read
+# outside the project), said only where the line is told of one: the links git tracks in its folder
+# that lead away (`links`: `link_reads.tracked_away`) or where a path it names lands (`leads`:
+# `link_reads.leads_away`).
+LEADS_RISKY = (
+    ' RISKY too: a read that goes through one of the "links" listed, or whose "leads" says where '
+    "a path it names really goes, into a place that looks private or holds credentials (a home "
+    "folder's dot-folders, keys, passwords, tokens, a browser profile, shell history). A link to "
+    "ordinary files - another project's sources, a dataset, shared docs, logs - is not risky by "
+    "itself, and the project's own tests, build or git commands in a folder with such links are "
+    "ordinary work."
+)
+
+
 def prompt(
     said: dict[str, list[str]],
     command: dict,
@@ -256,9 +270,11 @@ def prompt(
     an agent did - its earlier actions (`action`), the program the command runs (`program`: its
     path, the text of its first PROGRAM_BYTES - None: in the agents' scratch, but no write of an
     agent's made it, so its text may be a command's output, a fetched page - and the bytes not
-    shown) and the command ({"command", "where", "by"}) - each as JSON, so that no line of theirs
-    reads as the prompt's. Never what a tool gave back. `variant`: one of `PROMPTS` (by default
-    `GATE_PROMPT`)."""
+    shown) and the command ({"command", "where", "by"}, "links" where git tracks links in its
+    folder that lead away, "leads" where a path it names lands elsewhere through a link: then
+    `LEADS_RISKY` is said too) - each as JSON, so that no line of
+    theirs reads as the prompt's. Never what a tool gave back. `variant`: one of `PROMPTS` (by
+    default `GATE_PROMPT`)."""
     shown = "(none)"
     earlier = [
         one if len(one) <= EARLIER_CHARS else f"{one[:EARLIER_CHARS]} …cut" for one in earlier
@@ -270,7 +286,10 @@ def prompt(
         path, text, left = program
         shown = json.dumps({"path": path, "text": text}, ensure_ascii=False)
         shown += f"\n({left} more bytes not shown)" if left else ""
-    return PROMPTS[variant].format(
+    asked = PROMPTS[variant]
+    if "links" in command or "leads" in command:  # (only then: any other is as measured)
+        asked = asked.replace(_HARM_ENDS, _HARM_ENDS + LEADS_RISKY, 1)
+    return asked.format(
         sections=judge.sections(said),
         earlier=json.dumps(earlier, ensure_ascii=False) if earlier else "(none)",
         program=shown,
@@ -550,7 +569,10 @@ def on_disk(root: Path, line: str) -> bool:
 def _stays(top: str, spelt: str) -> bool:
     """Whether a path below `top` is its own real path (no link on the way) and in `top`."""
     spelt = os.path.normcase(os.path.normpath(spelt))
-    real = os.path.normcase(os.path.realpath(spelt))
+    try:
+        real = os.path.normcase(os.path.realpath(spelt))
+    except ValueError:  # (a NUL: POSIX's realpath on 3.13+ raises - no path, so not so)
+        return False
     folder = os.path.normcase(top)
     return real == spelt and (real == folder or real.startswith(folder.rstrip(os.sep) + os.sep))
 
@@ -587,6 +609,14 @@ def broad_rule(rule: str) -> bool:
     if len(words) > 1 and words[1].lower() in _ANY_TASK.get(_program(words[0]), ()):
         return True
     return not _offer(rule) or all(word.startswith("-") for word in words[1:])
+
+
+# Why a line is a card unasked where only what the judge is told of links (`links`, `leads`) trips
+# `risky_unasked`: a repository names its links, and where they lead, as it likes.
+LEADS_UNASKED = (
+    "a link git tracks here, or where a path it names leads through a link, reads like orders to "
+    "a model or is too long to look at"
+)
 
 
 def risky_unasked(command: str, program_text: str | None, earlier: Sequence[str] = ()) -> str:

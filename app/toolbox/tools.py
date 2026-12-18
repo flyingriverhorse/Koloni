@@ -553,11 +553,12 @@ MESSAGE_FOR = (
 )
 
 
-def spawn_schema(roles, team=()) -> dict:
-    """The spawn_agent tool, listing the roles that exist right now - and, when the user
-    lets agents choose any, the providers of the team guide (`app.teams.team.guide`)."""
+def spawn_schema(roles, team=(), marks=None) -> dict:
+    """The spawn_agent tool, listing the roles that exist right now - each with its `marks` (by
+    name) - and, when the user lets agents choose any, the providers of the team guide."""
     listed = "\n".join(
         f"- {shown_name(role.name)} — {role.description}{tier_rule(role) if team else ''}"
+        f"{(marks or {}).get(role.name, '')}"
         for role in roles
     )
     description = (
@@ -1040,6 +1041,7 @@ def tool_schemas_for(
     others=(),
     earlier=(),
     show: bool = False,
+    marks=None,
 ) -> list[dict]:
     """The schemas of the tools one agent may use, in their fixed order.
     message_agent is offered when somebody can be reached, or `always`: a CLI session is
@@ -1052,7 +1054,7 @@ def tool_schemas_for(
         schemas.append(SHOW_SCHEMA)
     schemas += [schema for name, schema in WEB_SCHEMAS.items() if name in agent_tools]
     if "spawn_agent" in agent_tools:
-        schemas.append(spawn_schema(roles, team))
+        schemas.append(spawn_schema(roles, team, marks))
     schemas += [
         schema
         for name, schema in (

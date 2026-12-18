@@ -4490,19 +4490,56 @@ def _one_file(rest: list[str]) -> bool:
 
 
 def _lists_all(program: str, rest: list[str]) -> bool:
-    """Whether a lister goes into every folder below: `gci -r`, `-Recurse`, `dir /s`, `ls -R`."""
+    """Whether a lister goes into every folder below: `gci -r`, `-Recurse` (PowerShell takes any
+    prefix of it, and `-s`, its alias, each with a `:value` too - `gci -r:1`), `-Depth 3` (any
+    prefix: `-d 3`, `-de:3`; `ls -d src` lists the folder itself), `dir /s`, `ls -R`, `ls
+    --recursive` (GNU takes any prefix: `--rec`)."""
     return (
         program == "find"
         or program in _LISTERS
         and any(
-            "-recurse".startswith(word.lower())
-            and len(word) > 1
-            or word.lower() == "/s"
-            or word.lower().startswith("-dep")  # (`-Depth 9`: as deep as it is told)
+            "-recurse".startswith(name := word.split(":", 1)[0].lower())
+            and len(name) > 1
+            or name in ("/s", "-s")
+            or name.startswith("-dep")  # (`-Depth 9`: as deep as it is told)
+            or name in ("-d", "-de")
+            and (":" in word or rest[at + 1 : at + 2] != [] and rest[at + 1].isdigit())
             or _cluster(word, "R")
-            for word in rest
+            or _long_prefix(word, ("--recursive",))
+            for at, word in enumerate(rest)
         )
     )
+
+
+def _long_prefix(word: str, names: tuple[str, ...]) -> bool:
+    """Whether a word is a long option that GNU's getopt reads as one of `names`: any prefix of
+    it past `--` (`--rec` is `--recursive`), with a value after `=` or not. One that is a prefix
+    of another option too is refused by getopt as ambiguous: taken as one all the same."""
+    name = word.split("=", 1)[0]
+    return len(name) > 2 and name.startswith("--") and any(one.startswith(name) for one in names)
+
+
+def _greps_down(rest: list[str]) -> bool:
+    """Whether grep's words take it into every folder below: `-r` / `-R` (in a bundle too),
+    `--recursive` / `--dereference-recursive` by any prefix (`--rec`, `--der`), and `-d` /
+    `--directories` whose value is `recurse` by any prefix (`-d rec`, `-drecurse`,
+    `--dir=recurse`) - grep takes read, skip or recurse, and refuses an unclear one (`-d r`):
+    taken as recursive, as one with no value."""
+    for at, word in enumerate(rest):
+        after = rest[at + 1 : at + 2] or [""]
+        if _cluster(word, "r") or _cluster(word, "R"):
+            return True
+        if _long_prefix(word, ("--recursive", "--dereference-recursive")):
+            return True
+        if _long_prefix(word, ("--directories",)):
+            value = word.split("=", 1)[1] if "=" in word else after[0]
+        elif _cluster(word, "d"):
+            value = word[word.index("d", 1) + 1 :] or after[0]
+        else:
+            continue
+        if "recurse".startswith(value.strip("'\"").lower()):
+            return True
+    return False
 
 
 def searches_folder(command: str) -> bool:
@@ -5142,19 +5179,7 @@ def _search_scopes(  # noqa: C901
         grep = program == "git" and _after_options(rest, _GIT_VALUE_OPTIONS)[:1] == ["grep"]
         if program in ("rg", "ripgrep") and not names:  # (no path, fed text: rg reads the pipe)
             found.append(scope("rg", handed=([], []) if piped else None))
-        elif (
-            program in _GREPS
-            and not fed
-            and any(
-                _cluster(w, "r")
-                or _cluster(w, "R")
-                or w.startswith("--")
-                and "recurs" in w
-                or w == "recurse"
-                and rest[at - 1 : at] in (["-d"], ["--directories"])
-                for at, w in enumerate(rest)
-            )
-        ):
+        elif program in _GREPS and not fed and _greps_down(rest):
             found.append(scope("grep"))
         elif grep:
             # (git told anything before its grep - `-C ..`, `--git-dir` - asks)
@@ -5224,7 +5249,8 @@ def only_reads(command: str) -> bool:
     programs, not a sandbox; `rg foo a.py` is judged a folder search and asked - tell a named file
     apart if that is met. shortcut: git's diff and log run a diff driver or textconv set in its
     config; writing .git or running `git config` is asked, so one got there only on the user's word.
-    Where git's may run unasked: at the folder's root (`risk_judge.git_below`)."""
+    Where git's may run unasked: at the folder's root (`risk_judge.git_below`). By its words alone:
+    where git tracks a link that leads away, it is judged all the same (`link_reads`)."""
     # (`_harm`, not `danger`: a read of AGENTS.md is a read - `names_standing` asks this)
     if (
         not is_plain(git_reads.inert(command))  # (`HEAD~1`, a format's `%H`: inert to a shell)

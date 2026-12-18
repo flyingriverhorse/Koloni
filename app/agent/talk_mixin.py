@@ -262,7 +262,7 @@ class TalkMixin:
         """The schemas of `tools` for this agent, as things stand right now."""
         if self._hands_code(ctx):  # (kept in ctx.tools: a sub-agent's are capped by them)
             tools = [tool for tool in tools if tool not in HANDED]
-        door, running = None, False
+        door, running, marks = None, False, {}
         with self._factory() as session:
             # What the user switched off on the Tools page, read at every step.
             off = tools_off(session) | self._kept_from_candidates(session, ctx)
@@ -284,6 +284,7 @@ class TalkMixin:
                 roles = [role for role in list_roles(session) if not closed(role, door, named)] + [
                     lead for _r, _t, lead in self._rows(session, ctx.cid) if lead and not ctx.depth
                 ]
+                marks = self._lead_marks(session, ctx, door)
             # Orchestrator decides: the Orchestrator at its own work picks the chat's teams.
             may = [] if self._no_pick(ctx, conversation) else pickable(session)
             pick = (
@@ -370,6 +371,7 @@ class TalkMixin:
             others,
             earlier,
             show,
+            marks,
         )
         schemas = [capped(s, cap) if s["function"]["name"] == "run_command" else s for s in schemas]
         schemas = knows.one_look_up(schemas)  # (one look-up tool)
