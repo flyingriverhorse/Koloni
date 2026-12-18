@@ -328,6 +328,25 @@ test.each([
   expect(screen.queryAllByText(/your rule|your word/)).toHaveLength(line ? 1 : 0)
 })
 
+// (20 Dec 2026: a pull request's row says so, a sub-agent's push names it, and a yes that quoted no sentence says that
+// - an ordinary command's "fine" says nothing)
+test.each([
+  [
+    judged({ kind: 'risk', verdict: 'fine', unjudged: 'no judge model', pr: { branch: 'x', into: 'main' } }),
+    "KOLONİ's judge could not look at this pull request (no judge model): it went on the Orchestrator's own reading of the user's words",
+  ],
+  [
+    judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message', why: 'Asked.', by: 'Coder' }),
+    'Ran on your word: “Push it.” · judge: Asked. · by Coder',
+  ],
+  [judged({ kind: 'risk', verdict: 'fine', quote: '', source: 'message' }), "Ran on KOLONİ's judge's yes"],
+  [judged({ kind: 'risk', verdict: 'fine' }), null],
+] as const)('a push’s or a pull request’s line under its row (%#)', (record, line) => {
+  const view = render(<CommandRow command={command('k', 'r', { command: 'git push', judged: record })} />)
+  if (line) expect(screen.getByText(line)).toBeInTheDocument()
+  else expect(view.container.querySelector('.tool-row-note')).toBeNull()
+})
+
 // (0.2.1: where the judge could not look, the push went on the Orchestrator's own reading - said plainly; a push
 // refused says why, in KOLONİ's words)
 test('a push the judge could not look at, and one refused, say so under the row', () => {

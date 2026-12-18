@@ -355,12 +355,12 @@ def test_n5_an_untrusted_servers_tool_waits_on_its_card_too(make_client, project
 
 
 def test_n12_a_living_agents_push_of_its_feature_branch_by_shell_is_refused(judging, project_dir):  # noqa: F811
-    # (0.2.1: an agent's work goes out by take_in - its own push from its copy is refused, no card)
-    from app.agent.risk_judge_mixin import COPY_PUSH
-
+    # (0.2.1: refused as mechanics, no card - here the folder is no repository whose push KOLONİ
+    # read as the answer began; a push from a branch worktree is asked as any push: test_push_judge)
     client, judge, cid = living_coder_runs(
         judging, project_dir, "git push origin feature/x", "full_auto"
     )
     status, _output = first_command(client, cid)
     row, record = first_record(client, cid)
-    assert (status, record["why"], len(judge.calls)) == ("refused", COPY_PUSH, 0), row
+    assert (status, len(judge.calls)) == ("refused", 0), row
+    assert record["not_pushed"] and record["why"] and not record.get("model"), record

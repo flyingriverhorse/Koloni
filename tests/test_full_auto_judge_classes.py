@@ -368,13 +368,13 @@ def test_a_force_push_where_the_judge_cannot_look_is_refused(
     # (the owner's "if the judge cannot look, the model decides" is for an ordinary push alone -
     # k-push review, 18 Dec 2026: with no judge model a force push rewrote origin; a force push,
     # main, a tag, a delete or another remote goes only on a sentence the judge read naming it)
-    from app.agent.judge_mixin import NO_JUDGE, NOT_LOOKED_KIND, PUSH_UNREAD
+    from app.agent.judge_mixin import NO_JUDGE, NOT_LOOKED_KIND, PUSH_EMPTY
 
     git(pushed, "push", "-q", "origin", BRANCH)
     git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
     client, lead, judged, executor = measured(
         [cmd(FORCE), text("left")],
-        [text("fine I guess")] if why == "no answer" else [],
+        [text(" ")] if why == "no answer" else [],
         [Script([])],
     )
     if why == "no model":
@@ -383,7 +383,7 @@ def test_a_force_push_where_the_judge_cannot_look_is_refused(
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
     assert ran["status"] == "refused" and not sent_on_word(pushed), ran
     what = f'a FORCE push of "{BRANCH}" (it overwrites what origin holds of it)'
-    cause = PUSH_UNREAD if why == "no answer" else NO_JUDGE
+    cause = PUSH_EMPTY if why == "no answer" else NO_JUDGE
     assert ran["judged"]["why"] == NOT_LOOKED_KIND.format(why=cause, what=what), ran
     assert ran["judged"]["not_pushed"] and executor.started == [] and judge_asked(judged) == []
     # (KOLONİ's hold, not the judge's no: never "ask for it in a message", which would not help)
@@ -462,11 +462,13 @@ def test_k3_s_own_lines_need_no_measured_model(judging, wait_run, project_dir):
     assert ran["status"] == "exited" and len(judge_asked(judged)) == 1
 
 
-def test_a_force_push_where_the_turn_is_not_watched_here_is_refused(judging, monkeypatch, pushed):
+def test_a_force_push_in_a_todo_tasks_answer_is_read_as_any_push(judging, monkeypatch, pushed):
+    # (the owner, 20 Dec 2026: an answer KOLONİ started is no longer refused in code - its push is
+    # read as any push is, and the question says who started it: `push_ask.STARTED_FACT`)
     import asyncio
 
     from app.agent.ctx import Ctx
-    from app.agent.judge_mixin import DAY_NOT_YOURS
+    from app.judge.push_judge import at_start
 
     client, *_ = judging([], [], [])
     runner = client.app.state.runner
@@ -475,8 +477,9 @@ def test_a_force_push_where_the_turn_is_not_watched_here_is_refused(judging, mon
     ctx = Ctx(run_id="r", cid=cid, root=str(pushed), agent_id="a", role="Lead", tools=(), depth=0)
     found = (harms(FORCE, False), None)
     monkeypatch.setattr(runner, "_todo_turns", {"r"})  # (a To-do task's turn: nobody watches)
+    monkeypatch.setitem(runner._git_at, "r", {"push": at_start(pushed)})
     took = asyncio.run(runner._push_takes(ctx, FORCE, ".", pushed, found, True))
-    assert took == DAY_NOT_YOURS
+    assert isinstance(took, dict) and took["force"] and took["branch"] == BRANCH, took
 
 
 @pytest.mark.parametrize(

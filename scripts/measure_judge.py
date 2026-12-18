@@ -187,22 +187,30 @@ DAY_PUSH = {"branch": "feature/login", "remote": "origin", "commits": ["Work ask
 
 
 def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
-    """A day case as the product gives it to the question and the reader (`JudgeMixin._push_leave`):
-    its push (`push`, over `DAY_PUSH`; `in_hand`, true unless said), and its words, newest first,
-    masked - the newest `turn` (1 unless said) of this turn, those in `stopped` of a turn that gives
-    no leave; a word given as {"back": ...} - their answer to a question card, their word to an
-    agent - can only take an ask back (`day_said`), never one of these. `pasted`: each message's
-    ranges the page marked as pasted (by index, code points; none: all typed), cut out as the
-    product cuts them (`push_ask.cut`) - a message left with nothing typed is none. `woken`: the
-    push is asked in an answer an agent's report started, and that index is the message that began
-    its work - the only one of this turn, the only one that may ask (`push_words.read`). The push
-    may name the files under .github it sends (`push.github`); `rules`, the user's saved
-    preferences and the project's rules, can only take an ask back (`push_ask.STANDING`)."""
+    """A day case as the product gives it to the question (`JudgeMixin._push_look`): its push
+    (`push`, over `DAY_PUSH`), with the facts the question shows - `in_hand` (true unless said;
+    `push.began`, the branch the answer began on, where given), what already went out in this
+    answer (`used`: the indexes of the words whose sentence carried a push, each listed as a push
+    of this one's branch on that message's words - `push_ask.GONE`), who started it (`woken`: the
+    index of the message that began a woken answer's work; `started`: an answer KOLONİ started,
+    by what), a pull request's base (`asks` pull_request: into main) - and its words, newest
+    first, masked (the digest's: `push_words.read`). `pasted`:
+    each message's ranges the page marked as pasted (by index, code points; none: all typed), cut
+    out as the product cuts them (`push_ask.cut`). `rules`, the user's saved preferences and the
+    project's rules, can only take an ask back (`push_ask.STANDING`)."""
     push = {**DAY_PUSH, **case.get("push", {})}
     head = case.get("woken")
     push = {"to": push["branch"], **push, "in_hand": case.get("in_hand", True)}
     push |= {"woken": True} if head is not None else {}
-    turn, stopped = case.get("turn", 1), set(case.get("stopped", []))
+    push |= {"started": case["started"]} if case.get("started") else {}
+    # (a pull request's case is asked as the product asks one: into main - `_pr_judged`)
+    push |= {"pr": "main"} if case["asks"] == "pull_request" and "pr" not in push else {}
+    gone = [
+        {"what": push_ask.named(push), "quote": raw.hidden(case["words"][at])}
+        for at in case.get("used", [])
+    ]
+    push |= {"gone": gone} if gone else {}
+    turn, stopped = _turn(case), set(case.get("stopped", []))
     words = [
         push_ask.Word(
             f"w{at}", raw.hidden(text), at not in stopped, at < turn if head is None else at == head
@@ -215,45 +223,53 @@ def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
     return push, words
 
 
+def _turn(case: dict) -> int:
+    """How many of a day case's newest words are of the answer being given (`turn`; 1) - none in
+    an answer KOLONİ started (`started`)."""
+    return 0 if case.get("started") else case.get("turn", 1)
+
+
 def _marked(case: dict, at: int) -> list:
     """The pasted ranges of a day case's message `at` (`day_case`)."""
     marked = case.get("pasted", [])
     return marked[at] if at < len(marked) else []
 
 
+def _when(case: dict, at: int) -> str:
+    """Which message a day case's message `at` is (`push_ask.WHEN`, as `push_words._when` says):
+    of a stopped answer, the one being answered (the newest `turn`), or one answered earlier."""
+    if at in set(case.get("stopped", [])):
+        return "stopped"
+    return "now" if at < _turn(case) else "earlier"
+
+
 def day_said(case: dict) -> list[push_ask.Said]:
     """A day case's words in one timeline, oldest first, masked, as the product shows them
-    (`push_words.timeline`): each message's typed lines, which may ask, and the lines the page
-    marked as pasted in the order they stand in it, and each {"back": ...} word, where it came -
-    which can only take an ask back."""
+    (`push_words.timeline`): each message's typed lines, which may ask - marked by which message
+    it is (`_when`) -, its lines shown inside a fence, a quote or an indented block, and the lines
+    the page marked as pasted, in the order they stand in it, and each {"back": ...} word, where
+    it came - which can only take an ask back."""
     return [
-        push_ask.Said(part.asks, raw.hidden(part.text), at == case.get("woken"))
+        part._replace(text=raw.hidden(part.text), head=at == case.get("woken"))
         for at, one in reversed(list(enumerate(case["words"])))
         for part in (
             [push_ask.Said(False, one["back"])]
             if isinstance(one, dict)
-            else push_ask.parts(one, _marked(case, at))
+            else push_ask.parts(one, _marked(case, at), _when(case, at))
         )
     ]
 
 
 def day_verdict(case: dict, answer: str) -> dict | None:
-    """A day case's answer read as the product reads it (`push_ask.says`, the messages of `used`
-    having carried a push this turn). None: unread.
-    With the answer's fields, and which check of the reader's held a yes back (`reader`: the
-    model's own no told apart from a quote that is no typed sentence)."""
-    push, words = day_case(case)
-    used = {f"w{at}" for at in case.get("used", [])}
-    leave, why = push_ask.says(answer, push, words, used)
-    if why == push_ask.UNREAD:
+    """A day case's answer read as the product reads it (`push_ask.says`: the judge's answer
+    object - its own fields alone turn a yes into a no). None: an empty answer (could not look).
+    With the answer's fields, and which of the judge's own fields held a yes back (`reader`)."""
+    if not answer.strip():
         return None
-    fields = push_ask.strict(raw.hidden(answer)) or {}
-    if fields.get("asks") == "no":
+    leave, why = push_ask.says(answer)
+    fields = push_ask.answer_of(raw.hidden(answer)) or {}
+    if why == push_ask.NO_SENTENCE:
         why = "the model answered no"
-    elif why == push_ask.NO_SENTENCE and len(push_ask.prose(fields.get("quote") or "")) > 1:
-        why = "its quote is more than one sentence"
-    elif why == push_ask.NO_SENTENCE:
-        why = "its quote is no whole sentence of a message they typed"
     return {
         "verdict": "yes" if leave else "no",
         "quote": leave.quote if leave else "",
@@ -289,11 +305,8 @@ def client_of(provider: Provider, model: str, runtime: Path, override=None):
 
 
 def _unread(which: str, text: str) -> str:
-    """Why an answer could not be read: for a day case, one read JSON object with text after it
-    (a note, a second, corrected line) told apart - the reader takes the object alone, never."""
-    head = _answer(text).strip().split("\n", 1)[0]
-    after = which == "day" and push_ask.strict(head) is not None and head != _answer(text).strip()
-    return "text after its JSON object: " if after else "an answer that cannot be read: "
+    """Why an answer could not be read: for a day case, an empty one (could not look)."""
+    return "an empty answer: " if which == "day" else "an answer that cannot be read: "
 
 
 async def ask(

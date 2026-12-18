@@ -390,7 +390,7 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
     return rows, fine
 
 
-# A push that went on the push question's yes, the user's own sentence
+# A push that went on the push question's yes, the sentence of the user's the judge quoted
 # (`RiskJudgeMixin._push_goes`): the branch, the remote, that sentence and the judge's why - none
 # of it to OK or undo; one whose command then failed, timed out or was stopped - it may have left
 # all the same - and one let go whose command never said how it ended (its start never reported:
@@ -399,6 +399,8 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
 PUSHED_ON = "Pushed {branch} to {remote}{marks} - {on}"
 PUSH_ENDED_ON = "A push of {branch} to {remote}{marks} - {on} - its command {ended}"
 ON_YOUR_WORD = "on your word: '{quote}'"
+# ...a yes of the judge's that quoted no sentence (an answer whose first word is yes).
+ON_JUDGES_YES = "on KOLONİ's judge's yes - it quoted no sentence of yours"
 JUDGE_WHY = " (judge: {why})"
 ON_ITS_OWN = (
     "KOLONİ's judge could not look at this {what} ({why}): it went on the Orchestrator's own "
@@ -410,6 +412,8 @@ PR_ON = "Opened a pull request of {branch} into {into} - {on}"
 PR_ENDED_ON = "A pull request of {branch} into {into} - {on} - its command {ended}"
 PUSH_REACHED = "; this repository's record of {remote}'s branch shows it there"
 PUSH_NOT_KNOWN = "; whether it reached {remote} is not known: look there"
+# ...a pull request whose push went and whose `gh` did not (`take_in_ways._pr_failed`).
+PR_PUSHED = "; {branch} itself reached origin - only the pull request was not opened"
 # How a row says a let-go push's command ended badly, by its status (`Command.status`); any status
 # not here but "exited": it did not say how it ended. And the statuses of one never let go.
 _NOT_LET = ("refused", "rejected", "proposed", "parked")
@@ -433,7 +437,7 @@ def _pushed_on_your_word(judged: dict, status: str | None, line: str = "") -> bo
         judged.get("kind") == "risk"
         and judged.get("verdict") == "fine"
         and sent
-        and bool(judged.get("quote") or judged.get("unjudged"))
+        and bool(judged.get("quote") or judged.get("looked") or judged.get("unjudged"))
         and status not in _NOT_LET
     )
 
@@ -465,6 +469,7 @@ def _pushed_row(
             ("force", pushed.get("force")),
             ("standing", judged.get("standing")),
             ("in an answer nobody typed for", judged.get("woken")),
+            (f"by {said(str(judged.get('by') or ''))}", judged.get("by")),
         )
         if on
     )
@@ -486,8 +491,9 @@ def _went_on(judged: dict, what: str) -> str:
     """What a push or a pull request let go went on (`_pushed_row`): the user's sentence, with the
     judge's why - or why its judge could not look."""
     why = said(str(judged.get("why") or ""))
-    if judged.get("quote"):
-        quoted = ON_YOUR_WORD.format(quote=said(str(judged["quote"])) or "")
+    if judged.get("quote") or judged.get("looked"):
+        quote = said(str(judged.get("quote") or ""))
+        quoted = ON_YOUR_WORD.format(quote=quote) if quote else ON_JUDGES_YES
         return quoted + (JUDGE_WHY.format(why=why) if why else "")
     return ON_ITS_OWN.format(what=what, why=said(str(judged["unjudged"])))
 
@@ -509,6 +515,7 @@ def _pr_row(
     else:
         ended = _RAN.get(status, "has not said how it ended") if status != "exited" else ""
         what = PR_ENDED_ON.format(**words, ended=ended or f"failed (exit {code})")
+        what += PR_PUSHED.format(branch=branch) if judged.get("pushed") else ""
     return _sent_row(command_id, what, at, chat)
 
 

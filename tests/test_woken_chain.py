@@ -4,7 +4,6 @@ message names - and a woken answer is never the user's own word for a push. Any
 other turn is its own chain. What is at work (`busy_runs`) counts an agent still at work after its
 answer. Rows are written by hand: no agent outlives its answer yet."""
 
-import asyncio
 from datetime import timedelta
 
 import pytest
@@ -13,7 +12,7 @@ from sqlalchemy import func, select
 from app.agent import AgentRunner
 from app.agent.chain import branch_held, busy_runs, chain_of
 from app.agent.ctx import Ctx
-from app.agent.judge_mixin import DAY_NOT_YOURS, Asked
+from app.agent.judge_mixin import STARTED_ELSE
 from app.agent.take_in_texts import MAY
 from app.agent.words import WHY_NOT
 from app.api.conversations import _kept_from_deleting, _users_own_message
@@ -193,8 +192,9 @@ def test_send_now_makes_the_woken_answer_yours(client):
         assert chain_of(session, w1) == chain_of(session, a) == [a, w1]
 
 
-def test_a_woken_answer_gives_no_push_leave(client):
-    # (a judge model to ask: still no leave - the turn is not the user's)
+def test_a_woken_answer_whose_head_start_is_gone_is_asked_as_one_koloni_started(client):
+    # (the owner, 20 Dec 2026: not refused in code - the question says KOLONİ started it, so only
+    # a standing word of theirs can cover a push)
     runner = client.app.state.runner
     with client.app.state.session_factory() as session:
         cid = _chat(session)
@@ -203,8 +203,9 @@ def test_a_woken_answer_gives_no_push_leave(client):
             Message(conversation_id=cid, run_id=a, role="user", content="Push it to origin.")
         )
         session.commit()
-    left = asyncio.run(runner._push_leave(_lead(w1, cid), {}))
-    assert left == Asked(no=DAY_NOT_YOURS)
+    with client.app.state.session_factory() as session:
+        assert runner._push_turn(session, _lead(w1, cid)) is None
+        assert runner._started_by(session, w1) == STARTED_ELSE
 
 
 def test_a_todo_turn_is_its_own_chain(client):

@@ -16,7 +16,7 @@ import pytest
 
 from app.agent import risk_judge_mixin
 from app.agent.judge_mixin import Asked
-from app.db.models import Command, Conversation, project_of
+from app.db.models import Agent, Command, Conversation, now, project_of
 from app.judge import push_ask, push_judge
 from app.judge.push_judge import at_start, refused, shape
 from app.judge.risk_judge import REFUSED
@@ -490,7 +490,7 @@ def your_word(client, monkeypatch, then=None):
         with runner._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             digest = runner._push_words(session, ctx, project)[2]
-        return Asked(leave=push_ask.Leave("Push it.", "m", False, "none", "Asked."), digest=digest)
+        return Asked(leave=push_ask.Leave("Push it.", False, "none", "Asked."), digest=digest)
 
     async def then_goes(*args):
         got = await goes(*args)
@@ -503,7 +503,7 @@ def your_word(client, monkeypatch, then=None):
 
 
 def day(asks, quote="", **more):
-    """The judge model's answer to the push question (`push_ask.strict`)."""
+    """The judge model's answer to the push question (`push_ask.says`)."""
     fields = {"negated": False, "taken_back": False, "condition": "none", "standing": False}
     said_ = {"asks": asks, "quote": quote, **fields, "named": [], "why": "x", **more}
     return text(json.dumps(said_), i=30, o=10)
@@ -645,11 +645,14 @@ def test_with_the_judge_switched_off_a_push_goes_on_the_push_question_all_the_sa
     assert len(judge.calls) == 1 and executor.started == [] and sent_on_word(pushed)
 
 
-def test_a_to_do_tasks_turn_is_refused(judging, wait_run, pushed):
-    from app.agent.judge_mixin import DAY_NOT_YOURS
+def test_a_to_do_tasks_answer_is_asked_saying_who_started_it(judging, wait_run, pushed):
+    # (the owner, 20 Dec 2026: no longer refused in code - the question says first that KOLONİ
+    # started the answer, so only a standing word of theirs can cover the push)
+    from app.agent.judge_mixin import PUSH_NO_SENTENCE
+    from app.judge import push_ask
     from tests.test_todo_chat import do_in_chat, ended
 
-    client, _lead, judge, executor = judging([cmd("git push"), text("done")], [], [])
+    client, _lead, judge, executor = judging([cmd("git push"), text("done")], [day("no")], [])
     pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert client.patch(
@@ -662,8 +665,10 @@ def test_a_to_do_tasks_turn_is_refused(judging, wait_run, pushed):
     do_in_chat(client, pid, [task_id], cid)
     ended(client, cid, 1)
     (ran,) = client.get(f"/api/conversations/{cid}").json()["commands"]
-    assert (ran["status"], ran["judged"]["why"]) == ("refused", DAY_NOT_YOURS), ran
-    assert judge.calls == [] and executor.started == []
+    assert (ran["status"], ran["judged"]["why"]) == ("refused", PUSH_NO_SENTENCE), ran
+    (asked,) = [one[0]["content"] for one in judge.calls]
+    assert push_ask.STARTED_FACT.format(what="a To-do task's work") in asked, asked
+    assert executor.started == []
 
 
 def test_origin_changed_in_the_turn_is_refused(judging, wait_run, pushed):
@@ -715,16 +720,19 @@ def test_your_push_it_the_question_says_no_to_is_refused(judging, wait_run, push
     assert len(judge.calls) == 1 and executor.started == []
 
 
-def test_your_push_it_on_main_needs_main_named(judging, wait_run, pushed):
-    # (a bare "push it" while on main: the push question's yes names no kind - not this push)
+def test_your_push_it_on_main_is_told_to_the_judge_as_main(judging, wait_run, pushed):
+    # (a bare "push it" while on main: the question names main and says a plain "push it" asks
+    # for no push to main - the judge's reading, no code comparing kinds since 20 Dec 2026)
+    from app.agent.judge_mixin import PUSH_NO_SENTENCE
+
     git(pushed, "switch", "-q", "main")
-    client, _lead, _judge, executor = judging(
-        [cmd("git push"), text("left")], [day("yes", "Push it.")], []
-    )
+    client, _lead, judge, executor = judging([cmd("git push"), text("left")], [day("no")], [])
     _, cid, run_id = go(client, pushed, "Push it.")
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "refused" and executor.started == [], ran
-    assert ran["judged"]["why"].endswith("does not ask for that by name"), ran
+    assert ran["judged"]["why"] == PUSH_NO_SENTENCE, ran
+    (asked,) = [one[0]["content"] for one in judge.calls]
+    assert 'A plain "push it" asks for no push to main.' in asked
 
 
 def test_with_the_switch_turned_off_while_it_looked_the_yes_still_holds(judging, wait_run, pushed):
@@ -947,7 +955,14 @@ def test_a_delete_a_tag_and_another_remote_are_looked_at_as_facts(pushed):
     start, look = at_start(pushed), push_judge.refused_special
     seen: dict = {}
     assert look(pushed, special("git push origin --delete old"), start, [], seen, False) == ""
-    assert (seen["delete"], seen["to"], seen["sends"], seen["commits"]) == (True, "old", "", [])
+    # (before the remote is asked no commit list is kept: the question reads this repository's
+    # own - `JudgeMixin._push_described`)
+    assert (seen["delete"], seen["to"], seen["sends"], "commits" in seen) == (
+        True,
+        "old",
+        "",
+        False,
+    )
     seen = {}
     assert look(pushed, special("git push origin tag v1.0"), start, [], seen) == ""
     tagged = git(pushed, "rev-parse", "v1.0^{commit}")
@@ -1227,16 +1242,78 @@ def test_a_pull_request_s_record_is_never_pinned_nor_moved_and_a_refusal_is_mask
     assert not push_judge.moved(held, "git push")  # (a refusal is settled as it is)
 
 
-def test_a_push_from_an_agents_working_copy_is_refused_before_anything_else(
+def copy_of(runner, pushed, monkeypatch, branch="koloni/sub"):
+    """A sub-agent's branch worktree of `pushed` (as `copies.make_branch` makes one), with what a
+    push from it goes by read in it (`Copy.push_at`), its owner "a"'s copy."""
+    from app.workspace import copies
+
+    root = pushed.parent / "sub-copy"
+    git(pushed, "worktree", "add", "-q", "-b", branch, str(root))
+    commit(root, "sub.txt", "sub\n", "the sub-agent's work")
+    made = copies.Copy(pushed, root, {}, {}, {}, branch=branch, push_at=at_start(root))
+    monkeypatch.setitem(runner._copies, "a", made)
+    monkeypatch.setattr(runner, "_works_in", lambda _ctx: "a")
+    return made
+
+
+@pytest.mark.parametrize("asks", ["yes", "no"])
+def test_a_sub_agents_push_from_its_worktree_is_asked_as_any_push(
+    judging,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    asks,
+):
+    # (the owner, 20 Dec 2026: asked the same question as the Orchestrator's - its pin, its config's
+    # look and what it sends read in ITS worktree, the record and the row naming it)
+    from functools import partial
+
+    from app.agent.ctx import Ctx
+    from app.nights import decisions
+
+    answer = day("yes", "Push it.") if asks == "yes" else day("no")
+    client, _lead, judge, _executor = judging([text("ok")], [answer], [])
+    runner = client.app.state.runner
+    _pid, cid, run_id = go(client, pushed, "Push it.")
+    wait_run(client, cid, run_id)
+    made = copy_of(runner, pushed, monkeypatch)
+    with client.app.state.session_factory() as session:  # (its usage is kept on an agent's row)
+        agent = session.query(Agent).filter_by(run_id=run_id).first().id
+    ctx = Ctx(
+        run_id=run_id, cid=cid, root=str(pushed), agent_id=agent, role="Coder", tools=(), depth=1
+    )
+    line = "git push -u origin koloni/sub"
+    found = (harms(line, False), None)
+    judged = partial(runner._risk_judged, exempt=False, cli=False)
+    why, record = client.portal.call(judged, ctx, line, ".", made.root, found)
+    (asked,) = [one[0]["content"] for one in judge.calls]
+    assert 'branch: "koloni/sub"' in asked and "the sub-agent's work" in asked, asked
+    if asks == "no":
+        assert why == "" and record["verdict"] == "refuse" and record["not_pushed"], record
+        assert "Do not try this push again in this answer" in record["told"]
+        return
+    tip = git(made.root, "rev-parse", "HEAD")
+    assert (record["push"]["root"], record["push"]["branch"]) == (str(made.root), "koloni/sub")
+    assert record["by"] == "Coder", record
+    assert record["ran_as"] == f"git push origin {tip}:refs/heads/koloni/sub", record
+    code, said_ = push_judge.run_pinned(made.root, push_judge.pinned(record))
+    assert code == 0, said_
+    assert git(pushed.parent / "origin.git", "rev-parse", "koloni/sub") == tip
+    row = decisions._pushed_row("c1", record, decisions.utc(now()), (cid, "chat"), ("exited", 0))
+    assert row.what.startswith("Pushed koloni/sub to origin (by Coder) - on your word"), row.what
+
+
+def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(
     judging,  # noqa: F811
     pushed,  # noqa: F811
     monkeypatch,
 ):
-    # (an agent's work goes out by take_in: refused even where another of KOLONİ's reasons - its
-    # copy's - would have made it a card, and before a CLI's: a sub-agent has no git tool to use)
+    # (mechanics: a copy not made yet, or one of files with no branch, has no work of its own in
+    # git to push; a CLI's own push passes no judge - each refused before anything else)
     from functools import partial
 
     from app.agent.ctx import Ctx
+    from app.workspace import copies
 
     client, *_ = judging([], [], [])
     runner = client.app.state.runner
@@ -1245,8 +1322,18 @@ def test_a_push_from_an_agents_working_copy_is_refused_before_anything_else(
     ctx = Ctx(run_id="r", cid=cid, root=str(pushed), agent_id="a", role="Coder", tools=(), depth=1)
     monkeypatch.setattr(runner, "_works_in", lambda _ctx: "a")
     found = (harms("git push", False), None)
-    for cli in (False, True):
+    files = copies.Copy(pushed, pushed.parent / "files", {}, {}, {})
+    for copy, cli, held in (
+        (None, False, risk_judge_mixin.COPY_NOT_MADE),
+        (files, False, risk_judge_mixin.COPY_NO_GIT),
+        (None, True, risk_judge_mixin.CLI_PUSH),
+        (files, True, risk_judge_mixin.CLI_PUSH),
+    ):
+        if copy is None:
+            runner._copies.pop("a", None)
+        else:
+            monkeypatch.setitem(runner._copies, "a", copy)
         judged = partial(runner._risk_judged, exempt=True, cli=cli)
         why, record = client.portal.call(judged, ctx, "git push", ".", pushed, found)
-        assert why == "" and record["why"] == risk_judge_mixin.COPY_PUSH, record
-        assert record["told"] == risk_judge_mixin.PUSH_HELD.format(why=risk_judge_mixin.COPY_PUSH)
+        assert why == "" and record["why"] == held, record
+        assert record["told"] == risk_judge_mixin.PUSH_HELD.format(why=held)

@@ -8417,10 +8417,12 @@ export interface components {
          *     off: every judge model asked was refused by its provider for want of room - `why` names the
          *     providers; `model` "") or "allowed" (it ran on the user's Allow on "Not done this turn": once,
          *     the same line and file, in the going-on turn they opened). A push let go on the push question
-         *     (0.2.1, one key) also has `quote` and `source` "message": the user's sentence it found, `why`
-         *     the judge's own - or, where the judge could not look and it went on the Orchestrator's own
-         *     reading, `unjudged`: why it could not. A push refused (`not_pushed`, "refuse"): `why` says why,
-         *     in KOLONİ's words - the push question's no, or a hold of KOLONİ's own.
+         *     (0.2.1, one key) also has `quote` and `source` "message": the user's sentence the judge
+         *     quoted ("" where its yes quoted none), `why` the judge's own - or, where the judge could not
+         *     look and it went on the Orchestrator's own reading, `unjudged`: why it could not; `pr` where it
+         *     is a pull request (its branch and the one it goes into), `by` the sub-agent that pushed from
+         *     its worktree. A push refused (`not_pushed`, "refuse"): `why` says why, in KOLONİ's words - the
+         *     push question's no, or a hold of KOLONİ's own.
          *     The check of the user's words, gone in 0.2.0, kept records of `kind` "words" ("" before 0.1.9;
          *     `verdict` "run", "refuse" or "ask", on `quote` in `source`) and "said" (an "ask" whose card
          *     quoted the user): such a record still loads, and its card is the plain one.
@@ -8428,6 +8430,8 @@ export interface components {
          *     (Decided for you).
          */
         Judged: {
+            /** By */
+            by?: string | null;
             /**
              * Kind
              * @default
@@ -8441,6 +8445,10 @@ export interface components {
             model: string;
             /** Not Pushed */
             not_pushed?: boolean | null;
+            /** Pr */
+            pr?: {
+                [key: string]: string;
+            } | null;
             /**
              * Quote
              * @default

@@ -1945,6 +1945,8 @@ class AgentRunner(
             # (A branch opened again: as its work FIRST began - a change in the pause is asked.)
             began = left.get("config") if left else self._git_at_start[ctx.run_id]["all"]
             made.config_at = where["config"] = began or None
+            # (what a push from it goes by, read in it: `_push_takes`)
+            made.push_at = await asyncio.to_thread(push_judge.at_start, made.root)
         elif left:
             # Its branch not opened again, and still there: a later go-on tries it again
             # (not `on_branch`: the git map would name this copy's agent its team).

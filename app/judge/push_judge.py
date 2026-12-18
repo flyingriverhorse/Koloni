@@ -299,7 +299,10 @@ def refused(
     if not why and seen is not None:
         seen.update(root=str(root), branch=branch, tip=tip, remote="origin", to=branch)
         seen.update(at_remote=sent.get("at_remote", ""), address=address_id(url))
-        seen.update(force=force, main=branch.casefold() in held, commits=sent.get("commits", []))
+        seen.update(force=force, main=branch.casefold() in held)
+        # (what origin itself says it lacks, once asked; before, none - the question reads the
+        # subjects this repository's refs of origin lack: `JudgeMixin._push_described`)
+        seen.update({"commits": sent["commits"]} if "commits" in sent else {})
     return why
 
 
@@ -358,7 +361,7 @@ def refused_special(
         seen.update(to=push.word or push.tag, tag=push.tag, delete=push.delete, sends=sends)
         seen.update(at_remote=sent.get("at_remote", ""), object=obj)
         seen.update(force=push.force, main=push.word.casefold() in held)
-        seen.update(commits=sent.get("commits", []))
+        seen.update({"commits": sent["commits"]} if "commits" in sent else {})
     return why
 
 
@@ -423,11 +426,25 @@ def _deleted(root: Path, exe: str, url: str, push: Push, sent: dict) -> str:
 # A push refused (0.2.1: no card, `refusal`) - what its agent is told: the push question's no
 # (`PUSH_NO`), or a hold of KOLONİ's own whatever the words say (`PUSH_HELD`). {why}: KOLONİ's
 # words, which the command's row shows too.
+# The push question's no (`refusal`): the agent is TOLD not to get it done another way - as a
+# Claude Code session is told, never held by code (the owner, 20 Dec 2026).
 PUSH_NO = (
     "KOLONİ did not push: {why}. A push leaves this machine and goes only where the user's own "
     "words in this chat ask for it - a force push, main, a tag, a delete or another remote by "
-    "name. Do not push another way; say in your answer that the work is ready to push, and they "
-    "can ask for it in a message."
+    "name. Do not try this push again in this answer - not spelt another way, nor of the same "
+    "work on another branch, nor through another tool; say in your answer that the work is ready "
+    "to push, and the user can ask for it in a new message."
+)
+# ...of a pull request: its branch may be on the remote already (the git tool's).
+PR_NO = (
+    "KOLONİ did not open the pull request: {why}. A pull request goes only where the user's own "
+    "words in this chat ask for it. Do not try it again in this answer - not another way, nor "
+    "through another tool; say in your answer that the work is ready for a pull request, and the "
+    "user can ask for it in a new message."
+)
+PR_HELD = (
+    "KOLONİ did not open the pull request: {why}. Do not open it another way; say in your answer "
+    "what was not done and why."
 )
 PUSH_HELD = (
     "KOLONİ did not push: {why}. Do not push another way; say in your answer what was not pushed "
@@ -438,16 +455,18 @@ MOVED_PUSH = "what it would send changed while KOLONİ looked at it, so nothing 
 WHY_MOST = 600
 
 
-def refusal(why: str, model: str = "", no: bool = False) -> dict:
+def refusal(why: str, model: str = "", no: bool = False, pr: bool = False) -> dict:
     """A push's record refused (0.2.1: never a card): verdict "refuse" (`not_pushed`: no cap
     counts it, nor is it on "Not done this turn" - `looked` False) with `why` - KOLONİ's words, or
     git's or a remote's, masked and on one line - and what its agent is told (`told`, the command
     runner's `refused_by_rule`): the push question's no (`no`, `PUSH_NO`; `model` answered it) or
-    KOLONİ's hold (`PUSH_HELD`)."""
+    KOLONİ's hold (`PUSH_HELD`) - a pull request's in its own words (`pr`: `PR_NO`, `PR_HELD`)."""
     from app.judge.masking import masked  # (here: masking imports the shell's readers)
 
     said = masked(why)[:WHY_MOST]
-    told = (PUSH_NO if no else PUSH_HELD).format(why=said.rstrip(". "))
+    told = ((PR_NO if no else PR_HELD) if pr else PUSH_NO if no else PUSH_HELD).format(
+        why=said.rstrip(". ")
+    )
     record = {"kind": "risk", "verdict": "refuse", "why": said, "model": model}
     return {**record, "looked": False, "not_pushed": True, "told": told}
 

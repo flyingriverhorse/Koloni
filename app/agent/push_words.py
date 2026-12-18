@@ -78,9 +78,20 @@ def read(
     message may ask (no other is a yes's), and it is marked in the timeline (`push_ask.HEAD`)."""
     items = _once(
         [
-            (at, id_, _parts_of(typed, pasted, content, bool(by_user) and status != "queued"), row)
+            (
+                at,
+                id_,
+                _parts_of(
+                    typed,
+                    pasted,
+                    content,
+                    bool(by_user) and status != "queued",
+                    _when(status, turn == run_id),
+                ),
+                row,
+            )
             for row in _rows(session, cid)
-            for id_, _t, typed, pasted, content, status, at, by_user, _click in [row]
+            for id_, turn, typed, pasted, content, status, at, by_user, _click in [row]
         ]
     )
     items += [
@@ -105,8 +116,8 @@ def read(
         if (text := _typed_of(typed, pasted)).strip() and (turn == run_id or not woken)
     ]
     said = [
-        push_ask.Said(
-            part.asks, raw.hidden(part.text), woken and row is not None and row[1] == run_id
+        part._replace(
+            text=raw.hidden(part.text), head=woken and row is not None and row[1] == run_id
         )
         for _at, _id, parts, row in reversed(kept)
         for part in parts
@@ -195,19 +206,26 @@ def digest(words: list[push_ask.Word], said: list[push_ask.Said], also: str) -> 
     return hashlib.sha256(json.dumps([shown, said, also]).encode()).hexdigest()
 
 
+def _when(status: str, now: bool) -> str:
+    """Which message a row is for the question (`push_ask.WHEN`): of an answer stopped or failed,
+    the one being answered (`now`), or one answered earlier."""
+    return "stopped" if status in NO_LEAVE else "now" if now else "earlier"
+
+
 def _parts_of(
-    typed: str | None, pasted: list | None, content: str, may: bool = True
+    typed: str | None, pasted: list | None, content: str, may: bool = True, when: str = ""
 ) -> list[push_ask.Said]:
     """A message of theirs in the timeline (`read`): one with no `typed` whole, which can only
     take an ask back (it may hold a model's words); one not marked (`pasted` None: an older page)
-    whole too; else its typed lines, which may ask - but where not `may` (queued, of a turn
-    KOLONİ started) - and the lines that hold what they pasted, in the order they stand
+    whole too; else its typed lines, which may ask (of `when`'s message, `_when`) - but where not
+    `may` (queued, of an answer KOLONİ started) -, the typed lines it shows inside a fence, a
+    quote or an indented block, and the lines that hold what they pasted, in the order they stand
     (`push_ask.parts`)."""
     if typed is None:
         return [push_ask.Said(False, content)]
     if not typed:
         return []
-    parts = [push_ask.Said(False, typed)] if pasted is None else push_ask.parts(typed, pasted)
+    parts = [push_ask.Said(False, typed)] if pasted is None else push_ask.parts(typed, pasted, when)
     return parts if may else [push_ask.Said(False, one.text) for one in parts]
 
 

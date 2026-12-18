@@ -14,7 +14,6 @@ import pytest
 
 from app.agent import AgentRunner
 from app.agent.judge_mixin import PUSH_NO_SENTENCE, Asked
-from app.agent.risk_judge_mixin import PUSH_NO
 from app.agent.take_in_texts import (
     DISCARDED,
     LEFT_BOTH,
@@ -27,6 +26,7 @@ from app.agent.take_in_texts import (
 )
 from app.judge import masking
 from app.judge.push_ask import Leave
+from app.judge.push_judge import PR_NO
 from tests.conftest import scaled
 from tests.test_chat_flow import text
 from tests.test_dal_takim import github, on_branch, repo  # noqa: F401  (fixtures)
@@ -56,7 +56,7 @@ def card(snap):
 
 
 QUOTE = "Open a pull request for it."
-YES = Asked(leave=Leave(QUOTE, "m0", False, "none", "They asked for a pull request."), digest="d")
+YES = Asked(leave=Leave(QUOTE, False, "none", "They asked for a pull request."), digest="d")
 
 
 @pytest.fixture
@@ -284,8 +284,9 @@ def test_a_refused_push_sends_nothing_and_the_card_still_waits(
     run_id = said_later(client, cid, "open a pull request for it")
     snap = wait_run(client, cid, run_id, timeout=LONG)
     answer = result_of(model_of(client), "t")
-    # (the push question's no: refused, no card - told why and the user's way out, R4)
-    told = PUSH_NO.format(why=PUSH_NO_SENTENCE).rstrip(".")
+    # (the push question's no: refused, no card - told why and the user's way out, R4; in a pull
+    # request's words, k-push review point 7)
+    told = PR_NO.format(why=PUSH_NO_SENTENCE).rstrip(".")
     assert answer.startswith(f"WAITS: git push origin koloni/fix was not run - {told}"), answer
     assert answer.endswith(WAITS.split("{why}")[1])
     (push,) = snap["commands"]

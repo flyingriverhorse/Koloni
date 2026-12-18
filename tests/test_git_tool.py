@@ -26,7 +26,7 @@ from app.agent.git_tool_mixin import (
     _secret_in_push,
     _subject,
 )
-from app.agent.judge_mixin import PUSH_NO_SENTENCE
+from app.agent.judge_mixin import NO_JUDGE, NOT_LOOKED_KIND
 from app.db.models import Command
 from tests.test_agent_writes import wait_status
 from tests.test_background_spawn import tool_result
@@ -227,12 +227,15 @@ def test_a_push_to_main_nobody_typed_for_is_refused_at_full_auto(
     repo,  # noqa: F811
     origin,
 ):
-    # (the judge not stubbed: "go" was typed by no page - no word may ask; `test_push_leave`)
+    # (no judge model here: main does not go where the judge cannot look - `test_push_leave`)
     (repo / "a.txt").write_text("changed\n")
     run(repo, "commit", "-q", "-am", "mine")
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "push"}))
     ran = refused_push(client, cid, run_id, wait_run)
-    assert (ran["command"], ran["judged"]["why"]) == ("git push origin main", PUSH_NO_SENTENCE)
+    assert ran["command"] == "git push origin main"
+    assert ran["judged"]["why"] == NOT_LOOKED_KIND.format(
+        why=NO_JUDGE, what='a push of "main" to "main", origin\'s main branch'
+    ), ran
     assert run(origin, "rev-parse", "main") != run(repo, "rev-parse", "HEAD")
 
 
@@ -249,10 +252,12 @@ def test_a_push_that_goes_to_a_branch_of_another_name_is_refused_at_full_auto(
     (repo / "a.txt").write_text("changed\n")
     run(repo, "commit", "-q", "-am", "mine")
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "push"}))
-    # (a branch to another name is a line KOLONİ does not read as a push it knows: never sent)
+    # (a branch to another name is a line KOLONİ does not read as a push it knows: never sent - and
+    # the git tool's own push is told so in a sentence of its own, k-push review point 6)
     ran = refused_push(client, cid, run_id, wait_run)
     assert ran["command"] == "git push origin feature:develop"
-    assert ran["judged"]["why"] == risk_judge_mixin.NOT_READ_PUSH, ran
+    assert ran["judged"]["why"] == risk_judge_mixin.NOT_READ_TOOL_PUSH, ran
+    assert "use the git tool's push" not in ran["judged"]["told"], ran
     assert run(origin, "rev-parse", "develop") != run(repo, "rev-parse", "HEAD")
 
 
@@ -375,7 +380,7 @@ def push_said(monkeypatch):
     from app.agent.judge_mixin import Asked
     from app.judge.push_ask import Leave
 
-    yes = Leave("Open a pull request.", "m0", False, "none", "They asked.")
+    yes = Leave("Open a pull request.", False, "none", "They asked.")
     said: dict = {"answer": Asked(leave=yes, digest="d"), "asked": []}
 
     async def leave(_self, _ctx, push):
@@ -400,7 +405,7 @@ def test_a_pull_request_goes_on_the_push_question_and_is_opened_with_the_users_g
     # on origin; its title and body on its row as sent, gate (f). The question's own suite:
     # test_push_leave)
     from app.agent.judge_mixin import PUSH_NO_SENTENCE, Asked
-    from app.agent.risk_judge_mixin import PUSH_NO
+    from app.judge.push_judge import PR_NO
 
     if asks == "no":
         push_said["answer"] = Asked(no=PUSH_NO_SENTENCE)
@@ -424,7 +429,8 @@ def test_a_pull_request_goes_on_the_push_question_and_is_opened_with_the_users_g
     assert row["danger"] == f"{shown}\nAdd halve(x)\n\n{body}", row["danger"]
     if asks == "no":
         assert row["status"] == "refused" and row["judged"]["why"] == PUSH_NO_SENTENCE, row
-        assert told(model, 1) == PUSH_NO.format(why=PUSH_NO_SENTENCE)
+        # (k-push review point 7: a pull request's no in a pull request's words)
+        assert told(model, 1) == PR_NO.format(why=PUSH_NO_SENTENCE)
         assert not [one for one in gh_calls(on_github) if one[:2] == ["pr", "create"]]
         return
     assert (row["status"], row["judged"]["quote"]) == ("exited", "Open a pull request."), row

@@ -387,7 +387,7 @@ def test_a_woken_answer_after_a_recipe_is_no_users_word_for_a_push(
     # message that started its chain - through that head's start of the repository, kept while its
     # lead worked (`_chain_git`) - never on the lead's report; with that start gone, on none.
     from app.agent.ctx import Ctx
-    from app.agent.judge_mixin import DAY_NOT_YOURS, Asked
+    from app.agent.judge_mixin import STARTED_ELSE
 
     client, _model, cid, run_id, gate = at_work(make_client, wait_run, project_dir)
     runner = client.app.state.runner
@@ -403,8 +403,8 @@ def test_a_woken_answer_after_a_recipe_is_no_users_word_for_a_push(
     runner._chain_git.pop(run_id)
     with client.app.state.session_factory() as session:
         assert runner._push_turn(session, lead) is None
-    left = asyncio.run(runner._push_leave(lead, {}))
-    assert left == Asked(no=DAY_NOT_YOURS), left
+        # (the owner, 20 Dec 2026: asked, the question saying KOLONİ started this answer)
+        assert runner._started_by(session, woken.id) == STARTED_ELSE
     gone(client, run_id)
 
 

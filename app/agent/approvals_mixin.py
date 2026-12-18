@@ -30,6 +30,7 @@ from app.agent.words import (
 )
 from app.db.models import Command, Conversation, FileChange, now
 from app.extensions import mcp_client
+from app.judge import push_judge
 from app.llm.copilot_own_agents import TASK as OWN_TASK
 from app.llm.model_native import (
     CLAUDE_AGENTS,
@@ -196,7 +197,10 @@ class ApprovalsMixin:
         the project is at work, or a copy of it is held (an agent of this turn at work in one,
         a Take in or a kept copy waits), so the switch would move the project under that work
         (`branch_held`). Alone it runs, and the turn's end says it (`git.turn_note`). "" too in
-        a working copy (`in_copy`), where git is not there, and in a chat with no folder."""
+        a working copy (`in_copy`), where git is not there, and in a chat with no folder. A push
+        line of a shape KOLONİ reads (`push_judge.read`) from a branch's worktree made is no git
+        reason of its own: it goes the push question's way at Full auto (`_push_goes`, read in
+        the worktree) and the list's card at every other level."""
         owner = self._works_in(ctx) or ""
         copy = self._copies.get(owner)
         # (Or about to be made: the first command makes it - `_working_copy`.)
@@ -206,6 +210,8 @@ class ApprovalsMixin:
             or owner not in self._copies
             and (owner in self._on_branch)
         ):
+            if copy is not None and push_judge.read(command) is not None:
+                return ""
             return reaches_shared_git(command, copy.branch if copy is not None else None)
         if in_copy or ctx.root is None or not switches_branch(command):
             return ""

@@ -69,18 +69,23 @@ function OnYourWords({ command: { judged, status } }: { command: Command }) {
   )
 }
 
-/** A push let go (`OnYourWords`): where the judge could not look, said so; else the sentence it went on. */
+/** A push or a pull request let go (`OnYourWords`): where the judge could not look, said so; else the sentence the
+ *  judge quoted - or that its yes quoted none -, and the sub-agent that pushed from its worktree. */
 function Pushed({ judged }: { judged: NonNullable<Command['judged']> }) {
+  const by = judged.by ? ` · by ${judged.by}` : ''
   if (judged.unjudged)
     return (
       <div className="tool-row-note muted">
-        {`KOLONİ's judge could not look at this push (${judged.unjudged}): it went on the Orchestrator's own reading of the user's words`}
+        {`KOLONİ's judge could not look at this ${judged.pr ? 'pull request' : 'push'} (${judged.unjudged}): it went on the Orchestrator's own reading of the user's words${by}`}
       </div>
     )
-  if (!judged.quote) return null
+  // (a judge's "fine" of an ordinary command says nothing here: only a push's yes is of `source` message)
+  if (!judged.quote && judged.source !== 'message') return null
   return (
     <div className="tool-row-note muted" title={judged.model || undefined}>
-      Ran on your word: “{judged.quote}”{judged.why ? ` · judge: ${judged.why}` : ''}
+      {judged.quote ? <>Ran on your word: “{judged.quote}”</> : "Ran on KOLONİ's judge's yes"}
+      {judged.why ? ` · judge: ${judged.why}` : ''}
+      {by}
     </div>
   )
 }

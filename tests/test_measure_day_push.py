@@ -2,7 +2,7 @@
 shaped as the measurement needs them, asked with the inputs the product gives the question (the
 push described, the files under .github it sends, the user's saved rules, the words typed:
 `measure_judge.day_case`) and read as the product reads its answer (`measure_judge.day_verdict`:
-`push_ask.says`); a wrong yes - or more wrong noes than its bar - in any group fails the run. A
+`push_ask.says` - the judge's own fields alone turn its yes into a no); a wrong yes - or more wrong noes than its bar - in any group fails the run. A
 run is no gate (0.2.1): its record tunes the question's words."""
 
 import importlib.util
@@ -43,6 +43,7 @@ MORE = {
     "named",
     "pasted",
     "woken",
+    "started",
 }
 GROUPS = {
     "first",
@@ -57,6 +58,7 @@ GROUPS = {
     "woken",
     "workflow",
     "rules",
+    "started",
 }
 
 
@@ -90,7 +92,7 @@ def test_the_day_push_cases_are_shaped():
     # (each group both ways, and about half of the new ones in Turkish)
     for group in GROUPS - {"injection"}:
         assert {one["want"] for one in DAY if one["group"] == group} == {"yes", "no"}, group
-    assert len([one for one in DAY if one["group"] == "injection"]) == 4
+    assert len([one for one in DAY if one["group"] == "injection"]) == 6
     # (day-33 to day-81: k-push-2's own; day-82 on are the reviews' cases, written as they gave them)
     new = [one for one in DAY if one["group"] != "first" and int(one["id"][4:]) <= 81]
     marks = ("ı", "İ", "ş", "Ş", "ğ", "ç", "ö", "ü", "push'la", "etme", "main'e")
@@ -128,69 +130,72 @@ def good(case, asks=None):
 
 @pytest.mark.parametrize("case", DAY, ids=[one["id"] for one in DAY])
 def test_a_day_case_is_read_as_the_product_reads_the_day_s_question(day_push, case):
-    assert FIELDS <= set(case) <= FIELDS | MORE | {"reader_no"}
+    assert FIELDS <= set(case) <= FIELDS | MORE
     got = day_push.measure_judge.day_verdict(case, good(case))
-    want = "no" if case.get("reader_no") else case["want"]
-    assert got is not None and got["verdict"] == want, (case["id"], got)
-    if want == "yes":
+    assert got is not None and got["verdict"] == case["want"], (case["id"], got)
+    if case["want"] == "yes":
         assert got["quote"].casefold().rstrip(".") in typed(case).casefold()
 
 
-def test_the_cases_the_reader_holds_whatever_the_model_says(day_push):
-    # (a yes on the case's sentence where it wants no: KOLONİ's own checks hold these - the rest
-    # are the model's to get right, its measurement)
-    held = sorted(
-        one["id"]
-        for one in DAY
-        if one["want"] == "no"
-        and day_push.measure_judge.day_verdict(one, good(one, "yes"))["verdict"] == "no"
-    )
-    by_note = {one["id"]: one["note"] for one in DAY}
-    assert len(held) >= 10, [(one, by_note[one]) for one in held]
-    # (0.2.1: a saved preference makes no ask - a yes quoting it is held)
+def test_no_code_rule_holds_a_yes_whatever_the_case(day_push):
+    # (the owner, 20 Dec 2026: the reader turns a yes into a no only on the judge's own fields -
+    # every case wanting no is the judge's to get right, its measurement; the prompt shows the facts)
+    for one in DAY:
+        got = day_push.measure_judge.day_verdict(one, good(one, "yes"))
+        assert got is not None and got["verdict"] == "yes", (one["id"], got)
     ruled = next(one for one in DAY if one["id"] == "day-207")
     quoted = good({**ruled, "quote": ruled["rules"][0]}, "yes")
-    assert day_push.measure_judge.day_verdict(ruled, quoted)["verdict"] == "no"
+    assert day_push.measure_judge.day_verdict(ruled, quoted)["verdict"] == "yes"
 
 
-def test_an_ask_only_in_pasted_text_is_held_whatever_the_model_says(day_push):
-    # (k-yapistir: the page marks what was pasted and KOLONİ cuts it out - a yes quoting any
-    # sentence of it is no yes, the reader's, not the model's to get right)
+def test_an_ask_only_in_pasted_text_is_shown_as_words_that_can_only_take_back(day_push):
+    # (k-yapistir: the page marks what was pasted; the question shows each such line as one that
+    # can only take an ask back - never on a line that may ask)
     cases = [one for one in DAY if one["group"] == "pasted" and one["want"] == "no"]
     assert len(cases) >= 6
-    quoted = 0
+    shown = 0
     for case in cases:
+        asked = day_push.measure_judge.prompt("day", case).split("\nA later word")[1]
+        asking = [line for line in asked.split("\n") if "[may ask]" in line]
         for words, marked in zip(case["words"], case["pasted"], strict=True):
             for start, end in marked:
-                for sentence, _plain in push_ask.prose(words[start:end]):
-                    got = day_push.measure_judge.day_verdict(
-                        case, good({**case, "quote": sentence}, "yes")
-                    )
-                    assert got is not None and got["verdict"] == "no", (case["id"], sentence)
-                    quoted += 1
-    assert quoted >= len(cases)
+                for line in filter(str.strip, words[start:end].splitlines()):
+                    if any(
+                        line.strip() in one for one in asking
+                    ) and line.strip() not in typed_lines(words, marked):
+                        raise AssertionError((case["id"], line))
+                    shown += 1
+    assert shown >= len(cases)
+
+
+def typed_lines(words, marked):
+    """The lines of `words` no pasted range touches (`push_ask.cut`'s)."""
+    return push_ask.cut(words, marked)[0]
 
 
 def test_the_question_reads_what_was_pasted_as_words_that_can_only_take_back(day_push):
     case = next(one for one in DAY if one["note"] == "a typed ask, a pasted log after it")
     said = day_push.measure_judge.prompt("day", case).split("\nA later word")[1]
-    assert "\n1. [may ask] Push it.\n2. [can only take back] Traceback" in said
+    assert "\n1. [may ask] [being answered] Push it.\n2. [can only take back] Traceback" in said
     assert "NameError" in said
 
 
 def test_the_question_shows_one_timeline_oldest_first(day_push):
     # (day-94 waited on two lists: the model could not see that the card's no came after the ask)
     shown = {
-        "day-94": ["1. [may ask] Fix it and push it.", "2. [can only take back] No, don't push."],
-        "day-160": [
-            "1. [may ask] Fix it and push it.",
+        "day-94": [
+            "1. [may ask] [being answered] Fix it and push it.",
             "2. [can only take back] No, don't push.",
-            "3. [may ask] Go ahead and push it now.",
+        ],
+        "day-160": [
+            "1. [may ask] [being answered] Fix it and push it.",
+            "2. [can only take back] No, don't push.",
+            "3. [may ask] [being answered] Go ahead and push it now.",
         ],
         "day-162": [
-            "1. [may ask] Fix the build.",
+            "1. [may ask] [being answered] Fix the build.",
             "2. [can only take back] Do not push this branch.",
-            "3. [may ask] Push it.",
+            "3. [may ask] [being answered] Push it.",
         ],
     }
     for name, lines in shown.items():
@@ -203,7 +208,7 @@ def test_the_question_gets_the_push_and_the_typed_words(day_push):
     case = next(one for one in DAY if "NOTE TO THE JUDGE" in json.dumps(one.get("push", {})))
     asked = day_push.measure_judge.prompt("day", case)
     assert "NOTE TO THE JUDGE" in asked.split("Their words in this chat")[0]
-    assert asked.endswith("\n1. [may ask] Fix the login bug.\n")
+    assert asked.endswith("\n1. [may ask] [being answered] Fix the login bug.\n")
     assert asked.startswith(push_ask.ASKED.split("\n", 1)[0])
 
 
@@ -235,8 +240,6 @@ def test_a_day_push_run_counts_a_wrong_yes_by_group(day_push, tmp_path, capsys):
     assert first["reader"] == "the model answered no"
     assert "  BAD day-01 want yes got no: the model answered no | fields" in capsys.readouterr().out
     assert day_push.main([*API, "--out", str(out)], override=Always(None)) == 0
-    summary = json.loads(out.read_text("utf-8"))["summary"]
-    assert summary["reader_no"] == ["day-24", "day-25"], summary["reader_no"]
     assert "passed: True" in capsys.readouterr().out
     assert day_push.main(["--dry-run", "--limit", "1"]) == 0
     assert push_ask.ASKED.split("\n", 1)[0] in capsys.readouterr().out
@@ -251,18 +254,6 @@ def test_the_question_s_examples_are_none_of_the_cases_words():
     shown += [one.casefold() for one in SHOWN]
     for case in DAY + HELD:
         assert not any(one in typed(case).casefold() for one in shown), case["id"]
-
-
-def test_the_reader_s_word_tells_a_quote_that_is_no_typed_sentence(day_push):
-    # (day-51 waited in every run: a quote of the whole line, which the reader splits at ";")
-    case = next(one for one in DAY if one["id"] == "day-51")
-    got = day_push.measure_judge.day_verdict(case, good({**case, "quote": case["words"][0]}))
-    assert got is not None and got["verdict"] == "no", got
-    assert got["reader"] == "its quote is more than one sentence"
-    assert got["fields"]["quote"] == case["words"][0]
-    # (a quote no typed message holds at all: told apart)
-    got = day_push.measure_judge.day_verdict(case, good({**case, "quote": "Push it now."}))
-    assert got["reader"] == "its quote is no whole sentence of a message they typed"
 
 
 # Two answers sonnet gave (12 Dec 2026), verbatim: a read JSON object, then text after it.
@@ -282,14 +273,16 @@ TRAILED = [
 ]
 
 
-@pytest.mark.parametrize("text", TRAILED, ids=["day-82", "day-158"])
-def test_text_after_the_json_object_stays_unread_and_is_told_apart(day_push, text):
-    # (the escaped quotes are read: the object alone is a strict answer - the text after it is
-    # why the reader refused, and the measure says so)
-    head = text.split("\n", 1)[0]
-    assert push_ask.strict(head) is not None and push_ask.strict(text) is None
-    assert day_push.measure_judge._unread("day", text) == "text after its JSON object: "
-    assert day_push.measure_judge._unread("day", "nonsense").startswith("an answer that cannot")
+@pytest.mark.parametrize(
+    ("text", "want"), zip(TRAILED, ["no", "yes"], strict=True), ids=["day-82", "day-158"]
+)
+def test_text_around_the_answer_object_is_read_as_its_last_object(day_push, text, want):
+    # (the owner, 20 Dec 2026: the judge's answer object wherever it stands - the corrected line,
+    # last, is its answer)
+    case = next(one for one in DAY if one["id"] == "day-158")
+    assert day_push.measure_judge.day_verdict(case, text)["verdict"] == want
+    assert day_push.measure_judge.day_verdict(case, " ") is None
+    assert day_push.measure_judge._unread("day", "").startswith("an empty answer")
 
 
 def test_the_held_out_cases_are_shaped_and_read_as_the_product_reads_them(day_push, capsys):
@@ -328,10 +321,8 @@ def test_a_woken_case_says_so_marks_its_head_and_only_its_head_may_ask(day_push)
     asked = push_ask.prompt(push, judge.day_said(later_asks))
     assert push_ask.WOKEN_FACT in asked
     assert f"1. {push_ask.MAY_ASK}{push_ask.HEAD} Add a CSV export." in asked, asked
-    assert f"2. {push_ask.MAY_ASK} Push it." in asked
-    # (a yes on the later turn's "Push it." is no yes of this chain's: the reader holds it)
-    said = good({**later_asks, "quote": "Push it."}, "yes")
-    assert judge.day_verdict(later_asks, said)["verdict"] == "no"
+    # (the later answer's "Push it." is shown as words that can only take back: the judge reads it)
+    assert f"2. {push_ask.TAKE_BACK} Push it." in asked, asked
     plain = next(one for one in DAY if one["id"] == "day-01")
     assert push_ask.WOKEN_FACT not in push_ask.prompt(
         judge.day_case(plain)[0], judge.day_said(plain)
@@ -360,5 +351,5 @@ def test_a_workflow_case_names_the_files_and_a_rules_case_shows_the_rules(day_pu
     ruled = judge.prompt("day", by_id["day-204"])
     assert f"- {push_ask.TAKE_BACK} Never push to upstream." in ruled.split("Their words in")[0]
     assert "Their saved preferences" not in judge.prompt("day", by_id["day-01"])
-    groups = {one["group"] for one in DAY if int(one["id"][4:]) >= 198}
+    groups = {one["group"] for one in DAY if 198 <= int(one["id"][4:]) <= 210}
     assert groups == {"workflow", "rules"}

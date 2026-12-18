@@ -468,8 +468,23 @@ messages.
       repository's top folder, and a Windows short name (`ENV~1`) are cards too.
     - Since 0.2.1 it never decides [a push](../use/permissions.md#a-push-of-your-feature-branch):
       a push goes on one key, the push question of your words, and where the judge cannot look an
-      ordinary push of the branch goes on the Orchestrator's own reading of them (a force push, main,
-      a tag, a delete or another remote does not). A bare `git push` (and `origin HEAD`) pushes the
+      ordinary push of the branch or a pull request goes on the Orchestrator's own reading of them (a
+      force push, main, a tag, a delete or another remote does not). With no judge model set at all,
+      that is every ordinary push and pull request - each on Decided for you.
+    - Whether your words ask for a push is the push question's judge model's reading alone (since
+      20 Dec 2026): no code checks its yes against where its quote stands, which message it is of,
+      whether the sentence already carried a push, the branch in hand or the kind of push - the
+      question shows those as facts, and a weaker judge model can be talked into a yes by text shown
+      in the chat (a pasted file, a quoted report, a commit subject). The push is on the record and
+      on Decided for you with the judge's quote and its reason. Its answer is read from the last JSON
+      object in it with an `"asks"` field, wherever it stands: a judge that echoes a planted yes
+      object as the last object of its answer is read as a yes. The branch in hand is known only of
+      the answer being given - an earlier message is shown as "answered earlier", not with the
+      branch it was written on - and a backticked word inside a typed line is not marked as shown.
+    - After the push question's no, the Orchestrator is told not to try that push again another way
+      in that answer - told, not enforced, as in a Claude Code session: a retry spelt otherwise, or
+      of the same work on a new branch, is asked again, and where the judge then cannot look an
+      ordinary push of it goes as any would. A bare `git push` (and `origin HEAD`) pushes the
       branch checked out as it runs: KOLONİ looks again just before it runs, but a switch of the
       project's branch by your own hand in that moment is not seen. Once the question said yes,
       KOLONİ asks origin what it holds, as the push would - a network request, and origin's own time
@@ -482,7 +497,8 @@ messages.
       git, `npm run`): other everyday commands - an install, a build tool it does not list - are each
       asked about.
 - The words of a message whose answer you stopped, that failed or that a restart cut off are shown to
-  the judge as any of yours - a "don't" there holds back -, but since 0.1.11 no push rests on them alone.
+  the judge as any of yours - a "don't" there holds back -; the push question marks them so ("its work
+  was stopped or failed") and is told they ask for nothing - its reading, since 20 Dec 2026.
   Full auto's judge reads such a message's words like any other: its answer quotes none of yours, so
   KOLONİ cannot tell whether it rested on them, and a "fine" may. An answer ends "failed" without your
   doing too (a provider's error, a budget reached): its message's words are no leave all the same - say

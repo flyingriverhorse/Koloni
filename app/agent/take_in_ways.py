@@ -36,7 +36,7 @@ from app.agent.take_in_texts import (
 )
 from app.agent.waiting import _unsaved_names
 from app.agent.words import PLAN_GO
-from app.db.models import Agent, Merge, now
+from app.db.models import Agent, Command, Merge, now
 from app.judge import masking
 from app.shapes.serialize import merge_out
 from app.toolbox.tools import ToolError
@@ -171,7 +171,13 @@ class TakeInWaysMixin:
         branch = state.get("name") or ""
         pushed = [one for one in asked if one[0] == "push"]
         self._asked_ended(ctx, pushed, 0, PUSHED_ROW.format(branch=branch, sha=sha[:12]))
-        self._asked_ended(ctx, [one for one in asked if one[0] != "push"], 1, why)
+        others = [one for one in asked if one[0] != "push"]
+        for _action, command_id in others:  # (Decided for you says the branch reached origin)
+            with self._factory() as session:
+                judged = session.get_one(Command, command_id).judged
+            if isinstance(judged, dict):
+                self.commands._set(ctx.cid, command_id, judged={**judged, "pushed": sha})
+        self._asked_ended(ctx, others, 1, why)
         # (`_pr_waiting`'s and `_pull_request`'s own lead-ins said once, in PUSHED_ONLY's words)
         why = why.removeprefix("no pull request was opened: ")
         why = why.removeprefix(f"{branch} was pushed to origin, but ")

@@ -107,16 +107,18 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   card only on two keys - Full auto's judge's **fine** and a sentence you typed asking for it -, and only with a
   judge model measured for that second question (Codex's `gpt-6.2-astra`, Claude Code's `sonnet`); with any other,
   and wherever either key was missing, it waited on its card. Now one question decides it, asked of whichever model
-  is your judge: do your own typed words in this chat ask for this very push? Its yes runs it; its **no refuses it
-  - no card -** and the agent is told why and that you can ask for it in a message. **Where the judge cannot look**
-  - no judge model, a failed or late request, an answer it cannot read, no room - **an ordinary push of the
-  branch goes on the Orchestrator's own reading of your words**, said plainly on its row and in Decided for
-  you (a force push, main, a tag, a delete, another remote, or a push the judge said no to earlier in the
-  turn is refused); a newest message
-  longer than the question reads whole is a no (ask in a short message). A
-  push KOLONİ cannot read, a CLI's own push (Claude Code's Bash: use the git tool's push), a push from an agent's
-  working copy, one in work that is not yours, and one whose commits bring in a secret by its name are refused,
-  saying why. `take_in`'s pull request and the git tool's go on the same question, of what is really sent, and keep
+  is your judge: do your own words in this chat ask for this very push? **Whether they do is the judge model's
+  reading alone**: KOLONİ shows it the facts (the push's kind, the work in hand, what already went out in the
+  answer, who started it, which message each line is of, what you pasted or showed in a fence) and checks
+  nothing of its yes but its own fields. Its yes runs the push; its **no refuses it - no card -** and the agent
+  is told why and not to try it again another way in that answer; you can ask for it in a new message.
+  **Where the judge cannot look** - no judge model, a failed or late request, an empty answer - **an ordinary
+  push of the branch, or a pull request, goes on the Orchestrator's own reading of your words**, said plainly
+  on its row and in Decided for you (a force push, main, a tag, a delete or another remote is refused); a
+  newest message longer than the question reads whole is a no (ask in a short message). A push KOLONİ cannot
+  read and a CLI's own push (Claude Code's Bash: use the git tool's push) are refused, saying why; a
+  sub-agent's push from its own branch worktree, and one in an answer KOLONİ started, are asked the same
+  question. `take_in`'s pull request and the git tool's go on the same question, of what is really sent, and keep
   their title and body on record as sent. **"Push it when the tests pass" is a plain yes now**: the Orchestrator runs
   the tests first, as its own step - KOLONİ no longer states a tests fact to the question nor holds a push where
   tests went away. Your saved preferences and the project's rules are shown to the question as words that can only

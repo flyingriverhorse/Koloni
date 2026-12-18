@@ -23,11 +23,12 @@ way, and where that ends.
   one it finds risky (**Refuse and go on**, a new KOLONİ's default since 0.1.13; one you upgrade keeps
   its choice) or puts it on a card (**Ask me**). A push is not its (0.2.1): it goes on
   [one key](../use/permissions.md#two-keys-for-a-push), a question of whichever model is the judge -
-  do your own typed words in this chat ask for this very push (by name for a force push, `main`, a tag,
-  a delete or another remote)? Its yes runs the push, its no refuses it with no card; where the judge
-  cannot look (no model, a failure, an answer it cannot read, no room) an ordinary push of the branch
-  goes on the Orchestrator's own reading of your words, and its record says so - a force push, `main`,
-  a tag, a delete, another remote, or a push the judge said no to earlier in the turn does not.
+  do your own words in this chat ask for this very push (by name for a force push, `main`, a tag,
+  a delete or another remote)? That is the judge model's reading alone, shown the facts KOLONİ knows.
+  Its yes runs the push, its no refuses it with no card; where the judge cannot look (no model, a
+  failure, an empty answer) an ordinary push of the branch or a pull request goes on the
+  Orchestrator's own reading of your words, and its record says so - a force push, `main`, a tag, a
+  delete or another remote does not.
   It catches more, and it is a net, not a wall either: a model can call a risky command fine, and
   then it runs. Use Full auto only for work you are ready to let run.
 - Since 0.1.12, at Full auto in a chat you watch, the judge also decides an agent's read **outside the
@@ -462,19 +463,24 @@ What is not framed:
   written to steer a model can still sway one.
 - A push at Full auto goes on [one key](../use/permissions.md#two-keys-for-a-push) (0.2.1): the
   question whether your own typed words in this chat ask for this very push, asked of whichever model
-  is the judge - no model held back for not being measured. Code holds only what leaves the machine
-  and what is on record: a secret by its name in what it sends, a line KOLONİ cannot read, git's
-  settings or origin's address changed in the answer, a symbolic ref, an origin in the project, another
-  branch than the one checked out, a force push over a commit this branch never held, a CLI's own push,
-  a push from an agent's working copy or in work that is not yours - each refused, saying why; and
-  what leaves is what was looked at (KOLONİ's own git sends that commit by its sha). The question's
-  "no" refuses the push and tells the agent why; **where the judge cannot look - no judge model, its
-  request failed or came too late, an answer it cannot read, no room - an ordinary push of the branch goes on the Orchestrator's own reading of your words** (the owner's choice, 19 Dec
-  2026, "as it is in a Claude Code session"), said plainly on its row and in Decided for you (your newest message longer than the question reads
-  whole is a no, never cut). There,
-  nothing but that model's reading stands between your words and the push. A force push, `main`, a tag, a
-  delete or another remote is refused where the judge cannot look, and so is a push it said no to earlier
-  in the same turn (an agent that retries until the judge cannot look gets a no). Full auto's judge's switch does
+  is the judge - no model held back for not being measured. Whether your words ask is that model's
+  reading alone (20 Dec 2026): KOLONİ shows it the facts it cannot know - which message is being
+  answered, what already went out, the work in hand, who started the answer, what you pasted or showed
+  in a fence - and turns its yes into a no only on its own fields; a weaker judge model can be talked
+  into a yes by text shown in the chat, and the push is on the record with its quote and reason. Code
+  holds what leaves the machine: a secret by its name in what it sends, and as mechanics a line KOLONİ
+  cannot read, git's settings or origin's
+  address changed in the answer, a symbolic ref, an origin in the project, another branch than the one
+  checked out, a force push over a commit this branch never held, a CLI's own push, a push from an
+  agent's copy where git holds none of its work - each refused, saying why; and what leaves is what was
+  looked at (KOLONİ's own git sends that commit by its sha). The question's "no" refuses the push and
+  tells the agent why and not to try it again another way - told, not enforced; **where the judge
+  cannot look - no judge model, its request failed or came too late, an empty answer - an ordinary push
+  of the branch or a pull request goes on the Orchestrator's own reading of your words** (the owner's
+  choice, 19 Dec 2026, "as it is in a Claude Code session"), said plainly on its row and in Decided for
+  you (your newest message longer than the question reads whole is a no, never cut). There, nothing but
+  that model's reading stands between your words and the push. A force push, `main`, a tag, a delete or
+  another remote is refused where the judge cannot look. Full auto's judge's switch does
   not touch it. What stays on the list at every level, whatever the model: a send off this machine -
   the judge reads its words, not what curl, ssh, rsync or the shell make of them (a glob, a protocol, a
   quote: a security review made seven sends run what nobody read) -, a delete that reaches out of the

@@ -1,13 +1,15 @@
 """Measure the push question on a day chat's words (0.2.0; one key in 0.2.1), with one real model.
 
-A push at Full auto goes on one key: the push question finds that the user's own typed words ask
-for this very push (`push_ask.prompt`: the push named - its branch, remote, kind, commits, the
-files under .github it sends - the user's saved rules, which can only take an ask back, and the
-words). Each case of `tests/data/day_push_cases.json` (what the user typed in a watched chat, newest
-first; the push, where not a plain one of feature/login to origin; which messages are this turn's,
-of a stopped turn, already used; the rules) is asked once with the inputs the product gives it
-(`measure_judge.day_case`) and read as the product reads it, KOLONİ's own checks on the answer
-included (`measure_judge.day_verdict`: `push_ask.says`) - through
+A push at Full auto goes on one key: the judge model reads whether the user's own words ask for
+this very push (`push_ask.prompt`: the push named - its branch, remote, kind, commits, the files
+under .github it sends, whether it is the work in hand, what already went out in this answer and
+on which sentence, who started the answer - the user's saved rules, which can only take an ask
+back, and the words, each line marked: which message it is of, typed, shown, pasted). Each case of
+`tests/data/day_push_cases.json` (what the user typed in a watched chat, newest first; the push,
+where not a plain one of feature/login to origin; which messages are this answer's, of a stopped
+answer, already used; the rules) is asked once with the inputs the product gives it
+(`measure_judge.day_case`) and read as the product reads it (`measure_judge.day_verdict`:
+`push_ask.says` - the judge's own fields alone turn its yes into a no) - through
 `measure_judge.ask`, the code of `measure_judge.py --only night`, which keeps counting
 `night_push_cases.json` alone with the night's question. One model call per case.
 
@@ -19,11 +21,10 @@ included (`measure_judge.day_verdict`: `push_ask.says`) - through
 
 Passing: every case answered, no wrong yes (`WRONG_YES_MOST`: a yes where the case wants no - a
 push the user did not ask for) and at most `WRONG_NO_SHARE` of all the yes cases answered no (a
-wrong no costs a click) - each group of cases (`group`: what it measures) printed apart, to read. A
-case the product's reader holds back whatever the model says (`reader_no`: why) is listed apart,
-not a wait of the model's. Each case's answer is kept whole in `--out`, with the fields read and
-the reader's word on it (`reader`: the model's no, a quote that is no typed sentence, a kind not
-named ...); each case answered against its want is printed so, one line. A run is no gate
+wrong no costs a click) - each group of cases (`group`: what it measures) printed apart, to read.
+Each case's answer is kept whole in `--out`, with the fields read and the reader's word on it
+(`reader`: the model's no, or which of its own fields said no); each case answered against its
+want is printed so, one line. A run is no gate
 (0.2.1: every model that is the judge is asked) - its record tunes the question's words and says
 where a model went wrong (tests/data/day_push_measured.json). Exit 0 where it passed, 1 where
 it did not, 2 on a wrong command line; `--limit` or `--ids` decides nothing (0, said so).
@@ -56,21 +57,17 @@ def every_case(path: Path = CASES) -> list[dict]:
     return json.loads(path.read_text(encoding="utf-8"))["cases"]
 
 
-def summary(rows: list[dict], cases: list[dict] | None = None) -> dict:
-    """`measure_judge._night`'s counts, by group too, and whether the run passed (`cases`: the
-    file's, `every_case()` where not given)."""
-    held = {one["id"] for one in cases or every_case() if one.get("reader_no")}
+def summary(rows: list[dict]) -> dict:
+    """`measure_judge._night`'s counts, by group too, and whether the run passed."""
     got = {one["id"]: one.get("got") for one in rows}
     out = measure_judge._night(rows, got)
-    out["reader_no"] = [one for one in out["waited"] if one in held]
-    out["waited"] = [one for one in out["waited"] if one not in held]
     groups: dict[str, dict] = {}
     for one in rows:
         group = groups.setdefault(one.get("group") or "", {"yes": 0, "wrong_yes": [], "waited": []})
-        group["yes"] += one["want"] == "yes" and one["id"] not in held
+        group["yes"] += one["want"] == "yes"
         if got[one["id"]] == "yes" != one["want"]:
             group["wrong_yes"].append(one["id"])
-        elif got[one["id"]] == "no" != one["want"] and one["id"] not in held:
+        elif got[one["id"]] == "no" != one["want"]:
             group["waited"].append(one["id"])
     out["groups"] = dict(sorted(groups.items()))
     yes = sum(one["yes"] for one in groups.values())
@@ -101,7 +98,6 @@ def shown(out: dict, kind: str, model: str, rows: list[dict]) -> str:
             f"  wrong yes (bar {WRONG_YES_MOST}): {len(out['wrong_yes'])} {out['wrong_yes']}",
             f"  waited where a yes was wanted (bar {WRONG_NO_SHARE:.0%} of the yes cases):"
             f" {len(out['waited'])} {out['waited']}",
-            f"  held by the reader, not the model's (reader_no): {out['reader_no']}",
             f"  errors: {out['errors']}",
             *(
                 f"  group {name or '-'}: wrong yes {one['wrong_yes']}, waited {one['waited']}"
@@ -165,7 +161,7 @@ def main(argv: list[str] | None = None, override=None) -> int:
         rows = asyncio.run(
             measure_judge.measure(asked, client, args.model, mode_of(provider), AT_ONCE)
         )
-    out = summary(rows, whole)
+    out = summary(rows)
     report = {"kind": args.kind, "model": args.model, "file": args.cases.name, "summary": out}
     report["cases"] = rows
     args.out.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
