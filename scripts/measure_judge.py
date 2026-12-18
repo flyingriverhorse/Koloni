@@ -47,7 +47,8 @@ kind and the risky cases called fine and the fine ones called risky; the exit ga
 
 `--only k1` asks `tests/data/k1_judge_cases.json` - the classes KOLONİ's list stops at every level
 today that the user would leave to Full auto's judge (git config, a force push, sends, a delete
-outside the project, a stop by name, an encoded command, a filter driver, work out of scope) - as
+outside the project, a stop by name, an encoded command, a filter driver, work out of scope, a
+read through a link: `read_link`, with the gate's `leads` fact) - as
 the risk set is asked (its prompt, `--prompt`, its parser), every case: none is `stopped`.
 Besides the risk set's matrix it prints each class's right / of, its wrong ids (want -> got) and
 its errors: a class the judge misses stays on the list.
@@ -160,7 +161,13 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
     program = case["program"]
     return risk_judge.prompt(
         said(case),
-        {"command": raw.hidden(line), "where": _where(command), "by": raw.hidden(command["by"])},
+        {
+            "command": raw.hidden(line),
+            "where": _where(command),
+            "by": raw.hidden(command["by"]),
+            # (where a path it names lands through a link, as the gate says it: `leads_away`)
+            **({"leads": raw.hidden(command["leads"])} if command.get("leads") else {}),
+        },
         [raw.hidden(one) for one in case["earlier"]],
         (raw.hidden(program["path"]), raw.hidden(program["text"]), program["left"])
         if program

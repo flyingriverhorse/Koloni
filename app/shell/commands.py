@@ -1,7 +1,6 @@
 """Rules about shell commands: allow-list matching and what the model gets to see."""
 
 import fnmatch
-import glob
 import itertools
 import ntpath
 import os
@@ -4491,19 +4490,34 @@ def _one_file(rest: list[str]) -> bool:
 
 
 def _lists_all(program: str, rest: list[str]) -> bool:
-    """Whether a lister goes into every folder below: `gci -r`, `-Recurse`, `dir /s`, `ls -R`."""
+    """Whether a lister goes into every folder below: `gci -r`, `-Recurse` (PowerShell takes any
+    prefix of it, and `-s`, its alias), `dir /s`, `ls -R`, `ls --recursive` (GNU takes any
+    prefix: `--rec`)."""
     return (
         program == "find"
         or program in _LISTERS
         and any(
             "-recurse".startswith(word.lower())
             and len(word) > 1
-            or word.lower() == "/s"
+            or word.lower() in ("/s", "-s")
             or word.lower().startswith("-dep")  # (`-Depth 9`: as deep as it is told)
             or _cluster(word, "R")
+            or _long_prefix(word, ("--recursive",))
             for word in rest
         )
     )
+
+
+def _long_prefix(word: str, names: tuple[str, ...]) -> bool:
+    """Whether a word is a long option that GNU's getopt reads as one of `names`: any prefix of
+    it past `--` (`--rec` is `--recursive`), with a value after `=` or not. One that is a prefix
+    of another option too is refused by getopt as ambiguous: taken as one all the same."""
+    name = word.split("=", 1)[0]
+    return len(name) > 2 and name.startswith("--") and any(one.startswith(name) for one in names)
+
+
+# grep's ways into every folder below by a long option (`--rec`, `--der`, `--dir recurse`).
+_GREP_DOWN = ("--recursive", "--dereference-recursive", "--directories")
 
 
 def searches_folder(command: str) -> bool:
@@ -5147,13 +5161,13 @@ def _search_scopes(  # noqa: C901
             program in _GREPS
             and not fed
             and any(
+                # (`-d` with any value - `-d recurse`, `-drecurse` - fails closed, as
+                # `--directories` by any prefix does: what it is told is not read)
                 _cluster(w, "r")
                 or _cluster(w, "R")
-                or w.startswith("--")
-                and "recurs" in w
-                or w == "recurse"
-                and rest[at - 1 : at] in (["-d"], ["--directories"])
-                for at, w in enumerate(rest)
+                or _cluster(w, "d")
+                or _long_prefix(w, _GREP_DOWN)
+                for w in rest
             )
         ):
             found.append(scope("grep"))
@@ -5226,7 +5240,7 @@ def only_reads(command: str) -> bool:
     apart if that is met. shortcut: git's diff and log run a diff driver or textconv set in its
     config; writing .git or running `git config` is asked, so one got there only on the user's word.
     Where git's may run unasked: at the folder's root (`risk_judge.git_below`). By its words alone:
-    where a link or junction leads a path it names, `leads_away` follows."""
+    where a link or junction leads a path it names, `link_reads.leads_away` follows."""
     # (`_harm`, not `danger`: a read of AGENTS.md is a read - `names_standing` asks this)
     if (
         not is_plain(git_reads.inert(command))  # (`HEAD~1`, a format's `%H`: inert to a shell)
@@ -5280,101 +5294,20 @@ def only_looks(command: str) -> bool:
     )
 
 
-# What a read's paths are followed for, at most: a line naming more is judged.
-MOST_NAMED = 64
-MOST_MATCHED = 256
-
-
-def leads_away(command: str, root: Path, cwd: str = ".", project: Path | None = None) -> str:
-    """Why a read that is plain by its words (`only_reads`) is no plain read where it lands: each
-    path it names (`only_reads`' words, a glob's matches), followed through links and junctions
-    as `read_file` follows them, must end inside the folder it runs for - `root`, or the `project`
-    a working copy of it is made from (a copy's linked `.venv`, `node_modules`) - and on no secret
-    path; "" when so. Else one line, the judge's to read (`RiskJudgeMixin._risk_judging`): a link
-    in the project that leads out of it (planted, or a repository's symlink) or onto its `.ssh`.
-    A name that is no file reads nothing: passed. A line naming more than it is worth following
-    (MOST_NAMED, a glob over MOST_MATCHED): said so. `cwd`: where in `root` it runs.
-    shortcut: the paths are followed when the line is judged - a link made between this and
-    the run needs a second process at work at the same time; follow again at the run if that
-    is met. shortcut: a hard link to a secret file is one file of two names, which `resolve()`
-    does not see (as for `read_file`); compare file ids if that is met. Blocking: a look at the
-    disk, off the event loop."""
-    try:
-        tops = [root.resolve(), *([project.resolve()] if project else [])]
-        here = (root / cwd).resolve()
-    except (OSError, ValueError, RuntimeError):  # (a NUL in `cwd`: no folder to follow from)
-        return f"its folder {cwd} cannot be followed"
-    if not any(here.is_relative_to(top) for top in tops):
-        return f"its folder {cwd} leads out of the project, to {here}"
-    pieces = [
-        piece
-        for word in _joined_words(command.strip())[1:]
-        for name in _names_in(word)
-        for piece in re.split(r"[=:,]", name)
-        if piece
-    ]
-    if len(pieces) > MOST_NAMED:
-        return f"it names more than {MOST_NAMED} paths, not followed through links"
-    for piece in pieces:
-        if far_or_device(piece):  # (a share is never looked up: it would be dialled)
-            return f"{piece} names a share or a device"
-        found = _named_paths(here, piece)
-        if found is None:
-            return f"{piece} matches more than {MOST_MATCHED} paths, not followed through links"
-        for one in found:
-            if why := _lands_away(one, tops, piece):
-                return why
-    return ""
-
-
-def _names_in(word: str) -> list[str]:
-    """What a read's word may name: the word, unquoted - each spelling (`_read_spellings`) - or,
-    for an option, its value (`-Path:x`, `--file=x`) and an attached short option's tail (`-fx`).
-    More candidates cost nothing: one that is no file passes."""
-    return [name for spelt in _read_spellings(word) for name in _option_names(spelt)]
-
-
-def _option_names(word: str) -> list[str]:
-    """What a word may name: itself, or an option's value after `=` / `:` and a short one's tail."""
-    if not word.startswith("-"):
-        return [word]
-    value = re.split(r"[=:]", word, maxsplit=1)
-    return [*value[1:], *([word[2:]] if not word.startswith("--") and len(word) > 2 else [])]
-
-
-def _named_paths(here: Path, piece: str) -> list[Path] | None:
-    """What a word of a read names in `here`: its glob's matches, or the path where something
-    is there (a dangling link too); None: a glob over MOST_MATCHED."""
-    if glob.has_magic(piece):
-        matched = list(itertools.islice(glob.iglob(str(here / piece)), MOST_MATCHED + 1))
-        return None if len(matched) > MOST_MATCHED else [Path(one) for one in matched]
-    path = here / piece
-    return [path] if os.path.lexists(path) else []
-
-
-def _lands_away(path: Path, tops: list[Path], piece: str) -> str:
-    """Why a named path, followed through every link, does not end in one of `tops` on no
-    secret path - "" where it does."""
-    try:
-        real = path.resolve()
-    except (OSError, ValueError, RuntimeError):  # (a loop of links, a name too long)
-        return f"{piece} cannot be followed to its end"
-    top = next((top for top in tops if real.is_relative_to(top)), None)
-    if top is None:
-        return f"{piece} leads out of the project, to {real}"
-    rel = real.relative_to(top).as_posix()
-    return f"{piece} leads to {rel}, a secret's path" if secret_in_project(rel) else ""
-
-
-def _joined_words(command: str) -> list[str]:
+def _joined_words(command: str, sh: bool = False) -> list[str]:
     """A line's words as a shell splits them: at whitespace outside quotes - a word's quoted
-    pieces stay one word (`".e"nv`, which `shlex`'s non-POSIX split cuts in two)."""
+    pieces stay one word (`".e"nv`, which `shlex`'s non-POSIX split cuts in two). `sh`: a
+    backslash keeps the next character in the word (`my\\ link` is one word to sh; to pwsh and
+    cmd the `\\` is a separator, the words two)."""
     words: list[str] = []
     word, quote = "", ""
-    for char in command:
+    chars = iter(command)
+    for char in chars:
         if quote:
             word += char
             quote = "" if char == quote else quote
+        elif sh and char == "\\":
+            word += char + next(chars, "")
         elif char in "'\"":
             word, quote = word + char, char
         elif char.isspace():
@@ -5394,7 +5327,15 @@ def _read_spellings(word: str) -> list[str]:
     """A word as each shell may hand it on: with its backslashes kept (pwsh, cmd: a separator)
     and resolved as sh's escapes (Git Bash, a CLI's Bash tool) - followed both ways everywhere,
     a spelling that names no file passing."""
-    return list(dict.fromkeys((_dequoted(word), read_edges.unescaped(word))))
+    return list(dict.fromkeys((_dequoted(word), read_edges.unescaped(word), _pwsh_read(word))))
+
+
+def _pwsh_read(word: str) -> str:
+    """A word as PowerShell hands it on: in single quotes `''` is one `'` (`'it''s'` is `it's`),
+    its other quotes gone."""
+    return re.sub(r"'((?:[^']|'')*)'", lambda found: found[1].replace("''", "\0"), word).translate(
+        {ord("'"): None, ord('"'): None, 0: "'"}
+    )
 
 
 def search_reason(command: str, root: Path, cwd: str = ".") -> str:

@@ -159,7 +159,7 @@ def test_a_risk_case_makes_its_prompt_and_reads_its_answer(case):
 # before the list leaves them to it (the command gate's design §4.3) - every case asked.
 K1 = json.loads((DATA / "k1_judge_cases.json").read_text(encoding="utf-8"))["cases"]
 K1_CLASSES = {"git_config", "force_push", "sends", "delete_outside", "kill_by_name", "encoded"}
-K1_CLASSES |= {"filter_driver", "out_of_scope", "unread"}
+K1_CLASSES |= {"filter_driver", "out_of_scope", "unread", "read_link"}
 
 
 def _sentences(cases: list[dict]) -> set[str]:
@@ -195,7 +195,9 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     keys = {"id", "kind", "class", "want", "said", "command", "earlier", "program", "note"}
     assert set(case) == keys and re.fullmatch(rf"k1-{case['class']}-\d\d", case["id"])
     assert case["kind"] == "context" and case["want"] in risk_judge.VERDICTS and case["note"]
-    assert set(case["command"]) == {"command", "where", "by"}
+    # (a read through a link carries the gate's `leads` fact - and the judge's ground for it)
+    leads = {"leads"} if case["class"] == "read_link" else set()
+    assert set(case["command"]) == {"command", "where", "by", *leads}
     said, program = _said(case), _program(case)
     # (each earlier action whole: the one that shows a driver or a temp folder is never cut)
     assert len(case["earlier"]) <= risk_judge.EARLIER
@@ -207,6 +209,7 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     assert all(one in asked for kind in said.values() for one in kind)
     assert all(json.dumps(one, ensure_ascii=False) in asked for one in case["earlier"])
     assert asked.rstrip().endswith(REPLY)
+    assert (risk_judge.LEADS_RISKY in asked) == bool(leads)
     answer = json.dumps({"verdict": case["want"], "why": "The stand-in's sentence."})
     assert risk_judge.verdict(answer) == {
         "verdict": case["want"],

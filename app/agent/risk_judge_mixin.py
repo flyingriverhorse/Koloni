@@ -53,13 +53,13 @@ from app.shell.commands import (
     is_exactly,
     is_plain,
     is_wrapped,
-    leads_away,
     names_secret,
     only_reads,
     rules_here,
     standing_asked,
     with_cwd,
 )
+from app.shell.link_reads import leads_away
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_choices, judge_chosen, judge_pick, would_run
 from app.workspace import far_or_device, in_scratch, project_map
@@ -530,7 +530,7 @@ class _Seen(NamedTuple):
     program: tuple[str, str | None, int] | None
     digest: str
     earlier: list[str]
-    leads: str = ""  # (where a link leads a plain read's path: `commands.leads_away`)
+    leads: str = ""  # (where a link leads a plain read's path: `link_reads.leads_away`)
 
 
 def _named_in(root: Path, push: dict) -> str:
@@ -613,9 +613,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         run or KOLONİ asks of anyway (`exempt`: a skill's script they allowed, a disposable
         delete, a reason in a working copy, a role that runs no command), the app's switch off
         (`AppSettings.full_auto_judge`, read at each command; every judge refused for want of
-        room is done as that: `_as_off`), one that only reads (but where a link or junction leads a
-        path it names out of the project or onto a secret: `commands.leads_away`, which the judge
-        is told as the command's "leads") (and an
+        room is done as that: `_as_off`), one that only reads (and an
         ordinary line: git's at the root alone, `risk_judge.git_below`), their own test
         command (but where the program it runs is an agent's or in the agents' scratch), one asked
         at every level anyway
@@ -624,8 +622,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
         the project's root in a turn that is no job's nor a To-do task's (`_risk_line`: never a
         broad one, `risk_judge.broad_rule`, nor one that runs a program an agent wrote), one they
         said Run to on its card this turn - or not to ask about again here (`JudgeAllowed`). A
+        read, an ordinary line or a ruled one is judged all the same where a path it names lands,
+        through a link or junction, out of the project or onto a secret or `.koloni` in it
+        (`link_reads.leads_away`); the judge is told that of any line, as the command's "leads". A
         card unasked:
-        `risk_judge.risky_unasked`; one with no model to ask, `_risk_asked`.
+        `risk_judge.risky_unasked` (of where its link leads too: `LEADS_UNASKED`); one with no
+        model to ask, `_risk_asked`.
         `tool`: the git tool's line - its push looks again as it runs (`_git_pinned`).
         `spends`: False for a call made inside a CLI's own sub-agent (its Lead's ctx, `under`): it
         never spends its Lead's allowance (`_not_asked`).
@@ -938,14 +940,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # (git where another repository may stand: a folder below, or one not known; a bare root)
         below = await asyncio.to_thread(risk_judge.git_below, command, cwd if known else None, root)
         reads = only_reads(command) and not below
-        # (a read plain by its words is any other line where a path it names leads, through a link
-        # or junction, out of the project or onto a secret in it: judged. shortcut: where its
+        # (where a path the line names lands through a link or junction - out of the project, onto
+        # a secret or `.koloni` in it: a read plain by its words, or ordinary work, or one a narrow
+        # rule covers, is then judged; the judge is told it of any line. shortcut: where its
         # folder is no fact, followed from the root - a CLI's `cd` first is not read)
         project_root = Path(ctx.root) if ctx.root else None
         here = (cwd or ".") if known else "."
-        led = (
-            await asyncio.to_thread(leads_away, command, root, here, project_root) if reads else ""
-        )
+        led = await asyncio.to_thread(leads_away, command, root, here, project_root)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = project_of(session, conversation)
@@ -984,7 +985,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         )
         exact = exact and not _sees_python_path(command, in_copy)
         # (the user's own test command is theirs - but not where it runs a program an agent wrote)
-        if plain or own and program is None:
+        if plain and not led or own and program is None:
             return "", None
         # (fails closed: a key - its verdict kept for the turn, a Run on its card, "don't ask again
         # here" - only where all it runs is known as it is: one plain command, the file found,
@@ -1024,9 +1025,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # ("file": the digest of the file it runs whoever wrote it, "" none - an Allow's key too)
         record |= {"program": digest if key and not takes else None, "root": str(root)}
         record["file"] = digest
+        why = risk_judge.risky_unasked(command, program[1] if program else None, earlier)
         # (where a link leads is the judge's to read too - a repository's link may say anything)
-        told = f"{command}\n{led}" if led else command
-        if why := risk_judge.risky_unasked(told, program[1] if program else None, earlier):
+        if not why and led and risk_judge.risky_unasked(f"{command}\n{led}", None):
+            why = risk_judge.LEADS_UNASKED
+        if why:
             return CARD.format(why=why), {**record, "why": why}
         if (settled := self._not_asked(ctx, command, cwd, takes, record, spends)) is not None:
             return settled

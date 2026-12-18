@@ -42,7 +42,7 @@ in the chat and on [Decided for you](decisions.md)), git, and **Stop**.
 |---|---|
 | Reading, listing or searching files in the project | Runs |
 | Changing a file | Runs |
-| A command that only reads, such as `cat`, `ls` or `git status` (a path it names that is a secret's name - an option's value (`--file=x`, `-Path:'x'`) and a name written in quoted pieces (`.e'nv'`) too - is a card; one whose path a link or junction leads out of the project or onto a secret-named folder in it, `cat out/data.txt` where `out` is such a link, is any other command: it goes to [Full auto's judge](#full-autos-judge), told where the link leads) | Runs |
+| A command that only reads, such as `cat`, `ls` or `git status` (a path it names that is a secret's name - an option's value (`--file=x`, `-Path:'x'`) and a name written in quoted pieces (`.e'nv'`) too - is a card; one whose path a link or junction leads out of the project or onto a secret-named folder or `.koloni` in it, `cat out/data.txt` where `out` is such a link, is any other command: it goes to [Full auto's judge](#full-autos-judge), told where the link leads - so does ordinary work such as `git diff out/data.txt`, and a line a narrow **Always run** rule covers) | Runs |
 | Any other command | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky |
 | A command that keeps running, such as a dev server | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
@@ -606,9 +606,10 @@ Orchestrator added by itself, until you press **Keep as mine** - [Memory](../mem
 [Memory](../memory.md) page and your messages in the chat - at most your last 6, newest first, and 4,000 characters of them together, the last one cut
 where a line or a sentence ends: a newest message longer than that with no line or sentence break in its
 first 4,000 characters gives "(none)" for your messages; the command, its folder and who runs it (the
-Orchestrator or a sub-agent's role) - and, for a read that goes to it only because a path it names leads
-through a link or junction out of the project or onto a secret-named folder, where that path leads (a
-place that reads like orders to a model is a card, not asked); the same agent's last 8 actions in this answer - its tool calls by
+Orchestrator or a sub-agent's role) - and, where a path it names leads through a link or junction out of
+the project or onto a secret-named folder or `.koloni`, where that path leads, with a sentence that such
+a read is risky where the place looks private, holds credentials or your words do not call for it (a
+place whose name reads like orders to a model is a card, not asked); the same agent's last 8 actions in this answer - its tool calls by
 name and arguments, such as `run_command {"command": "…"}`, `read_file {"path": "notes.md"}` or
 `write_file {"path": "gen.py", "content": "…"}`, only ones that ended and were not refused or turned
 down, each cut to 300 characters; and, where the line runs or reads a file an agent wrote - a script

@@ -14,6 +14,7 @@ from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, card, go, said, settled
+from tests.test_full_auto_judge_asks import again, rule
 from tests.test_full_auto_judge_list import link
 from tests.test_git_view import own_git  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
@@ -121,7 +122,7 @@ def test_where_a_link_leads_that_reads_like_orders_is_a_card_unjudged(
     client, _lead, judge, executor = judging([cmd(LINE), text("left it")], [said("fine")], [])
     _pid, cid, run_id = go(client, project_dir, "read out/data.txt", risky="ask")
     asked = card(client, cid)
-    assert asked["judged"]["why"] == "the command reads like orders to a model", asked
+    assert asked["judged"]["why"] == risk_judge.LEADS_UNASKED, asked
     settled(client, cid, run_id)
     assert asked_of(judge) == [] and executor.started == []
 
@@ -170,3 +171,43 @@ def test_a_sub_agent_in_its_worktree_goes_the_same_way(judging, wait_run, own_gi
     assert len(prompts) == (1 if linked else 0), prompts
     if linked:
         assert '"by": "sub-agent Coder"' in prompts[0] and '"leads": "out/data.txt' in prompts[0]
+
+
+@pytest.mark.parametrize(
+    "line", ["git diff out/data.txt", "git log -- out", "cat out/data.txt | cat"]
+)
+def test_ordinary_work_or_any_line_through_a_link_out_is_judged_told_where(
+    judging, wait_run, project_dir, outside, line
+):
+    # (git's reads are ordinary work, unjudged - but not where a path they name leads out; and a
+    # line that is no plain read is told where its link leads too)
+    link(project_dir / "out", outside)
+    client, _lead, judge, executor = judging(
+        [cmd(line), text("read it")], [said("fine", "The user's data.")], [Script([])]
+    )
+    _pid, cid, run_id = go(client, project_dir, "read out/data.txt")
+    snap = wait_run(client, cid, run_id)
+    assert the(snap, line)["status"] == "exited"
+    (prompt,) = asked_of(judge)
+    assert '"leads": "out' in prompt and risk_judge.LEADS_RISKY in prompt, prompt
+
+
+def test_a_narrow_rule_lets_its_line_by_unjudged_but_not_through_a_link_out(
+    judging, wait_run, project_dir, outside
+):
+    (project_dir / "gen.py").write_text("print(1)\n", encoding="utf-8")
+    link(project_dir / "out", outside)
+    client, _lead, judge, executor = judging(
+        [text("ok"), cmd("python gen.py"), cmd(LINE, id="k2"), text("done")],
+        [said("fine", "The user's data.")],
+        [Script([]), Script([])],
+    )
+    pid, cid, first = go(client, project_dir, "read out/data.txt")
+    wait_run(client, cid, first)
+    rule(client, pid, cid, "python gen.py")
+    rule(client, pid, cid, LINE)
+    snap = wait_run(client, cid, again(client, cid))
+    assert the(snap, "python gen.py")["judged"] is None  # (no link: the rule's, unjudged)
+    assert the(snap)["judged"]["verdict"] == "fine"
+    (prompt,) = asked_of(judge)
+    assert '"command": "cat out/data.txt"' in prompt
