@@ -7,9 +7,12 @@ the user's card (`lead_questions`)."""
 import asyncio
 import shutil
 import time
+from dataclasses import replace
 
 import pytest
 
+from app.agent import lead_questions
+from app.agent.ctx import Ctx
 from app.agent.lead_questions import LEAD_ANSWER, QUESTION_YOURS
 from app.agent.push_words import timeline
 from app.db.models import Question
@@ -17,7 +20,9 @@ from app.teams.team import quoted
 from tests.conftest import answer_question, scaled
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
-from tests.test_spawn import begin, call, step
+from tests.test_questions import OWN
+from tests.test_session_agent import session_app, start  # noqa: F401 (its fixture)
+from tests.test_spawn import begin, call, role_id, step
 from tests.test_take_in_scenarios import ready
 
 
@@ -46,6 +51,10 @@ def when(check, result):
 
 def ask(question="Strict or lenient?", options=("strict", "lenient"), id="q1"):
     return step(call("ask_user", {"question": question, "options": list(options)}, id))
+
+
+def spawn_of(role, id="s2"):
+    return step(call("spawn_agent", {"role": role, "task": "help"}, id))
 
 
 def tell(to, message, id="m1"):
@@ -371,3 +380,140 @@ def test_the_orchestrators_turn_ending_with_the_question_unread_leaves_it_to_the
     answer_question(client, cid, "strict")
     snap = settled(client, cid)
     assert result_of(snap, "q1")["result"] == "The user answered: strict"
+
+
+def test_stopping_the_asker_drops_its_question(make_client, wait_run, project_dir):
+    holder: dict = {}
+    client, _model = made(
+        make_client,
+        {
+            "Lead": [
+                step(bg("Coder", "review", "s1")),
+                text("Coder is at work."),
+                # (woken by the question, it takes its step only once the Coder is stopped)
+                when(lambda: not holder["runner"]._to_lead, text("Coder was stopped.")),
+                text("ok"),
+            ],
+            "Coder": [when(lead_waits(holder), ask()), text("never")],
+        },
+        holder,
+    )
+    cid, run_id = begin(client, project_dir)
+    until(asked(holder))
+    coder = next(a for a in snap_of(client, cid)["agents"] if a["name"] == "Coder")
+    stopped = client.post(f"/api/agents/{coder['id']}/stop", headers=OWN)
+    assert stopped.status_code == 204, stopped.text
+    snap = wait_run(client, cid, run_id)
+    assert not holder["runner"]._to_lead and snap["questions"] == []
+    assert next(a for a in snap["agents"] if a["name"] == "Coder")["status"] == "cancelled"
+
+
+def test_a_team_stop_ends_its_agents_question_with_the_orchestrator(
+    make_client, wait_run, project_dir
+):
+    holder: dict = {}
+    client, _model = made(
+        make_client,
+        {
+            "Lead": [
+                step(bg("Coder", "review", "s1")),
+                text("Coder is at work."),
+                when(lambda: not holder["runner"]._to_lead, text("Its team was stopped.")),
+                text("ok"),
+            ],
+            "Coder": [when(lead_waits(holder), ask()), text("stopped"), text("stopped")],
+        },
+        holder,
+    )
+    cid, run_id = begin(client, project_dir)
+    until(asked(holder))
+    runner = holder["runner"]
+    coder = next(c for c in runner._ctxs.values() if c.name == "Coder")
+    # (as a team's Stop halts its agents: `stop_team` -> `_halt` -> `_close_cards`)
+    client.portal.call(runner._halt, run_id, [coder.agent_id], "the user stopped it")
+    snap = wait_run(client, cid, run_id)
+    assert result_of(snap, "q1")["result"] == lead_questions.STOPPED, result_of(snap, "q1")
+    assert snap["questions"] == []
+
+
+def test_two_open_questions_of_one_name_the_oldest_is_answered_first():
+    class Runner:
+        _to_lead: dict = {}
+
+        def _channel(self, *args):
+            self.said = args
+
+    async def scenario():
+        runner, loop = Runner(), asyncio.get_running_loop()
+        lead = Ctx(run_id="r2", cid="c", root=None, agent_id="lead", role="Lead", tools=(), depth=0)
+        for agent_id, at in (("new", 2.0), ("old", 1.0)):
+            asker = Ctx(
+                run_id="r1", cid="c", root=None, agent_id=agent_id, role="Coder", tools=(), depth=1
+            )
+            runner._to_lead[agent_id] = lead_questions._Asked(
+                asker, "Coder", "Which?", loop.create_future(), "n-" + agent_id, at
+            )
+        given = lead_questions.answered(runner, lead, "coder", "this one")
+        old, new = runner._to_lead["old"].future, runner._to_lead["new"].future
+        assert given == lead_questions.ANSWER_GIVEN.format(name="Coder")
+        assert old.done() and not new.done()
+        assert old.result()[1] == LEAD_ANSWER.format(answer=quoted("this one"))
+        # (a sub-agent's message of that name is no answer: only the Orchestrator's)
+        assert lead_questions.answered(runner, replace(lead, depth=1), "Coder", "x") is None
+
+    asyncio.run(scenario())
+
+
+def test_a_sub_agents_question_goes_to_the_orchestrator_not_its_opener(
+    make_client, wait_run, project_dir
+):
+    # (an Architect, which may open agents, opens a Reviewer and waits for it in its call)
+    holder: dict = {}
+    client, _model = made(
+        make_client,
+        {
+            "Lead": [
+                step(bg("Architect", "plan the review", "s1")),
+                when(asked(holder), tell("Reviewer", "Lenient.")),
+                text("Answered it."),
+                text("Architect is done."),
+            ],
+            "Architect": [spawn_of("Reviewer"), text("Its Reviewer is done.")],
+            "Reviewer": [ask(), text("Lenient it is.")],
+        },
+        holder,
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    asker = next(a for a in snap["agents"] if a["name"] == "Reviewer")
+    assert asker["depth"] == 2
+    assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(answer=quoted("Lenient."))
+    assert snap["questions"] == []
+
+
+def test_an_orchestrator_on_a_cli_is_woken_by_the_question_and_answers_it(
+    session_app, wait_run, project_dir
+):
+    holder: dict = {}
+    client, provider, _default = session_app(
+        [{"call": "spawn_agent", "args": {"role": "Coder", "task": "review"}}, {"say": "At work."}],
+        default_steps={
+            # (its third step: the stand-in CLI follows its later script again on the report)
+            "Coder": [when(lead_waits(holder), ask()), text("Reviewed strictly."), text("ok")]
+        },
+        later_when="asks you (ask_user)",
+        later_script=[
+            {"call": "message_agent", "args": {"to": "Coder", "message": "Strict."}},
+            {"say": "Answered it."},
+        ],
+    )
+    holder["runner"] = client.app.state.runner
+    local = client.get("/api/providers").json()[0]  # (the Coder on the scripted model)
+    client.patch(f"/api/roles/{role_id(client, 'Coder')}", json={"provider_id": local["id"]})
+    cid, run_id = start(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    asked_call = next(t for t in snap["tool_calls"] if t["name"] == "ask_user")
+    assert asked_call["result"] == LEAD_ANSWER.format(answer=quoted("Strict.")), snap["tool_calls"]
+    assert snap["questions"] == []

@@ -801,9 +801,7 @@ def test_a_session_sub_agent_that_dies_fails_alone_and_cleanly(session_app, wait
         default_steps=[spawn("Reviewer"), text("carrying on")],
     )
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
-    # (0.2.1: the Orchestrator answers a sub-agent's question at once; its clock held, the
-    # question waits for the user as it did below Full auto)
-    client.app.state.runner.call_later = HeldClock()
+    # (its Orchestrator waits for it in its call: the question is the user's card - k-soru)
     cid, run_id = start(client, project_dir, None, mode="full_auto")
     snap = wait_run(client, cid, run_id, timeout=20)
     reviewer = snap["agents"][1]
@@ -994,9 +992,7 @@ def test_a_note_reaches_a_session_with_its_next_result(session_app, wait_run, pr
         },
     )
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
-    # (0.2.1: the Orchestrator answers a sub-agent's question at once; its clock held, the
-    # question waits for the user as it did below Full auto)
-    client.app.state.runner.call_later = HeldClock()
+    # (its Orchestrator waits for it in its call: the question is the user's card - k-soru)
     cid, run_id = start(client, project_dir, None, mode="full_auto")
     for _ in range(400):
         snap = client.get(f"/api/conversations/{cid}").json()
@@ -1187,9 +1183,7 @@ def test_a_note_on_the_notebook_reaches_a_session_with_its_next_result(
         },
     )
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
-    # (0.2.1: the Orchestrator answers a sub-agent's question at once; its clock held, the
-    # question waits for the user as it did below Full auto)
-    client.app.state.runner.call_later = HeldClock()
+    # (its Orchestrator waits for it in its call: the question is the user's card - k-soru)
     cid, run_id = start(client, project_dir, None, mode="full_auto")
     for _ in range(400):
         snap = client.get(f"/api/conversations/{cid}").json()
