@@ -1,0 +1,294 @@
+"""k-link-oku: the links git tracks in a folder (`link_reads.tracked_away`) - the fact Full auto's
+judge keys a read on - and where a path a line names lands (`leads_away`), which only informs.
+A link on the disk is made by `tests.test_full_auto_judge_list.link` (a junction on Windows, no
+right needed; a symlink elsewhere) and git's entry for it as a clone's checkout has it (`tracked`:
+mode 120000, its blob where it leads), so every case runs on every platform but a link to a file,
+which on Windows needs a symlink right the runner may lack."""
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from app.shell import commands, link_reads
+from tests.conftest import scaled
+from tests.test_command_gate import GATE, tokens
+from tests.test_full_auto_judge_list import link, unlink
+from tests.test_take_in_scenarios import git, needs_git, repository
+
+pytestmark = needs_git
+
+
+def tracked(repo: Path, path: str, target: Path, on_disk: bool = True) -> None:
+    """A link git tracks at `path` of `repo`: its index entry and, `on_disk`, a link there - else
+    the plain file a checkout with `core.symlinks=false` writes (Windows with no symlink right)."""
+    blob = subprocess.run(
+        ["git", "hash-object", "-w", "--stdin"],
+        cwd=repo,
+        input=str(target).encode(),
+        capture_output=True,
+        check=True,
+    ).stdout.decode()
+    git(repo, "update-index", "--add", "--cacheinfo", f"120000,{blob.strip()},{path}")
+    if on_disk:
+        link(repo / path, target)
+    else:
+        (repo / path).write_text(str(target), encoding="utf-8")
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    """A git repository at `proj`, git told nothing of the machine's own settings."""
+    empty = tmp_path / "gitconfig"
+    empty.write_text("")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    root = tmp_path / "proj"
+    root.mkdir()
+    (root / "a.py").write_text("x = 1\n", encoding="utf-8")
+    repository(root)
+    return root
+
+
+@pytest.fixture
+def outside(tmp_path):
+    folder = tmp_path / "outside"
+    folder.mkdir()
+    (folder / "data.txt").write_text("s", encoding="utf-8")
+    return folder
+
+
+def test_no_git_says_nothing_of_the_tree(tmp_path, repo):
+    # (no `.git` here or above, or git tracks nothing here: the fact is not known - the word look)
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert link_reads.tracked_away(plain) is None
+    git(repo, "rm", "-q", "--cached", "a.py")
+    assert link_reads.tracked_away(repo) is None
+
+
+def test_a_tracked_link_out_of_the_project_flags_the_tree(repo, outside):
+    assert link_reads.tracked_away(repo) == link_reads.Tree("", "")
+    tracked(repo, "out", outside)
+    tree = link_reads.tracked_away(repo)
+    assert tree is not None and tree.follow and tree.digest
+    assert tree.said.startswith(link_reads.LISTED + "`out` leads out of the project, to "), tree
+
+
+def test_a_checkout_that_wrote_a_plain_file_is_no_link(repo, outside):
+    # (git on Windows with no symlink right writes a link git tracks as a file of its target)
+    tracked(repo, "out", outside, on_disk=False)
+    assert git(repo, "ls-files", "-s", "out").startswith("120000 ")
+    assert link_reads.tracked_away(repo) == link_reads.Tree("", "")
+
+
+def test_a_link_made_here_and_not_added_does_not_flag_the_tree(repo, outside):
+    # (a venv's `bin/python` -> /usr/bin/python3, `node_modules/.bin`, a junction made by hand)
+    (repo / ".venv" / "bin").mkdir(parents=True)
+    link(repo / ".venv" / "bin" / "python", outside)
+    link(repo / "made", outside)
+    assert link_reads.tracked_away(repo) == link_reads.Tree("", "")
+
+
+def test_a_tracked_link_inside_the_project_flags_it_only_onto_a_secret_or_koloni(repo):
+    # (monorepos link packages to each other)
+    for folder in ("pkg", ".ssh", ".koloni"):
+        (repo / folder).mkdir()
+    tracked(repo, "shared", repo / "pkg")
+    assert link_reads.tracked_away(repo) == link_reads.Tree("", "")
+    tracked(repo, "neutral", repo / ".ssh")
+    tracked(repo, "k", repo / ".koloni")
+    tree = link_reads.tracked_away(repo)
+    assert tree is not None and tree.said == link_reads.LISTED + (
+        "`k` leads to .koloni, a path asked about by its name; "
+        "`neutral` leads to .ssh, a secret's path"
+    )
+
+
+def test_a_working_copy_is_its_own_tree_its_linked_folders_untracked(repo, outside):
+    # (a sub-agent's copy: a worktree in `.koloni/worktrees`, its own index; its `.venv` and
+    # `node_modules` are junctions into the project, made here)
+    (repo / ".venv").mkdir()
+    (repo / "node_modules").mkdir()
+    copy = repo / ".koloni" / "worktrees" / "c"
+    git(repo, "worktree", "add", "-q", "--detach", str(copy))
+    link(copy / ".venv", repo / ".venv")
+    link(copy / "node_modules", repo / "node_modules")
+    assert link_reads.tracked_away(copy, repo) == link_reads.Tree("", "")
+    tracked(copy, "out", outside)
+    tree = link_reads.tracked_away(copy, repo)
+    assert tree is not None and "`out` leads out of the project" in tree.said
+    assert link_reads.tracked_away(repo) == link_reads.Tree("", "")  # (the project's own index)
+
+
+def test_the_fact_follows_the_index_and_the_disk(repo, outside, tmp_path):
+    tracked(repo, "out", outside)
+    first = link_reads.tracked_away(repo)
+    assert first is not None and link_reads.tracked_away(repo) == first
+    # (a `git pull` re-points it: the index and the disk)
+    other = tmp_path / "other"
+    other.mkdir()
+    unlink(repo / "out")
+    tracked(repo, "out", other)
+    moved = link_reads.tracked_away(repo)
+    assert moved is not None and moved.digest != first.digest and "other" in moved.said
+    # (taken off the disk with the index as it was: looked at again at each call)
+    unlink(repo / "out")
+    assert link_reads.tracked_away(repo) == link_reads.Tree("", "")
+
+
+def test_past_the_cap_or_where_git_fails_the_tree_fails_closed(repo, monkeypatch):
+    blob = git(repo, "hash-object", "a.py")
+    listed = "".join(f"120000 {blob}\tl{at}\n" for at in range(link_reads.MOST_TRACKED + 1))
+    subprocess.run(
+        ["git", "update-index", "--add", "--index-info"],
+        cwd=repo,
+        input=listed.encode(),
+        capture_output=True,
+        check=True,
+    )
+    tree = link_reads.tracked_away(repo)
+    assert tree is not None and not tree.follow
+    assert f"more than {link_reads.MOST_TRACKED} links" in tree.said
+    monkeypatch.setattr(link_reads.git, "_said", lambda *_args, **_more: None)
+    git(repo, "rm", "-q", "--cached", "l0")  # (another index: listed again)
+    tree = link_reads.tracked_away(repo)
+    assert tree is not None and not tree.follow and "git could not list" in tree.said
+
+
+def test_a_link_to_a_share_is_listed_unfollowed(repo, outside, monkeypatch):
+    # (a look through it would dial the share: listed by what it says, and no link followed)
+    tracked(repo, "out", outside)
+    monkeypatch.setattr(link_reads, "_target", lambda _path: "\\\\host\\share")
+    tree = link_reads.tracked_away(repo)
+    assert tree is not None and not tree.follow
+    assert tree.said == link_reads.LISTED + "`out` leads to \\\\host\\share, a share or a device"
+
+
+# `leads_away`: where a named path lands - the judge's line, never a card of its own.
+
+
+def test_a_read_through_a_link_says_where_it_lands(tmp_path, outside):
+    project = tmp_path / "proj"
+    project.mkdir()
+    (project / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (project / "notes").mkdir()
+    link(project / "out", outside)
+    asked = ["cat out/data.txt", "head -n 5 out/data.txt", "ls out", "cat out", "cat out/*.txt"]
+    asked += [r"type out\data.txt", r"gc -Path:out\data.txt", "Get-Content out/data.txt"]
+    for line in asked:
+        if "\\" in line and sys.platform != "win32":
+            continue  # (`\` is a separator to pwsh and cmd alone)
+        assert "leads out of the project, to " in link_reads.leads_away(line, project), line
+    # (from a folder that is the link: whatever it names is read out there)
+    assert "leads out of the project" in link_reads.leads_away("cat data.txt", project, "out")
+    for line in ["cat a.py", "ls .", "ls notes", "cat missing.txt", "head -n 5 a.py", "ls *.py"]:
+        assert link_reads.leads_away(line, project) == "", line
+
+
+def test_a_link_onto_a_secret_or_koloni_says_so(tmp_path):
+    project = tmp_path / "proj"
+    for folder in (".ssh", ".koloni"):
+        (project / folder).mkdir(parents=True)
+        (project / folder / "a.txt").write_text("k", encoding="utf-8")
+    link(project / "neutral", project / ".ssh")
+    link(project / "k", project / ".koloni")
+    assert link_reads.leads_away("cat neutral/a.txt", project) == (
+        "neutral/a.txt leads to .ssh/a.txt, a secret's path"
+    )
+    assert link_reads.leads_away("cat k/a.txt", project) == (
+        "k/a.txt leads to .koloni/a.txt, a path asked about by its name"
+    )
+
+
+def test_a_file_link_out_of_the_project_says_where(tmp_path, outside):
+    project = tmp_path / "proj"
+    project.mkdir()
+    try:
+        os.symlink(outside / "data.txt", project / "f.txt")
+    except OSError:  # (Windows without developer mode: a file's link needs a right)
+        pytest.skip("no file symlink can be made here")
+    assert "leads out of the project" in link_reads.leads_away("cat f.txt", project)
+
+
+def test_a_dangling_link_and_a_loop_of_links_end(tmp_path):
+    project = tmp_path / "proj"
+    gone, here = tmp_path / "gone", project / "b"
+    gone.mkdir()
+    here.mkdir(parents=True)
+    link(project / "dangling", gone)
+    link(project / "a", here)
+    gone.rmdir()  # (a junction can only be made to a folder that is there)
+    here.rmdir()
+    link(project / "b", project / "a")  # (a -> b -> a)
+    try:
+        assert "leads out of the project" in link_reads.leads_away("cat dangling/x", project)
+        assert isinstance(link_reads.leads_away("cat a/x", project), str)  # (and ends)
+    finally:
+        for made in ("dangling", "a", "b"):
+            unlink(project / made)
+
+
+def test_a_copys_linked_folders_into_its_project_land_inside(tmp_path):
+    # (a working copy's `.venv` and `node_modules` are links into the project it is made from)
+    project = tmp_path / "proj"
+    (project / ".venv").mkdir(parents=True)
+    (project / ".venv" / "pyvenv.cfg").write_text("home = x\n", encoding="utf-8")
+    copy = project / ".koloni" / "worktrees" / "c"
+    copy.mkdir(parents=True)
+    link(copy / ".venv", project / ".venv")
+    assert link_reads.leads_away("cat .venv/pyvenv.cfg", copy, ".", project) == ""
+    assert link_reads.leads_away("cat .venv/pyvenv.cfg", copy)  # (alone, it leads out of it)
+
+
+def test_every_quiet_read_of_the_gate_says_nothing_in_a_plain_project(tmp_path, monkeypatch):
+    # (where no git says what the tree holds, `leads_away` is the look: each gate line that only
+    # reads still runs unjudged in a project with no link and no secret)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "user-data"))
+    values = tokens(tmp_path)
+    project = tmp_path / "proj"
+    project.mkdir(exist_ok=True)
+    (project / "a.py").write_text("x = 1\n", encoding="utf-8")
+    louder = []
+    for template, *_rest in GATE["lines"]:
+        line = re.sub(r"<[a-z_]+(?:\|[a-z]+)?>", lambda m: values.get(m[0], m[0]), template)
+        if commands.only_reads(line) and link_reads.leads_away(line, project):
+            louder.append(line)
+    assert not louder, "judged now, read unjudged before:\n" + "\n".join(louder)
+
+
+CHILD = """
+import json, sys
+from pathlib import Path
+from app.shell import link_reads
+root = Path(sys.argv[1])
+print(json.dumps([link_reads.leads_away(line, root) for line in json.loads(sys.argv[2])]))
+"""
+
+
+def test_a_look_that_would_raise_or_run_long_says_nothing_and_stays_cheap(tmp_path, outside):
+    # (it only informs: a NUL, a glob thousands of levels deep, a line of more than MOST_NAMED
+    # names give "" - never a reason of their own -, in a child process with a time limit, its
+    # input under 16 KB)
+    project = tmp_path / "proj"
+    project.mkdir()
+    link(project / "out", outside)
+    many = "cat " + " ".join(f"{at}.txt" for at in range(300))
+    lines = ["cat a\x00b/*", "cat " + "*/" * 2000 + "x", many, "cat " + "a=" * 1500 + "x"]
+    lines += ["cat " + "./" * 1500, many + " out/data.txt"]
+    assert len(json.dumps(lines)) < 16 * 1024
+    done = subprocess.run(
+        [sys.executable, "-c", CHILD, str(project), json.dumps(lines)],
+        cwd=Path(__file__).resolve().parent.parent,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=scaled(30),
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    # (the last names a link out past MOST_NAMED candidates: not looked at - a miss, no card)
+    assert json.loads(done.stdout) == [""] * 6

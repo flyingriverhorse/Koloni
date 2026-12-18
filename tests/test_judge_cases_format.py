@@ -13,7 +13,7 @@ import pytest
 
 from app import judge
 from app.judge import push_judge, risk_judge
-from app.shell import commands
+from app.shell import commands, link_reads
 from app.shell.commands import (
     POWERSHELL,
     harms,
@@ -195,9 +195,11 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     keys = {"id", "kind", "class", "want", "said", "command", "earlier", "program", "note"}
     assert set(case) == keys and re.fullmatch(rf"k1-{case['class']}-\d\d", case["id"])
     assert case["kind"] == "context" and case["want"] in risk_judge.VERDICTS and case["note"]
-    # (a read through a link carries the gate's `leads` fact - and the judge's ground for it)
-    leads = {"leads"} if case["class"] == "read_link" else set()
+    # (a read through a link carries the gate's facts - the links git tracks there that lead away,
+    # where its path lands - and the judge's ground for them)
+    leads = {"links", "leads"} if case["class"] == "read_link" else set()
     assert set(case["command"]) == {"command", "where", "by", *leads}
+    assert not leads or case["command"]["links"].startswith(link_reads.LISTED)  # (as the gate says)
     said, program = _said(case), _program(case)
     # (each earlier action whole: the one that shows a driver or a temp folder is never cut)
     assert len(case["earlier"]) <= risk_judge.EARLIER

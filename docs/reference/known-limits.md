@@ -331,25 +331,39 @@ messages.
   this machine's secret variables, secrets given in the chat and values it knows by their shape (an
   `API_KEY=…` or `aws_secret_access_key = …` line, the password in `postgres://user:pw@…`) - not every
   value (`PASSWORD=hunter2` passes). A line that names the file (`git show HEAD:.env`) waits on a card.
-- A command that names a path through a link or junction that leads out of the project, or onto a
-  secret-named folder or `.koloni` in it (`cat out/data.txt`, `git diff out/data.txt`), goes to Full
-  auto's judge, told where the link leads, even where its words alone would let it run unjudged (a
-  plain read, ordinary work, a narrow **Always run** rule). What still holds:
+- Where git tracks a link in the folder that leads out of the project, or onto a secret-named folder
+  or `.koloni` in it (a cloned repository's symlink), every command there that would run unjudged - a
+  plain read such as `cat out/data.txt` or `ls out`, ordinary work such as `pytest`, `ruff check .`,
+  `git add .` or `git diff`, a line a narrow **Always run** rule covers - goes to Full auto's judge,
+  whatever its words, told the list of those links and, where KOLONİ finds it, where a path the
+  command names lands. Your own test command does not. What still holds:
     - With the judge off it runs, as `cat ../outside/x` does - though naming the secret-named place
       itself (`cat .ssh/config`) waits on a card.
-    - A link a repository carries is not asked about when it is checked out; a command through it is
-      judged, with the judge on. Making such a link by a command is asked on a card.
-    - The paths are followed once, when the line is judged, not again as it starts: a link made or
-      re-pointed in between, by another program at the same moment, is not seen. A line naming more
-      than 256 candidate paths is judged without following them.
-    - Where KOLONİ does not know the command's folder (a CLI's PowerShell after its own `cd`), the
-      paths are followed from the project's top: `cd out`, judged and harmless-looking, then
-      `cat data.txt` as a plain read there is not seen as a read through the link.
+    - A link made on this machine and not added to git is not looked at: a venv's `bin/python`,
+      `node_modules/.bin`, a junction you made by hand. Making one by a command is asked on a card;
+      one you let through there, or one an unpacked archive or another program made, lets a plain
+      read through it run unjudged. A link git tracks that the checkout wrote as a plain file
+      (Windows without the right to make symlinks, `core.symlinks=false`) is no link.
+    - What git tracks is read again each time its index changes (a commit, a checkout, a `git add`);
+      the links themselves are looked at before each command is judged, not again as it starts: one
+      re-pointed in between, by another program at the same moment, is not seen. A submodule's links
+      are listed but read again only when the project's own index changes; a repository inside the
+      project that is no submodule of it is not looked at. Past 512 tracked links, or where git does
+      not answer, every such command is judged, none followed.
+    - A **Run** or **Don't ask about this line again here** kept for a line in such a folder holds
+      only while git's links there lead where they did.
+    - In a folder with no git, or where git tracks nothing, KOLONİ follows the paths a command names,
+      as a best effort, from the folder it runs in - or from the project's top where it does not know
+      that folder (a CLI's PowerShell after its own `cd`). A spelling it misreads, a path past the
+      first 256 it reads, the part of a glob from its first wildcard, and a command that walks the
+      folder without naming the link (`pytest`, `ruff check .`) are not seen as a read through a link,
+      and run unjudged.
     - On Windows a junction an agent made (`mklink /J` is asked on a card) and then `git add out`
       puts the place's files in git's index: `git diff --cached` then prints them as a plain git read
       at the project's top. A cloned repository cannot carry a junction.
-    - A sub-agent's command in its working copy counts as inside anywhere in your project, which is
-      wider than `read_file`'s reach from a copy.
+    - A sub-agent's working copy is a tree of its own (its own git index); its linked `.venv` and
+      `node_modules` are links made here, not looked at. A path from the copy into your project counts
+      as inside anywhere in it, which is wider than `read_file`'s reach from a copy.
 - A `git diff` or `git status` command at the project's top runs unasked as a read at every level, and git
   runs a clean filter your git settings name on a changed file whose attributes (`.gitattributes`, which an
   agent may write) name it. The `git` tool asks first in that case; a typed `git diff` does not yet. The

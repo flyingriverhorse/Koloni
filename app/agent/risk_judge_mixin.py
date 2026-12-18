@@ -36,7 +36,7 @@ from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
 from app.memory import one_line
-from app.shell import commands, planted, secret_set
+from app.shell import commands, link_reads, planted, secret_set
 from app.shell.command_runner import _planted
 from app.shell.commands import (
     _BLOCKS,
@@ -59,7 +59,6 @@ from app.shell.commands import (
     standing_asked,
     with_cwd,
 )
-from app.shell.link_reads import leads_away
 from app.teams.roles import LEAD, find_role
 from app.teams.team import judge_choices, judge_chosen, judge_pick, would_run
 from app.workspace import far_or_device, in_scratch, project_map
@@ -530,7 +529,15 @@ class _Seen(NamedTuple):
     program: tuple[str, str | None, int] | None
     digest: str
     earlier: list[str]
-    leads: str = ""  # (where a link leads a plain read's path: `link_reads.leads_away`)
+    leads: str = ""  # (where a path it names lands through a link: `link_reads.leads_away`)
+    links: str = ""  # (the links git tracks here that lead away: `link_reads.tracked_away`)
+
+
+def _pinned(digest: str, links: str) -> str:
+    """A key's digest pinned to the links git tracks where it ran (`link_reads.Tree.digest`): a
+    Run or "don't ask again" kept for a line does not cover it once a link is re-pointed. As it
+    was where there are none: a kept key of before holds."""
+    return hashlib.sha256(f"{digest}\0{links}".encode()).hexdigest() if links else digest
 
 
 def _named_in(root: Path, push: dict) -> str:
@@ -622,12 +629,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
         the project's root in a turn that is no job's nor a To-do task's (`_risk_line`: never a
         broad one, `risk_judge.broad_rule`, nor one that runs a program an agent wrote), one they
         said Run to on its card this turn - or not to ask about again here (`JudgeAllowed`). A
-        read, an ordinary line or a ruled one is judged all the same where a path it names lands,
-        through a link or junction, out of the project or onto a secret or `.koloni` in it
-        (`link_reads.leads_away`); the judge is told that of any line, as the command's "leads". A
-        card unasked:
-        `risk_judge.risky_unasked` (of where its link leads too: `LEADS_UNASKED`); one with no
-        model to ask, `_risk_asked`.
+        read, an ordinary line or a ruled one is judged all the same, whatever its words, where
+        git tracks a link in the folder that leads out of the project or onto a secret or
+        `.koloni` in it (`link_reads.tracked_away`) - or, where no git says what the folder holds,
+        where a path it names lands so (`link_reads.leads_away`, a best effort); the judge is told
+        the list ("links") and where a path it names lands ("leads") of any line, and a key kept
+        for its line holds only while the list is the same. A card unasked:
+        `risk_judge.risky_unasked` (of the list and where a link leads too: `LEADS_UNASKED`); one
+        with no model to ask, `_risk_asked`.
         `tool`: the git tool's line - its push looks again as it runs (`_git_pinned`).
         `spends`: False for a call made inside a CLI's own sub-agent (its Lead's ctx, `under`): it
         never spends its Lead's allowance (`_not_asked`).
@@ -940,23 +949,22 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # (git where another repository may stand: a folder below, or one not known; a bare root)
         below = await asyncio.to_thread(risk_judge.git_below, command, cwd if known else None, root)
         reads = only_reads(command) and not below
-        # (where a path the line names lands through a link or junction - out of the project, onto
-        # a secret or `.koloni` in it: a read plain by its words, or ordinary work, or one a narrow
-        # rule covers, is then judged; the judge is told it of any line. shortcut: where its
-        # folder is no fact, followed from the root - a CLI's `cd` first is not read)
-        project_root = Path(ctx.root) if ctx.root else None
-        here = (cwd or ".") if known else "."
-        led = await asyncio.to_thread(leads_away, command, root, here, project_root)
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
-            project = project_of(session, conversation)
             if (
-                project is None
+                project_of(session, conversation) is None
                 or not app_settings(session).full_auto_judge
-                or (reads and not led)
                 or names_secret(line)
                 or standing_asked(line, False)
             ):
+                return "", None
+        links, led, pin = await asyncio.to_thread(self._risk_links, ctx, command, cwd, root, known)
+        if reads and not (links or led):
+            return "", None
+        with self._factory() as session:
+            conversation = session.get_one(Conversation, ctx.cid)
+            project = project_of(session, conversation)
+            if project is None:
                 return "", None
             # (a narrow "Always run" rule lets a line by as Claude Code's auto
             # mode does - in a turn the user watches, its folder known; a broad one never)
@@ -985,7 +993,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         )
         exact = exact and not _sees_python_path(command, in_copy)
         # (the user's own test command is theirs - but not where it runs a program an agent wrote)
-        if plain and not led or own and program is None:
+        if plain and not (links or led) or own and program is None:
             return "", None
         # (fails closed: a key - its verdict kept for the turn, a Run on its card, "don't ask again
         # here" - only where all it runs is known as it is: one plain command, the file found,
@@ -1004,7 +1012,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             (
                 " ".join(_words(command.strip())) if takes else command.strip(),
                 cwd or "",
-                digest if hashed else "",
+                _pinned(digest if hashed else "", pin),
                 str(root),
             )
             if kept or takes
@@ -1023,18 +1031,44 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # "looked": False until the model's verdict is had - no fields of `schemas.Judged`)
         record: dict = {"kind": "risk", "verdict": "risky", "why": "", "model": "", "looked": False}
         # ("file": the digest of the file it runs whoever wrote it, "" none - an Allow's key too)
-        record |= {"program": digest if key and not takes else None, "root": str(root)}
+        record |= {"program": _pinned(digest, pin) if key and not takes else None}
+        record["root"] = str(root)
         record["file"] = digest
         why = risk_judge.risky_unasked(command, program[1] if program else None, earlier)
-        # (where a link leads is the judge's to read too - a repository's link may say anything)
-        if not why and led and risk_judge.risky_unasked(f"{command}\n{led}", None):
+        # (the list and where a link leads are the judge's to read too - a repository names its
+        # links and where they lead as it likes)
+        if not why and (links or led) and risk_judge.risky_unasked(f"{links}\n{led}", None):
             why = risk_judge.LEADS_UNASKED
         if why:
             return CARD.format(why=why), {**record, "why": why}
         if (settled := self._not_asked(ctx, command, cwd, takes, record, spends)) is not None:
             return settled
-        seen = _Seen(root, (cwd or ".") if known else None, path, program, digest, earlier, led)
+        seen = _Seen(
+            root, (cwd or ".") if known else None, path, program, digest, earlier, led, links
+        )
         return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, lock=lock)
+
+    @staticmethod
+    def _risk_links(
+        ctx: Ctx, command: str, cwd: str | None, root: Path, known: bool
+    ) -> tuple[str, str, str]:
+        """What the judge is told of links where a line is judged (`_risk_judging`): the links git
+        tracks in `root` that lead away (`link_reads.tracked_away`: "" none) and the digest that
+        pins a key to them, and where a path the line names lands (`leads_away` - only in such a
+        tree, or as the best-effort look where no git says what the tree holds). Blocking.
+        shortcut: where its folder is no fact, paths are followed from the root - a CLI's `cd`
+        first is not read."""
+        project = Path(ctx.root) if ctx.root else None
+        try:
+            tree = link_reads.tracked_away(root, project)
+        except Exception:  # (fails closed: an index or a `.git` that cannot be read)
+            log.warning("run %s: the links git tracks were not read", ctx.run_id, exc_info=True)
+            tree = link_reads.closed("the links git tracks here could not be read: none followed")
+        if tree is not None and not (tree.said and tree.follow):
+            return tree.said, "", tree.digest
+        here = (cwd or ".") if known else "."
+        led = link_reads.leads_away(command, root, here, project)
+        return (tree.said, led, tree.digest) if tree else ("", led, "")
 
     @staticmethod
     def _risk_earlier(session, ctx: Ctx) -> list[str]:
@@ -1238,6 +1272,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 "command": raw.hidden(command),
                 "where": raw.hidden(cwd) if cwd else "not known",
                 "by": "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}"),
+                **({"links": raw.hidden(seen.links)} if seen.links else {}),
                 **({"leads": raw.hidden(seen.leads)} if seen.leads else {}),
             },
             seen.earlier,

@@ -4491,19 +4491,22 @@ def _one_file(rest: list[str]) -> bool:
 
 def _lists_all(program: str, rest: list[str]) -> bool:
     """Whether a lister goes into every folder below: `gci -r`, `-Recurse` (PowerShell takes any
-    prefix of it, and `-s`, its alias), `dir /s`, `ls -R`, `ls --recursive` (GNU takes any
-    prefix: `--rec`)."""
+    prefix of it, and `-s`, its alias, each with a `:value` too - `gci -r:1`), `-Depth 3` (any
+    prefix: `-d 3`, `-de:3`; `ls -d src` lists the folder itself), `dir /s`, `ls -R`, `ls
+    --recursive` (GNU takes any prefix: `--rec`)."""
     return (
         program == "find"
         or program in _LISTERS
         and any(
-            "-recurse".startswith(word.lower())
-            and len(word) > 1
-            or word.lower() in ("/s", "-s")
-            or word.lower().startswith("-dep")  # (`-Depth 9`: as deep as it is told)
+            "-recurse".startswith(name := word.split(":", 1)[0].lower())
+            and len(name) > 1
+            or name in ("/s", "-s")
+            or name.startswith("-dep")  # (`-Depth 9`: as deep as it is told)
+            or name in ("-d", "-de")
+            and (":" in word or rest[at + 1 : at + 2] != [] and rest[at + 1].isdigit())
             or _cluster(word, "R")
             or _long_prefix(word, ("--recursive",))
-            for word in rest
+            for at, word in enumerate(rest)
         )
     )
 
@@ -5240,7 +5243,7 @@ def only_reads(command: str) -> bool:
     apart if that is met. shortcut: git's diff and log run a diff driver or textconv set in its
     config; writing .git or running `git config` is asked, so one got there only on the user's word.
     Where git's may run unasked: at the folder's root (`risk_judge.git_below`). By its words alone:
-    where a link or junction leads a path it names, `link_reads.leads_away` follows."""
+    where git tracks a link that leads away, it is judged all the same (`link_reads`)."""
     # (`_harm`, not `danger`: a read of AGENTS.md is a read - `names_standing` asks this)
     if (
         not is_plain(git_reads.inert(command))  # (`HEAD~1`, a format's `%H`: inert to a shell)
@@ -5294,20 +5297,15 @@ def only_looks(command: str) -> bool:
     )
 
 
-def _joined_words(command: str, sh: bool = False) -> list[str]:
+def _joined_words(command: str) -> list[str]:
     """A line's words as a shell splits them: at whitespace outside quotes - a word's quoted
-    pieces stay one word (`".e"nv`, which `shlex`'s non-POSIX split cuts in two). `sh`: a
-    backslash keeps the next character in the word (`my\\ link` is one word to sh; to pwsh and
-    cmd the `\\` is a separator, the words two)."""
+    pieces stay one word (`".e"nv`, which `shlex`'s non-POSIX split cuts in two)."""
     words: list[str] = []
     word, quote = "", ""
-    chars = iter(command)
-    for char in chars:
+    for char in command:
         if quote:
             word += char
             quote = "" if char == quote else quote
-        elif sh and char == "\\":
-            word += char + next(chars, "")
         elif char in "'\"":
             word, quote = word + char, char
         elif char.isspace():
@@ -5327,15 +5325,7 @@ def _read_spellings(word: str) -> list[str]:
     """A word as each shell may hand it on: with its backslashes kept (pwsh, cmd: a separator)
     and resolved as sh's escapes (Git Bash, a CLI's Bash tool) - followed both ways everywhere,
     a spelling that names no file passing."""
-    return list(dict.fromkeys((_dequoted(word), read_edges.unescaped(word), _pwsh_read(word))))
-
-
-def _pwsh_read(word: str) -> str:
-    """A word as PowerShell hands it on: in single quotes `''` is one `'` (`'it''s'` is `it's`),
-    its other quotes gone."""
-    return re.sub(r"'((?:[^']|'')*)'", lambda found: found[1].replace("''", "\0"), word).translate(
-        {ord("'"): None, ord('"'): None, 0: "'"}
-    )
+    return list(dict.fromkeys((_dequoted(word), read_edges.unescaped(word))))
 
 
 def search_reason(command: str, root: Path, cwd: str = ".") -> str:
