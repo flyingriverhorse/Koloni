@@ -13,7 +13,7 @@ from dataclasses import replace
 import pytest
 from sqlalchemy import select
 
-from app.agent import lead_questions
+from app.agent import candidates_plans, lead_questions
 from app.agent.context_mixin import ASK_NOT_REPORT
 from app.agent.ctx import Ctx
 from app.agent.lead_questions import LEAD_ANSWER
@@ -758,6 +758,15 @@ def test_a_question_stopped_unread_leaves_no_note_that_waits(make_client, wait_r
     with factory() as session:
         assert session.get_one(Message, ids[0]).delivered_at is not None
         assert session.get_one(Message, ids[1]).delivered_at is None
+        # (beside the note it closed, read: the question ended with the restart - once, there)
+        (ended,) = session.scalars(
+            select(Message).where(Message.content == lead_questions.RESTART_ENDED)
+        ).all()
+        assert (ended.agent_id, ended.run_id, ended.delivered_at is not None) == (
+            lead["id"],
+            run_id,
+            True,
+        )
 
 
 def finished(holder, *names):
@@ -1028,9 +1037,8 @@ def test_a_plan_turn_does_not_go_on_with_an_earlier_messages_agent(
     planned = plans.asked(client, cid)
     snap = wait_run(client, cid, planned, 60)
     went = result_of(snap, "g1")
-    assert went["status"] != "succeeded" and "going on with Reviewer is not available" in str(
-        went["result"]
-    ), went
+    refused = candidates_plans.EARLIER_AGENT.format(name="Reviewer")
+    assert went["status"] != "succeeded" and refused in str(went["result"]), went
     assert [a["name"] for a in snap["agents"]].count("Reviewer") == 1
 
 
@@ -1269,3 +1277,102 @@ def test_a_held_spawns_card_approved_then_asking_is_told_started_and_options_are
 
     noted, plain = asyncio.run(scenario())
     assert noted == f'{injection.NOTE} "Which?"' and plain == '"Which?"'
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="an agent outlives its answer on a branch")
+def test_a_plan_turn_does_not_direct_an_earlier_messages_agent_still_at_work(
+    make_client, wait_run, project_dir
+):
+    # (the review's proof: a Coder of message 1 at work past its answer was handed "Also write b.py
+    # now." from a plan turn - its run is not the plan turn's, so the allow-list did not hold it)
+    ready(project_dir)
+    holder: dict = {}
+    order = "Also write b.py now."
+    client, model = made(
+        make_client,
+        {
+            "Lead": [
+                step(bg("Coder", "review", "s1")),
+                text("Coder is at work."),
+                tell("Coder", order, id="m1"),
+                text(plans.PLAN),
+                text("Read its report."),
+                text("spare"),
+            ],
+            "Coder": [when(lambda: holder.get("go"), text("Reviewed.")), text("ok")],
+        },
+        holder,
+    )
+    cid, run_id = begin(client, project_dir)
+    wait_run(client, cid, run_id)
+    patched = client.patch(
+        f"/api/conversations/{cid}", json={"plan_first": True}, headers=plans.OWN
+    )
+    assert patched.status_code == 200, patched.text
+    planned = plans.asked(client, cid)
+    snap = wait_run(client, cid, planned, 60)
+    went = result_of(snap, "m1")
+    refused = candidates_plans.EARLIER_AGENT.format(name="Coder")
+    assert went["status"] != "succeeded" and refused in str(went["result"]), went
+    holder["go"] = True
+    settled(client, cid)
+    assert not [m for one in model.calls_of["Coder"] for m in one if order in str(m["content"])]
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="an agent outlives its answer on a branch")
+def test_an_earlier_messages_agent_asking_during_a_plan_turn_is_answered_after_it(
+    make_client, wait_run, project_dir
+):
+    # (the refusal above takes no question away: a plan turn never holds one of an earlier
+    # message's agent - it takes up no note left for an earlier answer (`_adopt_notes` is a turn's
+    # that takes work in, `_users_chain`), and the question's note is that answer's -, so the
+    # question waits for the plan turn's end and an answer woken for it answers it)
+    ready(project_dir)
+    holder: dict = {}
+    client, model = made(
+        make_client,
+        {
+            "Lead": [
+                step(bg("Coder", "review", "s1")),
+                text("Coder is at work."),
+                text(plans.PLAN),
+                *read_then(holder, tell("Coder", "Strict.")),
+                text("Answered it."),
+                text("Read its report."),
+                text("spare"),
+            ],
+            "Coder": [when(lambda: bool(holder["runner"]._door_shut), ask()), text("Reviewed.")],
+        },
+        holder,
+    )
+    runner = holder["runner"]
+    real, looks = runner._git_after, []
+
+    async def after_the_plan_is_queued(*args, **kwargs):
+        if not looks:  # (message 1's look at git: the question and the plan turn come meanwhile)
+            looks.append(1)
+            deadline = asyncio.get_running_loop().time() + scaled(20)
+            while not (asked(holder)() and holder.get("queued")):
+                assert asyncio.get_running_loop().time() < deadline, "the question never came"
+                await asyncio.sleep(0.01)
+        return await real(*args, **kwargs)
+
+    runner._git_after = after_the_plan_is_queued
+    cid, _run_id = begin(client, project_dir)
+    until(asked(holder))
+    patched = client.patch(
+        f"/api/conversations/{cid}", json={"plan_first": True}, headers=plans.OWN
+    )
+    assert patched.status_code == 200, patched.text
+    planned = plans.asked(client, cid)
+    holder["queued"] = True
+    snap = wait_run(client, cid, planned, 60)
+    plan = next(r for r in snap["runs"] if r["id"] == planned)
+    assert plan["plan"]["text"] == plans.PLAN, plan
+    snap = settled(client, cid)
+    assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(answer=quoted("Strict.")), (
+        snap["runs"],
+        lines(snap),
+    )
+    assert any(r["woken"] for r in snap["runs"]), snap["runs"]
+    no_card(client, cid)

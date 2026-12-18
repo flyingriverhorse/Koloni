@@ -21,8 +21,10 @@ over - in an answer woken for it as for an agent's report, also where the agent 
 it waits for that agent inside its own call - it opened it with `background: false` or in a plan turn, or, on an API
 model, it waits for the reply of an agent of this answer to its message - the question ends that wait: the call tells
 it who asks, and the agent's report or reply comes to it later as a message. In a plan turn it answers a candidate
-with `message_agent` too; going on with an agent of an earlier message is not available in a turn that plans. An Orchestrator on a CLI hears it with its next tool result, or in one more run of its
-CLI: one request of your plan.
+with `message_agent` too; a message to an agent of an earlier message - one still at work, or one to go on with - is
+not available in a turn that plans: an earlier agent's question waits for the plan turn's end, and an answer woken for
+it answers it. An Orchestrator on a CLI hears it with its next tool result, or in one more run of its CLI: one
+request of your plan.
 
 A question never waits silently: the Orchestrator answers it, asks you, or the agent goes on without an answer. When
 the Orchestrator read it and ended its steps without answering - "ask the user to specify" in its own answer is no

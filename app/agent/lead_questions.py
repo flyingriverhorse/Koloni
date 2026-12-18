@@ -103,11 +103,15 @@ IN_REPLY_LINE = (
     "its reply."
 )
 # What a later answer reads beside a question that ended with no answer (`_ended`): not one that
-# waits. Under the note's fixed head (`QUESTION_HEAD`).
+# waits. Under the note's fixed head (`QUESTION_HEAD`); ...a restart's (`closed_on_restart`) too.
 ENDED = (
     QUESTION_HEAD + "ended: {name}'s question {question} got no answer, and {name} no longer waits "
     "for one. Where it matters, answer the user yourself; message {name} only if it should go on "
     "with new words."
+)
+RESTART_ENDED = (
+    QUESTION_HEAD + "ended: the question above ended when KOLONİ restarted, and nobody waits for "
+    "an answer to it. Where it matters, answer the user yourself."
 )
 SHOWN_MOST = 300  # characters of the question in that line
 # agents_at_work's "waits for", for an asker.
@@ -375,18 +379,33 @@ def _close(runner: AgentRunner, notes: list[str]) -> None:
 
 def closed_on_restart(factory) -> None:
     """A restart: no asker waits any more, so each question note still unread is closed (`_close`)
-    - by its fixed head and its sender, nobody (KOLONİ)."""
+    - by its fixed head and its sender, nobody (KOLONİ) -, KOLONİ's read note that it ended
+    (`RESTART_ENDED`) put beside it, as `_ended` puts one.
+    shortcut: a note read before the restart, its question still open, gets no such line - read,
+    it cannot be told from an answered one; keep the open questions on record if that is missed."""
     with factory() as session:
-        session.execute(
-            update(Message)
-            .where(
+        notes = session.scalars(
+            select(Message).where(
                 Message.role == "agent",
                 Message.from_agent_id.is_(None),
                 Message.delivered_at.is_(None),
                 Message.content.startswith(QUESTION_HEAD),
             )
-            .values(delivered_at=now())
-        )
+        ).all()
+        at = now()
+        for note in notes:
+            note.delivered_at = at
+            session.add(
+                Message(
+                    conversation_id=note.conversation_id,
+                    run_id=note.run_id,
+                    agent_id=note.agent_id,
+                    role="agent",
+                    content=RESTART_ENDED,
+                    status="complete",
+                    delivered_at=at,
+                )
+            )
         session.commit()
 
 

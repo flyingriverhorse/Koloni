@@ -625,6 +625,9 @@ class TalkMixin:
             earlier = message_modes.EARLIER.format(how=how) if how != "reply" else ""
             return status, told + earlier + result
         target, kind = match
+        # (one at work past its earlier answer: the plan turn's allow-list does not hold it)
+        if target.run_id != ctx.run_id and candidates_plans.of(self, ctx.run_id):
+            raise ToolError(candidates_plans.EARLIER_AGENT.format(name=target.name))
         with self._factory() as session:  # (before `how`: leave and now are refused too)
             rows = self._rows_of_turn(session, ctx.cid, ctx.run_id)
             states = [self._live_state(row, ctx.run_id) or {} for row, _team, _lead in rows]
@@ -685,9 +688,7 @@ class TalkMixin:
         before = [] if known is not None else self._earlier(ctx)
         earlier = next((e for e in before if e.name.casefold() == to.casefold()), None)
         if earlier is not None and candidates_plans.of(self, ctx.run_id):  # (it opens one again)
-            raise ToolError(
-                candidates_plans.NOT_IN_PLANS.format(tool=f"going on with {earlier.name}")
-            )
+            raise ToolError(candidates_plans.EARLIER_AGENT.format(name=earlier.name))
         if earlier is not None:  # (one gone on with is below it: its reply is looked at)
             return self._reply_read(ctx, call_id, *await self._go_on(ctx, call_id, earlier, body))
         listed = ", ".join([other.name for other, _kind in reachable] + [e.name for e in before])

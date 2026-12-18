@@ -36,6 +36,12 @@ NOT_FOR_PLAN = "{tool} is not available: a candidate that writes a plan only rea
 NOT_IN_PLANS = (
     "{tool} is not available: this turn plans - nothing changes before the user approves its plan"
 )
+# ...message_agent to an agent of an earlier message, at work or gone on with: its run is not this
+# turn's, so the allow-list does not hold it (`_message`, `_message_unknown`).
+EARLIER_AGENT = (
+    "message_agent to {name} is not available: {name} is an agent of an earlier message, and a "
+    "turn that plans changes nothing before the user approves its plan - tell it after the plan"
+)
 # The turn's allow-list (`allowed`). Every agent's own reads, no role's: what a call of its own
 # printed (show, recall_output) and the files the user's message brought (read_attachment).
 OWN_READS = ("show", "recall_output", "read_attachment")
