@@ -66,6 +66,21 @@ class Asked(NamedTuple):
     model: str = ""
 
 
+def _answered(answer: str, push: dict, words: list, used: set[str], model: str) -> Asked:
+    """The push question's answer read (`JudgeMixin._push_leave`): a no anywhere in one not read
+    whole is a no; else its first line is read as the answer, every check of the reader's on it
+    (`push_ask.says`) - never a push with none of them where only text came after it; nothing read:
+    no look (`PUSH_UNREAD`)."""
+    if push_ask.strict(answer) is None:
+        if push_ask.said_no(answer):
+            return Asked(no=push_ask.SAID_NO, model=model)
+        answer = answer.strip().split("\n", 1)[0]
+        if push_ask.strict(answer) is None:
+            return Asked(not_looked=PUSH_UNREAD, model=model)
+    leave, why = push_ask.says(answer, push, words, used)
+    return Asked(leave=leave, model=model) if leave is not None else Asked(no=why, model=model)
+
+
 class JudgeMixin:
     """The part of `AgentRunner` that reads the user's own words for its judges, and asks the day's
     push question (`_push_leave`)."""
@@ -214,14 +229,8 @@ class JudgeMixin:
         model = (by[0] if by else None) or picked[0].model_name or ""
         if answer is None:
             return Asked(not_looked=PUSH_NO_ANSWER, model=model)
-        if push_ask.strict(answer) is None:
-            if push_ask.said_no(answer):
-                return Asked(no=push_ask.SAID_NO, model=model)
-            return Asked(not_looked=PUSH_UNREAD, model=model)
-        leave, why = push_ask.says(answer, described, words, set(start.get("pushed_on") or ()))
-        if leave is None:
-            return Asked(no=why, model=model)
-        return Asked(leave=leave, digest=digest, model=model)
+        used = set(start.get("pushed_on") or ())
+        return _answered(answer, described, words, used, model)._replace(digest=digest)
 
     async def _push_described(
         self: "AgentRunner", ctx: Ctx, push: dict, turn: str, start: dict

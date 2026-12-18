@@ -1150,7 +1150,7 @@ holds itself: a tag's or a deleted branch's name must stand in your sentence.
 
 A URL or a path in place of the remote, `:x`, more than one ref, `-u` or `-f` with a tag, and any other
 option are refused. A mirror, `--prune`, `--all`, `--tags` and a `+` or `:` refspec of more than one ref
-are refused at Full auto, and a card with the judge off. So is a push KOLONİ cannot read as one it knows -
+are refused at Full auto, the judge on or off. So is a push KOLONİ cannot read as one it knows -
 git's own `git send-pack` or `git-push`, git told an alias on its line (`git -c alias.x=push x`), `git
 subtree push`, `git lfs push`, `git svn dcommit`, `hub push`, glab's `--push` -, which is never put to
 the question.

@@ -770,7 +770,7 @@ const toolGit = (...args: string[]) =>
     .toString()
     .trim()
 
-test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a push to main is yours to refuse, on a card with the line KOLONİ wrote', async ({
+test('the Orchestrator’s git tool: a stage and a commit go at Full auto; with no judge model to look, its push goes on the Orchestrator’s own reading, said on its row', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -808,17 +808,21 @@ test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a pus
   const chat = page.getByRole('region', { name: 'Chat' })
   const WAIT = { timeout: 20_000 }
   await expect(chat.getByText("git commit -m 'Say hi there'").first()).toBeVisible(WAIT)
-  // The push would go to main: with Full auto's judge off, as here, a push is the list's card, as before 0.2.1 (with it
-  // on, the push question decides with no card: tests/test_push_leave.py) - on a card with the line KOLONİ wrote, and
-  // refused here.
+  // The push would go to main. No judge model is set here, so the push question cannot be asked: the push goes on the
+  // Orchestrator's own reading of the words (0.2.1, the owner's choice - no card), its row saying so plainly.
   await expect(chat.getByText('git push origin main').first()).toBeVisible(WAIT)
   expect(toolGit('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
-  await chat.getByRole('button', { name: 'Reject' }).click()
+  await expect
+    .poll(async () => {
+      const commands = (await (await page.request.get(`/api/conversations/${cid}`)).json()).commands
+      const push = commands.find((one: { command: string }) => one.command === 'git push origin main')
+      return push ? `${push.status}: ${push.judged?.unjudged}` : ''
+    }, WAIT)
+    .toBe('exited: no judge model to ask: none is chosen, and the Fast tier has none')
   await expect(chat.getByText('the push to main is yours to decide')).toBeVisible(WAIT)
-  expect(toolGit('rev-parse', 'origin/main')).toBe(toolGit('rev-parse', 'HEAD~1'))
   expect(
     execFileSync('git', ['rev-parse', 'main'], { cwd: `${TOOL_REPO}-origin.git` })
       .toString()
       .trim(),
-  ).toBe(toolGit('rev-parse', 'HEAD~1'))
+  ).toBe(toolGit('rev-parse', 'HEAD'))
 })

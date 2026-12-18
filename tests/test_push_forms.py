@@ -71,12 +71,15 @@ def test_what_is_no_such_push_is_as_before(line):
 @pytest.mark.judge
 @pytest.mark.no_po
 @pytest.mark.parametrize("line", UNREAD[:4])
-def test_at_full_auto_it_is_a_card_never_the_judges(measured, wait_run, pushed, line):  # noqa: F811
+def test_at_full_auto_it_is_refused_never_the_judges(measured, wait_run, pushed, line):  # noqa: F811
+    # (0.2.1: no card - a push KOLONİ cannot read is refused, the agent told to use the git tool)
+    from app.agent.risk_judge_mixin import NOT_READ_PUSH
+
     client, _lead, judged, executor = measured([cmd(line), text("left")], [said("fine")], [])
     _, cid, run_id = go(client, pushed, "Push it.")
-    asked = card(client, cid)
-    wait_run(client, cid, run_id, 30)
-    assert asked["command"] == line and "does not read" in asked["danger"], asked
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert (ran["command"], ran["status"]) == (line, "refused"), ran
+    assert ran["judged"]["why"] == NOT_READ_PUSH and "does not read" in ran["danger"], ran
     assert judged.calls == [] and executor.started == []
 
 
@@ -91,16 +94,15 @@ def test_at_full_auto_it_is_a_card_never_the_judges(measured, wait_run, pushed, 
         ("hub push origin main", "Run hub push origin main now."),
     ],
 )
-def test_one_your_words_name_is_its_card_and_no_judge_is_asked(
+def test_one_your_words_name_is_refused_and_no_judge_is_asked(
     judging, wait_run, pushed, line, words
 ):  # noqa: F811
     client, _lead, judge_model, executor = judging(
         [cmd(line), text("left")], [said("fine")], [Script([])]
     )
     _, cid, run_id = begin(client, pushed, words)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id, 30)
-    assert asked["command"] == line and executor.started == [], asked
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert (ran["command"], ran["status"]) == (line, "refused") and executor.started == [], ran
     assert judge_model.calls == []
 
 

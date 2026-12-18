@@ -385,19 +385,20 @@ def test_a_force_push_with_no_judge_to_look_goes_on_the_orchestrators_reading(
     assert executor.started == [] and judge_asked(judged) == []
 
 
-def test_a_force_push_with_the_judge_switched_off_is_what_the_list_makes_of_it(
+def test_a_force_push_with_the_judge_switched_off_goes_on_the_push_question_all_the_same(
     measured, wait_run, pushed
 ):
-    # (Full auto's judge off: the push question is not asked - the list's card, as before 0.2.1)
-    client, _lead, judged, executor = measured([cmd(FORCE), text("left")], [], [])
+    # (Full auto's judge off: the push question is a push's own key - asked all the same, no card)
+    client, _lead, judged, executor = measured(
+        [cmd(FORCE), text("pushed")], [your_push_it()], [Script([])]
+    )
     client.post("/api/projects", json={"root_path": str(pushed)})
     off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
     assert off.status_code == 200
     _, cid, run_id = go(client, pushed, FORCE_IT)
-    asked = card(client, cid, seconds=30)
-    wait_run(client, cid, run_id, 30)
-    assert asked["danger"] == harms(FORCE, False) and asked["judged"] is None
-    assert executor.started == [] and judged.calls == []
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and sent_on_word(pushed), ran
+    assert executor.started == [] and judge_asked(judged) == [] and len(judged.calls) == 1
 
 
 def test_a_model_on_a_server_of_the_users_is_asked_too(judging, wait_run, pushed):

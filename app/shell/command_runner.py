@@ -143,6 +143,8 @@ def _gate_open(judgement: dict | None, judge: bool, line: str) -> bool:
     `risk_judge.on_disk` as written). Any other record - one of the
     check of the user's words kept from before 0.2.0 - holds nowhere: its card."""
     kind = judgement.get("kind") if judgement is not None else None
+    if push_judge.settled(judgement):  # (the push question's own: run or refused, 0.2.1)
+        return True
     if kind == "risk" and harms(line, False):
         return judge
     return kind == "risk"
@@ -695,6 +697,8 @@ class CommandRunner:
             )
         )
         moved = await asyncio.to_thread(push_judge.moved, judgement, planned.command)
+        if moved and push_judge.settled(judgement):  # (a push let go that moved since: refused)
+            judgement, moved = push_judge.refusal(push_judge.MOVED_PUSH), False
         with self._factory() as session:
             conversation = session.get_one(Conversation, cid)
             project = session.get_one(Project, conversation.project_id)
@@ -1130,6 +1134,8 @@ class CommandRunner:
         id); a push's "fine" lapses where it moved (`push_judge.moved`). `why`:
         KOLONİ's reason for its card (`card_reason`), never the CLI's words, shown on it as well."""
         moved = await asyncio.to_thread(push_judge.moved, judgement, command)
+        if moved and push_judge.settled(judgement):  # (a push let go that moved since: refused)
+            judgement, moved = push_judge.refusal(push_judge.MOVED_PUSH), False
         with self._factory() as session:
             apps = app_settings(session)
             judge, allows = apps.full_auto_judge, apps.disposable_deletes

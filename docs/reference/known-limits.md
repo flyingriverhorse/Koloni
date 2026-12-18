@@ -283,8 +283,9 @@ messages.
   secret's value it knows: where the commits it sends touch such a file (add, change or delete it,
   also one the remote already holds), the push is refused, naming the file - also where the remote
   holds commits not fetched here (fetch first, it says, and the names as read now); where what it
-  sends cannot be read, it is refused saying why. With the judge off a push is a card; the card - or
-  the call of a push refused - of a line KOLONİ reads as a plain push
+  sends cannot be read, it is refused saying why. Where a push is still a card (Web off, a reason of
+  KOLONİ's own before the push question), the card - or the call of a push refused - of a line KOLONİ
+  reads as a plain push
   (of the branch checked out or the one it names, run at the project's top - by an agent of
   KOLONİ's or a CLI's own shell) also says, from this repository's own record of the remote, which
   such files its commits bring in: your **Run** would send them. Elsewhere - a push line it does not

@@ -14,7 +14,6 @@ from app import git as app_git
 from app.agent.git_tool_mixin import FETCH_FIRST
 from app.agent.risk_judge_mixin import _named_in
 from tests.fakes import Script
-from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import setup
@@ -28,8 +27,6 @@ from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
     BRANCH,
-    card,
-    card_says,
     commit,
     git,
     pushed,
@@ -69,16 +66,12 @@ def refused_why(client, cid, run_id, wait_run):
     return ran["judged"]["why"]
 
 
-def a_card(client, cid, run_id, wait_run):
-    asked = card(client, cid)
-    wait_run(client, cid, run_id, 30)
-    return card_says(client, cid, asked)
-
-
-def judge_off(client, pushed):  # noqa: F811
-    """Full auto's judge switched off: a push is what the list makes of it - its card."""
-    client.post("/api/projects", json={"root_path": str(pushed)})
-    assert client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN).is_success
+def refused_note(client, cid, run_id, wait_run):
+    """The turn's one push, refused: what its call says beside the refusal (`push_named`)."""
+    snap = wait_run(client, cid, run_id, 30)
+    (ran,) = snap["commands"]
+    assert ran["status"] == "refused" and ran["judged"]["not_pushed"], ran
+    return why_asked(snap, ran) or ""
 
 
 def orphan_env(project):
@@ -208,20 +201,19 @@ def test_a_name_is_one_line_on_a_card_whatever_it_holds(pushed):  # noqa: F811
 
 
 @pytest.mark.parametrize("env", [True, False], ids=[".env", "nothing secret"])
-def test_a_push_card_says_what_it_brings_in_by_name(
+def test_a_refused_push_says_what_it_brings_in_by_name(
     measured,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
     env,
 ):
-    # (with the judge off a push is your card: its Run would send `.env` - this repository's
-    # record of origin says so on it, no network asked; nothing more where nothing is found)
+    # (a push the question refused would have sent `.env` - this repository's record of origin
+    # says so on its call, no network asked; nothing more where nothing is found)
     if env:
         env_commit(pushed)
-    client, _lead, _judged, executor = measured([cmd("git push"), text("done")], [], [])
-    judge_off(client, pushed)
+    client, _lead, _judged, executor = measured([cmd("git push"), text("done")], [day("no")], [])
     _, cid, run_id = go(client, pushed, "Fix the footer. Push it.")
-    shown = a_card(client, cid, run_id, wait_run) or ""
+    shown = refused_note(client, cid, run_id, wait_run)
     added = "as this repository's record of origin has it, " + SAID
     assert (added in shown) is env and "secret" not in shown.replace(added, ""), shown
     assert executor.started == [] and not origin_holds_env(pushed)
@@ -240,7 +232,7 @@ def test_the_git_tool_s_push_finds_a_root_commit_s_secret(make_client, wait_run,
 
 
 @pytest.mark.parametrize("dirty", ["named", "checked out"])
-def test_a_push_card_s_note_is_of_the_branch_the_line_names(measured, wait_run, pushed, dirty):  # noqa: F811
+def test_a_refused_push_s_note_is_of_the_branch_the_line_names(measured, wait_run, pushed, dirty):  # noqa: F811
     # (`git push origin <branch>` sends that branch, whatever HEAD is on: the note reads it)
     git(pushed, "switch", "-q", "-c", "clean", "main")
     git(pushed, "switch", "-q", BRANCH)
@@ -250,9 +242,8 @@ def test_a_push_card_s_note_is_of_the_branch_the_line_names(measured, wait_run, 
     client, _lead, _judged, executor = measured(
         [cmd(f"git push origin {named}"), text("x")], [], []
     )
-    judge_off(client, pushed)
     _, cid, run_id = go(client, pushed, "Push it.", mode="full_auto")
-    shown = a_card(client, cid, run_id, wait_run) or ""
+    shown = refused_note(client, cid, run_id, wait_run)  # (another branch than the one checked out)
     assert ("(.env)" in shown) is (dirty == "named"), shown
     assert executor.started == [] and not origin_holds_env(pushed)
 

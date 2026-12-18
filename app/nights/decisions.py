@@ -377,7 +377,8 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
             build = partial(_pushed_row, command_id, judged, utc(at), (cid, title), (status, code))
             rows.append((utc(at), None, build))
             continue
-        if risk and judged.get("verdict") == "fine":
+        # (a pull request let go on the push question is no "fine" of the judge's)
+        if risk and judged.get("verdict") == "fine" and not judged.get("pr"):
             fine += 1
         # (run as with the judge off, every judge refused for room: one row a turn, below - not
         # one refused for another reason, an agent's program with nobody to ask)

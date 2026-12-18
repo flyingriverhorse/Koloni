@@ -435,6 +435,73 @@ def test_a_push_that_went_is_told_and_the_next_call_only_opens_the_request(
     assert len([one for one in gh_calls(log) if one[:2] == ["pr", "create"]]) == 2
 
 
+def test_a_retry_with_another_title_says_the_title_its_pushed_commit_kept(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+    push_said,
+):
+    """j (0.2.1): a retry reuses what was pushed - the commit keeps the first call's title: the
+    answer says so, and the card keeps it beside the pull request's own title and body as sent."""
+    from app.agent.take_in_texts import KEPT_TITLE
+    from tests.test_dal_takim import pushed_main
+
+    bare, _log = github
+    once = tmp_path / "fail-once"
+    once.write_text("x")
+    monkeypatch.setenv("FAKE_GH_FAIL_ONCE", str(once))
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("half")]
+    wait_run(client, cid, said_later(client, cid, "a pull request"), timeout=LONG)
+    sha = git(bare, "rev-parse", "refs/heads/koloni/fix")
+    again = call(
+        "take_in", {"agent": "Coder", "way": "pull_request", "message": "Fix two, now"}, "p2"
+    )
+    model_of(client).by_agent["Lead"] += [step(again), text("sent")]
+    snap = wait_run(client, cid, said_later(client, cid, "again"), timeout=LONG)
+    answer = result_of(model_of(client), "p2")
+    assert answer.startswith("PULL REQUEST ") and KEPT_TITLE.format(title="fix two") in answer
+    commit = card(snap)["commit"]
+    assert (commit["message"], commit["pushed_title"]) == ("Fix two, now", "fix two"), commit
+    assert commit["body"] and git(bare, "rev-parse", "refs/heads/koloni/fix") == sha
+
+
+def test_with_the_project_on_the_cards_branch_its_pull_request_waits_before_any_ask(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    push_said,
+    monkeypatch,
+):
+    """Gate (e) of 0.2.1: with the project checked out on the agent's own branch, its pull
+    request is off the branch the card was made for - it waits before the push question is asked,
+    nothing pushed, no pinned push run. (Where it asks, the question is of `git.push_one`'s own
+    commit, never a pinned push of the line's branch: `test_the_orchestrators_pull_request_goes_on
+    _one_answer_of_the_push_question`.)"""
+    from app.judge import push_judge
+    from tests.test_dal_takim import gh_calls, pushed_main
+
+    pinned_ran: list = []
+    monkeypatch.setattr(push_judge, "run_pinned", lambda *a: pinned_ran.append(a) or (1, "x"))
+    bare, log = github
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    # (git keeps a branch to one worktree: the user would have to force it - as here)
+    git(repo, "switch", "-q", "--ignore-other-worktrees", "koloni/fix")
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
+    snap = wait_run(client, cid, said_later(client, cid, "open a pull request"), timeout=LONG)
+    assert result_of(model_of(client), "t").startswith("WAITS: "), result_of(model_of(client), "t")
+    assert push_said["asked"] == [] and pinned_ran == [] and snap["commands"] == []
+    assert git(bare, "branch", "--list") == "main" and gh_calls(log) == []
+
+
 def test_a_push_of_a_workflow_file_is_named_to_the_push_question(
     make_client,
     wait_run,

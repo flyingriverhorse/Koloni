@@ -471,8 +471,8 @@ What is not framed:
   request failed or came too late, an answer it cannot read, no room, your words longer than it reads
   whole - the push goes on the Orchestrator's own reading of your words** (the owner's choice, 19 Dec
   2026, "as it is in a Claude Code session"), said plainly on its row and in Decided for you. There,
-  nothing but that model's reading stands between your words and the push. With the judge's switch off a
-  push is a card. What stays on the list at every level, whatever the model: a send off this machine -
+  nothing but that model's reading stands between your words and the push. Full auto's judge's switch does
+  not touch it. What stays on the list at every level, whatever the model: a send off this machine -
   the judge reads its words, not what curl, ssh, rsync or the shell make of them (a glob, a protocol, a
   quote: a security review made seven sends run what nobody read) -, a delete that reaches out of the
   project (a mistake there cannot be undone), a stop by name past a plain one in the project, a line

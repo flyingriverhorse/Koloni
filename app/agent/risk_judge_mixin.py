@@ -34,6 +34,7 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.judge import masking, no_room, push_ask, push_judge, risk_judge
+from app.judge.push_judge import MOVED_PUSH, PUSH_HELD, PUSH_NO  # noqa: F401  (named here too)
 from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
@@ -80,20 +81,9 @@ NO_MODEL = (
 NO_ROOM = "{name} has no room for it now"  # (the advisor's and the candidates' Judge's)
 OVER_LIMIT = "the work on this message is past its token limit"
 NOT_ASKED = "it could not be asked: {why}"
-# A push refused (0.2.1: no card, `_push_refused`) - what its agent is told: the push question's
-# no (`PUSH_NO`), or a hold of KOLONİ's own whatever the words say (`PUSH_HELD`). {why}: KOLONİ's
-# words, which the command's row shows too.
-PUSH_NO = (
-    "KOLONİ did not push: {why}. A push leaves this machine and goes only where the user's own "
-    "words in this chat ask for it - a force push, main, a tag, a delete or another remote by "
-    "name. Do not push another way; say in your answer that the work is ready to push, and they "
-    "can ask for it in a message."
-)
-PUSH_HELD = (
-    "KOLONİ did not push: {why}. Do not push another way; say in your answer what was not pushed "
-    "and why."
-)
-# ...the holds (`_push_held`, `_push_takes`, `_push_goes`).
+# A push refused (0.2.1: no card) - what its agent is told: `push_judge.PUSH_NO` (the push
+# question's no) or `PUSH_HELD` (a hold of KOLONİ's own). The holds (`_push_held`, `_push_takes`,
+# `_push_goes`):
 CLI_PUSH = (
     "a CLI's own shell sends a push KOLONİ cannot hold to what was looked at - use KOLONİ's git "
     "tool, action push"
@@ -105,7 +95,6 @@ NOT_READ_PUSH = (
     "use the git tool's push"
 )
 PUSH_FAILED = "KOLONİ's look at this push failed (on its log)"
-MOVED_PUSH = "what it would send changed while KOLONİ looked at it, so nothing was sent - try again"
 WORDS_MOVED_PUSH = "the user wrote while KOLONİ read their words for this push - try again"
 # A push that went where the judge could not look (`_push_goes`): on the record and its row, said
 # plainly (the owner, 19 Dec 2026).
@@ -721,34 +710,26 @@ class RiskJudgeMixin(JudgeRoomMixin):
         return ctx.run_id not in self._todo_turns
 
     def _push_judged_on(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether a push in `ctx`'s turn goes the push question's way (`_push_goes`): Full auto's
-        judge switched on (read at each command) in a chat with a project. Off, a push is what
-        the list makes of it, as before 0.2.1."""
+        """Whether a push in `ctx`'s turn goes the push question's way (`_push_goes`): in a chat
+        with a project - whatever Full auto's judge's switch says (the push question is a push's
+        own key, never the judge's: 0.2.1)."""
         with self._factory() as session:
             conversation = session.get(Conversation, ctx.cid)
-            return (
-                conversation is not None
-                and project_of(session, conversation) is not None
-                and app_settings(session).full_auto_judge
-            )
+            return conversation is not None and project_of(session, conversation) is not None
 
     def _push_held(self: "AgentRunner", ctx: Ctx, cli: bool) -> str:
-        """Why a push is refused whatever else is said of it, "" for none: a CLI's own shell's
-        (`CLI_PUSH`: KOLONİ cannot hold what it sends to what was looked at), or one in a working
-        copy, made or not yet (`COPY_PUSH`: agents' work goes out by take_in)."""
-        if cli:
-            return CLI_PUSH
-        return COPY_PUSH if self._works_in(ctx) else ""
+        """Why a push is refused whatever else is said of it, "" for none: one in a working copy,
+        made or not yet (`COPY_PUSH`: agents' work goes out by take_in), or a CLI's own shell's
+        (`CLI_PUSH`: KOLONİ cannot hold what it sends to what was looked at)."""
+        if self._works_in(ctx):
+            return COPY_PUSH
+        return CLI_PUSH if cli else ""
 
     @staticmethod
     def _push_refused(why: str, model: str = "", no: bool = False) -> tuple[str, dict]:
-        """A push refused (0.2.1: never a card): its record's verdict "refuse" (`not_pushed`; no
-        cap counts it, `_refused`; not on "Not done this turn": `looked` False) with `why` in
-        KOLONİ's words, and what its agent is told (`told`, `refused_by_rule`): the push question's
-        no (`no`, `PUSH_NO` - `model` answered it) or KOLONİ's hold (`PUSH_HELD`)."""
-        told = (PUSH_NO if no else PUSH_HELD).format(why=why.rstrip(". "))
-        record = {"kind": "risk", "verdict": "refuse", "why": why, "model": model}
-        return "", {**record, "looked": False, "not_pushed": True, "told": told}
+        """A push refused (0.2.1: never a card): `push_judge.refusal` - the push question's no
+        (`no`, `model` answered it) or KOLONİ's hold."""
+        return "", push_judge.refusal(why, model, no)
 
     async def _push_takes(
         self: "AgentRunner",

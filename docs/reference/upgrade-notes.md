@@ -117,7 +117,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   their title and body on record as sent. **"Push it when the tests pass" is a plain yes now**: the Orchestrator runs
   the tests first, as its own step - KOLONİ no longer states a tests fact to the question nor holds a push where
   tests went away. Your saved preferences and the project's rules are shown to the question as words that can only
-  take an ask back. With Full auto's judge switched off a push is a card, as before
+  take an ask back. Full auto's judge's switch does not touch a push: off, the push question is asked all the same
   ([One key for a push](../use/permissions.md#two-keys-for-a-push)).
 - **A project that chose pull requests before 0.2.0 is told nothing of it.** The Orchestrator was told that choice
   each answer; no screen showed it, so it is read no more: say "open a pull request" in your message.

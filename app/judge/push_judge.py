@@ -420,6 +420,48 @@ def _deleted(root: Path, exe: str, url: str, push: Push, sent: dict) -> str:
     return ""
 
 
+# A push refused (0.2.1: no card, `refusal`) - what its agent is told: the push question's no
+# (`PUSH_NO`), or a hold of KOLONİ's own whatever the words say (`PUSH_HELD`). {why}: KOLONİ's
+# words, which the command's row shows too.
+PUSH_NO = (
+    "KOLONİ did not push: {why}. A push leaves this machine and goes only where the user's own "
+    "words in this chat ask for it - a force push, main, a tag, a delete or another remote by "
+    "name. Do not push another way; say in your answer that the work is ready to push, and they "
+    "can ask for it in a message."
+)
+PUSH_HELD = (
+    "KOLONİ did not push: {why}. Do not push another way; say in your answer what was not pushed "
+    "and why."
+)
+MOVED_PUSH = "what it would send changed while KOLONİ looked at it, so nothing was sent - try again"
+# The most of a refusal's why that is kept and told (git's own words may come in it).
+WHY_MOST = 600
+
+
+def refusal(why: str, model: str = "", no: bool = False) -> dict:
+    """A push's record refused (0.2.1: never a card): verdict "refuse" (`not_pushed`: no cap
+    counts it, nor is it on "Not done this turn" - `looked` False) with `why` - KOLONİ's words, or
+    git's or a remote's, masked and on one line - and what its agent is told (`told`, the command
+    runner's `refused_by_rule`): the push question's no (`no`, `PUSH_NO`; `model` answered it) or
+    KOLONİ's hold (`PUSH_HELD`)."""
+    from app.judge.masking import masked  # (here: masking imports the shell's readers)
+
+    said = masked(why)[:WHY_MOST]
+    told = (PUSH_NO if no else PUSH_HELD).format(why=said.rstrip(". "))
+    record = {"kind": "risk", "verdict": "refuse", "why": said, "model": model}
+    return {**record, "looked": False, "not_pushed": True, "told": told}
+
+
+def settled(judgement: dict | None) -> bool:
+    """Whether a command's record is the push question's own (`push`, `pr`, `not_pushed`): it
+    decides the push - run or refused - whatever Full auto's judge's switch says, never a card
+    (0.2.1; the command runner's `_gate_open`)."""
+    record = judgement or {}
+    return record.get("kind") == "risk" and any(
+        record.get(one) for one in ("push", "pr", "not_pushed")
+    )
+
+
 def pinned(judgement: dict | None) -> tuple[str, ...] | None:
     """What a push that goes on your word runs, as git's arguments after `push` - KOLONİ runs it
     itself, no shell (`run_pinned`): what was looked at leaves, never what a name points at by
