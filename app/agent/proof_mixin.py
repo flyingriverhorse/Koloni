@@ -489,7 +489,7 @@ class ProofMixin:
             # One of KOLONİ's runs at a time app-wide (or as Settings › Limits and money say) -
             # taken once it may start, never while its card waits; a turn the user watches waits
             # for it within its pass's wait, given that wait less only its waits for another run's
-            # machine and for the copy - never KOLONİ's own steps (`proof.too_slow` reads the
+            # machine and for the copy - never KOLONİ's own steps (its record keeps the
             # limit: the whole wait where nothing held it up). (After the answer: its own limit.)
             if not check.started.done():
                 check.started.set_result(None)
@@ -746,7 +746,7 @@ class ProofMixin:
 
     def _timeout_on_record(self: "AgentRunner", call_id: str, seconds: int) -> None:
         """The limit a run really has, on its record: what is left of the wait once it held the
-        machine - not what it was given before the wait (`proof.too_slow` reads it)."""
+        machine - not what it was given before the wait."""
         with self._factory() as session:
             for one in session.scalars(select(Command).where(Command.tool_call_id == call_id)):
                 one.timeout_seconds = seconds

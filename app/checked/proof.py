@@ -22,12 +22,10 @@ from app import git, workspace
 from app.checked import ci_commands, finish_tests, ledger, test_found
 from app.db.models import (
     Command,
-    Conversation,
     FileChange,
     Flag,
     Message,
     Project,
-    Run,
     ToolCall,
 )
 from app.db.settings_models import app_settings
@@ -730,40 +728,6 @@ def checks_of(session: Session) -> frozenset[str]:
         ["tests", "review"]
         + [kind for kind in PARTS[2:] if kinds.get(kind, kind not in OFF_UNLESS_TICKED)]
     )
-
-
-def too_slow(session: Session, project_id: str, run: TestRun, seconds: int) -> str | None:
-    """Why `run` is not run where a turn's end waits at most `seconds` for it: the newest run of it
-    in the project (any chat's, anyone's) ran longer, or was stopped at a limit of that wait or more
-    (the limit it really had, as its record keeps it - not one the wait for the machine ate into) -
-    said as when; None: run it. A quicker run since (an agent's, the user's) lets it run again."""
-    wanted = _folded(run.command)
-    for one in session.scalars(
-        select(Command)
-        .join(Run, Run.id == Command.run_id)
-        .join(Conversation, Conversation.id == Run.conversation_id)
-        .where(
-            Conversation.project_id == project_id,
-            Command.cwd == run.cwd,
-            Command.status.in_(("exited", "timed_out")),
-            Command.started_at.is_not(None),
-            Command.ended_at.is_not(None),
-            ledger.on_the_work(),  # (a run aside is no measure of the work's: pre-turn or together)
-        )
-        .order_by(Command.ended_at.desc(), literal_column("commands.rowid").desc())
-    ):
-        if _known_as(session, one) != wanted or one.ended_at is None or one.started_at is None:
-            continue
-        took = (one.ended_at - one.started_at).total_seconds()
-        if (
-            took > seconds
-            or one.status == "timed_out"
-            and one.timeout_seconds >= seconds
-            and (took >= one.timeout_seconds - 1)
-        ):  # (it ran its whole limit: a second's slack)
-            return f"they ran past {clock(seconds)} on {one.ended_at:%d %b %H:%M}"
-        return None
-    return None
 
 
 class Row(TypedDict):

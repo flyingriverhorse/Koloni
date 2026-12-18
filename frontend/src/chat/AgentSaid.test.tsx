@@ -15,7 +15,7 @@ const report = (did: string, record: string | null = did): Message => ({
   record,
 })
 const SAW =
-  'What it did, from KOLONİ\'s record: read 4 files, wrote 5 ("docs/guide/setup.md", "docs/guide/upgrade.md", "CHANGELOG.md", +2 more), ran 1 command, last test run passed ("C:\\\\Users\\\\dev\\\\Desktop\\\\shop\\\\.venv\\\\Scripts\\\\python.exe -m p…", exit 0: checked already - no need to run it again), 0 web.'
+  'What it did, from KOLONİ\'s record: read 4 files, wrote 5 ("docs/guide/setup.md", "docs/guide/upgrade.md", "CHANGELOG.md", +2 more), ran 1 command, last test run passed, exit 0: "C:\\\\Users\\\\dev\\\\Desktop\\\\shop\\\\.venv\\\\Scripts\\\\python.exe -m p…" (checked already - no need to run it again), 0 web.'
 
 test('KOLONİ’s record under a folded report is a list: its counts, the files it wrote and its test command, unquoted', () => {
   render(<AgentSaid message={report(SAW)} from="Coder" agent={coder} />)
@@ -89,7 +89,7 @@ test('with no record on the message, a last line in its wording is the agent’s
 
 test('a run that picked its tests passed on those alone: no plain tick; the files it wrote under their label', () => {
   const line =
-    'What it did, from KOLONİ\'s record: read 0 files, wrote 1 ("✓ tests passed"), ran 1 command, last test run passed ("pytest -q -k smoke", on the tests it picked), 0 web.'
+    'What it did, from KOLONİ\'s record: read 0 files, wrote 1 ("✓ tests passed"), ran 1 command, last test run passed, on the tests it picked: "pytest -q -k smoke", 0 web.'
   render(<AgentSaid message={report(line)} from="Coder" agent={coder} />)
   const did = screen.getByRole('list', { name: 'What it did · from KOLONİ’s record' })
   expect(within(did).getByText('picked tests passed')).not.toHaveClass('did-ok')
@@ -103,7 +103,7 @@ test('a run that picked its tests passed on those alone: no plain tick; the file
 
 test('a run of a tests folder is the whole suite: its pass has the tick', () => {
   const line =
-    'What it did, from KOLONİ\'s record: read 0 files, wrote 0, ran 1 command, last test run passed ("python -m pytest tests -q", exit 0: checked already - no need to run it again), 0 web.'
+    'What it did, from KOLONİ\'s record: read 0 files, wrote 0, ran 1 command, last test run passed, exit 0: "python -m pytest tests -q" (checked already - no need to run it again), 0 web.'
   render(<AgentSaid message={report(line)} from="Coder" agent={coder} />)
   const did = screen.getByRole('list', { name: 'What it did · from KOLONİ’s record' })
   expect(within(did).getByText('tests passed', { exact: false })).toHaveClass('did-ok')

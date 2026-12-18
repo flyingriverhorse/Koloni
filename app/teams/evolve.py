@@ -44,7 +44,7 @@ def table(
     For example "Coder 2: 85 · Coder: 70 · Coder 3: no score (no number)". `why` gives the reason a
     candidate has no score. With `models`, each name is followed by its model: "Coder 2
     (gpt-luna): 85". With `evidence`, each by KOLONİ's own words on it (`candidates.said`): "Coder
-    2: 85 - tests passed: 4; 1 file, +3 −0". `by`: a score's source where it is the Judge's
+    2: 85 - 1 file, +3 −0". `by`: a score's source where it is the Judge's
     (`recipe_run.JUDGE`), said after it: "Coder 2: 85 by the Judge"."""
 
     def shown(name: str) -> str:

@@ -600,7 +600,8 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
     JUDGE: RoleSpec(
         "Compares candidates' work on the same task and scores each against the user's request.",
         "Weigh what the user asked for first: a change that does all of it beats one that does "
-        "part of it well. A failing or missing test counts against a candidate; a shorter change "
+        "part of it well. A failing test on KOLONİ's record, or a test missing where the change "
+        "needs one, counts against a candidate; a shorter change "
         "is better only where it does as much.",
         (),
         "plan",
