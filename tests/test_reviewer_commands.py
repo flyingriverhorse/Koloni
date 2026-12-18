@@ -203,6 +203,8 @@ LINES = [
     "ruff format .",
     "rm -rf build",
     "curl https://example.com",
+    "cat .env",
+    "grep -rn KEY .",
 ]
 
 
@@ -250,6 +252,7 @@ def test_each_line_goes_the_same_way_for_a_reviewer_as_for_the_agent_beside_it(
     # is beside that Coder. The project holds the folders a copy links, so an install there asks.
     for name in (".venv", "node_modules"):
         (repo / name).mkdir()
+    (repo / ".env").write_text("KEY=1\n", encoding="utf-8")  # (a secret the reads below name)
     judged: list[tuple[str, str, bool]] = []
 
     async def judge(_self, ctx, command, _cwd, _root, found, **more):
@@ -273,6 +276,9 @@ def test_each_line_goes_the_same_way_for_a_reviewer_as_for_the_agent_beside_it(
     ways = _ways(snap, reviewer["id"], "r")
     assert ways == _ways(snap, other["id"], "m"), (ways, _ways(snap, other["id"], "m"))
     assert len(ways) == len(LINES), ways
+    assert ways[11][0] == "rejected", ways  # (a secret's name: asked at every level)
+    if place == "project":  # (a search of a folder that holds a secret; a copy holds none)
+        assert ways[12][0] == "rejected", ways
     assert sorted((c, e) for r, c, e in judged if r == "Reviewer") == sorted(
         (c, e) for r, c, e in judged if r == beside
     ), judged
@@ -473,6 +479,49 @@ def test_what_a_reviewers_command_writes_in_its_coders_worktree_stays_on_its_car
     assert {f["path"] for f in card["files"]} == {"made.txt", "report.xml"}, card["files"]
     told = json.dumps(model.calls_of["Reviewer"][-1], ensure_ascii=False)
     assert f"the changes are committed on {branch} and wait on a card" in told, told[-3000:]
+
+
+def test_a_reviewer_reads_a_waiting_branchs_files_with_read_file_under_its_worktree(
+    make_client, wait_run, project_dir
+):
+    # (G19, seen live: a Reviewer's read_file read the project's tree, where waiting work is not,
+    # and it reviewed a quote the Coder sent it. It is told (`CHECK_BESIDE`) to read a waiting
+    # branch's files under .koloni/worktrees/ - and read_file reads them there.)
+    from tests.test_take_in_scenarios import CHECK, LINES, ORIGIN, edit
+
+    (project_dir / "lines.txt").write_bytes(LINES.encode())
+    (project_dir / "check.py").write_bytes(CHECK.encode())
+    repository(project_dir)
+
+    async def read_there(_on_delta):
+        places = git(project_dir, "worktree", "list", "--porcelain").split("\n\n")
+        (tree,) = [one.split("\n")[0][9:] for one in places if "koloni/two" in one]
+        folder = Path(tree).resolve().relative_to(project_dir.resolve()).as_posix()
+        return step(call("read_file", {"path": f"{folder}/lines.txt"}, "rf"))
+
+    spawn = {"role": "Coder", "task": "two", "on_branch": "two"}
+    review = {"role": "Reviewer", "task": "Review the Coder's work on branch koloni/two."}
+    client, _model = make_client(
+        {
+            "Lead": [
+                step(call("spawn_agent", spawn, "s")),
+                step(call("spawn_agent", review, "v")),
+                text("done"),
+            ],
+            "Coder": [step(edit("two", "TWO-agent")), text("Done: changed lines.txt.")],
+            "Reviewer": [read_there, text("Verdict: MERGE\n\nFindings: none")],
+        }
+    )
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    assert client.patch(f"/api/conversations/{cid}", json=settings).status_code == 200
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+    snap = wait_run(client, cid, sent.json()["run"]["id"], 60)
+    (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
+    said = results(snap, agent["id"])
+    assert said["rf"][1] == "succeeded" and "TWO-agent" in said["rf"][2], said
 
 
 # --- the last round: history, --no-index, the reviewer's own words, a folder with no .git -----

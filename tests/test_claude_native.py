@@ -370,6 +370,27 @@ def test_a_read_only_role_keeps_its_limits_natively(claude_app, wait_run, projec
     assert snap["file_changes"] == [] and snap["commands"] == []
 
 
+def test_a_reviewer_with_its_run_commands_tile_has_claude_codes_bash_not_its_writes(
+    claude_app, wait_run, project_dir
+):
+    # (k-dokum-21: the built-in Reviewer's tile, ticked as it comes - its Bash, asked through
+    # KOLONİ as any agent's; its Write and Edit still withheld, and refused were they asked)
+    client, provider, _default = claude_app(
+        [WRITE, BASH, {"say": "done"}],
+        default_steps=[spawn("Reviewer", "Review hello.py"), text("ok")],
+    )
+    client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
+    cid, run_id = start(client, project_dir, None, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    argv = claude_app.record()["argv"]
+    withheld = set(argv[argv.index("--disallowedTools") + 1].split(","))
+    assert {"Write", "Edit"} <= withheld and "Bash" not in withheld, withheld
+    assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny", "allow"]
+    assert hello(project_dir) == "print('hi')\n"
+    assert [(c["command"], c["status"]) for c in snap["commands"]] == [("pytest -q", "exited")]
+
+
 def test_claude_code_reaches_other_agents_through_koloni(claude_app, wait_run, project_dir):
     client, provider, default = claude_app(
         [

@@ -4,7 +4,9 @@ KOLONİ gave them a command tool in code, held to a list of reads; now what a ro
 tiles alone. Each built-in Reviewer and Security reviewer (by its name, or the name it bears as
 "… (built-in)") whose tools have no tool that writes a file gets run_command after its file tools,
 whatever else the user changed on it - that is the command it had. One the user gave a writing tool
-had none, and gets none. Going back takes run_command off every such role.
+had none, and gets none; one the user had ticked it on keeps it, once. Going back takes run_command
+off every such role - also one the user had ticked before this: going back cannot tell a tile the
+user ticked from the one this gave.
 
 Revision ID: 0229
 Revises: 0228

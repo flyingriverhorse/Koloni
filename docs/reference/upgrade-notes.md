@@ -84,9 +84,13 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   **Run commands** ticked, and the upgrade ticks it on yours (unless you gave the role a tool that writes a
   file); untick it on the role's Tools tab to keep it from running commands. Its commands are no longer held
   to a list of reads: each is asked about as any agent's where it works, so a Reviewer's `git stash` in a
-  team lead's working copy waits on a card, and one Full auto's judge finds harmful too. What its command
-  writes in a team lead's working copy is still put back - its files, not a commit (which stays on the
-  lead's branch) nor an install
+  team lead's working copy waits on a card, and one Full auto's judge finds harmful too; its git reads
+  are any agent's, where git tracks a secret too. What its command writes in a team lead's working copy
+  stays on that lead's branch, on its card - nothing puts it back. On Claude Code it has its Bash, Write
+  and Edit still withheld; on Codex its shell in the read-only sandbox, where a read that Codex's own
+  rules allow runs without KOLONİ being asked, as for an Orchestrator on Codex. On agy (Reads with its
+  own tools) a Reviewer with Run commands is no recipe step, as a Tester there never was: untick Run
+  commands on it, or run it on another provider - every ready recipe's Review step on agy needs that
   ([The review](../use/checked.md#the-review)).
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by

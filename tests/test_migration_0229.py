@@ -1,7 +1,8 @@
 """Migration 0229 (0.2.1, k-dokum-21): a built-in Reviewer and Security reviewer with no tool that
 writes a file get the run_command tile - the command KOLONİ used to add to them in code - beside
 whatever else the user changed on them; one the user gave a writing tool, and a role of the user's
-own of that name, are left alone. Going back takes the tile off."""
+own of that name, are left alone; one the user had ticked it on keeps it once. Going back takes the
+tile off every such role - also one the user had ticked: it cannot tell the two apart."""
 
 import json
 import sqlite3
@@ -21,6 +22,7 @@ BEFORE = {
     ("w", "Security reviewer (built-in 2)", 1): [*READ, "write_file"],
     ("u", "Reviewer (mine)", 0): [*READ],
     ("t", "Tester", 1): [*READ, "run_command"],
+    ("k", "Security reviewer (built-in)", 1): [*READ, "run_command", "ask_user"],
 }
 
 
@@ -51,6 +53,10 @@ def test_the_built_in_reviewers_get_run_command_and_keep_the_rest(tmp_path):
     assert now["r1"] == [*READ, "run_command", *TALK]
     assert now["r2"] == [*READ, "run_command", "ask_user"]
     assert now["r3"] == ["read_file", "run_command"]
-    assert {one: now[one] for one in ("w", "u", "t")} == {one: was[one] for one in ("w", "u", "t")}
+    assert {one: now[one] for one in ("w", "u", "t", "k")} == {
+        one: was[one] for one in ("w", "u", "t", "k")
+    }
     command.downgrade(cfg, "0228")
-    assert _tools(db) == was
+    back = _tools(db)
+    assert back["k"] == [*READ, "ask_user"]  # (the user's own tick goes too)
+    assert {**back, "k": was["k"]} == was

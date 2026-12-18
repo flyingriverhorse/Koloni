@@ -86,10 +86,9 @@ block is fed, it may reach any secret file of the folder. A loop that reads file
 (`for f in *.py; do head -1 "$f"; done`) asks there too, as `gc $f` does; the brackets of a message
 (`git commit -m "fix (rg x)"`, `echo "done (ls)"`) and a commit message's here-document hold none.
 
-A plain `git` command counts as read-only only when it runs at the top of the project and git
-neither tracks a file named as a secret there nor holds one the folder has in any commit (a `.env`
-committed once and untracked since still counts: `git log -p` prints its lines); a `.env` git
-ignores and never took does not count. Where git cannot say, the command is asked. The reads are
+A plain `git` command counts as read-only only when it runs at the top of the project - whatever git
+tracks there: where it tracks a file named as a secret, a read prints its lines
+([Known limits](../reference/known-limits.md)). The reads are
 `git status`, `diff`, `log`, `show`, `blame`, `ls-files`, `rev-parse`, `merge-base`,
 `for-each-ref`, a listing `git branch` (`-a`, `--list`, `-v`; not one that names a new branch, `-d`,
 `-m` or `-u`) and a bare `git remote` (names only: `-v` and `get-url` print a URL, which may hold a

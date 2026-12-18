@@ -234,19 +234,28 @@ its own reviewers.
 A Reviewer or Security reviewer gets no tool that writes a file, and is told not to change files. Its
 **Run commands** tile is ticked as it comes - yours to untick on its Tools tab - and each of its commands
 is asked about as any agent's where it works: the working copy's own asks, the harm list, Full auto's
-judge, a card. It works where the work is, with no copy or branch of its own (a branch named for it is not
-made): one the Orchestrator opens works in the project itself, so its tests run on the project as it is
-checked out, not on an agent's branch (it reads that work with `git diff` or `git show`), and its answer
-waits for it as for any agent that works there; one an agent opens works in that agent's working copy -
-a team lead's worktree, say. There, what one of KOLONİ's `run_command`s of it writes - a report, a cache,
-a file it changed - is put back once the command is over (not a server's, which keeps running, nor what
-Claude Code's own shell writes there: that stays, as any agent's); what could not be put back is named
-under the command's output. Git's own state and a package installed into a folder the copy links are not
-put back: a stash, a branch switch and such an install wait on a card there, as for any agent; a commit
-goes to Full auto's judge, as any agent's there, and stays on the lead's branch. In the project what its command writes stays,
-as the Orchestrator's command's does, and a page or picture it made shows beside the chat. Its report and findings go to the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks
+judge, a card. Its git reads are any agent's too: where git tracks a file named as a secret, they are
+not asked about ([Known limits](../reference/known-limits.md)). It works where the work is, with no copy
+or branch of its own (a branch named for it is not made): one the Orchestrator opens works in the
+project itself, so its tests run on the project as it is checked out, not on an agent's branch (it reads
+that work with `git diff` or `git show`), and its answer waits for it as for any agent that works
+there; one an agent opens works in that agent's working copy - a team lead's worktree, say. Nothing
+puts back what its command writes, as in a Claude Code session: in a team lead's working copy it stays
+on that lead's branch, on its card - a stash, a branch switch and an install into a linked folder wait
+on a card there first, as for any agent; in the project it stays, as the Orchestrator's command's does,
+and a page or picture it made shows beside the chat.
+
+On a CLI that works with tools of its own, the tile means the CLI's own shell: on Claude Code the
+Reviewer has its Bash (asked through KOLONİ, as any agent's), its Write and Edit still withheld; on Codex
+it has its shell in the read-only sandbox, started where it works, and a read of a file there (an
+untracked `.env` too) that Codex's own rules allow runs without KOLONİ being asked - as for an
+Orchestrator on Codex. On agy (**Reads** with its own tools) a Reviewer with **Run commands** is no
+recipe step, as a Tester there never was: untick **Run commands** on it, or run it on another provider.
+Untick **Run commands** for the old behaviour: it then reads only, started read-only where a CLI can be.
+
+Its report and findings go to the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks
 runs none", or names who looked - any agent of a Check role (the category on its role's page, a
-Tester's too) that finished after the last change: "Review: by Security reviewer, opened by the
+Tester's too) that finished after the last change: "Looked at by Security reviewer, opened by the
 Orchestrator - run_checks itself runs none" - never what it found.
 
 <a id="how-long-it-waits"></a>
@@ -296,7 +305,7 @@ history.
 | – Not checked: agents of this answer are still at work | An agent of this answer still works in the background: the checks wait for its work (a test count run_checks already gave still shows). |
 | – Tests not run on the last change: run_checks was not called after it | A file changed after the last `run_checks`: the lines above it are of the earlier run. |
 | – No review: run_checks runs none | `run_checks` measures and reviews nothing, and no reviewer the Orchestrator opened has finished. |
-| – Review: by `role`, opened by the Orchestrator - run_checks itself runs none | Who looked, never what it found. |
+| – Looked at by `role`, opened by the Orchestrator - run_checks itself runs none | Who of the Check roles' agents the Orchestrator opened finished after the last change, never what it found. |
 | – Coverage: 72% of the changed lines are run by tests (`tool`) | The share of the changed lines the whole suite ran. |
 | – New tests: `files` · – Test file removed: `files` | The test files the work added, changed or deleted: facts, never red. |
 | – Not checked: off for this chat · After a change is set to Nothing | An answer from before 0.2.0: the chat's switch, or Settings' **After a change**, both gone. |
