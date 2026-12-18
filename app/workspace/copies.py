@@ -493,6 +493,10 @@ class Copy:
     # ... and what of the user's own the snapshot left out: a secret by its name, a link (said on
     # its card, `git._taker`).
     not_taken: tuple[str, ...] = ()
+    # git's config (`push_judge.config_digest`) as the work on its branch first began - the turn's
+    # first worktree, or a go-on's earlier card: a pull request's push asks where it changed
+    # (`_pr_held`). None: not known.
+    config_at: str | None = None
 
     def holds(self, path: str) -> bool:
         """Whether a path from the project root is one this copy holds (`part`): all that Take

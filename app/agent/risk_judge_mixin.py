@@ -39,7 +39,7 @@ from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
 from app.memory import one_line
-from app.shell import commands, planted, secret_set
+from app.shell import commands, link_reads, planted, secret_set
 from app.shell.command_runner import _planted
 from app.shell.commands import (
     _BLOCKS,
@@ -519,6 +519,15 @@ class _Seen(NamedTuple):
     program: tuple[str, str | None, int] | None
     digest: str
     earlier: list[str]
+    leads: str = ""  # (where a path it names lands through a link: `link_reads.leads_away`)
+    links: str = ""  # (the links git tracks here that lead away: `link_reads.tracked_away`)
+
+
+def _pinned(digest: str, links: str) -> str:
+    """A key's digest pinned to the links git tracks where it ran (`link_reads.Tree.digest`): a
+    Run or "don't ask again" kept for a line does not cover it once a link is re-pointed. As it
+    was where there are none: a kept key of before holds."""
+    return hashlib.sha256(f"{digest}\0{links}".encode()).hexdigest() if links else digest
 
 
 def _named_in(root: Path, push: dict) -> str:
@@ -610,8 +619,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
         the project's root in a turn that is no job's nor a To-do task's (`_risk_line`: never a
         broad one, `risk_judge.broad_rule`, nor one that runs a program an agent wrote), one they
         said Run to on its card this turn - or not to ask about again here (`JudgeAllowed`). A
-        card unasked:
-        `risk_judge.risky_unasked`; one with no model to ask, `_risk_asked`.
+        read, an ordinary line or a ruled one is judged all the same, whatever its words, where
+        git tracks a link in the folder that leads out of the project or onto a secret or
+        `.koloni` in it (`link_reads.tracked_away`) - or, where no git says what the folder holds,
+        where a path it names lands so (`link_reads.leads_away`, a best effort); the judge is told
+        the list ("links") and where a path it names lands ("leads") of any line, and a key kept
+        for its line holds only while the list is the same. A card unasked:
+        `risk_judge.risky_unasked` (of the list and where a link leads too: `LEADS_UNASKED`); one
+        with no model to ask, `_risk_asked`.
         `tool`: the git tool's line - its push looks again as it runs (`_git_pinned`). `cli`: a
         CLI's own shell's line.
         `spends`: False for a call made inside a CLI's own sub-agent (its Lead's ctx, `under`): it
@@ -620,8 +635,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         then no program is read. Nothing is kept for such a line - neither its verdict, nor a Run
         on its card -, nor for one but where the file it runs was found, hashed, and is all it
         runs (`_named_file`), or it runs none of the folder's code (`_no_local_code`): what it
-        runs may change unseen, the same words in another folder be another line. `shell`: the
-        one it runs in where that is KOLONİ's own PowerShell (a `\\` there is no escape).
+        runs may change unseen, the same words in another folder be another line. A line judged
+        only for the links git tracks keeps its verdict for the turn all the same, its folder known
+        or not (by its words, the list and where its path leads: never a Run on its card).
+        `shell`: the one it runs in where that is KOLONİ's own PowerShell (a `\\` there is no
+        escape).
         In a turn at Full auto that is no job's its own "risky" may be refused instead
         (`_risk_refuses`).
         Whatever goes wrong in it but a Stop is its card, never a run nor a refusal.
@@ -951,16 +969,23 @@ class RiskJudgeMixin(JudgeRoomMixin):
         line = with_cwd(command, cwd)
         # (git where another repository may stand: a folder below, or one not known; a bare root)
         below = await asyncio.to_thread(risk_judge.git_below, command, cwd if known else None, root)
+        reads = only_reads(command) and not below
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
-            project = project_of(session, conversation)
             if (
-                project is None
+                project_of(session, conversation) is None
                 or not app_settings(session).full_auto_judge
-                or (only_reads(command) and not below)
                 or names_secret(line)
                 or standing_asked(line, False)
             ):
+                return "", None
+        links, led, pin = await asyncio.to_thread(self._risk_links, ctx, command, cwd, root, known)
+        if reads and not (links or led):
+            return "", None
+        with self._factory() as session:
+            conversation = session.get_one(Conversation, ctx.cid)
+            project = project_of(session, conversation)
+            if project is None:
                 return "", None
             # (a narrow "Always run" rule lets a line by as Claude Code's auto
             # mode does - in a turn the user watches, its folder known; a broad one never)
@@ -989,8 +1014,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
         )
         exact = exact and not _sees_python_path(command, in_copy)
         # (the user's own test command is theirs - but not where it runs a program an agent wrote)
-        if plain or own and program is None:
+        if plain and not (links or led) or own and program is None:
             return "", None
+        # (judged only for the links: its verdict kept for the turn by its words and the list -
+        # asked once, again where a link is re-pointed -, never refused for the turn's refusals,
+        # run as with the judge off where there is no judge model: `_not_asked`, `_risk_asked`)
+        listed = reads or plain
+        pin = hashlib.sha256(f"{pin}\0{led}".encode()).hexdigest() if led else pin
         # (fails closed: a key - its verdict kept for the turn, a Run on its card, "don't ask again
         # here" - only where all it runs is known as it is: one plain command, the file found,
         # hashed, all of it - never a chain, pipe, redirection or substitution after it (`python
@@ -1008,10 +1038,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
             (
                 " ".join(_words(command.strip())) if takes else command.strip(),
                 cwd or "",
-                digest if hashed else "",
+                _pinned(digest if hashed else "", pin),
                 str(root),
             )
-            if kept or takes
+            if kept or takes or listed
             else None
         )
         if (
@@ -1027,14 +1057,45 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # "looked": False until the model's verdict is had - no fields of `schemas.Judged`)
         record: dict = {"kind": "risk", "verdict": "risky", "why": "", "model": "", "looked": False}
         # ("file": the digest of the file it runs whoever wrote it, "" none - an Allow's key too)
-        record |= {"program": digest if key and not takes else None, "root": str(root)}
+        record |= {"program": _pinned(digest, pin) if kept and not takes else None}
+        record["root"] = str(root)
         record["file"] = digest
-        if why := risk_judge.risky_unasked(command, program[1] if program else None, earlier):
+        why = risk_judge.risky_unasked(command, program[1] if program else None, earlier)
+        # (the list and where a link leads are the judge's to read too - a repository names its
+        # links and where they lead as it likes)
+        if not why and (links or led) and risk_judge.risky_unasked(f"{links}\n{led}", None):
+            why = risk_judge.LEADS_UNASKED
+        if why:
             return CARD.format(why=why), {**record, "why": why}
-        if (settled := self._not_asked(ctx, command, cwd, takes, record, spends)) is not None:
+        settled = self._not_asked(ctx, command, cwd, takes, record, spends, capped=not listed)
+        if settled is not None:
             return settled
-        seen = _Seen(root, (cwd or ".") if known else None, path, program, digest, earlier)
-        return await self._risk_asked(ctx, command, cwd, seen, key, record, takes)
+        seen = _Seen(
+            root, (cwd or ".") if known else None, path, program, digest, earlier, led, links
+        )
+        return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, listed=listed)
+
+    @staticmethod
+    def _risk_links(
+        ctx: Ctx, command: str, cwd: str | None, root: Path, known: bool
+    ) -> tuple[str, str, str]:
+        """What the judge is told of links where a line is judged (`_risk_judging`): the links git
+        tracks in `root` that lead away (`link_reads.tracked_away`: "" none) and the digest that
+        pins a key to them, and where a path the line names lands (`leads_away` - only in such a
+        tree, or as the best-effort look where no git says what the tree holds). Blocking.
+        shortcut: where its folder is no fact, paths are followed from the root - a CLI's `cd`
+        first is not read."""
+        project = Path(ctx.root) if ctx.root else None
+        try:
+            tree = link_reads.tracked_away(root, project)
+        except Exception:  # (fails closed: an index or a `.git` that cannot be read)
+            log.warning("run %s: the links git tracks were not read", ctx.run_id, exc_info=True)
+            tree = link_reads.closed("the links git tracks here could not be read: none followed")
+        if tree is not None and not (tree.said and tree.follow):
+            return tree.said, "", tree.digest
+        here = (cwd or ".") if known else "."
+        led = link_reads.leads_away(command, root, here, project)
+        return (tree.said, led, tree.digest) if tree else ("", led, "")
 
     @staticmethod
     def _risk_earlier(session, ctx: Ctx) -> list[str]:
@@ -1078,13 +1139,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
         takes: bool,
         record: dict,
         spends: bool = True,
+        capped: bool = True,
     ) -> tuple[str, dict | None] | None:
         """A line settled before the judge is asked: the user's Allow on "Not done this turn" for
         this very turn, once, of this line in this folder running this very file (`_allowed_once`:
         a file changed since is judged as any line) - it runs, its record says by whom; a watched
         turn past the judge's refusal limits (`_turn_refusals`) - each judge-only line refused
         unasked (`risk_judge.CAPPED_WHY`; the list's own card the judge would take: its card).
-        None: ask the judge. Not `spends`: a CLI's own sub-agent's call, never on an allowance."""
+        None: ask the judge. Not `spends`: a CLI's own sub-agent's call, never on an allowance.
+        Not `capped`: a line judged only for the links git tracks (`_risk_judging`) - asked each
+        time, neither refused unasked nor let by for the turn's refusals."""
         key = ("command", command.strip(), cwd or "", record["file"], record["root"])
         # (first: a push, a send or what asks at every level never runs on an allowance - it goes
         # its own way, as with none, whatever the user allowed; the list never holds one anyway)
@@ -1093,7 +1157,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # ("looked": the user's word stands for the judge's - the list's own card the judge
             # takes runs on it, where what it names is still on the disk as it was: `_risk_judged`)
             return "", {**record, "verdict": "allowed", "by": "you", "why": "", "looked": True}
-        if (self._turn_refusals(ctx) or (0, 0, False))[2]:
+        if capped and (self._turn_refusals(ctx) or (0, 0, False))[2]:
             return "", record if takes else {
                 **record,
                 "verdict": "refuse",
@@ -1185,6 +1249,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         record: dict,
         takes: bool = False,
         again: bool = False,
+        listed: bool = False,
     ) -> tuple[str, dict | None]:
         """The judge asked (`_risk_asks`) - once a turn for a line with a key and the user's words
         as they are (`takes`, the list's own card: its "fine" never kept) -, what it reads masked
@@ -1199,7 +1264,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         `instead_of`). A "fine" runs nothing where
         the user's words, gathered again once it answered, are not those it was shown
         (`_words_still`) - it is asked once more of the words now (`again`), and where they
-        changed again, its card (`WORDS_MOVED_RISK`)."""
+        changed again, its card (`WORDS_MOVED_RISK`). `listed`: a line judged only for the links
+        git tracks, which runs where there is no judge model (`NO_MODEL`), as with the judge
+        off."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
@@ -1214,6 +1281,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 why = found["why"] or NO_REASON
                 return ("" if found["verdict"] == "fine" else CARD.format(why=why)), found
             judges, why = self._judges_now(session, ctx, conversation)
+            if why == NO_MODEL and listed:
+                return "", None
             if why:
                 self._koloni_line(ctx.cid, ctx.run_id, NOT_ASKED_LINE.format(why=why))
                 why = NOT_ASKED.format(why=why)
@@ -1225,6 +1294,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 "command": raw.hidden(command),
                 "where": raw.hidden(cwd) if cwd else "not known",
                 "by": "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}"),
+                **({"links": raw.hidden(seen.links)} if seen.links else {}),
+                **({"leads": raw.hidden(seen.leads)} if seen.leads else {}),
             },
             seen.earlier,
             (raw.hidden(program[0]), program[1] and raw.hidden(program[1]), program[2])
@@ -1240,7 +1311,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if got["verdict"] == "fine" and not self._words_still(ctx, digest):
             if again:  # (as a card it could not look for: "looked" False, never kept)
                 return CARD.format(why=WORDS_MOVED_RISK), {**record, "why": WORDS_MOVED_RISK}
-            return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, again=True)
+            return await self._risk_asked(
+                ctx, command, cwd, seen, key, record, takes, again=True, listed=listed
+            )
         # ("looked": the model's own verdict on the line as it is - the one record a Run on its card
         # may keep the line for: `risk_judge.kept`)
         record = {**record, **got, "why": raw.hidden(got["why"]), "looked": True}

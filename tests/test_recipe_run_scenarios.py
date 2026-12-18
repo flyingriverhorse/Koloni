@@ -589,7 +589,7 @@ def test_at_full_auto_a_failed_step_is_tried_once_more_then_skipped_with_no_card
     assert ": Skip." in second[1] and row(snap)["status"] == "done"  # (K-r144: nothing to take in)
 
 
-def test_a_turn_that_ends_mid_recipe_stops_the_row_where_it_was_and_keeps_its_work(
+def test_a_lead_that_reports_mid_recipe_ends_the_row_with_its_step_left_and_keeps_its_work(
     make_client, wait_run, project_dir
 ):
     client, model = make_client(
@@ -624,11 +624,10 @@ def test_a_turn_that_ends_mid_recipe_stops_the_row_where_it_was_and_keeps_its_wo
     assert (
         len(calls) == 3 and told in str(calls[2][-1]) and calls[2][-2]["content"] == "I stop here"
     )
-    assert (row(snap)["status"], row(snap)["why"]) == (
-        "stopped",
-        f"{LEAD} ended before its end: Test it was not run as a step",
-    )
-    assert [s["state"] for s in row(snap)["steps"]] == ["done", "skipped", "next"]
+    # (k-tarif-3: its lead reported, told twice what was left - the row's end, Test it left out;
+    # before, "stopped", "<lead> ended before its end: Test it was not run as a step".)
+    assert (row(snap)["status"], row(snap)["why"]) == ("done", "Test it was not run as a step")
+    assert [s["state"] for s in row(snap)["steps"]] == ["done", "skipped", "done"]
     # What it made: no git here - its lead worked in the project itself (T2), no card. (In a
     # repository it waits on the lead's branch card: `test_recipe_branch`.)
     assert (project_dir / "a.py").exists() and snap["merges"] == []

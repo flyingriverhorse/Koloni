@@ -173,6 +173,7 @@ class StoryBranchMixin:
             "held": held,
             "secrets": secrets,
             "named": named,
+            "config": copy.config_at,  # (git's settings as its work first began: `_pr_held`)
         }
         self._given_back.discard(owner.agent_id)  # (waits as it is now: not a stopped one's)
         return self._kept_for_lead(owner, copy, why, (files, state))

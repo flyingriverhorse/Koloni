@@ -341,7 +341,7 @@ from app.shell.commands import (
     spellings_of,
     web_off_reason,
 )
-from app.teams import handoff, recipe_run, team_requests
+from app.teams import handoff, recipe_moves, recipe_run, team_requests
 from app.teams.recipes import problems
 from app.teams.roles import (
     ALL_TOOLS,
@@ -772,9 +772,19 @@ BRANCH_NOT_KEPT = (
 )
 BRANCH_UNKNOWN = "The branch {branch} was not kept: what it was made from is not known"
 # (its body: `pr_words.team_pr_body`)
+# (`push_judge.config_digest`: every scope git reads - system, global, the repository's, a
+# worktree's, includes - not .git/config alone)
 PR_CONFIG = (
-    ".git/config changed since this work began - a push runs what it names (an address, a "
-    "credential helper, an ssh command): look at it, then Open pull request"
+    "git's settings for this project (.git/config, or a wider file git reads) changed since this "
+    "work began - a push runs what they name (an address, a credential helper, an ssh command): "
+    "the user looks at them and opens the pull request from its card"
+)
+# ... where no digest of them as the work began is on record (an older card, git gave none then).
+PR_CONFIG_UNKNOWN = (
+    "KOLONİ has no record of git's settings for this project (.git/config, or a wider file git "
+    "reads) as they were when this work began, so it cannot say they are unchanged - a push runs "
+    "what they name (an address, a credential helper, an ssh command): the user looks at them and "
+    "opens the pull request from its card"
 )
 PR_NAMED_SECRET = "{files}: named as a secret - it goes to GitHub only on your click"
 # ... and where the user holds commits origin does not, or a stash: what an agent copied of them
@@ -1114,7 +1124,8 @@ class AgentRunner(
         # ...and those taken out of it, still at their last look (`_native_work_last_look`).
         self._last_looks: list[_Watch] = []
         # run id -> git's hooks and config (`_git_parts`) when an agent first worked in its
-        # project in that turn: a pull request's push asks where its config changed.
+        # project in that turn: a new branch's `Copy.config_at` ("all"), what a pull request's push
+        # asks where its config changed.
         # shortcut: one small entry per turn, never dropped; and none after a restart (that
         # turn's commit then asks nothing); keep it on the run if that matters.
         self._git_at_start: dict[str, dict[str, str]] = {}
@@ -1893,6 +1904,7 @@ class AgentRunner(
                 "snapshot": record.get("snapshot"),
                 "from_head": record.get("from_head"),
                 "not_taken": record.get("not_taken"),
+                "config": record.get("config"),
             }
 
     async def _copy_record(
@@ -1930,6 +1942,9 @@ class AgentRunner(
             # (...in every scope: a global one, a worktree's)
             mine = await asyncio.to_thread(push_judge.config_digest, made.project)
             self._git_at_start[ctx.run_id].setdefault("all", mine or "")
+            # (A branch opened again: as its work FIRST began - a change in the pause is asked.)
+            began = left.get("config") if left else self._git_at_start[ctx.run_id]["all"]
+            made.config_at = where["config"] = began or None
         elif left:
             # Its branch not opened again, and still there: a later go-on tries it again
             # (not `on_branch`: the git map would name this copy's agent its team).
@@ -1940,6 +1955,7 @@ class AgentRunner(
                 snapshot=left.get("snapshot"),
                 from_head=left.get("from_head"),
                 not_taken=left.get("not_taken"),
+                config=left.get("config"),
             )
         return where
 
@@ -4571,7 +4587,7 @@ class AgentRunner(
             return ""
         with self._factory() as session:
             for row, _team in self._runs(session, ctx):
-                state = self._live_state(row, ctx.run_id)
+                state = recipe_moves.toward(self._live_state(row, ctx.run_id), role.name)
                 step = recipe_run.fills(state, role.name) if state else None
                 if step == "reproduce":
                     return "\n\n" + REPRODUCE_FIRST
@@ -4777,6 +4793,10 @@ class AgentRunner(
             state = self._live_state(row, ctx.run_id)
             if state is None:
                 continue
+            if self._runs_it(ctx, lead, state) and self._gives_slots(ctx):
+                state = (
+                    recipe_moves.toward(state, role.name) or state
+                )  # (a later step's: its count)
             if (
                 self._runs_it(ctx, lead, state)
                 and self._gives_slots(ctx)
@@ -4879,6 +4899,15 @@ class AgentRunner(
             for one in state["agents"]:
                 self._leads_gone.pop(one, None)
 
+    def _in_no_step(self, ctx: Ctx, child: Ctx, role: Role, state: dict) -> None:
+        """For `_in_run`: an agent of the row in no step - a lead the Orchestrator opens again owns
+        the row's end (`_row_taken_over`); one its lead opens is kept by its role, said where a
+        part of that role is skipped (`recipe_moves.off_step`)."""
+        self._row_taken_over(ctx, state)
+        state["agents"].append(child.agent_id)
+        if ctx.depth and self._gives_slots(ctx):
+            recipe_moves.off_step(state, child.agent_id, role.name, child.name)
+
     def _in_run(self, ctx: Ctx, child: Ctx, role: Role) -> None:
         """An agent was opened: in the row whose step it is for - a slot of it, where the
         Orchestrator or a team's lead opened it (one opened by an agent of the step only helps
@@ -4891,7 +4920,8 @@ class AgentRunner(
             if (
                 mine
                 and self._gives_slots(ctx)
-                and role.name.casefold() in recipe_run.allowed(state)
+                # (A later step's role: the row moves on to it first - `moves`.)
+                and role.name.casefold() in recipe_run.allowed(recipe_moves.moves(state, role.name))
             ):
                 # By the first agent its part opens, where the user chose it.
                 if not recipe_run.at_work(state) and role.name.casefold() in (
@@ -4914,8 +4944,7 @@ class AgentRunner(
             elif (mine and ctx.depth) or (
                 lead is not None and lead.id == role.id and not ctx.depth
             ):
-                self._row_taken_over(ctx, state)
-                state["agents"].append(child.agent_id)
+                self._in_no_step(ctx, child, role, state)
             else:
                 return False
             self._in_recipe.add(child.agent_id)
@@ -4946,6 +4975,7 @@ class AgentRunner(
         def gone(state: dict, entry: dict) -> None:
             entry["gone"] = True
             state["agents"].remove(child.agent_id)
+            recipe_moves.unmoved(state, entry)  # (one that moved the row on: back where it was)
             if any(
                 s.id == entry["step"] and isinstance(s.who, WhoCandidates)
                 for s in recipe_run.graph_of(state).steps
@@ -4966,6 +4996,8 @@ class AgentRunner(
                 return False
             state["agents"].remove(child.agent_id)
             state["here"] = [e for e in state["here"] if e["agent"] != child.agent_id]
+            if "off" in state:  # (it never worked, outside a step or in one)
+                state["off"] = [one for one in state["off"] if one["agent"] != child.agent_id]
             return True
 
         def apart(row: ConversationTeam, team: Team, lead: Role, state: dict | None) -> dict | None:
@@ -5631,7 +5663,15 @@ class AgentRunner(
         answered: what was left is skipped) or fails (it broke). A lead whose session KOLONİ
         stopped leaves its step's agents at work - the row ends once the last of them is back
         (`_step_over`), at the step they came to: their work is the row's, offered at Ready for
-        you - unless a lead opened again owns the row by then (`_in_run`)."""
+        you - unless a lead opened again owns the row by then (`_in_run`). One that finished with
+        a report, nothing of its row at work, reached the row's end: the steps it left are
+        skipped, said in the row's why (`recipe_run.reported`; the recipe is its instructions, its
+        report says why) - not one sent back for findings (`found_left`), nor one that ended with
+        its step's agents at work, whose report came before theirs, nor one that opened no step's
+        agent, nor one whose row holds the user's Ask for changes words (carried to the next turn
+        from a stopped row)."""
+        with self._factory() as session:
+            said = ok and bool((session.get_one(Agent, lead_ctx.agent_id).report or "").strip())
 
         def how(row: ConversationTeam, team: Team, lead: Role | None, state: dict) -> bool:
             if lead_ctx.agent_id not in state["agents"]:
@@ -5641,9 +5681,21 @@ class AgentRunner(
             ):
                 self._leads_gone[lead_ctx.agent_id] = ok
                 return False
-            self._leads_gone.pop(lead_ctx.agent_id, None)
+            late = self._leads_gone.pop(lead_ctx.agent_id, None) is not None
             if state["status"] != recipe_run.RUNNING:
                 return False
+            # (Measured, not read in its words: a step's agent was opened - one that opened nobody
+            # did not run the recipe - and no Ask for changes of the user's waits, carried to the
+            # next turn from a stopped row alone: `recipe_run.carried`.)
+            if (
+                said
+                and not late
+                and recipe_run.found_left(state) is None
+                and recipe_moves.ran(state)
+                and not state.get("words")
+            ):
+                recipe_run.reported(state)
+                return True
             state["status"] = recipe_run.STOPPED if ok else recipe_run.FAILED
             state["why"] = f"{lead_ctx.name} ended before its end" + (
                 f": {recipe_run.found_left(state) or recipe_run.skip(state)}" if ok else ""
