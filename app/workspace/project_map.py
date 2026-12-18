@@ -339,7 +339,7 @@ def told(part: str, found: dict | None) -> str:
     agent: what it may read and write is judged by them, and nothing of that changes in a part."""
     known = next((one for one in (found or {}).get("parts", ()) if one["path"] == part), None)
     tests = (found or {}).get("runs") or []
-    # (git runs unasked only at the root: `commands.reads_here`)
+    # (git runs unasked only at the root: `risk_judge.git_below`)
     runs = f'runs in {_quoted(part)} (for git, give cwd ".")'
     unasked = (  # (`own_test`: the user's map command alone - never a CI or a named line)
         " (the user's own: run_command runs it there without a card, as it is)"

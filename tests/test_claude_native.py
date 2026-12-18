@@ -15,7 +15,7 @@ from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
-from tests.test_spawn import role_id, spawn
+from tests.test_spawn import reads_only, role_id, spawn
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_claude_native_cli.py"))]
 
@@ -354,7 +354,8 @@ def test_a_read_only_role_keeps_its_limits_natively(claude_app, wait_run, projec
         [WRITE, BASH, {"say": "I may only read."}],
         default_steps=[spawn("Reviewer", "Review hello.py"), text("ok")],
     )
-    client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
+    reads = {"provider_id": provider["id"], "tools": reads_only(client)}  # (Run commands unticked)
+    client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json=reads)
     cid, run_id = start(client, project_dir, None, "full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]

@@ -37,6 +37,7 @@ from app.judge import injection
 from app.llm.model_client import ToolCallRequest
 from app.shapes.serialize import message_out
 from app.shell.commands import web_off_reason
+from app.teams.roles import find_role
 from app.teams.team import quoted
 from app.toolbox.tools import ToolError
 from app.workspace import Workspace, is_secret, secret_in_project
@@ -198,15 +199,13 @@ class ProofMixin:
 
     def _asked_review(self: "AgentRunner", ctx: Ctx, held: "Proof", opened: list[str]) -> None:
         """run_checks' review line (`checks_now.review_note`), as of this pass: an earlier pass's
-        is replaced. Who looked: the Orchestrator's own Reviewer or Security reviewer of this
-        answer (`opened`) that finished, opened after the last call that changed a file on record
-        - never what it found.
+        is replaced. Who looked: the Orchestrator's own agent of a Check role (`Role.kind`, the
+        category the user sets - a Reviewer, a Tester...) of this answer (`opened`) that
+        finished, opened after the last call that changed a file on record - never what it found.
         shortcut: a change no call of this answer made - a command's, a CLI's with no call on
         record, a living agent's of an earlier answer - is not seen as later than the look; compare
         those too if a look is said beside a change made after it. A change after the last
         run_checks leaves its line, beside "Tests not run on the last change"."""
-        from app.agent.review_mixin import REVIEWERS  # (here: it imports this module's)
-
         held.rows = [one for one in held.rows if not checks_now.is_review_note(one)]
         if any(one["kind"] in ("review", "finding") for one in held.rows):
             return
@@ -221,17 +220,17 @@ class ProofMixin:
                     FileChange.status.not_in(ledger.NOT_WRITTEN),
                 )
             )
-            lookers = session.scalars(
-                select(Agent.name)
+            finished = session.execute(
+                select(Agent.name, Agent.role_name)
                 .join(ToolCall, ToolCall.id == Agent.tool_call_id)
-                .where(
-                    Agent.id.in_(opened),
-                    Agent.role_name.in_(REVIEWERS),
-                    Agent.status == "completed",
-                    order > (last or 0),
-                )
+                .where(Agent.id.in_(opened), Agent.status == "completed", order > (last or 0))
                 .order_by(order)
             ).all()
+            lookers = [
+                name
+                for name, role in finished
+                if (kind := find_role(session, role)) is not None and kind.kind == "check"
+            ]
         held.rows.append(proof.row("review", "note", checks_now.review_note(list(lookers))))
 
     def _lead_opened(self: "AgentRunner", run_id: str, lead_id: str) -> list[str]:

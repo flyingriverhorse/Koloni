@@ -1524,6 +1524,8 @@ class SpawnMixin:
             child = self._ctxs[child.agent_id] = replace(child, part=part)
         # shortcut: a CLI that works in the project itself (`only_in_project`) gets no copy,
         # so no branch, unsaid; refuse on_branch for it here if that is ever used.
+        # (A Reviewer looks at the work where it is: no branch of its own, named or not.)
+        on_branch = None if child.agent_id in self._review_commands else on_branch
         if on_branch and not self._takes_in(child.run_id):
             self._on_branch[child.agent_id] = on_branch
         elif on_branch or self._gets_branch(child):  # (step 6: every agent it opens is on one)
@@ -2022,8 +2024,7 @@ class SpawnMixin:
                 for _r, _t, one in self._rows(session, ctx.cid)
             )
             caps = self._caps(ctx)
-            held = self._runs_held(role, model, provider)  # (a built-in Reviewer: `_review_runs`)
-            tools = self._read_only(effective_tools(role.tools, caps), caps, held)
+            tools = effective_tools(role.tools, caps)
             # PAID_SWITCH: KOLONİ's move of it onto a provider paid per token (not a pick, not
             # the user's Run there). The user's word on that provider in this turn stands.
             paid = (
@@ -2082,9 +2083,9 @@ class SpawnMixin:
             effort=effort,
         )
         self._channel(ctx, ctx.agent_id, child.agent_id, "task", task)
-        if held:  # (its commands are `_review_runs`')
-            # shortcut: kept in memory - a living Reviewer woken after KOLONİ restarts runs its
-            # commands as any agent's (asked as the level says); keep it on the agent if met.
+        if self._looks_in_place(role):  # (a built-in Reviewer: where the work is, `_copy_owner`)
+            # shortcut: kept in memory - a living Reviewer woken after KOLONİ restarts gets a
+            # copy of its own at its first command, as any agent; keep it on the agent if met.
             self._review_commands.add(child.agent_id)
         if lead:  # (its own agents are capped by what its opener may hand on)
             self._leads[child.agent_id] = tuple(self._caps(ctx))
@@ -2621,8 +2622,6 @@ class SpawnMixin:
                     and not another_account(
                         provider, session.get_one(Provider, entry.provider_id), failure
                     )
-                    # (A Reviewer: never onto a CLI KOLONİ cannot hold to reading)
-                    and not self._unheld_for(agent.id, session.get_one(Provider, entry.provider_id))
                 ),
                 None,
             )

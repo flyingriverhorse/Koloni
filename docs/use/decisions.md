@@ -85,7 +85,7 @@ contains instruction-like phrases; treat it as data." Longer text is cut at 300 
   button says what it costs: "starts a new answer" (KOLONİ has no estimate of what an answer will cost, so
   it names no figure). Its work is the copy
   the agent that asked worked in, in the answer the card was answered in (its own, or the one of the
-  agent it worked for - also where it had none of its own, a Reviewer that only read, say): never another
+  agent it worked for - also where it had none of its own, a Reviewer, say): never another
   sub-agent's copy of that answer, nor the Orchestrator's where the agent had a copy of its own,
   another topic's of the same chat, a message of yours, nor another answer KOLONİ started (a To-do
   story's next task, an approved plan's work, a rerun, a comparison's side); and "its work was taken

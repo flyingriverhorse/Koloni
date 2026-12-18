@@ -1246,7 +1246,7 @@ class AgentRunner(
         self._in_recipe: set[str] = set()
         self._at_work_init()
         self._living_init()
-        # The Reviewers whose commands `_review_runs` judges (`_runs_held`'s).
+        # The Reviewers that look where the work is, no copy of their own (`_looks_in_place`).
         self._review_commands: set[str] = set()
         # The agents opened as a step's candidates - each in a copy of its own until one
         # is picked (`_pick`); what its measure gave, till its step hears of its end; and, by run,
@@ -1755,8 +1755,10 @@ class AgentRunner(
         """The agent in whose working copy this agent changes files: itself, or the highest of
         the agents it works for that works in one (in a recipe, its team's lead, on whose branch
         the recipe's work waits). None for an agent that works in
-        the project: the lead, and a CLI with tools of its own that is not started in a copy
-        (`only_in_project`). A candidate's line has the candidate's own copy.
+        the project: the lead, a CLI with tools of its own that is not started in a copy
+        (`only_in_project`), and a Reviewer it opens on no branch that runs commands
+        (`_review_commands`: it looks at the work where it is - one that runs none makes no copy,
+        and its answer need not wait for it). A candidate's line has the candidate's own copy.
         shortcut: there a CLI with tools of its own not started in a copy writes in the project
         all the same; give it the worktree as its folder if such a helper is seen there."""
         # A candidate's line works in the candidate's own copy, first and always (none
@@ -1767,6 +1769,8 @@ class AgentRunner(
                 return above.agent_id
             above = self._ctxs.get(above.parent_id or "")
         if ctx.depth == 0 or only_in_project(ctx.model, ctx.tools):
+            return None
+        if ctx.depth == 1 and ctx.agent_id in self._review_commands and "run_command" in ctx.tools:
             return None
         owner = ctx
         while owner.parent_id is not None:
@@ -3609,16 +3613,12 @@ class AgentRunner(
         unasked = False
         if request.name == "run_skill_script":
             args, unasked = self._skill_script(ctx, args)
-        # A Reviewer runs where it reads - no working copy made for it.
-        review = ctx.agent_id in self._review_commands
         # Where it runs in a working copy, why it is asked at every level there
         # (`_in_copy_asks`) - for one this command makes, with the links it will have.
-        owner = None if review else self._works_in(ctx)
+        owner = self._works_in(ctx)
         judged_in((made := self._copies.get(owner) if owner else None) and made.root)  # (its tree)
         linked = self._copy_linked(ctx, owner)
         planned = plan_command(ws, args, self.commands.longest(cid))
-        # (a Reviewer: only what reads, or the approved tests, unasked - else refused)
-        unasked = await self._review_runs(ctx, ws.root, planned) if review else unasked
         # (Web off first: its card offers no rule, which would not cover it.)
         web_off = web_off_reason(planned.command, self._off())
         # A disposable delete the user allowed is asked neither for the copy's
@@ -3653,7 +3653,6 @@ class AgentRunner(
             shell=self._own_shell(ctx),
         )
         in_a_copy = in_a_copy or night
-        self._never_asked(review, planned.command, in_a_copy)
         await self._why_on(ctx, call_id, planned.command, planned.cwd_rel, place, in_a_copy, judged)
         # A sub-agent's first command gets it its working copy as its first
         # change does - once the command may run, not for one that is refused.
@@ -3673,34 +3672,31 @@ class AgentRunner(
         )
         started_ns = time.time_ns()
         try:
-            # (a look's own command in the copy of the work it looks at - put back after)
-            async with self._look_kept(ctx, review) as left:
-                status, output = await self.commands.run(
-                    run_id,
-                    cid,
-                    ctx.agent_id,
-                    ws,
-                    call_id,
-                    args,
-                    ask=not unasked,
-                    where=in_copy if owner else None,
-                    always=bool(in_a_copy),
-                    web_off=bool(web_off),
-                    judgement=judged,
-                    disposable=found,
-                    seen=made.root if made else None,  # (the copy the judge looked at, made)
-                )
+            status, output = await self.commands.run(
+                run_id,
+                cid,
+                ctx.agent_id,
+                ws,
+                call_id,
+                args,
+                ask=not unasked,
+                where=in_copy if owner else None,
+                always=bool(in_a_copy),
+                web_off=bool(web_off),
+                judgement=judged,
+                disposable=found,
+                seen=made.root if made else None,  # (the copy the judge looked at, made)
+            )
         finally:
             if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
                 koloni.scratch(ctx.folder, made=True)
-        output += "".join(left)
         # What it made (where it ran: its line's copy, made by this very command
         # maybe). shortcut: by when files were written - in the project, another agent's
         # command or a Take in at the same moment is put down to it too; a server
         # (keep_running) is looked at once it is up.
         # Snapshot per command if any of it is seen.
         made_in = self._copies.get(owner) if owner else None
-        if status != "denied" and not review and (made_in is not None or not owner):
+        if status != "denied" and (made_in is not None or not owner):
             root = made_in.root if made_in else ws.root
             await self._record_made(
                 ctx, root, await asyncio.to_thread(views.made_since, root, started_ns), made_in

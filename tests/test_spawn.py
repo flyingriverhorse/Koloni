@@ -19,11 +19,10 @@ from tests.test_chat_flow import text
 READ = ["list_dir", "read_file", "search", "view_image"]  # (28e)
 NOTEBOOK = ["post_note", "read_notes"]
 MEMORY = ["remember", "recall"]
-# An opened Reviewer: its role's tools and run_command, held to reads and the approved tests as
-# KOLONİ's own Reviewer's (`ReviewMixin._runs_held`).
+# An opened Reviewer: its role's tools - run_command among them, its tile (k-dokum-21).
 REVIEWER = [*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY]
 # What it is offered: show too, after the file tools - every agent's at its own work (slice 39) -
-# and ask_secret, which comes with run_command.
+# and ask_secret, command_output and stop_command, which come with run_command.
 OFFERED_REVIEWER = [
     *READ,
     "run_command",
@@ -32,6 +31,8 @@ OFFERED_REVIEWER = [
     "ask_secret",
     *REVIEWER[6:],
     "recall_output",
+    "command_output",
+    "stop_command",
 ]
 # The roles a new database has: six, five more since 28a, nine since 43, one 33b, two 52, five and
 # two experts of the user's own (K-takim-duzen, 0103), the Designer (K-belge-ciktilari), three for a
@@ -125,6 +126,13 @@ def names(tools):
 
 def role_id(client, name):
     return next(r["id"] for r in client.get("/api/roles").json() if r["name"] == name)
+
+
+def reads_only(client, name="Reviewer"):
+    """The role's tools with Run commands unticked: a role that only reads (the Reviewer was one
+    as it came, before 0.2.1 gave it the tile)."""
+    tools = next(r["tools"] for r in client.get("/api/roles").json() if r["name"] == name)
+    return [tool for tool in tools if tool != "run_command"]
 
 
 def test_a_role_the_lead_names_but_never_opened_is_said_so_under_its_answer(

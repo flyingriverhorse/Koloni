@@ -31,7 +31,7 @@ from tests.test_copy_runner import taken, tree_of, worktrees
 from tests.test_copy_scenarios import files
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
-from tests.test_spawn import call, reported, role_id, spawn, step
+from tests.test_spawn import call, reads_only, reported, role_id, spawn, step
 from tests.test_take_in_scenarios import git as git_run
 from tests.turn_helpers import HeldClock
 
@@ -924,7 +924,10 @@ def test_two_native_agy_reviewers_work_at_the_same_time(
     project_dir,
     tmp_path,  # noqa: F811
 ):
-    # R102 (3): one that changes nothing has nothing to tell apart from the other's work.
+    # R102 (3): one that changes nothing has nothing to tell apart from the other's work. (k-dokum-21:
+    # the built-in Reviewer has Run commands now - with it, an agy agent may change the project and
+    # is looked at there, so a write beside it while it holds the place is put down to it (CI saw it
+    # once). The subject is two that only read: its tile unticked.)
     go = tmp_path / "go"
     client, provider, _ = agy_app(
         [
@@ -949,7 +952,7 @@ def test_two_native_agy_reviewers_work_at_the_same_time(
     )
     client.patch(
         f"/api/roles/{role_id(client, 'Reviewer')}",
-        json={"provider_id": provider["id"]},
+        json={"provider_id": provider["id"], "tools": reads_only(client)},
         headers={"Origin": ORIGIN},
     )
     cid, run_id = begin(client, project_dir, provider)
