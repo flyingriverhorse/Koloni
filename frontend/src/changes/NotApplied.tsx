@@ -11,6 +11,24 @@ function whyNot(merge: Merge, file: MergeFile): string {
 }
 
 /**
+ * Whether a later card of the same branch merged it into the project (G85: a card discarded, its branch gone on with
+ * and taken in later) - then what this card did not bring in is no longer "not in the project". A pull request is not.
+ */
+export function takenInLater(merge: Merge, merges: Merge[]): boolean {
+  const branch = merge.branch?.name
+  return (
+    !!branch &&
+    merges.some(
+      m =>
+        m.branch?.name === branch &&
+        m.created_at > merge.created_at &&
+        m.status === 'applied' &&
+        m.commit?.state !== 'pull_request',
+    )
+  )
+}
+
+/**
  * What of an agent's changes did not reach the project, once that is settled: a line for
  * each such file, with why. Nothing while its card still asks (a kept copy's too), or when
  * all of it is in.

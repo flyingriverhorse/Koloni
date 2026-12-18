@@ -6,7 +6,7 @@ import { when as clock } from '../canvas/turns'
 import { Markdown } from '../chat/Markdown'
 import { CHANGE_LABEL } from '../changes/changeLabel'
 import { cardMerges, copyLine, inScratch, isKept } from '../changes/copies'
-import { NotApplied } from '../changes/NotApplied'
+import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { CopyCounts, counted, useWorkingCopy } from '../changes/WorkingCopy'
 import { AgentFiles } from '../claims/AgentFiles'
 import { spent } from '../shell/tokens'
@@ -513,7 +513,12 @@ export function AgentChanges({
   const changes = state.fileChanges.filter(f => f.agent_id === agent.id && !inScratch(f.path))
   // What of its changes did not reach the project, with why: also a file no change record shows.
   const unapplied = state.merges.filter(
-    m => m.agent_id === agent.id && m.status !== 'pending' && !isKept(m) && m.files.some(f => f.state !== 'applied'),
+    m =>
+      m.agent_id === agent.id &&
+      m.status !== 'pending' &&
+      !isKept(m) &&
+      m.files.some(f => f.state !== 'applied') &&
+      !takenInLater(m, state.merges),
   )
   const files = new Set(changes.map(f => f.path)).size
   return (
