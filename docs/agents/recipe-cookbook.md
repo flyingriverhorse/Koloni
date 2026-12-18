@@ -6,9 +6,10 @@ ready recipes**: add one there (**Add**) before you pick it ([Making a recipe](r
 Ready recipes cannot be changed, but can be deleted and added again
 ([Deleting a recipe](recipes.md#deleting-a-recipe-and-bringing-the-ready-ones-back)); press **Copy it** on
 the Recipes tab to make your own from one. "Review" means the step is done only when it has no findings. Every
-recipe's work is its team lead's git branch: at the end it waits on the lead's card. An **in** end
-(**Ask me, then in**) leaves the branch to the Orchestrator's `take_in`, as any - KOLONİ does not make it ask you
-first; a **report** end tells you what was found. **Agents** is how many agents a run opens, as the Recipes tab
+recipe's work is its team lead's git branch: at the end it waits on the lead's card, and the lead
+reports what was found - a recipe is the lead's instructions, and what comes of the work is the
+Orchestrator's to decide (`take_in`, back to the lead, or asking you). Every recipe has one end since
+0.2.1; **Ends** below says what each did before: **in** (**Ask me, then in**, gone) or **report**. **Agents** is how many agents a run opens, as the Recipes tab
 counts them: the fewest where no review finds a problem, the most where every loop goes back all its
 rounds. The Orchestrator and the team's lead come on top
 ([How a recipe runs and ends](recipes.md#how-a-recipe-runs-and-ends)).
@@ -44,11 +45,11 @@ reports the failing output, and fixes nothing; the Coder's fix must make that te
 fixed the bug anyway, Fix it still runs: the Coder is told the fix may be in, runs the test and
 checks it. Its failing run counts only if the test files where it works - the team lead's worktree,
 or the project itself where git cannot branch - are, at the step's end, exactly as they were when
-that run ended - a test changed, restored or added after it shows no bug. Where no test of its failed on record, a card asks before Fix it - "Reproduce did
-not show a failing test: … Go on to Fix it?" - **Go on**, **Ask for changes** (Reproduce it again,
-with those words) or **Stop**. It is yours; at Full auto, and while you are away (**When you're away**: the Orchestrator answers),
-the Orchestrator answers it for you (Go on or Ask for changes, its answer on record) - Stop stays
-yours. After Go on, the recipe's row says no bug was shown, at its end too. Bugfix has no review step of its own:
+that run ended - a test changed, restored or added after it shows no bug. Where no test of its failed on record, or
+its test files changed since, KOLONİ tells the lead under its report and the Coder under Fix it's task -
+"KOLONİ's record: Reproduce did not show a failing test: …" - and Fix it starts: the lead decides whether
+to go on, have the bug shown again, or stop and report. (Until 0.2.1 a card asked you before Fix it.)
+Bugfix has no review step of its own:
 once the Orchestrator takes the lead's branch in, it runs the project's main check, `run_checks`, and it
 may open a Reviewer of the lead's card first ([How a recipe runs and ends](recipes.md#how-a-recipe-runs-and-ends)).
 Before 0.1.7 Bugfix had its own Test it and Review it steps; a copy of it you changed keeps its

@@ -65,7 +65,7 @@ one-step recipe says "1 agent", and a run of it opens at least two more.
 
 ## The parts of a recipe
 
-The toolbar adds parts to the drawing: **+ Step**, **+ All at once**, **+ Candidates**, **+ Evolve**, **+ Loop back** and **+ Ask me**. **+ Candidates** and **+ Evolve** attach to the chosen step ([Candidates](#candidates)). **Tidy up** lays the drawing out again.
+The toolbar adds parts to the drawing: **+ Step**, **+ All at once**, **+ Candidates**, **+ Evolve**, **+ Loop back** and **+ End**. **+ Candidates** and **+ Evolve** attach to the chosen step ([Candidates](#candidates)). **Tidy up** lays the drawing out again.
 
 **A step** says who does it:
 
@@ -82,8 +82,8 @@ A step can also have **Done when**, **Only if the step before found a problem**,
 **Go on**, **Ask for changes** and **Stop**. Where your message already says not to ask you along the way
 ("don't ask me, decide yourselves"), the Orchestrator gives that sentence of yours as it opens the recipe's lead and
 KOLONİ keeps it for that run of the recipe: the step goes on with no card, the chat says so quoting you, and Decided for
-you lists it - to take it back, Stop the team (its work still waits on the lead's card). A failed step's card and the
-recipe's end still ask.
+you lists it - to take it back, Stop the team (its work still waits on the lead's card). A failed step's card still
+asks.
 
 Before a step that runs only if a problem was found, a test run that failed is a problem, whatever
 the agent's report says. At any other review step it is one too where the report says nothing is wrong,
@@ -100,17 +100,23 @@ never started its tests (the tool not found), one that runs none (`-h`, `--help`
 and one whose exit is hidden (`; true`, `|| true`, a pipe after it) gives no verdict either way. In a step
 with the id `reproduce` (Bugfix's first) the failing test is the work: the agent's report says it "fails
 as it should". It is told to write and run that test itself and to open no other agent, and to run
-the test command plain - no pipe, no `; echo` after it - since KOLONİ reads its exit code.
+the test command plain - no pipe, no `; echo` after it - since KOLONİ reads its exit code. Where it leaves
+no failing test run of its own on record, or its test files changed after that run, KOLONİ says so to
+its lead under its report and to Fix it under its task - "KOLONİ's record: Reproduce did not show a
+failing test: …" - and the recipe goes on: the lead decides. (Until 0.2.1 a card asked you first.)
 
-A Tester at a review step, or any agent of a step with the id `test` or `tests`, passes only on a command
-it ran that checks something. Where the project has a test command of yours (on the project map) and
-the recipe changed code, that is a test run that really ran tests - its runner counted
-some, or your own test command ran. Elsewhere a mere read (`ls`, `cat`, `git status`) checks nothing, nor
-does `echo`, `true`, `cd .`, `sleep`, `python -c "pass"`, a `--version` or `--help`, or a test run that
-ran none. Its task says so, and one that ran none does not pass - "it is a check that ran no test on
-record". Where you declined its command, the recipe ends there, "Not checked: you declined …", rather
-than sending the work back: the lead's report and its branch's card say so. A reviewer that only reads (a Data analyst, a Performance engineer) passes on its report. (Where an
-agent's CLI keeps its own commands off KOLONİ's record, its report is taken as it is.)
+A Tester at a review step that ran no command of its own that checks something is told to its lead as a
+fact under its report - "KOLONİ's record: Tester has no test run of its own on record", with "(the user
+declined …)" where you declined its command - and the recipe goes on: the lead reads the report and
+decides. Where the project has a test command of yours (on the project map) and the recipe changed
+code, only a test run that really ran tests counts - its runner counted some, or your own test command
+ran. Elsewhere a mere read (`ls`, `cat`, `git status`) checks nothing, nor does `echo`, `true`, `cd .`,
+`sleep`, `python -c "pass"`, a `--version` or `--help`, or a test run that ran none. (Where an agent's CLI
+keeps its own commands off KOLONİ's record, nothing is said.) A review that found nothing may say what
+it checked in a `Checked:` line; whether it did or not, KOLONİ adds its own line under every report -
+"What it did, from KOLONİ's record: read …, wrote …, ran …" - and the lead reads the two side by side.
+(Until 0.2.1 a review with no `Checked:` line, or a test step with no test run, counted as a blocking
+finding and sent the work back along its loop.)
 
 **All at once** runs steps side by side. It waits for **all branches** or for **the first one done**.
 
@@ -126,7 +132,9 @@ that one works in the group (a role does not check its own work); where every ro
 reviewing and the recipe says which would check its own work. A Room step that ran only if the step before found a
 problem now always runs: a group runs on no condition.
 
-**Ask me** is an end: **Ask me, then in**, or **Tell me what was found**. Every recipe needs an end.
+**+ End** adds the recipe's end, **Tell me what was found**: its lead reports, and what comes of the work
+is the Orchestrator's to decide, as for any work. Every recipe needs an end. (A recipe drawn before 0.2.1
+to end **Ask me, then in** reads as this one end.)
 
 ## Where a recipe is kept
 
@@ -138,8 +146,19 @@ recipe kept in the folder travels with the project, but only recipes kept in KOL
 
 A recipe always runs under its team's lead, one team in the chat too and with the lead switched off
 on the Agents page: the Orchestrator opens the lead with your message, and the lead opens each step's
-roles in the drawing's order - the Orchestrator opening a step's role itself is refused and told to
-open the lead. (A **/candidates** or **/evolve** message typed in the chat has no team: the
+roles in the drawing's order. **The recipe is the lead's instructions: KOLONİ refuses no order of work.**
+It shows where the work is - the strip on the Canvas -, says what it measured (above), and keeps what
+was decided otherwise on record:
+
+- a role a step does not name, opened by the lead (or the Orchestrator), works as the row's agent in
+  no step - drawn under the lead, not in a step's column -, its task saying why (the lead is told to
+  say what and why there and in its report);
+- a step left out or done another way stays undone: when the lead ends, the strip draws it skipped and
+  the row's why says "<step> was not done", which the Orchestrator is told beside the lead's report;
+- a check only the role that did the work could fill is filled by that role, opened anew: the strip
+  says "checked by its own writer" and the lead is told so (until 0.2.1 a "Who checks?" card asked).
+
+(A **/candidates** or **/evolve** message typed in the chat has no team: the
 Orchestrator opens its candidates as ordinary agents, each on a branch of its own.)
 
 **The recipe's work is its lead's branch.** The lead works on a git branch of its own
@@ -174,20 +193,20 @@ You can always merge or discard the card yourself on [Ready for you](../use/read
 pushed. Once the work is in, the Orchestrator runs the main check, `run_checks`, where it judges the
 tests worth running ([Checked](../use/checked.md)).
 
-A recipe drawn to end **Ask me, then in** - as most ready recipes are - leaves its work to the Orchestrator's
-`take_in`, as any; KOLONİ does not lock `take_in` for it. (Until 0.2.1 it was told, below Full auto, to ask you first:
-that sentence went with Auto-edit files.) Where a recipe ended with findings left or with nothing checked, KOLONİ says that to the
-Orchestrator too, beside the lead's report. **Tell me what was found** ends the same way: the lead reports, the card waits
-where a step changed a file.
+A recipe's end leaves its work to the Orchestrator's judgement, as any: `take_in`, back to the lead, or
+asking you - KOLONİ does not lock `take_in` for it, nor make it ask. Where a recipe ended with findings
+left or with nothing checked, KOLONİ says that to the Orchestrator too, beside the lead's report. The
+card waits where a step changed a file. (Until 0.2.1 an end could be drawn **Ask me, then in**; it did
+nothing since Auto-edit files went, and is gone: one end.)
 
 Two teams in one chat: each lead has its own branch and its own card. Where both changed the same
 lines, the second `take_in` says the branch does not merge cleanly, and the Orchestrator tells that
 lead to bring its branch up to date first.
 
 There is no **Teams' work is ready** card, no **Fix the findings** or **Ask for changes**, and no fix
-round of KOLONİ's at a recipe's end (all gone in 0.2.0). Once every lead's recipe has ended in an answer,
-the Orchestrator may open any of the chat's roles again - a Reviewer of the lead's card, a Coder for a
-finding left.
+round of KOLONİ's at a recipe's end (all gone in 0.2.0). The Orchestrator may open any of the chat's
+roles - a Reviewer of the lead's card, a Coder for a finding left -, while a recipe runs too: such an
+agent is its own, not the row's.
 
 [![The recipe engine: steps, all at once, a review and a fixer, loop back for up to 5 rounds; blocking findings and suggestions; candidates and Evolve; Ask me cards; at the end the lead's branch waits on its card, and the Orchestrator takes it in with take_in](../diagrams/recipe-engine.svg)](../diagrams/recipe-engine.svg)
 
