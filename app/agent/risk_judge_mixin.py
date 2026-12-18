@@ -893,6 +893,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         known: bool,
         ruled: bool = False,
         below: bool = False,
+        judged: bool = False,
     ) -> tuple[bool, Path | None, tuple[str, str | None, int] | None, str, bool]:
         """Whether a line is let by unjudged: ordinary (`risk_judge.ordinary`; no git `below`) or
         by a narrow rule (`ruled`), nothing it runs an agent's (`_planted`; a ruled line's program
@@ -903,7 +904,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         program as the judge is shown it where an agent wrote it (`_agents`) - its text only where
         a write of an agent's on record made it, never one in the scratch it did not (a command's
         output, a fetched page; text None) -; its digest whoever wrote it ("": no file found); and
-        whether that file is all the line runs (`_Files.exact`). Blocking."""
+        whether that file is all the line runs (`_Files.exact`). `judged`: an ordinary line judged
+        all the same (for the links git tracks): its file is found too, as `_risk_moved` finds it
+        once the judge answered. Blocking."""
         npm = [_program(word) for word in _words(command.strip())[:1]] == ["npm"]  # (npm.cmd)
         # (where it runs and the project's own root - a working copy's base project: `ctx.root` -
         # for the project's own venv's Python; not where `cwd` is no fact)
@@ -917,7 +920,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             and not (npm and _planted(self._factory, ctx.cid, root, "npx -", cwd))
         )
         path, exact = (
-            (None, False) if plain and ordinary or not known else _named_file(root, command, cwd)
+            (None, False)
+            if plain and ordinary and not judged or not known
+            else _named_file(root, command, cwd)
         )
         if path is None:
             # (a ruled interpreter's or runner's line whose file is not found - `uv run python
@@ -992,7 +997,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # (anywhere but the project itself - a working copy, a branch's worktree - is a copy)
             in_copy = root.resolve() != Path(project.root_path).resolve()
         plain, path, program, digest, exact = await asyncio.to_thread(
-            self._risk_line, ctx, command, cwd or ".", root, known, ruled, below
+            self._risk_line, ctx, command, cwd or ".", root, known, ruled, below, bool(links or led)
         )
         exact = exact and not _sees_python_path(command, in_copy)
         # (the user's own test command is theirs - but not where it runs a program an agent wrote)
