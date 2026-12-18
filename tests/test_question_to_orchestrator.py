@@ -12,6 +12,7 @@ from dataclasses import replace
 import pytest
 
 from app.agent import lead_questions
+from app.agent.context_mixin import ASK_NOT_REPORT
 from app.agent.ctx import Ctx
 from app.agent.lead_questions import LEAD_ANSWER, QUESTION_YOURS
 from app.agent.push_words import timeline
@@ -114,6 +115,12 @@ def test_the_orchestrator_answers_at_its_steps_in_its_own_words(make_client, wai
     )
     assert '"Strict or lenient?"' in note and "message_agent to Coder" in note
     assert 'Never answer "ask the user"' in note
+    # (the asker is told where its question goes - B-182: never in its report - and its ask_user
+    # says so too; the Orchestrator's own says it asks the user)
+    assert ASK_NOT_REPORT in model.calls_of["Coder"][0][0]["content"]
+    at = next(i for i, one in enumerate(model.calls) if one == model.calls_of["Coder"][0])
+    offered = {t["function"]["name"]: t["function"] for t in model.tool_args[at] or []}
+    assert offered["ask_user"]["description"] == lead_questions.ASK_LEAD, offered.keys()
     # (the Orchestrator's answer is not among the user's words the push judge is given)
     factory = client.app.state.runner._factory
     with factory() as session:
