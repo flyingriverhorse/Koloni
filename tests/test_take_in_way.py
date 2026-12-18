@@ -205,7 +205,7 @@ def test_the_orchestrators_pull_request_is_asked_as_the_git_tools_push_is(
     # (9: what runs - the repository, the title, the body's length - as the git tool's own line)
     gh = "gh pr create --repo=owner/repo --head koloni/fix --base main '--title=fix two' "
     assert asked["command"].startswith(gh) and asked["command"].endswith(
-        " characters, not shown here)'"
+        " characters, shown below)'"
     ), asked["command"]
     assert git(bare, "branch", "--list") == "main" and gh_calls(log) == []
     client.post(f"/api/commands/{asked['id']}/approve", json={})
@@ -534,7 +534,8 @@ def test_decided_for_you_says_a_discard_and_a_pull_request_by_what_was_done(
     url = "https://github.com/owner/repo/pull/7"
     assert (
         row["what"]
-        == f"Sent Coder's work as a pull request ({url}) - quoting words it gave as yours"
+        == f'Sent Coder\'s work as a pull request ({url}), titled "fix two" - quoting words it '
+        "gave as yours"
     )
     assert row["undo_reason"] == "the pull request is on GitHub: close it there"
 
@@ -550,7 +551,8 @@ def test_decided_for_you_says_a_discard_left_the_branch(make_client, wait_run, p
         if r["kind"] == "take_in"
     ]
     assert row["what"] == "Discarded Coder's work, left on branch koloni/two - on its own judgement"
-    assert row["undo_reason"] == "its branch koloni/two is kept in git"
+    # (G69: said as it was then - its agent may go on there, and merge it, later)
+    assert row["undo_reason"] == "it was left on branch koloni/two when it was discarded"
 
 
 def test_a_stop_between_the_two_asks_closes_the_allowed_push_as_not_run(
@@ -650,7 +652,7 @@ def test_a_hold_read_from_the_last_fetch_says_so(
     model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
     snap = wait_run(client, cid, said_later(client, cid, "a pull request"), timeout=LONG)
     answer = result_of(model_of(client), "t")
-    tail = "(as this repository last fetched origin: fetch first if that is old)"
+    tail = "That is as this repository last fetched origin: only if you believe they are on"
     assert answer.startswith("WAITS: ") and tail in answer and snap["commands"] == [], answer
 
 

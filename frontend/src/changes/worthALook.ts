@@ -15,51 +15,14 @@ const HOOKS =
 /** What later agents read as the user's words, or what runs once pushed: an instruction file, a file under `.github/` (the
  * Orchestrator's take_in may put it in on its own judgement since 0.2.0 - the card still says so). */
 const STEERS = /(^|\/)((agents|claude|gemini)\.md$|\.github\/)/i
-const MIGRATION_DIRS = new Set(['migrations', 'alembic'])
-const CONFIG_NAMES = new Set(['settings.py', 'package.json', 'pyproject.toml'])
-const SECURITY_WORDS = new Set([
-  'auth',
-  'oauth',
-  'security',
-  'permission',
-  'permissions',
-  'secret',
-  'secrets',
-  'crypto',
-  'token',
-  'tokens',
-])
-// A document about auth changes no code.
-const DOC = /\.(md|mdx|rst|txt)$/i
 const LARGE = 300
 
-type Is = (file: MergeFile, dirs: string[], name: string) => boolean
+type Is = (file: MergeFile) => boolean
 
-/** Its folders' and file's words - split at `/ . _ -` and where camelCase turns - match a security word whole: `author.py` does not. */
-const security = (path: string) =>
-  !DOC.test(path) &&
-  path
-    .replace(/\.[^./]+$/, '')
-    .split(/[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])/)
-    .some(word => SECURITY_WORDS.has(word.toLowerCase()))
-
-// shortcut: package.json counts whatever changed in it, not only its scripts or dependencies; read its diff if that flags too often.
 const REASONS: [string, Is][] = [
-  [
-    'migration or schema',
-    (_, dirs, name) => dirs.some(dir => MIGRATION_DIRS.has(dir)) || name.endsWith('.sql') || name === 'schema.prisma',
-  ],
-  [
-    'config or env',
-    (_, dirs, name) =>
-      name.startsWith('.env') ||
-      CONFIG_NAMES.has(name) ||
-      ((dirs.length === 0 || dirs[0] === 'config') && /\.(ini|toml|ya?ml)$/.test(name)),
-  ],
   // (A commit of the work - a kept card's Take in is committed by you, with git - runs them.)
   ['git hook: runs when you commit', file => HOOKS.test(file.path)],
   ['steers agents', file => STEERS.test(file.path)],
-  ['security path', file => security(file.path)],
   ['deleted', file => file.kind === 'deleted'],
   [
     `over ${LARGE} lines`,
@@ -73,13 +36,7 @@ const REASONS: [string, Is][] = [
 export function worthALook(files: MergeFile[]): Look[] {
   const open = files.filter(file => OPEN.has(file.state))
   return REASONS.flatMap(([why, is]) => {
-    const paths = open
-      .filter(file => {
-        const dirs = file.path.toLowerCase().split('/')
-        const name = dirs.pop() ?? ''
-        return is(file, dirs, name)
-      })
-      .map(file => file.path)
+    const paths = open.filter(is).map(file => file.path)
     return paths.length > 0 ? [{ why, paths }] : []
   })
 }

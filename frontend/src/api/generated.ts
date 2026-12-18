@@ -28,6 +28,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/advisor/asks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Advisor Asks
+         * @description The user's most asks of an advisor paid per token in one answer (null: no limit).
+         */
+        get: operations["get_advisor_asks_api_advisor_asks_get"];
+        /**
+         * Put Advisor Asks
+         * @description The user's most asks of an advisor paid per token in one answer; null: no limit.
+         */
+        put: operations["put_advisor_asks_api_advisor_asks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents/{agent_id}/approve": {
         parameters: {
             query?: never;
@@ -5358,6 +5382,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AdvisorAsks
+         * @description The most asks of an advisor paid per token in one answer (`advisor.asks_most`, its range
+         *     `advisor.ASKS_RANGE`, written again here and in AppRows.tsx); null: no limit. An advisor on a
+         *     subscription, a plan or this machine is never counted.
+         */
+        AdvisorAsks: {
+            /** Asks Most */
+            asks_most?: number | null;
+        };
         /**
          * AdvisorOut
          * @description The Advisor model setting: the user's choice and what may be chosen.
@@ -12500,6 +12534,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdvisorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_advisor_asks_api_advisor_asks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvisorAsks"];
+                };
+            };
+        };
+    };
+    put_advisor_asks_api_advisor_asks_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvisorAsks"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdvisorAsks"];
                 };
             };
             /** @description Validation Error */

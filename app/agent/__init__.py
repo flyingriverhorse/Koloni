@@ -782,8 +782,16 @@ PR_NAMED_SECRET = "{files}: named as a secret - it goes to GitHub only on your c
 PR_UNPUSHED = (  # ("GitHub" only where origin is GitHub's - `pr_words.origin_name`)
     "you have {commits} not on {where} yet: before a push, check its files are the agent's work"
 )
-# ...said by take_in's look before its asks, which reads no origin (`_pr_asks`'s `here`).
-PR_AS_FETCHED = "{said} (as this repository last fetched origin: fetch first if that is old)"
+# ...on the card where take_in's look said it, which reads no origin (`_pr_asks`'s `here`)...
+PR_FETCHED_NOTE = " (as this repository last fetched origin)"
+# ...and to take_in itself: the reason and the way out first - G72 (live, 0.2.1): "fetch first"
+# alone sent a model off to fetch, and the reason never reached the user.
+PR_AS_FETCHED = (
+    "the user has {commits} not on {where} yet, and an agent's commit may carry some of them: "
+    "they push them first, or open the pull request from its card, which shows its files. That "
+    "is as this repository last fetched origin: only if you believe they are on {where} already, "
+    "fetch with the git tool and call take_in again"
+)
 # ... said with its commits where another worktree of the user's holds one (`git.unpushed_places`):
 # by its folder, and one deleted by hand is still git's until it is pruned.
 PR_HELD_IN = "in your worktree {folder}"
@@ -943,7 +951,7 @@ class AgentRunner(
         # its word comes (`_paid_heard`).
         self._paid_word: dict[tuple[str, str], bool] = {}
         self._paid_asked: dict[str, tuple[tuple[str, str], bool]] = {}
-        # (turn, expert's folder) learned in that turn: once a turn.
+        # (turn, expert's folder) learned in that turn on a model paid per token: once a turn.
         self._learned_now: set[tuple[str, str]] = set()
         # add_skill tool call id -> (conversation id, proposed skill, decision future)
         self._skill_requests: dict[str, tuple[str, dict, asyncio.Future[str]]] = {}
@@ -2638,6 +2646,7 @@ class AgentRunner(
         first: str,
         sent: dict[str, str],
         seen: str | None,
+        words: tuple[str, str] | None = None,
     ) -> dict:
         """A finished branch goes as a pull request (the user's click of Open pull request, their
         consent to push): what `_sent` gives is pushed to "origin" as one commit by KOLONİ
@@ -2646,9 +2655,16 @@ class AgentRunner(
         secret KOLONİ knows masked (in the title, by its shape too). Both in KOLONİ's process; never
         merged here. Returns the card's commit step. `git.Refused`, with why: git's config changed
         since the click's look (`seen`, its digest); what the branch was made from is not known;
-        `_sent` or the push refuses; no pull request opened."""
+        `_sent` or the push refuses; no pull request opened. `words`: the title and body take_in's
+        card showed (`pr_shown`) - sent as they were shown."""
         branch = copy.branch or ""
-        title, body = self._pr_words(ctx, copy, look, first)
+        # (take_in's `words` as its card showed them - masked again of what KOLONİ knows now: a
+        # secret given since)
+        title, body = (
+            (pr_words.masked(one, copy.every_secret()) for one in words)
+            if words
+            else self._pr_words(ctx, copy, look, first)
+        )
         if sent.get("tip") == look["tip"]:
             sha = sent["sha"]  # (pushed already: only the pull request failed - opened again)
         else:
@@ -2694,32 +2710,51 @@ class AgentRunner(
             "pushed": f"origin/{branch}",
         }
 
-    def _pr_words(self, ctx: Ctx, copy: copies.Copy, look: dict, first: str) -> tuple[str, str]:
+    def _pr_words(
+        self, ctx: Ctx, copy: copies.Copy, look: dict, first: str, message: str | None = None
+    ) -> tuple[str, str]:
         """A branch's pull request's title and body (`_pull_request`; take_in's ask shows them):
-        the task, its files and the agent's notes, each secret KOLONİ knows masked - in the title
-        by its shape too."""
-        with self._factory() as session:
-            notes = (session.get_one(Agent, ctx.agent_id).report or "").strip()
+        the task, its files and what its agent's report says it did and met (its Done and Known
+        problems - not its Open work, which spoke of its work waiting here), each secret KOLONİ
+        knows masked - in the title by its shape too. `message`: take_in's - its first line the
+        title, the rest the body, under the facts only KOLONİ knows (`pr_words.PR_FACTS`). Masked
+        whole as it is made (`pr_words.masked`): its card shows what is sent."""
         known = copy.every_secret()  # (its files' names too)
+        if message:
+            title, _line, rest = message.partition("\n")
+            told = pr_words.masked(rest.strip(), known)
+            body = pr_words.team_pr_body(
+                "", ctx.name, copy.branch or "", look["files"], "", known, told
+            )
+            return pr_words.masked(" ".join(title.split()), known), body
+        with self._factory() as session:
+            report = handoff.parse(session.get_one(Agent, ctx.agent_id).report)
+        notes = "\n".join(
+            f"{head}: {said}"
+            for head, said in (("Done", report.done), ("Known problems", report.known_problems))
+            if said
+        )
         body = pr_words.team_pr_body(
             first, ctx.name, copy.branch or "", look["files"], notes, known
         )
-        return pr_words.titled(first, known), body
+        return pr_words.masked(pr_words.titled(first, known), known), body
 
-    async def _pr_asks(self, copy: copies.Copy, here: bool = False) -> str | None:
+    async def _pr_asks(self, copy: copies.Copy, here: bool = False) -> tuple[str, str] | None:
         """Why a pull request of this branch waits for a click at every level, Full auto too - an
         agent may have copied the user's work into a commit of its own, which its history does not
         show: origin did not answer (`PR_NO_ORIGIN`); the user has commits origin lacks, or a stash
         (`git.unpushed_count`; where git does not say, one commit) - not the agent's own commits a
         worktree of theirs holds - with the worktrees that hold them (`PR_UNPUSHED`); or the branch
-        began from their uncommitted work (`PR_SNAPSHOT`). None where none of these is so."""
+        began from their uncommitted work (`PR_SNAPSHOT`). None where none of these is so; else
+        what the card says, and what take_in is told (`here`: `PR_AS_FETCHED`, the model's)."""
         under = copies.folders(self.settings.runtime_root)
         try:  # (origin asked once, for both)
             # (`here`: what this repository last fetched of origin - nothing reaches out)
             held = origin_here if here else git.origin_held
             origin = await asyncio.to_thread(held, copy.project)
         except git.Refused as exc:
-            return PR_NO_ORIGIN.format(why=exc)
+            said = PR_NO_ORIGIN.format(why=exc)
+            return said, said
         try:
             commits, stashes = await asyncio.to_thread(
                 git.unpushed_count, copy.project, under, copy.branch, origin
@@ -2745,9 +2780,10 @@ class AgentRunner(
         said += ["a stash" if stashes == 1 else f"{stashes} stashes"] if stashes else []
         if said:
             where = await asyncio.to_thread(pr_words.origin_name, copy.project)
-            told = PR_UNPUSHED.format(commits=" and ".join(said), where=where)
-            return PR_AS_FETCHED.format(said=told) if here else told
-        return PR_SNAPSHOT if copy.snapshot_sha else None
+            words = {"commits": " and ".join(said), "where": where}
+            note = PR_UNPUSHED.format(**words) + (PR_FETCHED_NOTE if here else "")
+            return note, (PR_AS_FETCHED.format(**words) if here else note)
+        return (PR_SNAPSHOT, PR_SNAPSHOT) if copy.snapshot_sha else None
 
     async def _sent(self, copy: copies.Copy, look: dict) -> str:
         """What a branch's pull request pushes (`git.push_one`): its tip - or, of a branch that

@@ -390,7 +390,7 @@ test('G1.3, B-84: the kept copy of a recipe turn says how its teams that ended e
 })
 
 test('K-dikkat-satiri: one "Worth a look" line names each reason with a few of its files; none on a clean card', () => {
-  const env = ['.env', 'a/.env', 'b/.env', 'c/.env'].map(path => file(path))
+  const env = ['.husky/a', 'a/.husky/b', 'b/.husky/c', 'c/.husky/d'].map(path => file(path))
   const { container, rerender } = render(
     <MergeCard
       merge={merge({
@@ -401,7 +401,7 @@ test('K-dikkat-satiri: one "Worth a look" line names each reason with a few of i
     />,
   )
   expect(screen.getByRole('note', { name: 'Worth a look' })).toHaveTextContent(
-    'Worth a look config or env: .env, a/.env, b/.env +1 more · deleted: old.py',
+    'Worth a look git hook: runs when you commit: .husky/a, a/.husky/b, b/.husky/c +1 more · deleted: old.py',
   )
   expect(container.textContent).not.toMatch(/score|risk/i)
   rerender(
@@ -651,7 +651,9 @@ test('K-dal-takim D2: a pull request opened says what was pushed and where it is
     />,
   )
   const step = screen.getByRole('group', { name: "Pull request of Coder's changes" })
-  expect(step).toHaveTextContent('Pushed to origin/koloni/fix as one commit (abcdef1234)')
+  expect(step).toHaveTextContent(
+    'Pushed to origin/koloni/fix as one commit (abcdef1234) and opened a pull request, titled “fix two”:',
+  )
   expect(within(step).getByRole('link', { name: 'https://github.com/owner/repo/pull/7' })).toHaveAttribute(
     'href',
     'https://github.com/owner/repo/pull/7',
@@ -694,7 +696,7 @@ test('0.2.1: a discard or a pull request of the Orchestrator says which, and whe
   expect(hasCard(discarded)).toBe(true)
   render(<MergeCard merge={discarded} name="Coder" onDecide={vi.fn()} />)
   expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
-    'Discarded by the Orchestrator · left on branch koloni/fix · its folder stays in /copies/x/tree · on its own judgement',
+    'Discarded by the Orchestrator · its work was left on branch koloni/fix · its folder stays in /copies/x/tree · on its own judgement',
   )
   cleanup()
   const commit = { state: 'pull_request' as const, message: 'm', sha: 'abc', url: 'https://x/pull/7' }
@@ -702,4 +704,13 @@ test('0.2.1: a discard or a pull request of the Orchestrator says which, and whe
   expect(screen.getByRole('note', { name: 'Taken in' }).textContent).toBe(
     'Sent as a pull request by the Orchestrator · on its own judgement',
   )
+})
+
+test('D5: a merge’s long first line is shown cut - the commit keeps what was written', () => {
+  const long = 'x'.repeat(5000)
+  const commit = { state: 'committed' as const, message: `${long}\n\nbody`, sha: '0123456789abcdef', holds: null }
+  render(<MergeCard merge={merge({ status: 'applied', commit })} name="Coder" onDecide={vi.fn()} />)
+  const step = screen.getByRole('group', { name: "Commit of Coder's changes" })
+  expect(step.textContent).toContain(`${'x'.repeat(199)}…`)
+  expect(step.textContent).not.toContain('x'.repeat(200))
 })

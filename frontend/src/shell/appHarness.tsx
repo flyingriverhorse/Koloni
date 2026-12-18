@@ -21,6 +21,7 @@ interface Shown {
 export const APP_ROWS: Record<string, unknown> = {
   '/answer-in': { answer_in: null },
   '/compaction': { compact_at: 75 },
+  '/advisor/asks': { asks_most: 3 },
   '/unattended': { stuck_minutes: 30, turn_hours: 8 },
   '/knowledge-limits': { max_files: 50000, max_mb: 300 },
   '/test-load': { runs_at_once: 1, workers: 2 },

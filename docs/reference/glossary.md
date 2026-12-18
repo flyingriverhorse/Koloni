@@ -3,7 +3,8 @@
 KOLONİ's own words, as they appear on screen.
 
 **Advisor model**
-: A model the Orchestrator may ask for advice on a hard choice (`ask_advisor`, at most 3 times in one answer).
+: A model the Orchestrator may ask for advice on a hard choice (`ask_advisor`; where it is paid per token, at most
+  3 times in one answer unless you change **Advisor asks in one answer, where it is paid per token**).
   You choose it in Settings › How agents work, under More. See [Talking while agents
   work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 

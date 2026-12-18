@@ -3,12 +3,12 @@ user's choice in Settings, for every project; none chosen, the Fast tier's first
 model that answers with no tools (`team.judge_pick`). Beside it, the Advisor model."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session, require_origin, require_own_origin
-from app.db.models import Provider, UserPreferences
+from app.db.models import Flag, Provider, UserPreferences
 from app.llm.model_client import OwnStop
 from app.llm.providers import mode_of
 from app.teams.roles import LEAD, find_role
@@ -150,3 +150,26 @@ def put_advisor(body: JudgeIn, request: Request, session: Session = Depends(get_
     advisor.choose(session, chosen)
     session.commit()
     return _advisor(session, request)
+
+
+class AdvisorAsks(BaseModel):
+    """The most asks of an advisor paid per token in one answer (`advisor.asks_most`, its range
+    `advisor.ASKS_RANGE`, written again here and in AppRows.tsx); null: no limit. An advisor on a
+    subscription, a plan or this machine is never counted."""
+
+    model_config = ConfigDict(extra="forbid")
+    asks_most: int | None = Field(None, ge=1, le=100, strict=True)
+
+
+@advisor_router.get("/asks", response_model=AdvisorAsks)
+def get_advisor_asks(session: Session = Depends(get_session)):
+    """The user's most asks of an advisor paid per token in one answer (null: no limit)."""
+    return {"asks_most": advisor.asks_most(session)}
+
+
+@advisor_router.put("/asks", response_model=AdvisorAsks, dependencies=[Depends(require_own_origin)])
+def put_advisor_asks(body: AdvisorAsks, session: Session = Depends(get_session)):
+    """The user's most asks of an advisor paid per token in one answer; null: no limit."""
+    session.merge(Flag(name=advisor.ASKS_FLAG, value=str(body.asks_most or "")))
+    session.commit()
+    return get_advisor_asks(session)

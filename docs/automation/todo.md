@@ -75,11 +75,10 @@ made after an answer. Each task added, and each change, is a row of **Decided fo
 [Ready for you](../use/decisions.md) tab - "Added to To-do", "Changed title", "Marked done" - with
 **The task** to find it here.
 
-A task you deleted is not remembered: the Orchestrator can add the same work again. At most 10 tasks are
-added (or proposed, below) in one answer; the next is refused, and the Orchestrator is told to name the
-rest in its answer. One that looks like a task still open is added all the same, and the Orchestrator is
-told which task it looks like - it is never refused for that. One whose words - title, detail, "done
-when" or its story's name - read like orders to an agent is not put on the list: it waits as a proposal
+A task you deleted is not remembered: the Orchestrator can add the same work again, and it adds as many
+tasks in one answer as it judges there are. One that looks like a task still open is added all the
+same, and the Orchestrator is told which task it looks like - it is never refused for that. One whose
+words - title, detail, "done when" or its story's name - read like orders to an agent is not put on the list: it waits as a proposal
 that says so on its row ("Its words look like they try to give the agent orders"), and the chat warns
 you, as for the Scout's proposals before. A change whose new title, detail, "done when" or evidence
 reads like orders is not made, and the chat warns you.

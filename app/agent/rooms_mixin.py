@@ -28,7 +28,7 @@ from app.db.models import (
 )
 from app.db.settings_models import app_settings
 from app.llm.model_client import ModelUnavailable
-from app.llm.providers import NotListed, allowed, ask_once, mode_of
+from app.llm.providers import NotListed, allowed, ask_once, mode_of, per_token
 from app.memory import knowledge, knows
 from app.shapes.schemas import Knowledge
 from app.shapes.serialize import (
@@ -365,13 +365,14 @@ class RoomsMixin:
 
     async def _learn(self: "AgentRunner", ctx: Ctx, args: dict) -> tuple[str, str]:
         """Run the learn tool: an expert reads its sources again and has its guide written - as
-        Learn on its Knowledge tab, on the model it learns with, else its own - once a turn. Returns
+        Learn on its Knowledge tab, on the model it learns with, else its own. Returns
         ("succeeded", words); ToolError where the role has no sources to learn or learns only on the
-        Memory page's sources, a web tool of its sources is switched off on the Tools page, it
-        learned in this turn already, or more than 30 requests a
-        minute go out of the conversation. Its plain GETs go on the user's leave for its sources
-        (`app.memory.knowledge`; `_open_agent` gives it this only under an opener that makes web
-        requests)."""
+        Memory page's sources, a web tool of its sources is switched off on the Tools page, it is
+        learning already (`knowledge.begin`), it learned in this turn already on a model paid per
+        token (`providers.per_token`; on any other as often as it is asked), or more than 30
+        requests a minute go out of the conversation. Its plain GETs go on the user's leave for its
+        sources (`app.memory.knowledge`; `_open_agent` gives it this only under an opener that
+        makes web requests)."""
         if LEARN not in ctx.tools:  # (no role lists it: the role's gate does not hold it)
             raise ToolError(
                 "learn is not available while answering a message: if your guide is old, say so"
@@ -392,6 +393,7 @@ class RoomsMixin:
             searching = knowledge.searching(app_settings(session))
             chosen, provider, model = self._learn_with(session, ctx, known)
             name, mode, key = provider.name, mode_of(provider), provider.api_key
+            paid = per_token(provider)
         if switched := sorted(knowledge.web_tools(known) & self._off()):
             raise ToolError(
                 f"nothing was learned: {', '.join(switched)} is switched off on the "
@@ -401,8 +403,10 @@ class RoomsMixin:
             added = knowledge.additions(args.get("add"))
         except ValueError as exc:
             raise ToolError(str(exc)) from None
+        # On a model paid per token, once an answer (the owner, 18 Dec 2026, as for the advisor):
+        # on a subscription, a plan or this machine as often as it is asked.
         once = (ctx.run_id, knowledge.folder_of(known))
-        if once in self._learned_now:
+        if paid and once in self._learned_now:
             raise ToolError("it learned in this turn already: answer from that guide")
         self._within(self._requests, ctx.cid, "30 requests")
         client = self.providers.client(provider, model) if chosen else self._model_of(ctx)
@@ -410,7 +414,8 @@ class RoomsMixin:
             knowledge.begin(ctx.folder, known)
         except knowledge.LearnError as exc:
             raise ToolError(str(exc)) from None
-        self._learned_now.add(once)
+        if paid:
+            self._learned_now.add(once)
         record = await self._learn_now(
             ctx, known, client, model, provider, name, mode, key, searching, added
         )

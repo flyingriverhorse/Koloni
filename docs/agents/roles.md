@@ -150,7 +150,8 @@ Click a role to open its panel. It has four tabs:
   ([Set up a CLI](../models/setup-cli.md#going-on-from-the-last-turn)). **Set by hand** takes a window of your own.
 
   **Who may move it**: **Any provider in the team guide**, **Only these**, or **No one**. An agent that
-  moves a sub-agent to another provider must say why.
+  moves a sub-agent to another provider says why; given none, it opens all the same and its **Details**
+  say "no reason given".
 
   **Run inside the CLI**: only when the agent that opens it runs in Claude Code or GitHub Copilot CLI run
   **Native** ([experimental](../models/setup-cli.md#experimental-clis)) - Copilot on its newer protocol

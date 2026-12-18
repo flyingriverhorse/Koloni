@@ -35,15 +35,6 @@ def pick(role, provider=None, model=None, why=None, task="do the thing", id="s1"
 # --- the reason for a pick -----------------------------------------------------------------
 
 
-def test_a_pick_without_a_reason_is_refused_and_nothing_is_opened(team, wait_run, project_dir):  # noqa: F811
-    client, default, fast = team([step(pick("Reviewer", "Fast", "deep")), text("done")])
-    cid, run_id = begin(client, project_dir, spawn_approval="never")
-    snap = wait_run(client, cid, run_id)
-    ((status, said),) = results(snap)
-    assert status == "failed" and "why" in said
-    assert [a["name"] for a in snap["agents"]] == ["Lead"] and fast.calls == []
-
-
 def test_the_reason_for_a_pick_is_on_the_card_and_on_the_agent(team, wait_run, project_dir):  # noqa: F811
     client, default, fast = team(
         [step(pick("Reviewer", "Fast", "deep", WHY)), text("done")], [text("looked")]

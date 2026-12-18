@@ -16,7 +16,7 @@ import pytest
 
 from app.db.models import Memory
 from app.memory import preference_words
-from app.toolbox.tools_at_work import SUGGESTED, SUGGESTED_FULL, SUGGESTED_MOST
+from app.toolbox.tools_at_work import SUGGESTED
 from tests.conftest import scaled
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text
@@ -211,7 +211,7 @@ def test_a_wish_for_this_task_alone_is_not_kept_on_this_path_either(
     nothing_kept(client, pid, project_dir)
 
 
-def test_a_card_answers_nothing_for_the_user_and_the_cap_counts_these_cards(
+def test_a_card_answers_nothing_for_the_user_and_a_fourth_waits_too(
     make_client, wait_run, project_dir
 ):
     calls = [
@@ -222,8 +222,9 @@ def test_a_card_answers_nothing_for_the_user_and_the_cap_counts_these_cards(
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]  # (no wait)
-    assert tool_result(model.calls_of["Lead"][1], "p3") == f"error: {SUGGESTED_FULL}"
-    assert len(memory(client, pid)["suggestions"]) == SUGGESTED_MOST
+    # (a fourth was refused once: three a turn)
+    assert not tool_result(model.calls_of["Lead"][1], "p3").startswith("error")
+    assert len(memory(client, pid)["suggestions"]) == 4
     nothing_kept(client, pid, project_dir)
 
 

@@ -6,7 +6,8 @@ import { GUIDE, type GuidePlace } from '../guide'
 import { LANGUAGES } from '../ProjectSettings'
 import { fromOf, Marked, type Other, Row } from './part'
 
-type WholeKey = 'compact_at' | 'max_files' | 'max_mb' | 'stuck_minutes' | 'turn_hours' | 'runs_at_once' | 'workers'
+type WholeKey =
+  'compact_at' | 'asks_most' | 'max_files' | 'max_mb' | 'stuck_minutes' | 'turn_hours' | 'runs_at_once' | 'workers'
 
 /** One whole-number setting of the app's own, kept at `path` (a flag), as a row of the section that holds it. */
 interface Whole {
@@ -31,7 +32,8 @@ const TREE_HINT =
 
 /**
  * The app's whole-number rows (0.1.11: each in the section it belongs to, saved by that section's Save; The app's
- * Agents section before). The ranges: app/agent/limits_mixin.py STUCK_RANGE and CEILING_RANGE,
+ * Agents section before). The ranges: app/agent/limits_mixin.py STUCK_RANGE and CEILING_RANGE, app/toolbox/advisor.py
+ * ASKS_RANGE,
  * app/memory/knowledge.py FILES_RANGE and MB_RANGE, app/checked/proof.py TEST_RUNS_RANGE and TEST_WORKERS_RANGE - the
  * source of truth.
  */
@@ -47,6 +49,19 @@ const WHOLES = {
     short: 'Summarise at (%)',
     why: 'For every project: once an agent’s context passes this much of its model’s window, the older part is summarised before its next step.',
     doc: GUIDE.settingsAgentsMore,
+  },
+  advisorAsks: {
+    path: '/advisor/asks',
+    key: 'asks_most',
+    low: 1,
+    high: 100,
+    usual: 3,
+    id: 'advisor-asks',
+    label: 'Advisor asks in one answer, where it is paid per token',
+    short: 'Advisor asks per answer',
+    why: 'For every project: how many times in one answer the Orchestrator may ask an advisor whose provider is paid per request - an API key; not Claude Code, Codex, Copilot or agy, not a model on this machine, not a key you marked as a plan. An advisor on a subscription is never counted. Empty: no limit.',
+    doc: GUIDE.settingsAgentsMore,
+    empty: true,
   },
   stuck: {
     path: '/unattended',
@@ -212,13 +227,14 @@ export function useAppRows() {
   const [error, setError] = useState<string | null>(null)
   const answerIn = useAnswerIn(setError)
   const compaction = useWhole(WHOLES.compaction, setError)
+  const advisorAsks = useWhole(WHOLES.advisorAsks, setError)
   const stuck = useWhole(WHOLES.stuck, setError)
   const ceiling = useWhole(WHOLES.ceiling, setError)
   const treeFiles = useWhole(WHOLES.treeFiles, setError)
   const treeMb = useWhole(WHOLES.treeMb, setError)
   const testRuns = useWhole(WHOLES.testRuns, setError)
   const testWorkers = useWhole(WHOLES.testWorkers, setError)
-  return { error, answerIn, compaction, stuck, ceiling, treeFiles, treeMb, testRuns, testWorkers }
+  return { error, answerIn, compaction, advisorAsks, stuck, ceiling, treeFiles, treeMb, testRuns, testWorkers }
 }
 
 export type AppRows = ReturnType<typeof useAppRows>

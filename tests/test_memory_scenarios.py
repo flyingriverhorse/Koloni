@@ -18,6 +18,7 @@ import pytest
 
 pytest.importorskip("app.memory")  # written before the code: skipped until it exists
 
+from app.memory import NOT_SEEN  # noqa: E402
 from tests.test_chat_flow import text  # noqa: E402
 from tests.test_spawn import begin, call, step  # noqa: E402
 
@@ -127,7 +128,7 @@ def test_an_approved_fact_with_its_source_unchanged_is_given(make_client, wait_r
     saw = reviewer_saw(model)
     assert FACT in saw
     # given as somebody's earlier note with where it came from, not as an instruction
-    assert "notes.md" in saw
+    assert "notes.md" in saw and NOT_SEEN not in saw  # (read before it was noted)
     reviewer = next(a for a in snap["agents"] if a["name"] == "Reviewer")
     assert reviewer["facts_given"] == [fact["id"]]
 
@@ -463,10 +464,15 @@ def test_a_source_that_cannot_be_checked_is_not_taken(
     assert got["journal"] == [] and got["proposals"] == []
 
 
-def test_a_file_the_agent_never_read_cannot_be_its_source(make_client, wait_run, project_dir):
+def test_a_file_the_agent_never_read_is_its_source_marked_not_seen(
+    make_client, wait_run, project_dir
+):
+    # (Refused once: "read lines 3-4 of notes.md with read_file first".) Put forward, it still
+    # waits for the user's word, and says KOLONİ did not see the lines read.
     client, pid, said = refused(make_client, wait_run, project_dir, step(sourced()))
-    assert said[0][0] == "failed" and "read" in said[0][1], said
-    assert memory(client, pid)["proposals"] == []
+    assert said[0][0] == "succeeded", said
+    (proposal,) = memory(client, pid)["proposals"]
+    assert proposal["checked_how"] == NOT_SEEN
 
 
 def test_a_note_without_a_source_can_be_kept_but_not_put_forward(
@@ -560,8 +566,30 @@ def test_recall_finds_what_is_there_says_where_it_came_from_and_makes_nothing_up
     (_, found), (_, nothing) = results(snap, "recall")
     assert json.dumps(FACT) in found  # the words, in quotes, as data
     assert "notes.md:3-4" in found and "source unchanged since noted" in found
+    assert NOT_SEEN not in found  # (read before it was noted)
     assert "8790" not in found and "pytest" not in found  # precision: only what matches
     assert "nothing on record" in nothing and "merhaba" not in nothing
+
+
+def test_lines_nobody_read_say_so_in_recall_and_in_the_core_once_approved(
+    make_client, wait_run, project_dir
+):
+    # A note on lines KOLONİ did not see read reaches an agent with the Memory page's words.
+    client, model, cid, pid, proposal = proposed_and_approved(
+        make_client,
+        wait_run,
+        project_dir,
+        two_turns(
+            [step(sourced()), step(call("recall", {"query": "greeting"}, "r1"))],
+            reviewer=[step(call("recall", {"query": "greeting"}, "r2")), text("looked")],
+        ),
+    )
+    assert proposal["checked_how"] == NOT_SEEN
+    assert client.post(f"/api/memory/{proposal['id']}/approve", json={}).status_code == 200
+    snap = second_turn(client, wait_run, cid)
+    found = [said for status, said in results(snap, "recall")]
+    assert found and all(f"unchanged since noted; {NOT_SEEN}" in said for said in found), found
+    assert f"unchanged since noted; {NOT_SEEN}" in reviewer_saw(model)  # (its core, as it starts)
 
 
 def test_recall_says_so_when_the_source_has_changed(make_client, wait_run, project_dir):

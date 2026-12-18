@@ -260,13 +260,13 @@ class MemoryMixin:
         """An agent writes into the project's journal; returns what it is told (noted; waiting
         for the user; put forward for the core). The model's part is the words, the subject and
         the lines; who, when, in which turn and the digest are KOLONİ's. A note that rests on
-        lines of a project file must rest on lines the agent read with read_file in this turn
-        (not asked of a model that reads with its own tools); one put forward for the core
-        (`propose`) must rest on lines of a file that did not change in this turn - no change to
-        it on the turn's record, the file not newer than the turn's start, and one that cannot be
-        looked at counts as changed (`kept.changed_in_turn`). ToolError where refused, also in a
-        turn taken on a message or in a discussion. Nothing here waits (no await): the note is
-        checked and written in one go."""
+        lines of a project file says how they were checked (`checked_how`): read with read_file
+        in this turn, changed in it, or not seen by KOLONİ - kept either way; one put forward for
+        the core (`propose`) must rest on lines of a file that did not change in this turn - no
+        change to it on the turn's record, the file not newer than the turn's start, and one that
+        cannot be looked at counts as changed (`kept.changed_in_turn`). ToolError where refused,
+        also in a turn taken on a message or in a discussion. Nothing here waits (no await): the
+        note is checked and written in one go."""
         if ctx.answering or ctx.in_turn:  # not offered there, and not taken either
             raise ToolError(
                 "nothing is written into the memory in a turn taken on a message or in a discussion"
@@ -274,7 +274,6 @@ class MemoryMixin:
         with self._factory() as session:
             if self._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id):
                 raise ToolError(candidates_apart.NO_MEMORY)
-        own_tools = bool(getattr(ctx.model, "native", False))
         try:
             asked = kept.plan_remember(args)
             source, checked = None, None
@@ -285,12 +284,6 @@ class MemoryMixin:
                         str(ws.root), asked.file, asked.start or 1, asked.end or asked.start or 1
                     )
                     read = self._has_read(session, ctx, ws, source)
-                    if not read and not own_tools:
-                        raise ToolError(
-                            f"read lines {source.start}-{source.end} of {source.path} with "
-                            "read_file first: a note can only rest on lines you have read "
-                            "in this turn"
-                        )
                     changed = kept.changed_in_turn(session, ctx.folder, ctx.run_id, source.path)
                     if changed and asked.propose:
                         raise ToolError(
@@ -299,7 +292,8 @@ class MemoryMixin:
                             "the core: what was just written is not a source. Leave "
                             "propose out to keep it as a note."
                         )
-                    # What a CLI reads with its own tools KOLONİ does not see.
+                    # (What a CLI reads with its own tools KOLONİ does not see, nor lines no
+                    # read_file of this agent showed in this turn: kept, marked not seen.)
                     checked = (
                         kept.CHANGED_HERE if changed else kept.READ_HERE if read else kept.NOT_SEEN
                     )

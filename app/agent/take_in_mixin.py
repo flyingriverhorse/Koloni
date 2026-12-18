@@ -66,6 +66,7 @@ from app.agent.take_in_ways import (
     TakeInWaysMixin,
     _by_lead,
     _measured,
+    _message,
     already,
     pr_shown,
 )
@@ -75,6 +76,7 @@ from app.agent.waiting import held_name as held_name
 from app.agent.waiting import paths_said as paths_said
 from app.agent.words import AGENT_TERMINAL, STOPPED_BY, TEAM_STOPPED
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
+from app.git import pr_words
 from app.shapes.serialize import merge_out
 from app.teams.roles import can_change_things
 from app.teams.team import only_in_project
@@ -538,7 +540,7 @@ class TakeInMixin(TakeInWaysMixin):
             if way == "pull_request"
             else None
         )  # (outside the lock)
-        sha = None
+        sha, line = None, _merge_line(ctx, copy, state, said.get("message"))
         async with self._way_in(copy.project):
             look = await self._branch_look(copy)
             if (
@@ -584,7 +586,7 @@ class TakeInMixin(TakeInWaysMixin):
                             git.merge_branch,
                             copy.project,
                             merged,
-                            _merge_line(ctx, copy, state),
+                            line,
                             self.settings.runtime_root / "no-hooks",
                             state.get("into") or "",
                             copy.start[1] if unasked and copy.start else None,
@@ -603,20 +605,36 @@ class TakeInMixin(TakeInWaysMixin):
         )
         state.pop("moved_shown", None)  # (its files are of its tip now)
         if look_only is not None and not why:  # (what its asks show; nothing done)
-            words = self._pr_words(ctx, copy, look, state.get("line") or copy.branch or "")
+            first = state.get("line") or copy.branch or ""
+            words = self._pr_words(ctx, copy, look, first, said.get("message"))
             look_only.update(await asyncio.to_thread(pr_shown, copy.project, look, state, words))
+            # (G73: a hold said before is gone - but a push that went at this tip with no pull
+            # request opened still holds: the card says that, as it was said)
+            sent = state.get("sent") or {}
+            if sent.get("tip") == look["tip"] and sent.get("note"):
+                state["note"] = sent["note"]
+            self._shown_again(ctx, merge_id, None, state)
             return True
         if pr is not None and not why:
             return await self._pr_waiting(ctx, merge_id, copy, look, files, state, said, pr)
         if sha is not None:
-            return await self._branch_in(ctx, merge_id, copy, look, seen, state, said, sha)
+            done = {"state": "committed", "message": line, "sha": sha or None}
+            return await self._branch_in(ctx, merge_id, copy, look, seen, state, said, done)
         self._shown_again(ctx, merge_id, files, state)
         clash = look["conflicts"] and CONFLICTED.format(
             files=waiting.paths_said(look["conflicts"]), name=ctx.name, into=state.get("into")
         )
         dirty = look["dirty"] and IN_THE_WAY.format(files=waiting.paths_said(look["dirty"]))
+        # (S1: the card says the user's hold in their words, take_in is told it in its own)
+        told = pr and why and why == pr.get("asks") and pr.get("told")
         raise git.Refused(
-            why or noted or clash or dirty or waiting.held_why(list(files.values())) or NOT_ALONE
+            told
+            or why
+            or noted
+            or clash
+            or dirty
+            or waiting.held_why(list(files.values()))
+            or NOT_ALONE
         )
 
     @staticmethod
@@ -640,6 +658,7 @@ class TakeInMixin(TakeInWaysMixin):
 
         config = await asyncio.to_thread(config_digest, copy.project)
         pr: dict[str, str | None] = {"repo": None, "off": None, "config": config, "asks": None}
+        pr["told"] = None  # (what take_in is told of `asks`, which the card says - S1)
         if not await asyncio.to_thread(git.github_remote, copy.project):
             pr["off"] = NOT_ON_GITHUB
         elif config is None:  # (else None matched a card that stored none: fail-open)
@@ -647,7 +666,8 @@ class TakeInMixin(TakeInWaysMixin):
         elif config in (state.get("config"), state.get("config_shown")):
             if not here:
                 pr["repo"], pr["off"] = await asyncio.to_thread(git.pr_ready, copy.project)
-            pr["asks"] = None if pr["off"] else await self._pr_asks(copy, here)
+            asks = None if pr["off"] else await self._pr_asks(copy, here)
+            pr["asks"], pr["told"] = asks or (None, None)
         return pr
 
     async def _pr_waiting(
@@ -668,10 +688,12 @@ class TakeInMixin(TakeInWaysMixin):
         line = state.get("line") or copy.branch or ""  # (a refused commit's card has none)
         try:
             opened = await self._pull_request(
-                ctx, copy, look, pr["repo"] or "", line, sent, pr["config"]
+                ctx, copy, look, pr["repo"] or "", line, sent, pr["config"], said.get("words")
             )
         except git.Refused as exc:
             state["note"] = f"no pull request was opened: {exc}"
+            if sent.get("tip") == look["tip"]:  # (pushed: the fact stays with what it is of)
+                sent["note"] = state["note"]
             self._shown_again(ctx, merge_id, files, state)
             raise git.Refused(state["note"]) from None
         return await self._branch_in(ctx, merge_id, copy, look, files, state, said, opened)
@@ -685,10 +707,10 @@ class TakeInMixin(TakeInWaysMixin):
         files: dict,
         state: dict,
         said: dict,
-        done: str | dict,
+        done: dict,
     ) -> bool:
-        """`_merge_waiting`'s end where git merged the branch (`done`: its commit's id) or sent it
-        as a pull request (`done`: the card's commit step), as 0.1.13's merge ended (but
+        """`_merge_waiting`'s end where git merged the branch or sent it as a pull request (`done`:
+        the card's commit step - a merge's its message and commit), as 0.1.13's merge ended (but
         for its agent's copy, which is never touched: it may be at work again): the card closed as
         applied with its commit, its line's records "merged" (`_kept_closed`), the worktree
         removed - by its name - and the branch deleted, unless the user ticked "Keep this branch"
@@ -696,17 +718,17 @@ class TakeInMixin(TakeInWaysMixin):
         holds what git did not commit (`git.unsaved` - a file held back, one written later), said
         on the card; the branch stays where its tip is not what was merged."""
         runtime = self.settings.runtime_root
-        if isinstance(done, str):
+        if done["state"] == "committed":
             await self._seen_by_watchers(ctx, set(look["files"]))
             try:
-                holds = await asyncio.to_thread(git.summary, copy.project, done)
+                done["holds"] = await asyncio.to_thread(
+                    git.summary, copy.project, done["sha"] or ""
+                )
             except git.Refused:
-                holds = None  # (the merge stands: only what it holds goes unsaid)
+                done["holds"] = None  # (the merge stands: only what it holds goes unsaid)
             for one in files.values():
                 if one["state"] == "ready":
                     one["state"], one["note"] = "applied", None
-            line = _merge_line(ctx, copy, state)
-            done = {"state": "committed", "message": line, "sha": done or None, "holds": holds}
         done["notes"] = await self._keep_branch(copy, said, look["tip"])
         if done["state"] == "committed" and (state.get("sent") or {}).get("sha"):
             done["notes"] = [*(done["notes"] or []), SENT_STAYS.format(branch=copy.branch)]
@@ -1015,11 +1037,12 @@ class TakeInMixin(TakeInWaysMixin):
         if way not in WAYS:
             raise ToolError(f"way: one of {', '.join(WAYS)}")
         said = args.get("said") if isinstance(args.get("said"), str) else None
+        message = _message(args.get("message"), way)
         async with self._take_in_locks.setdefault(ctx.run_id, asyncio.Lock()):
             merge_id, answer = self._card(ctx, " ".join(name.split()))
             if merge_id is None:
                 return answer
-            return await self._take_kept(ctx, merge_id, said, way, call_id)
+            return await self._take_kept(ctx, merge_id, said, way, call_id, message)
 
     def _card(self: "AgentRunner", ctx: Ctx, named: str) -> tuple[str | None, str]:
         """The one card a take_in names, or none and the answer: by its handle ("Coder #3f2a91",
@@ -1071,6 +1094,7 @@ class TakeInMixin(TakeInWaysMixin):
         said: str | None,
         way: str = "merge",
         call_id: str = "",
+        message: str | None = None,
     ) -> str:
         """take_in of a waiting branch's card: what its Merge button calls (`decide_kept`) - or, by
         its `way`, its Open pull request, past the push's own asking (`_pr_asked`) - where nothing
@@ -1103,8 +1127,9 @@ class TakeInMixin(TakeInWaysMixin):
             if not state.get("pr_offered"):
                 return WAITS.format(why=f"a pull request cannot be opened: {NOT_ON_GITHUB}")
             line = (branch["branch"], state.get("into"))
-            return await self._pr_way(ctx, merge_id, name, said, steer, line, call_id)
-        return await to_its_end(self._taken_kept(ctx, merge_id, name, said, steer, []))
+            return await self._pr_way(ctx, merge_id, name, said, steer, line, call_id, message)
+        told = {"message": message}
+        return await to_its_end(self._taken_kept(ctx, merge_id, name, said, steer, [], told))
 
     async def _taken_kept(
         self: "AgentRunner",
@@ -1114,19 +1139,21 @@ class TakeInMixin(TakeInWaysMixin):
         said: str | None,
         steer: list[str],
         asked: list[tuple[str, str]],
+        told: dict,
     ) -> str:
         """`_take_kept`'s decision and its record: what its Take in button calls, then what the
         user's click is followed by (`_taken_said`). Stamped only with what this call brought in -
         a click of the user's on its way is theirs (`decide_kept` answers False). `steer`: its
         instruction files and files under .github, which go in as any file (`waiting.unheld`).
         `asked`: a pull request's commands, allowed (`_pr_asked`) - none: a merge. Its branch
-        stays here after it is sent (`keep_branch`: origin holds one squash commit of it)."""
+        stays here after it is sent (`keep_branch`: origin holds one squash commit of it).
+        `told`: take_in's `message`, and the pull request's words its card showed ("words")."""
         with self._factory() as session:
             before = _applied(session.get_one(Merge, merge_id))
         way = {"way": "pull_request", "keep_branch": True} if asked else {}
         try:
             decided = await self.decide_kept(
-                merge_id, "approve", said={"take_in": True, "steer": steer, **way}
+                merge_id, "approve", said={"take_in": True, "steer": steer, **way, **told}
             )
         except git.Refused as exc:  # (a waiting branch not merged, and why)
             if pushed := self._pr_failed(ctx, merge_id, asked, str(exc)):
@@ -1285,9 +1312,12 @@ def _pr_held(state: dict, pr: dict, look: dict, secret: list[str], unasked: bool
     return None
 
 
-def _merge_line(ctx: Ctx, copy: copies.Copy, state: dict) -> str:
-    """The squash's commit message: its task line - looked for, with the values its files are
-    (`_secret_forms`: a secret given since its card was made too); holding one, the plain form."""
+def _merge_line(ctx: Ctx, copy: copies.Copy, state: dict, message: str | None = None) -> str:
+    """The squash's commit message: take_in's `message`, masked (`pr_words.masked`) - else its
+    task line, looked for with the values its files are (`_secret_forms`: a secret given since its
+    card was made too); holding one, the plain form."""
+    if message:
+        return pr_words.masked(message, copy.every_secret())
     line = state.get("line") or copy.branch or ""
     if any(form in line.encode("utf-8") for form in _secret_forms(copy)):
         line = f"Take in {ctx.name}'s work"

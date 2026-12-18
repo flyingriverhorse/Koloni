@@ -60,17 +60,18 @@ TRACED = {"X-Trace": "1"}  # (a request with a header: its card waits at Full au
 AGENT_OVER = {"completed", "failed", "cancelled", "rejected", "interrupted"}
 # (.github/: a write that waits on its card at Full auto)
 FILES = ("a.txt", ".github/AGENTS.md", "docs/c.md")
-# (rg: a search of the whole folder while it holds a secret - a card at Full auto that offers a rule)
-COMMANDS = ("pytest -q", "npm test", "git status", "rg TODO", "python -m build")
+# (each a search of the whole folder while it holds a secret: a card at Full auto offering a rule)
+COMMANDS = ("rg TODO", "rg FIXME", "grep -rn TODO .", "rg -n XXX", "grep -r FIXME .")
 
 
 class Endless(ScriptedExecutor):
-    """Every command prints a line and exits: no process is started."""
+    """Every command prints a line and exits a second later: no process is started."""
 
     def __init__(self):
         super().__init__([])
 
     async def start(self, *args, **kwargs):
+        await asyncio.sleep(1.0)  # (its place held: else a limit of two seldom had a line)
         self.scripts.append(Script(["ok\n"]))
         return await super().start(*args, **kwargs)
 

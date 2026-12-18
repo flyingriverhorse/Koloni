@@ -883,7 +883,8 @@ function PicksCard({ values, set, from, providers }: Pick<CardsProps, 'values' |
       now={choice === 'all' ? 'Any in the team guide' : picksNames(providers, picks)}
     >
       <span className="q">
-        An agent that opens it may move it to another provider. It must say why; the card shows the reason.
+        An agent that opens it may move it to another provider. It says why, and the card shows the reason - or "no
+        reason given".
       </span>
       <div role="radiogroup" aria-label="May be picked for this role" className="role-opts">
         {PICKS.map(([one, title]) => (
