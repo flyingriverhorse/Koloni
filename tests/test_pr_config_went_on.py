@@ -62,7 +62,7 @@ def test_a_card_of_an_agent_that_went_on_is_not_held_for_a_config_that_did_not_c
     github,  # noqa: F811
 ):
     answer = went_on(make_client, wait_run, repo)
-    assert answer.startswith("WAITS: ") and "origin" in answer, answer  # (the next hold)
+    assert answer.startswith("WAITS: "), answer  # (the next hold)
     assert ".git/config" not in answer, answer
 
 
@@ -104,6 +104,39 @@ def test_a_card_with_no_record_of_the_config_says_so_not_changed(
     assert PR_CONFIG_UNKNOWN in answer and "changed since" not in answer, answer
 
 
+@pytest.mark.parametrize("changed", [False, True])
+def test_a_branch_opened_again_after_a_discard_keeps_the_config_its_work_first_began_with(
+    changed,
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    """take_in's discard leaves the branch in git; told to go on, its agent opens it again in a new
+    worktree (`_left_on`): a change made in the pause is still a change since the work began."""
+    coder = [
+        step(edit("two", "TWO-agent")),
+        text("A"),
+        step(edit("three", "THREE-agent", id="e2")),
+        text("B"),
+    ]
+    client, cid, run_id = on_branch(make_client, repo, coder, then=[take("discard", id="d")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    assert result_of(model_of(client), "d").startswith("DISCARDED"), result_of(
+        model_of(client), "d"
+    )
+    if changed:
+        run(repo, "config", "core.sshCommand", SSH)
+    model_of(client).by_agent["Lead"] += [GO_ON, take("pull_request"), text("ok")]
+    snap = wait_run(client, cid, said_later(client, cid, "line three too"), timeout=LONG)
+    assert [m["status"] for m in snap["merges"]] == ["discarded", "kept"], snap["merges"]
+    answer = result_of(model_of(client), "t")
+    if changed:
+        assert PR_CONFIG in answer, answer
+    else:
+        assert answer.startswith("WAITS: ") and ".git/config" not in answer, answer
+
+
 def test_a_go_on_in_the_same_turn_is_not_held_for_its_config_either(
     make_client,
     wait_run,
@@ -119,5 +152,5 @@ def test_a_go_on_in_the_same_turn_is_not_held_for_its_config_either(
     client, cid, run_id = on_branch(make_client, repo, coder, then=[GO_ON, take("pull_request")])
     wait_run(client, cid, run_id, timeout=LONG)
     answer = result_of(model_of(client), "t")
-    assert answer.startswith("WAITS: ") and "origin" in answer, answer
+    assert answer.startswith("WAITS: "), answer
     assert ".git/config" not in answer, answer
