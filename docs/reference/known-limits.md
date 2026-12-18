@@ -327,9 +327,14 @@ messages.
   commands - goes to the judge.
 - A project whose git tracks a file named as a secret, or holds one in a commit: a git read at the
   project's top (`git log -p`, `git diff`, `git show <commit>`) is not asked about nor sent to the
-  judge, for any agent, and prints that file's lines to the model as they are. KOLONİ hides only the
-  values of this machine's secret variables and of secrets given in the chat. A line that names the
-  file (`git show HEAD:.env`) waits on a card.
+  judge, for any agent, and prints that file's lines to the model. KOLONİ's mask hides the values of
+  this machine's secret variables, secrets given in the chat and values it knows by their shape (an
+  `API_KEY=…` or `aws_secret_access_key = …` line, the password in `postgres://user:pw@…`) - not every
+  value (`PASSWORD=hunter2` passes). A line that names the file (`git show HEAD:.env`) waits on a card.
+- A plain read through a link or junction that leads out of the project, or onto a secret-named folder
+  in it, runs unasked and is not sent to the judge (`cat out/data.txt`); `read_file` refuses or asks
+  for the same path. Making such a link by a command is asked on a card; one a repository carries is
+  not.
 - A `git diff` or `git status` command at the project's top runs unasked as a read at every level, and git
   runs a clean filter your git settings name on a changed file whose attributes (`.gitattributes`, which an
   agent may write) name it. The `git` tool asks first in that case; a typed `git diff` does not yet. The

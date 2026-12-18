@@ -154,7 +154,12 @@ def test_every_line_is_read_as_written_too():
 
 def test_a_file_named_secret_is_no_plain_read():
     # (k-duzelt-away's review: secret.txt and secrets.txt are secrets' names - asked at every level)
-    for line in ["cat secret.txt", "cat secrets.txt", "head -n 5 out/secret.txt"]:
+    for line in [
+        "cat secret.txt",
+        "cat secrets.txt",
+        "head -n 5 out/secret.txt",
+        "git show HEAD:.env",
+    ]:
         assert commands.names_secret(line) and not commands.only_reads(line), line
 
 
@@ -163,5 +168,13 @@ def test_a_secrets_name_in_quoted_pieces_or_escaped_is_a_secrets_name():
     # and in sh `.e\nv` is `.env` too: the project's own .env so named is asked at every level)
     for line in ["cat .e'nv'", 'cat ".e"nv', r"type .\.e'nv'", r"cat .e\nv"]:
         assert commands.names_secret(line), line
-    for line in [r"type src\a.py", "cat src/a.py"]:
+    # (and the plain forms are plain reads, an option's value and a quoted name too)
+    for line in [
+        r"type src\a.py",
+        "cat src/a.py",
+        "cat 'README.md'",
+        "Get-Content -Path:'README.md'",
+        "grep --file=README.md README.md",
+    ]:
         assert not commands.names_secret(line), line
+        assert commands.only_reads(line), line

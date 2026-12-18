@@ -61,6 +61,41 @@ def test_a_run_of_kolonis_runs_only_where_what_it_writes_can_be_put_back():
     assert "could not put back" in said and "htmlcov/index.html" in said, said
 
 
+def test_a_runs_put_back_in_a_real_copy_keeps_the_work_and_drops_its_report(tmp_path):
+    # (Code style's run: what it wrote in the copy - a report, a tool's fix - is put back to the
+    # copy as it was before it, the agent's work in it kept)
+    import asyncio
+
+    from app.agent.ctx import Ctx
+    from app.agent.review_mixin import ReviewMixin
+    from app.workspace import copies
+
+    project, runtime = tmp_path / "proj", tmp_path / "rt"
+    project.mkdir()
+    runtime.mkdir()
+    (project / "calc.py").write_text("x = 1\n", encoding="utf-8")
+    copy = copies.make(project, runtime, "style")
+    ctx = Ctx("r", "c", "x", "lead", "Lead", (), 1)
+
+    class Runner:
+        _look_untrace = ReviewMixin._look_untrace
+
+    async def go():
+        (copy.root / "calc.py").write_text("x = 2  # the work\n", encoding="utf-8")
+        trace = await ReviewMixin._look_trace(copy)
+        (copy.root / "report.xml").write_text("<r/>\n", encoding="utf-8")
+        (copy.root / "calc.py").write_text("x = 3  # the tool's fix\n", encoding="utf-8")
+        return await Runner()._look_untrace(ctx, trace)
+
+    try:
+        assert asyncio.run(go()) == ""
+        assert [path for path, _kind, _state in copy.changes()] == ["calc.py"], copy.changes()
+        assert (copy.root / "calc.py").read_text(encoding="utf-8") == "x = 2  # the work\n"
+        assert not (copy.root / "report.xml").exists()
+    finally:
+        copies.remove(runtime, "style")
+
+
 def test_a_run_waiting_for_the_machine_holds_up_no_other_run_in_its_copy(
     make_client, tmp_path, monkeypatch
 ):
@@ -137,7 +172,7 @@ TICK = 0.016  # (one tick of Windows' clock, ~15.6 ms)
 
 def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_took(tmp_path):
     # (review of k-onceki-017: a run that had the app-wide slot waited for its copy's window with
-    # no bound - every other run of KOLONİ's stood behind a look's long command; and its window was
+    # no bound - every other run of KOLONİ's stood behind another's long run; and its window was
     # let go by the lock its key found then, which a junction's path could make another one)
     import asyncio
 
@@ -163,7 +198,7 @@ def test_a_runs_window_waits_no_longer_than_its_wait_and_lets_go_of_the_lock_it_
 
     async def go():
         held = runner._copy_lock(copy)
-        await held.acquire()  # (a look's command in the copy)
+        await held.acquire()  # (another run of KOLONİ's in the copy)
         taken: list[bool] = []
         with pytest.raises(ToolError, match=SLOT_BUSY):
             await runner._window_open(copy, {}, 0.05, taken)
@@ -221,7 +256,7 @@ def test_code_styles_window_waits_no_longer_than_its_time_and_says_the_copy_busy
 
     async def go():
         held = runner._copy_lock(copy)
-        await held.acquire()  # (a look's command in the copy)
+        await held.acquire()  # (another run of KOLONİ's in the copy)
         async with runner._copy_window(copy, 0.05) as busy:
             assert busy == COPY_BUSY
         held.release()

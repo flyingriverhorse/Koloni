@@ -3,9 +3,9 @@ built-in ones, the user's to untick - and each goes the way any agent's does whe
 place's own asks, the harm list, Full auto's judge, a card (k-dokum-21: the list of reads it was
 held to, and every exemption, went). What stays is where it works: where the work is - the
 project for one the Orchestrator opens, its opener's working copy otherwise - with no copy or
-branch of its own (`ReviewMixin._looks_in_place`); in another's copy what its command wrote is put
-back after it (`_look_kept`). Where the user gave its role a tool that writes a file, it is an
-agent that writes, as any."""
+branch of its own (`ReviewMixin._looks_in_place`); in another's copy what its command writes stays
+there, on that agent's branch and card, as any agent's. Where the user gave its role a tool that
+writes a file, it is an agent that writes, as any."""
 
 import json
 import time

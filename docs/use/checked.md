@@ -243,15 +243,17 @@ there; one an agent opens works in that agent's working copy - a team lead's wor
 puts back what its command writes, as in a Claude Code session: in a team lead's working copy it stays
 on that lead's branch, on its card - a stash, a branch switch and an install into a linked folder wait
 on a card there first, as for any agent; in the project it stays, as the Orchestrator's command's does,
-and a page or picture it made shows beside the chat.
+and a page or picture it made shows beside the chat. In a shared working copy neither the card nor the
+commit says which agent's command wrote a file: the Reviewer's command row in the chat does.
 
 On a CLI that works with tools of its own, the tile means the CLI's own shell: on Claude Code the
-Reviewer has its Bash (asked through KOLONİ, as any agent's), its Write and Edit still withheld; on Codex
+Reviewer has its Bash (asked through KOLONİ, as any agent's); Write and Edit stay withheld; on Codex
 it has its shell in the read-only sandbox, started where it works, and a read of a file there (an
 untracked `.env` too) that Codex's own rules allow runs without KOLONİ being asked - as for an
 Orchestrator on Codex. On agy (**Reads** with its own tools) a Reviewer with **Run commands** is no
 recipe step, as a Tester there never was: untick **Run commands** on it, or run it on another provider.
-Untick **Run commands** for the old behaviour: it then reads only, started read-only where a CLI can be.
+Unticked, it runs no command at all - not the git reads and approved tests the Reviewer of 0.2.0 ran -
+and reads with its file tools only, started read-only where a CLI can be.
 
 Its report and findings go to the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks
 runs none", or names who looked - any agent of a Check role (the category on its role's page, a

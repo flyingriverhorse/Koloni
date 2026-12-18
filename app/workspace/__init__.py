@@ -1296,11 +1296,6 @@ def secret_files(root: Path) -> list[str]:
     return found
 
 
-def secret_held(root: Path) -> str | None:
-    """The first of `secret_files`, or None."""
-    return next(iter(secret_files(root)), None)
-
-
 # The agents' scratch in a project (`koloni.scratch`).
 SCRATCH = ".koloni/tmp"
 # The folders of `.koloni/` that are no settings, by their names there - named in a
