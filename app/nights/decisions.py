@@ -11,9 +11,9 @@ changed or hidden by an agent. The judge's "fine" on a command is counted, not l
 push that went on it and on the user's own sentence (`_pushed_row`). Agents' and
 models' words are masked, cut and marked where they read like orders (`said`); they are shown,
 never given to an agent as orders.
-shortcut: read from the records, a row leaves the log where its record changes - the user's own
-Change, and Change and redo, clear the Orchestrator's why (`app.api.questions.change`,
-`app.nights.redo`), and a task you turned down - one it added, by its row's Change; one it turned
+shortcut: read from the records, a row leaves the log where its record changes - the user's
+Change and redo clears the Orchestrator's why (`app.nights.redo`; an earlier version's Change
+did too), and a task you turned down - one it added, by its row's Change; one it turned
 down, rejected on To-do - is deleted (`backlog.decide`); give decisions a table of their own if
 the log must keep those."""
 
@@ -115,10 +115,9 @@ def utc(at: datetime) -> datetime:
 
 
 def offered(question: Question) -> list[str]:
-    """The other answers a card's row offers for Change and for Change and redo, each as it is
-    kept: only one shown as it is, none masked, cut or marked. Change and redo takes nothing else
-    (`redo._allowed`); Change itself (`app.api.questions.change`) takes any other of its
-    options, or any words where it has none."""
+    """The other answers a card's row offers for Change and redo, each as it is kept: only one
+    shown as it is, none masked, cut or marked. Change and redo takes nothing else
+    (`redo._allowed`)."""
     return [one for one in question.options or [] if one != question.answer and said(one) == one]
 
 

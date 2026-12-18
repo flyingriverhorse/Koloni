@@ -595,6 +595,61 @@ def test_ask_the_orchestrator_is_the_leads_question_the_orchestrator_answers_or_
     assert not [s["id"] for s in row(snap)["steps"] if s["asks"]], row(snap)["steps"]
 
 
+def test_ask_the_orchestrator_not_approved_its_step_is_done_again(
+    make_client, wait_run, project_dir
+):
+    """k-soru-2: the row moved on as the step's agents ended - the Orchestrator's "not approved"
+    has its lead open the step's role again (outside the team too, as the step's was), as the
+    row's agent in no step, then go on."""
+    client, _model = make_client(
+        {
+            "Lead": [
+                spawn(LEAD, "the user's message", "l1"),
+                approves(words="Not approved: write the spec again, shorter."),
+                text("its lead goes on"),
+                text("its lead reports"),
+            ],
+            LEAD: [
+                spawn("Spec writer", "write the spec", "s1"),
+                asks_approval(),
+                spawn("Spec writer", "write the spec again, shorter", "s2"),
+                spawn("Coder", "build it", "c1"),
+                text("done"),
+            ],
+            "Spec writer": [text("the spec")],
+            "Spec writer 2": [text("the shorter spec")],
+            "Coder": [step(write("a.py", "a\n")), text("built")],
+        }
+    )
+    recipe = made(
+        client,
+        "Spec first",
+        graph(
+            [
+                part("spec", "Write the spec", {"role": "Spec writer"}, ask_me=True),
+                part("build", "Build it", {"role": "Coder"}),
+            ],
+            [("start", "spec"), ("spec", "build"), ("build", "end")],
+        ),
+    )
+    cid, run_id = begin(
+        client,
+        project_dir,
+        mode="full_auto",
+        spawn_approval="never",
+        teams_mode="manual",
+        teams=[{"team_id": teams_of(client)["Web app"]["id"], "recipe_id": recipe["id"]}],
+    )
+    snap = wait_run(client, cid, run_id, timeout=20)
+    again = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "s2")
+    assert again["status"] == "succeeded", again["result"]
+    assert (row(snap)["status"], strip(row(snap))) == (
+        "done",
+        [("spec", "done", 0), ("build", "done", 0), ("end", "done", 0)],
+    ), row(snap)
+    assert snap["questions"] == [] and (project_dir / "a.py").exists()
+
+
 def test_at_full_auto_a_failed_step_is_tried_once_more_then_skipped_with_no_card(
     make_client, wait_run, project_dir
 ):

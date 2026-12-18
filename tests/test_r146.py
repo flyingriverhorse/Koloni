@@ -102,7 +102,7 @@ def test_a_later_steps_role_moves_the_row_on_and_that_steps_ask_the_orchestrator
     # told to ask the Orchestrator (k-soru-2: its own question, no card), and asks it. (Before, the
     # row stayed at Build it, those agents in no step, the three drawn skipped and Ship it's Ask me
     # never asked.)
-    from app.agent import ASK_ME_STEP
+    from app.agent import ASK_ME_LAST
     from tests.test_recipe_run_scenarios import approves, asks_approval, made
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
@@ -148,7 +148,7 @@ def test_a_later_steps_role_moves_the_row_on_and_that_steps_ask_the_orchestrator
     assert (state["status"], state["why"]) == ("done", "Build it was not run as a step")
     assert snap["questions"] == []  # (no card: the lead's question went to the Orchestrator)
     shipped = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "t1")
-    assert ASK_ME_STEP.format(step="Ship it") in shipped["result"], shipped["result"]
+    assert ASK_ME_LAST.format(step="Ship it") in shipped["result"], shipped["result"]  # (its last)
     # (Its lead was told which step needs the Orchestrator's approval, and how to leave the order
     # past it.)
     lead_task = next(a["task"] for a in snap["agents"] if a["name"] == LEAD)

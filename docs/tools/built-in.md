@@ -60,7 +60,7 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 | **Commands** | Run commands (asks) |
 | **Web** | Search the web (asks) · Web requests (asks) · Read pages (asks) |
 | **Browser** | Open a page (asks) · Screenshots · Click · Type · Press keys · Scroll · Read the page · Console |
-| **Team** | Notify you · Open sub-agents · New roles (asks) · New skills (asks) · Ask you · Message agents · Discussions · Leave notes · Read notes |
+| **Team** | Notify you · Open sub-agents · New roles (asks) · New skills (asks) · Ask questions (the Orchestrator's come to you, an agent's go to the Orchestrator) · Message agents · Discussions · Leave notes · Read notes |
 | **To-do** | Read the To-do list · Add tasks · Change tasks |
 | **Memory** | Remember · Recall |
 

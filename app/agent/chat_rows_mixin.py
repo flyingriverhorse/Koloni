@@ -381,7 +381,11 @@ class ChatRowsMixin:
                 continue
             narrowed = True
             # (And the roles of the steps it moved past: the row's agents in no step since.)
-            allowed |= recipe_run.allowed(state) | recipe_moves.passed_roles(state)
+            allowed |= (
+                recipe_run.allowed(state)
+                | recipe_moves.passed_roles(state)
+                | recipe_moves.asked_roles(state)  # (Ask the Orchestrator: done again)
+            )
             said.append(self._where(team.name, state, _cli(ctx)))
         busy = [  # (a lead at work for an earlier answer: not one to open again, `_start_runs`)
             why

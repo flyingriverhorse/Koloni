@@ -416,6 +416,11 @@ ASK_ME_STEP = (
     "with ask_user whether its work is approved, and go on or have the step done again as it "
     "answers."
 )
+# ...where it was the recipe's last step: before the lead's report.
+ASK_ME_LAST = (
+    "{step} is marked Ask the Orchestrator: before you report, ask the Orchestrator with ask_user "
+    "whether its work is approved, and report or have the step done again as it answers."
+)
 # A chat's title before a message names it.
 NEW_CONVERSATION = "New conversation"
 # The tools that send something out, where the planted test key is looked for (MCP's too, by "__").
@@ -5082,7 +5087,8 @@ class AgentRunner(
             said = self._part_over(child, state)
             if asks:
                 state["asks"] = part
-                said = f"{ASK_ME_STEP.format(step=name)} {said}".rstrip()
+                told = ASK_ME_STEP if state["status"] == recipe_run.RUNNING else ASK_ME_LAST
+                said = f"{told.format(step=name)} {said}".rstrip()
         return said, ask
 
     def _on_row(

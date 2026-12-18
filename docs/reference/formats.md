@@ -30,7 +30,7 @@ hand. A file KOLONİ cannot read is listed with the reason.
 - **name**: 1 to 60 characters.
 - **Ids**: letters, digits, `_` and `-`, at most 40. `start` is the user's message.
 - **steps** (at most 60): `id`, `name`, `who`, and optionally `done_when` (`done` or `no_findings`),
-  `if_fails` (`ask` or `stop`), `ask_me` (true or false), `group` (a group's id), `when` (`"problem"`:
+  `if_fails` (`ask` or `stop`), `ask_me` (true or false: the step is marked **Ask the Orchestrator** - the key keeps its old name), `group` (a group's id), `when` (`"problem"`:
   only if the step before found a problem), `pos` (`{"x", "y"}` in the recipe editor).
 - **who** is one of:
     - `{"role": "Coder", "most": 2}`: a role, with at most 1 to 5 agents;

@@ -9,6 +9,7 @@ import asyncio
 
 from app.agent.context_mixin import USER_AWAY
 from app.agent.lead_questions import LEAD_ANSWER
+from app.agent.push_words import timeline
 from app.agent.questions_mixin import AWAY_LEFT, RECORDED, WENT_ON_LINE
 from app.teams.team import quoted
 from tests.test_agent_writes import wait_status
@@ -72,6 +73,12 @@ def test_unanswered_in_its_minutes_the_orchestrators_question_comes_back_to_it(
     # (closed: a late answer is no longer taken)
     assert answer(client, question["id"], "strict").status_code == 409
     assert len(model.calls_of["Lead"]) == 2
+    # (no answer of the user's on record: nothing that reads their words - the push judge's
+    # timeline - takes the question or what the Orchestrator was told)
+    with client.app.state.session_factory() as session:
+        said = timeline(session, cid)
+    assert not [one for one in said if "Strict or lenient?" in str(one)], said
+    assert not [one for one in said if "has not answered" in str(one)], said
 
 
 def test_at_waits_the_orchestrators_question_waits_for_the_user(make_client, wait_run, project_dir):
