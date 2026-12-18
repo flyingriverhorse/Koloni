@@ -21,12 +21,21 @@ from app.agent.proof_mixin import Proof
 from app.agent.take_in_mixin import TakeInMixin
 from app.agent.together_mixin import TogetherMixin
 from app.checked import ci_checks
-from app.db.models import Conversation, Memory, Message, Project, Run, ToolCall, project_of
+from app.db.models import (
+    Conversation,
+    Memory,
+    Message,
+    Project,
+    Provider,
+    Run,
+    ToolCall,
+    project_of,
+)
 from app.db.turn_models import NotedDecision
 from app.judge import injection, masking, push_judge
 from app.llm import model_native
 from app.llm.model_client import OwnStop
-from app.llm.providers import ask_once
+from app.llm.providers import ask_once, per_token
 from app.memory import preference_words
 from app.shapes.serialize import message_out
 from app.teams.roles import LEAD, find_role
@@ -74,7 +83,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
         """`_at_work_init`'s part for the Orchestrator's own tools."""
         # The Orchestrator whose plan is shown, by its turn - its plan goes with the turn.
         self._planned: dict[str, Ctx] = {}
-        # How many times the advisor was asked, by the turn (`advisor.ASKS_MOST`).
+        # How many times an advisor paid per token was asked, by the turn (`advisor.asks_most`).
         self._advised: dict[str, int] = {}
         # Whether gh is installed and the project's origin is on GitHub, by the turn.
         self._on_github: dict[str, bool] = {}
@@ -269,9 +278,11 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
     # --- ask_advisor ---------------------------------------------------------------
 
     async def _ask_advisor(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
-        """The ask_advisor tool: a second model's advice, at most `advisor.ASKS_MOST` times a turn
-        (counted as it is asked, before anything is awaited: a CLI may call twice at once; one
-        more is refused, `advisor.TOO_MANY`, as is a missing `question` or `summary`). Who is asked
+        """The ask_advisor tool: a second model's advice. An advisor paid per token
+        (`providers.per_token`) is asked at most the user's `advisor.asks_most` times a turn
+        (counted once it is picked, before anything is awaited: a CLI may call twice at once; one
+        more is refused, `advisor.TOO_MANY`); one on a subscription, a plan or this machine is
+        never counted. A missing `question` or `summary` is refused. Who is asked
         is `advisor.pick`'s - only a model that answers with its tools off, on another provider
         than the Orchestrator's unless the user chose it - and what it is sent is masked, as data
         (`advisor.prompt`); its request is KOLONİ's own in the turn (`_own_request`: under its
@@ -285,10 +296,6 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             raise ToolError("missing required argument: question")
         if not isinstance(summary, str):
             raise ToolError("missing required argument: summary")
-        asked = self._advised.get(ctx.run_id, 0)
-        if asked >= advisor.ASKS_MOST:
-            raise ToolError(advisor.TOO_MANY)
-        self._advised[ctx.run_id] = asked + 1
         found = self._advisor_of(ctx)
         if found == advisor.NO_MODEL:
             return advisor.NOT_NOW.format(why=found)
@@ -297,7 +304,12 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             # it would learn when Full auto's judge is off, and time its commands)
             self._koloni_line(ctx.cid, ctx.run_id, advisor.NOT_ASKED_SAID.format(why=found))
             return advisor.NOT_NOW_PLAIN
-        asking, mode, steps = found
+        asking, mode, steps, paid, most = found
+        if paid:  # (none awaited since it was picked: two asks at once are both counted)
+            asked = self._advised.get(ctx.run_id, 0)
+            if most is not None and asked >= most:
+                raise ToolError(advisor.TOO_MANY.format(most=most))
+            self._advised[ctx.run_id] = asked + 1
         mask = advisor.mask  # (`\\"` read as `"`: escaped JSON hid a secret's shape)
         at_work = self._still_at_work(ctx)
         sent = advisor.prompt(
@@ -316,9 +328,12 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             who=f"{asking.provider} · {asking.model_name}", answer=marked + quoted(answer)
         )
 
-    def _advisor_of(self: "AgentRunner", ctx: Ctx) -> "tuple[Ctx, str | None, list[str]] | str":
-        """Whom the advisor is now, how its provider runs, and the Orchestrator's last steps to
-        send it - or why none can be asked (`_risk_no_room`'s, as Full auto's judge is held)."""
+    def _advisor_of(
+        self: "AgentRunner", ctx: Ctx
+    ) -> "tuple[Ctx, str | None, list[str], bool, int | None] | str":
+        """Whom the advisor is now, how its provider runs, the Orchestrator's last steps to send
+        it, whether it is paid per token and the user's most asks of such a one (None: no limit) -
+        or why none can be asked (`_risk_no_room`'s, as Full auto's judge is held)."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             try:
@@ -334,6 +349,8 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             if project is not None and (why := self._risk_no_room(session, ctx, picked, project)):
                 return why
             asking, mode = self._on(session, ctx, *picked)
+            paid = per_token(session.get_one(Provider, picked[0].provider_id))
+            most = advisor.asks_most(session)
             calls = session.execute(
                 select(ToolCall.name, ToolCall.arguments, ToolCall.status, ToolCall.result)
                 .where(
@@ -350,7 +367,7 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             + advisor.masked_call(result or "")
             for name, arguments, status, result in reversed(calls)
         ]
-        return asking, mode, steps
+        return asking, mode, steps, paid, most
 
     async def _advice(
         self: "AgentRunner", ctx: Ctx, asking: Ctx, mode: str | None, sent: str

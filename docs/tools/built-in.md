@@ -173,8 +173,8 @@ command that keeps running): it goes on at once and is told when each ends. With
 runs - to read it with `command_output`, stop it with `stop_command`, or let it run ([Talk while agents
 work](../use/talk-while-agents-work.md#agents-in-the-background)). Beside them it has
 **agents_at_work** (who of the chat is at work, since when, what each waits for and last said), **update_plan** (its
-plan shown to you, an API model's), **ask_advisor** (a second model's advice, three times an answer: your
-**Advisor model**, else another provider's), **note_decision** (a decision it took for you, a row of
+plan shown to you, an API model's), **ask_advisor** (a second model's advice - where it is paid per token, three times an
+answer unless your setting says otherwise: your **Advisor model**, else another provider's), **note_decision** (a decision it took for you, a row of
 **Decided for you**), **suggest_preference** (your own sentence of the message it answers, with its call: only for
 this task - not kept -, for this project - a card: **This project** / **Every project** -, or for every
 project - added to Your preferences with **Undo**, or on the card, as you set it), **take_in** (an agent's

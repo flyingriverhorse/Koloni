@@ -14,8 +14,9 @@ a command, open a sub-agent. The tools run, and the next step reads what they ga
 - A CLI run **One session per agent** takes one step for each message it writes.
 - A CLI working with its own tools (**Native**) takes steps KOLONİ does not see: it sees its calls of
   KOLONİ's tools, and what it spent when it ends. See [Set up a CLI](../models/setup-cli.md#how-it-runs).
-- The Orchestrator's `ask_advisor` has a limit for each answer: 3 asks; past them a call is refused
-  and it goes on. See
+- The Orchestrator's `ask_advisor`, where the advisor is paid per token, has a limit for each answer: 3 asks
+  unless you change **Advisor asks in one answer, where it is paid per token** (empty: no limit); past them a call is
+  refused and it goes on. An advisor on a subscription is not counted. See
   [What the Orchestrator has while its agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
 - A speaker in a discussion counts no steps either: its speech ends when its model ends it, and the
   discussion's rounds and token budget hold the talk ([Discussions](discussions.md#when-it-ends)).

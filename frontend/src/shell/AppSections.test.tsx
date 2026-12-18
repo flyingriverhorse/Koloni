@@ -235,7 +235,7 @@ test('the sections say they are every chat’s; a plain chat lists no slash comm
   // (its More: the four rows that were The app's Agents' and Check by kind of work - and no slash commands, with no folder
   // to keep them for)
   expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 5 settings, all at their defaults',
+    'More · 6 settings, all at their defaults',
   )
   expect(screen.queryByRole('heading', { name: 'Slash commands' })).toBeNull()
   await choose(/^When you’re asked/)
@@ -245,7 +245,7 @@ test('the sections say they are every chat’s; a plain chat lists no slash comm
   vi.spyOn(api, 'get').mockResolvedValue([] as never)
   renderApp(vi.fn())
   await userEvent.click(screen.getByRole('button', { name: /^How agents work/ }))
-  expect(screen.getByRole('button', { name: /^More · 6 settings/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^More · 7 settings/ })).toBeInTheDocument()
 })
 
 test('a field of the sections that were This project’s, changed elsewhere, shows its new value unless typed in: a Save never sends an old one back', async () => {
@@ -489,4 +489,23 @@ test('a row that could not be read is named in the alert, by its label', async (
   })
   renderApp()
   expect(await screen.findByRole('alert')).toHaveTextContent('Summarise a long context at (%) could not be read: down')
+})
+
+test('the advisor’s asks in one answer where it is paid per token: 3 by default, a number, or empty for No limit (0.2.1)', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (path: string) => (APP_ROWS[path] ?? []) as never)
+  const put = vi.spyOn(api, 'put').mockImplementation(async (_path: string, body: unknown) => body as never)
+  renderApp(vi.fn().mockResolvedValue(undefined))
+  await choose(/^How agents work/)
+  const box = screen.getByLabelText('Advisor asks in one answer, where it is paid per token')
+  await vi.waitFor(() => expect(box).toBeEnabled())
+  expect(box).toHaveValue('3')
+  expect(box).toHaveAttribute('placeholder', 'No limit')
+  await userEvent.clear(box)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(put).toHaveBeenLastCalledWith('/advisor/asks', { asks_most: null })
+  // (its More's button says it once it is not the default)
+  expect(await screen.findByText(/Advisor asks per answer no limit/)).toBeInTheDocument()
+  await userEvent.type(box, '5')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(put).toHaveBeenLastCalledWith('/advisor/asks', { asks_most: 5 })
 })
