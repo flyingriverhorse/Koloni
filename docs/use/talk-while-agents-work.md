@@ -193,7 +193,7 @@ Claude Code session does:
   run at Full auto. KOLONİ's own tools go as always. That holds for
   the woken answer's own Orchestrator only: a sub-agent of it, and an agent that lives past the answer,
   use their own tools as in any answer - on Claude Code run **Native** with **Use my own Claude Code setup**
-  at Full auto they run. agy does not wake yet: an agy Orchestrator
+  at Full auto they run, but for a tool of your own MCP servers, which waits on a card. agy does not wake yet: an agy Orchestrator
   waits for its agents and reads their reports in its answer.
 - **What a wake costs.** Each report wakes one full run of the CLI on your plan. With no token limit set
   for one message (the default) nothing but your plan's own limit bounds a chain of reports. Copilot run
