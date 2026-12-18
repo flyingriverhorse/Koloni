@@ -491,7 +491,7 @@ def _pushed_row(
 def _secret_names(judged: dict) -> str:
     """The files named like secrets a push sent, as its row names them (`_pushed_row`)."""
     names = judged.get("secrets")
-    return ", ".join(said(str(one)) for one in names[:5]) if isinstance(names, list) else ""
+    return ", ".join(said(str(one)) or "" for one in names[:5]) if isinstance(names, list) else ""
 
 
 def _went_on(judged: dict, what: str) -> str:
