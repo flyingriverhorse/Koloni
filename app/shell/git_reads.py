@@ -98,8 +98,9 @@ def looks(rest: list[str]) -> bool:
 # G48 (live: a Reviewer's `git grep -n x koloni/coder-a368e5 -- app tests` was refused): `git grep`
 # reads what git tracks, or a tree-ish's files. Never its options that run a program (`-O`,
 # `--open-files-in-pager`: a pager), read what git does not track (`--untracked`,
-# `--no-exclude-standard`: an ignored `.env` too; `--no-index`, `NEVER`), another repository (`--recurse-submodules`), or patterns
-# from a file (`-f`, `--file`) - by any prefix git takes of them (`--open`, `--untr`).
+# `--no-exclude-standard`: an ignored `.env` too; `--no-index`, `NEVER`), another repository
+# (`--recurse-submodules`), or patterns from a file (`-f`, `--file`) - by any prefix git takes of
+# them (`--open`, `--untr`).
 GREP_NEVER = (
     "--open-files-in-pager",
     "--untracked",
