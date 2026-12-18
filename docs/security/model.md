@@ -468,8 +468,9 @@ What is not framed:
   answered, what already went out, the work in hand, who started the answer, what you pasted or showed
   in a fence - and turns its yes into a no only on its own fields; a weaker judge model can be talked
   into a yes by text shown in the chat, and the push is on the record with its quote and reason. Code
-  holds what leaves the machine: a secret by its name in what it sends, and as mechanics a line KOLONİ
-  cannot read, git's settings or origin's
+  holds what leaves the machine as mechanics: a secret's value it knows in what it sends (a file named
+  like a secret is shown to the judge, and refused only where the last look finds one it was not
+  shown), a line KOLONİ cannot read, git's settings or origin's
   address changed in the answer, a symbolic ref, an origin in the project, another branch than the one
   checked out, a force push over a commit this branch never held, a CLI's own push, a push from an
   agent's copy where git holds none of its work - each refused, saying why; and what leaves is what was

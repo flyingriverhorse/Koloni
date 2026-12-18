@@ -75,6 +75,7 @@ class Asked(NamedTuple):
     digest: str = ""
     model: str = ""
     held: bool = False  # (a no of KOLONİ's own, no answer of the judge's: `NOT_LOOKED_KIND`)
+    secrets: tuple[str, ...] = ()  # (the files named like secrets the question showed: `_named_in`)
 
 
 def _answered(answer: str | None, model: str) -> Asked:
@@ -90,6 +91,14 @@ def _answered(answer: str | None, model: str) -> Asked:
     return (
         Asked(leave=leave, model=model) if leave is not None else Asked(no=masked(why), model=model)
     )
+
+
+def _secrets_sent(root: Path, sends: str, remote: str) -> list[str]:
+    """The files named like secrets a push of `sends` brings in, by this repository's refs of
+    `remote` (`git_tool_mixin._secret_in_push`, no network). git.Refused where git does not say."""
+    from app.agent.git_tool_mixin import _secret_in_push  # (a cycle: by `app.agent`)
+
+    return _secret_in_push(root, {"remote": remote, "to": "", "publish": True}, None, sends)
 
 
 class JudgeMixin:
@@ -230,7 +239,8 @@ class JudgeMixin:
         by: list[str | None] = []
         answer = await self._judge_said(ctx, *picked, asked, by)
         model = (by[0] if by else None) or picked[0].model_name or ""
-        return _answered(answer, model)._replace(digest=digest)
+        shown = tuple(described.get("secrets") or ())
+        return _answered(answer, model)._replace(digest=digest, secrets=shown)
 
     @staticmethod
     def _started_by(session, run_id: str) -> str:
@@ -290,6 +300,11 @@ class JudgeMixin:
                 if sends
                 else []
             )
+        # (the files named like secrets it sends, as this repository's refs of the remote have it
+        # - no network before the yes; the last look asks the remote: `_named_in`)
+        secrets = push.get("secrets")
+        if secrets is None:
+            secrets = await asyncio.to_thread(_secrets_sent, root, sends, remote) if sends else []
         return {
             **push,
             "commits": commits,
@@ -298,6 +313,7 @@ class JudgeMixin:
             "gone": list(start.get("gone") or ()),
             "woken": woken,
             "github": [raw.hidden(one) for one in github],
+            "secrets": [raw.hidden(one) for one in secrets],
         }
 
     def _push_turn(self: "AgentRunner", session, ctx: Ctx) -> str | None:

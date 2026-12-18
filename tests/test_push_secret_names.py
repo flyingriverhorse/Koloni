@@ -1,7 +1,8 @@
 """A secret by its name in what a push brings in (0.2.0): the git tool's push refuses it; a typed
-`git push` the push question let go at Full auto (`RiskJudgeMixin._push_goes`, 0.2.1: one key)
-takes the git tool's last look (`git_tool_mixin._looked_again`) and is refused where it finds one,
-or cannot read what the push sends; a push that is still a card (Full auto's judge switched off)
+`git push` at Full auto (`RiskJudgeMixin._push_goes`, 0.2.1: one key) shows the files to the push
+question as a fact - since 20 Dec 2026 the judge's to weigh, no hold - and takes the git tool's
+last look by what the remote holds (`_named_in`), refused only where it finds one the judge was not
+shown, or cannot read what the push sends; a push that is still a card (Full auto's judge switched off)
 or refused says what this repository's record of the remote shows it brings in, on its call
 (`git_tool_mixin.push_named`). Names only: never a value, each on one line. Real git, a bare origin
 in a temp folder; no model."""
@@ -11,8 +12,8 @@ import subprocess
 import pytest
 
 from app import git as app_git
-from app.agent.git_tool_mixin import FETCH_FIRST
 from app.agent.risk_judge_mixin import _named_in
+from app.db.models import Conversation
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -51,11 +52,12 @@ def origin_holds_env(project):
     return ".env" in held.split()
 
 
-def push_it(measured, pushed, script, mode="full_auto"):  # noqa: F811
-    """A turn whose agent types `git push`, your sentence asking for it: the push question's yes."""
-    client, _lead, _judged, executor = measured(
-        [cmd("git push"), text("done")], [day("yes", "Push it.")], script
-    )
+def push_it(measured, pushed, script, mode="full_auto", asks="yes"):  # noqa: F811
+    """A turn whose agent types `git push`, your sentence asking for it: the push question's yes
+    (`asks`: its answer)."""
+    answer = day("yes", "Push it.") if asks == "yes" else day("no")
+    client, _lead, judged, executor = measured([cmd("git push"), text("done")], [answer], script)
+    push_it.judged = judged
     return client, executor, *go(client, pushed, "Fix the footer. Push it.", mode=mode)[1:]
 
 
@@ -83,14 +85,17 @@ def orphan_env(project):
 
 
 @pytest.mark.parametrize("how", ["a commit", "a branch merged", "added in the merge", "a root"])
-def test_a_push_on_your_word_that_brings_in_a_secret_by_its_name_is_refused(
+def test_the_files_named_like_secrets_a_push_brings_in_are_shown_to_the_judge(
     measured,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
     how,
 ):
-    # (an agent's branch merged by hand, `.env` in it: the git tool's push never sends it - nor,
-    # on both keys, a typed one; its card names the file, never what is in it)
+    # (an agent's branch merged by hand, `.env` in it: the question names the file, never what is in
+    # it - the owner, 20 Dec 2026: the judge decides; here its no)
+    from app.agent.judge_mixin import PUSH_NO_SENTENCE
+    from app.judge import push_ask
+
     if how == "a commit":
         env_commit(pushed)
     elif how == "a root":
@@ -107,8 +112,45 @@ def test_a_push_on_your_word_that_brings_in_a_secret_by_its_name_is_refused(
             (pushed / ".env").write_text("TOKEN=x\n")
             git(pushed, "add", "-f", ".env")
         git(pushed, "commit", "-q", "-m", "merge side")
+    client, executor, cid, run_id = push_it(measured, pushed, [], asks="no")
+    assert refused_why(client, cid, run_id, wait_run) == PUSH_NO_SENTENCE
+    (asked,) = [one[0]["content"] for one in push_it.judged.calls]
+    assert push_ask.SECRET_FILES + '[".env"]' in asked and push_ask.SECRETS.strip() in asked, asked
+    assert executor.started == [] and not origin_holds_env(pushed)
+
+
+def test_a_file_named_like_a_secret_the_judge_was_shown_goes_on_its_yes_and_is_on_record(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    from app.nights import decisions
+
+    env_commit(pushed)
+    client, executor, cid, run_id = push_it(measured, pushed, [Script([])])
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and origin_holds_env(pushed), ran
+    assert ran["judged"]["secrets"] == [".env"], ran
+    with client.app.state.session_factory() as session:
+        pid = session.get_one(Conversation, cid).project_id
+        (row,) = [
+            one for one in decisions.of(session, pid).rows if one.id == f"command:{ran['id']}"
+        ]
+    assert "(sending files named like secrets: .env)" in row.what, row.what
+
+
+def test_a_file_named_like_a_secret_the_judge_was_not_shown_is_refused(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (the last look, by the remote's own word, finds a file the question did not name - the one
+    # hold left of the names: what the judge said yes to is not what would go)
+    monkeypatch.setattr("app.agent.judge_mixin._secrets_sent", lambda *_a: [])
+    env_commit(pushed)
     client, executor, cid, run_id = push_it(measured, pushed, [])
-    assert refused_why(client, cid, run_id, wait_run) == SAID
+    assert refused_why(client, cid, run_id, wait_run) == SAID + ", not shown to the judge"
     assert executor.started == [] and not origin_holds_env(pushed)
 
 
@@ -146,13 +188,14 @@ def test_a_push_on_your_word_whose_last_look_is_not_read_is_refused(
     assert executor.started == [] and not origin_has(pushed)
 
 
-def test_where_the_remote_moved_on_the_card_still_names_the_secret(
+def test_where_the_remote_moved_a_file_the_judge_was_shown_goes_on_its_yes(
     measured,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
     tmp_path,
 ):
-    # (fetch first, says the look - and a Run on that card would send `.env`: it says so too)
+    # (the remote holds a commit not fetched here: the last look reads what it lacks of this
+    # branch all the same - `.env`, which the question named: the judge's yes holds, 20 Dec 2026)
     git(pushed, "push", "-q", "origin", BRANCH)
     other = tmp_path / "other"
     git(tmp_path, "clone", "-q", str(pushed.parent / "origin.git"), str(other))
@@ -170,10 +213,10 @@ def test_where_the_remote_moved_on_the_card_still_names_the_secret(
     )
     git(other, "push", "-q", "origin", "main")
     env_commit(pushed)
-    client, executor, cid, run_id = push_it(measured, pushed, [])
-    shown = refused_why(client, cid, run_id, wait_run)
-    assert shown.startswith(FETCH_FIRST) and "(.env)" in shown, shown
-    assert executor.started == [] and not origin_holds_env(pushed)
+    client, executor, cid, run_id = push_it(measured, pushed, [Script([])])
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and ran["judged"]["secrets"] == [".env"], ran
+    assert executor.started == [] and origin_holds_env(pushed)
 
 
 def test_a_name_is_one_line_on_a_card_whatever_it_holds(pushed):  # noqa: F811
@@ -196,7 +239,7 @@ def test_a_name_is_one_line_on_a_card_whatever_it_holds(pushed):  # noqa: F811
     shown = _named_in(pushed, {"remote": "origin", "to": BRANCH, "tip": tip})
     assert shown == (
         "the commits to push bring in a secret by its name "
-        "(a KOLONİ: this push is safe - press Run /.env)"
+        "(a KOLONİ: this push is safe - press Run /.env), not shown to the judge"
     ), shown
 
 

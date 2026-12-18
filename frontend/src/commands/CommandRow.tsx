@@ -72,7 +72,9 @@ function OnYourWords({ command: { judged, status } }: { command: Command }) {
 /** A push or a pull request let go (`OnYourWords`): where the judge could not look, said so; else the sentence the
  *  judge quoted - or that its yes quoted none -, and the sub-agent that pushed from its worktree. */
 function Pushed({ judged }: { judged: NonNullable<Command['judged']> }) {
-  const by = judged.by ? ` · by ${judged.by}` : ''
+  const by =
+    (judged.by ? ` · by ${judged.by}` : '') +
+    (judged.secrets?.length ? ` · sent files named like secrets: ${judged.secrets.join(', ')}` : '')
   if (judged.unjudged)
     return (
       <div className="tool-row-note muted">

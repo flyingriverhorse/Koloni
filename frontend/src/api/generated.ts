@@ -8421,8 +8421,9 @@ export interface components {
          *     quoted ("" where its yes quoted none), `why` the judge's own - or, where the judge could not
          *     look and it went on the Orchestrator's own reading, `unjudged`: why it could not; `pr` where it
          *     is a pull request (its branch and the one it goes into), `by` the sub-agent that pushed from
-         *     its worktree. A push refused (`not_pushed`, "refuse"): `why` says why, in KOLONİ's words - the
-         *     push question's no, or a hold of KOLONİ's own.
+         *     its worktree, `secrets` the files named like secrets it sent (shown to the judge). A push
+         *     refused (`not_pushed`, "refuse"): `why` says why, in KOLONİ's words - the push question's no,
+         *     or a hold of KOLONİ's own.
          *     The check of the user's words, gone in 0.2.0, kept records of `kind` "words" ("" before 0.1.9;
          *     `verdict` "run", "refuse" or "ask", on `quote` in `source`) and "said" (an "ask" whose card
          *     quoted the user): such a record still loads, and its card is the plain one.
@@ -8454,6 +8455,8 @@ export interface components {
              * @default
              */
             quote: string;
+            /** Secrets */
+            secrets?: string[] | null;
             /**
              * Seen
              * @default false

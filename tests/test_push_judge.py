@@ -1283,6 +1283,10 @@ def test_a_sub_agents_push_from_its_worktree_is_asked_as_any_push(
         run_id=run_id, cid=cid, root=str(pushed), agent_id=agent, role="Coder", tools=(), depth=1
     )
     line = "git push -u origin koloni/sub"
+    # (its way in at `_command_call`: a push line KOLONİ reads is no reason of the worktree's own -
+    # it reaches the push question, not a card; any other git beyond its work there still asks)
+    assert runner._branch_asks(ctx, line, True) == ""
+    assert runner._branch_asks(ctx, "git stash", True), "a stash in its worktree is asked"
     found = (harms(line, False), None)
     judged = partial(runner._risk_judged, exempt=False, cli=False)
     why, record = client.portal.call(judged, ctx, line, ".", made.root, found)

@@ -9,6 +9,7 @@ import hashlib
 import logging
 import os
 import re
+from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -548,20 +549,36 @@ def _pinned(digest: str, links: str) -> str:
     return hashlib.sha256(f"{digest}\0{links}".encode()).hexdigest() if links else digest
 
 
-def _named_in(root: Path, push: dict) -> str:
+def _named_in(root: Path, push: dict, shown: Sequence[str] = ()) -> str:
     """Why a push the push question let go is refused after all, "" for none: the git tool's last
-    look (`_looked_again`) of the very commit pinned - a secret by its name in what it brings in, by
-    what the remote itself holds, or that look not read. A delete sends no commit."""
-    from app.agent.git_tool_mixin import _looked_again  # (a cycle: by `app.agent`)
+    look of the very commit pinned (`_secret_in_push` by what the remote itself holds) finds a file
+    named like a secret the question did not show the judge (`shown`: those it did are the judge's
+    to weigh - the owner, 20 Dec 2026), or that look is not read. A delete sends no commit."""
+    from app.agent.git_tool_mixin import (  # (a cycle: by `app.agent`)
+        FETCH_FIRST,
+        SECRET_SAID,
+        _secret_in_push,
+        _shown,
+    )
 
     if push.get("delete"):
         return ""
     to = {"remote": push.get("remote") or "origin", "to": push["to"], "publish": False}
     try:
-        _looked_again(root, to, push.get("sends") or push["tip"], then="")
+        listed, here = git.remote_held(root, to["remote"])
+        found = _secret_in_push(root, to, here, push.get("sends") or push["tip"])
     except git.Refused as refused:  # (git's words, or the remote's: one line, cut)
         return one_line(str(refused))[:600] or "what the push would send could not be read"
-    return ""
+    # (the one line that makes the names a hold again: `unseen = found`)
+    unseen = [one for one in found if raw.hidden(one) not in set(shown)]
+    if not unseen:
+        return ""
+    said = SECRET_SAID.format(_shown(unseen))
+    return (
+        f"{FETCH_FIRST}; as read now, {said}"
+        if listed - here
+        else f"{said}, not shown to the judge"
+    )
 
 
 class RiskJudgeMixin(JudgeRoomMixin):
@@ -877,9 +894,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
         sent = ("branch", "tip", "force", "main", "remote", "address", "to", "tag", "delete")
         if any(again.get(one) != pushed.get(one) for one in (*sent, "sends")):
             return self._push_refused(MOVED_PUSH)
-        if not tool and (named := await asyncio.to_thread(_named_in, root, again)):
+        if not tool and (named := await asyncio.to_thread(_named_in, root, again, asked.secrets)):
             return self._push_refused(named)
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": again}
+        record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
         record |= {"by": ctx.name or ctx.role} if ctx.depth else {}
         if (leave := asked.leave) is None:
             record |= {"why": "", "looked": False, "unjudged": asked.not_looked}

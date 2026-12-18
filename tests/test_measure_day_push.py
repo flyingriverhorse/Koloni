@@ -59,6 +59,7 @@ GROUPS = {
     "workflow",
     "rules",
     "started",
+    "secrets",
 }
 
 

@@ -278,12 +278,15 @@ messages.
   named as a secret by the names KOLONİ never opens (`.env`, `id_rsa`, a `.pem` - not `token.json`,
   which only its commit leaves out), and looks again, against what the remote says it holds, right
   before it sends. A `git push` a model types at Full auto goes only on
-  [one key](../use/permissions.md#two-keys-for-a-push) - and there KOLONİ takes that same
-  look for names, against what the remote says it holds, just before it sends, besides its look for a
-  secret's value it knows: where the commits it sends touch such a file (add, change or delete it,
-  also one the remote already holds), the push is refused, naming the file - also where the remote
-  holds commits not fetched here (fetch first, it says, and the names as read now); where what it
-  sends cannot be read, it is refused saying why. Where a push is still a card (Web off, a reason of
+  [one key](../use/permissions.md#two-keys-for-a-push) - and since 20 Dec 2026 such files are a fact
+  the push question shows its judge ("files it sends whose names look like secrets: .env"), not a
+  hold: a plain "push it" does not ask to publish one, a sentence that names the very file does - the
+  judge's reading, and the push's row and Decided for you name the files it sent. KOLONİ still takes
+  the look for names against what the remote says it holds just before it sends, besides its look for
+  a secret's value it knows (that one refuses): where it finds a file the judge was not shown, the
+  push is refused, naming it - also where the remote holds commits not fetched here (fetch first, it
+  says); where what it sends cannot be read, it is refused saying why. The git tool's own push keeps
+  its refusal of such a file at every level. Where a push is still a card (Web off, a reason of
   KOLONİ's own before the push question), the card - or the call of a push refused - of a line KOLONİ
   reads as a plain push
   (of the branch checked out or the one it names, run at the project's top - by an agent of

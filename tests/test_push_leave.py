@@ -820,12 +820,21 @@ def test_where_git_does_not_say_what_it_sends_the_push_is_refused(
 # --- closed on the question's side: what never reaches a yes ------------------------------------
 
 
-def test_an_answer_koloni_started_is_asked_and_says_so(measured, wait_run, pushed):  # noqa: F811
+@pytest.mark.parametrize("judge", ["asked", "no judge model"])
+def test_an_answer_koloni_started_is_asked_and_says_so(
+    measured, wait_run, pushed, monkeypatch, judge
+):  # noqa: F811
     # (the review's probe A: a going-on answer KOLONİ wrote the message of, after "Push it." - the
-    # owner, 20 Dec 2026: asked, the question saying first that no message of theirs is answered)
+    # owner, 20 Dec 2026: asked, the question saying first that no message of theirs is answered.
+    # Where no judge can look, an ordinary push of it goes as any does, on the Orchestrator's own
+    # reading - KOLONİ's final list: docs/reference/known-limits.md)
+    from app.agent.judge_mixin import NO_JUDGE
+
     client, _lead, judged, executor = measured(
-        [text("fixed"), cmd("git push"), text("left")], [day("no")], []
+        [text("fixed"), cmd("git push"), text("left")], [day("no")], [Script([])]
     )
+    if judge == "no judge model":
+        monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
     _, cid, run_id = go(client, pushed, "Fix the footer. Push it.")
     wait_run(client, cid, run_id, 30)
     with client.app.state.session_factory() as session:
@@ -840,6 +849,11 @@ def test_an_answer_koloni_started_is_asked_and_says_so(measured, wait_run, pushe
         session.commit()
         new = run.id
     client.portal.call(lambda: [client.app.state.runner.start(new)])  # (not awaited: it runs on)
+    if judge == "no judge model":
+        (ran,) = wait_run(client, cid, new, 30)["commands"]
+        assert ran["status"] == "exited" and ran["judged"]["unjudged"] == NO_JUDGE, ran
+        assert sent_on_word(pushed) and asked_of(judged)[1] == []
+        return
     ran = refused(client, cid, new, wait_run)
     assert ran["judged"]["why"] == PUSH_NO_SENTENCE and executor.started == []
     (asked,) = asked_of(judged)[1]

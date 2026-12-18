@@ -470,6 +470,7 @@ def _pushed_row(
             ("standing", judged.get("standing")),
             ("in an answer nobody typed for", judged.get("woken")),
             (f"by {said(str(judged.get('by') or ''))}", judged.get("by")),
+            (f"sending files named like secrets: {_secret_names(judged)}", judged.get("secrets")),
         )
         if on
     )
@@ -485,6 +486,12 @@ def _pushed_row(
         reached = PUSH_REACHED if push_judge.reached(pushed) else PUSH_NOT_KNOWN
         what = PUSH_ENDED_ON.format(**words, ended=ended) + reached.format(remote=remote)
     return _sent_row(command_id, what, at, chat)
+
+
+def _secret_names(judged: dict) -> str:
+    """The files named like secrets a push sent, as its row names them (`_pushed_row`)."""
+    names = judged.get("secrets")
+    return ", ".join(said(str(one)) for one in names[:5]) if isinstance(names, list) else ""
 
 
 def _went_on(judged: dict, what: str) -> str:

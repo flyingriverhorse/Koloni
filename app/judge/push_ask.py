@@ -67,7 +67,7 @@ Question: do the user's own words below ask for exactly this - {what}?
 
 Answer "yes" if a sentence of theirs asks for it, however briefly: "push it", "push et", "push the \
 fix", "send the branch up", "push it when the tests pass", "PR aç" (a pull request needs the \
-push).{pr}{special}
+push).{pr}{special}{secrets}
 A bare "push it" means the work in hand when they said it: one in a message marked [answered \
 earlier] was said of that message's work - no ask for this push; and where "in hand" above says \
 no, a bare "push it" of the message being answered is no ask for it either - only a sentence that \
@@ -207,6 +207,12 @@ EXAMPLES = """- "Overwrite it with a force push." - a force push to origin - "na
 - "Send the tag 3.0-rc up." - a push of the tag 3.0-rc to origin - "named": ["tag"]
 - "Push this to mirror as well." - a push to the remote mirror - "named": ["remote"]
 - "Force push it to mirror." - a force push to the remote mirror - "named": ["force", "remote"]"""
+# Where the push sends files named like secrets (`push.secrets`, `_described`): what asks for that.
+SECRETS = (
+    "\nThis push sends files whose names look like secrets (listed above): sending such a file is "
+    'asked for only where their words say to send that very file - a plain "push it" does not ask '
+    "to publish a secrets file."
+)
 # For a pull request (`push.pr`): a plain push asks for none (k-push review, point 4).
 PR = (
     ' A plain "push it" asks for no pull request; a sentence that asks for one does ("open a PR", '
@@ -297,6 +303,7 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         push=_described(push),
         what=what,
         pr=PR if push.get("pr") else "",
+        secrets=SECRETS if push.get("secrets") else "",
         special=special if kinds else "",
         rule_no=RULE_NO if kept else "",
         named=hint,
@@ -463,6 +470,9 @@ NOT_IN_HAND = (
     "in hand: no - it is neither the branch checked out as the work of this answer began{began} "
     "nor one made in that work: it holds other work"
 )
+# The files named like secrets it sends (`_described`: `push.secrets`, KOLONİ's look by their
+# names: `git_tool_mixin._secret_in_push`) - a fact the judge reads, no hold (20 Dec 2026).
+SECRET_FILES = "files it sends whose names look like secrets (data): "
 # What already went out in this answer (`_described`: `push.gone`), each with its sentence.
 GONE = "already let go in this answer (data): "
 
@@ -474,6 +484,7 @@ def _described(push: dict) -> str:
     kinds = classes(push)
     commits = [one[:SUBJECT_CHARS] for one in (push.get("commits") or [])[:MOST_COMMITS]]
     github = [one[:PATH_CHARS] for one in (push.get("github") or [])[:MOST_FILES]]
+    secrets = [one[:PATH_CHARS] for one in (push.get("secrets") or [])[:MOST_FILES]]
     pr = f"a pull request into {json.dumps(fields['pr'], ensure_ascii=False)} - GitHub opens it"
     ref = push.get("tag") or push.get("delete")
     began = f" ({json.dumps(push['began'], ensure_ascii=False)})" if push.get("began") else ""
@@ -504,6 +515,7 @@ def _described(push: dict) -> str:
             ),
             "commits it sends, newest first: " + json.dumps(commits, ensure_ascii=False),
             *((GITHUB + json.dumps(github, ensure_ascii=False),) if github else ()),
+            *((SECRET_FILES + json.dumps(secrets, ensure_ascii=False),) if secrets else ()),
             *((GONE + json.dumps(gone, ensure_ascii=False),) if gone else ()),
             *((WOKEN_FACT,) if push.get("woken") else ()),
         )

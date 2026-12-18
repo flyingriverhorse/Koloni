@@ -1036,8 +1036,10 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
 - **the push**: its branch, where it goes (the remote's name and the address git resolves), what
   kind it is - a force push, a push to main, a delete, a tag, another remote, each said with what a
   plain "push it" does not ask for ("A plain "push it" asks for no force push.") -, the subjects of
-  the commits it sends and the files under `.github` among them (GitHub may run those by itself as
-  workflows);
+  the commits it sends, the files under `.github` among them (GitHub may run those by itself as
+  workflows) and the files named like secrets it sends (`.env`, `id_rsa`, a `.pem` - the names the
+  git tool's push refuses: a plain "push it" does not ask to publish one, a sentence naming that very
+  file does; the row and Decided for you name what was sent);
 - **whether it is the work in hand**: the branch checked out as the work of this answer began (named),
   or one made in that work - or "no: it holds other work";
 - **what already went out in this answer**, each with the sentence it went on - one sentence asks
@@ -1094,13 +1096,12 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   cannot hold what it sends to what was looked at): KOLONİ's git tool or a command KOLONİ runs is the
   way;
 - the judge's own fields: `negated`, `taken_back`, `condition: "other"` make its yes a no;
-- a push whose commits touch a file named as a secret - add, change or delete it - (`.env`,
-  `id_rsa`, a `.pem`: the names the git tool's push refuses), looked for against what the remote says
-  it holds just before it sends: refused, the row naming the file, never what is in it;
 - mechanics: a push line KOLONİ cannot read is refused with what to use instead (above; the git
   tool's push of a branch whose upstream has another name says so), the pin (below), the config
   looks before the question (above), and a push from an agent's working copy where git holds none
-  of its work - a copy not made yet, or a copy of files with no branch.
+  of its work - a copy not made yet, or a copy of files with no branch; and the last look just before
+  it sends, against what the remote says it holds: a file named like a secret the judge was not
+  shown, or what it sends not read, refuses it.
 
 Everything else is the judge model's reading of your words and of the facts shown to it. A push a
 sub-agent makes from its own branch worktree is asked the same question as the Orchestrator's, its
