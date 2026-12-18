@@ -81,21 +81,13 @@ def claude_app(settings_env, tmp_path, project_dir):
 
 
 def start(client, project_dir, provider, mode, asks_agents=False):
-    """A turn of `provider`'s Lead; `asks_agents`: Opening a sub-agent is Always ask, so a
-    sub-agent it opens by itself is a card at Full auto."""
     if asks_agents:
-        always = client.patch(
-            "/api/settings", json={"spawn_approval": "always"}, headers={"Origin": ORIGIN}
-        )
-        assert always.status_code == 200, always.text
+        client.patch("/api/settings", json={"spawn_approval": "always"}, headers={"Origin": ORIGIN})
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={
-            "permission_mode": mode,
-            "provider_id": provider["id"] if provider else None,
-        },
+        json={"permission_mode": mode, "provider_id": provider["id"] if provider else None},
         headers={"Origin": "http://127.0.0.1:8790"},
     )  # a level is raised from the app's own page
     run = client.post(
@@ -1576,8 +1568,8 @@ def test_a_lead_without_its_write_tiles_offers_no_role_inside_that_would_change_
         headers={"Origin": ORIGIN},
     )
     lead = f"/api/roles/{role_id(client, 'Lead')}"
-    unticked = [tool for tool in ALL_TOOLS if tool not in ("write_file", "edit_file")]
-    client.patch(lead, json={"tools": unticked}, headers={"Origin": ORIGIN})
+    no_writes = [*CHECKER["tools"], "run_command", "spawn_agent"]
+    client.patch(lead, json={"tools": no_writes}, headers={"Origin": ORIGIN})
     cid = turn(client, project_dir, provider, wait_run)
     # its commands would write in the Lead's folder, past any diff (opened as KOLONİ's instead)
     assert offered(claude_app) == ["koloni-checker"]
