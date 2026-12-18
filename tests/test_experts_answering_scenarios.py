@@ -76,20 +76,18 @@ def test_an_expert_searches_while_answering_only_where_the_user_switched_it_on(
     assert "web_search" not in offered_to(model, "Pay expert")
 
 
-def test_at_full_auto_the_search_is_not_asked_and_the_lead_answers_add_this_to_the_guide(
+def test_at_full_auto_the_search_is_not_asked_and_add_this_to_the_guide_is_its_callers(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    """K-fullauto-sorma 2: no money in it (`paid=False`), so no card at Full auto; the "Add this
-    to the guide?" card is the Lead's there, its word said to the Coder and the Lead as such."""
-    from tests.test_lead_decides import says
-
+    """K-fullauto-sorma 2: no money in it (`paid=False`), so no card at Full auto. Its "Add this
+    to the guide?" is the end of its answer, its caller's to judge or to ask about (k-soru: no card
+    of KOLONİ's for it any more - a Claude Code subagent's caller has no such card either)."""
     searched = fake_search(monkeypatch, FOUND)
     docs(project_dir)
     script = asked_by_the_coder([SEARCH, ANSWER])
     script["Lead"] = [
         spawn("Pay expert", "be ready", "e1"),
         spawn("Coder", "build it", "c1"),
-        says("Add", "A fact worth keeping."),
         text("done"),
     ]
     client, model = make_client(script)
@@ -109,21 +107,10 @@ def test_at_full_auto_the_search_is_not_asked_and_the_lead_answers_add_this_to_t
     by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
     assert by_id["w1"]["status"] == "succeeded", by_id["w1"]["result"]
     assert FOUND in by_id["w1"]["result"]
-    assert "Add this to the guide?" in by_id["m1"]["result"]
+    assert "Add this to the guide?" in by_id["m1"]["result"]  # (its caller reads it)
     told = model.calls_of["Pay expert"][0][0]["content"]
     assert "each search costs" in told and "end your answer with: Add this to the guide?" in told
-    # B-134 (live): its "Add this to the guide?" never reached the user - the Lead said "you did
-    # not ask, so it was not added". KOLONİ asks, and the word is its opener's and the Lead's.
-    (card,) = snap["questions"]
-    assert card["question"].startswith("Pay expert found it on the web: Add this to the guide?")
-    assert card["options"] == ["Add", "Not now"]
-    assert (card["answer"], card["lead_why"]) == ("Add", "A fact worth keeping.")
-    word = {
-        "role": "user",
-        "content": "The Orchestrator, for the user at Full auto, by their rule, answered KOLONİ's "
-        "card (Pay expert: Add this to the guide?): Add",
-    }
-    assert word in model.calls_of["Coder"][1] and word in model.calls_of["Lead"][-1]
+    assert snap["questions"] == []  # (no card of KOLONİ's: the caller decides or asks)
 
 
 def test_under_an_opener_that_does_not_search_it_does_not_either(
