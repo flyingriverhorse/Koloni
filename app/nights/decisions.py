@@ -41,7 +41,7 @@ from app.db.models import (
     ToolCall,
 )
 from app.db.turn_models import NotedDecision
-from app.judge import injection, no_room, push_ask, push_judge, whole
+from app.judge import injection, no_room, push_judge, whole
 from app.nights import not_done
 from app.shapes.schemas_decisions import Decision, DecisionLine, DecisionLink, DecisionLog
 from app.shell.commands import OutputMask
@@ -389,15 +389,19 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
     return rows, fine
 
 
-# A push Full auto's judge called fine that went on the second key, the user's own sentence
-# (`RiskJudgeMixin._push_goes`): the branch, the remote, and that sentence - none of it to OK or
-# undo; one whose command then failed, timed out or was stopped - it may have left all the same -
-# and one let go whose command never said how it ended (its start never reported: a CLI's).
-PUSHED_ON = "Pushed {branch} to {remote}{marks} - on your word: '{quote}'"
-# A push on your word: KOLONİ's record of the tests its judge model was shown (`tests_fact`).
-PUSH_ON_TESTS = " - the tests as KOLONİ had them then: {tests}"
-PUSH_ENDED_ON = (
-    "A push of {branch} to {remote}{marks} on your word: '{quote}' - its command {ended}"
+# A push that went on the push question's yes, the user's own sentence
+# (`RiskJudgeMixin._push_goes`): the branch, the remote, that sentence and the judge's why - none
+# of it to OK or undo; one whose command then failed, timed out or was stopped - it may have left
+# all the same - and one let go whose command never said how it ended (its start never reported:
+# a CLI's). One that went where the judge could not look (`unjudged`) says so instead of a
+# sentence (`ON_ITS_OWN`).
+PUSHED_ON = "Pushed {branch} to {remote}{marks} - {on}"
+PUSH_ENDED_ON = "A push of {branch} to {remote}{marks} - {on} - its command {ended}"
+ON_YOUR_WORD = "on your word: '{quote}'"
+JUDGE_WHY = " (judge: {why})"
+ON_ITS_OWN = (
+    "KOLONİ's judge could not look at this push ({why}): it went on the Orchestrator's own "
+    "reading of your words"
 )
 PUSH_REACHED = "; this repository's record of {remote}'s branch shows it there"
 PUSH_NOT_KNOWN = "; whether it reached {remote} is not known: look there"
@@ -413,14 +417,15 @@ _RAN = {
 
 
 def _pushed_on_your_word(judged: dict, status: str | None) -> bool:
-    """Whether a command's record is a push let go on the judge's "fine" and a sentence of the
-    user's (`quote`, beside what it looked at, `push`) - from the moment it was let go, whatever
-    came of it (a record kept on a card that asked holds none of these: `_kept`)."""
+    """Whether a command's record is a push let go on the push question - a sentence of the
+    user's (`quote`), or where its judge could not look (`unjudged`) - beside what it looked at
+    (`push`), from the moment it was let go, whatever came of it (a record kept on a card that
+    asked holds none of these: `_kept`)."""
     return (
         judged.get("kind") == "risk"
         and judged.get("verdict") == "fine"
         and isinstance(judged.get("push"), dict)
-        and bool(judged.get("quote"))
+        and bool(judged.get("quote") or judged.get("unjudged"))
         and status not in _NOT_LET
     )
 
@@ -432,9 +437,9 @@ def _pushed_row(
     chat: tuple[str, str],
     end: tuple[str, int | None],
 ) -> Decision:
-    """The row of a push on your word (`_pushed_on_your_word`), the sentence it went on quoted,
-    what of it was forced or a standing word's, and the tests' fact its judge model was shown
-    (`push_ask.tests_fact`). One whose command did not exit 0
+    """The row of a push on your word (`_pushed_on_your_word`), the sentence it went on quoted
+    with the judge's why - or why its judge could not look -, and what of it was forced or a
+    standing word's. One whose command did not exit 0
     says so, and whether the repository's own ref of the remote's branch holds the commit it sent
     (`push_judge.reached`: git updates it as the remote takes it) - else that it is not known."""
     pushed, (status, code) = judged["push"], end
@@ -452,12 +457,14 @@ def _pushed_row(
         )
         if on
     )
-    words = {
-        "branch": branch,
-        "remote": remote,
-        "marks": marks,
-        "quote": said(str(judged["quote"])) or "",
-    }
+    why = said(str(judged.get("why") or ""))
+    on = (
+        ON_YOUR_WORD.format(quote=said(str(judged["quote"])) or "")
+        + (JUDGE_WHY.format(why=why) if why else "")
+        if judged.get("quote")
+        else ON_ITS_OWN.format(why=said(str(judged["unjudged"])))
+    )
+    words = {"branch": branch, "remote": remote, "marks": marks, "on": on}
     if status == "exited" and code == 0:
         what = PUSHED_ON.format(**words)
     else:
@@ -468,8 +475,6 @@ def _pushed_row(
         )
         reached = PUSH_REACHED if push_judge.reached(pushed) else PUSH_NOT_KNOWN
         what = PUSH_ENDED_ON.format(**words, ended=ended) + reached.format(remote=remote)
-    if judged.get("tests"):  # (the tests' fact the judge model was shown, whatever it read)
-        what += PUSH_ON_TESTS.format(tests=said(push_ask.tests_said(str(judged["tests"]))))
     return Decision(
         id=f"command:{command_id}",
         at=at,
@@ -891,6 +896,10 @@ def _taken_undo(merge: Merge) -> str:
     return "the project held all of it already: no commit was made for it"
 
 
+# The most of a pull request's body a take-in's row says (its card shows all of it).
+BODY_SHOWN = 300
+
+
 def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     """A row of a take-in: "Took Coder 2's work into the project (3 files) - quoting words it gave
     as yours" (the quote the row's: the model's, never checked as the user's) or "- on its own
@@ -909,6 +918,9 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
     commit, branch = merge.commit or {}, (merge.branch or {}).get("name")
     # (the title it went in with: its commit's - the Orchestrator's message, or KOLONİ's)
     named = said((commit.get("message") or "").partition("\n")[0]) if commit.get("sha") else None
+    # (a pull request's body as it was sent, and the title its pushed commit kept from a first try)
+    body = said(" ".join(str(commit.get("body") or "").split()))
+    kept = said(str(commit.get("pushed_title") or ""))
     did = (
         f"Discarded {name}'s work" + (f", left on branch {branch}" if branch else "")
         if merge.status == "discarded"
@@ -920,6 +932,13 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
         if named and merge.status == "applied"
         else ""
     )
+    if commit.get("state") == "pull_request" and merge.status == "applied":
+        did += f", its text {json.dumps(body[:BODY_SHOWN], ensure_ascii=False)}" if body else ""
+        did += (
+            f" (its pushed commit keeps the title {json.dumps(kept, ensure_ascii=False)})"
+            if kept
+            else ""
+        )
     return Decision(
         id=f"take_in:{merge.id}",
         at=utc(merge.decided_at or merge.created_at),

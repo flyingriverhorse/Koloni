@@ -1,23 +1,20 @@
-"""Let Full auto's judge decide a plain push of the checked-out branch.
+"""What a push at Full auto is, as the push question names it and KOLONİ pins it (0.2.1: one key).
 In a turn the user watches at Full auto, a plain `git push` of the checked-out branch to its own
-`origin` goes to the judge instead of becoming a card, as Claude Code's auto mode does (the gate:
-`RiskJudgeMixin._push_takes`) - and then to the day's question of the user's words
-(`push_ask`). A force push of it (`forced`) and a push of main, master or origin's default branch
-(`main`) go the same way, the question asking for that very thing by name (0.2.0, "as here"); so
-do a delete of a branch, a tag and a branch sent to another configured remote (`special`, read as
-facts by `refused_special`), only where a model may be asked the user's words for them. Another
-branch name, a URL or a path for the remote, several refs, `:x`, `--mirror`, `--all` and `--tags`
-stay cards.
+`origin` goes to the push question of the user's words (`push_ask`; the gate:
+`RiskJudgeMixin._push_takes`), never a card. A force push of it (`forced`) and a push of main,
+master or origin's default branch (`main`) go the same way, the question asking for that very thing
+by name; so do a delete of a branch, a tag and a branch sent to another configured remote
+(`special`, read as facts by `refused_special`). Another branch name, a URL or a path for the
+remote, several refs, `:x`, `--mirror`, `--all` and `--tags` are refused.
 `read` reads the command line (the one reader the gate, the git tool's line and the "Not done this
 turn" Allow share), `at_start` records what a push depends on as the turn begins
 (`LeadToolsMixin._git_start`), and `refused` checks the repository when the command is decided.
-Anything it cannot confirm as plain stays a card (fails closed)."""
+Anything it cannot confirm as plain is refused (fails closed)."""
 
 import asyncio
 import hashlib
 import os
 import re
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlsplit, urlunsplit
@@ -29,6 +26,7 @@ from app.llm import raw
 from app.shell.commands import _commands_in, _git_sub, _program
 from app.shell.push_forms import unread_push
 from app.shell.read_edges import chained
+from app.workspace import standing_names
 
 # Pushed only on a card, whatever origin's default is - casefolded: on a disk that folds case
 # `Main` is main.
@@ -114,7 +112,7 @@ def shape(line: str) -> str | None:
 # what this repository made or took in, never a teammate's commit fetched but never merged). A
 # plain `-f` cannot see a push that lands after the look; `--force-with-lease` can. A remote
 # branch's delete, a tag and a second remote are no class of the judge's: `special` reads them and
-# they go the day's question's two keys (`refused_special`); `:x`, `--tags` and `--mirror` stay
+# they go the push question (`refused_special`); `:x`, `--tags` and `--mirror` stay
 # the list's.
 _FORCES = frozenset({"--force", "-f", "--force-with-lease"})
 
@@ -259,7 +257,7 @@ def refused(
     what origin itself says (`_sends`; `force`: a force push's, `forced`'s `word`). `main`: main,
     master or origin's default branch may be the one it sends (0.2.0: the gate asks the user's
     words for it by name). Where none, `seen` gets what was looked at - the root, the branch and
-    its commit (`moved` compares them as the command is about to run), and for the day's question
+    its commit (`moved` compares them as the command is about to run), and for the push question
     (`push_ask`) the remote, whether it is forced or of main, and the subjects of the commits it
     sends. `remote` False: nothing that reaches origin (`_sends`) - the look made before the user's
     words are read, so that nothing leaves the machine before its card (0.2.0); the subjects are
@@ -342,7 +340,7 @@ def refused_special(
         held = {one.casefold() for one in held} - {""}
         sent: dict = {}
         sends, obj = _special_sends(root, exe, push, start, needles, held)
-        # (the remote asked only once both keys hold - `refused`'s `remote`)
+        # (the remote asked only once the push question let it go - `refused`'s `remote`)
         ref = push.tag or push.word
         why = (
             _sends(root, exe, url, ref, sends, start["default"], needles, push.force, sent)
@@ -428,7 +426,7 @@ def pinned(judgement: dict | None) -> tuple[str, ...] | None:
     then - the commit looked at to its branch (`<remote> <sha>:refs/heads/<branch>`; forced,
     leased on what the remote held: `--force-with-lease`), a tag's own object to its tag
     (`<object>:refs/tags/<tag>`), a delete with the tip looked at as git's expected old value.
-    None for any other record (not a push both keys let go). Every name in it passed
+    None for any other record (not a push the push question let go). Every name in it passed
     `_plain_name` as it was looked at.
     shortcut: `-u` sets no upstream with a commit for its source - a push on your word leaves
     the branch's upstream as it was."""
@@ -662,10 +660,13 @@ def moved(judgement: dict | None, line: str) -> bool:
     record = judgement or {}
     seen = record.get("push")
     if not isinstance(seen, dict):
+        # (a pull request's push - take_in's: KOLONİ's own `git.push_one` sends what its record
+        # says, held to the card's tip as it runs; never a pinned push of the line)
         return (
             record.get("kind") == "risk"
             and record.get("verdict") == "fine"
             and read(line) is not None
+            and not record.get("pr")
         )
     try:
         root = Path(seen["root"])
@@ -991,7 +992,7 @@ def _elsewhere() -> str:
 
 def subjects_here(root: Path, tip: str, remote: str = "origin") -> list[str]:
     """The subjects of the commits to `tip` that no ref of `remote` this repository keeps holds,
-    newest first, at most 10 - read with nothing reaching origin, for the day's question alone
+    newest first, at most 10 - read with nothing reaching origin, for the push question alone
     (`JudgeMixin._push_leave`, once a model may be asked it); [] where git does not answer."""
     try:
         exe, _folder = git.repository(root)
@@ -1015,84 +1016,68 @@ def subjects_here(root: Path, tip: str, remote: str = "origin") -> list[str]:
     return out.decode("utf-8", "replace").splitlines() if code == 0 else []
 
 
-# What a push sends, as the push question's tests fact reads it (`sent_tests`): the test files
-# its commits removed, and since when a drop in a count may be in it. `since` None: it sends no
-# commit; `datetime.min`: no ref of the remote holds any of it (every record counts).
-# shortcut: at most MOST_REMOVED removed test files are read; a push that removes more says the
-# first of them.
-MOST_REMOVED = 200
+# The most files under .github a push's question names (`sent_github`).
+MOST_GITHUB = 50
 
 
-class Sent(NamedTuple):
-    removed: list[str]
-    since: datetime | None
-
-
-def sent_tests(root: Path, tip: str, remote: str = "origin") -> Sent:
-    """The test files (`proof.is_test`) the commits to `tip` that no ref of `remote` holds removed
-    and `tip` does not hold - whatever turn, chat or command made the cut; a test moved to another
-    test's path is no removal -, and the newest time of what they were made on (the commits the
-    remote holds where they begin: the earliest of them), read off git with nothing reaching the
-    remote. Not a repository: nothing. git.Refused where a log git should answer does not: the
-    push waits on its card, never reads as sending nothing."""
+def sent_github(root: Path, tip: str, remote: str = "origin") -> list[str]:
+    """The files under .github (`workspace.standing_names`) that the commits to `tip` that no ref
+    of `remote` holds add or change, and `tip` holds - the push question's fact of them (0.2.1,
+    gate (d): GitHub may run them by itself as workflows), read off git with nothing reaching the
+    remote; at most `MOST_GITHUB`. Not a repository: none. git.Refused where git does not answer:
+    the push is refused, never read as sending none."""
     try:
         exe, _folder = git.repository(root)
     except git.Refused:
-        return Sent([], None)
-
-    def read(*args: str, must: bool = True) -> str:
-        code, out, _said = git._in(
-            root, exe, *git.UNASKED, *args, seconds=git.SHORT_SECONDS, **git.UNASKED_ENV
-        )
-        if code != 0 and must:
-            raise git.Refused(f"git did not answer its {args[0]} for the push's tests")
-        return out.decode("utf-8", "replace") if code == 0 else ""
-
-    sends = ("--not", f"--remotes={remote}", "--")
-    marks = read("log", *git.READ_PLAIN, "--boundary", "--format=%m %ct", tip, *sends)
-    times = [line.split() for line in marks.splitlines() if line.strip()]
-    if not any(mark == ">" for mark, _at in times):
-        return Sent([], None)
-    bases = [int(at) for mark, at in times if mark == "-" and at.isdigit()]
-    since = datetime.fromtimestamp(min(bases), UTC).replace(tzinfo=None) if bases else datetime.min
-    # (-z: a name as it is, never quoted - "test_ş.py" too)
-    cut = read(
+        return []
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
         "log",
         *git.READ_PLAIN,
         "-z",
-        "-M",
-        "--diff-filter=DR",
-        "--name-status",
+        "--diff-filter=d",
+        "--name-only",
         "--format=",
         tip,
-        *sends,
+        "--not",
+        f"--remotes={remote}",
+        "--",
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
     )
-    gone = _removed_tests(cut)[:MOST_REMOVED]
-    held = read("ls-tree", "-r", "-z", "--name-only", tip, "--", *gone, must=False) if gone else ""
-    there = set(held.split("\0"))
-    return Sent([one for one in gone if one not in there], since)
-
-
-def _removed_tests(said: str) -> list[str]:
-    """The test files a `log -z --name-status` names deleted, or moved to a path that is no test's
-    (`proof.is_test`), once each in its order."""
-    from app.checked.proof import is_test  # (here: proof reaches the judge's modules)
-
-    words = iter(one.strip("\n") for one in said.split("\0"))
-    gone: dict[str, None] = {}
-    for status in words:
-        if status[:1] in ("R", "C"):
-            old, new = next(words, ""), next(words, "")
-            if status[:1] == "R" and is_test(old) and not is_test(new):
-                gone[old] = None
-        elif status[:1] == "D" and is_test(path := next(words, "")):
-            gone[path] = None
-    return list(gone)
+    if code != 0:
+        raise git.Refused("git did not say which files the push sends")
+    names = dict.fromkeys(one.strip("\n") for one in out.decode("utf-8", "replace").split("\0"))
+    github = [one for one in names if one and ".github" in standing_names(re.split(r"[\\/]", one))]
+    if not github:
+        return []
+    github = github[: MOST_GITHUB * 4]  # (a command line's length: the first ones)
+    # (one its commits added and a later one took away is not sent: what `tip` holds)
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "ls-tree",
+        "-r",
+        "-z",
+        "--name-only",
+        tip,
+        "--",
+        *github,
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    if code != 0:
+        raise git.Refused("git did not say which files the push sends")
+    held = set(out.decode("utf-8", "replace").split("\0"))
+    return [one for one in github if one in held][:MOST_GITHUB]
 
 
 def _subjects(root: Path, exe: str, base: str, tip: str) -> list[str]:
     """The subjects of the commits from `base` to `tip`, newest first, at most
-    `push_ask.MOST_COMMITS` - an agent's words, shown to the day's question as data."""
+    `push_ask.MOST_COMMITS` - an agent's words, shown to the push question as data."""
     code, out, _said = git._in(
         root,
         exe,

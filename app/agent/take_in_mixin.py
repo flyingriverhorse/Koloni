@@ -15,9 +15,8 @@ No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.
   the record says the Orchestrator did it, which files it brought in and the words it quoted, and
   the turn's Checked row says so as after the user's own click. Its `way` (0.2.1) does what the
   card's Merge, Open pull request or Discard does: a pull request past the git tool's own asking
-  of its push (`_pr_asked`), a discard that destroys nothing holding work (`_left_waiting`) - a
-  project that had chosen pull requests is told so in a sentence (`PR_WAY_TOLD`), nothing in code
-  holds it.
+  of its push (`_pr_asked`: the push question), a discard that destroys nothing holding work
+  (`_left_waiting`).
 A recipe's work is its team lead's branch, on one card (T2)."""
 
 import asyncio
@@ -43,6 +42,7 @@ from app.agent.take_in_texts import (
     HELD_CARD,
     HELD_THEIRS,
     IN_THE_WAY,
+    KEPT_TITLE,
     MARKED,
     MERGED,
     MERGED_NOTHING,
@@ -1195,6 +1195,8 @@ class TakeInMixin(TakeInWaysMixin):
             told = SENT.format(
                 url=commit.get("url"), branch=branch.get("name"), into=branch.get("into")
             )
+            if commit.get("pushed_title"):  # (a retry: the commit pushed the first time stays)
+                told += " " + KEPT_TITLE.format(title=commit["pushed_title"])
             stays = git.branch_tip(Path(ctx.root or ""), str(branch.get("name")))[0] is not None
             return f"{told} {STAYS_HERE}" if stays else told
         if not ours:

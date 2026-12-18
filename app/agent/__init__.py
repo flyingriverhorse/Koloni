@@ -2663,7 +2663,9 @@ class AgentRunner(
         merged here. Returns the card's commit step. `git.Refused`, with why: git's config changed
         since the click's look (`seen`, its digest); what the branch was made from is not known;
         `_sent` or the push refuses; no pull request opened. `words`: the title and body take_in's
-        card showed (`pr_shown`) - sent as they were shown."""
+        card showed (`pr_shown`) - sent as they were shown. The step keeps the body as sent (0.2.1,
+        gate (f)), and where its push went in an earlier try (`sent`) with another title, that one
+        (`pushed_title`: the pushed commit keeps it, gate (j))."""
         branch = copy.branch or ""
         # (take_in's `words` as its card showed them - masked again of what KOLONİ knows now: a
         # secret given since)
@@ -2672,8 +2674,10 @@ class AgentRunner(
             if words
             else self._pr_words(ctx, copy, look, first)
         )
+        kept = None
         if sent.get("tip") == look["tip"]:
             sha = sent["sha"]  # (pushed already: only the pull request failed - opened again)
+            kept = sent.get("title") if sent.get("title") not in (None, title) else None
         else:
             # Looked again right before the push (`seen`: git's config as read before the lock).
             config = await asyncio.to_thread(push_judge.config_digest, copy.project)
@@ -2695,7 +2699,7 @@ class AgentRunner(
                 copy.snapshot_sha,
                 under=copies.folders(self.settings.runtime_root),
             )
-            sent.update(tip=look["tip"], sha=sha)
+            sent.update(tip=look["tip"], sha=sha, title=title)
         try:
             url = await asyncio.to_thread(
                 git.open_pr,
@@ -2712,6 +2716,8 @@ class AgentRunner(
         return {
             "state": "pull_request",
             "message": title,
+            "body": body,
+            **({"pushed_title": kept} if kept else {}),
             "sha": sha,
             "url": url,
             "pushed": f"origin/{branch}",

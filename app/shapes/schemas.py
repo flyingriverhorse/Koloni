@@ -1315,9 +1315,13 @@ class MergeCommitOut(BaseModel):
     state: Literal["offered", "committed", "not_offered", "pull_request"]
     message: str
     sha: str | None = None
-    # "pull_request": the pull request's address; what was pushed is `sha`, as `pushed`.
+    # "pull_request": the pull request's address; what was pushed is `sha`, as `pushed`; its body as
+    # it was sent (0.2.1; None before), and where its push went in an earlier try with another
+    # title, that title - the pushed commit keeps it (`pushed_title`).
     url: str | None = Field(None, exclude_if=lambda value: value is None)
     pushed: str | None = Field(None, exclude_if=lambda value: value is None)
+    body: str | None = Field(None, exclude_if=lambda value: value is None)
+    pushed_title: str | None = Field(None, exclude_if=lambda value: value is None)
     # (Not "summary", the working tree's stat an older row has - it counted the
     # user's own edits too.)
     holds: str | None = None

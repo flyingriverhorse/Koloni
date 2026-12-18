@@ -1,4 +1,4 @@
-"""The Judge model: whom KOLONİ's judges ask - Full auto's, and the day's push question. The
+"""The Judge model: whom KOLONİ's judges ask - Full auto's, and the push question. The
 user's choice in Settings, for every project; none chosen, the Fast tier's first
 model that answers with no tools (`team.judge_pick`). Beside it, the Advisor model."""
 

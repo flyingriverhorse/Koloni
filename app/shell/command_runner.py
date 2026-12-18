@@ -132,9 +132,9 @@ def rejected(command: str) -> str:
 def refused_by_rule(judgement: dict) -> str:
     """What an agent is told of a command Full auto's judge refused: a general reason, never its
     sentence (`risk_judge.REFUSED`) - and, where it reached the turn's limits (`capped`), once, to
-    stop trying (`STOP_TRYING`)."""
+    stop trying (`STOP_TRYING`). A refused push says its own (`told`, `_push_refused`)."""
     stop = f" {risk_judge.STOP_TRYING}" if judgement.get("capped") else ""
-    return risk_judge.REFUSED + stop
+    return judgement.get("told") or risk_judge.REFUSED + stop
 
 
 def _gate_open(judgement: dict | None, judge: bool, line: str) -> bool:

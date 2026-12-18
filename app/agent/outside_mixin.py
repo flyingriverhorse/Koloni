@@ -942,7 +942,7 @@ class OutsideMixin:
             cache = self._risk_cache.setdefault(ctx.run_id, {})
             if isinstance(found := cache.get(key), dict):
                 return found
-            judges, why = self._judges_now(session, ctx, conversation, None)
+            judges, why = self._judges_now(session, ctx, conversation)
             if why:
                 return None
         read = {

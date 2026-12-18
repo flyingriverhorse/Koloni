@@ -1,4 +1,4 @@
-"""What of the user's words the day's push question reads (0.2.0, `JudgeMixin._push_leave`) - facts
+"""What of the user's words the push question reads (0.2.0, `JudgeMixin._push_leave`) - facts
 of who typed which characters, read from the records; what they mean is the question's.
 
 `typed_words`: the user's messages of this chat as they typed them (`Message.typed`, written for

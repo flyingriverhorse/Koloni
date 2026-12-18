@@ -79,8 +79,8 @@ class Project(Base):
     # number from 0 to 100 (`evolve.score_of`). None: nothing is measured.
     measure_command: Mapped[str | None] = mapped_column(String(500), default=None)
     # How a team's finished branch reached the user's, as the Project page's row (gone in 0.2.0)
-    # set it: "merge", "pull_request" or None. Nothing sets it any more; read only to tell the
-    # Orchestrator `take_in_texts.PR_WAY_TOLD` where it is "pull_request".
+    # set it: "merge", "pull_request" or None. Nothing sets it nor reads it any more (0.2.1: the
+    # sentence it told the Orchestrator went - no screen showed it).
     finish_way: Mapped[str | None] = mapped_column(String(20), default=None)
     git_start: Mapped[str | None] = mapped_column(Text, default=None)  # what first_commit said
     # The Scout's proposals turned down, and how notes went by themselves: unused since 0.2.0.

@@ -416,14 +416,6 @@ _JUDGES = re.compile(
 # target the list does not read. In KOLONİ's own PowerShell a `\` is a path's separator, no escape.
 _PLAIN = re.compile(r"[A-Za-z0-9_./=~;& -]+")
 _PLAIN_POWERSHELL = re.compile(r"[A-Za-z0-9_./=~;& \\-]+")
-# Of the judge's measured classes (`tests/data/k1_judge_cases.json`)
-# only a force push of the feature branch is the judge's (`push_judge.forced`), and only where the
-# model that answers is one measured for it, as `judge.measured` reads a question's set
-# (the gate's `_measured_pick`): Claude Code's haiku (three runs) and Codex's gpt-6-luna (two),
-# 29-30 Nov 2026 - no risky case called fine. Measure again before adding a model. A send, a delete
-# out of the project, a stop by name past `judges`', an unread line, git's settings and the filter
-# driver stay the list's at every level.
-MEASURED_FOR = {"force_push": frozenset({("claude_cli", "haiku"), ("codex_cli", "gpt-6-luna")})}
 # A part's own program is what does its harm - a delete, an emptying, a stop,
 # git's throw-away, pytest's `--basetemp`; a package runner before it (`uvx rm x`, `npx rm x`,
 # `uv run rm x`, `poetry run …`, `npm exec …`) fetches, syncs or picks what it runs: the list's.

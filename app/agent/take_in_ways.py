@@ -1,8 +1,9 @@
 """take_in's ways besides a merge (k-take-in-way, 0.2.1): what a branch card's Open pull request
 and Discard do, as the Orchestrator's decision - `TakeInWaysMixin`, of `TakeInMixin`. Its pull
-request is looked at first, by every hold that reaches nothing outside (`_pr_way`), then asked as
-the git tool's push and pull request are (`_pr_asked`: no rule of its own); its discard destroys
-nothing that holds work (`_left_waiting`). The record of a card take_in decided (`_by_lead`)."""
+request is looked at first, by every hold that reaches nothing outside (`_pr_way`), then goes on
+the push question as the git tool's push and pull request do (`_pr_asked`: no rule of its own); its
+discard destroys nothing that holds work (`_left_waiting`). The record of a card take_in decided
+(`_by_lead`)."""
 
 import asyncio
 import contextlib
@@ -29,7 +30,6 @@ from app.agent.take_in_texts import (
     LEFT_ON_BRANCH,
     NOT_ALONE,
     PR_SHOWN,
-    PUSH_GITHUB,
     PUSHED_ONLY,
     PUSHED_ROW,
     WAITS,
@@ -95,11 +95,12 @@ class TakeInWaysMixin:
     ) -> tuple[str | None, list[tuple[str, str]]]:
         """take_in's pull request goes the git tool's own way (`_git_gate`): its push and its
         `gh pr create`, each a line KOLONİ writes - the request's repository, title and the length
-        of its body as `_pull_request` sends them (`shows`) - asked as the git tool's push and
-        pull_request are: nothing here opens what that rule holds. gh's card shows its title and
-        body whole (`PR_SHOWN`, beside its line: never judged as a command's words). No push where
-        it went already at this tip (`shows["sent"]`). Its push's card says where it sends a file
-        under .github.
+        of its body as `_pull_request` sends them (`shows`) -, both on one answer of the push
+        question (`_pr_judged`: a push of the branch to origin and a pull request of it, the one
+        commit `git.push_one` makes titled as sent, the files under .github it sends named; gate
+        (e) of 0.2.1 - never a pinned push of the line's branch, which is not what goes). gh's row
+        shows its title and body whole (`PR_SHOWN`, beside its line: never judged as a command's
+        words). No push where it went already at this tip (`shows["sent"]`).
         Why not, where either is refused or a Stop comes (the one allowed before it closed as not
         run); else each command's action and id, closed once the step is done (`_asked_ended`)."""
         from app.agent.git_tool_mixin import (
@@ -121,16 +122,17 @@ class TakeInWaysMixin:
                 ),
             )
         )
-        github = shows.get("github") or []
-        why_push = PUSH_GITHUB.format(files=waiting.paths_said(github)) if github else False
         asked: list[tuple[str, str]] = []
         shown = PR_SHOWN.format(title=title_said, body=body_said)
+        # (the work in hand: the card's, which take_in sends - no need to name its branch)
+        push = {"root": ctx.root or "", "tip": shows.get("tip") or "", "branch": branch}
+        push |= {"to": branch, "pr": into or "", "commits": [title_said], "in_hand": True}
+        decided = await self._pr_judged(ctx, {**push, "github": shows.get("github") or []})
         try:
             for action, written in lines:
-                always = why_push if action == "push" else False
                 words = shown if action == "pull_request" else ""
                 allowed, command_id, told = await self._git_gate(
-                    ctx, call_id, written, always, words
+                    ctx, call_id, written, False, words, decided
                 )
                 if not allowed:
                     self._asked_ended(ctx, asked, 1, NOT_SENT)
@@ -331,7 +333,8 @@ def origin_here(project: Path) -> set[str]:
 def pr_shown(project: Path, look: dict, state: dict, words: tuple[str, str]) -> dict:
     """What take_in's asks show of its pull request (`_pr_asked`): the GitHub repository origin
     names, its title and body (sent as they are shown: `_pull_request`'s `words`), whether its
-    push went at this tip already, and the files under .github it sends. For a thread."""
+    push went at this tip already, the files under .github it sends and the card's tip. For a
+    thread."""
     found = _ON_GITHUB.search(git._origin(project) or "")
     github = [
         path
@@ -340,7 +343,7 @@ def pr_shown(project: Path, look: dict, state: dict, words: tuple[str, str]) -> 
     ]
     sent = (state.get("sent") or {}).get("tip") == look["tip"]
     repo = found.group(1) if found else None
-    return {"repo": repo, "words": words, "sent": sent, "github": github}
+    return {"repo": repo, "words": words, "sent": sent, "github": github, "tip": look["tip"]}
 
 
 def _message(message: object, way: str) -> str | None:
