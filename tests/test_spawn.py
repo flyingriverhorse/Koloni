@@ -128,6 +128,13 @@ def role_id(client, name):
     return next(r["id"] for r in client.get("/api/roles").json() if r["name"] == name)
 
 
+def reads_only(client, name="Reviewer"):
+    """The role's tools with Run commands unticked: a role that only reads (the Reviewer was one
+    as it came, before 0.2.1 gave it the tile)."""
+    tools = next(r["tools"] for r in client.get("/api/roles").json() if r["name"] == name)
+    return [tool for tool in tools if tool != "run_command"]
+
+
 def test_a_role_the_lead_names_but_never_opened_is_said_so_under_its_answer(
     make_client, wait_run, project_dir
 ):

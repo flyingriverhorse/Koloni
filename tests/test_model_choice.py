@@ -354,6 +354,7 @@ def test_the_table_says_which_pick_could_not_be_opened_now_as_its_picker_is_told
     team.stubs["Codex"].asks = True
     team.stubs["Codex"].looks_by_running = True
     team.stubs["Codex"].starts_read_only = True
+    team.stubs["Codex"].read_only_commands = True  # (its commands in a read-only sandbox, as real)
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     wait_run(client, cid, run_id)
     rows = table(client, cid)
