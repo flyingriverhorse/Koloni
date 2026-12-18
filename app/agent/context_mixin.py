@@ -157,8 +157,8 @@ ASK_PROMPT = (
 # then told the Coder "the user approved". After ASK_PROMPT, to the Orchestrator only (a sub-agent
 # has ASK_NOT_REPORT). Deciding comes first, the card only where the decision is the user's: a
 # model takes the first way it reads, and this is no call to ask more. A turn that ends on a
-# question is not forbidden, but not offered either: a recipe's Orchestrator may never end its
-# turn to ask (RECIPE_RULES), and a night job's question waits for nobody.
+# question is not forbidden, but not offered either: a recipe's lead reports at its end
+# (RECIPE_RULES), and a night job's question waits for nobody.
 ASKED_IN_WORDS = (
     "Never write a question to the user and then carry on in the same turn as if it were "
     "answered: decide yourself and say what you decided, or, where the decision is theirs, ask "

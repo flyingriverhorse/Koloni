@@ -260,7 +260,8 @@ def test_integration_learns_only_what_is_old_then_plans_checks_builds_and_tests(
             "Pay expert": [step(call("learn", {}, "l1")), text("learned")],
             "Planner": [text("1. take the payment with pay(amount)")],
             "Pay expert 2": [text(NONE)],
-            "Users expert": [text(NONE)],
+            "Users expert": [text("My guide is fresh: nothing to learn.")],
+            "Users expert 2": [text(NONE)],
             "Coder": [step(write("pay.py", "pay(10)\n")), text("built")],
             "Tester": [text("Ran it.\n\nChecked: ran pay.py\n\nFindings: none")],
         }
@@ -270,10 +271,12 @@ def test_integration_learns_only_what_is_old_then_plans_checks_builds_and_tests(
 
     snap = until(client, cid, over)
     calls = by_call(snap)[1:]  # (the team's lead's: the Orchestrator's opened it first)
-    # Learn is for the expert whose guide is old: the other is no role of the step.
-    assert calls[0][0] == "failed" and "at its Learn step, for Pay expert" in calls[0][1]
-    assert "the Users expert role is not one of its roles" in calls[0][1]
-    assert [status for status, _said in calls[1:]] == ["succeeded"] * 6
+    # Learn is for the expert whose guide is old: the other is no role of the step - opened all
+    # the same since k-tarif, as the row's agent in no step (the recipe is its lead's instructions).
+    assert [status for status, _said in calls] == ["succeeded"] * 7
+    fresh = next(a for a in snap["agents"] if a["name"] == "Users expert")
+    assert fresh["id"] in row(snap)["agents"]
+    assert all(fresh["id"] not in one["agents"] for one in row(snap)["passes"])
     assert by_call(snap)[0][0] == "succeeded"  # (T2: no card held its call at the lead's end)
     # The expert that learned checks the plan too: it wrote nothing, nobody is asked who checks.
     assert not any("Who checks" in q["question"] for q in snap["questions"])
@@ -290,15 +293,22 @@ def test_integration_learns_only_what_is_old_then_plans_checks_builds_and_tests(
 def test_with_every_guide_fresh_learn_is_passed(make_client, project_dir):
     docs(project_dir)
     client, _model = make_client(
-        {"Lead": opens(LEAD), LEAD: [spawn("Pay expert", "learn", "p0"), text("so")]}
+        {
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Pay expert", "learn", "p0"), text("so")],
+            "Pay expert": [text("Nothing to learn.")],
+        }
     )
     team, pay = payments(client, project_dir)
     learn(project_dir, pay["knowledge"])
     cid, _run_id = manual(client, project_dir, (team, recipe_named(client, "Integration")))
 
     snap = until(client, cid, lambda s: len(by_call(s)) > 1 and by_call(s)[1][0] != "running")
-    refused = by_call(snap)[1]  # (the lead's: the Orchestrator's opened it first)
-    assert refused[0] == "failed" and "at its Plan step, for Planner" in refused[1]
+    # (The recipe is at Plan, for the Planner: the expert opens all the same since k-tarif,
+    # outside the step - the row's agent, in no pass.)
+    opened = by_call(snap)[1]  # (the lead's: the Orchestrator's opened it first)
+    assert opened[0] == "succeeded", opened
+    assert row(snap)["passes"] == []
     # (Passed, nobody to fill it: drawn skipped, with why - not done.)
     assert strip(row(snap))[:2] == [("learn", "skipped", 0), ("plan", "now", 0)]
     assert row(snap)["steps"][0]["unmet"] == "no expert's guide is to be learned"

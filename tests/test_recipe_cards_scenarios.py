@@ -342,11 +342,12 @@ def test_a_writer_only_review_fits_nobody_till_its_writer_is_let_check_it():
     assert recipe_run.open_to(state) == ["Coder"] and recipe_run.unchecked(state) == []
 
 
-def test_the_lead_is_told_the_way_on_is_the_steps_role_or_the_users_finish_now_or_stop(
+def test_the_lead_is_told_the_recipe_is_its_instructions_and_to_say_why_it_departs(
     make_client, wait_run, project_dir
 ):
     # R56 (live): refused another role, the Lead offered "(c) you approve me making the edit directly"; told
-    # "Stop here", it opened a Reviewer all the same.
+    # "Stop here", it opened a Reviewer all the same. (k-tarif: nothing is refused - the recipe is its
+    # instructions; where it departs it says why. Stop still holds.)
     client, model = make_client(
         {
             "Lead": opens(LEAD),
@@ -361,10 +362,9 @@ def test_the_lead_is_told_the_way_on_is_the_steps_role_or_the_users_finish_now_o
     offered = next(
         t["function"] for t in model.tool_args[1] if t["function"]["name"] == "spawn_agent"
     )  # (the lead's first call: the Orchestrator's opened it)
-    assert (
-        "the user's Finish now or Stop on the team - never offer the user a way round"
-        in offered["description"]
-    )
+    assert "A chosen team's recipe is your instructions" in offered["description"]
+    assert "say what and why in that agent's task and in your report" in offered["description"]
+    assert "never offer the user a way round" not in offered["description"]
     assert "When the user says to stop, open no other agent" in offered["description"]
 
 

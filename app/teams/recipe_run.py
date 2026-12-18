@@ -1,9 +1,10 @@
 """A chat team's row run by its recipe: where it is and what comes next.
-The Lead - or the team's lead, beside another team - opens each step's roles itself; the
-server keeps it to the step (`allowed`) and moves the row on as the step's agents finish (the
-runner's `ended`, `complete`, `advance`). Nothing here reads the record: the row's state is a
-dict kept on the row (`ConversationTeam.state`), and a step's roles come from the caller
-(`Slots`).
+The Lead - or the team's lead, beside another team - opens each step's roles itself; an agent of a
+role the step names takes its place (`allowed`, `opened`), and the row moves on as the step's
+agents finish (the runner's `ended`, `complete`, `advance`). An agent of any other role is the
+row's, in no step: the recipe is its runner's instructions, never refused (k-tarif). Nothing
+here reads the record: the row's state is a dict kept on the row (`ConversationTeam.state`), and
+a step's roles come from the caller (`Slots`).
 
 A part is what the arrows join: a step outside a group, or a group (its steps at once). It is done
 when each of its slots has an agent that finished: a step whose Who is a role has one slot, "the
@@ -727,7 +728,7 @@ def open_to(state: dict) -> list[str]:
 
 
 def allowed(state: dict) -> set[str]:
-    """The roles (casefolded) its agents may be opened in now: its part's, while it runs."""
+    """The roles (casefolded) whose agents opened now take a place of its part, while it runs."""
     if state["status"] != RUNNING:
         return set()
     return {role.casefold() for role in open_to(state)}
@@ -1163,7 +1164,7 @@ def words(state: dict) -> str | None:
 def found_left(state: dict) -> str | None:
     """What is said where the runner ended with the run sent back along a loop for findings.
     That holds only if nothing of the round was done yet. It is the end where findings are left,
-    not a rule broken (`skip`). None where it is not so."""
+    not steps left undone (`skip`). None where it is not so."""
     graph, at, found = graph_of(state), state["at"], state.get("sent_back")
     if (
         not found
@@ -1187,13 +1188,13 @@ def found_left(state: dict) -> str | None:
 def skip(state: dict) -> str:
     """Its runner ended with the run at work, told what was left: skip the parts left.
     The parts from where it is to its end are skipped - kept on the state for the step strip. What
-    is said of them: a rule broken."""
+    is said of them: not done (the recipe is its runner's instructions; its report says why)."""
     graph = graph_of(state)
     way, ends = strip(graph), {end.id for end in graph.ends}
     left = way[way.index(state["at"]) :] if state["at"] in way else []
     state["skipped"] = [part for part in left if part not in ends and part not in state["done"]]
     names = [name_of(graph, part) for part in state["skipped"]]
-    return f"rule broken: {' and '.join(names)} {'was' if len(names) == 1 else 'were'} not done"
+    return f"{' and '.join(names)} {'was' if len(names) == 1 else 'were'} not done"
 
 
 def strip(graph: RecipeGraph) -> list[str]:

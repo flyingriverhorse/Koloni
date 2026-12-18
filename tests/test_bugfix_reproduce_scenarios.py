@@ -148,18 +148,22 @@ def test_no_failing_test_is_told_to_the_lead_and_to_fix_it_which_starts(
     assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
 
 
-def test_a_row_with_no_step_open_tells_no_role_to_open():
-    # (Seen live: "the Bugfix recipe ... is ready: the Debugger role is not one of its roles now -
-    # open the step's role named there now" - a ready row offers none.)
-    debugger = SimpleNamespace(name="Debugger", builtin=False, enabled=True)
+def test_a_running_recipe_refuses_no_role_and_opens_its_steps_whatever_team():
+    # (Until k-tarif a recipe's step was the door: "the Debugger role is not one of its roles
+    # now - open the step's role named there now", and none at all where no step was open. The
+    # recipe is its runner's instructions now: nothing is refused for it.)
+    debugger = SimpleNamespace(name="Debugger", builtin=False, enabled=True, teams=[])
     where = "the Bugfix recipe of Web app is ready"
-    said = closed(debugger, Door([], step=(frozenset(), where)), frozenset())
-    assert said == (
-        f"{where}: the Debugger role is not one of its roles now - none of its steps is open: "
-        "open no agent for it"
+    assert closed(debugger, Door([], step=(frozenset(), where)), frozenset()) is None
+    assert closed(debugger, Door([], step=(frozenset({"coder"}), where)), frozenset()) is None
+    # (The step's own role opens whatever team it is in - the chat's teams hold any other.)
+    other = SimpleNamespace(id="o", lead_role_id=None, lead_may_pick=False, name="Other")
+    team = SimpleNamespace(id="w", lead_role_id=None, lead_may_pick=False, name="Web app")
+    coder = SimpleNamespace(id="c", name="Coder", builtin=False, enabled=True, teams=[other])
+    assert closed(coder, Door([team], step=(frozenset({"coder"}), where)), frozenset()) is None
+    assert "neither in nor the lead" in (
+        closed(coder, Door([team], step=(frozenset({"tester"}), where)), frozenset()) or ""
     )
-    said = closed(debugger, Door([], step=(frozenset({"coder"}), where)), frozenset())
-    assert said is not None and "open the step's role named there now" in said
 
 
 # A red run shows the bug only where the test files it names are unchanged since it ran (review of

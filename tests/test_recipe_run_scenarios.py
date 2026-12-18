@@ -174,7 +174,6 @@ def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
         {
             "Lead": [spawn("Web app lead", "the user's message", "l1"), text("its lead reports")],
             "Web app lead": [
-                spawn("Tester", "test it", "t0"),
                 spawn("Spec writer", "write the spec", "s1"),
                 spawn("Coder", "build greet.py", "c1"),
                 step(
@@ -215,11 +214,12 @@ def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
         and card["leave"]
     )
     assert strip(row(snap))[:2] == [("spec", "now", 0), ("build", "next", 0)]
-    # The step's roles, not the team's: Spec writer is in no Web app stage; Tester is a later step's.
+    # The step's roles open whatever team they are in: Spec writer is in no Web app stage. (A later
+    # step's Tester was refused here until k-tarif: `test_r146` opens one outside its step.)
     offered = next(  # (the lead's first step: the Orchestrator's opened it)
         t["function"] for t in model.tool_args[1] if t["function"]["name"] == "spawn_agent"
     )
-    assert "Spec writer" in offered["description"] and "- Tester" not in offered["description"]
+    assert "Spec writer" in offered["description"]
     answer(client, card, "Go on")
 
     # (T2: no Ready for you card - in this module take_in is off, and the lead's work goes in by
@@ -234,15 +234,11 @@ def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
     assert (state["status"], state["team"], state["recipe"]) == ("done", "Web app", "Small feature")
     assert strip(row(snap))[-1] == ("end", "done", 0)
     calls = by_call(snap)[1:]  # (the lead's: the Orchestrator's one opened it first)
-    refused = calls[0]
-    assert (
-        refused[0] == "failed" and "Write the spec" in refused[1] and "Small feature" in refused[1]
-    )
-    assert "Next: Build it" in calls[1][1]
+    assert "Next: Build it" in calls[0][1]
     # The group goes on once both are done; its findings send it back once, then on.
-    first_round = calls[3:5]
+    first_round = calls[2:4]
     assert any("back to Build it, round 1 of 1" in said for _, said in first_round)
-    assert any("at its end" in said for _, said in calls[6:8])
+    assert any("at its end" in said for _, said in calls[5:7])
     # The Reviewer read the Coder's change: they work in one copy.
     read = next(t for t in snap["tool_calls"] if t["name"] == "read_file")
     assert "Helo" in read["result"]
@@ -274,7 +270,7 @@ def test_two_teams_run_by_their_leads_each_on_its_own_row(make_client, wait_run,
     client, _model = make_client(
         {
             "Lead": [
-                spawn("Coder", "build it", "c0"),
+                spawn("Coder", "look first", "c0"),
                 step(
                     call("spawn_agent", {"role": "Web app lead", "task": "the page"}, "l1"),
                     call("spawn_agent", {"role": "Docs lead", "task": "the words"}, "l2"),
@@ -283,7 +279,8 @@ def test_two_teams_run_by_their_leads_each_on_its_own_row(make_client, wait_run,
             ],
             "Web app lead": [spawn("Coder", "build a.py", "c"), text("web done")],
             "Docs lead": [spawn("Docs writer", "write b.md", "d"), text("docs done")],
-            "Coder": [step(write("a.py", "a\n")), text("built")],
+            "Coder": [text("looked")],
+            "Coder 2": [step(write("a.py", "a\n")), text("built")],
             "Docs writer": [step(write("b.md", "b\n", id="w2")), text("written")],
         }
     )
@@ -298,13 +295,15 @@ def test_two_teams_run_by_their_leads_each_on_its_own_row(make_client, wait_run,
     snap = wait_run(client, cid, run_id)
     assert (project_dir / "a.py").exists() and (project_dir / "b.md").exists()
     assert [row(snap, 0)["status"], row(snap, 1)["status"]] == ["done", "done"]
-    refused = by_call(snap)[0]
-    assert refused[0] == "failed" and "Web app lead" in refused[1]
-    depth = {a["role_name"]: (a["depth"], a["parent_agent_id"]) for a in snap["agents"]}
-    ids = {a["role_name"]: a["id"] for a in snap["agents"]}
-    assert depth["Web app lead"][0] == 1 and depth["Coder"] == (2, ids["Web app lead"])
+    # (Until k-tarif the Orchestrator's own Coder was refused - "open Web app lead": now its own
+    # agent, in no team's row.)
+    assert by_call(snap)[0][0] == "succeeded", by_call(snap)[0]
+    depth = {a["name"]: (a["depth"], a["parent_agent_id"]) for a in snap["agents"]}
+    ids = {a["name"]: a["id"] for a in snap["agents"]}
+    assert depth["Web app lead"][0] == 1 and depth["Coder 2"] == (2, ids["Web app lead"])
+    assert depth["Coder"][0] == 1 and ids["Coder"] not in row(snap, 0)["agents"]
     assert depth["Docs writer"] == (2, ids["Docs lead"])
-    assert ids["Coder"] in row(snap, 0)["agents"] and ids["Web app lead"] in row(snap, 0)["agents"]
+    assert {ids["Coder 2"], ids["Web app lead"]} <= set(row(snap, 0)["agents"])
 
 
 def test_stop_ends_one_teams_agents_and_the_other_team_goes_on(
@@ -627,7 +626,7 @@ def test_a_turn_that_ends_mid_recipe_stops_the_row_where_it_was_and_keeps_its_wo
     )
     assert (row(snap)["status"], row(snap)["why"]) == (
         "stopped",
-        f"{LEAD} ended before its end: rule broken: Test it was not done",
+        f"{LEAD} ended before its end: Test it was not done",
     )
     assert [s["state"] for s in row(snap)["steps"]] == ["done", "skipped", "next"]
     # What it made: no git here - its lead worked in the project itself (T2), no card. (In a

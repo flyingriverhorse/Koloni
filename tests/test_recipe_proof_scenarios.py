@@ -390,7 +390,7 @@ def test_a_check_whose_command_the_user_declined_is_told_so_and_the_lead_decides
 
 def test_a_tester_at_the_reproduce_step_may_see_the_test_fail(make_client, wait_run, project_dir):
     # Review of S4: there the failing test is the work - said so, and nothing is held against it.
-    # (In the ready Bugfix a Debugger reproduces and may open no Tester there - the step's door: a
+    # (In the ready Bugfix a Debugger reproduces - here a
     # recipe of the user's whose reproduce step is a Tester's.)
     fails = Script(
         ["FAILED tests/test_repro.py::test_calc_2 - ZeroDivisionError\n1 failed\n"], exit_code=1

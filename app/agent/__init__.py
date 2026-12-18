@@ -1325,8 +1325,6 @@ class AgentRunner(
         self._picked: set[str] = set()
         # The turns whose Lead gave its last answer: no agent is opened in them after.
         self._answered: set[str] = set()
-        # A turn -> the roles a recipe's step refused it: said with spawn_agent from then on.
-        self._refused_roles: dict[str, set[str]] = {}
         # A turn -> a role refused on a model closed to agents -> what the user is told,
         # at the turn's end, where no agent of that role was opened after all.
         self._closed_said: dict[str, dict[str, str]] = {}
