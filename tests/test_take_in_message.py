@@ -267,8 +267,8 @@ def test_a_hold_said_before_is_gone_from_the_card_once_it_no_longer_holds(
     github,  # noqa: F811
 ):
     """G73 (live): "you have 1 commit not on origin yet" stayed on the card and in the API after
-    the user pushed and the cards were asked. G72: its words say the reason and the way out
-    first, "fetch" only where the model believes they are on origin already."""
+    the user pushed and the cards were asked. G72: its words say the reason, "fetch" only where
+    the user says they are on origin already, and the way out last."""
     from tests.test_dal_takim import pushed_main
     from tests.test_take_in_way import wait_status
 
@@ -279,8 +279,8 @@ def test_a_hold_said_before_is_gone_from_the_card_once_it_no_longer_holds(
     answer = result_of(model_of(client), "p1")
     # ("origin", not "GitHub": the push goes to a folder here - `pr_words.origin_name`)
     assert answer.startswith("WAITS: the user has 2 commits not on origin yet"), answer
-    assert "they push them first, or open the pull request from its card" in answer
-    assert "only if you believe they are on origin already, fetch" in answer
+    assert "only if the user says they are on origin already, fetch" in answer
+    assert "Else the user can push them first, or press Open pull request on its card" in answer
     # (S1: the card says it in the user's words - take_in is told it in its own)
     assert card(snap)["branch"]["note"] == (
         PR_UNPUSHED.format(commits="2 commits", where="origin") + PR_FETCHED_NOTE
