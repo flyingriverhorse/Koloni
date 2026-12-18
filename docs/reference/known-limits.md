@@ -283,8 +283,8 @@ messages.
   hold: a plain "push it" does not ask to publish one, a sentence that names the very file does - the
   judge's reading, and the push's row and Decided for you name the files it sent. KOLONİ still takes
   the look for names against what the remote says it holds just before it sends, besides its look for
-  a secret's value it knows (that one refuses): where it finds a file the judge was not shown, the
-  push is refused, naming it - also where the remote holds commits not fetched here (fetch first, it
+  a secret's value it knows (that one refuses): where it finds a file the judge was not shown - and
+  where the judge could not look, none was -, the push is refused, naming it - also where the remote holds commits not fetched here (fetch first, it
   says); where what it sends cannot be read, it is refused saying why. The git tool's own push keeps
   its refusal of such a file at every level. Where a push is still a card (Web off, a reason of
   KOLONİ's own before the push question), the card - or the call of a push refused - of a line KOLONİ

@@ -143,7 +143,7 @@ def test_a_push_that_ran_has_a_row_whatever_its_end():
         assert not decisions._pushed_on_your_word(pushed_on, status), status
     assert not decisions._pushed_on_your_word({**pushed_on, "quote": ""}, "exited")
     # (a yes of the judge's that quoted no sentence: its row too, saying so)
-    looked = {**pushed_on, "quote": "", "looked": True}
+    looked = {**pushed_on, "quote": "", "source": "message", "looked": True}
     assert decisions._pushed_on_your_word(looked, "exited")
     assert decisions._went_on(looked, "push") == decisions.ON_JUDGES_YES
 

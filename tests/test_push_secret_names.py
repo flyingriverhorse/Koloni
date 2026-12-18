@@ -139,6 +139,19 @@ def test_a_file_named_like_a_secret_the_judge_was_shown_goes_on_its_yes_and_is_o
     assert "(sending files named like secrets: .env)" in row.what, row.what
 
 
+def test_a_file_named_like_a_secret_where_the_judge_could_not_look_is_refused(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (an empty answer: nobody read the names - as with no judge model, the last look refuses)
+    env_commit(pushed)
+    client, _lead, _judged, executor = measured([cmd("git push"), text("done")], [text(" ")], [])
+    _pid, cid, run_id = go(client, pushed, "Fix the footer. Push it.")
+    assert refused_why(client, cid, run_id, wait_run) == SAID + ", not shown to the judge"
+    assert executor.started == [] and not origin_holds_env(pushed)
+
+
 def test_a_file_named_like_a_secret_the_judge_was_not_shown_is_refused(
     measured,  # noqa: F811
     wait_run,

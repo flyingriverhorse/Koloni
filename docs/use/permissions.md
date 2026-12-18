@@ -1101,7 +1101,7 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   looks before the question (above), and a push from an agent's working copy where git holds none
   of its work - a copy not made yet, or a copy of files with no branch; and the last look just before
   it sends, against what the remote says it holds: a file named like a secret the judge was not
-  shown, or what it sends not read, refuses it.
+  shown (where the judge could not look, none was), or what it sends not read, refuses it.
 
 Everything else is the judge model's reading of your words and of the facts shown to it. A push a
 sub-agent makes from its own branch worktree is asked the same question as the Orchestrator's, its

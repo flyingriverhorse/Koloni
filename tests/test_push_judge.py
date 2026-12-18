@@ -1292,6 +1292,7 @@ def test_a_sub_agents_push_from_its_worktree_is_asked_as_any_push(
     why, record = client.portal.call(judged, ctx, line, ".", made.root, found)
     (asked,) = [one[0]["content"] for one in judge.calls]
     assert 'branch: "koloni/sub"' in asked and "the sub-agent's work" in asked, asked
+    assert "in hand: yes - " in asked, asked  # (its worktree's branch is its own work, by making)
     if asks == "no":
         assert why == "" and record["verdict"] == "refuse" and record["not_pushed"], record
         assert "Do not try this push again in this answer" in record["told"]

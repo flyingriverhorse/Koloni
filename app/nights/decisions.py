@@ -437,7 +437,7 @@ def _pushed_on_your_word(judged: dict, status: str | None, line: str = "") -> bo
         judged.get("kind") == "risk"
         and judged.get("verdict") == "fine"
         and sent
-        and bool(judged.get("quote") or judged.get("looked") or judged.get("unjudged"))
+        and bool(judged.get("quote") or judged.get("source") == "message" or judged.get("unjudged"))
         and status not in _NOT_LET
     )
 
@@ -498,7 +498,7 @@ def _went_on(judged: dict, what: str) -> str:
     """What a push or a pull request let go went on (`_pushed_row`): the user's sentence, with the
     judge's why - or why its judge could not look."""
     why = said(str(judged.get("why") or ""))
-    if judged.get("quote") or judged.get("looked"):
+    if judged.get("quote") or judged.get("source") == "message":
         quote = said(str(judged.get("quote") or ""))
         quoted = ON_YOUR_WORD.format(quote=quote) if quote else ON_JUDGES_YES
         return quoted + (JUDGE_WHY.format(why=why) if why else "")

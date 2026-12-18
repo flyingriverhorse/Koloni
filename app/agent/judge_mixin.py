@@ -239,8 +239,10 @@ class JudgeMixin:
         by: list[str | None] = []
         answer = await self._judge_said(ctx, *picked, asked, by)
         model = (by[0] if by else None) or picked[0].model_name or ""
-        shown = tuple(described.get("secrets") or ())
-        return _answered(answer, model)._replace(digest=digest, secrets=shown)
+        asked_ = _answered(answer, model)
+        # (shown only where the judge looked: with no answer nobody read them - `_named_in`)
+        shown = () if asked_.not_looked else tuple(described.get("secrets") or ())
+        return asked_._replace(digest=digest, secrets=shown)
 
     @staticmethod
     def _started_by(session, run_id: str) -> str:
@@ -313,7 +315,10 @@ class JudgeMixin:
             "gone": list(start.get("gone") or ()),
             "woken": woken,
             "github": [raw.hidden(one) for one in github],
-            "secrets": [raw.hidden(one) for one in secrets],
+            # (exactly what the question prints: `push_ask._described` cuts them so)
+            "secrets": [
+                raw.hidden(one)[: push_ask.PATH_CHARS] for one in secrets[: push_ask.MOST_FILES]
+            ],
         }
 
     def _push_turn(self: "AgentRunner", session, ctx: Ctx) -> str | None:

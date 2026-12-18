@@ -846,6 +846,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if why:
             log.info("run %s: a push is refused: %s", ctx.run_id, why)
             return why
+        if copy is not None:  # (its worktree's branch: its own work of this answer, by making)
+            seen["in_hand"] = True
         # (another remote is one more fact the question names - its name and the address git
         # resolves -, and the user's sentence must name it: no list of addresses run before, as
         # in the owner's own session. An agent that re-points a remote in an earlier answer is not
