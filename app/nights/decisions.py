@@ -125,6 +125,9 @@ def offered(question: Question) -> list[str]:
 # Why Change and redo cannot go on with the work of the turn an answer was given in (`work`).
 TAKEN_IN = "its work was taken in"
 DISCARDED = "its work was discarded"
+# ...a waiting card withdrawn as its agent went on with its work (`_waiting_back`: discarded, no
+# files, no folder - `waiting.nothing_in`'s way) - its work is on a later card, maybe in (G86).
+WENT_ON = "its agent went on with its work later"
 WAITS_TAKE_IN = "its work waits for your Take in in its chat"
 # ...and in a ☾ Away job's chat (0.2.0: nothing of an old night runs - its kept work never lands
 # through a click here).
@@ -186,7 +189,14 @@ def work(session: Session, question: Question) -> tuple[str | None, str | None]:
     state = case((each.c.type == "object", func.json_extract(each.c.value, "$.state")))
     taken = exists().select_from(each).where(each.c.type == "object", state == "applied")
     found = session.execute(
-        select(Merge.id, Merge.status, Merge.kept_in, taken)
+        select(
+            Merge.id,
+            Merge.status,
+            Merge.kept_in,
+            taken,
+            func.json_array_length(Merge.files),
+            func.json_extract(Merge.taken, "$.waits"),
+        )
         .join(Run, Run.id == Merge.run_id)
         .where(
             Run.conversation_id == turn.conversation_id,
@@ -200,11 +210,13 @@ def work(session: Session, question: Question) -> tuple[str | None, str | None]:
     ).first()
     if found is None:
         return None, None
-    merge_id, status, kept_in, some_taken = found
+    merge_id, status, kept_in, some_taken, files, waited = found
     if status == "applied" or some_taken:
         return merge_id, TAKEN_IN
     if status == "pending":
         return merge_id, WAITS_TAKE_IN
+    if status == "discarded" and waited and not (files or kept_in):
+        return merge_id, WENT_ON
     return merge_id, None if status == "interrupted" and kept_in else DISCARDED
 
 

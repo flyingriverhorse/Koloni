@@ -6,10 +6,10 @@ The live scenarios found it (B-35, 23 Oct): out of the project a secret (`.env`,
 the project's own `.env` and its values went to the model's provider. The user chose (b): "ask".
 
 Contract:
-- `read_file` of a secret file inside the project waits on a card at every permission level, Full
-  auto too: the tool call is "pending" and its card names the file and why
-  (`app.workspace.SECRET_CARD`, words like "a secret file (keys, passwords)"). `show` of one is
-  refused outright: the view never serves a secret.
+- `read_file` of a secret file inside the project waits on a card, Full auto too: the tool call
+  is "pending" and its card names the file and why (`app.workspace.SECRET_CARD`, words like "a
+  secret file (keys, passwords)"). `show` of one is refused outright: the view never serves a
+  secret.
 - Approved (`/api/tool-calls/{id}/approve`, scope "once"; any other scope is taken as once): it is
   read that once; the next read of it asks again. Nothing is remembered for it.
 - Rejected: "denied", and none of the file's text is in what the model is sent.

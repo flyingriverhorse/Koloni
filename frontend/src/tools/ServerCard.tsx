@@ -161,9 +161,9 @@ function Trust({
         )}
         {/* That every call asks is on its head; why, and what watches it again, behind ⓘ. */}
         <Hint doc={GUIDE.mcpTrust}>
-          Until you trust it, every call of its tools asks you on a card with what the server says of the tool, at every
-          level, Full auto too, and “Runs without asking” waits. Read its tools and what they say first. Another
-          command, another variable, or a reading that finds a new or changed tool watches it again.
+          Until you trust it, every call of its tools asks you on a card with what the server says of the tool, Full
+          auto too, and “Runs without asking” waits. Read its tools and what they say first. Another command, another
+          variable, or a reading that finds a new or changed tool watches it again.
         </Hint>
       </div>
       {/* What the reading found against the one before: names only - a tool's words before are not kept. */}

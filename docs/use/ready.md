@@ -171,7 +171,7 @@ These have a grey edge. Nothing waits on them.
 | Card | Buttons | When |
 |---|---|---|
 | **Text tried to give orders** | **False alarm** | Text from outside (a web page, an MCP tool's result, a file, another agent's message) looks like it tries to give the agent orders. It names the rule that matched, never the text. The agent was already told to take it as data; nothing was held back. **False alarm** is counted for that rule. See [Outside content](../security/model.md#outside-content). |
-| **Not all of …'s work reached the project** | none | Some of an agent's changes did not come in. Each file says why. |
+| **Not all of …'s work reached the project** | none | Some of an agent's changes did not come in. Each file says why. Not shown once a later card of the same branch was merged, unless you discarded it yourself. |
 
 ## When an answer ends, stops, or KOLONİ restarts { #when-a-turn-ends-stops-or-koloni-restarts }
 

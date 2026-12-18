@@ -483,7 +483,7 @@ def test_a_copy_holding_a_file_that_stands_over_later_turns_is_asked_about(
     assert answer.startswith("WAITS: .claude/x: .claude: ") and "Nothing was done with it" in answer
     assert files(card) == {".claude/x": "ready", "notes.txt": "ready"}
     (asked,) = [f for f in card["files"] if f["path"] == ".claude/x"]
-    assert "at every permission level" in asked["note"]
+    assert "taken only on the user's word" in asked["note"]
     assert not (project_dir / ".claude").exists() and not (project_dir / "notes.txt").exists()
     assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
     assert (project_dir / ".claude" / "x").read_text(encoding="utf-8") == "{}"

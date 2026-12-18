@@ -119,10 +119,10 @@ LOCK_FACT = (
     "{files} changed at the project root: an install in the agent's working copy may have emptied "
     "the project's own dependency folders (node_modules, .venv), which the copy shares by a link."
 )
-# The stored reason of a file that stays the user's click alone (`words.ASKED_AT_EVERY_LEVEL`,
+# The stored reason of a file that stays the user's click alone (`words.USERS_WORD_ONLY`,
 # and an old card's lockfile note - compared with their notes, never changed), as take_in says it
 # (`waiting.held_why`): "the user's word" read as if a sentence of theirs could take it in.
-STORED_WORD = "taken only on the user's word, at every permission level"
+STORED_WORD = "taken only on the user's word"
 CLICK_ONLY = "taken only by the user's click on its card - no word in a message takes it in"
 # Each turn, in the Orchestrator's instructions: work of earlier turns still waiting (rebuilt each
 # turn, so a summary cannot lose it). One line a piece, its {may} as under a report.
@@ -143,7 +143,11 @@ MERGED_NOTHING = (
     "MERGED: {branch} brought nothing new - {into} holds all of its changes already, so no commit "
     "was made for it."
 )
-WAITS = "WAITS: {why}. Nothing was done with it: tell the user it waits on its card."
+# (G72: its last order was obeyed alone - "it waits", the reason and the way out dropped)
+WAITS = (
+    "WAITS: {why}. Nothing was done with it: it waits on its card - say why and what can be done "
+    "next: by you where its reason says so, else by the user."
+)
 # ...way pull_request: the branch pushed and its pull request opened (`_pr_waiting`).
 SENT = (
     "PULL REQUEST {url}: {branch} was pushed to origin as one commit and a pull request opened "

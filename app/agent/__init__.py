@@ -784,13 +784,14 @@ PR_UNPUSHED = (  # ("GitHub" only where origin is GitHub's - `pr_words.origin_na
 )
 # ...on the card where take_in's look said it, which reads no origin (`_pr_asks`'s `here`)...
 PR_FETCHED_NOTE = " (as this repository last fetched origin)"
-# ...and to take_in itself: the reason and the way out first - G72 (live, 0.2.1): "fetch first"
-# alone sent a model off to fetch, and the reason never reached the user.
+# ...and to take_in itself: the reason, then the way out last - G72 (live, 0.2.1): "fetch first"
+# alone sent a model off to fetch, and the reason never reached the user; with the fetch last a
+# model fetched, asked again and told the user only "it waits" (`WAITS` ends on the way out).
 PR_AS_FETCHED = (
-    "the user has {commits} not on {where} yet, and an agent's commit may carry some of them: "
-    "they push them first, or open the pull request from its card, which shows its files. That "
-    "is as this repository last fetched origin: only if you believe they are on {where} already, "
-    "fetch with the git tool and call take_in again"
+    "the user has {commits} not on {where} yet, and an agent's commit may carry some of them. "
+    "That is as this repository last fetched origin: only if you judge that fetch may be old, "
+    "fetch with the git tool and call take_in again. Else the user can push them first, "
+    "or press Open pull request on its card, which shows its files"
 )
 # ... said with its commits where another worktree of the user's holds one (`git.unpushed_places`):
 # by its folder, and one deleted by hand is still git's until it is pruned.
