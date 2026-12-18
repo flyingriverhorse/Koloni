@@ -270,6 +270,20 @@ const wakeAsked = messages => messages.findLastIndex(m => m.role === 'user' && W
 const woke92 = messages => wakeAsked(messages) >= 0 && /^Message from Coder \(/.test(String(messages.at(-1)?.content))
 const wokeHeld92 = messages => woke92(messages) && /hold it$/.test(String(messages[wakeAsked(messages)].content))
 
+// k-soru (0.2.1): "be careful" - the Reviewer's question comes to the Orchestrator, which answers it itself with
+// message_agent: no card for the user. Its report, once it comes, is said.
+function careful(messages) {
+  if (!messages.some(m => m.role === 'user' && /careful/i.test(String(m.content)))) return null
+  const said = messages.map(m => String(m.content))
+  const answered = messages.some(m => m.tool_calls?.some(c => c.function?.name === 'message_agent'))
+  if (said.some(c => c.includes('Reviewer finished'))) return say('The reviewer found no problems.')
+  if (!answered && said.some(c => c.startsWith('KOLONİ: a question for you - Reviewer asks')))
+    return toolCall('c23', 'message_agent', { to: 'Reviewer', message: 'strict' })
+  if (said.some(c => c.startsWith('started: Reviewer') || c.startsWith('answered: Reviewer')))
+    return say('The reviewer is at work.')
+  return null
+}
+
 function wake92(messages) {
   if (messages.some(m => String(m.content) === TASK_92B)) return say('Counted: 3 words.')
   const asked = wakeAsked(messages)
@@ -802,6 +816,9 @@ function nextStep(all, tools = [], model = '') {
     if (String(last.content).startsWith('The user answered: ')) {
       return say('Reviewed in ' + String(last.content).slice(19) + ' mode.')
     }
+    // k-soru: its question went to the Orchestrator, whose answer is its own words, quoted.
+    const given = /^The Orchestrator answers \(its own words, not the user's\): "(.*)"$/.exec(String(last.content))
+    if (given) return say('Reviewed in ' + given[1] + ' mode.')
     // Sent a message after it finished, it takes another turn and answers.
     if (last.role === 'user' && String(last.content).startsWith('Message from Lead')) {
       return say('There are no tests to check.')
@@ -811,7 +828,7 @@ function nextStep(all, tools = [], model = '') {
     if (last.role === 'user') return toolCall('c5', 'read_file', { path: 'hello.py' })
     return say('Looks fine.')
   }
-  const talk = talk92(messages) ?? wake92(messages)
+  const talk = talk92(messages) ?? wake92(messages) ?? careful(messages)
   if (talk) return talk
   // The Coder writes a file and reports. Gone on with in a later turn of the topic, it is
   // sent what it did then and the lead's new message: it changes what it wrote, and says

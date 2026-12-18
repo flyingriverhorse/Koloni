@@ -1098,31 +1098,32 @@ class AtWorkMixin:
             if self._background_offered(ctx)
             else self._run_call(ctx, call_id, request)
         )
-        try:
-            await asyncio.wait((work, told), return_when=asyncio.FIRST_COMPLETED)
-        except asyncio.CancelledError:
-            work.cancel()
-            raise
-        finally:
-            self._opening.pop(call_id, None)
-        if work.done() or not told.done():
-            return await work
-        with self._factory() as session:
-            child_id, name = session.execute(
-                select(Agent.id, Agent.name).where(Agent.tool_call_id == call_id)
-            ).one()
-        # `unless`: waited for where it may not outlive the answer, as a plain spawn ever was - its
-        # place free meanwhile, for its card and its work (`_see_through` took the way of one that
-        # goes on: it steps aside nowhere). A word of the user's ends the wait, as
-        # `_held_for_work`'s: the call is answered as a background one's and the answer waits for
-        # the agent at its end (no git, 16 Dec). One it waits for: only a question ends it.
-        held = lead_questions.held(self, ctx, request)
-        if (
-            unless
-            and (held or not self._outlives(ctx, self._ctxs.get(child_id)))
-            and not await self._word_first(ctx, child_id, work, held)
-        ):
-            return await work
+        # `unless`: waited for where it may not outlive the answer, its place free (no git, 16 Dec),
+        # till a word comes. `held` (waited for): a question alone; "waiting" from the start.
+        held = unless and lead_questions.held(self, ctx, request)
+        async with contextlib.AsyncExitStack() as stack:
+            if held:
+                await stack.enter_async_context(self._handing_over(ctx))
+            try:
+                await asyncio.wait((work, told), return_when=asyncio.FIRST_COMPLETED)
+            except asyncio.CancelledError:
+                if not await lead_questions.stop_held(work, held):
+                    work.cancel()
+                raise
+            finally:
+                self._opening.pop(call_id, None)
+            if work.done() or not told.done():
+                return await work
+            with self._factory() as session:
+                child_id, name = session.execute(
+                    select(Agent.id, Agent.name).where(Agent.tool_call_id == call_id)
+                ).one()
+            if (
+                unless
+                and (held or not self._outlives(ctx, self._ctxs.get(child_id)))
+                and not await self._word_first(ctx, child_id, work, held)
+            ):
+                return await work
         later = asyncio.ensure_future(self._comes_later(ctx, child_id, name, work))
 
         def settled(done: asyncio.Future) -> None:
@@ -1156,7 +1157,8 @@ class AtWorkMixin:
         the user's (`held`: a question alone) comes in (armed with nothing awaited between): whether
         the word came first and `work` still goes on; the Orchestrator then answers it at its next
         step. Stopped meanwhile, `work` unfinished is left where its loop's end stops it and waits
-        for it (`_cancel_later`), as a background spawn's is."""
+        for it (`_cancel_later`), as a background spawn's is - `held`, stopped with it and waited
+        for, as one in its own call was (`lead_questions.stop_held`)."""
         try:
             async with self._handing_over(ctx):
                 while not work.done() and not lead_questions.heard(self, ctx, held):
@@ -1168,7 +1170,7 @@ class AtWorkMixin:
                 if not work.done():  # (before its wait ends: it takes no place)
                     self._listening.add(ctx.agent_id)
         except asyncio.CancelledError:
-            if not work.done():
+            if not work.done() and not await lead_questions.stop_held(work, held):
                 later = (ctx.agent_id, child_id, ctx.cid, work)
                 self._later_work.setdefault(ctx.run_id, []).append(later)
             raise

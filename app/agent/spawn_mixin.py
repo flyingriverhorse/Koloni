@@ -2158,7 +2158,7 @@ class SpawnMixin:
         if child.agent_id in self._on_branch:
             await self._working_copy(child, child.agent_id)
         if told is not None and not told.done():
-            here = self._no_place_told(child, child)
+            here = self._no_place_told(child, child, keep=True)
             told.set_result(" ".join(filter(None, [SPAWN_STARTED.format(name=child.name), here])))
 
     def _said_unchanged(

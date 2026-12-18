@@ -158,6 +158,18 @@ def held(runner: AgentRunner, ctx: Ctx, request: ToolCallRequest) -> bool:
         return False
 
 
+async def stop_held(work: asyncio.Future, held: bool) -> bool:
+    """`_word_first` stopped: a spawn its opener waits for (`held`) is stopped with it, and its
+    stop is waited for - as one in the opener's own call was (its card kept, its row's end said
+    before the turn's). Whether it was."""
+    if not held:
+        return False
+    work.cancel()
+    with contextlib.suppress(BaseException):
+        await work
+    return True
+
+
 def heard(runner: AgentRunner, ctx: Ctx, held: bool) -> bool:
     """`_word_first`'s end: a question unread (`held`), or any word into the turn (`_word_in`)."""
     return unread(runner, ctx) if held else runner._word_in(ctx)
