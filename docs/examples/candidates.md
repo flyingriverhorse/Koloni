@@ -36,8 +36,8 @@ The ready recipe **Evolve** does this inside a team's recipe, with three Coders.
    command, Evolve runs one round.
 2. **Use it.** On the canvas, **Teams for this chat** → **Manual**, pick a team and this recipe. Then
    write your message.
-3. **KOLONİ picks the winner** - no card. Each candidate works in its own copy and is scored; one with
-   new failures or no change is out. The highest score with no flag goes on; with no score, a tie or
+3. **KOLONİ picks the winner** - no card. Each candidate works in its own copy and is scored; one that
+   did not finish or changed nothing is out. The highest score with no flag goes on; with no score, a tie or
    a flagged top score, the Judge reads them once and the one it scores highest goes on. The team's
    lead is told the scores and KOLONİ's pick and why ([The pick](../use/candidates.md#the-pick)).
    The others' copies stay on disk; nothing takes them in.

@@ -24,6 +24,7 @@ from app.agent.cards import _role_asked
 from app.agent.ctx import Ctx
 from app.agent.merge import _few
 from app.agent.words import CHECK_LEFT, MAX_PATHS_TOLD
+from app.checked.ledger import MEASURE_CALL
 from app.db.models import (
     Agent,
     Conversation,
@@ -385,8 +386,11 @@ class CandidatesMixin:
             return {"score": None, "line": None, "exit_code": None, "why": off}
         moved = await asyncio.to_thread(lambda: [path for path, _kind, _state in copy.changes()])
         was, held = await asyncio.to_thread(copy.snapshot, moved)
+        # (Under its own kind of call: KOLONİ's run, never one of the candidate's - `on_the_work`.)
         request = ToolCallRequest(
-            f"koloni_{uuid.uuid4().hex[:16]}", "run_command", json.dumps({"command": command})
+            f"{MEASURE_CALL}{uuid.uuid4().hex[:16]}",
+            "run_command",
+            json.dumps({"command": command}),
         )
         ((call_id, _payload),) = self._record_calls(child, message_id, [request])
         self._set_call(child.cid, call_id, status="running", started_at=now())

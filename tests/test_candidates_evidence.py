@@ -346,7 +346,8 @@ def test_koloni_runs_no_test_of_a_candidate_and_one_its_tests_would_fail_wins_by
 ):
     # (0.2.1: KOLONİ runs no test in a candidate's copy.) Coder 2's a.py breaks test_last_two and
     # scores higher: until 0.2.1 its new failures put it out; now the score picks it, as said.
-    client, _model = make_client(scripts(GOOD, BAD))
+    version = [call("run_command", {"command": "python --version"}, "v")]
+    client, _model = make_client(scripts(GOOD, BAD, more=version))
     cid, run_id = started(client, project_dir, "full_auto", bad=True, repo=True)
     pick, met = through_cards(client, cid)
     assert met == []  # (the user's own test command is set: no card, and no run of it)
@@ -372,9 +373,11 @@ def test_koloni_runs_no_test_of_a_candidate_and_one_its_tests_would_fail_wins_by
     ] == [p for p in project_dir.glob(".koloni/copies/*/*")]
     snap = wait_run(client, cid, run_id, timeout=60)
     # What each ran is told its opener with its report, from KOLONİ's record (`ledger.did`).
+    # Coder ran one command; KOLONİ's measure, run under each, is never one of theirs.
     told = {t["provider_call_id"]: t["result"] or "" for t in snap["tool_calls"]}
-    for one in ("c1", "c2"):  # (each Coder's own result, as its lead read it)
-        assert "What it did, from KOLONİ's record:" in told[one], told[one]
+    record = 'What it did, from KOLONİ\'s record: read 0 files, wrote 1 ("a.py")'
+    assert record in told["c1"] and "ran 1 command, 0 web." in told["c1"], told["c1"]
+    assert record in told["c2"] and "ran 0 commands, 0 web." in told["c2"], told["c2"]
 
 
 def check_py(project_dir, body="print('1 passed')\n"):
@@ -444,6 +447,10 @@ def test_the_users_test_command_is_not_run_in_a_copy_and_the_evidence_is_koloni_
     ]
     # The picked one's a.py alone came in.
     assert {p.name for p in written} <= {"a.py", "test_a.py", "measure.py", "check.py", "hello.py"}
+    # (KOLONİ's evidence is on its record alone: no file of the project holds its words)
+    assert not [
+        p for p in written if "1 file, +" in p.read_text(encoding="utf-8", errors="replace")
+    ]
     assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD + "# longer\n"
 
 

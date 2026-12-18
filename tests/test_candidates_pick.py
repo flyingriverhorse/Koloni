@@ -89,7 +89,7 @@ def test_with_no_judges_word_kolonis_own_order_picks():
     )
     level = [c("A"), c("B")]
     assert candidates_pick._chosen(level, [0, 1], None)[1] == (
-        "KOLONİ's pick: A, the first in its order - neither a score nor a flag tells them apart"
+        "KOLONİ's pick: A, the first in its order - no score and no flag picks one of them"
     )
     counted = {"first": "b", "at": 1, "scores": [{"a": 40, "b": 90}]}
     assert candidates_pick._chosen(level, [0, 1], counted)[1] == (

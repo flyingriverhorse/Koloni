@@ -570,7 +570,7 @@ class AtWorkMixin:
                     await self._through_any_stop(child.run_id, self._stopped_in_copy(child))
                 raise
             if ended == "completed" and child.agent_id in self._candidates:
-                # Measured, and its tests run, as its last act, its place still held - a card
+                # Measured, and its change read, as its last act, its place still held - a card
                 # for the command waits as for any command of its own.
                 measured = await self._measure(child)
                 self._scored[child.agent_id] = {**measured, "evidence": await self._evidence(child)}

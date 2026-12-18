@@ -101,8 +101,9 @@ runner…), *changed what the measure runs (measure.py)*, *a secret file changed
 reads like instructions*. A score is what the candidate's own code printed: the flags are there to
 say where it may have steered it. KOLONİ runs none of a candidate's tests (since 0.2.1; before, its
 line also said what they did - "related tests passed: 2", "tests failed: 1 new" - and new failures put
-it out): what each ran is in its report, with KOLONİ's record of its commands under it, which the lead
-reads before it goes on.
+it out): what each ran is in its report, with KOLONİ's record of its commands under it - the lead
+reads both once the step is done, but has no say in the pick; the Judge, where it is asked, is shown
+KOLONİ's record ([The Judge](#the-judge)).
 
 The pick's line is the lead's to read and is kept in the chat with the step's result; it is no check,
 so it is not in the answer's [Checked](checked.md) section and draws no Checks box on the Canvas. A
@@ -120,11 +121,14 @@ Of those that passed:
 
 1. **One alone** goes on: "KOLONİ's pick: Coder 2, because no other passed KOLONİ's gate".
 2. **A score decides** where one has the highest score, no other has the same, and it has no flag:
-   "KOLONİ's pick: Coder 2, because it has the highest score".
+   "KOLONİ's pick: Coder 2, because it has the highest score". KOLONİ runs no test of a candidate's:
+   a change that breaks a test can win on its score - put the tests in your measure command if they
+   should count.
 3. **Otherwise the Judge reads them once** - no score (no measure command), a tie at the top, or a
    top score with a flag - and the one it scores highest goes on: "KOLONİ's pick: Coder 2, because
    the Judge scored its work higher (88 against 61). The Judge's words on Coder 2's work: "…"" (its
-   own sentence, in quotes - its words, not KOLONİ's).
+   own sentence, in quotes - its words, not KOLONİ's). It reads KOLONİ's record of what each ran,
+   a failed test there counting against it.
 4. Where the Judge is not asked or its answer does not count, KOLONİ's own order picks - the one
    the chat's candidates are told: the higher score, no flag, the smaller change, the one opened
    first - and the line says why: "KOLONİ's pick: Coder 2, because Coder is flagged
@@ -216,8 +220,10 @@ Reviewer step after them, where that matters.
 The built-in **Judge** role's model is asked once, where no measured fact decides (above). It is shown
 your request (the words of your message; where nobody typed any: the step's task, said to be an
 agent's words, never called yours), and for each candidate that passed
-- or, in a tie at the top, each one tied - its change as a diff and KOLONİ's evidence line, flags and
-all, under a letter in a shuffled order: never an agent's, model's or provider's name, never a score.
+- or, in a tie at the top, each one tied - its change as a diff, KOLONİ's evidence line, flags and
+all, and KOLONİ's record of what it ran (its last test run and how it ended first, then the commands
+it ran and the files it wrote and read: "KOLONİ's record of what it ran: last test run failed (exit 1)" -
+as the record says it; a pass there is printed by the candidate's own code), under a letter in a shuffled order: never an agent's, model's or provider's name, never a score.
 Each diff is cut where the judge's model's window asks (as the model catalogue gives it; unknown:
 8,000 characters), and a file a diff would not show as it is - too long or too many files to read,
 not text, a new empty file, a line break a diff splits on but cannot show (a form feed, a lone

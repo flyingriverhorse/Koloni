@@ -35,7 +35,7 @@ BEST_SO_FAR = "Best so far: {score}, {name}'s work - it stays unless the one pic
 NONE_PASSED = "None of them passed KOLONİ's gate, and none is taken in blind. "
 # Where only the size or the order opened tells them apart, and no Judge's word counted.
 FIRST_IN_ORDER = (
-    "KOLONİ's pick: {name}, the first in its order - neither a score nor a flag tells them apart"
+    "KOLONİ's pick: {name}, the first in its order - no score and no flag picks one of them"
 )
 # `state["picked"]` where the step goes on with none of the round picked (`advance` reads it).
 NO_PICK = "(none passed)"

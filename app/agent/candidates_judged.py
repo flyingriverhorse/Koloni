@@ -18,7 +18,8 @@ it: the verdict is kept on the row by the part's round (`state["judged"]`), with
 What it is shown: the user's request (`typed_of`; none typed: the step's task as an agent wrote
 it, fenced as data and never called the user's), each candidate's diff - cut where its window
 asks (`candidates_judge.fitted`, from the catalogue's window of its model) - and KOLONİ's evidence
-line - never a name, a model, a score. Its sentence on the work picked is said as its words,
+line - never a name, a model, a score - with KOLONİ's record of what it ran (`ledger.did_parts`:
+its last test run and how it ended first). Its sentence on the work picked is said as its words,
 quoted and masked as Decided for you shows a judge's (`candidates_judge._words`, then
 `decisions.said`)."""
 
@@ -32,6 +33,7 @@ import secrets
 from typing import TYPE_CHECKING
 
 from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
+from app.checked import ledger
 from app.checked.checks_now import typed_of
 from app.checked.proof import is_test
 from app.db.judge_models import PICK, JudgedRead
@@ -62,6 +64,7 @@ CHANGED = "the work changed after it was read"
 # What the record says beside the Judge's pick where it was not shown all, or read like orders.
 PARTIAL = "The Judge was not shown all of {names}'s work"
 NOTED = "KOLONİ noted instructions in what the Judge read"
+RECORD = "KOLONİ's record of what it ran:"  # (before the first of its record's items, `_ran_items`)
 MOST_TEXTS = 64  # (an Evolve's base: the files a step before changed, kept as they were - `_texts`)
 # Line breaks `str.splitlines` (and so a diff) splits on that a diff cannot show; `\r\n` is one.
 ODD_BREAKS = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]|\r(?!\n)")
@@ -398,11 +401,16 @@ async def _verdict(runner: "AgentRunner", ctx: "Ctx", shown: list[tuple[str, str
         asking, mode = runner._on(session, ctx, *picked)
         typed = typed_of(session, ctx.run_id)
         request = typed or getattr(session.get(Agent, agents[0]), "task", None) or ""
+        # (KOLONİ's record of what each ran - read here: the last one's `_did` is set after this)
+        records = {agent: ledger.did_parts(session, agent, False) for agent in agents}
         guidance = judge.instructions
         window = runner._catalogued_window(session, asking, asking.model_name)
     model = f"{asking.provider} · {asking.model_name}"
     read = {agent: await asyncio.to_thread(_files, runner, ctx.run_id, agent) for agent in agents}
-    each = [candidates_judge.Shown(agent, read[agent][0], _items(line)) for agent, line in shown]
+    each = [
+        candidates_judge.Shown(agent, read[agent][0], (*_items(line), *_ran_items(records[agent])))
+        for agent, line in shown
+    ]
     text, letters, seen = candidates_judge.briefed(
         request,
         each,
@@ -425,6 +433,18 @@ async def _verdict(runner: "AgentRunner", ctx: "Ctx", shown: list[tuple[str, str
 def _items(line: str) -> tuple[str, ...]:
     """KOLONİ's evidence line of a candidate as items - its flags among them."""
     return tuple(line.split("; ")) if line else ()
+
+
+# KOLONİ's record of a candidate as the Judge is shown it: its last test run first - past
+# `MOST_EVIDENCE` items the last are counted, not shown, and the test is what matters most.
+RECORD_ORDER = ("test", "ran", "wrote", "read", "web")
+
+
+def _ran_items(parts: dict[str, str]) -> tuple[str, ...]:
+    """`ledger.did_parts` of a candidate as evidence items, in `RECORD_ORDER`; the first said as
+    KOLONİ's record."""
+    items = [parts[key] for key in RECORD_ORDER if key in parts]
+    return (f"{RECORD} {items[0]}", *items[1:]) if items else ()
 
 
 async def now(runner: "AgentRunner", ctx: "Ctx", child: "Ctx") -> None:

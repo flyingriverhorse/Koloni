@@ -276,7 +276,7 @@ BECAUSE_SMALLER = "its change is the smaller"
 BECAUSE_FIRST = "it was opened first"
 BECAUSE_ALONE = "no other passed KOLONİ's gate"
 PICKED = "KOLONİ's pick: {name}, because {because}"
-NO_PICK_SAID = "KOLONİ has no pick: neither a score nor a flag tells them apart"
+NO_PICK_SAID = "KOLONİ has no pick: no score and no flag picks one of them"
 # A name KOLONİ will not say as given, said by its place instead (`shown_name`).
 STAND_IN_NAME = "candidate {n}"
 STAND_IN = re.compile(r"candidate \d+", re.IGNORECASE)
