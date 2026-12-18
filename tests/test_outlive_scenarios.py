@@ -611,10 +611,13 @@ def test_the_answers_stop_leaves_a_living_coders_question(make_client, wait_run,
     client, cid, run_id, hold = stopped_answer(
         make_client, wait_run, project_dir, [asked, text("A done")]
     )
-    until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
+    # (k-soru: its question is with the Orchestrator, whose step is held: the answer's Stop makes it
+    # the user's card, which outlives the answer as the Coder does)
+    until(client, cid, lambda s: client.app.state.runner._to_lead)
     assert client.post(f"/api/runs/{run_id}/cancel", headers=ORIGIN).status_code == 202
-    snap = wait_run(client, cid, run_id)
+    wait_run(client, cid, run_id)
     hold.release()
+    snap = until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
     (question,) = snap["questions"]
     assert question["status"] == "pending", question
     answered = client.post(
