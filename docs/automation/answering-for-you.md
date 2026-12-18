@@ -17,22 +17,38 @@ you with its own question, then passes your answer on. A question whose words re
 Orchestrator, and you are warned, as for any agent's message to it.
 
 The Orchestrator hears the question where it is: at its next step, while it waits for its agents, or - its answer
-over - in an answer woken for it as for an agent's report. Where it waits for that agent inside its own call - it
-opened it with `background: false`, in a plan turn, or it waits for the agent's reply to its message - the question
-ends that wait: the call tells it who asks, and the agent's report or reply comes to it later as a message. An
-Orchestrator on a CLI hears it with its next tool result, or in one more run of its CLI: one request of your plan.
+over - in an answer woken for it as for an agent's report, also where the agent asks just as the answer ends. Where
+it waits for that agent inside its own call - it opened it with `background: false` or in a plan turn, or, on an API
+model, it waits for the reply of an agent of this answer to its message - the question ends that wait: the call tells
+it who asks, and the agent's report or reply comes to it later as a message. In a plan turn it answers a candidate
+with `message_agent` too, the one message it sends there: going on with an agent of an earlier message is not
+available in a turn that plans. An Orchestrator on a CLI hears it with its next tool result, or in one more run of its
+CLI: one request of your plan.
 
 A question never waits silently: the Orchestrator answers it, asks you, or the agent goes on without an answer. When
 the Orchestrator read it and ended its steps without answering - "ask the user to specify" in its own answer is no
 answer -, it is reminded once; left again, or where nobody can answer - no answer of the Orchestrator's could be woken
 for it (agy, a plan at its limit, the token limit on the work on your message, the month's budget:
-[Leaving work running](overnight.md)), its answer ended with the question, or it waits for the agent's reply on a CLI -
-the agent is told nobody answered: it goes on with what it can decide safely and says in its report what it assumed,
-or stops and says what it needs. The chat says so in a line of KOLONİ's: "Coder's question got no answer from the
-Orchestrator: "Strict or lenient?" - it went on without one." You can answer it in a message. Stopping the agent, or
-its team, ends its question. One case is slower, not silent: an Orchestrator busy in a long call of its own - a long
-command, its own question to you - hears the question when that call ends; meanwhile the agent shows **waiting** and
-the chat shows the question's row.
+[Leaving work running](overnight.md)), or its answer ended with the question and none could be woken for it - the
+agent is told nobody answered: it goes on with what it can decide safely and says in its report what it assumed, or
+stops and says what it needs. The chat says so in a line of KOLONİ's that stays in sight when the turn's steps fold:
+"Coder's question got no answer from the Orchestrator: "Strict or lenient?" - it went on without one." You can answer
+it in a message; the Orchestrator's next answer reads that the question ended and the agent no longer waits for an
+answer. Stopping the agent, or its team, ends its question. One case is slower, not silent: an Orchestrator busy in a
+long call of its own - a long command, its own question to you - hears the question when that call ends; meanwhile
+the agent shows **waiting** and the chat shows the question's row.
+
+Where the Orchestrator waits in its own call for the agent's reply or report and that wait cannot end early, the agent
+is told at once to ask in its reply - the Orchestrator reads it as soon as the agent ends: "If this must be decided
+before you go on, stop here and ask it in your reply; otherwise go on with what you can decide safely and say what you
+assumed." The chat says "Coder asked while the Orchestrator waited for its reply: "Strict or lenient?" - it was told to
+ask in its reply.", also in sight. These waits are:
+
+- an Orchestrator on a CLI waiting for an agent's reply to its message;
+- any Orchestrator going on with an agent of an earlier message;
+- an agent still at work answering the Orchestrator's message in a turn of its own;
+- an agent opened inside an answer to another agent's question, or inside a discussion;
+- an agent a CLI Orchestrator opens on a CLI working in the same place as it.
 
 ## A recipe's Ask me
 

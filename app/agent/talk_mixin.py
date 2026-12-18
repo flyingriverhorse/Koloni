@@ -684,6 +684,10 @@ class TalkMixin:
         # nothing an agent writes here names an agent of another topic.
         before = [] if known is not None else self._earlier(ctx)
         earlier = next((e for e in before if e.name.casefold() == to.casefold()), None)
+        if earlier is not None and candidates_plans.of(self, ctx.run_id):  # (it opens one again)
+            raise ToolError(
+                candidates_plans.NOT_IN_PLANS.format(tool=f"going on with {earlier.name}")
+            )
         if earlier is not None:  # (one gone on with is below it: its reply is looked at)
             return self._reply_read(ctx, call_id, *await self._go_on(ctx, call_id, earlier, body))
         listed = ", ".join([other.name for other, _kind in reachable] + [e.name for e in before])

@@ -126,6 +126,11 @@ ASKED_STOPPED = (
     "stopped: it asked the same question {count} times, though it was answered: "
     "{answer}. KOLONİ ends its work here."
 )
+# ...a sub-agent's that nobody answered (`lead_questions.UNANSWERED`).
+ASKED_STOPPED_UNANSWERED = (
+    "stopped: it asked the same question {count} times, and nobody answered it. KOLONİ ends its "
+    "work here."
+)
 
 # The user's Change at "Decided for you", to the agent that asked while it is at work.
 USER_CHANGED = (
@@ -172,12 +177,15 @@ class QuestionsMixin:
             # stands; its answer kept there may be older than the user's own to a later ask)
             said = self._lead_said.get(ctx.run_id, {}).get(key)
             answer = said[0] if said is not None and said[1] is None else answer
+            never = not answer or answer == lead_questions.UNANSWERED
             answer = answer or lead_questions.UNANSWERED  # (a sub-agent's never answered)
             count += 1
             asked[key] = (count, answer)
             if count >= signs.STOP_AT:
-                self._stuck[ctx.agent_id] = ASKED_STOPPED.format(
-                    count=count, answer=quoted(answer[:300])
+                self._stuck[ctx.agent_id] = (
+                    ASKED_STOPPED_UNANSWERED.format(count=count)
+                    if never
+                    else ASKED_STOPPED.format(count=count, answer=quoted(answer[:300]))
                 )
                 self._stopped_by_koloni(ctx)
             return "failed", ASKED_AGAIN.format(count=count, answer=quoted(answer[:300]))

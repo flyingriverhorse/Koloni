@@ -1100,7 +1100,8 @@ class AtWorkMixin:
         # till a word comes. `held` (waited for): a question alone; "waiting" from the start.
         held = unless and lead_questions.held(self, ctx, request)
         async with contextlib.AsyncExitStack() as stack:
-            if held:
+            if held:  # (a Stop as its wait's place is given back too: `_back_to_listen`)
+                stack.push_async_exit(lead_questions.stopped_with(work))
                 await stack.enter_async_context(self._handing_over(ctx))
             try:
                 await asyncio.wait((work, told), return_when=asyncio.FIRST_COMPLETED)
@@ -1142,7 +1143,7 @@ class AtWorkMixin:
             self._answers_out.setdefault(ctx.agent_id, []).append(later)
         self._later_work.setdefault(ctx.run_id, []).append((ctx.agent_id, child_id, ctx.cid, work))
         self._lend_slot(ctx)
-        said = told.result() + lead_questions.asks_below(self, ctx, child_id)  # (its wait's end)
+        said = lead_questions.told_now(self, ctx, child_id, name, told.result())  # (wait's end)
         if self._background_offered(ctx):  # (its next step reads its history from the record)
             self._went_on_calls.add(call_id)
             self._set_call(ctx.cid, call_id, status="succeeded", result=said)
