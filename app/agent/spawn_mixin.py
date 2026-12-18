@@ -98,7 +98,7 @@ from app.llm.providers import (
 from app.memory import knowledge, knows
 from app.shapes.schemas import WhoCandidates
 from app.shapes.serialize import question_out
-from app.teams import candidates_apart, handoff, recipe_run, team_requests
+from app.teams import candidates_apart, handoff, recipe_moves, recipe_run, team_requests
 from app.teams.recipes import model_refused
 from app.teams.roles import (
     chat_teams,
@@ -962,7 +962,9 @@ class SpawnMixin:
                 and (
                     ended is None
                     or (
+                        # (One its lead finished with steps left out may be given them again.)
                         state["status"] in (recipe_run.READY, recipe_run.DONE, recipe_run.IN)
+                        and not state.get("skipped")
                         if state
                         else ended == "succeeded"
                         and not self._without_its_work(session, ctx.run_id, wanted)
@@ -1045,6 +1047,7 @@ class SpawnMixin:
                         found[0],
                         self._slots_of(session, team, ctx.root, ctx.cid),
                     )
+                state = recipe_moves.toward(state, wanted)  # (a later group's role: its group)
                 if state is None or wanted not in recipe_run.allowed(state):
                     continue
                 # Only those of its roles the user chose on a card, where they chose some -
@@ -1589,7 +1592,7 @@ class SpawnMixin:
                 review = any(
                     recipe_run.fills_review(state, role.name)
                     for row, _t in self._runs(session, ctx)
-                    if (state := self._live_state(row, ctx.run_id))
+                    if (state := recipe_moves.toward(self._live_state(row, ctx.run_id), role.name))
                 )
         if review and self._disputed.get(ctx.run_id):  # (the fixer's why, word for word)
             task += f"\n\n{FINDINGS_DISPUTED}\n" + "\n".join(self._disputed[ctx.run_id])
@@ -1602,7 +1605,11 @@ class SpawnMixin:
                     (
                         said
                         for row, _t in self._runs(session, ctx)
-                        if (state := self._live_state(row, ctx.run_id))
+                        if (
+                            state := recipe_moves.toward(
+                                self._live_state(row, ctx.run_id), role.name
+                            )
+                        )
                         and (said := recipe_run.words(state))
                         and role.name.casefold() in recipe_run.allowed(state)
                     ),
@@ -1618,7 +1625,11 @@ class SpawnMixin:
                     (
                         (top, state.get("scores", {}).get(top["agent"]) or {})
                         for row, _t in self._runs(session, ctx)
-                        if (state := self._live_state(row, ctx.run_id))
+                        if (
+                            state := recipe_moves.toward(
+                                self._live_state(row, ctx.run_id), role.name
+                            )
+                        )
                         and (top := state.get("kept_best", {}).get(state["at"]))
                         and role.name.casefold() in recipe_run.allowed(state)
                     ),
