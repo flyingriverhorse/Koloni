@@ -195,6 +195,11 @@ class ChatRowsMixin:
                     if any(s.when for s in recipe_run.steps_of(graph, part))
                     else ""
                 )
+                + (  # (its Ask me: the user's own approval - RECIPE_RULES)
+                    " · Ask me: the user approves its work before it goes on"
+                    if any(s.ask_me for s in recipe_run.steps_of(graph, part))
+                    else ""
+                )
             )
             for part in way[:-1]
         ]

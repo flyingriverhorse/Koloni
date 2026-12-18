@@ -13,6 +13,7 @@ from app.agent.words import FIX_IN, NONE_KEPT, NOT_REPRODUCED, TESTS_CHANGED, UN
 from app.checked import ledger, proof
 from app.db.models import Command, FileChange
 from app.teams import handoff, recipe_run
+from app.teams.team import quoted
 from app.workspace import copies
 
 if TYPE_CHECKING:
@@ -136,9 +137,9 @@ def unshown(runner: "AgentRunner", session, child: "Ctx") -> str | None:
         if not reds
         else NONE_KEPT
         if then is None or now is None
-        else TESTS_CHANGED.format(
-            files=", ".join(
-                sorted(p for p in then.keys() | now.keys() if then.get(p) != now.get(p))
+        else TESTS_CHANGED.format(  # (paths an agent named: quoted, told under KOLONİ's record)
+            files=quoted(
+                ", ".join(sorted(p for p in then.keys() | now.keys() if then.get(p) != now.get(p)))
             )
         )
     )

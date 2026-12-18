@@ -468,7 +468,7 @@ test('B-84: a team that ended early and whose work went in says why it ended', (
 test('B-83: a step its runner ended before is marked skipped on the strip', () => {
   const state = team('stopped', 'Reviews')
   const stopped = state.conversation.teams[0].state!
-  stopped.why = 'rule broken: Reviews was not done'
+  stopped.why = 'Reviews was not run as a step'
   stopped.steps[2].state = 'skipped'
   const data = deriveGraph(state).nodes.find(n => n.id === 'team:r:web')!.data as TeamData
   draw(<TeamNode {...props('team:r:web', data)} />)
@@ -477,7 +477,7 @@ test('B-83: a step its runner ended before is marked skipped on the strip', () =
   expect(within(strip).getAllByRole('listitem')[2]).toHaveClass('team-step-skipped')
 })
 
-test('a step that runs only if a problem was found, passed, says so on the strip - no rule broken', () => {
+test('a step that runs only if a problem was found, passed, says so on the strip - no step left undone', () => {
   const state = team('running', 'Reviews')
   Object.assign(state.conversation.teams[0].state!.steps[1], { state: 'skipped', unmet: 'no problem found' })
   const data = deriveGraph(state).nodes.find(n => n.id === 'team:r:web')!.data as TeamData

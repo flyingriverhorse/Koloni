@@ -306,6 +306,49 @@ def test_two_teams_run_by_their_leads_each_on_its_own_row(make_client, wait_run,
     assert {ids["Coder 2"], ids["Web app lead"]} <= set(row(snap, 0)["agents"])
 
 
+def test_beside_two_led_teams_the_chats_teams_still_hold_the_orchestrator_not_the_recipe(
+    make_client, wait_run, project_dir
+):
+    # (k-tarif: no step door - the Orchestrator was held to the teams' leads while their recipes
+    # ran. A role in no chosen team is still refused, by the chat's teams; a team's role it opens
+    # itself opens, its own, in no team's row.)
+    client, _model = make_client(
+        {
+            "Lead": [
+                spawn("Data analyst", "look at the numbers", "a0"),
+                spawn("Coder", "look first", "c0"),
+                step(
+                    call("spawn_agent", {"role": "Web app lead", "task": "the page"}, "l1"),
+                    call("spawn_agent", {"role": "Docs lead", "task": "the words"}, "l2"),
+                ),
+                text("both done"),
+            ],
+            "Web app lead": [spawn("Coder", "build a.py", "c"), text("web done")],
+            "Docs lead": [spawn("Docs writer", "write b.md", "d"), text("docs done")],
+            "Coder": [text("looked")],
+            "Coder 2": [step(write("a.py", "a\n")), text("built")],
+            "Docs writer": [step(write("b.md", "b\n", id="w2")), text("written")],
+        }
+    )
+    teams = teams_of(client)
+    build, words = (
+        one_step(client, "Just build", "Coder"),
+        one_step(client, "Just write", "Docs writer"),
+    )
+    cid, run_id = manual(client, project_dir, (teams["Web app"], build), (teams["Docs"], words))
+    snap = wait_run(client, cid, run_id)
+    refused, opened = by_call(snap)[:2]
+    assert refused[0] == "failed", refused
+    assert (
+        "the Data analyst role is neither in nor the lead of any of this chat's teams"
+        in (refused[1])
+    ), refused
+    assert opened[0] == "succeeded", opened
+    ids = {a["name"]: a["id"] for a in snap["agents"]}
+    assert ids["Coder"] not in row(snap, 0)["agents"] + row(snap, 1)["agents"]
+    assert [row(snap, 0)["status"], row(snap, 1)["status"]] == ["done", "done"]
+
+
 def test_stop_ends_one_teams_agents_and_the_other_team_goes_on(
     make_client, wait_run, project_dir, gate
 ):
@@ -1467,3 +1510,41 @@ def test_a_review_that_found_nothing_and_wrote_no_checked_line_passes_its_record
     assert [a["role_name"] for a in snap["agents"]].count("Coder") == 1  # (not sent back)
     said = by_call(snap)[-1][1]  # (the lead's spawn of the Reviewer)
     assert "What it did" in said and "no pass" not in said, said
+
+
+def test_a_leads_step_agents_do_not_use_up_the_limit_on_its_agents_of_no_step(
+    make_client, wait_run, project_dir
+):
+    # (k-tarif: a lead's Coder at Build it counted against "sub-agents per turn" for its agents
+    # the steps do not name, so in a longer recipe the freedom to open another role went.)
+    client, _model = make_client(
+        {
+            "Lead": [spawn(LEAD, "the user's message", "l1"), text("its lead reports")],
+            LEAD: [
+                spawn("Coder", "build greet.py", "c1"),
+                spawn("Debugger", "look at a flaky line", "x1"),
+                spawn("Debugger", "look at another", "x2"),
+                spawn("Reviewer", "review it", "r1"),
+                text("all done"),
+            ],
+            "Coder": [step(write("greet.py", "print('Hello')\n")), text("built")],
+            "Debugger": [text("looked")],
+            "Reviewer": [text(NONE)],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    own_test(client, project_dir)
+    cid, run_id = begin(
+        client,
+        project_dir,
+        mode="full_auto",
+        spawn_approval="never",
+        spawn_max_agents=1,
+        teams_mode="manual",
+        teams=[{"team_id": web["id"], "recipe_id": build_then_review(client)["id"]}],
+    )
+    snap = wait_run(client, cid, run_id)
+    calls = by_call(snap)[1:]  # (the lead's)
+    assert [status for status, _ in calls] == ["succeeded", "succeeded", "failed", "succeeded"]
+    assert "limit of 1 sub-agents per agent" in calls[2][1], calls[2]
+    assert row(snap)["status"] == "done", row(snap)

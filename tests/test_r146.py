@@ -146,5 +146,17 @@ def test_steps_done_out_of_order_run_off_step_and_a_later_ask_me_is_not_asked(
     state = row(snap)
     assert state["passes"] == [], state
     assert [s["state"] for s in state["steps"]] == ["skipped", "skipped", "skipped", "next"]
-    assert "Build it and Review it and Ship it were not run as steps" in state["why"], state["why"]
+    assert (
+        "Build it and Review it and Ship it (its Ask me not asked) were not run as steps"
+        in state["why"]
+    ), state["why"]
     assert not [q for q in snap["questions"] if "Ship it" in q["question"]]  # (not asked)
+    # (Its lead was told which step is the user's approval, and how to leave the order past it.)
+    lead_task = next(a["task"] for a in snap["agents"] if a["name"] == LEAD)
+    assert "Ship it (Tester) · Ask me: the user approves its work before it goes on" in lead_task
+    told = next(
+        t["function"]["description"]
+        for t in _model.tool_args[1]
+        if t["function"]["name"] == "spawn_agent"
+    )
+    assert "An Ask me step is the user's own approval" in told

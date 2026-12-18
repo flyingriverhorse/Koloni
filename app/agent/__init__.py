@@ -4691,8 +4691,8 @@ class AgentRunner(
         and checks something - no mere read, no `echo` or `python -c "pass"`; on code where the
         project's tests are known (`ledger.test_lines`), no test run that really ran tests
         (`ledger.ran_check`) - and, where the user declined one or a rule of theirs refused it,
-        which. Nothing is held on it: the opener reads the report and decides. "" where it ran
-        one, or where its CLI's work is not seen (`handoff.counted_on`: a command may not be on
+        which, quoted. Nothing is held on it: the opener reads the report and decides. "" where it
+        ran one, or where its CLI's work is not seen (`handoff.counted_on`: a command may not be on
         record)."""
         if (
             child.agent_id not in self._reviews
@@ -4708,7 +4708,8 @@ class AgentRunner(
             if ledger.ran_check(session, child.agent_id, tests):
                 return ""
             command = ledger.declined(session, child.agent_id)
-        why = f" (the user declined {command})" if command else ""
+        # (`ledger.declined`: the user's no, or a rule of theirs that refused it - the line quoted)
+        why = f" ({quoted(command)} was not run: declined or refused)" if command else ""
         return "\n\n" + RAN_NOTHING.format(name=child.name, why=why)
 
     def _reproduced(self, session, child: Ctx) -> set[str]:
@@ -4836,11 +4837,18 @@ class AgentRunner(
                     f"(Recipes).{there}",
                 )
             if ctx.agent_id in state["agents"]:
+                # (Not its step agents - each step holds to what it draws, above: the limit is
+                # for the agents of no step, a lead's own the recipe does not name.)
+                stepped = [a for one in state.get("passes", []) for a in one["agents"]]
                 count = (
                     session.scalar(
                         select(func.count())
                         .select_from(Agent)
-                        .where(Agent.parent_agent_id == ctx.agent_id, Agent.status != "rejected")
+                        .where(
+                            Agent.parent_agent_id == ctx.agent_id,
+                            Agent.status != "rejected",
+                            Agent.id.not_in(stepped),
+                        )
                     )
                     or 0
                 )
@@ -5291,11 +5299,10 @@ class AgentRunner(
     async def _step_over(self, ctx: Ctx, child: Ctx, first: Callable[[dict, dict], None]) -> str:
         """A sub-agent of a row's step is done: the row moves on - back along a loop, to the
         next step, or to its end - and its opener is told where the recipe is. Where the step
-        asks the user (Ask me, a failure that asks, a candidates' pick, "Who checks?"), the card
-        is put in the call that finished it, and the row waits for the word: at Ask me any other
-        word is Ask for changes, at "Who checks?" a check role written is taken too; else only
-        one of its own choices is, anything else is asked again. With nobody to ask the row
-        stops ("Who checks?": the writer checks). A card with one option is KOLONİ's word, asked of
+        asks the user (Ask me, a failure that asks, a candidates' pick), the card is put in the
+        call that finished it, and the row waits for the word: at Ask me any other word is Ask for
+        changes; else only one of its own choices is, anything else is asked again. With nobody to
+        ask the row stops. A card with one option is KOLONİ's word, asked of
         nobody (`_on_row`). A review's report that could not be read is no pass:
         it counts as findings left. `first`: what became of the agent. Go on or Reconnect on a
         failure's card has the same agent go on (`_go_on_again`), its step heard from again."""

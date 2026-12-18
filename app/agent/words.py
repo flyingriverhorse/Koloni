@@ -208,6 +208,7 @@ PAID_NO = (
 # no check of its own on record (`AgentRunner._ran_nothing`): a measured fact, no finding - the
 # opener decides.
 RAN_NOTHING = "KOLONİ's record: {name} has no test run of its own on record{why}."
+# ({why}: ' ("<the line>" was not run: declined or refused)', where `ledger.declined` found one)
 # A recipe's reproduce step that left on record no test run that failed - really ran
 # tests - showed no bug (`reproduce_step.unshown`): a fact told, nothing held.
 # (seen live twice: `python -m unittest; echo EXIT=$LASTEXITCODE` - the run on record exited 0)

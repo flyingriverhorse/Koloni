@@ -11,6 +11,7 @@ steps opened under it. (T2: no end check, Ready for you nor Fix it of a recipe's
 import pytest
 
 from app.agent.words import RAN_NOTHING, REPRODUCE_FIRST
+from app.teams.team import quoted
 from tests.conftest import over
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_agent_commands import cmd
@@ -385,7 +386,9 @@ def test_a_check_whose_command_the_user_declined_is_told_so_and_the_lead_decides
     assert (row(snap)["status"], row(snap)["why"]) == ("done", None), row(snap)
     assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
     assert agent(snap, "Tester")["findings"] == []
-    assert no_test_run("Tester", f" (the user declined {line})") in told(snap, "Tester")
+    assert no_test_run("Tester", f" ({quoted(line)} was not run: declined or refused)") in told(
+        snap, "Tester"
+    )
 
 
 def test_a_tester_at_the_reproduce_step_may_see_the_test_fail(make_client, wait_run, project_dir):

@@ -208,7 +208,7 @@ def test_with_no_teams_the_lead_opens_any_role(make_client, wait_run, project_di
     assert [status for status, _ in spawned(snap)] == ["succeeded"]
 
 
-def test_the_lead_picks_teams_it_may_pick_with_a_reason_and_is_held_to_them(
+def test_the_lead_picks_teams_it_may_pick_with_a_reason_and_opens_a_built_in_role_itself(
     make_client, wait_run, project_dir
 ):
     client, model = make_client(

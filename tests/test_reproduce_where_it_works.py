@@ -59,7 +59,7 @@ def test_reproduce_holds_its_red_run_to_the_tests_where_its_agent_works(
     assert (lead["copy"]["state"], (debugging["copy"] or {}).get("state")) == (
         ("own", "parent") if git else ("no_branch", None)
     ), (lead["copy"], debugging["copy"])
-    held = TESTS_CHANGED.format(files=TEST) in told(snap, "Debugger")
+    held = TESTS_CHANGED.format(files=f'"{TEST}"') in told(snap, "Debugger")
     assert held is (CASES[case][1] == "held"), told(snap, "Debugger")
     assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
     wait_run(client, cid, run_id, timeout=LONG)

@@ -1194,9 +1194,13 @@ def skip(state: dict) -> str:
     way, ends = strip(graph), {end.id for end in graph.ends}
     left = way[way.index(state["at"]) :] if state["at"] in way else []
     state["skipped"] = [part for part in left if part not in ends and part not in state["done"]]
-    names = [name_of(graph, part) for part in state["skipped"]]
     # (Measured: no agent of the step ran as it - its work may have been done another way, off
-    # the steps, which the lead's report says.)
+    # the steps, which the lead's report says. A drawn Ask me there was never asked: said so.)
+    names = [
+        name_of(graph, part)
+        + (" (its Ask me not asked)" if any(s.ask_me for s in steps_of(graph, part)) else "")
+        for part in state["skipped"]
+    ]
     said = "was not run as a step" if len(names) == 1 else "were not run as steps"
     return f"{' and '.join(names)} {said}"
 

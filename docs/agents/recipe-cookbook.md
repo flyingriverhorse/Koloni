@@ -8,28 +8,27 @@ Ready recipes cannot be changed, but can be deleted and added again
 the Recipes tab to make your own from one. "Review" means the step is done only when it has no findings. Every
 recipe's work is its team lead's git branch: at the end it waits on the lead's card, and the lead
 reports what was found - a recipe is the lead's instructions, and what comes of the work is the
-Orchestrator's to decide (`take_in`, back to the lead, or asking you). Every recipe has one end since
-0.2.1; **Ends** below says what each did before: **in** (**Ask me, then in**, gone) or **report**. **Agents** is how many agents a run opens, as the Recipes tab
+Orchestrator's to decide (`take_in`, back to the lead, or asking you). **Agents** is how many agents a run opens, as the Recipes tab
 counts them: the fewest where no review finds a problem, the most where every loop goes back all its
 rounds. The Orchestrator and the team's lead come on top
 ([How a recipe runs and ends](recipes.md#how-a-recipe-runs-and-ends)).
 
-| Recipe | Steps | Loops back | Ends | Agents |
-|---|---|---|---|---|
-| **Feature** | Write the spec (Spec writer, asks you to approve) → Build it (Coder) → UI review (UI designer, review) | UI review → Build it, 2 rounds | in | 3–7 |
-| **Bugfix** | Reproduce it with a failing test (Debugger) → Fix it (Coder) | — | in | 2–2 |
-| **Review only** | at once: Reviewer, Security reviewer, UI designer, all reviews | — | report | 3–3 |
-| **Integration** | Learn (the team's experts) → Plan (Planner) → Experts check the plan (review) → Build (Coder) → Test (Tester, review) | check → Plan, 2 rounds | in | 5–9 |
-| **Quality check** | Run the tests (Tester, review) → Find and fix the cause (Debugger, only if a problem was found) → at once: Code review (Reviewer), Security review (Security reviewer) | fix → tests, 2 rounds | report | 3–8 |
-| **Model change** | Plan the experiment (Data scientist) → Experts review the plan (review) → Build it (ML engineer) → Compare the metrics (Model evaluator, review) | experts → plan, 1 round; metrics → build, 2 rounds | in | 4–10 |
-| **Pipeline change** | Change the pipeline (Data engineer) → Check the data quality (Data analyst, review) | quality → change, 2 rounds | in | 2–6 |
-| **Infra change** | Change the infrastructure (DevOps) → at once: Security review (Security reviewer), Performance review (Performance engineer) → Review it (Reviewer, review) | reviews → change, 2 rounds | in | 4–10 |
-| **Docs** | Write the docs (Docs writer) → Review it (Reviewer, review) | review → write, 2 rounds | in | 2–6 |
-| **Research** | Find it out (Researcher) → Sum it up (Summarizer) | — | report | 2–2 |
-| **Spec** | Break it into tasks (Hive keeper) → Write the spec (Spec writer) | — | report | 2–2 |
-| **Analysis** | Analyse the data (Data analyst) → Review the analysis (Reviewer, review) | — | report | 2–2 |
-| **Upkeep** | Update the dependencies (Dependency keeper) → Run the tests (Tester, review) → Find and fix the cause (Debugger, only if a problem was found) | fix → tests, 2 rounds | in | 2–7 |
-| **Evolve** | Try it three ways (Evolve attached: 3 Coders as candidates a round, target score 80) | its own rounds: up to 4 in all | in | 3–12 |
+| Recipe | Steps | Loops back | Agents |
+|---|---|---|---|
+| **Feature** | Write the spec (Spec writer, asks you to approve) → Build it (Coder) → UI review (UI designer, review) | UI review → Build it, 2 rounds | 3–7 |
+| **Bugfix** | Reproduce it with a failing test (Debugger) → Fix it (Coder) | — | 2–2 |
+| **Review only** | at once: Reviewer, Security reviewer, UI designer, all reviews | — | 3–3 |
+| **Integration** | Learn (the team's experts) → Plan (Planner) → Experts check the plan (review) → Build (Coder) → Test (Tester, review) | check → Plan, 2 rounds | 5–9 |
+| **Quality check** | Run the tests (Tester, review) → Find and fix the cause (Debugger, only if a problem was found) → at once: Code review (Reviewer), Security review (Security reviewer) | fix → tests, 2 rounds | 3–8 |
+| **Model change** | Plan the experiment (Data scientist) → Experts review the plan (review) → Build it (ML engineer) → Compare the metrics (Model evaluator, review) | experts → plan, 1 round; metrics → build, 2 rounds | 4–10 |
+| **Pipeline change** | Change the pipeline (Data engineer) → Check the data quality (Data analyst, review) | quality → change, 2 rounds | 2–6 |
+| **Infra change** | Change the infrastructure (DevOps) → at once: Security review (Security reviewer), Performance review (Performance engineer) → Review it (Reviewer, review) | reviews → change, 2 rounds | 4–10 |
+| **Docs** | Write the docs (Docs writer) → Review it (Reviewer, review) | review → write, 2 rounds | 2–6 |
+| **Research** | Find it out (Researcher) → Sum it up (Summarizer) | — | 2–2 |
+| **Spec** | Break it into tasks (Hive keeper) → Write the spec (Spec writer) | — | 2–2 |
+| **Analysis** | Analyse the data (Data analyst) → Review the analysis (Reviewer, review) | — | 2–2 |
+| **Upkeep** | Update the dependencies (Dependency keeper) → Run the tests (Tester, review) → Find and fix the cause (Debugger, only if a problem was found) | fix → tests, 2 rounds | 2–7 |
+| **Evolve** | Try it three ways (Evolve attached: 3 Coders as candidates a round, target score 80) | its own rounds: up to 4 in all | 3–12 |
 
 ## Which team runs which
 

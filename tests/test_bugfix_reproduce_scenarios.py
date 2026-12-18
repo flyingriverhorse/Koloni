@@ -372,7 +372,7 @@ def test_the_red_is_kept_as_it_ended_and_scanned_off_the_event_loop(
         make_client, project_dir, [RED_W, red_then_gut, text("done")], [REPRO], "full_auto"
     )
     snap = approving(client, cid, over)
-    assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in told(snap, "Debugger"), by_call(snap)
+    assert TESTS_CHANGED.format(files=f'"{TEST}"') in told(snap, "Debugger"), by_call(snap)
     from app.db.models import ConversationTeam
 
     with client.app.state.session_factory() as session:
@@ -418,7 +418,7 @@ def test_on_a_git_project_the_red_is_kept_and_scanned_off_the_event_loop(
         make_client, repo, [RED_W, red_then_gut, text("done")], [REPRO], "full_auto"
     )
     snap = approving(client, cid, over)
-    assert TESTS_CHANGED.split("(")[0] + f"({TEST})" in told(snap, "Debugger"), by_call(snap)
+    assert TESTS_CHANGED.format(files=f'"{TEST}"') in told(snap, "Debugger"), by_call(snap)
     assert on_loop and not any(on_loop), on_loop
     # (where it worked: its lead's branch's worktree - its gutted test is not in the project)
     states = {one["name"]: (one["copy"] or {}).get("state") for one in snap["agents"]}
@@ -557,7 +557,7 @@ def test_a_cli_sessions_red_through_koloni_s_tool_is_kept_as_it_ended(
         assert list(kept_reds(client)) == [red] and set(kept_reds(client)[red]) == {TEST}
         assert NOT_REPRODUCED.split(":")[0] not in told(snap, "Debugger")
     else:
-        said = TESTS_CHANGED.format(files=TEST) if want == "held" else NOT_REPRODUCED
+        said = TESTS_CHANGED.format(files=f'"{TEST}"') if want == "held" else NOT_REPRODUCED
         assert said in told(snap, "Debugger"), by_call(snap)
     wait_run(client, cid, run_id)
 
@@ -589,7 +589,7 @@ def test_a_native_clis_red_by_its_own_shell_holds_to_its_own_shell_too(
     snap = wait_run(client, cid, run_id)
     assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
     # (k-tarif: a gutted test is told to its lead - nothing held, no card for the Orchestrator)
-    gutted = UNSHOWN_TOLD.format(why=TESTS_CHANGED.format(files=TEST))
+    gutted = UNSHOWN_TOLD.format(why=TESTS_CHANGED.format(files=f'"{TEST}"'))
     assert (gutted in told(snap, "Debugger")) is gut, told(snap, "Debugger")
     assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
     (red,) = [c["id"] for c in snap["commands"] if c["command"] == RUN]

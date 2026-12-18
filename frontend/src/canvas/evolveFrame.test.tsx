@@ -175,7 +175,7 @@ test('a stopped Evolve of one round leaves room for its foot: its lowest card, t
   const state = rounds(1)
   Object.assign(state.conversation.teams[0].state, {
     status: 'stopped',
-    why: 'stopped: rule broken - a test was removed',
+    why: 'stopped: Test it was not run as a step',
   })
   const g = foldGraph(deriveGraph(state), {})
   const { positions, sizes } = layoutGraph(g.nodes, g.edges)

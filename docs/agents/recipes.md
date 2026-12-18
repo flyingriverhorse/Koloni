@@ -152,14 +152,18 @@ draws, and a branch KOLONİ stopped in a "first one done" race is not opened aga
 shows where the work is - the strip on the Canvas -, says what it measured (above), and keeps what was
 decided otherwise on record:
 
-- a role a step does not name, opened by the lead (or the Orchestrator), works as the row's agent in
-  no step - drawn under the lead, not in a step's column -, its task saying why (the lead is told to
-  say what and why there and in its report);
+- a role a step does not name, opened by the lead, works as the row's agent in no step - drawn under
+  the lead, not in a step's column -, its task saying why (the lead is told to say what and why there
+  and in its report); one the Orchestrator opens itself - a team's role, or one your message names in a
+  team with a lead (until 0.2.1 handed to that lead) - is the Orchestrator's own agent, in no team's row;
 - a step left out or done another way has no agent of its own: the row stays at that step, and a later
   step's role opened meanwhile is the row's agent in no step too - so when the lead ends, the strip
   draws each of them skipped and the row's why says "<step> was not run as a step", which the
   Orchestrator is told beside the lead's report. A drawn **Ask me** of a step not run as a step is
-  never asked;
+  never asked by KOLONİ: the lead reads its recipe with each Ask me step marked ("Ask me: the user
+  approves its work before it goes on") and is told that such a step is your own approval - where it
+  leaves the order past one, it asks you itself first -, and the why names it: "Ship it (its Ask me not
+  asked)";
 - a check only the role that did the work could fill is filled by that role, opened anew: the strip
   says "checked by its own writer" and the lead is told so (until 0.2.1 a "Who checks?" card asked).
 
