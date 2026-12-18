@@ -588,7 +588,9 @@ class TalkMixin:
         answer to its Orchestrator is left for it and wakes an answer (`_to_lead_later`)."""
         to, body = args.get("to"), args.get("message")
         if not isinstance(to, str) or not to.strip():
-            raise ToolError("missing required argument: to")
+            # (G81, live: a cheap model sent the name as `name`, four times - the error says where)
+            named = " - the agent's name goes in to, not in name" if "name" in args else ""
+            raise ToolError("missing required argument: to" + named)
         if not isinstance(body, str) or not body.strip():
             raise ToolError("missing required argument: message")
         to, body = " ".join(to.split()), _lines_written_out(body.strip())
