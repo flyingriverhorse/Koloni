@@ -211,3 +211,35 @@ def test_a_question_the_lead_gave_up_before_its_notice_is_told_once(
         headers=OWN,
     )
     wait_run(client, cid, run_id)
+
+
+def test_a_spawn_card_in_a_to_do_tasks_turn_is_told_on_the_desktop(make_client, project_dir, shown):
+    # (k-soru: such a turn's spawn goes on beside its card - `went_on` -, which waits for the user
+    # all the same: nobody else answers it, so the desktop is told, as before the change)
+    from tests.test_backlog import setup, task_turn
+    from tests.test_todo_turn_rules import chat_of
+
+    client, _model = make_client(
+        {
+            "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "t"}, "s1")), text("done")],
+            "Coder": [text("built")],
+        }
+    )
+    clock = held(client)
+    pid, (task,) = setup(client, project_dir, "a")
+    on = client.patch(f"/api/projects/{pid}", json={"notify_desktop": True}, headers=OWN)
+    assert on.status_code == 200
+    asks = client.patch("/api/settings", json={"spawn_approval": "always"}, headers=OWN)
+    assert asks.status_code == 200, asks.text
+    cid = chat_of(client, pid)
+    task_turn(client, cid, task)
+    name = client.get(f"/api/projects/{pid}").json()["name"]
+    assert tell(client, clock, shown) == [(f"KOLONİ — {name}", "Orchestrator waits for you")]
+    for run in client.get(f"/api/conversations/{cid}").json()["runs"]:
+        client.post(f"/api/runs/{run['id']}/cancel", headers=OWN)
+    until(
+        lambda: all(
+            r["status"] in ("completed", "failed", "cancelled")
+            for r in client.get(f"/api/conversations/{cid}").json()["runs"]
+        )
+    )

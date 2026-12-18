@@ -127,8 +127,9 @@ RECIPE_RULES = (
     "roles, step by step to its end. Where the work needs another way - a role the step does "
     "not name, a step left out or done another way - you may take it: say what and why in "
     "that agent's task and in your report; the strip shows the steps as they ran. An Ask me "
-    "step is the user's own approval: where you leave the order past one, ask the user "
-    "yourself with ask_user first. Its work "
+    "step is the user's own approval: where you leave the order past one, ask with ask_user "
+    "first (a sub-agent's goes to the Orchestrator, which answers from the user's words or asks "
+    "them). Its work "
     "waits on its lead's branch card, for the Orchestrator's take_in or the user's Merge - "
     "never offer to copy it in another way. With findings left it goes back along its loop by "
     "itself: open the step it names; your report says them and the Orchestrator decides. When "
@@ -601,9 +602,9 @@ class TalkMixin:
             raise ToolError(f"a message has at most {MAX_MESSAGE_CHARS} characters")
         if to.casefold() == ctx.name.casefold():
             raise ToolError("you cannot message yourself")
-        if (given := lead_questions.answered(self, ctx, to, body)) is not None:
-            return "succeeded", given  # (its answer to a question that waits for it)
         handed_files = self._named_files(ctx, args.get("attachments"))
+        if (given := lead_questions.answered(self, ctx, to, body, handed_files)) is not None:
+            return "succeeded", given  # (its answer to a question it read, which waits for it)
         reachable = self._reachable(ctx)
         match = next((m for m in reachable if m[0].name.casefold() == to.casefold()), None)
         how, told = message_modes.how_of(self, ctx, args.get("how"))

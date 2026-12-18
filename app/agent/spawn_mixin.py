@@ -2282,7 +2282,10 @@ class SpawnMixin:
             # No place is taken back for a yes: the wait for the sub-agent follows
             # at once (nothing is awaited in between), and the place is the
             # sub-agent's to take - it is `queued` from here if there is none. (An
-            # opener answered already goes on meanwhile: it waits for nothing here.)
+            # opener answered already goes on meanwhile: it waits for nothing here - the card
+            # waits for the user all the same, and the desktop is told of it.)
+            if went_on:
+                self._tell_waits(ctx, future)
             decision = await (future if went_on else self._users_word(ctx, future, back=False))
             self._paid_heard(child.agent_id, decision == "approve")
             self._third_heard(child, decision == "approve", reason)

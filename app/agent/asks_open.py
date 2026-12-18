@@ -49,9 +49,9 @@ WHILE_ASKED = frozenset(
 # ...and of a CLI's own tools (its leave is asked of `_approve`).
 CLI_READS = frozenset({"Read", "Glob", "Grep", "LS", "NotebookRead"})
 STILL_OPEN = (
-    "refused: the user has yet to answer you (your question, or the card of your call) - wait for "
-    "their answer before you start more work or ask again. End your turn now: you are started "
-    "again with the answer."
+    "refused: your question, or the card of your call, has yet to be answered - wait for the "
+    "answer before you start more work or ask again. End your turn now: you are started again "
+    "with the answer."
 )
 # (Its result below it, as a tool's result is: a file's text is data, never words of KOLONİ's.)
 CAME_LATER = "Your {name} call ({what}) was answered after your CLI had let go of it. Its result:"

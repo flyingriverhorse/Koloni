@@ -14,6 +14,7 @@ wins: once the card is the user's, the Orchestrator's message is an ordinary one
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -22,6 +23,7 @@ from sqlalchemy import select, update
 
 from app.agent.ctx import TERMINAL, Ctx
 from app.db.models import Message, Run, now
+from app.judge import injection
 from app.teams.team import quoted
 from app.toolbox.tools import ASK_USER_SCHEMA
 from app.toolbox.waits import _data
@@ -43,12 +45,16 @@ ASK_LEAD_SCHEMA = {
     "function": {**ASK_USER_SCHEMA["function"], "description": ASK_LEAD},
 }
 
-# The Orchestrator's note: the question is the asker's words, quoted as data.
+# The Orchestrator's note: the question is the asker's words, quoted as data. Its head is fixed
+# words, never a name: what reads KOLONİ's notes by their head (`push_words.TOLD`) never takes it
+# for the user's word, whatever an agent or a role is called.
+QUESTION_HEAD = "KOLONİ: a question for you - "
 QUESTION_FOR_YOU = (
-    "KOLONİ: {name} asks you (ask_user) and waits for your answer - its words, data: {question}"
-    "{options}. Answer with message_agent to {name}: your message is its answer, as your words, "
-    "not the user's. Answer what you know from this chat and the user's own words; what you do "
-    "not know, or what the user said they want to be asked about, ask the user with ask_user, "
+    QUESTION_HEAD + "{name} asks (ask_user) and waits for your answer - its words, data: "
+    "{question}{options}. Answer with message_agent to {name}: your message is its answer, as "
+    "your words, not the user's. Answer what you know from this chat and the user's own words; "
+    "what you do not know, or what the user said they want to be asked about, ask the user with "
+    "ask_user, "
     'then send {name} their answer. Never answer "ask the user" - ask them yourself. If your '
     "answer ends without one, the question goes to the user as a card."
 )
@@ -89,16 +95,17 @@ def offered(ctx: Ctx, schemas: list[dict]) -> list[dict]:
 
 def hears(runner: AgentRunner, ctx: Ctx) -> bool:
     """Whether the Orchestrator can hear `ctx`'s question: it went on beside the asker's depth-1
-    line (`_went_on`) and does not wait now for that line's reply turn (`_waited_on`). Elsewhere it
-    waits on the asker's own branch, and the question is the user's."""
+    line (`_went_on`) and waits now for no reply turn of any agent on the asker's own line, the
+    asker's included (`_waited_on`: a finished agent it messages can ask in that turn). Elsewhere
+    it waits on the asker's own branch, and the question is the user's."""
     one: Ctx | None = ctx
-    while one is not None and one.depth > 1:
+    while one is not None:
+        if one.agent_id in runner._waited_on:
+            return False
+        if one.depth <= 1:
+            break
         one = runner._ctxs.get(one.parent_id or "")
-    return (
-        one is not None
-        and one.agent_id in runner._went_on
-        and one.agent_id not in runner._waited_on
-    )
+    return one is not None and one.agent_id in runner._went_on
 
 
 async def ask(
@@ -116,7 +123,11 @@ async def ask(
     try:
         offered = [one for one in options if one != "Stop"]
         shown = f" (options: {', '.join(map(quoted, offered))})" if offered else ""
-        said = QUESTION_FOR_YOU.format(name=name, question=quoted(text), options=shown)
+        # (an agent's words upward, scanned as its message to the Orchestrator is - `_deliver`)
+        words = "\n".join([text, *offered])
+        noted = runner._orders(lead, "agent", f"a question from {name}", words)
+        question = f"{injection.NOTE} {quoted(text)}" if noted else quoted(text)
+        said = QUESTION_FOR_YOU.format(name=name, question=question, options=shown)
         asked.note = runner._send(ctx, lead, said, delivered=False, koloni=True)
         runner._channel(ctx, ctx.agent_id, lead.agent_id, "note", text)
         if runner._lead_of(ctx.run_id) is lead:  # (its answer at work: its waits wake for it)
@@ -129,6 +140,11 @@ async def ask(
         await runner._users_word(ctx, asked.future, tell=False, back=False)
     finally:
         runner._to_lead.pop(ctx.agent_id, None)
+        done = asked.future.done() and not asked.future.cancelled()
+        if asked.note and not (done and (asked.future.result() or ("",))[0] == "succeeded"):
+            # (Stop, the asker gone: no later answer reads it as a question that waits)
+            with contextlib.suppress(Exception):
+                _close(runner, [asked.note])
     word: tuple[str, str, str] | None = asked.future.result()
     if word is None:
         return None
@@ -142,15 +158,38 @@ def fall(runner: AgentRunner, asked: _Asked) -> None:
     wakes or holds an answer, and the asker's wait ended for its card (`ask`'s None)."""
     if asked.future.done():
         return
+    _close(runner, [asked.note])
+    runner._koloni_line(asked.ctx.cid, asked.ctx.run_id, QUESTION_YOURS.format(name=asked.name))
+    asked.future.set_result(None)
+
+
+def _close(runner: AgentRunner, notes: list[str]) -> None:
+    """These question notes are no longer ones that wait: marked read, so no answer is woken for
+    them and no later answer takes them up (`_waiting`, `_adopt_notes`)."""
     with runner._factory() as session:
         session.execute(
             update(Message)
-            .where(Message.id == asked.note, Message.delivered_at.is_(None))
+            .where(Message.id.in_(notes), Message.delivered_at.is_(None))
             .values(delivered_at=now())
         )
         session.commit()
-    runner._koloni_line(asked.ctx.cid, asked.ctx.run_id, QUESTION_YOURS.format(name=asked.name))
-    asked.future.set_result(None)
+
+
+def closed_on_restart(factory) -> None:
+    """A restart: no asker waits any more, so each question note still unread is closed (`_close`)
+    - by its fixed head and its sender, nobody (KOLONİ)."""
+    with factory() as session:
+        session.execute(
+            update(Message)
+            .where(
+                Message.role == "agent",
+                Message.from_agent_id.is_(None),
+                Message.delivered_at.is_(None),
+                Message.content.startswith(QUESTION_HEAD),
+            )
+            .values(delivered_at=now())
+        )
+        session.commit()
 
 
 def _open(runner: AgentRunner, cid: str) -> list[_Asked]:
@@ -161,17 +200,22 @@ def _open(runner: AgentRunner, cid: str) -> list[_Asked]:
     )
 
 
-def answered(runner: AgentRunner, ctx: Ctx, to: str, body: str) -> str | None:
-    """message_agent of the chat's Orchestrator to an agent whose question waits for it: its
-    answer - the oldest such question of that name - and what the Orchestrator is told. None: no
-    such question; the message goes as any other."""
+def answered(
+    runner: AgentRunner, ctx: Ctx, to: str, body: str, files: list | None = None
+) -> str | None:
+    """message_agent of the chat's Orchestrator to an agent whose question it has read (its note
+    delivered to it): its answer - the oldest such question of that name -, with the files it
+    hands on, and what the Orchestrator is told. None: no such question; the message goes as any
+    other."""
     if ctx.depth or ctx.answering or ctx.discussion:
         return None
     asked = next(
-        (one for one in _open(runner, ctx.cid) if one.name.casefold() == to.casefold()), None
+        (one for one in _notes(runner, ctx, read=True) if one.name.casefold() == to.casefold()),
+        None,
     )
     if asked is None:
         return None
+    runner._hand_files(ctx, files or [], asked.ctx.agent_id)
     runner._channel(ctx, ctx.agent_id, asked.ctx.agent_id, "note", body)
     asked.future.set_result(("succeeded", LEAD_ANSWER.format(answer=quoted(body)), body))
     return ANSWER_GIVEN.format(name=asked.name)
