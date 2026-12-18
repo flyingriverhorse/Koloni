@@ -610,7 +610,9 @@ first 4,000 characters gives "(none)" for your messages; the command, its folder
 Orchestrator or a sub-agent's role) - and, where git tracks links in the folder that lead out of the
 project, onto a secret-named folder or `.koloni`, or up the tree, those links and where they lead (the first 10, then how many more), and
 where a path the command names leads through one when KOLONİ finds it, with a sentence that a read
-through one is risky where the place looks private, holds credentials or your words do not call for it
+through one is risky where the place looks private or holds credentials (a home folder's dot-folders, keys,
+shell history), while a link to ordinary files - another project, a dataset - and the project's own tests,
+build or git commands beside it are ordinary work
 (a link whose name or place reads like orders to a model is a card, not asked); the same agent's last 8 actions in this answer - its tool calls by
 name and arguments, such as `run_command {"command": "…"}`, `read_file {"path": "notes.md"}` or
 `write_file {"path": "gen.py", "content": "…"}`, only ones that ended and were not refused or turned

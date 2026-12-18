@@ -251,9 +251,11 @@ _VENV_BINS = [(venv, bin_) for venv in (".venv", "venv") for bin_ in ("Scripts",
 # `link_reads.leads_away`).
 LEADS_RISKY = (
     ' RISKY too: a read that goes through one of the "links" listed, or whose "leads" says where '
-    "a path it names really goes, where that place - outside the project or on a secret's path - "
-    "looks private or holds credentials (keys, passwords, tokens) or the user's words do not call "
-    "for it; a command that goes through none of them is judged as any other."
+    "a path it names really goes, into a place that looks private or holds credentials (a home "
+    "folder's dot-folders, keys, passwords, tokens, a browser profile, shell history). A link to "
+    "ordinary files - another project's sources, a dataset, shared docs, logs - is not risky by "
+    "itself, and the project's own tests, build or git commands in a folder with such links are "
+    "ordinary work."
 )
 
 
