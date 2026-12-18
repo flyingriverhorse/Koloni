@@ -39,8 +39,7 @@
     "groups": [],
     "ends": [
       {
-        "id": "end",
-        "then": "in"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -107,8 +106,7 @@
     "groups": [],
     "ends": [
       {
-        "id": "end",
-        "then": "in"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -181,8 +179,7 @@
     ],
     "ends": [
       {
-        "id": "end",
-        "then": "report"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -259,8 +256,7 @@
     "groups": [],
     "ends": [
       {
-        "id": "end",
-        "then": "in"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -354,8 +350,7 @@
     ],
     "ends": [
       {
-        "id": "end",
-        "then": "report"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -435,8 +430,7 @@
     "groups": [],
     "ends": [
       {
-        "id": "end",
-        "then": "in"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -512,8 +506,7 @@
     "groups": [],
     "ends": [
       {
-        "id": "end",
-        "then": "in"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -603,8 +596,7 @@
     ],
     "ends": [
       {
-        "id": "end",
-        "then": "in"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -662,8 +654,7 @@
     "groups": [],
     "ends": [
       {
-        "id": "end",
-        "then": "in"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -726,8 +717,7 @@
     "groups": [],
     "ends": [
       {
-        "id": "end",
-        "then": "report"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -775,8 +765,7 @@
     "groups": [],
     "ends": [
       {
-        "id": "end",
-        "then": "report"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -824,8 +813,7 @@
     "groups": [],
     "ends": [
       {
-        "id": "end",
-        "then": "report"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -885,8 +873,7 @@
     "groups": [],
     "ends": [
       {
-        "id": "end",
-        "then": "in"
+        "id": "end"
       }
     ],
     "arrows": [
@@ -935,8 +922,7 @@
     "groups": [],
     "ends": [
       {
-        "id": "end",
-        "then": "in"
+        "id": "end"
       }
     ],
     "arrows": [

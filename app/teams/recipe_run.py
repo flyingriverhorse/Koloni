@@ -567,11 +567,10 @@ def branch_strip(state: dict, graph: RecipeGraph, part: str, shown: str) -> list
 
 def name_of(graph: RecipeGraph, part: str) -> str:
     """A part's name as the strip says it.
-    An end is "You" or "Report", a fork its ways joined with " + " (the steps of a way with " → "),
+    An end is "Report", a fork its ways joined with " + " (the steps of a way with " → "),
     any other part its group's or step's name."""
-    end = next((e for e in graph.ends if e.id == part), None)
-    if end is not None:
-        return "You" if end.then == "in" else "Report"
+    if any(e.id == part for e in graph.ends):
+        return "Report"
     if (fork := _fork(graph, part)) is not None:
         return " + ".join(" → ".join(name_of(graph, one) for one in line) for line in fork[0])
     group = next((g for g in graph.groups if g.id == part), None)

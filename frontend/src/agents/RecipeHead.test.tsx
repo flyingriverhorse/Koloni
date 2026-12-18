@@ -34,7 +34,7 @@ const graph: Recipe['graph'] = {
     },
   ],
   groups: [],
-  ends: [{ id: 'end', then: 'in' }],
+  ends: [{ id: 'end' }],
   arrows: [
     { from: 'start', to: 'build' },
     { from: 'build', to: 'end' },

@@ -51,7 +51,7 @@ const one = (who: Step['who'], loops: RecipeGraph['loops'] = []): RecipeGraph =>
   version: 1,
   steps: [step('try', 'Try it', { who })],
   groups: [],
-  ends: [{ id: 'end', then: 'in' }],
+  ends: [{ id: 'end' }],
   arrows: [
     { from: 'start', to: 'try' },
     { from: 'try', to: 'end' },
