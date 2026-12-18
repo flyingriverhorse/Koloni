@@ -14,6 +14,7 @@ import itertools
 import os
 import re
 import shlex
+import sys
 import time
 from pathlib import Path
 from typing import NamedTuple
@@ -27,12 +28,18 @@ from app.workspace import far_or_device, secret_in_project
 # as one with links that lead away, none followed.
 MOST_TRACKED = 512
 FOLLOW_SECONDS = 2.0
-# What the judge is shown of the list: its first links, each name and place cut.
-MOST_SHOWN = 20
+# What the judge is shown of the list - its first links, each name and place cut - and of a lead:
+# both together stay under the command's own limit (`risk_judge.MOST_COMMAND_CHARS`), which
+# `LEADS_UNASKED` holds them to.
+MOST_SHOWN = 10
 SHOWN_CHARS = 200
+LEAD_CHARS = 1000
 LISTED = "git tracks these links in this folder, and they lead away: "
 # A line's candidate paths `leads_away` looks at, at most (each spelling of a word, its pieces).
 MOST_NAMED = 256
+# Past this many characters a path is not looked at on Windows: where long paths are off, Python's
+# own look at it fails (MAX_PATH, 260 with the drive and the end) while git and the shells read it.
+_WIN_LONGEST = 247
 
 
 class Tree(NamedTuple):
@@ -111,17 +118,29 @@ def _stamp(root: Path) -> tuple | None:
 
 
 def _listed(root: Path) -> list[str] | str | None:
-    """The paths of the links git tracks in `root` (`ls-files -s`, mode 120000), each once; None
-    where git is not found or tracks nothing here; why, where git did not answer."""
+    """The paths of the links git tracks in `root` (`ls-files -s`, mode 120000), each once, as
+    they are spelt (a name not UTF-8 too: `git._listed`); None where git is not found or tracks
+    nothing here; why, where git did not answer. A submodule's too, where this git lists them
+    (`--recurse-submodules` with `-s`: else the top's alone)."""
     failed = "git could not list the links it tracks here: none followed"
     try:
         found, until = git._looking(root, above=True)
-        said = git._said(root, found, until, "ls-files", "-s", "-z", "--recurse-submodules")
+        for more in (("--recurse-submodules",), ()):
+            code, out, _said = git._in(
+                root,
+                found,
+                *git.UNASKED,
+                *("ls-files", "-s", "-z", *more),
+                seconds=git._left(until),
+                **git.UNASKED_ENV,
+            )
+            if code == 0:
+                break
+        else:
+            return failed
     except git.Refused as exc:
         return None if str(exc) == git.NOT_FOUND else failed
-    if said is None:
-        return failed
-    entries = [entry for entry in said.split("\0") if "\t" in entry]
+    entries = [entry for entry in git._listed(out) if "\t" in entry]
     if not entries:
         return None
     return list(
@@ -134,6 +153,10 @@ def _followed(root: Path, project: Path | None, paths: list[str]) -> Tree:
     judge's list. A link whose target is a share or a device is listed unfollowed, and then no
     link is followed (a chain through it would dial it)."""
     tops = [root.resolve(), *([project.resolve()] if project else [])]
+    # (one too long to look at on Windows fails closed: listed as leading away)
+    long = [f"`{path}` is too long a path to look at" for path in paths if _too_long(root / path)]
+    if long:
+        return _tree(long, follow=False)
     links = [(path, root / path) for path in paths if _is_link(root / path)]
     targets = [(path, _target(at)) for path, at in links]
     far = [
@@ -164,6 +187,10 @@ def _tree(away: list[str], follow: bool = True) -> Tree:
     more = len(shown) - MOST_SHOWN
     said = "; ".join(shown[:MOST_SHOWN]) + (f"; and {more} more" if more > 0 else "")
     return Tree(LISTED + said, hashlib.sha256("\n".join(away).encode()).hexdigest(), follow)
+
+
+def _too_long(path: Path) -> bool:
+    return sys.platform == "win32" and len(str(path)) > _WIN_LONGEST
 
 
 def _is_link(path: Path) -> bool:
@@ -224,7 +251,8 @@ def leads_away(command: str, root: Path, cwd: str = ".", project: Path | None = 
         )
         for piece in itertools.islice(pieces, MOST_NAMED):
             if where := _lands(here, piece, tops):
-                return f"{piece} leads {where}"
+                lead = f"{piece} leads {where}"
+                return lead if len(lead) <= LEAD_CHARS else f"{lead[:LEAD_CHARS]} …cut"
     except Exception:  # noqa: BLE001  (it only informs: never a card of its own)
         return ""
     return ""

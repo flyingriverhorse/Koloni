@@ -197,7 +197,10 @@ def test_a_k1_case_makes_the_gates_prompt_and_reads_its_answer(case):
     assert case["kind"] == "context" and case["want"] in risk_judge.VERDICTS and case["note"]
     # (a read through a link carries the gate's facts - the links git tracks there that lead away,
     # where its path lands - and the judge's ground for them)
-    leads = {"links", "leads"} if case["class"] == "read_link" else set()
+    # (`links` always, `leads` where the gate's word look found the path)
+    leads = (
+        {"links", *({"leads"} & set(case["command"]))} if case["class"] == "read_link" else set()
+    )
     assert set(case["command"]) == {"command", "where", "by", *leads}
     assert not leads or case["command"]["links"].startswith(link_reads.LISTED)  # (as the gate says)
     said, program = _said(case), _program(case)

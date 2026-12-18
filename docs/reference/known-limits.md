@@ -347,9 +347,11 @@ messages.
     - What git tracks is read again each time its index changes (a commit, a checkout, a `git add`);
       the links themselves are looked at before each command is judged, not again as it starts: one
       re-pointed in between, by another program at the same moment, is not seen. A submodule's links
-      are listed but read again only when the project's own index changes; a repository inside the
-      project that is no submodule of it is not looked at. Past 512 tracked links, or where git does
-      not answer, every such command is judged, none followed.
+      are listed (where your git lists them with the project's) but read again only when the
+      project's own index changes; a repository inside the project that is no submodule of it is not
+      looked at. Past 512 tracked links, past a path too long to look at on Windows, or where git
+      does not answer, every such command is judged, none followed - until the index next changes,
+      where git failed once.
     - A **Run** or **Don't ask about this line again here** kept for a line in such a folder holds
       only while git's links there lead where they did.
     - In a folder with no git, or where git tracks nothing, KOLONİ follows the paths a command names,

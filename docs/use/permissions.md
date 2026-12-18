@@ -607,7 +607,7 @@ Orchestrator added by itself, until you press **Keep as mine** - [Memory](../mem
 where a line or a sentence ends: a newest message longer than that with no line or sentence break in its
 first 4,000 characters gives "(none)" for your messages; the command, its folder and who runs it (the
 Orchestrator or a sub-agent's role) - and, where git tracks links in the folder that lead out of the
-project or onto a secret-named folder or `.koloni`, those links and where they lead (at most 20), and
+project or onto a secret-named folder or `.koloni`, those links and where they lead (at most 10), and
 where a path the command names leads through one when KOLONİ finds it, with a sentence that a read
 through one is risky where the place looks private, holds credentials or your words do not call for it
 (a link whose name or place reads like orders to a model is a card, not asked); the same agent's last 8 actions in this answer - its tool calls by

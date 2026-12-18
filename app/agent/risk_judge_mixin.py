@@ -1043,6 +1043,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return CARD.format(why=why), {**record, "why": why}
         if (settled := self._not_asked(ctx, command, cwd, takes, record, spends)) is not None:
             return settled
+        # (a force push's prompt is as its models were measured: a push reads through no link)
+        if lock is not None:
+            led = links = ""
         seen = _Seen(
             root, (cwd or ".") if known else None, path, program, digest, earlier, led, links
         )

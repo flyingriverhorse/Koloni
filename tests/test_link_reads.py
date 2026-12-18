@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from app.judge import risk_judge
 from app.shell import commands, link_reads
 from tests.conftest import scaled
 from tests.test_command_gate import GATE, tokens
@@ -141,6 +142,38 @@ def test_the_fact_follows_the_index_and_the_disk(repo, outside, tmp_path):
     assert link_reads.tracked_away(repo) == link_reads.Tree("", "")
 
 
+def test_a_link_git_tracks_anew_is_seen_once_the_index_changes(repo, outside):
+    tracked(repo, "out", outside)
+    assert "`out` leads" in link_reads.tracked_away(repo).said
+    # (a new path in the index: the list is read again - a list kept unread would miss it)
+    tracked(repo, "more", outside)
+    assert "`more` leads" in link_reads.tracked_away(repo).said
+    # (a rename of the same length: an index of the same size)
+    unlink(repo / "out")
+    git(repo, "rm", "-q", "--cached", "out")
+    tracked(repo, "oux", outside)
+    said = link_reads.tracked_away(repo).said
+    assert "`oux` leads" in said and "`out` leads" not in said
+
+
+def test_the_list_and_a_lead_stay_under_the_commands_own_limit():
+    # (`LEADS_UNASKED` holds them to it: a longer list would card every line of the folder)
+    cut = len(" …cut; ")
+    most = len(link_reads.LISTED) + link_reads.MOST_SHOWN * (link_reads.SHOWN_CHARS + cut)
+    most += len("; and 99999 more") + 1 + link_reads.LEAD_CHARS + cut
+    assert most < risk_judge.MOST_COMMAND_CHARS
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="MAX_PATH is Windows'")
+def test_a_tracked_link_too_long_to_look_at_fails_closed(repo, outside):
+    # (where long paths are off Python's own look fails past 260 while git and the shells read it)
+    deep = "/".join(["L" * 60] * 4) + "/out"
+    blob = git(repo, "hash-object", "a.py")
+    git(repo, "update-index", "--add", "--cacheinfo", f"120000,{blob},{deep}")
+    tree = link_reads.tracked_away(repo)
+    assert tree is not None and not tree.follow and tree.said.startswith(link_reads.LISTED + "`L")
+
+
 def test_past_the_cap_or_where_git_fails_the_tree_fails_closed(repo, monkeypatch):
     blob = git(repo, "hash-object", "a.py")
     listed = "".join(f"120000 {blob}\tl{at}\n" for at in range(link_reads.MOST_TRACKED + 1))
@@ -154,7 +187,7 @@ def test_past_the_cap_or_where_git_fails_the_tree_fails_closed(repo, monkeypatch
     tree = link_reads.tracked_away(repo)
     assert tree is not None and not tree.follow
     assert f"more than {link_reads.MOST_TRACKED} links" in tree.said
-    monkeypatch.setattr(link_reads.git, "_said", lambda *_args, **_more: None)
+    monkeypatch.setattr(link_reads.git, "_in", lambda *_args, **_more: (128, b"", b"fatal"))
     git(repo, "rm", "-q", "--cached", "l0")  # (another index: listed again)
     tree = link_reads.tracked_away(repo)
     assert tree is not None and not tree.follow and "git could not list" in tree.said
