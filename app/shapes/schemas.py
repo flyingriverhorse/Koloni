@@ -111,7 +111,7 @@ class RecipePart(BaseModel):
     # How many times its loops came back to it; of how many rounds in all, an Evolve's (else None).
     round: int
     rounds: int | None = None
-    # A review its writer checks, as the user said, or nobody was there to ask ("Who checks?").
+    # A review its writer checks: no other role of the step was there to check it.
     own_check: bool = False
     # The names of its steps the user's choice on a card left out.
     left_out: list[str] = []
@@ -2553,10 +2553,17 @@ class RecipeGroup(Shut):
 
 class RecipeEnd(Shut):
     id: NodeId
-    # "in": the user is asked, then the change is taken into the project; "report": the
-    # user is told what was found.
-    then: Literal["in", "report"] = "in"
     pos: Pos
+
+    @model_validator(mode="before")
+    @classmethod
+    def _one_end(cls, data: object) -> object:
+        """Till 0.2.1 an end said "then": "in" (ask the user, then take the change in) or
+        "report"; one end since (k-tarif) - what comes of the work is the Orchestrator's to
+        decide. A stored recipe's word is dropped as it is read, never refused."""
+        if isinstance(data, dict) and "then" in data:
+            data = {key: value for key, value in data.items() if key != "then"}
+        return data
 
 
 class RecipeArrow(Shut):

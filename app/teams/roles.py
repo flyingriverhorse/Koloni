@@ -890,8 +890,9 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
     """Why no agent of `role` is opened now, in the words its opener is told; None: it may
     be. It is off, or outside the chat's teams (`chat_teams`) - unless the user names it in
     the turn's own message (`named`: `names_said`). The Lead and the Planner always may, the
-    built-in Judge never (KOLONİ asks it, `candidates_judge`). While
-    a recipe runs, its step's roles are the door (`Door.step`), whatever team they are in.
+    built-in Judge never (KOLONİ asks it, `candidates_judge`). While a recipe runs, its step's
+    roles open whatever team they are in (`Door.step`); no other role is refused for the recipe -
+    it is its runner's instructions, and where it departs from them the strip shows it (k-tarif).
     Where the Lead decides, a built-in role outside its picks opens too (a role of the user's
     own keeps to them: its teams are the user's), and none only in teams it may not pick.
     shortcut: a CLI working with its own tools (Claude Code's Agent/Task) opens sub-agents of
@@ -899,9 +900,6 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
     while a chat has teams if that is met."""
     if is_judge(role):  # (before a message naming it lets it in)
         return f"the {role.name} role is asked by KOLONİ itself to compare candidates, never opened"
-    if door.step is not None and role.builtin and role.name == LEAD:
-        # Seen live: refused the Coder at the spec step, the Lead opened a "Lead 2" to write it.
-        return f"{door.step[1]}: no Lead is opened under the Orchestrator while a recipe runs"
     if role.builtin and role.name in ALWAYS or role.name.casefold() in named:
         return None
     if not role.enabled:
@@ -909,21 +907,8 @@ def closed(role: Role, door: Door, named: frozenset[str]) -> str | None:
             f"the {role.name} role is off: it is opened only when the user names it in "
             "their message"
         )
-    if door.step is not None:
-        allowed, where = door.step
-        # (Seen live: refused the Coder, the Lead asked the user which role to open.)
-        return (
-            None
-            if role.name.casefold() in allowed
-            # (Seen live: a ready row's refusal had a stronger model open a role it offered none.)
-            else f"{where}: the {role.name} role is not one of its roles now - none of its steps "
-            "is open: open no agent for it"
-            if not allowed
-            else (
-                f"{where}: the {role.name} role is not one of its roles now - open the step's role "
-                "named there now, with spawn_agent; do not ask the user which"
-            )
-        )
+    if door.step is not None and role.name.casefold() in door.step[0]:
+        return None
     if (
         door.lead
         and role.teams

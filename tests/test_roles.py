@@ -567,32 +567,32 @@ def test_title_of_names_the_lead_and_a_teams_lead_for_people_only():
     assert title_of("Lead", "Web app") == "Web app lead"
 
 
-def test_a_tester_without_run_commands_at_a_ready_recipes_test_step_passes_on_reading(
+def test_a_tester_without_run_commands_at_a_ready_recipes_test_step_checks_by_reading(
     make_client, wait_run, project_dir
 ):
-    """Its tile is the user's: unticked, KOLONİ does not hold the Tester to a test run of its own
-    (`_held_to_run`) - it is not told a pass needs one, nor held by "ran no test"; nothing else
-    marks it either (the guide says so: docs/agents/roles.md, Tools)."""
-    from app.agent.words import RAN_NOTHING, RUN_TO_PASS
+    """Its tile is the user's: unticked, the Tester checks by reading, and its lead is told no
+    "no test run of its own" of it (`_ran_nothing`: it could run none); nothing else marks it
+    either, and the row ends done (the guide says so: docs/agents/roles.md, Tools)."""
     from tests.fakes import ScriptedExecutor
     from tests.test_chat_flow import text
     from tests.test_chat_teams_scenarios import OWN
     from tests.test_recipe_proof_scenarios import (
         BACKEND,
         NONE,
-        PASSED,
         REPRO,
         WEB,
         agent,
         bugfix_run,
+        no_test_run,
         opened,
         scripts,
+        told,
     )
     from tests.test_recipe_run_scenarios import by_call
     from tests.test_spawn import led_by
 
     client, _model = led_by(make_client, BACKEND, WEB)(
-        scripts([text(NONE)]), executor=ScriptedExecutor([REPRO, PASSED])
+        scripts([text(NONE)]), executor=ScriptedExecutor([REPRO])
     )
     tester = roles(client)["Tester"]
     without = [one for one in tester["tools"] if one != "run_command"]
@@ -603,6 +603,7 @@ def test_a_tester_without_run_commands_at_a_ready_recipes_test_step_passes_on_re
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
-    assert RUN_TO_PASS not in agent(snap, "Tester")["task"]
-    assert RAN_NOTHING not in (agent(snap, "Tester")["findings"] or [])
+    assert "run_command" not in agent(snap, "Tester")["tools"]
+    assert no_test_run("Tester") not in told(snap, "Tester")
+    assert agent(snap, "Tester")["findings"] == []
     assert snap["conversation"]["teams"][0]["state"]["status"] == "done"

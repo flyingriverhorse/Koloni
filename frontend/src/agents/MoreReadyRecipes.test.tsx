@@ -27,7 +27,7 @@ const ready = (name: string, steps: [string, string, string][]): Recipe => ({
     version: 1,
     steps: steps.map(([id, named, role]) => step(id, named, role)),
     groups: [],
-    ends: [{ id: 'end', then: 'report' }],
+    ends: [{ id: 'end' }],
     arrows: ['start', ...steps.map(([id]) => id)].map((from, i, all) => ({ from, to: all[i + 1] ?? 'end' })),
     loops: [],
   },

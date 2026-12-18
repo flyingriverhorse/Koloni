@@ -3,7 +3,8 @@ import { contrasts, openFreshConversation, shot } from './helpers'
 
 // Slice 84b-1: "Teams for this chat", over the canvas's top right. In Manual the user picks a team and its recipe; the
 // pick stays over a reload, and the Lead may then open only that team's roles - a Coder, which Docs has not, is
-// refused, and the chat says why. Nothing leaves the machine: the fake model asks for the Coder.
+// refused, and the chat says why: the chat's teams hold it (until k-tarif the recipe's door said "not yours to open"
+// first - the recipe is its lead's instructions now). Nothing leaves the machine: the fake model asks for the Coder.
 const lowContrast = async (page: Page) =>
   (await page.locator('.chat-teams-panel').evaluate(contrasts)).filter(piece => piece.ratio < 4.5)
 const window = (page: Page) => page.getByRole('dialog', { name: 'Teams for this chat' })
@@ -40,18 +41,15 @@ for (const theme of ['light', 'dark'] as const) {
     )
     await page.keyboard.press('Escape')
 
-    // The Lead asks for a Coder: Docs runs Feature (84b-2), which its lead runs (T1, one team in the chat too), so it is
-    // refused and told to open the lead, which it then does; the chat says why: at the turn's end its steps fold, and
-    // the first refusal's reason stays in sight under the fold's line (waited for once the turn is over).
+    // The Orchestrator asks for a Coder: no recipe refuses it (k-tarif), but Docs - the chat's one team - has no Coder,
+    // so the chat's teams do, and the chat says why.
     await page.getByLabel('Message', { exact: true }).fill('make farewell')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     const chat = page.getByRole('region', { name: 'Chat' })
-    await expect(chat.locator('details.turn-steps > summary')).toHaveText(/^Completed \d+ steps.*\d+ failed/, {
+    await expect(chat).toContainText("the Coder role is neither in nor the lead of any of this chat's teams (Docs)", {
       timeout: 20_000,
     })
-    const why = chat.locator('.turn-steps-why')
-    await expect(why).toBeVisible()
-    await expect(why).toContainText(/Coder is not yours to open: the Docs team's Feature recipe is run by its lead/)
+    await expect(chat).not.toContainText('not yours to open')
     await expect(page.locator('.react-flow__node-agent').filter({ hasText: 'Coder' })).toHaveCount(0)
     await shot(page, `84b-teams-refused-${theme}`)
 

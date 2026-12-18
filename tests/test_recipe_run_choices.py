@@ -277,8 +277,8 @@ def reviews_fix_check(client):
 def test_a_loop_round_back_to_the_step_does_not_keep_its_narrowing(
     make_client, wait_run, project_dir
 ):
-    # (The card is answered at the row's first step, before its lead opens - a lead running its
-    # recipe asks the user nothing, B-202; the loop comes back to that step as drawn.)
+    # (The card is answered at the row's first step, before its lead opens; the loop comes back to
+    # that step as drawn.)
     client, _model = make_client(
         {
             "Lead": [choose(options=["Only with the Reviewer", "Both"]), *opens(LEAD)],

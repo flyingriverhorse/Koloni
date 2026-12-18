@@ -40,8 +40,7 @@ async def answer(
     # A card of KOLONİ's own (`leave`) takes one of its options, as written there, and
     # nothing else - a step failed card asked again at once for any other word - but where it
     # offers Ask for changes, the user's own words are that (the page sends "Ask for
-    # changes: <words>"). shortcut: the "Who checks?" card's names past its six buttons ("Or
-    # write one of") are refused here too; put them in its options when a team has that many.
+    # changes: <words>").
     if question.leave and question.options and "Ask for changes" not in question.options:
         text = next((one for one in question.options if one.casefold() == text.casefold()), "")
         if not text:

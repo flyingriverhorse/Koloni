@@ -10669,12 +10669,6 @@ export interface components {
             /** Id */
             id: string;
             pos?: components["schemas"]["RecipePos"] | null;
-            /**
-             * Then
-             * @default in
-             * @enum {string}
-             */
-            then: "in" | "report";
         };
         /** RecipeGraph */
         RecipeGraph: {

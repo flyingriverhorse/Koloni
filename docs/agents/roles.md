@@ -68,9 +68,9 @@ Click a role to open its panel. It has four tabs:
   click switches a tool on or off and saves at once. A role needs at least one tool. Every tile is
   yours, the built-in roles' too (since 0.2.1; before, the five roles the ready recipes use kept
   theirs), and **Reset to default** gives a built-in role its own tools back. A Tester without
-  **Run commands** checks by reading only, and a ready recipe does not hold it to a test run. A role
-  can do what its tiles say, and no more: the Reviewer and Security reviewer come with **Run
-  commands** ticked, yours to untick, and their commands are asked about as any agent's. Each looks
+  **Run commands** checks by reading, and its recipe's lead is not told it has no test run of its own
+  (it could run none). A role can do what its tiles say, and no more: the Reviewer and Security
+  reviewer come with **Run commands** ticked, yours to untick, and their commands are asked about as any agent's. Each looks
   at the work where it is, with no copy or branch of its own; give the role a tool that writes a
   file and it works as any agent that writes, on a branch of its own ([The review](../use/checked.md#the-review)). A sub-agent never has a tool its opener
   may not hand on: an Orchestrator without **Run commands** gives no Tester one. Tools marked
