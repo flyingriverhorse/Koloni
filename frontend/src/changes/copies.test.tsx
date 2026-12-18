@@ -583,6 +583,28 @@ test('the lines are with the agent: in its Changes, in its window, and under it 
   )
 })
 
+test('a card discarded on a branch that a later card merged no longer says its files missed the project', () => {
+  // G85: discarded by the Orchestrator, its agent went on on that branch, and its next card was taken in
+  const branch = { name: 'koloni/text', into: 'main' }
+  const dropped = merge({ ...settled, status: 'discarded', branch, taken: { by: 'orchestrator', waits: true } })
+  const later = merge({ id: 'g2', status: 'applied', branch, created_at: '2026-10-09T11:00:00Z', files: [] })
+  const quiet = { ...state, runs: [run('r', 'completed', { unattended: true })], fileChanges: [], merges: [dropped] }
+  const { rerender } = render(<MessageList {...handlers} state={quiet} />)
+  expect(screen.getByRole('group', { name: "Not all of Coder's work reached the project" })).toHaveTextContent(
+    'the Orchestrator discarded it',
+  )
+  rerender(<MessageList {...handlers} state={{ ...quiet, merges: [dropped, later] }} />)
+  expect(screen.queryByRole('group', { name: /reached the project/ })).not.toBeInTheDocument()
+  // ...but one sent as a pull request did not bring it into the project
+  const sent = merge({ ...later, commit: { state: 'pull_request', message: 'Text' } })
+  rerender(<MessageList {...handlers} state={{ ...quiet, merges: [dropped, sent] }} />)
+  expect(screen.getByRole('group', { name: /reached the project/ })).toBeInTheDocument()
+  // ...nor does one of its name after you turned it down: your Discard deleted that branch
+  const turnedDown = merge({ ...dropped, status: 'rejected', taken: null })
+  rerender(<MessageList {...handlers} state={{ ...quiet, merges: [turnedDown, later] }} />)
+  expect(screen.getByRole('group', { name: /reached the project/ })).toHaveTextContent('you discarded it')
+})
+
 test('an agent whose card waits is not said to be done: its row says its changes wait for you', () => {
   const { rerender } = render(<MessageList {...handlers} state={state} />)
   const row = () => screen.getByRole('button', { name: /Coder/, description: 'Show this agent on the canvas' })

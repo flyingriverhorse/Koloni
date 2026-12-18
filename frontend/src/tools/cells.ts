@@ -39,7 +39,7 @@ export function toolRuns(server: McpServer, tool: McpTool): [Runs, string] {
   if (tool.unusable) return ['off', 'not offered']
   if (tool.mark === 'off') return ['off', RUNS_WORD.off]
   if (!server.trusted) return ['ask', 'asks you: the server is not trusted yet']
-  return tool.mark === 'free' ? ['free', RUNS_WORD.free] : ['ask', 'asks you first, at every level']
+  return tool.mark === 'free' ? ['free', RUNS_WORD.free] : ['ask', 'asks you first, Full auto too']
 }
 
 /**

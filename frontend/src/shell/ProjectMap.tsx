@@ -111,7 +111,7 @@ export function ProjectMap({ project }: { project: Project }) {
         The parts of this folder, found by their files (pyproject.toml, package.json, Cargo.toml…) without asking a
         model. A new chat’s Orchestrator is told of them when there is more than one. A test command runs in its part’s
         folder; saved empty, the part has no test; removed, the Orchestrator is asked for it. A command you write here
-        runs in its part without a card, at every level; one the Orchestrator named is asked as any command.
+        runs in its part without a card; one the Orchestrator named is asked as any command.
       </span>
       {map && mapLine(project.name, map, found.length)}
       {map && found.length === 0 && (

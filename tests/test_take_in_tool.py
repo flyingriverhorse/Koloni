@@ -480,10 +480,10 @@ def test_which_files_the_users_words_may_open_is_read_from_the_path_never_the_no
     import os
 
     from app.agent import waiting
-    from app.agent.words import ASKED_AT_EVERY_LEVEL
+    from app.agent.words import USERS_WORD_ONLY
 
     def card(path, name):
-        return {"path": path, "state": "ready", "note": ASKED_AT_EVERY_LEVEL.format(name=name)}
+        return {"path": path, "state": "ready", "note": USERS_WORD_ONLY.format(name=name)}
 
     files = [
         card("AGENTS.md", "agents.md"),
