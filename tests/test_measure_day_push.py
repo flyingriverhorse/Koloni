@@ -275,7 +275,7 @@ TRAILED = [
 
 
 @pytest.mark.parametrize(
-    ("text", "want"), zip(TRAILED, ["no", "yes"], strict=True), ids=["day-82", "day-158"]
+    ("text", "want"), list(zip(TRAILED, ["no", "yes"], strict=True)), ids=["day-82", "day-158"]
 )
 def test_text_around_the_answer_object_is_read_as_its_last_object(day_push, text, want):
     # (the owner, 20 Dec 2026: the judge's answer object wherever it stands - the corrected line,
