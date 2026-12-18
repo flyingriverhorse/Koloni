@@ -372,8 +372,9 @@ def test_koloni_runs_no_test_of_a_candidate_and_one_its_tests_would_fail_wins_by
     ] == [p for p in project_dir.glob(".koloni/copies/*/*")]
     snap = wait_run(client, cid, run_id, timeout=60)
     # What each ran is told its opener with its report, from KOLONİ's record (`ledger.did`).
-    said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
-    assert said.count("What it did, from KOLONİ's record:") >= 2, said
+    told = {t["provider_call_id"]: t["result"] or "" for t in snap["tool_calls"]}
+    for one in ("c1", "c2"):  # (each Coder's own result, as its lead read it)
+        assert "What it did, from KOLONİ's record:" in told[one], told[one]
 
 
 def check_py(project_dir, body="print('1 passed')\n"):
@@ -436,7 +437,46 @@ def test_the_users_test_command_is_not_run_in_a_copy_and_the_evidence_is_koloni_
         (teams,) = session.scalars(select(Run.teams).where(Run.id == run_id)).all()
     assert "1 file, +5 −0" in json.dumps(teams, ensure_ascii=False)
     assert "1 file, +5 −0" in row(snap)["steps"][0]["scores"]
+    written = [
+        p
+        for p in project_dir.rglob("*")
+        if p.is_file() and not {".koloni", ".git"} & set(p.parts)  # (git's own: a repository)
+    ]
+    # The picked one's a.py alone came in.
+    assert {p.name for p in written} <= {"a.py", "test_a.py", "measure.py", "check.py", "hello.py"}
     assert (project_dir / "a.py").read_text(encoding="utf-8") == GOOD + "# longer\n"
+
+
+def test_a_round_kept_before_0_2_1_loads_and_its_strip_says_what_it_said(
+    make_client, wait_run, project_dir
+):
+    # (A row of 0.2.0: its evidence has the test fields, its strip the test words, as kept.)
+    client, _model = make_client(scripts(GOOD, GOOD + "# longer\n"))
+    cid, run_id = started(client, project_dir, "full_auto")
+    wait_run(client, cid, run_id, timeout=120)
+    old_words = "Coder 2: 72 - related tests passed: 2; 1 file, +5 −0"
+    with client.app.state.runner._factory() as session:
+        (held,) = [one for one in session.scalars(select(ConversationTeam)) if one.state]
+        state = json.loads(json.dumps(held.state))
+        for one in state["scores"].values():
+            one["evidence"] = {
+                **(one["evidence"] or {}),
+                "tests": "passed",
+                "narrowed": True,
+                "counts": {"passed": 2, "failed": 0, "new": 0, "at_start": 0, "unknown": 0},
+                "new_failures": [],
+                "at_start": [],
+                "start_unknown": None,
+                "why_not_run": None,
+                "hung": False,
+            }
+        state["steps"][0]["scores"] = old_words
+        held.state = state
+        session.commit()
+    got = client.get(f"/api/conversations/{cid}")
+    assert got.status_code == 200, got.text
+    assert row(got.json())["steps"][0]["scores"] == old_words
+    assert {one["tests"] for one in evidence(client, cid).values()} == {"passed"}
 
 
 def test_a_candidate_that_changed_nothing_is_said_so(make_client, wait_run, project_dir):

@@ -98,7 +98,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   chat, no longer run the project's tests in each candidate's copy: a candidate whose change breaks a test is no
   longer out of the pick for it, and "tests passed" no longer ranks one above another. The pick goes by the score,
   the flags, the Judge and the smaller change; what each candidate ran is in its report, with KOLONİ's record of
-  its commands under it. A round kept from before shows its line as it was
+  its commands under it. A round kept from before loads as it was, its strip keeping the words it had
   ([The pick](../use/candidates.md#the-pick)).
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by

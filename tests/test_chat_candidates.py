@@ -343,7 +343,7 @@ def test_koloni_runs_no_test_of_a_chat_candidate(make_client, wait_run, project_
     from tests.test_candidates_evidence import BAD, GOOD, lines_run
 
     gates = [Gate(), Gate()]
-    client, _model = make_client(
+    client, model = make_client(
         {
             "Lead": [opened(2), text("two at work"), text("one back"), text("both back")],
             "Coder": [step(write("a.py", GOOD, id="w")), gates[0].step(text("built"))],
@@ -359,6 +359,8 @@ def test_koloni_runs_no_test_of_a_chat_candidate(make_client, wait_run, project_
     assert "1 file, +5 −1" in lines and "1 file, +4 −0" in lines, lines
     assert "tests passed" not in lines and "tests failed" not in lines, lines
     assert lines_run(client) == []
+    # What each ran comes to the Orchestrator with its report, from KOLONİ's record.
+    assert "What it did, from KOLONİ's record:" in lead_saw(model)
 
 
 def test_at_full_auto_the_order_comes_and_the_woken_take_in_goes_through(
