@@ -99,8 +99,8 @@ anything for an answer that is over - and is marked interrupted, not rejected: n
 New skills and Ask for a folder always go to a card. Open a page asks for a site off the browser's list below
 Full auto, and for a site marked **Ask first** at every level.
 
-The To-do tools act at once, with no card: **Add tasks** (`add_task`) puts a task on the list -
-at most 10 in an answer -, **Change tasks** (`change_task`) changes its title, detail, what makes it done,
+The To-do tools act at once, with no card: **Add tasks** (`add_task`) puts a task on the list,
+**Change tasks** (`change_task`) changes its title, detail, what makes it done,
 priority, kind or status (to do, doing, blocked or done; doing marks the task worked on in that chat,
 done needs its evidence), and **Read the To-do list** (`read_backlog`) can list only the open tasks, one
 status or one story. It cannot change the status of a task you marked done, and a task that waits for
@@ -174,8 +174,8 @@ command that keeps running): it goes on at once and is told when each ends. With
 runs - to read it with `command_output`, stop it with `stop_command`, or let it run ([Talk while agents
 work](../use/talk-while-agents-work.md#agents-in-the-background)). Beside them it has
 **agents_at_work** (who of the chat is at work, since when, what each waits for and last said), **update_plan** (its
-plan shown to you, an API model's), **ask_advisor** (a second model's advice, three times an answer: your
-**Advisor model**, else another provider's), **note_decision** (a decision it took for you, a row of
+plan shown to you, an API model's), **ask_advisor** (a second model's advice - where it is paid per token, three times an
+answer unless your setting says otherwise: your **Advisor model**, else another provider's), **note_decision** (a decision it took for you, a row of
 **Decided for you**), **suggest_preference** (your own sentence of the message it answers, with its call: only for
 this task - not kept -, for this project - a card: **This project** / **Every project** -, or for every
 project - added to Your preferences with **Undo**, or on the card, as you set it), **take_in** (an agent's

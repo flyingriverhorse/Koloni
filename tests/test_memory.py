@@ -1617,7 +1617,10 @@ def test_keys_the_model_adds_to_remember_change_nothing(make_client, wait_run, p
     assert "event: memory.changed" in events
 
 
-def test_the_lines_must_have_been_read_not_just_the_file(make_client, wait_run, project_dir):
+def test_lines_not_read_are_kept_and_marked_not_seen_not_just_the_file(
+    make_client, wait_run, project_dir
+):
+    # (Refused once: "read lines 20-21 of long.md with read_file first".)
     (project_dir / "long.md").write_text(
         "".join(f"line number {n}\n" for n in range(1, 41)), encoding="utf-8", newline="\n"
     )
@@ -1627,13 +1630,13 @@ def test_the_lines_must_have_been_read_not_just_the_file(make_client, wait_run, 
                 step(call("read_file", {"path": "long.md", "offset": 1, "limit": 10}, "r1")),
                 step(
                     remember(
-                        "a", text="line twenty says so", file="long.md", start_line=20, end_line=21
+                        "a", text="unread", about="a", file="long.md", start_line=20, end_line=21
                     )
                 ),
                 step(call("read_file", {"path": "./long.md", "offset": 15, "limit": 10}, "r2")),
                 step(
                     remember(
-                        "b", text="line twenty says so", file="long.md", start_line=20, end_line=21
+                        "b", text="read", about="b", file="long.md", start_line=20, end_line=21
                     )
                 ),
                 text("done"),
@@ -1642,8 +1645,13 @@ def test_the_lines_must_have_been_read_not_just_the_file(make_client, wait_run, 
     )
     cid, run_id = begin(client, project_dir, mode="full_auto")
     said = results(wait_run(client, cid, run_id), "remember")
-    assert [status for status, _ in said] == ["failed", "succeeded"], said
-    assert "read lines 20-21 of long.md with read_file first" in said[0][1]
+    assert [status for status, _ in said] == ["succeeded", "succeeded"], said
+    pid = client.get("/api/projects").json()[0]["id"]
+    journal = client.get(f"/api/projects/{pid}/memory").json()["journal"]
+    assert sorted((n["text"], n["checked_how"]) for n in journal) == [
+        ("read", kept.READ_HERE),
+        ("unread", kept.NOT_SEEN),
+    ]
 
 
 def test_a_file_that_changed_during_the_turn_by_any_means_cannot_back_a_fact(
@@ -1760,10 +1768,11 @@ def test_lines_another_agent_read_or_read_in_an_earlier_turn_are_not_lines_it_re
     again = client.post(f"/api/conversations/{cid}/messages", json={"content": "more"}).json()
     snap = wait_run(client, cid, again["run"]["id"])
     by_sub, later = results(snap, "remember")
-    for status, said in (by_sub, later):
-        assert status == "failed" and "read lines 3-4 of notes.md with read_file first" in said
-    pid = client.get("/api/projects").json()[0]["id"]
-    assert client.get(f"/api/projects/{pid}/memory").json()["journal"] == []
+    assert [by_sub[0], later[0]] == ["succeeded", "succeeded"], (by_sub, later)
+    # kept, each marked as lines KOLONİ did not see it read (the later took the sub's place)
+    with client.app.state.session_factory() as session:
+        notes = session.scalars(select(Memory).where(Memory.about_key == "greeting")).all()
+        assert notes and {n.checked_how for n in notes} == {kept.NOT_SEEN}
 
 
 def told(snap):
@@ -1886,7 +1895,7 @@ def cli_memory(cli_app, kind, script, project_dir, wait_run, **plan):
     return snap, seen, client.get(f"/api/projects/{pid}/memory").json(), client
 
 
-def test_a_session_cli_is_given_the_core_and_notes_only_what_it_read(
+def test_a_session_cli_is_given_the_core_and_its_notes_say_what_it_read(
     cli_app, wait_run, project_dir
 ):
     cited = {"about": "greeting", "file": "notes.md", "start_line": 3, "end_line": 4}
@@ -1894,7 +1903,7 @@ def test_a_session_cli_is_given_the_core_and_notes_only_what_it_read(
         cli_app,
         "session",
         [
-            {"call": "remember", "args": {"text": FACT, **cited}},
+            {"call": "remember", "args": {"text": "unread", **cited, "about": "unread"}},
             {"call": "read_file", "args": {"path": "notes.md"}},
             {"call": "remember", "args": {"text": FACT, "propose": True, **cited}},
             {"call": "recall", "args": {"query": "greeting"}},
@@ -1904,8 +1913,10 @@ def test_a_session_cli_is_given_the_core_and_notes_only_what_it_read(
         wait_run,
     )
     unread, read = results(snap, "remember")
-    assert unread[0] == "failed" and "read_file first" in unread[1]
-    assert read[0] == "succeeded"
+    # (refused once, "read_file first": now kept, marked not seen)
+    assert (unread[0], read[0]) == ("succeeded", "succeeded"), (unread, read)
+    (note,) = [one for one in got["journal"] if one["text"] == "unread"]
+    assert note["checked_how"] == kept.NOT_SEEN
     (proposal,) = got["proposals"]
     assert (proposal["checked_how"], proposal["origin"], proposal["source_state"]) == (
         kept.READ_HERE,

@@ -1,12 +1,12 @@
 """Task 10 (0.1.11): note_decision - the Orchestrator notes a decision it took for the user; it is a
 row of Decided for you (who and when KOLONİ's, its words masked, cut, on one line), changes
-nothing by itself, at most 10 a turn; the user's OK and Change on it are theirs alone."""
+nothing by itself, as many a turn as the Orchestrator notes; the user's OK and Change on it are
+theirs alone."""
 
 from sqlalchemy import select
 
 from app.db.models import BacklogTask, Conversation, Question, Run
 from app.toolbox import status_now
-from app.toolbox.tools_at_work import NOTED_FULL
 from tests.conftest import Gate
 from tests.test_background_spawn import bg, said_in, tool_result
 from tests.test_chat_flow import text
@@ -61,7 +61,8 @@ def test_a_noted_decision_is_a_row_of_decided_for_you_and_changes_nothing(
     assert snap["file_changes"] == [] and snap["commands"] == []
 
 
-def test_an_eleventh_note_in_a_turn_is_refused(make_client, wait_run, project_dir):
+def test_an_eleventh_note_in_a_turn_is_kept_too(make_client, wait_run, project_dir):
+    # (Refused once: "note_decision was used 10 times in this turn".)
     client, model, cid, run_id = setup(
         make_client,
         project_dir,
@@ -70,9 +71,10 @@ def test_an_eleventh_note_in_a_turn_is_refused(make_client, wait_run, project_di
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     notes = [c for c in snap["tool_calls"] if c["name"] == "note_decision"]
-    assert sorted(c["status"] for c in notes) == ["failed", *["succeeded"] * 10]
-    assert [c["result"] for c in notes if c["status"] == "failed"] == [f"error: {NOTED_FULL}"]
-    assert len(log(client, cid)) == 10
+    assert [c["status"] for c in notes] == ["succeeded"] * 11
+    assert sorted(row["quote"] for row in log(client, cid)) == sorted(
+        f"choice {i}" for i in range(11)
+    )
 
 
 def test_ok_is_the_users_own_and_marks_it_seen(make_client, wait_run, project_dir):

@@ -166,7 +166,7 @@ test('Show experimental features, ticked in How agents work › More, offers Let
   expect(box).toBeChecked()
   // (kept as it is changed: no Save of the section's for it; its More names it)
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  expect(shownMore()).toHaveAccessibleName('More · 6 settings, 1 yours: Experimental features shown')
+  expect(shownMore()).toHaveAccessibleName('More · 7 settings, 1 yours: Experimental features shown')
   // (Settings keeps its sections mounted: Memory and web follows without opening it again.)
   await userEvent.click(levels().getByRole('button', { name: /^Memory and web/ }))
   expect(await screen.findByLabelText(/^Let agy search too/)).toBeVisible()

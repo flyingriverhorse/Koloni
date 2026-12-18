@@ -398,7 +398,7 @@ What is not framed:
 - **The Orchestrator's own tools beside its agents** (0.1.11). `agents_at_work` reads only its chat's
   agents at work; their last words come back quoted, cut and masked. `ask_advisor` sends the Orchestrator's
   summary, question and last steps to another model - by default on another provider -, masked, with
-  no tools, three times an answer at most; its answer is quoted as data, never an order. `note_decision`
+  no tools - where it is paid per token, three times an answer at most unless your setting says otherwise; its answer is quoted as data, never an order. `note_decision`
   only adds a row to Decided for you, its words masked and cut; the row changes nothing, and its **OK**
   and **Change** are yours alone, from the app's own page - a Change puts no word of the
   Orchestrator's into a message of yours. The `git` tool's `pr_comments` only reads, with your own `gh`, a pull
