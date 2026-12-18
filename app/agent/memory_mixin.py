@@ -408,13 +408,15 @@ class MemoryMixin:
         body: str,
         koloni: bool = False,
         left: str | None = None,
+        let_go: bool = False,
     ) -> tuple[str, str]:
         """Run `target`'s turn on a message from `ctx`: it goes on with its work (`kind`
         "continue") or answers ("answer"); returns (status, result) as the sender is told it.
         `koloni`: the words are KOLONİ's own (a Go on), not the opener's - told as a nudge, no
         message between agents, not counted against the turn's. `left`: the id of the note it was
         left (`app.agent.message_modes`), its message - read in this turn, once. A turn on a
-        message writes nothing into the project's memory."""
+        message writes nothing into the project's memory. `let_go`: the Orchestrator's wait for
+        it is let go by a question (`lead_questions.reply_turn`), so it can hear one asked in it."""
         with self._factory() as session:
             record = session.get_one(Agent, target.agent_id)
             previous = record.status
@@ -467,7 +469,8 @@ class MemoryMixin:
             self._answering[target.agent_id] = previous
         # The sender goes nowhere until the turn is over (`app.workspace.claims`).
         self.claims.awaiting(ctx.agent_id, target.agent_id)
-        waited = left is None and not ctx.depth  # (the Orchestrator hears no question of it now)
+        # (the Orchestrator waits in it and hears no question of it now: `lead_questions.hears`)
+        waited = left is None and not ctx.depth and not let_go
         if waited:
             self._waited_on.add(target.agent_id)
         try:

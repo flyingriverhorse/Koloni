@@ -153,11 +153,10 @@ class QuestionsMixin:
         args: dict,
     ) -> tuple[str, str]:
         """An agent's own ask_user. The Orchestrator's waits for the user; a sub-agent's is the
-        Orchestrator's to answer or ask the user (`lead_questions`). The same words and options,
-        answered twice in
-        the turn, are not asked a third time: the agent is told the answer stands
-        (`ASKED_AGAIN`). Asked `signs.STOP_AT` times, the agent stops (`ASKED_STOPPED`), watched
-        or not."""
+        Orchestrator's to answer or ask the user (`lead_questions`) - never a card. The same words
+        and options, answered twice in the turn (a sub-agent's: asked twice), are not asked a third
+        time: the agent is told the answer stands (`ASKED_AGAIN`). Asked `signs.STOP_AT` times, the
+        agent stops (`ASKED_STOPPED`), watched or not."""
         text, options = plan_question(args)
         if text.casefold().startswith(READY_FOR_YOU.casefold()):
             # (The page would draw it as KOLONİ's own card where a recipe ends, with its Take in.)
@@ -168,11 +167,12 @@ class QuestionsMixin:
         key = (ctx.agent_id, text, tuple(one for one in options if one != "Stop"))
         asked = self._asked_again.setdefault(ctx.run_id, {})
         count, answer = asked.get(key, (0, None))
-        if answer is not None and count + 1 >= ASKED_AGAIN_AT:
+        if (answer is not None or ctx.depth) and count + 1 >= ASKED_AGAIN_AT:
             # (the user's Change of the Orchestrator's answer, where they made one, is what
             # stands; its answer kept there may be older than the user's own to a later ask)
             said = self._lead_said.get(ctx.run_id, {}).get(key)
             answer = said[0] if said is not None and said[1] is None else answer
+            answer = answer or lead_questions.UNANSWERED  # (a sub-agent's never answered)
             count += 1
             asked[key] = (count, answer)
             if count >= signs.STOP_AT:
@@ -181,12 +181,10 @@ class QuestionsMixin:
                 )
                 self._stopped_by_koloni(ctx)
             return "failed", ASKED_AGAIN.format(count=count, answer=quoted(answer[:300]))
-        # A sub-agent's goes to the Orchestrator first (`lead_questions`); the user's card where
-        # the Orchestrator cannot hear it or did not answer.
-        if ctx.depth and (lead := await lead_questions.ask(self, ctx, text, options)) is not None:
-            if lead[0] == "succeeded":
-                asked[key] = (count + 1, lead[2])
-            return lead[0], lead[1]
+        if ctx.depth:  # (the Orchestrator's: it answers, asks the user, or nobody does)
+            status, said, given = await lead_questions.ask(self, ctx, text, options)
+            asked[key] = (count + 1, given or answer or "")
+            return status, said
         ids: list[str] = []
         status, output = await self._ask_user(ctx, call_id, args, ids=ids)
         with self._factory() as session:

@@ -3,13 +3,16 @@ its `ask_user` (at any depth below the Orchestrator, a team lead's too) is one n
 the chat Orchestrator's conversation, the question quoted as data, while the asker waits. The
 Orchestrator answers with message_agent to it (`answered`): its own words, never the user's - no
 question is on record for it, so nothing reads it as what the user said. What it does not know it
-asks the user with its own ask_user, and passes on.
+asks the user with its own ask_user, and passes on. A sub-agent's question never makes a card for
+the user: only the Orchestrator's own ask_user asks them.
 
-It never waits silently: the question becomes the user's card (`_ask_user`, said in the chat) where
-the Orchestrator cannot hear it - it waits on the asker's own branch (`hears`) -, where no answer
-can be woken for it (`_wake`'s why), where the Orchestrator's steps end with the note read and no
-answer (`unanswered`), and where the turn that holds the note ends (`turn_over`). The first answer
-wins: once the card is the user's, the Orchestrator's message is an ordinary one."""
+It never waits silently. A spawn the Orchestrator waits for (`background: false`, a plan turn's) is
+let go by the question (`held`, `_word_first`): the call says who asks, the report comes later. An
+answer over is woken for it (`_wake`). Where nobody will answer - the Orchestrator waits on the
+asker's own line where it cannot be let go (`hears`), none can be woken, its steps end twice with
+the question read and no answer (one reminder between: `unanswered`), its turn ends with it
+(`turn_over`) - the asker is told so and goes on by its own judgement (`NO_ANSWER`), and the chat
+says it in a line of KOLONİ's (`NO_ANSWER_LINE`), where the user can answer in a message."""
 
 from __future__ import annotations
 
@@ -24,12 +27,14 @@ from sqlalchemy import select, update
 from app.agent.ctx import TERMINAL, Ctx
 from app.db.models import Message, Run, now
 from app.judge import injection
+from app.shell.commands import OutputMask
 from app.teams.team import quoted
-from app.toolbox.tools import ASK_USER_SCHEMA
+from app.toolbox.tools import ASK_USER_SCHEMA, ToolError, parse_arguments
 from app.toolbox.waits import _data
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
+    from app.llm.model_client import ToolCallRequest
 
 log = logging.getLogger("app.agent")
 
@@ -55,20 +60,48 @@ QUESTION_FOR_YOU = (
     "your words, not the user's. Answer what you know from this chat and the user's own words; "
     "what you do not know, or what the user said they want to be asked about, ask the user with "
     "ask_user, "
-    'then send {name} their answer. Never answer "ask the user" - ask them yourself. If your '
-    "answer ends without one, the question goes to the user as a card."
+    'then send {name} their answer. Never answer "ask the user" - ask them yourself. If you do '
+    "not answer, {name} goes on without an answer."
+)
+# ...once more, where its steps ended with the question read and no answer (`unanswered`).
+REMINDER = (
+    QUESTION_HEAD + "{name} still waits for your answer to its question {question}: answer with "
+    "message_agent to {name}, or ask the user with ask_user. If you do not answer, {name} goes "
+    "on without an answer."
 )
 # What the asker's ask_user returns.
 LEAD_ANSWER = "The Orchestrator answers (its own words, not the user's): {answer}"
+# ...where nobody will answer it.
+NO_ANSWER = (
+    "The Orchestrator did not answer your question. Go on with what you can decide safely and say "
+    "in your report what you assumed - or, where you cannot, stop and say in your report what you "
+    "need."
+)
+# ...where the Orchestrator waits for its reply now (`_reply_turn`): its reply is where it asks.
+IN_REPLY = (
+    "Your question cannot reach the Orchestrator now: it waits for your reply. Go on with what you "
+    "can decide safely, and say in your reply what you assumed or what you need it to decide."
+)
+# The repeat guard's "answer" for a question asked again that was never answered (`ASKED_AGAIN`).
+UNANSWERED = "none - nobody answered it; decide it yourself or report what you need"
 # What the Orchestrator's message_agent returns.
 ANSWER_GIVEN = "answered: {name} has your answer and goes on."
-# The chat's line where the question goes to the user after all.
-QUESTION_YOURS = "The Orchestrator did not answer {name}'s question: it waits for you."
+# The chat's line where a question got no answer: the user may answer it in a message.
+NO_ANSWER_LINE = (
+    "{name}'s question got no answer from the Orchestrator: {question} - it went on without one."
+)
+SHOWN_MOST = 300  # characters of the question in that line
 # agents_at_work's "waits for", for an asker.
 WAITS = "your answer to its question {question} (message_agent)"
 # Its spawn_agent's answer, where the question ended the Orchestrator's wait for the agent.
 ASKS_YOU = (
-    " {name} asks you a question before it can go on - answer it with message_agent to {name}."
+    " {name} asks you a question before it can go on - answer it with message_agent to {name}. "
+    "Its reply or report comes to you as a message once it ends."
+)
+# message_agent's answer, where a question let go the Orchestrator's wait for the reply.
+REPLY_LATER = (
+    "A question came while you waited for {name}'s reply: its reply comes to you as a message once "
+    "it ends."
 )
 # What the asker reads where its team or it is stopped before the answer.
 STOPPED = "interrupted: it was stopped before the Orchestrator answered - nothing was decided"
@@ -76,7 +109,8 @@ STOPPED = "interrupted: it was stopped before the Orchestrator answered - nothin
 
 @dataclass
 class _Asked:
-    """One question with the Orchestrator: its asker, words, note and the asker's wait."""
+    """One question with the Orchestrator: its asker, words, note (the reminder's, once it is
+    reminded) and the asker's wait."""
 
     ctx: Ctx
     name: str
@@ -84,6 +118,7 @@ class _Asked:
     future: asyncio.Future
     note: str = ""
     at: float = field(default_factory=lambda: asyncio.get_running_loop().time())
+    reminded: bool = False
 
 
 def offered(ctx: Ctx, schemas: list[dict]) -> list[dict]:
@@ -93,74 +128,137 @@ def offered(ctx: Ctx, schemas: list[dict]) -> list[dict]:
     return [ASK_LEAD_SCHEMA if s["function"]["name"] == "ask_user" else s for s in schemas]
 
 
-def hears(runner: AgentRunner, ctx: Ctx) -> bool:
-    """Whether the Orchestrator can hear `ctx`'s question: it went on beside the asker's depth-1
-    line (`_went_on`) and waits now for no reply turn of any agent on the asker's own line, the
-    asker's included (`_waited_on`: a finished agent it messages can ask in that turn). Elsewhere
-    it waits on the asker's own branch, and the question is the user's."""
+def hears(runner: AgentRunner, ctx: Ctx) -> str:
+    """ "" where the Orchestrator can hear `ctx`'s question: it went on beside the asker's depth-1
+    line (`_went_on`: a spawn it waits for is let go by the question, `held`), and waits now for no
+    reply turn of an agent on that line, the asker's included (`_waited_on`). Else what the asker
+    is told at once: `IN_REPLY` in such a reply turn - its reply is where it asks -, `NO_ANSWER`
+    where it waits on that line otherwise (an earlier turn's agent gone on with, two CLIs in one
+    place: `_see_through_told`)."""
     one: Ctx | None = ctx
     while one is not None:
         if one.agent_id in runner._waited_on:
-            return False
+            return IN_REPLY
         if one.depth <= 1:
             break
         one = runner._ctxs.get(one.parent_id or "")
-    return one is not None and one.agent_id in runner._went_on
+    return "" if one is not None and one.agent_id in runner._went_on else NO_ANSWER
 
 
-async def ask(
-    runner: AgentRunner, ctx: Ctx, text: str, options: list[str]
-) -> tuple[str, str, str] | None:
+def held(runner: AgentRunner, ctx: Ctx, request: ToolCallRequest) -> bool:
+    """Whether the Orchestrator's spawn_agent is one it waits for - `background: false`, a plan
+    turn's (`candidates_plans`) -, its wait ended by a question alone (`_word_first`)."""
+    from app.agent import candidates_plans  # (it imports the runner's package)
+
+    if candidates_plans.of(runner, ctx.run_id):
+        return True
+    try:
+        return parse_arguments(request.arguments).get("background") is False
+    except ToolError:
+        return False
+
+
+def heard(runner: AgentRunner, ctx: Ctx, held: bool) -> bool:
+    """`_word_first`'s end: a question unread (`held`), or any word into the turn (`_word_in`)."""
+    return unread(runner, ctx) if held else runner._word_in(ctx)
+
+
+def _question(text: str) -> str:
+    """The asker's words as the Orchestrator reads them: quoted, as data - after KOLONİ's note
+    where they read like orders."""
+    return f"{injection.NOTE} {quoted(text)}" if injection.scan(text, "agent") else quoted(text)
+
+
+async def ask(runner: AgentRunner, ctx: Ctx, text: str, options: list[str]) -> tuple[str, str, str]:
     """`ctx`'s ask_user put to the Orchestrator, and waited for: (status, what it reads, the answer
-    given) - or None where the question is the user's card (the caller asks it): the Orchestrator
-    cannot hear it, or did not answer."""
-    lead = runner._lead_for(ctx)
-    if lead is None or ctx.agent_id in runner._to_lead or not hears(runner, ctx):
-        return None
-    name = ctx.name or ctx.role
+    given - "" for none). Never a card: where nobody will answer, the asker is told so (`hears`,
+    `no_answer`)."""
+    lead, name = runner._lead_for(ctx), ctx.name or ctx.role
+    why = NO_ANSWER if lead is None or ctx.agent_id in runner._to_lead else hears(runner, ctx)
+    if why or lead is None:
+        _said_unanswered(runner, ctx, name, text)
+        return "succeeded", why or NO_ANSWER, ""
     asked = _Asked(ctx, name, text, asyncio.get_running_loop().create_future())
     runner._to_lead[ctx.agent_id] = asked
     try:
         offered = [one for one in options if one != "Stop"]
         shown = f" (options: {', '.join(map(quoted, offered))})" if offered else ""
         # (an agent's words upward, scanned as its message to the Orchestrator is - `_deliver`)
-        words = "\n".join([text, *offered])
-        noted = runner._orders(lead, "agent", f"a question from {name}", words)
-        question = f"{injection.NOTE} {quoted(text)}" if noted else quoted(text)
-        said = QUESTION_FOR_YOU.format(name=name, question=question, options=shown)
+        runner._orders(lead, "agent", f"a question from {name}", "\n".join([text, *offered]))
+        said = QUESTION_FOR_YOU.format(name=name, question=_question(text), options=shown)
         asked.note = runner._send(ctx, lead, said, delivered=False, koloni=True)
         runner._channel(ctx, ctx.agent_id, lead.agent_id, "note", text)
         if runner._lead_of(ctx.run_id) is lead:  # (its answer at work: its waits wake for it)
             runner._word.setdefault(lead.run_id, asyncio.Event()).set()
         elif why := runner._wake(ctx.cid, lead.run_id):  # ("": an answer at work takes it)
             log.info("agent %s: no Orchestrator could be woken for its question: %s", name, why)
-            fall(runner, asked)
+            no_answer(runner, asked)
         runner._set_agent(ctx.cid, ctx.agent_id, status="waiting")
-        # (no place taken back yet: where it falls, its card follows at once - `_ask_user`)
         await runner._users_word(ctx, asked.future, tell=False, back=False)
     finally:
         runner._to_lead.pop(ctx.agent_id, None)
-        done = asked.future.done() and not asked.future.cancelled()
-        if asked.note and not (done and (asked.future.result() or ("",))[0] == "succeeded"):
-            # (Stop, the asker gone: no later answer reads it as a question that waits)
-            with contextlib.suppress(Exception):
-                _close(runner, [asked.note])
-    word: tuple[str, str, str] | None = asked.future.result()
-    if word is None:
-        return None
+        # (answered, its note was read; else - no answer, Stop, the asker gone - no later answer
+        # reads it as a question that waits)
+        with contextlib.suppress(Exception):
+            _close(runner, [asked.note])
+    word: tuple[str, str, str] = asked.future.result()
     if await runner._settle(ctx) and not runner._waits(ctx.agent_id):
         runner._set_agent(ctx.cid, ctx.agent_id, status="running")
     return word
 
 
-def fall(runner: AgentRunner, asked: _Asked) -> None:
-    """The question is the user's card after all: said in the chat, its note no longer one that
-    wakes or holds an answer, and the asker's wait ended for its card (`ask`'s None)."""
+async def reply_turn(
+    runner: AgentRunner, ctx: Ctx, call_id: str, target: Ctx, kind: str, body: str
+) -> tuple[str, str]:
+    """`_message_turn`'s turn of `target` on its sender's message, waited for. The API
+    Orchestrator's wait (`_background_offered`) is let go by a question, as a spawn's it waits for
+    (`_word_first`): it is told so, and the reply comes to it later as a message (`_replied`, in
+    `_answers_out`: its turn is not over before it), the turn going on as one of its own
+    (`_later_work`: Stop ends it). Elsewhere - a CLI's - it is waited for to its end, and a
+    question in it is told to say what it needs in its reply (`IN_REPLY`)."""
+    from app.agent import message_modes  # (it imports the runner's package)
+
+    if not runner._background_offered(ctx):
+        return await runner._reply_turn(ctx, target, kind, body)
+    work = asyncio.ensure_future(runner._reply_turn(ctx, target, kind, body, let_go=True))
+    if not await runner._word_first(ctx, target.agent_id, work, True):
+        return await work
+    runner._later_work.setdefault(ctx.run_id, []).append(
+        (ctx.agent_id, target.agent_id, ctx.cid, work)
+    )
+    runner._lend_slot(ctx)
+
+    async def later() -> tuple[str, str, str]:
+        try:
+            status, result = await work
+        finally:
+            await runner._take_slot_back(runner._ctxs.get(ctx.agent_id, ctx))
+        return await message_modes._replied(runner, ctx, call_id, target, status, result)
+
+    (came := asyncio.ensure_future(later())).add_done_callback(message_modes._retrieved)
+    runner._answers_out.setdefault(ctx.agent_id, []).append(came)
+    asks = asks_below(runner, ctx, target.agent_id)
+    return "succeeded", REPLY_LATER.format(name=target.name) + asks
+
+
+def no_answer(runner: AgentRunner, asked: _Asked) -> None:
+    """Nobody will answer the question: its note no longer one that wakes or holds an answer, the
+    chat says so (`NO_ANSWER_LINE`), and the asker goes on without one (`NO_ANSWER`)."""
     if asked.future.done():
         return
     _close(runner, [asked.note])
-    runner._koloni_line(asked.ctx.cid, asked.ctx.run_id, QUESTION_YOURS.format(name=asked.name))
-    asked.future.set_result(None)
+    _said_unanswered(runner, asked.ctx, asked.name, asked.text)
+    asked.future.set_result(("succeeded", NO_ANSWER, ""))
+
+
+def _said_unanswered(runner: AgentRunner, ctx: Ctx, name: str, text: str) -> None:
+    """KOLONİ's line in the chat for a question that got no answer: the words masked, on one line,
+    cut - the user may answer them in a message."""
+    shown = OutputMask(()).hide(" ".join(text.split()))
+    shown = shown if len(shown) <= SHOWN_MOST else shown[: SHOWN_MOST - 1] + "…"
+    runner._koloni_line(
+        ctx.cid, ctx.run_id, NO_ANSWER_LINE.format(name=name, question=quoted(shown))
+    )
 
 
 def _close(runner: AgentRunner, notes: list[str]) -> None:
@@ -246,16 +344,22 @@ def unread(runner: AgentRunner, ctx: Ctx) -> bool:
 
 
 def unanswered(runner: AgentRunner, ctx: Ctx) -> None:
-    """The Orchestrator's steps ended: each question it was handed and did not answer goes to the
-    user."""
-    if not (ctx.depth or ctx.answering or ctx.discussion):
-        for one in _notes(runner, ctx, read=True):
-            fall(runner, one)
+    """The Orchestrator's steps ended: each question it was handed and did not answer is put to it
+    once more (`REMINDER`, unread: its loop takes a step more for it - `_word_in`); one it was
+    reminded of already gets no answer (`no_answer`)."""
+    if ctx.depth or ctx.answering or ctx.discussion:
+        return
+    for one in _notes(runner, ctx, read=True):
+        if one.reminded:
+            no_answer(runner, one)
+            continue
+        said = REMINDER.format(name=one.name, question=_question(one.text))
+        one.note, one.reminded = runner._send(ctx, ctx, said, delivered=False, koloni=True), True
 
 
 def turn_over(runner: AgentRunner, run_id: str, cid: str | None) -> None:
     """A turn of the chat ended: a question whose note it held, or one left for an answer that
-    ended with no answer of the chat at work now to take it, goes to the user. Never raises."""
+    ended with no answer of the chat at work now to take it, gets no answer. Never raises."""
     try:
         asked = _open(runner, cid or "")
         if not asked:
@@ -281,9 +385,9 @@ def turn_over(runner: AgentRunner, run_id: str, cid: str | None) -> None:
         for one in asked:
             at = where.get(one.note)
             if at == run_id or at in ended and busy is None:
-                fall(runner, one)
+                no_answer(runner, one)
     except Exception:
-        log.warning("run %s: its agents' questions were not handed on", run_id, exc_info=True)
+        log.warning("run %s: its agents' questions were not ended", run_id, exc_info=True)
 
 
 def stopped(runner: AgentRunner, agents: list[str]) -> None:

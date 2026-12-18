@@ -745,7 +745,9 @@ class TalkMixin:
             elif now_kind is None:
                 raise ToolError(f"{target.name} can no longer be messaged by you")
             else:
-                status, result = await self._reply_turn(ctx, target, now_kind, body)
+                status, result = await lead_questions.reply_turn(
+                    self, ctx, call_id, target, now_kind, body
+                )
                 if not self._is_above(target.agent_id, ctx):
                     return self._reply_read(ctx, call_id, status, result)
         return status, result

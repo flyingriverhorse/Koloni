@@ -51,8 +51,9 @@ look at the [security model](../security/model.md#the-short-version) before you 
   choice.
 - **A sub-agent's question goes to the Orchestrator, in its own session.** It answers in its own words - never
   taken as yours: no card, no row under **Decided for you** - or asks you itself and passes your answer on. Before,
-  a one-off call of its model, with no tools and not this chat's words, answered for you at once. A question it
-  cannot hear, cannot be woken for, or leaves unanswered is your card as before, with a line in the chat. The
+  a one-off call of its model, with no tools and not this chat's words, answered for you at once. An agent's
+  question never makes a card for you any more: where nobody answers it, the agent goes on without an answer
+  and the chat says so in a line you can answer in a message. The
   expert's **Add this to the guide?** card is gone: its answer says what to add, and whoever asked it decides or
   asks you ([Answering for you](../automation/answering-for-you.md)). Settings › How agents
   work › **A new chat starts with** shows no level row while there is one level.

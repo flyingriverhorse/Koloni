@@ -1,8 +1,8 @@
 # Answering for you
 
 Since 0.2.1 your agents' questions go to the Orchestrator, as a sub-agent's do in a Claude Code session: it answers
-them from what it knows of your words, or asks you itself. Of questions, only the Orchestrator's own reach you as
-cards. What it still answers for you, at once, is a recipe's "Ask me".
+them from what it knows of your words, or asks you itself. An agent's question never makes a card for you: only the
+Orchestrator's own questions reach you as cards. What it still answers for you, at once, is a recipe's "Ask me".
 
 ## Your agents' questions
 
@@ -11,26 +11,28 @@ Orchestrator's own conversation, quoted as the agent's words, and the agent show
 row between the two, "Coder → Orchestrator: …", and `agents_at_work` says the agent waits for the Orchestrator's
 answer. The Orchestrator answers with a message to it, "Orchestrator → Coder: …": the agent reads it as the
 Orchestrator's own words, never as yours. It is no answer of yours on record - no card, no row under **Decided for
-you**, and nothing KOLONİ reads as your words takes it so, the push judge included. What the Orchestrator does not
-know, or what you said you want to be asked about, it asks you with its own question, then passes your answer on.
-
-A question never waits silently. It becomes your card, as before, with a line in the chat - "The Orchestrator did not
-answer Coder's question: it waits for you" - when:
-
-- the Orchestrator read it and ended its steps without answering it - "ask the user to specify" in its own answer is
-  no answer, so the card is yours;
-- no answer of the Orchestrator's could be woken for it - agy, a plan at its limit, the token limit on the work on
-  your message, the month's budget ([Leaving work running](overnight.md));
-- the Orchestrator's answer ended with the question still unread.
-
-Where the Orchestrator waits for that agent inside its own call - it opened it with `background: false`, in a plan
-turn, or it waits for the agent's reply to its message - it cannot hear the question: that question is your card at
-once, as before 0.2.1. Stopping the agent, or its team, ends its question; the first answer counts, so a message the
-Orchestrator sends after the card is yours is an ordinary message.
+you**, and nothing KOLONİ reads as your words takes it so, the push judge included: not the answer, and not KOLONİ's
+note of the question either. What the Orchestrator does not know, or what you said you want to be asked about, it asks
+you with its own question, then passes your answer on. A question whose words read like orders is marked so for the
+Orchestrator, and you are warned, as for any agent's message to it.
 
 The Orchestrator hears the question where it is: at its next step, while it waits for its agents, or - its answer
-over - in an answer woken for it as for an agent's report. An Orchestrator on a CLI hears it with its next tool result,
-or in one more run of its CLI: one request of your plan.
+over - in an answer woken for it as for an agent's report. Where it waits for that agent inside its own call - it
+opened it with `background: false`, in a plan turn, or it waits for the agent's reply to its message - the question
+ends that wait: the call tells it who asks, and the agent's report or reply comes to it later as a message. An
+Orchestrator on a CLI hears it with its next tool result, or in one more run of its CLI: one request of your plan.
+
+A question never waits silently: the Orchestrator answers it, asks you, or the agent goes on without an answer. When
+the Orchestrator read it and ended its steps without answering - "ask the user to specify" in its own answer is no
+answer -, it is reminded once; left again, or where nobody can answer - no answer of the Orchestrator's could be woken
+for it (agy, a plan at its limit, the token limit on the work on your message, the month's budget:
+[Leaving work running](overnight.md)), its answer ended with the question, or it waits for the agent's reply on a CLI -
+the agent is told nobody answered: it goes on with what it can decide safely and says in its report what it assumed,
+or stops and says what it needs. The chat says so in a line of KOLONİ's: "Coder's question got no answer from the
+Orchestrator: "Strict or lenient?" - it went on without one." You can answer it in a message. Stopping the agent, or
+its team, ends its question. One case is slower, not silent: an Orchestrator busy in a long call of its own - a long
+command, its own question to you - hears the question when that call ends; meanwhile the agent shows **waiting** and
+the chat shows the question's row.
 
 ## A recipe's Ask me
 
@@ -73,9 +75,10 @@ nothing it can decide ([Leaving work running](overnight.md#questions-and-approva
 ## Decided for you
 
 What it answered shows under **Decided for you** on the [Ready for you](../use/ready.md) page, the
-project's whole list: who decided, what the Orchestrator chose, and why. Press **OK** to keep it, or
-**Change →** to give another answer while the agent that asked still works. If the answer cannot be
-undone any more, the row says why. The chat says it beside its tabs, "3 decided for you" - a click
+project's whole list: who decided, what the Orchestrator chose, and why. Press **OK** to keep it. An
+Ask me it answered cannot be changed any more - the step after it ran - and the row says so; **Change
+→** gives another answer only on a row an earlier version left, where the Orchestrator answered an
+agent's question for you, while that agent still works. The chat says it beside its tabs, "3 decided for you" - a click
 opens Ready for you with **Decided for you** in view. See
 [Decisions](../use/decisions.md). A chat with no folder keeps its own **Decided for you**
 box, with the same **OK** and **Change →**.
@@ -98,5 +101,5 @@ revert it"; work taken in but not committed: "each change's own Revert under Cha
 ## The same question again
 
 If the same agent asks the same question again while it works, with the same words and choices, after it was
-answered twice - by you or by the Orchestrator - it is told the answer stands and is not asked again; the fifth time,
-KOLONİ stops it.
+asked twice - answered by the Orchestrator, or by nobody - it is told the answer stands (or that nobody answered it)
+and is not asked again; the fifth time, KOLONİ stops it.

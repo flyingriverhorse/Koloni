@@ -173,8 +173,8 @@ by the same level, command gate and Full auto's judge as when you are there
 agent. What those rules mean for a line that runs another program, an install, a CLI agent's own shell
 and an MCP tool is listed in
 [Known limits](../reference/known-limits.md#work-while-youre-away). An agent's question goes to the Orchestrator,
-which answers it in its own words - never taken as yours - or asks you; one it cannot hear or leaves unanswered is
-your card. A recipe's Ask me it answers at once - an Orchestrator on a CLI only with Settings › When you're asked ›
+which answers it in its own words - never taken as yours - or asks you; it is never a card of its own: one nobody
+answers, the agent goes on without, and the chat says so. A recipe's Ask me it answers at once - an Orchestrator on a CLI only with Settings › When you're asked ›
 **When you're away** at **The Orchestrator answers what it safely can** -, and the row under
 [Decided for you](../use/decisions.md) says what it chose and why
 ([Answering for you](../automation/answering-for-you.md)). A push of a woken answer goes only on
