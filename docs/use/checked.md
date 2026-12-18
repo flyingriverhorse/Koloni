@@ -234,12 +234,14 @@ its own reviewers.
 A Reviewer or Security reviewer gets no tool that writes a file, and is told not to change files. Its
 **Run commands** tile is ticked as it comes - yours to untick on its Tools tab - and each of its commands
 is asked about as any agent's where it works: the working copy's own asks, the harm list, Full auto's
-judge, a card. It works where the work is, with no copy or branch of its own: one the Orchestrator opens
-works in the project itself, so its tests run on the project as it is checked out, not on an agent's
-branch (it reads that work with `git diff` or `git show`); one an agent opens works in that agent's
-working copy - a team lead's worktree, say. There, what one of its commands writes - a report, a cache,
-a file it changed - is put back once the command is over (not a server's, which keeps running); what
-could not be put back is named under the command's output. Git's own state (a stash, a commit, a
+judge, a card. It works where the work is, with no copy or branch of its own (a branch named for it is not
+made): one the Orchestrator opens works in the project itself, so its tests run on the project as it is
+checked out, not on an agent's branch (it reads that work with `git diff` or `git show`), and its answer
+waits for it as for any agent that works there; one an agent opens works in that agent's working copy -
+a team lead's worktree, say. There, what one of KOLONİ's `run_command`s of it writes - a report, a cache,
+a file it changed - is put back once the command is over (not a server's, which keeps running, nor what
+a CLI that runs commands with tools of its own - Claude Code, Copilot - writes there: that stays, as any
+agent's); what could not be put back is named under the command's output. Git's own state (a stash, a commit, a
 switched branch) and a package installed into a folder the copy links are not put back: those
 commands are asked about first, as for any agent there. In the project what its command writes stays,
 as the Orchestrator's command's does, and a page or picture it made shows beside the chat. Its report and findings go to the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks

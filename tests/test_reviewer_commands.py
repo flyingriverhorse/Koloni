@@ -20,6 +20,7 @@ from tests.conftest import TERMINAL, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_proof_end_scenarios import OWN, begin
 from tests.test_spawn import call, role_id, step
 from tests.test_take_in_scenarios import git, needs_git, repository
@@ -280,6 +281,91 @@ def test_each_line_goes_the_same_way_for_a_reviewer_as_for_the_agent_beside_it(
     assert git(repo, "rev-parse", "--abbrev-ref", "HEAD") == "main"
 
 
+# A path at another host, past the project, and words no disk holds: the list of reads refused them
+# before any look; now they go as any agent's - never a look at the host, never a crash, each to the
+# judge (none is a plain read: `commands.only_reads`).
+FAR = [
+    "cat //evil-host/share/f.txt",
+    "rg x \\\\evil-host\\share\\f.txt",
+    "git diff file://evil-host/share/x",
+    "rg x ../evil-host",
+    "cat " + "a" * 3000,
+    "cat a\x00b",
+]
+
+
+def test_a_reviewers_far_or_odd_read_looks_nothing_up_and_goes_to_the_judge(
+    make_client, repo, monkeypatch
+):
+    import os
+    import pathlib
+
+    looked: list[str] = []
+    for name in ("resolve", "is_file", "is_dir", "exists"):
+        real = getattr(pathlib.Path, name)
+
+        def look(self, *args, _real=real, **more):
+            if "evil-host" in str(self):
+                looked.append(str(self))
+            return _real(self, *args, **more)
+
+        monkeypatch.setattr(pathlib.Path, name, look)
+    lexists = os.path.lexists
+    monkeypatch.setattr(
+        os.path,
+        "lexists",
+        lambda path: (
+            looked.append(str(path)) or lexists(path) if "evil-host" in str(path) else lexists(path)
+        ),
+    )
+    judged: list[tuple[str, bool]] = []
+
+    async def judge(_self, ctx, command, _cwd, _root, found, **more):
+        judged.append((command, bool(more.get("exempt"))))
+        return found
+
+    monkeypatch.setattr(RiskJudgeMixin, "_risk_judged", judge)
+    runs = [call("run_command", {"command": line}, f"r{i}") for i, line in enumerate(FAR)]
+    client, _model = make_client(
+        {
+            "Lead": [step(call("spawn_agent", {"role": "Reviewer", "task": "x"}, "s")), text("ok")],
+            "Reviewer": [step(*runs), text("Findings: none")],
+        },
+        executor=ScriptedExecutor([Script(["ok\n"])] * 10),
+    )
+    cid, run_id = _go(client, repo)
+    snap = _through(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert looked == [], looked
+    assert sorted(judged) == sorted((line, False) for line in FAR), judged
+
+
+@pytest.mark.judge
+def test_full_auto_s_judge_holds_a_reviewers_line_as_the_orchestrators(judging, repo):
+    # (the real judge's path, not stood aside: its "risky" is a card for both, said as the judge's)
+    from tests.test_judge_scenarios import begin as judged_begin
+
+    risky = text(json.dumps({"verdict": "risky", "why": "It installs a package."}), i=30, o=10)
+    line = "pip install x"
+    client, _model, _judge, _executor = judging(
+        {
+            "Lead": [
+                step(call("run_command", {"command": line}, "m0")),
+                step(call("spawn_agent", {"role": "Reviewer", "task": "x"}, "s")),
+                text("ok"),
+            ],
+            "Reviewer": [step(call("run_command", {"command": line}, "r0")), text("ok")],
+        },
+        [risky, risky],
+        [Script(["ok\n"])] * 4,
+    )
+    _pid, cid, run_id = judged_begin(client, repo, "go", risky="ask")
+    snap = _through(client, cid, run_id)
+    agents = {a["role_name"]: a["id"] for a in snap["agents"]}
+    ways = (_ways(snap, agents["Reviewer"], "r"), _ways(snap, agents["Lead"], "m"))
+    assert ways[0] == ways[1] and ways[0][0][0] == "rejected", ways
+
+
 def test_a_reviewers_output_in_the_project_is_on_record_as_the_orchestrators_is(make_client, repo):
     # (what a command writes in the project is no take-in: a made file shows beside the chat)
     run = call("run_command", {"command": "python report.py"}, "r")
@@ -300,8 +386,8 @@ def test_a_reviewers_output_in_the_project_is_on_record_as_the_orchestrators_is(
 
 def test_a_reviewer_that_runs_commands_owns_no_copy_and_works_where_its_opener_does(make_client):
     # (`_copy_owner`: one the Orchestrator opens works in the project - so, as any agent there, it
-    # is waited for (`_outlives`); one opened on a named branch has that branch's worktree; one an
-    # agent opens works in that agent's copy; one whose tile is unticked makes no copy at all)
+    # is waited for (`_outlives`); one an agent opens works in that agent's copy; one whose tile is
+    # unticked makes no copy at all)
     from app.agent.ctx import Ctx
 
     client, _model = make_client([])
@@ -320,13 +406,37 @@ def test_a_reviewer_that_runs_commands_owns_no_copy_and_works_where_its_opener_d
         assert runner._copy_owner(looks) is None
         assert runner._copy_owner(below) == "coder"
         assert runner._copy_owner(reads) == "reads"  # (as any agent that only reads: none made)
-        runner._on_branch["look"] = "koloni/coder-abc123"
-        assert runner._copy_owner(looks) == "look"
+        runner._on_branch["look"] = "koloni/coder-abc123"  # (as before 0.2.1's: still none)
+        assert runner._copy_owner(looks) is None
     finally:
         for one in ("lead", "coder", "look", "below", "reads"):
             runner._ctxs.pop(one, None)
             runner._on_branch.pop(one, None)
         runner._review_commands -= {"look", "below", "reads"}
+
+
+@pytest.mark.usefixtures("_this_python_first")
+def test_a_reviewer_opened_on_a_named_branch_still_works_in_the_project(make_client, repo):
+    # (live in 0.2.1's review: `on_branch` made it a new branch from main, and its command's write
+    # waited on a card as work - a Reviewer looks where the work is, named branch or not)
+    tests = call("run_command", {"command": TESTS}, "r")
+    made = call("run_command", {"command": "python -c \"open('made.txt','w').write('x')\""}, "w")
+    spawn = {"role": "Reviewer", "task": "x", "on_branch": BRANCH}
+    client, _model = make_client(
+        {
+            "Lead": [step(call("spawn_agent", spawn, "s")), text("ok")],
+            "Reviewer": [step(tests), step(made), text("Findings: none")],
+        }
+    )
+    cid, run_id = _go(client, repo)
+    snap = _through(client, cid, run_id)
+    (agent,) = [a for a in snap["agents"] if a["role_name"] == "Reviewer"]
+    said = results(snap, agent["id"])
+    assert said["r"][1] == "succeeded" and "checked two" in said["r"][2], said
+    assert "worktree" not in said["r"][2], said["r"]
+    assert (repo / "made.txt").exists()  # (in the project, as the Orchestrator's would be)
+    assert git(repo, "for-each-ref", "--format=%(refname:short)", "refs/heads/koloni") == BRANCH
+    assert not snap.get("merges"), snap.get("merges")
 
 
 def test_what_a_reviewers_command_writes_in_its_coders_worktree_is_put_back(make_client, repo):

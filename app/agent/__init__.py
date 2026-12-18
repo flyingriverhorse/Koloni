@@ -1763,9 +1763,7 @@ class AgentRunner(
         if ctx.depth == 0 or only_in_project(ctx.model, ctx.tools):
             return None
         if ctx.depth == 1 and ctx.agent_id in self._review_commands and "run_command" in ctx.tools:
-            # (one opened on a named branch has that branch's worktree: the work it reviews)
-            mine = ctx.agent_id in self._on_branch or ctx.agent_id in self._copies
-            return ctx.agent_id if mine else None
+            return None
         owner = ctx
         while owner.parent_id is not None:
             above = self._ctxs.get(owner.parent_id)
