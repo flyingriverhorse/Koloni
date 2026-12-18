@@ -257,14 +257,17 @@ def _looked(path: str, at: Path, seen: tuple, text: str, tops: list[Path]) -> st
 
 def _says(path: str, text: str, tops: list[Path]) -> str:
     """Where a link's own text (`text`, from its folder, `..` taken by the words) leads away
-    (`_away`, its depth as a folder's: a place not there yet may be one), "" where not."""
+    (`_away`, its depth as a folder's - a place not there yet may be one -, but where a file
+    stands there: `f/..` climbs nowhere), "" where not. (Windows cannot follow a relative link
+    written with `/` - `../a.py` -: such a link is looked at by its text.)"""
     if not text:
         return ""
     try:
         place = Path(os.path.normpath((tops[0] / path).parent / text))
+        depth = None if os.path.isfile(place) else len(PurePosixPath(path).parts)
     except ValueError:
         return ""
-    return _away(place, tops, len(PurePosixPath(path).parts))
+    return _away(place, tops, depth)
 
 
 def _tree(away: list[str], follow: bool = True, cut: bool = True) -> Tree:

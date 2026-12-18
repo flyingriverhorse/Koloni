@@ -548,3 +548,37 @@ def test_a_cut_list_keeps_what_leads_out_first(repo, outside):
     said = link_reads.tracked_away(repo).said
     assert said.startswith(link_reads.LISTED + '"zz" leads out of the project')
     assert said.endswith("; and 3 more")
+
+
+@pytest.mark.parametrize("spelt", ["relative", "full"])
+@pytest.mark.parametrize("there", [True, False])
+def test_a_file_link_windows_cannot_follow_is_judged_by_its_text(repo, monkeypatch, spelt, there):
+    # (GitHub's Windows runner: a file symlink `sub/f` -> `../a.py` written with `/` is a link
+    # Windows cannot follow - its stat fails - so it is judged by its text. A file there climbs
+    # nowhere: quiet; no file there yet: it may be a folder, so up the tree. Stubbed, it needs no
+    # right: the text in each spelling Windows gives, with this platform's separator)
+    (repo / "sub").mkdir()
+    name = "a.py" if there else "b.py"
+    full = str(repo / name)
+    said = os.path.join("..", name) if spelt == "relative" else full
+    blob = git(repo, "hash-object", "a.py")
+    git(repo, "update-index", "--add", "--cacheinfo", f"120000,{blob},sub/f")
+    at = repo / "sub" / "f"
+    real_stat = os.stat
+
+    def stat(path, *args, **more):
+        if Path(path) == at:
+            raise FileNotFoundError(path)
+        return real_stat(path, *args, **more)
+
+    monkeypatch.setattr(link_reads, "_link_stat", lambda path: (1, 2, 3) if path == at else None)
+    raw = "\\\\?\\" + full if spelt == "full" and sys.platform == "win32" else said
+    monkeypatch.setattr(link_reads.os, "readlink", lambda path: raw)
+    monkeypatch.setattr(link_reads.os, "stat", stat)
+    tree = link_reads.tracked_away(repo)
+    if there:
+        assert tree == link_reads.Tree("", "")
+    else:
+        assert tree.said == link_reads.LISTED + (
+            f'"sub/f" leads up the tree, to {_q(name)}: a `..` after it climbs out of the project'
+        )
