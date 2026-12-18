@@ -1692,6 +1692,8 @@ class AgentRunner(
         """The end of `execute`'s turn: put on record, then what is done after it."""
         if status == "completed":
             self._mark_not_run(ctx)
+            with contextlib.suppress(Exception):  # (a line of KOLONİ's fails nothing)
+                self._recipe_unused(ctx)  # (a chosen recipe whose team's roles it opened itself)
         # Before the turn is on record as over: nothing of it holds a file after.
         await self._keep_given_back(run_id)
         self._release_run(run_id)
@@ -3181,10 +3183,9 @@ class AgentRunner(
         Orchestrator that opened it, so its team's agents can do their work; any other sub-agent's,
         the Orchestrator's (an Architect, which cannot write, opens Coders that can), or its own
         where its opener is gone.
-        shortcut: a core role's locked tools (`roles.CORE`) lock its role, not its agents - an
-        Orchestrator without run_command caps every Tester's, which then runs no test (its opener
-        is told so, `_ran_nothing`); lock the Orchestrator's tools a core role needs too if that
-        is met."""
+        A role's tools are its tiles, the user's alone: an Orchestrator without run_command caps
+        every Tester's, which then checks by reading, as a Tester whose own role lacks the tile
+        does (`_ran_nothing` says nothing of it: it could run no command)."""
         while (
             ctx.agent_id not in self._leads
             and ctx.depth > 0

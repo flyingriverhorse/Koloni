@@ -689,7 +689,7 @@ class AttachmentsMixin:
 
     def _noted_for_team(self: "AgentRunner", session, ctx: Ctx, team_id: str) -> str:
         """What a team's new lead is given of the notebook of the turn before (`_notes_before`):
-        the notes a team's lead wrote for this team or for every team, KOLONİ's note of a round
+        the notes for every team, those a team's lead wrote for this team, KOLONİ's note of a round
         of candidates (`evolve.ROUND_RESULT`), and what a room between teams decided (KOLONİ's
         note of it, which an older chat's turn may have) - not KOLONİ's note of the turn's end
         (the Orchestrator has that, `board.pushed`), nor the user's (their words stand in the
@@ -708,7 +708,8 @@ class AttachmentsMixin:
         posts = [
             post
             for post in reversed(before)
-            if (post.agent_id in by_lead and (post.everyone or post.team_id == team_id))
+            if post.everyone
+            or (post.agent_id in by_lead and post.team_id == team_id)
             or (post.koloni and post.content.startswith("The room between "))
             or (
                 post.koloni

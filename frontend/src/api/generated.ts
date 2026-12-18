@@ -11141,12 +11141,6 @@ export interface components {
             kind: string;
             /** Knows */
             knows: components["schemas"]["KnowsOut"][];
-            /**
-             * Locked Tools
-             * @description The tools it keeps whatever the user takes away, as `app.teams.roles.locked_tools`
-             *     gives them (a core role's: never off either); [] for any other.
-             */
-            readonly locked_tools: string[];
             /** Max Effort */
             max_effort: ("off" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Max Tokens */

@@ -48,6 +48,8 @@ Reason = Literal["on_hold", "kinds", "undone", "left_alone"]
 # call (`proof.PROOF_CALL` + "aside_"): it says nothing of the turn's work, and no reader of what
 # was run on that work takes it (`on_the_work`).
 ASIDE_CALL = "koloni_proof_aside_"
+# KOLONİ's measure of a candidate (`_measure`), on record under it: no run of its (`on_the_work`).
+MEASURE_CALL = "koloni_measure_"
 # The tools that read one file, by the argument that names it: KOLONİ's own and Claude Code's.
 # shortcut: Codex reads with commands, Copilot's and agy's reads are not named here; add them by
 # their recorded names when they are measured.
@@ -114,8 +116,13 @@ def calls_named(prefix: str):
 
 
 def on_the_work():
-    """A query's condition: a command not run aside (`ASIDE_CALL`) - one with no call is not."""
-    return or_(Command.tool_call_id.is_(None), Command.tool_call_id.not_in(calls_named(ASIDE_CALL)))
+    """A query's condition: a command not run aside (`ASIDE_CALL`) nor KOLONİ's measure of a
+    candidate (`MEASURE_CALL`) - one with no call is neither."""
+    return or_(
+        Command.tool_call_id.is_(None),
+        Command.tool_call_id.not_in(calls_named(ASIDE_CALL))
+        & Command.tool_call_id.not_in(calls_named(MEASURE_CALL)),
+    )
 
 
 def agents_own():
@@ -1214,12 +1221,20 @@ def failed_line(one: Command) -> str:
 
 
 def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
-    """One line of what an agent and the agents it opened did, counted from KOLONİ's record (no
-    model), so that its opener can tell what its report claims from what was done. "wrote": each
-    file it wrote, and where not all of them stand, how many are kept (a candidate not picked:
-    none) - never "wrote 0" of work let go after.
-    `seen`: its reads and web calls are on record (`handoff.counted_on`); where they are not, only
-    what it is known to have done is said (no zero), and None where that is nothing.
+    """One line of what an agent and those it opened did, from KOLONİ's record (`did_parts`, no
+    model): its opener tells what its report claims from what was done. None: nothing to say."""
+    parts = did_parts(session, agent_id, seen)
+    under = parts.pop("under", "")
+    return DID.format(under=under) + ", ".join(parts.values()) + "." if parts else None
+
+
+def did_parts(session: Session, agent_id: str, seen: bool = True) -> dict[str, str]:
+    """`did`'s parts by what each says - "read", "wrote", "ran", "test" (its last test run and how
+    it ended), "web" -, in its order, and "under" (the agents it opened, for `DID`); {}: nothing
+    to say. The candidates' Judge is shown them as items (`candidates_judged`). "wrote": each file
+    it wrote, and where not all stand, how many are kept (a candidate not picked: none) - never
+    "wrote 0" of work let go after. `seen`: its reads and web calls are on record
+    (`handoff.counted_on`); where not, only what it is known to have done is said (no zero).
     shortcut: `seen` is the agent's own model's; an agent under it on a CLI whose reads KOLONİ does
     not see adds none. Judge each by its own model if that is seen to mislead."""
     run_id, ids = _family(session, agent_id)
@@ -1282,18 +1297,18 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
         and (TESTS.search(one.command) or read_test(one.command))
         and not _ran_no_test(one)
     ]
-    parts = []
+    parts: dict[str, str] = {}
     if seen or read:
-        parts.append("read " + _many(len(read), "file"))
+        parts["read"] = "read " + _many(len(read), "file")
     if seen or changed:
         more = f", +{len(changed) - NAMED} more" if len(changed) > NAMED else ""
-        parts.append(
+        parts["wrote"] = (
             f"wrote {len(changed)}"
             + (f" ({', '.join(map(_quoted, changed[:NAMED]))}{more})" if changed else "")
             + ("" if kept == len(changed) else f", {kept or 'none'} kept")
         )
     if seen or commands:
-        parts.append(
+        parts["ran"] = (
             "ran " + _many(len(commands), "command") + (f" ({failed} failed)" if failed else "")
         )
     if tests:
@@ -1311,11 +1326,14 @@ def did(session: Session, agent_id: str, seen: bool = True) -> str | None:
             )
             .limit(1)
         )
-        parts.append(grades.last_test(last, since is not None))
+        parts["test"] = grades.last_test(last, since is not None)
     if seen or web:
-        parts.append(f"{web} web")
-    under = "" if len(ids) == 1 else f" (with the {_many(len(ids) - 1, 'agent')} it opened)"
-    return DID.format(under=under) + ", ".join(parts) + "." if parts else None
+        parts["web"] = f"{web} web"
+    if parts:
+        parts["under"] = (
+            "" if len(ids) == 1 else f" (with the {_many(len(ids) - 1, 'agent')} it opened)"
+        )
+    return parts
 
 
 # Seen live (24 Nov): a Coder said it was done having changed nothing, and its opener passed that

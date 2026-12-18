@@ -12,7 +12,7 @@ smallest that fits: every extra agent is more model calls, so more tokens, money
 | a bigger piece of work, built, reviewed and tested | **a team** with a **recipe** | the recipe runs the steps in order, loops back on findings, and asks you where the recipe says (Feature: the spec, and the work at the end) | one agent per step, more for each loop (Feature: 3 to 7) |
 | two or more agents to build one thing at the same time | **sub-agents**, or a recipe step **All at once** | each works on its own part, then the work is taken in | each agent's calls |
 | agents to think a question through, with nothing changed | **a discussion** | agents talk in rounds and nobody writes anything | each speaker's whole work so far is sent again at each step, so tokens grow faster than the talk |
-| the best of several attempts | **Evolve**, or **Candidates** attached to a step of your recipe | 2 to 5 agents try the same job, each is scored by your measure command and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change; KOLONİ picks the best of the rest with no card - the highest score with no flag, else the one the built-in Judge scores highest, reading them once (with no measure command an Evolve is one round) | each candidate in each round, plus the measure runs and one Judge request a round |
+| the best of several attempts | **Evolve**, or **Candidates** attached to a step of your recipe | 2 to 5 agents try the same job, each is scored by your measure command (KOLONİ runs none of their tests: each says what it ran); KOLONİ's gate puts out one that did not finish or changed nothing; KOLONİ picks the best of the rest with no card - the highest score with no flag, else the one the built-in Judge scores highest, reading them once (with no measure command an Evolve is one round) | each candidate in each round, plus the measure runs and one Judge request a round |
 | the same message tried several ways, from the chat | **Candidates** (`/candidates`, `/evolve`, or More) | the Orchestrator picks the role and has 2 to 5 of it try your message, each on a git branch of its own; KOLONİ measures each and tells its order, and the Orchestrator takes in the one it judges best | each candidate's work |
 | several jobs left running while you do something else | a message: "do these, I'm going" ([Leaving work running](../automation/overnight.md)) | the Orchestrator opens an agent for each in the background, each on a branch of its own; each report wakes its next answer, which takes the work in where you asked and goes on, at the chat's permission level | the token limit for the message |
 | a list of tasks worked through in order | **To-do** | a list you and the Orchestrator both edit; you tell it which tasks to work on, nothing starts by itself | the agents opened for each task |
@@ -40,8 +40,8 @@ it and runs that test, and the work waits on the lead's card; once the Orchestra
 your tests with `run_checks`. Cheaper than Feature: two agents, no spec and no review step.
 
 **"The backend and frontend teams must agree the API first."**
-Two teams. Ask the Orchestrator for both: each team's lead writes the contract into the shared
-folder (`contracts/`) and asks the other team for its part with `request_work`. To have the
+Two teams. Ask the Orchestrator for both: each team's lead - or any agent of the team with
+`write_shared` - writes the contract into the shared folder (`contracts/`) and asks the other team for its part with `request_work`. To have the
 leads talk it over, ask for a [discussion](discussions.md) between them: it takes a lead
 in once it waits (its part done, or waiting for the other team). (Rooms,
 where 2 to 6 agents wrote in one copy at once, are gone since 0.1.10.)

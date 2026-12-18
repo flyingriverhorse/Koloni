@@ -26,12 +26,6 @@ KOLONI = "KOLONİ"
 FROM_ABOVE = "the agent you work for; written for {whom}, not a task for you"
 
 
-NOT_A_LEAD = (
-    "only a team's lead writes a note for every team: leave out everyone, and "
-    "your note is your team's"
-)
-
-
 def plan_note(args: dict) -> tuple[str, bool]:
     """Check the arguments of a post_note call; returns the note and whether it is for every team.
     Raises `ToolError` if the text is missing or too long (`check_note`), or `everyone` is not

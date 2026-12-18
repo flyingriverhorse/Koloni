@@ -300,7 +300,7 @@ def test_the_import_line_table(case, before, after, written, changed):
     changes = [Change("test_x.py", True, False, before, after)]
     changes += [Change(path, path == "a.py", False, "", "x = 1\n") for path in written]
     flags = candidates.flags_of(changes)
-    found = candidates.evidence_of(changes, [], {})
+    found = candidates.evidence_of(changes)
     assert ("changed a test file" in flags) is bool(changed), (case, flags)
     assert found["test_files"]["changed"] == changed, (case, found["test_files"])
 

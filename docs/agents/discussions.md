@@ -7,7 +7,9 @@ A discussion is several agents talking one question through in rounds, while nob
 An agent starts a discussion when it has the `discuss` tool. You cannot start one yourself, but you
 can join it.
 
-An agent invites 1 to 5 agents or roles, for 1 to 20 rounds (3 unless it says otherwise). The agent
+An agent invites 1 to 5 agents or roles, for 1 to 20 rounds (3 unless it says otherwise). In a chat
+with teams they may come from any of its teams: the `discuss` tile decides who may open one, not
+whether the agent leads a team (since 0.2.1). The agent
 that opened it speaks last in each round. An agent of the turn joins only once it has finished its work
 or is waiting: it cannot speak while it works.
 

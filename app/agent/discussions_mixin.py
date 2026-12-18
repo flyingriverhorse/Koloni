@@ -35,7 +35,6 @@ from app.llm.providers import NotListed, allowed
 from app.shapes.serialize import discussion_out, discussion_post_out
 from app.teams import candidates_apart
 from app.teams.discussion import (
-    NOT_BETWEEN,
     WHY,
     fit,
     is_pass,
@@ -175,8 +174,7 @@ class DiscussionsMixin:
         opened, where a new member would be opened after the turn's last answer, and where a new
         member would break the turn's limits, need the user's approval or word, or run on a
         provider or model that cannot have it (`_discuss_joins`, `_discuss_role`,
-        `_discuss_within`, `_discuss_unasked`, `_discuss_paid`, `_discuss_on`). Members from
-        teams other than the caller's are invited only by one that leads teams. In a recipe's
+        `_discuss_within`, `_discuss_unasked`, `_discuss_paid`, `_discuss_on`). In a recipe's
         step the members it opens are the step's agents, as spawn_agent opens them: the step goes
         on as the discussion ends - it writes no file. The discussion ends by agreement, the round
         limit, the budget, too few members left, or the user (`WHY`). Another discussion of the
@@ -246,14 +244,6 @@ class DiscussionsMixin:
                     )
                 )
 
-            between = self._between(
-                session,
-                ctx,
-                [spec[0].name for _known, spec in plans if spec is not None],
-                [ctx.agent_id, *(known.agent_id for known, _spec in plans if known is not None)],
-            )
-            if between and not self._leads_teams(session, ctx):
-                raise ToolError(NOT_BETWEEN.format(teams=", ".join(between)))
         members = self._discuss_opens(ctx, call_id, topic, plans, recipe)
 
         with self._factory() as session:

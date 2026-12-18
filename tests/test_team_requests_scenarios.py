@@ -12,7 +12,8 @@ Contract:
   ("Declined: ..."). The asker waits and is given the report and the files;
   with wait false it goes on, and is handed the answer as a note (at its end it waits for it).
   Its own team, or one not of the chat, is refused; one not reached is a note for the Lead.
-- `.koloni/shared/`: a team writes only its folder, a team's lead contracts/, KOLONİ decisions/;
+- `.koloni/shared/`: a team writes only its folder and contracts/ (any member with the tool since
+  0.2.1, not its lead alone), KOLONİ decisions/;
   each file has a header; the folder has its own .gitignore and is left out of copies.
 """
 
@@ -570,7 +571,8 @@ def test_the_shared_folder_s_write_rules(make_client, wait_run, project_dir):
         for t in snap["tool_calls"]
         if t["name"] in ("write_shared", "read_shared")
     }
-    assert said["w1"][0] == "failed" and "contracts/ is written by a team's lead" in said["w1"][1]
+    # A member that is no lead writes a contract too (0.2.1: its tile decides).
+    assert said["w1"][0] == "succeeded", said["w1"]
     assert said["w2"][0] == "failed" and "your team writes in web-app/" in said["w2"][1]
     assert said["w3"][0] == "failed" and "decisions/ is KOLONİ's own" in said["w3"][1]
     assert said["w4"][0] == "failed" and "not a file of the shared folder" in said["w4"][1]
@@ -579,6 +581,7 @@ def test_the_shared_folder_s_write_rules(make_client, wait_run, project_dir):
     assert sorted(p.relative_to(place).as_posix() for p in place.rglob("*") if p.is_file()) == [
         ".gitignore",
         "contracts/items-api.md",
+        "contracts/x.md",
         "web-app/spec.md",
     ]
     assert (
@@ -590,6 +593,7 @@ def test_the_shared_folder_s_write_rules(make_client, wait_run, project_dir):
     assert said["r1"][1].splitlines() == [
         "In .koloni/shared/:",
         "- contracts/items-api.md",
+        "- contracts/x.md",
         "- web-app/spec.md",
     ]
     assert said["r2"][1].endswith("---\nGET /api/items\n") and "by: Web app" in said["r2"][1]
@@ -607,10 +611,10 @@ def test_a_team_folder_is_its_name_made_plain_never_one_of_kolonis():
     assert shared.name_of("GET /api/items") == "get-api-items.md"
     # Two teams one folder would be: it is nobody's.
     web, other = ("w", "Web app"), ("x", "web-app")
-    assert shared.may("web-app", web, False, [web, other]) == (
+    assert shared.may("web-app", web, [web, other]) == (
         "web-app/ would be web-app's folder too: the user renames one of the two"
     )
-    assert shared.may("web-app", web, False, [web, ("y", "Docs")]) is None
+    assert shared.may("web-app", web, [web, ("y", "Docs")]) is None
 
 
 def test_a_shared_path_is_a_folder_and_a_plain_name_never_one_that_steers_agents():
@@ -944,10 +948,8 @@ def test_the_coordinator_writes_the_contract_its_team_works_to(make_client, wait
     contract = (project_dir / ".koloni" / "shared" / path).read_text(encoding="utf-8")
     assert contract.startswith("---\nby: Backend / API · Backend / API lead · turn 1")
     assert contract.endswith("---\nGET /api/items -> {items, total}\n")
-    # A member is told its coordinator writes it, at any step.
-    assert "it writes the contract itself with write_shared, at any step" in shared.may(
-        "contracts", ("d", "Docs"), False
-    )
+    # A member that is no lead writes it too (0.2.1: its tile decides).
+    assert shared.may("contracts", ("d", "Docs")) is None
     # A third team's coordinator still writes its own under another name.
     top = shared.header("Docs · Docs lead", 1, datetime.now())
     try:

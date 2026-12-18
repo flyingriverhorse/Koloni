@@ -109,28 +109,20 @@ def checked(path: str) -> tuple[str, str]:
 
 
 def may(
-    folder: str, team: tuple[str, str] | None, lead: bool, others: Iterable[tuple[str, str]] = ()
+    folder: str, team: tuple[str, str] | None, others: Iterable[tuple[str, str]] = ()
 ) -> str | None:
     """Why this writer may not write in `folder`; None when it may.
-    `team` is the writer's team as (id, name), None for an agent of no team; `lead` says it is a
-    team's lead; `others` are the chat's other teams: one whose folder would be the same ("Web
-    app", "web-app") makes it nobody's."""
+    `team` is the writer's team as (id, name), None for an agent of no team; `others` are the
+    chat's other teams: one whose folder would be the same ("Web app", "web-app") makes it
+    nobody's. contracts/ is any team's agent's that has the tool, its lead or not."""
     if folder == DECISIONS:
         return "decisions/ is KOLONİ's own, kept from before 0.1.10: write a contract in contracts/"
     if team is None:
         return "only an agent of a team writes in the shared folder"
     if folder == CONTRACTS:
-        # Seen live: the Docs writer was refused, and its coordinator - looking for a role to
-        # hand it to - never wrote it: the same finding three rounds.
-        return (
-            None
-            if lead
-            else (
-                "contracts/ is written by a team's lead (or with request_work's contract): "
-                "put it in your team's folder, or tell your lead what to change - it writes "
-                "the contract itself with write_shared, at any step of its recipe"
-            )
-        )
+        # (Till 0.2.1 a team's lead's alone - seen live: the Docs writer was refused, and its
+        # coordinator, looking for a role to hand it to, never wrote it, three rounds.)
+        return None
     if folder != slug(team):
         return f"{folder}/ is not your team's folder: your team writes in {slug(team)}/"
     same = [other[1] for other in others if other[0] != team[0] and slug(other) == folder]

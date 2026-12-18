@@ -423,10 +423,16 @@ class TalkMixin:
         running: bool,
     ) -> None:
         """In a recipe's step (`Door.step`), tell spawn_agent where the recipe is: the step now,
-        and, while the recipe runs, how it is read (`RECIPE_RULES`)."""
+        and, while the recipe runs, how it is read (`RECIPE_RULES`). The Orchestrator reads it
+        first, before the list of roles (k-tarif-2: a cheap model opened the team's roles in it)."""
         # Where the chat's recipes are, read at every step as the roles are.
         for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
-            spawn["description"] += f"\nNow: {step[1]}." + (f"\n{RECIPE_RULES}." if running else "")
+            now = f"Now: {step[1]}."
+            if not ctx.depth:
+                spawn["description"] = f"{now}\n{spawn['description']}"
+            else:
+                spawn["description"] += f"\n{now}"
+            spawn["description"] += f"\n{RECIPE_RULES}." if running else ""
             if (
                 not ctx.depth and ASK_ME_SAID in step[1]
             ):  # (a recipe's lead to open: `_ask_me_said`)
@@ -1091,33 +1097,9 @@ class TalkMixin:
             for _row, team, _lead in rows
         }
 
-    def _between(
-        self: "AgentRunner", session, ctx: Ctx, roles: list[str], agents: list[str]
-    ) -> list[str]:
-        """The names of the teams a discussion's members come from (these `roles`, and these
-        `agents` of the turn), where no one of the chat's teams holds them all: a discussion
-        between teams. [] within one team, or in a chat with no teams. A role is of each team
-        that has it or is led by it; an agent is of its team (`_team_of`); one of no team holds
-        nobody back."""
-        rows = self._rows(session, ctx.cid)
-        if not rows:
-            return []
-        of = self._chat_roles(session, rows)
-        held = [{team for team, names in of.items() if role in names} for role in roles] + [
-            {found[0]}
-            for agent in agents
-            if (found := self._team_of(session, ctx.cid, ctx.run_id, agent))
-        ]
-        held = [one for one in held if one]
-        if len(held) < 2 or set.intersection(*held):
-            return []
-        order = [team.id for _row, team, _lead in rows]
-        named = {min(one, key=order.index) for one in held}  # (the first of the chat's it is in)
-        return [team.name for _row, team, _lead in rows if team.id in named]
-
     def _leads_teams(self: "AgentRunner", session, ctx: Ctx) -> bool:
-        """Whether this agent may bring teams together (a discussion, a note for every team): the
-        Lead, or the lead of one of the chat's teams that runs it beside another (`_rows`)."""
+        """Whether this agent leads teams: the Lead, or the lead of one of the chat's teams that
+        runs it beside another (`_rows`)."""
         return ctx.depth == 0 or any(
             lead is not None and lead.name == ctx.role
             for _row, _team, lead in self._rows(session, ctx.cid)
@@ -1309,12 +1291,10 @@ class TalkMixin:
 
     def _post_note(self: "AgentRunner", ctx: Ctx, args: dict) -> str:
         """An agent writes on the notebook - its team's, where it works in one; nobody is
-        waited for. A team's lead may write for every team (`everyone`)."""
+        waited for. Any agent with the tool may write for every team (`everyone`)."""
         note, everyone = board.plan_note(args)
         with self._factory() as session:
             team = self._team_of(session, ctx.cid, ctx.run_id, ctx.agent_id)
-            if everyone and team is not None and not self._leads_teams(session, ctx):
-                raise ToolError(board.NOT_A_LEAD)
             turn = self._candidates_of_turn(session, ctx.cid, ctx.run_id)
             apart = self._candidates_apart(session, ctx.cid, ctx.run_id, ctx.agent_id, turn)
             alone = self._a_candidate(session, ctx.cid, ctx.run_id, ctx.agent_id, turn)
