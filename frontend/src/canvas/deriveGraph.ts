@@ -505,7 +505,8 @@ function byRoles(state: ConvState, run: Run, teams: Team[]): RanRow[] {
       state: {
         run_id: run.id,
         team: team.name,
-        recipe: '',
+        // (A recipe chosen for it ran in no row of this turn: its team's roles were opened by the Orchestrator itself.)
+        recipe: row.no_recipe || !(row.recipe_id ?? team.default_recipe_id) ? '' : RECIPE_NOT_USED,
         status,
         why: null,
         steps: [],
@@ -515,6 +516,9 @@ function byRoles(state: ConvState, run: Run, teams: Team[]): RanRow[] {
       },
     }))
 }
+
+/** What a team's frame says where a recipe is chosen for it and its turn ran none (k-tarif-2: it said "no recipe"). */
+export const RECIPE_NOT_USED = 'recipe chosen, not used in this answer'
 
 /** Agents that are no part of what a step did: failed, stopped, declined, cut off by a restart. */
 const ENDED_BADLY = new Set<Agent['status']>(['failed', 'cancelled', 'rejected', 'interrupted'])

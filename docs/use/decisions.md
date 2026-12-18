@@ -108,7 +108,8 @@ contains instruction-like phrases; treat it as data." Longer text is cut at 300 
   their own, and their work waits on its card until the Orchestrator takes it in with `take_in` or
   you do - KOLONİ takes nothing in by itself. The answer waits for its sub-agents before it ends.
 - Where nothing can be changed, the row says why: "can't be undone: it ran", "its work was taken in",
-  "its work was discarded", "its work waits for your Take in in its chat", "the next step ran".
+  "its work was discarded", "its agent went on with its work later" (its card was withdrawn as the agent went on:
+  the work is on a later card, maybe in the project), "its work waits for your Take in in its chat", "the next step ran".
 
 ## Copy as Markdown
 

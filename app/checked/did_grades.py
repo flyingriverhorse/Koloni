@@ -24,12 +24,15 @@ from app.checked.ledger import (
 from app.db.models import Command
 from app.shell.commands import OutputMask, secret_values
 
-# A passing run said plainly, so that its opener spends no steps running it again.
-PASSED = "last test run passed ({command}, exit 0: checked already - no need to run it again)"
+# A passing run said plainly, so that its opener spends no steps running it again (`AGAIN`, to
+# the opener alone: the candidates' Judge is shown the grade without it, `candidates_judged`).
+# The grade comes before the command: a long command cut in a brief (`_evidence`) keeps it.
+AGAIN = " (checked already - no need to run it again)"
+PASSED = "last test run passed, exit 0: {command}" + AGAIN
 # ...said only of a command that is a test run (`read_test`) - not one that names one (`echo
 # pytest`), nor a lint script (`npm run test:lint`, `tox -e lint`) - and that ran the whole suite
 # (`narrows`); one that picked particular tests (`-k`, a name, a file) passed on those alone.
-PICKED = "last test run passed ({command}, on the tests it picked)"
+PICKED = "last test run passed, on the tests it picked: {command}"
 
 
 # The record's own reading (`narrows`, `PICKED`): the words that narrow a run to particular tests -
@@ -144,7 +147,7 @@ def _readable(command: str) -> _Test | None:
 def last_test(last: Command, since: bool) -> str:
     """`did`'s word on the last test run: failed; no verdict, where its exit is masked
     (`read_test`) or none was reported; or passed, in three grades - whole (`PASSED`, its command
-    and "no need to run it again": a run KOLONİ reads, that picked nothing, no file changed
+    and "no need to run it again", `AGAIN`: a run KOLONİ reads, that picked nothing, no file changed
     after it), on the tests it picked (`PICKED`), or plain ("last test run passed": a test
     command it cannot read, or a whole run a file changed after). Its command is said with its
     keys hidden.

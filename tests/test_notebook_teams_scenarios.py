@@ -7,7 +7,8 @@ Contract:
 - In a turn with teams each note carries its team (the canvas's rule: the row whose agents it is
   among, else the first chat team with its role or led by it, else its opener's). An agent reads
   its own team's notes, the whole turn's (the Lead's, the user's) and those "for every team"; the
-  Lead reads every team's. Only a team's lead writes for every team (`everyone`).
+  Lead reads every team's. Any agent with post_note writes for every team (`everyone`; till 0.2.1
+  only a team's lead did).
 - No teams: one notebook, as before.
 """
 
@@ -59,7 +60,7 @@ def result_of(snap, name, agent):
     return [t for t in calls_named(snap, name) if t["agent_id"] == agent_id]
 
 
-def test_a_teams_notes_are_its_own_and_a_leads_note_for_every_team_reaches_both(
+def test_a_teams_notes_are_its_own_and_a_note_for_every_team_reaches_both(
     make_client, wait_run, project_dir
 ):
     client, model = make_client(
@@ -76,7 +77,11 @@ def test_a_teams_notes_are_its_own_and_a_leads_note_for_every_team_reaches_both(
                 to_all("the API is /v2 from now on", "e1"),
                 text("web done"),
             ],
-            "Coder": [to_all("not a lead", "e0"), post("web/app.js is mine", "p0"), text("built")],
+            "Coder": [
+                to_all("a member's for all", "e0"),
+                post("web/app.js is mine", "p0"),
+                text("built"),
+            ],
             "Docs lead": [post("b.md waits for the API", "p9"), read("rd"), text("docs done")],
         }
     )
@@ -87,17 +92,18 @@ def test_a_teams_notes_are_its_own_and_a_leads_note_for_every_team_reaches_both(
     # Each note carries its team; the Coder of the Web app lead is of its team.
     notes = {p["content"]: (p["team_id"], p["team"], p["everyone"]) for p in posted(client, cid)}
     assert notes == {
+        "a member's for all": (web["id"], "Web app", True),
         "web/app.js is mine": (web["id"], "Web app", False),
         "the page is in web/": (web["id"], "Web app", False),
         "the API is /v2 from now on": (web["id"], "Web app", True),
         "b.md waits for the API": (docs["id"], "Docs", False),
     }
-    # Only a team's lead writes for every team.
-    (refused,) = [t for t in result_of(snap, "post_note", "Coder") if t["status"] == "failed"]
-    assert "team's lead" in refused["result"]
-    # Docs reads the note for every team, and none of the Web app's own.
+    # A member with the tile writes for every team too, as its lead does (0.2.1).
+    assert [t["status"] for t in result_of(snap, "post_note", "Coder")] == ["succeeded"] * 2
+    # Docs reads the notes for every team, and none of the Web app's own.
     ((docs_read,),) = [result_of(snap, "read_notes", "Docs lead")]
     assert '"the API is /v2 from now on"' in docs_read["result"]
+    assert '"a member\'s for all"' in docs_read["result"]
     assert "web/" not in docs_read["result"].replace("/v2", "")
     docs_lead = next(a for a in snap["agents"] if a["name"] == "Docs lead")
     handed = [
@@ -105,7 +111,7 @@ def test_a_teams_notes_are_its_own_and_a_leads_note_for_every_team_reaches_both(
         for m in snap["messages"]
         if m["agent_id"] == docs_lead["id"] and m["board_post_id"]
     ]
-    assert handed == ["the API is /v2 from now on"]
+    assert sorted(handed) == ["a member's for all", "the API is /v2 from now on"]
     # The Lead is handed every team's, each with its team.
     assert any(
         m["content"].startswith("Note from Coder (Web app) on the shared notebook")
@@ -116,11 +122,12 @@ def test_a_teams_notes_are_its_own_and_a_leads_note_for_every_team_reaches_both(
     ((lead_read,),) = [result_of(snap, "read_notes", "Lead")]
     said = [line.split(" UTC: ") for line in lead_read["result"].splitlines()[1:]]
     assert [(who.rsplit(",", 1)[0], words) for who, words in said] == [
-        ("1. Coder (Web app)", '"web/app.js is mine"'),
-        ("2. Web app lead (Web app)", '"the page is in web/"'),
-        ("3. Web app lead (Web app, for every team)", '"the API is /v2 from now on"'),
+        ("1. Coder (Web app, for every team)", '"a member\'s for all"'),
+        ("2. Coder (Web app)", '"web/app.js is mine"'),
+        ("3. Web app lead (Web app)", '"the page is in web/"'),
+        ("4. Web app lead (Web app, for every team)", '"the API is /v2 from now on"'),
         # (the chat's teams in its order: Web app before Docs)
-        ("4. Docs lead (Docs)", '"b.md waits for the API"'),
+        ("5. Docs lead (Docs)", '"b.md waits for the API"'),
     ]
 
 
@@ -209,14 +216,18 @@ def test_an_agent_discuss_was_refused_at_work_is_said_to_its_asker_once_it_can_j
     assert "Tester is done now" not in str(model.calls_of["Coder"][1])  # (not before)
 
 
-def test_only_the_lead_or_a_teams_lead_brings_teams_together(make_client, wait_run, project_dir):
+def test_an_agent_with_discuss_opens_a_discussion_between_teams(make_client, wait_run, project_dir):
+    # (0.2.1: its tile decides, not whether it leads a team - till then the Orchestrator's or a
+    # team's lead's alone.)
     client, _model = make_client(
         {
             "Lead": [spawn("Coder", "build it", "c1"), text("done")],
             "Coder": [
                 discuss("Which API?", ["Docs writer"], rounds=1, id="d1"),
+                text("v2, say I."),
                 text("built"),
             ],
+            "Docs writer": [text("v2 it is.")],
         }
     )
     coder = next(r for r in client.get("/api/roles").json() if r["name"] == "Coder")
@@ -231,12 +242,36 @@ def test_only_the_lead_or_a_teams_lead_brings_teams_together(make_client, wait_r
     no_leads(client)
     cid, run_id = two_teams(client, project_dir)
     snap = wait_run(client, cid, run_id)
-    (refused,) = [t for t in snap["tool_calls"] if t["name"] == "discuss"]
-    assert refused["status"] == "failed" and "Orchestrator or a team's lead" in refused["result"], (
-        refused
+    (opened,) = [t for t in snap["tool_calls"] if t["name"] == "discuss"]
+    assert opened["status"] == "succeeded", opened
+    assert sorted(m["content"] for m in snap["messages"] if m["discussion_id"]) == [
+        "v2 it is.",
+        "v2, say I.",
+    ]
+    assert {a["name"] for a in snap["agents"]} == {"Lead", "Coder", "Docs writer"}
+
+
+def test_without_its_tile_an_agent_has_neither_discuss_nor_post_note(
+    make_client, wait_run, project_dir
+):
+    client, model = make_client(
+        {"Lead": [spawn("Coder", "build it", "c1"), text("done")], "Coder": [text("built")]}
     )
-    assert "(Web app, Docs)" in refused["result"]
-    assert [a["name"] for a in snap["agents"]] == ["Lead", "Coder"]  # (nobody was opened for them)
+    coder = next(r for r in client.get("/api/roles").json() if r["name"] == "Coder")
+    without = [one for one in coder["tools"] if one not in ("discuss", "post_note")]
+    assert (
+        client.patch(f"/api/roles/{coder['id']}", json={"tools": without}, headers=OWN).status_code
+        == 200
+    )
+    no_leads(client)
+    cid, run_id = two_teams(client, project_dir)
+    wait_run(client, cid, run_id)
+    (offered,) = [
+        {tool["function"]["name"] for tool in tools or []}
+        for messages, tools in zip(model.calls, model.tool_args, strict=True)
+        if "Your name here is Coder." in str(messages[0]["content"])
+    ]
+    assert "read_file" in offered and not offered & {"discuss", "post_note"}, offered
 
 
 # --- G7: KOLONİ's continuation note -----------------------------------------------------------
@@ -519,3 +554,38 @@ def test_a_teams_new_lead_is_given_what_the_leads_noted_for_it_and_what_a_room_d
         room,
     ]
     assert FOR_TEAM not in brief_of(model, "Lead", -1)
+
+
+def test_a_members_note_for_every_team_reaches_the_next_turns_leads_its_team_note_does_not(
+    make_client, wait_run, project_dir
+):
+    # (0.2.1: any agent with post_note writes for every team; the next turn's leads are given such
+    # a note whoever wrote it - a note for its own team only, still only a lead's.)
+    client, model = make_client(
+        {
+            "Lead": [
+                spawn("Web app lead", "the page", "l1"),
+                spawn("Docs lead", "the words", "l2"),
+                text("done"),
+                spawn("Web app lead", "go on", "l3"),
+                spawn("Docs lead", "go on", "l4"),
+                text("done again"),
+            ],
+            "Web app lead": [spawn("Coder", "build it", "c1"), text("web done"), text("web 2")],
+            "Coder": [
+                to_all("the API is /v2 from now on", "e1"),
+                post("web/app.js is mine", "p1"),
+                text("built"),
+            ],
+            "Docs lead": [text("docs done"), text("docs 2")],
+        }
+    )
+    client.headers.update(OWN)
+    cid, run_id = two_teams(client, project_dir)
+    wait_run(client, cid, run_id, timeout=30)
+    turn(client, wait_run, cid, "go on with it", timeout=20)
+    for lead in ("Web app lead", "Docs lead"):
+        brief = brief_of(model, lead, -1)
+        assert brief.count(FOR_TEAM) == 1, brief
+        handed = brief.split(FOR_TEAM)[1].strip().split("\n\n")[0]
+        assert '"the API is /v2 from now on"' in handed and "web/app.js" not in handed, handed

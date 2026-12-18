@@ -40,9 +40,10 @@ NO_TRIGGER_ALLOWS = (
     "{name}: such a file tells later turns what they may do, or runs by itself, which "
     "no trigger allows a turn nobody is watching"
 )
-ASKED_AT_EVERY_LEVEL = (
+# (0.2.1: one permission level - no "at every permission level" after it, G79)
+USERS_WORD_ONLY = (
     "{name}: such a file tells later turns what they may do, or runs by itself: it is "
-    "taken only on the user's word, at every permission level"
+    "taken only on the user's word"
 )
 # ...but an instruction file or a file under .github (`waiting.steering`), which the Orchestrator
 # takes in on its own judgement since 0.2.0: its card's note says the fact alone (G63, 0.2.1).

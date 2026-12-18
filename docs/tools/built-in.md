@@ -64,7 +64,12 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 | **To-do** | Read the To-do list · Add tasks · Change tasks |
 | **Memory** | Remember · Recall |
 
-A role needs at least one tool. Tools from MCP servers and skills are given to roles on the Tools page;
+A role needs at least one tool, and its tiles are all it can do: in a chat with teams, a role with
+**Discussions** may invite the chat's other teams' agents, and one with **Leave notes** may write a
+note for every team, not only its own (since 0.2.1; before, only the Orchestrator and the teams'
+leads did).
+
+Tools from MCP servers and skills are given to roles on the Tools page;
 see [MCP servers](mcp.md) and [Skills](skills.md). The Orchestrator has tools of its own besides these,
 given by no tile ([below](#the-orchestrators-own-tools)).
 
@@ -220,8 +225,8 @@ card's buttons do, by its `way` (0.2.1):
 - **pull_request** - what **Open pull request** does: the branch is pushed to origin on GitHub as one commit and a
   pull request opened; nothing is merged here, and unlike the button the branch stays here with all its commits. First
   it looks at what needs no network - your project switched off the branch the card was made for, your commits or a
-  stash origin lacks (as your repository last fetched it - the answer says to push them first or open it from the card,
-  and to fetch only where they are on origin already), a branch begun from your uncommitted work, a file named as a
+  stash origin lacks (as your repository last fetched it - the answer says to fetch only where you say they are on
+  origin already, and ends on the way out: push them first, or press **Open pull request** on the card), a branch begun from your uncommitted work, a file named as a
   secret, git's settings changed - and answers `WAITS` before anyone is asked. Then the push and the `gh pr create`
   (its repository and title on the line; its title and description whole on gh's card, as they are sent) are asked about as the
   [git tool](../use/source-control.md#the-orchestrators-git-tool)'s push and pull request are - today that is a card

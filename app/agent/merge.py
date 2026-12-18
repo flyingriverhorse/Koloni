@@ -23,13 +23,13 @@ from app.agent.ctx import TERMINAL, Ctx
 from app.agent.not_applied import gone_said, shown_on
 from app.agent.words import (
     AGENT_TERMINAL,
-    ASKED_AT_EVERY_LEVEL,
     CHECK_CUT_SHORT,
     MAX_PATHS_TOLD,
     NO_TRIGGER_ALLOWS,
     OPEN,
     SECRET_IN_COPY,
     STEERS_NOTE,
+    USERS_WORD_ONLY,
 )
 from app.checked import ledger, proof, request_kept
 from app.db.models import (
@@ -560,7 +560,7 @@ def _standing_note(project: Path, path: str, standing: str) -> str:
 
     if standing in NOT_WRITTEN_UNATTENDED and _steers(Path(project), path):
         return STEERS_NOTE.format(name=standing, what=NOT_WRITTEN_UNATTENDED[standing])
-    return ASKED_AT_EVERY_LEVEL.format(name=standing)
+    return USERS_WORD_ONLY.format(name=standing)
 
 
 def _kept_the_projects(one: dict) -> bool:

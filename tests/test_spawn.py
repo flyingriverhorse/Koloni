@@ -405,7 +405,6 @@ def test_editing_a_role_does_not_change_an_agent_already_opened(make_client, wai
     client, model = make_client([spawn("Reviewer"), text("r"), text("l")])
     cid, run_id = begin(client, project_dir, spawn_approval="always")
     kid = wait_status(client, cid, "waiting_approval")["agents"][1]
-    # (Karar 5: the Reviewer keeps its reading tools - the edit takes away the rest.)
     edited = client.patch(
         f"/api/roles/{role_id(client, 'Reviewer')}", json={"tools": [*READ, "ask_user"]}
     )

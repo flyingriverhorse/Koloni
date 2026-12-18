@@ -362,7 +362,8 @@ const LEAD_REPORT = report =>
 function toItsLead(messages, last, tools) {
   if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content))) return null
   const said = String(tools.find(t => t.function?.name === 'spawn_agent')?.function?.description ?? '')
-  const lead = /\nNow: the .+? team works by its .+? recipe: open (.+?) with the user's message/.exec(said)
+  // (The Orchestrator's "Now:" opens its description - k-tarif-2; a lead's comes after its roles.)
+  const lead = /(?:^|\n)Now: the .+? team works by its .+? recipe: open (.+?) with the user's message/.exec(said)
   // (84b-chat-teams: "make farewell" has the Orchestrator ask for a Coder itself, refused and told to open the lead.)
   if (lead && last.role === 'user' && !/make farewell/i.test(String(last.content)))
     return toolCall('lead1', 'spawn_agent', { role: lead[1], task: String(last.content) })

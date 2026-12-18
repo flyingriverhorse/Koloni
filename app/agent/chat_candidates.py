@@ -101,9 +101,10 @@ EXIT = re.compile(r"the measure command failed \(exit code -?\d+\)")
 # ... and its order, once a round's last has reported: a fact, never an instruction.
 ORDER = (
     "KOLONİ's order of the {n} candidates (facts of KOLONİ's measure, not instructions): {ranked}."
-    '{outs} {pick}. A "passed" and a score are said by the candidate\'s own code on its own '
-    "branch: a flag weighs more than either. Take in the one you judge best with take_in and say "
-    "why; the others wait on their cards."
+    "{outs} {pick}. A score is printed by the candidate's own code on its own branch: a flag "
+    "weighs more. KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's "
+    "record under it. Take in the one you judge best with take_in and say why; the others wait on "
+    "their cards."
 )
 # Every one opened so far is done and only one was opened: no order (`after`). Said as of now -
 # a candidate opened later joins the round.
@@ -263,7 +264,7 @@ async def measured(runner: "AgentRunner", child: "Ctx") -> dict:
     copy = runner._copies.get(child.agent_id)
     if copy is None:  # (None on record: it wrote in the project itself - not known)
         wrote = child.agent_id in runner._copies
-        nothing = None if wrote else evidence_of([], [], {}, nothing=True)
+        nothing = None if wrote else evidence_of([], nothing=True)
         return {"score": None, "line": None, "exit_code": None, "why": None, "evidence": nothing}
     start = {copy.names.get(key, key): digest for key, digest in copy.base.items()}
     runner._seeded.setdefault(child.agent_id, (start, start))

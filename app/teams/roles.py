@@ -146,21 +146,6 @@ class RoleSpec:
 
 # The roles that are always there: no team holds them back, and they are never off.
 ALWAYS = frozenset({LEAD, "Planner"})
-# Some roles must always be there: the built-in roles that do
-# KOLONİ's ready recipes' work are never off, and keep the tools their job needs - a team's
-# door still holds them back, as any role's (not `ALWAYS`). Migration 0161 for installs.
-CORE: dict[str, tuple[str, ...]] = {
-    "Coder": (*READ, *WRITE, "run_command"),
-    "Tester": (*READ, "run_command"),
-    "Reviewer": READ,
-    "Debugger": (*READ, *WRITE, "run_command"),
-    "Security reviewer": READ,
-}
-
-
-def locked_tools(role: Role) -> tuple[str, ...]:
-    """The tools a role keeps whatever the user takes away (`CORE`): none but a core role's."""
-    return CORE.get(role.name, ()) if role.builtin else ()
 
 
 # KOLONİ's ready teams, made once by migration 0065; a built-in role added later
@@ -206,7 +191,12 @@ def landing_kind(session: Session, kind: str = LANDING_KIND) -> str:
 # opened only to run its team's recipe, or its team beside another. Its kind is drawn as "lead".
 LEAD_KIND = "lead"
 LEADS = select(Team.lead_role_id).where(Team.lead_role_id.is_not(None))
-LEAD_DESCRIPTION = "Runs its team's recipe, and its stages when the team works beside another team."
+# (Shown in the Orchestrator's list of roles - k-tarif-2: who a chosen team's work goes to, its
+# recipe or not. Migration 0230 gives it to the leads that still had 0103's words.)
+LEAD_DESCRIPTION = (
+    "The one to give its team's work to in a chat that chose the team: it runs the team's "
+    "recipe, or its stages where there is none."
+)
 # A lead may open several agents of one role for a big job - and is not pushed to
 # do so. Role instructions are the user's, in the record: migration 0105 adds it where they
 # are still KOLONİ's words; a recipe's step says it too (`AgentRunner._where`).
@@ -615,7 +605,8 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
     JUDGE: RoleSpec(
         "Compares candidates' work on the same task and scores each against the user's request.",
         "Weigh what the user asked for first: a change that does all of it beats one that does "
-        "part of it well. A failing or missing test counts against a candidate; a shorter change "
+        "part of it well. A failing test on KOLONİ's record, or a test missing where the change "
+        "needs one, counts against a candidate; a shorter change "
         "is better only where it does as much.",
         (),
         "plan",

@@ -1004,7 +1004,7 @@ class BoardPost(Base):
     # turn's (no teams, the Lead's, the user's, KOLONİ's).
     team_id: Mapped[str | None] = mapped_column(String(32), default=None)
     team: Mapped[str | None] = mapped_column(String(60), default=None)
-    # A team lead's note for every team's agents.
+    # A note for every team's agents, not only its writer's team's.
     everyone: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # KOLONİ's own: the continuation note it writes as a turn ends; `agent_id` is None.
     koloni: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

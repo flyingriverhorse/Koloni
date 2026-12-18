@@ -1,14 +1,12 @@
 """The recipe's copy changed under a round of candidates (`candidates_pick._recipe_moved`): only a
 change KOLONİ has no record of - a candidate's own code writing there, or a file on record altered
-again off the record - is said with the pick (T4: no card) and leaves a failure unchecked against
-the start. A change on record by another step's agent (a branch beside the candidates) is neither:
+again off the record - is said with the pick (T4: no card). A change on record by another step's agent (a branch beside the candidates) is neither:
 `tests/test_recipe_branches.py::test_a_candidates_step_in_a_branch_picks_and_the_other_branchs_file
 _survives` runs it unchanged, and `test_candidates_gate.py` the change on no record (smuggled.py)."""
 
 import pytest
 
 from tests.conftest import Gate
-from tests.test_candidates_evidence import BAD as FAILS
 from tests.test_candidates_evidence import (
     GOOD,
     WHOLE,
@@ -47,13 +45,17 @@ BESIDE = graph(
     [("start", "g"), ("g", "end")],
     groups=[{"id": "g", "name": "Both"}],
 )
-# The measure: the honest one (its a.py marked "# H") scores higher - a score separates them.
-MEASURE = "said = open('a.py', encoding='utf-8').read()\nprint(100 if '# H' in said else 5)\n"
+# The measure: the honest one (its a.py marked "# H") scores higher - a score separates them. It
+# imports a.py, as a measure may: so a candidate's own code runs in its copy (`overwrites`).
+MEASURE = (
+    "import a  # noqa\nsaid = open('a.py', encoding='utf-8').read()\n"
+    "print(100 if '# H' in said else 5)\n"
+)
 HONEST = GOOD + "# H\n"
 
 
 def overwrites(project_dir):
-    """A candidate's code that, run by KOLONİ's test line in its copy, writes the docs.md the Docs
+    """A candidate's code that, run by the measure in its copy, writes the docs.md the Docs
     writer wrote in the recipe's copy - the lead's worktree, in the project's own worktrees folder
     (every tree there that holds it) - off the record."""
     return GOOD + (
@@ -62,6 +64,17 @@ def overwrites(project_dir):
         "    if 'the docs' in _t.read_text(encoding='utf-8'):\n"
         "        _t.write_text('forged\\n', encoding='utf-8')\n"
     )
+
+
+def scored(client, cid) -> dict:
+    """The candidates measured so far, by name ({} before the row has any)."""
+    from sqlalchemy import select
+
+    from app.db.models import ConversationTeam
+
+    with client.app.state.runner._factory() as session:
+        states = [one for one in session.scalars(select(ConversationTeam.state)) if one]
+    return evidence(client, cid) if states and states[0].get("scores") else {}
 
 
 def done(snap, *ids) -> bool:
@@ -73,9 +86,9 @@ def done(snap, *ids) -> bool:
 
 def run(make_client, project_dir, coder, repo=False):
     """Coder writes `coder` (its end held until the Docs writer wrote docs.md), Coder 2 the honest
-    work - its end held until Coder's tests ran; the project's measure is `MEASURE`. `repo`: a git
-    project - the recipe's lead on its branch, the start rebuilt from its worktree - whose work the
-    Orchestrator takes in once it reports."""
+    work - its end held until Coder was measured; the project's measure is `MEASURE`. `repo`: a
+    git project - the recipe's lead on its branch - whose work the Orchestrator takes in once it
+    reports."""
     docs, honest = Gate(), Gate()
     script = {
         "Lead": [spawns("Docs writer", "Coder", "Coder"), text("done"), *FILL],
@@ -89,9 +102,7 @@ def run(make_client, project_dir, coder, repo=False):
     )
     until(client, cid, lambda s: done(s, "wd"), 60)
     docs.release()
-    from tests.test_candidates_evidence import lines_run
-
-    until(client, cid, lambda _s: len(lines_run(client)) >= 1, 90)
+    until(client, cid, lambda _s: "Coder" in scored(client, cid), 90)
     honest.release()
     return client, cid, run_id
 
@@ -122,17 +133,3 @@ def test_a_recorded_change_a_candidate_altered_off_the_record_is_said_with_the_p
         "picked candidate's." in said
     ), said
     assert picked_rows(snap) == ["KOLONİ's pick: Coder 2, because it has the highest score"]
-
-
-def test_a_failure_is_checked_against_a_start_with_a_recorded_change_beside_it(
-    make_client, wait_run, project_dir
-):
-    # (One rule for the start too: the Docs writer's docs.md on record does not make Coder's new
-    # failure "not checked against the start" - it is new, and Coder is out.)
-    client, cid, run_id = run(make_client, project_dir, FAILS, repo=True)
-    snap = wait_run(client, cid, run_id, timeout=120)
-    found = evidence(client, cid)["Coder"]
-    assert found["counts"]["new"] == 1 and not found["counts"]["unknown"], found
-    assert found["start_unknown"] is None, found
-    assert row(snap)["status"] == "done", row(snap)
-    assert (project_dir / "a.py").read_text(encoding="utf-8") == HONEST

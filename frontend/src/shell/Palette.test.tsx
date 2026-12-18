@@ -61,7 +61,6 @@ const role = (id: string, name: string) => ({
   pick_from: null,
   max_tokens: null,
   mcp: [],
-  locked_tools: [],
   created_at: 't',
   updated_at: 't',
 })

@@ -495,7 +495,7 @@ def test_a_watched_turns_kept_card_says_why_its_protected_path_is_asked_about(
     with upgraded(settings, monkeypatch) as client:
         card = card_of(client)
         (asked,) = [f for f in card["files"] if f["path"] == ".claude/settings.json"]
-        assert asked["state"] == "ready" and "at every permission level" in asked["note"]
+        assert asked["state"] == "ready" and "taken only on the user's word" in asked["note"]
         assert client.post(f"/api/merges/{card['id']}/approve").status_code == 200
         assert (project_dir / ".claude" / "settings.json").read_text(encoding="utf-8") == "{}"
 

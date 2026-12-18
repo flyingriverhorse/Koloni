@@ -131,8 +131,6 @@ class AtWorkMixin:
         # as data for the note left for an opener that went on (set in `_see_through`, taken in
         # `_comes_later`); gone at the turn's end.
         self._did: dict[str, str | None] = {}
-        # By turn, its candidates' evidence one at a time.
-        self._evidence_held: dict[str, asyncio.Lock] = {}
         # The API Orchestrator's background commands at work, by their call's id: (its turn, its
         # agent, its task) - and those of them over: (its turn, its agent), still read with
         # command_output from their record till the turn's end (`_shut_door`).
@@ -572,7 +570,7 @@ class AtWorkMixin:
                     await self._through_any_stop(child.run_id, self._stopped_in_copy(child))
                 raise
             if ended == "completed" and child.agent_id in self._candidates:
-                # Measured, and its tests run, as its last act, its place still held - a card
+                # Measured, and its change read, as its last act, its place still held - a card
                 # for the command waits as for any command of its own.
                 measured = await self._measure(child)
                 self._scored[child.agent_id] = {**measured, "evidence": await self._evidence(child)}

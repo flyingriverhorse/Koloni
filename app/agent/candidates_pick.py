@@ -1,15 +1,14 @@
 """The pick of a step's candidates (`CandidatesMixin._pick_card`), with no card at any level, as a
 session that tried a job several ways reads the results and the numbers and picks: of those that
-pass KOLONİ's gate (`candidates.gate`: finished, changed something, no new failures against the
-start), the one alone goes on; else the measured fact - the one whose score is the highest, its
-own and with no flag; else (no score, a tie, the top one flagged) the Judge reads them once
-(`candidates_judged`), shown each one's flags as facts, and the one it scores highest goes on; the
-Judge not had or level, KOLONİ's order picks (`candidates.pick`). KOLONİ's line of it - "KOLONİ's
-pick: … because …" - is told its opener (the lead) in the step's tool result, with the round's
-scores; a pick on the Judge's word is kept for Decided for you too. Where none passes, the step
-goes on unpicked to a next round or the work kept (`settle`), else nothing goes in (`hold`). A
-candidate no pick took in keeps its copy on disk, where it is said (`left`). Every name in these
-sentences is `candidates.shown_name`."""
+pass KOLONİ's gate (`candidates.gate`: finished, changed something), the one alone goes on; else the
+measured fact - the one whose score is the highest, its own and with no flag; else (no score, a tie,
+the top one flagged) the Judge reads them once (`candidates_judged`), shown each one's flags as
+facts, and the one it scores highest goes on; the Judge not had or level, KOLONİ's order picks
+(`candidates.pick`). KOLONİ's line of it - "KOLONİ's pick: … because …" - is told its opener (the
+lead) in the step's tool result, with the round's scores; a pick on the Judge's word is kept for
+Decided for you too. Where none passes, the step goes on unpicked to a next round or the work kept
+(`settle`), else nothing goes in (`hold`). A candidate no pick took in keeps its copy on disk, where
+it is said (`left`). Every name in these sentences is `candidates.shown_name`."""
 
 import contextlib
 from typing import TYPE_CHECKING
@@ -36,7 +35,7 @@ BEST_SO_FAR = "Best so far: {score}, {name}'s work - it stays unless the one pic
 NONE_PASSED = "None of them passed KOLONİ's gate, and none is taken in blind. "
 # Where only the size or the order opened tells them apart, and no Judge's word counted.
 FIRST_IN_ORDER = (
-    "KOLONİ's pick: {name}, the first in its order - neither a score nor the tests tell them apart"
+    "KOLONİ's pick: {name}, the first in its order - no score and no flag picks one of them"
 )
 # `state["picked"]` where the step goes on with none of the round picked (`advance` reads it).
 NO_PICK = "(none passed)"
@@ -75,8 +74,7 @@ KOLONI = "koloni"
 # each time the recipe comes to it - Ask for changes and a fix round open them again.
 COST = (
     "At most, each time the recipe comes to it: {agents} agent runs ({most} candidates × {rounds} "
-    "round{s}), {rounds} Judge request{s} and each test command runs up to {tests} times: once for "
-    "each candidate and once on the starting code, every round."
+    "round{s}) and {rounds} Judge request{s}."
 )
 
 
@@ -91,7 +89,6 @@ def cost(step: RecipeStep, graph: RecipeGraph) -> str:
         most=most,
         rounds=rounds,
         s="" if rounds == 1 else "s",
-        tests=(most + 1) * rounds,
     )
 
 
@@ -129,8 +126,8 @@ def _chosen(
 ) -> tuple[int, str] | None:
     """The pick - its position - and KOLONİ's line of it (`candidates.PICKED`): the Judge's first
     where it was counted (`verdict`), else KOLONİ's order's first (`candidates.pick`, the order
-    the chat's candidates are told: one alone, the score, tests that passed, no flag, the smaller
-    change, the first opened). None: none passed."""
+    the chat's candidates are told: one alone, the score, no flag, the smaller change, the first
+    opened). None: none passed."""
     if verdict and verdict["first"] is not None:
         at = verdict["at"]
         return at, candidates.PICKED.format(name=cands[at].name, because=judged.because(verdict))
@@ -348,8 +345,7 @@ async def hold(runner: "AgentRunner", child: "Ctx", word: str | None) -> str:
 def _recipe_moved(runner: "AgentRunner", run_id: str, here: list[str]) -> list[str]:
     """The files of the lead's worktree the candidates were seeded from (`_lead_copy_of`) that
     changed since any of `here` was seeded from it (`_seeded`) in a way KOLONİ has no record of:
-    said with the pick (`card`), and a failure is not checked against a start made of that
-    worktree (`CandidatesMixin._at_start`). A path is on record - not moved - where the turn's last
+    said with the pick (`card`). A path is on record - not moved - where the turn's last
     change of it on record (`FileChange`, by its time) is by an agent that is no candidate of the
     turn nor a helper of one (`candidates_apart.candidate_of`: another branch's agent, another
     team) and the file holds what that change wrote (its `after_sha`, or gone where it deleted
@@ -359,7 +355,7 @@ def _recipe_moved(runner: "AgentRunner", run_id: str, here: list[str]) -> list[s
     shortcut: a candidate's code runs as the user does, so it could reach KOLONİ's own database
     file and forge a record - as it could another candidate's copy - until candidates run kept
     apart. shortcut: the worktree is walked once a seed, where it is called (`card`: on the event
-    loop, as `_work_digest` does; `_at_start`: in a thread)."""
+    loop, as `_work_digest` does)."""
     recipe = runner._copies.get(runner._lead_copy_of(here[0], run_id)) if here else None
     seeds = [runner._seeded[agent][1] for agent in here if agent in runner._seeded]
     if recipe is None or not seeds:

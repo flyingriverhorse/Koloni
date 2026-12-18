@@ -676,18 +676,6 @@ def apply_skills(session: Session, request: Request, role: Role, body: RolePatch
         role.skills = [name for name in kept if name in wanted]
 
 
-def check_core(role: Role, tools: list[str] | None, enabled: bool | None) -> None:
-    """A core role (`roles.CORE`) keeps its locked tools and is never switched off (422)."""
-    if left := [one for one in roles.locked_tools(role) if tools is not None and one not in tools]:
-        raise HTTPException(
-            422, f"the {role.name} keeps {', '.join(left)}: KOLONİ's ready recipes need them"
-        )
-    if enabled is False and roles.locked_tools(role):
-        raise HTTPException(
-            422, f"the {role.name} role is always on: KOLONİ's ready recipes use it"
-        )
-
-
 # A role's words are its agents' instructions, its tools and model what they may use and run on:
 # the user's to change, from the app's own page - not a command's that an agent runs against
 # the app's address (the whole route, every field).
@@ -699,7 +687,6 @@ def patch_role(
     and skills. Every field is the user's to change, from the app's own page. 422 for anything
     refused; 409 for a name already taken."""
     role = _role(session, role_id)
-    check_core(role, body.tools, body.enabled)
     if body.name is not None and clean_name(body.name, role.name) != role.name:
         if role.builtin:
             raise HTTPException(422, "built-in roles keep their name")

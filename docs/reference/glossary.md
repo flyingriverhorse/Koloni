@@ -65,8 +65,8 @@ KOLONİ's own words, as they appear on screen.
 **Candidates**
 : Attached to a recipe step (**+ Candidates**): the step's job given to 2 to 5 agents of its role at once,
   each in its own working copy. Each one's work is scored from 0 to 100 by the project's **Measure
-  command**, and its tests run in its copy; KOLONİ's gate puts out one with new failures or no change,
-  and KOLONİ picks the best of the rest with no card, at every level: the highest score with no flag,
+  command** (KOLONİ runs none of its tests); KOLONİ's gate puts out one that did not finish or changed
+  nothing, and KOLONİ picks the best of the rest with no card, at every level: the highest score with no flag,
   else the one the **Judge** scores highest, reading them once ([The pick](../use/candidates.md#the-pick)). **Evolve**
   (**+ Evolve**) is Candidates round after round; with no measure command it is one round
   ([Evolve](../use/candidates.md#evolve)). Drawn left of the step as a comb: one cell a candidate, one
