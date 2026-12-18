@@ -2,16 +2,26 @@
 
 `app_settings.lead_work` ("delegates" - the default -, "decides", "itself") is dropped. It never
 changed the Lead role's row: under "delegates" the write tools were only kept from the Orchestrator
-as it was offered them, its tiles stayed on. So nothing else is rewritten - a Lead whose tiles are
-still KOLONİ's keeps every tool and now writes where a small job is its own (its instructions,
+as it was offered them, its tiles stayed on. So the Lead's row is not rewritten - one whose tiles
+are still KOLONİ's keeps every tool and now writes where a small job is its own (its instructions,
 "Do small jobs yourself. Hand a part…", unchanged); one whose write tiles the user unticked keeps
 those ticks, and hands every change on. Instructions the user wrote are not touched.
 
-Going back adds the column as a new install had it: "delegates". What was chosen is not kept.
+Before, no agent had a tool the Orchestrator's row lacked (a sub-agent's tools were its role's
+within the Orchestrator's); from now each has its role's own. So that nothing an agent can do
+changes at the upgrade, each of `CARRIED` the Lead's row lacks is taken off every other role -
+the user had it off for everyone. Not the write tiles (unticked on the Orchestrator, they are now
+how it hands every change on) nor the browser's (one missing may be an old gap, not the user's),
+and not where a role would be left with no tool.
+
+Going back adds the column as a new install had it: "delegates". What was chosen is not kept, and
+the tiles taken off the roles are not ticked again: which were the user's is not known then.
 
 Revision ID: 0231
 Revises: 0230
 """
+
+import json
 
 import sqlalchemy as sa
 from alembic import op
@@ -22,8 +32,33 @@ down_revision = "0230"
 branch_labels = None
 depends_on = None
 
+# As they were when this was written: a migration does not follow later code.
+LEAD = "Lead"
+CARRIED = ("run_command", "web_search", "http_request", "read_page")
+
+
+def _carry_the_leads_lack() -> None:
+    bind = op.get_bind()
+    lead = bind.execute(sa.text("SELECT tools FROM roles WHERE name = :n"), {"n": LEAD}).scalar()
+    if lead is None:
+        return
+    off = {tool for tool in CARRIED if tool not in json.loads(lead)}
+    if not off:
+        return
+    for role_id, tools in bind.execute(
+        sa.text("SELECT id, tools FROM roles WHERE name != :n"), {"n": LEAD}
+    ).all():
+        had = json.loads(tools) if tools else []
+        kept = [tool for tool in had if tool not in off]
+        if kept and len(kept) != len(had):
+            bind.execute(
+                sa.text("UPDATE roles SET tools = :t WHERE id = :i"),
+                {"t": json.dumps(kept), "i": role_id},
+            )
+
 
 def upgrade() -> None:
+    _carry_the_leads_lack()
     with op.batch_alter_table("app_settings") as batch:
         batch.drop_column("lead_work")
 

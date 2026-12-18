@@ -543,9 +543,8 @@ def test_a_woken_answers_own_mcp_servers_tool_goes_as_in_your_own_answer(
 ):
     """With the user's own Claude Code setup its own MCP servers load. A woken answer's tool of one
     was refused at once ("Not run: ... nobody is here"); since 14 Dec 2026 (the owner: "as in my own
-    Claude Code session") it is asked exactly as in the answer the user typed - at Auto edit a card
-    that answer waits on, at Full auto what the typed answer gets (here, the Orchestrator doing the
-    work itself: run)."""
+    Claude Code session") it is asked exactly as in the answer the user typed - a card that answer
+    waits on, at Full auto too (0.2.1: a tool of the user's own MCP server may send anything out)."""
     pr = {"tool": "mcp__github__create_pull_request", "input": {"title": "CSV"}, "result": "#7"}
     client, cid, _run_id, gate, rescript = native_chat(
         claude_app, project_dir, tmp_path, own_setup=True
@@ -566,7 +565,7 @@ def test_a_woken_answers_own_mcp_servers_tool_goes_as_in_your_own_answer(
                 json={"content": "open the PR"},
                 headers=OWN_PAGE,
             )
-        card = answer_leave(client, cid) if level != "full_auto" else None
+        card = answer_leave(client, cid)
         if answer == "woken":
             woken_one(client, cid, 30)
         else:
@@ -574,7 +573,7 @@ def test_a_woken_answers_own_mcp_servers_tool_goes_as_in_your_own_answer(
         # (its hook says "ask"; KOLONİ's answer to `can_use_tool` is the word)
         (said,) = claude_app.record()["asked"]
         seen.append((said["behavior"], card is not None and pr["tool"] in card["question"]))
-    assert seen[0] == seen[1] == ("allow", level != "full_auto"), seen
+    assert seen[0] == seen[1] == ("allow", True), seen
 
 
 def answer_leave(client, cid, word="Allow"):
@@ -639,6 +638,51 @@ def test_a_woken_answers_own_web_tool_goes_as_in_your_own_answer(
         (said,) = claude_app.record()["asked"]
         seen.append((said["behavior"], card is not None and tool in card["question"]))
     assert seen[0] == seen[1] == ("allow", level != "full_auto"), seen
+
+
+def test_an_orchestrators_web_tools_go_at_full_auto_and_the_users_own_mcp_tools_wait_on_a_card(
+    claude_app,  # noqa: F811
+    project_dir,
+    tmp_path,
+):
+    """The Orchestrator as it comes (every tile): its own web tools write nothing, so at Full auto
+    they go unasked - in a woken answer as in a typed one. A tool of the user's own MCP server can
+    send anything out: it asks, its card waited on in a woken answer as in a typed one (the owner,
+    14 Dec 2026) - with no "reason" in its input."""
+    fetch = {"tool": "WebFetch", "input": WEB["WebFetch"], "result": "<html>"}
+    pr = {"tool": "mcp__github__create_pull_request", "input": {"title": "CSV"}, "result": "#7"}
+    issue = {"tool": "mcp__github__create_issue", "input": {"title": "CSV"}, "result": "#8"}
+    client, cid, _run_id, gate, rescript = native_chat(
+        claude_app, project_dir, tmp_path, own_setup=True
+    )
+    rescript([fetch, pr, {"say": "Done."}])
+    gate.release()
+    snap = until(
+        client,
+        cid,
+        lambda s: any(q["leave"] and q["status"] == "pending" for q in s["questions"]),
+        timeout=30,
+    )
+    (card,) = [q for q in snap["questions"] if q["leave"] and q["status"] == "pending"]
+    assert "mcp__github__create_pull_request" in card["question"], card
+    client.post(f"/api/questions/{card['id']}/answer", json={"answer": "Deny"}, headers=OWN_PAGE)
+    woken_one(client, cid, 30)
+    woken = [one["behavior"] for one in claude_app.record()["asked"]]
+    assert woken == ["allow", "deny"], claude_app.record()["asked"]
+    rescript([fetch, issue, {"say": "Done."}])
+    client.post(f"/api/conversations/{cid}/messages", json={"content": "look"}, headers=OWN_PAGE)
+    snap = until(
+        client,
+        cid,
+        lambda s: any(q["leave"] and q["status"] == "pending" for q in s["questions"]),
+        timeout=30,
+    )
+    (card,) = [q for q in snap["questions"] if q["leave"] and q["status"] == "pending"]
+    assert "mcp__github__create_issue" in card["question"], card  # (not the web fetch)
+    client.post(f"/api/questions/{card['id']}/answer", json={"answer": "Deny"}, headers=OWN_PAGE)
+    settled(client, cid, 30)
+    typed = [one["behavior"] for one in claude_app.record()["asked"]]
+    assert typed == ["allow", "deny"], claude_app.record()["asked"]
 
 
 @pytest.mark.parametrize("name", ["mcp__koloni__read_file", "mcp__koloni__github__create_issue"])

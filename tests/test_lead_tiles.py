@@ -8,10 +8,13 @@ import pytest
 
 from app.llm.model_native import CLAUDE_NEVER, CLAUDE_WRITES, WRITE_BLOCKED, _as_exec, _Asked
 from app.teams.roles import ALL_TOOLS
+from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
+from tests.test_agy_agent import start as agy_start
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import manual, one_step, over
@@ -156,6 +159,27 @@ def test_a_role_a_model_makes_gets_no_tool_its_makers_role_lacks(
     assert porter["tools"] == ["read_file"]
 
 
+def test_a_planner_is_refused_a_role_with_tools_it_lacks_and_told_what_helps(
+    make_client, wait_run, project_dir
+):
+    made = {"name": "Porter", "description": "moves files", "instructions": "move them"}
+    tools = ["read_file", "write_file", "run_command"]
+    client, _model = make_client(
+        {
+            "Lead": [spawn("Planner", "plan and make a Porter role"), text("done")],
+            "Planner": [step(call("create_role", {**made, "tools": tools}, "r1")), text("no")],
+        }
+    )
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    (refused,) = [c for c in snap["tool_calls"] if c["name"] == "create_role"]
+    assert refused["status"] == "failed", refused
+    said = refused["result"]
+    assert "your own role, Planner, has no write_file, run_command" in said, said
+    assert "open an existing role that already has them" in said
+    assert "tick them for the Planner role on the Agents page" in said
+
+
 def test_a_lead_that_may_open_no_sub_agent_writes(make_client, wait_run, project_dir):
     client, _model = make_client([WRITE, text("done")])
     lead_tiles(client, [tool for tool in ALL_TOOLS if tool != "spawn_agent"])
@@ -194,6 +218,25 @@ def test_a_claude_code_lead_unticked_is_started_without_its_own_writes(
     }
 
 
+def test_a_claude_code_lead_unticked_still_reads_the_web_and_is_told_what_it_lacks(
+    claude_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    # (Its web reads write nothing: they go as before; its own sub-agent tool, which could write,
+    # is refused with words that say what the role lacks - it runs commands.)
+    fetch = {"tool": "WebFetch", "input": {"url": "https://example.com/csv"}, "result": "<html>"}
+    own = {"description": "look", "prompt": "look", "subagent_type": "general-purpose"}
+    agent = {"tool": "Agent", "input": own, "result": "ok"}
+    client, provider, _ = claude_app([fetch, agent, {"say": "Done."}])
+    lead_tiles(client, no_writes())
+    cid, run_id = lead_on(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["allow", "deny"]
+    (refused,) = [c for c in snap["tool_calls"] if c["status"] == "denied"]
+    assert "the Lead role has no write tiles" in refused["result"], refused
+
+
 def test_a_codex_lead_as_it_comes_writes_with_its_own_patch(
     native_app,
     wait_run,
@@ -227,6 +270,42 @@ def test_a_codex_lead_unticked_starts_read_only_and_is_refused_its_patch_as_any_
     assert refused["status"] == "denied", refused
     assert "the Lead role may not change files" in refused["result"]
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
+
+
+def test_a_copilot_lead_as_it_comes_writes_with_its_own_tool(
+    copilot_native,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    client, provider = copilot_native(
+        [{"write": "hello.py", "content": "print('hello')\n"}, {"say": "Done."}]
+    )
+    cid, run_id = lead_on(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert not [c for c in snap["tool_calls"] if c["status"] == "denied"], snap["tool_calls"]
+    assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hello')\n"
+
+
+def test_a_native_agy_lead_as_it_comes_writes_with_its_own_tool(
+    agy_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    # (R101's write, refused while the Orchestrator handed code on by default: it goes now)
+    write = {"TargetFile": "hello.py", "CodeContent": "x"}
+    client, provider, _ = agy_app(
+        [
+            {"tool": "write_to_file", "parameters": write, "touches": {"hello.py": "x"}},
+            {"say": "Changed it."},
+        ],
+        mode="native",
+    )
+    cid, run_id = agy_start(client, project_dir, provider, mode="full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert ("edit_file", "succeeded") in [(t["name"], t["status"]) for t in snap["tool_calls"]]
+    assert (project_dir / "hello.py").read_bytes() == b"x"
 
 
 def test_what_the_user_saves_while_a_lead_works_stays(

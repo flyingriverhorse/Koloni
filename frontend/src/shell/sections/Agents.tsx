@@ -66,7 +66,8 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
       </p>
       <p className="choice-note">
         Whether the Orchestrator changes files is its Tools tiles, as for any role (Agents page): as it comes it does
-        small jobs itself and hands the rest on; untick its write tiles to have it hand every change on.
+        small jobs itself and hands the rest on; untick its write tiles to have it hand every change on (with Run
+        commands still on, a command of its own can change files).
       </p>
       {answerIn.row}
       {start.view}

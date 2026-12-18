@@ -32,6 +32,7 @@ from app.extensions import mcp_client
 from app.llm.copilot_own_agents import TASK as OWN_TASK
 from app.llm.model_native import (
     CLAUDE_AGENTS,
+    CLAUDE_REACHES,
     CLAUDE_READS,
     CLAUDE_RUNS,
     CLAUDE_SHELL_OUTPUT,
@@ -96,8 +97,8 @@ CWD_NOT_KNOWN = (
 )
 NO_CHANGES = "the {role} role may not change files: do not change them another way. " + CARRY_ON
 ONLY_READS = (
-    "the {role} role may only read here, and KOLONİ cannot tell what {tool} would "
-    "change: do not use it, or anything else, to do the same. " + CARRY_ON
+    "the {role} role has no {lacks}, and KOLONİ cannot tell what {tool} would change: do not "
+    "use it, or anything else, to do the same. " + CARRY_ON
 )
 
 LEAVE_REJECTED = (
@@ -475,8 +476,12 @@ class ApprovalsMixin:
         # shortcut: that hold is a list of names (`CLAUDE_AGENTS`, Copilot's `task`): a CLI that
         # opens a sub-agent under a new name opens it unasked, as before; an input over the card's
         # size (`CARD_CHARS`) is refused, not asked. Add a name once a CLI is measured using one.
-        if not given.get("reason") and not (
-            tool in (*CLAUDE_AGENTS, OWN_TASK) and self._inside_asks()
+        # A tool of an MCP server of the user's own (KOLONİ's returned above) can send anything
+        # out: a card, waited on, for every role - none of these has a "Runs without asking" mark.
+        if (
+            not given.get("reason")
+            and not tool.startswith("mcp__")
+            and not (tool in (*CLAUDE_AGENTS, OWN_TASK) and self._inside_asks())
         ):
             return allow  # recorded when it reports it done
         return await self._ask_leave(
@@ -1029,9 +1034,16 @@ class ApprovalsMixin:
         user allows it, and never what KOLONİ never opens; a Grep or Glob over a folder that holds
         KOLONİ's own checkout or record, at every level, with the place to leave out. Then
         `_secret_reads`."""
-        if tool not in CLAUDE_READS and not (
-            "run_command" in ctx.tools and any(name in ctx.tools for name in WRITE_TOOLS)
-        ):
+        lacks = [
+            what
+            for what, has in (
+                ("Run commands tile", "run_command" in ctx.tools),
+                ("write tiles", any(name in ctx.tools for name in WRITE_TOOLS)),
+            )
+            if not has
+        ]
+        # (Its web reads write nothing: held by the Tools page's switches, `withheld`.)
+        if tool not in CLAUDE_READS and tool not in CLAUDE_REACHES and lacks:
             # A tool KOLONİ does not know - an MCP server of the user's, a sub-agent - may
             # write or run anything. A role that may not do both gets none of them.
             self._note(
@@ -1042,10 +1054,10 @@ class ApprovalsMixin:
                 )[:64],
                 given,
                 "denied",
-                f"the {ctx.role} role may only use tools that read",
+                f"the {ctx.role} role has no {' nor '.join(lacks)}",
                 parent=under,
             )
-            return deny(ONLY_READS.format(role=ctx.role, tool=tool))
+            return deny(ONLY_READS.format(role=ctx.role, tool=tool, lacks=" nor ".join(lacks)))
         if copy is not None and tool in CLAUDE_READS:
             # It asks about a read only where it leaves its own folders. Out of a working
             # copy that is the project itself, or anywhere: read in the copy, or in what

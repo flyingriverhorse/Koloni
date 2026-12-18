@@ -134,7 +134,8 @@ A chat has no settings page of its own (0.1.11): each of its own choices is set 
 "Every chat follows these, the ones made before too - except A new chat starts with, below." Its sentence: the language
 agents answer in, and what a new chat starts with. Whether the Orchestrator changes files is no setting here since
 0.2.1: its role's Tools tiles say it, as for any role ([Roles](agents/roles.md#a-roles-panel)) - as it comes it does
-small jobs itself and hands the rest on; untick its write tiles to have it hand every change on. The teams and
+small jobs itself and hands the rest on; untick its write tiles to have it hand every change on (with **Run
+commands** still on, a command of its own can change files - not on Codex, which then starts read-only). The teams and
 folders a new chat in a project starts with are on its [Project page](use/project-page.md#new-chats-here-start-with).
 
 | Setting | What it does |

@@ -263,9 +263,10 @@ class RoomsMixin:
             given = maker.tools if maker else ctx.tools
             if more := [tool for tool in tools if tool not in given]:
                 raise ToolError(
-                    f"the {ctx.role} role has no {', '.join(more)}: a role you make has at most "
-                    "your own role's tools - leave those out, or ask the user to add them on the "
-                    "Agents page"
+                    f"your own role, {ctx.role}, has no {', '.join(more)}, and a role you make has "
+                    "at most your own role's tools: leave those out; open an existing role that "
+                    f"already has them with spawn_agent; or ask the user to tick them for the "
+                    f"{ctx.role} role on the Agents page"
                 )
             project_id = session.get_one(Conversation, ctx.cid).project_id
             if existing := name_taken(session, name):

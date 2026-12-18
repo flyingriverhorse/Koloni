@@ -315,10 +315,10 @@ def test_a_tool_koloni_cannot_show_as_a_diff_is_asked_about_in_words(
     client, provider, _ = claude_app(
         [
             {
-                # (a tool of an MCP server of the user's, whose input carries a reason: a card at
-                # Full auto, in the model's words)
+                # (a tool of an MCP server of the user's: a card at Full auto - it may send
+                # anything out)
                 "tool": "mcp__fetch__fetch",
-                "input": {"url": f"https://example.com/{turned}txt.exe", "reason": "a page"},
+                "input": {"url": f"https://example.com/{turned}txt.exe"},
                 "result": "<html>",
             },
             {"say": "Fetched."},
