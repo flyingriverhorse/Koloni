@@ -31,9 +31,15 @@ KOLONİ's own words, as they appear on screen.
   background. See [Chat and canvas](../use/chat-and-canvas.md) and **Background agent**.
 
 **Ask for changes**
-: A button on an **Ask me** step's card in a recipe (**Go on**, **Ask for changes**, **Stop**): it asks
-  what to change, then has the same step again, with your words to its agents.
-  Before 0.2.0 it was on **Teams' work is ready** too. See [The parts of a recipe](../agents/recipes.md#the-parts-of-a-recipe).
+: A button on an **Ask me** step's card in a recipe before 0.2.1 (**Go on**, **Ask for changes**, **Stop**): it
+  asked what to change, then had the same step again. Since 0.2.1 the step is **Ask the Orchestrator**, with no card:
+  its lead asks the Orchestrator. See [The parts of a recipe](../agents/recipes.md#the-parts-of-a-recipe).
+
+**Ask the Orchestrator**
+: A recipe step's mark (**Ask me** before 0.2.1): before the next step, its lead asks the Orchestrator whether the
+  step's work is approved; the Orchestrator answers from your words and instructions, or asks you. No card of
+  KOLONİ's; the strip shows the step "asking the Orchestrator". See
+  [Answering for you](../automation/answering-for-you.md#a-recipes-ask-the-orchestrator).
 
 **Background agent**
 : An agent the Orchestrator opened in the background: the Orchestrator goes on at once and reads the
@@ -100,14 +106,14 @@ KOLONİ's own words, as they appear on screen.
 : The facts in a project's memory: what you approved or wrote yourself. See [Memory](../memory.md).
 
 **Decided for you**
-: Where you see the cards the Orchestrator decided for you - a recipe's Ask
-  me (Settings › When you're asked › **When you're away**); the decisions the Orchestrator took without asking and noted, "Decided: …" (their
+: Where you see what was decided for you - the decisions the Orchestrator took without asking and noted, "Decided: …" (when you
+  did not answer its question in Settings' minutes too: **When you're away**; their
   **Change** takes your own words); an answer's [Not done](../use/permissions.md#not-done-this-turn) - the
   commands KOLONİ's judge refused (with **Refuse and go on**) and the reads outside the project that were not read,
   with **Allow and go on** and **Leave**; an answer's commands that ran as with the judge off where every
   judge's provider had no room ("Judge could not be asked …"); the reads outside the project it let
   through at Full auto; the candidates it picked with no card on the Judge's word; the Orchestrator's take-ins
-  (`take_in`); a recipe's **Ask me** that went on not asked, on your words; the tasks it added to or changed on
+  (`take_in`); an earlier version's cards it answered for you; the tasks it added to or changed on
   To-do; and a push that went on your word. The project's whole list is on Work's Ready
   for you tab, with OK and Change; a chat says it in one line: [Decisions](../use/decisions.md).
 

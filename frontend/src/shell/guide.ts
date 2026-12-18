@@ -14,7 +14,7 @@ export const GUIDE = {
   settingsMemoryWeb: 'settings/#memory-and-web',
   projectCommands: 'use/project-page/#commands',
   projectTests: 'use/project-page/#tests-and-git',
-  answeringForYou: 'automation/answering-for-you/#a-recipes-ask-me',
+  answeringForYou: 'automation/answering-for-you/#when-you-are-not-at-the-screen',
   discussionsEnd: 'agents/discussions/#when-it-ends',
   secrets: 'security/model/#secrets',
   providerModels: 'models/providers/#the-models-of-a-provider',

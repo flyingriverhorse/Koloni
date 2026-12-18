@@ -4,7 +4,7 @@ import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { useApp } from '../state/store'
 import { titleOf } from './agentStatus'
-import { PARKED_ENDED, READY_FOR_YOU, TEAMS_READY, shownOption, shownQuestion } from './teamRun'
+import { PARKED_ENDED, READY_FOR_YOU, TEAMS_READY, WENT_ON, shownOption, shownQuestion } from './teamRun'
 
 interface Props {
   question: Question
@@ -191,6 +191,7 @@ const ENDED: Record<Exclude<Question['status'], 'pending' | 'answered'>, string>
   // (G5.4: its files changed after your answer - the card was asked again.)
   superseded: 'asked again: its files changed since',
   parked: PARKED_ENDED,
+  went_on: WENT_ON,
 }
 
 /**

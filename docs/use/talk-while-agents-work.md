@@ -222,8 +222,8 @@ Claude Code session does:
   branch's facts, as the Orchestrator reads them, say *the user stopped it before it finished* beside
   its tests: it decides what to do with half-done work knowing that. An agent the team's Stop halted
   before it had a branch of its own cannot be gone on with later - as with your Stop on one agent: the
-  Orchestrator opens a new one. A recipe's drawn **Ask me** card holds its lead
-  alone, and while the lead runs, a later answer sends it new work rather than opening it again.
+  Orchestrator opens a new one. A recipe's lead asking the Orchestrator at a step marked **Ask
+  the Orchestrator** holds that lead alone, and while the lead runs, a later answer sends it new work rather than opening it again.
 - What still waits for its agents: an answer that writes a plan (its candidates, with `/candidates`,
   are waited for in it; the work of the plan you approve is not), an agy
   Orchestrator, and an agent that writes in the project itself (no branch of its own). A CLI's

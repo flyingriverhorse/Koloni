@@ -25,7 +25,7 @@ from app.agent import (
     REPORT_ONCE,
     shell_note,
 )
-from app.agent.context_mixin import ASKED_IN_WORDS
+from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
 from app.agent.words import CHECKS_NO_TOOL, CHECKS_YOURS, OWN_TESTS, REVIEW_YOURS, RUN_CHECKS_LEAD
 from app.config import load_settings
 from app.db.models import Memory, Project
@@ -156,6 +156,7 @@ def plain(value, root: str):
             " " + handoff.REPORT_PROMPT,
             "\n\n" + handoff.HEAD,
             " " + ASKED_IN_WORDS,
+            " " + USER_AWAY,  # (k-soru-2: the user's word that they are away)
             *("\n\n" + CHECKS_YOURS, "\n\n" + CHECKS_NO_TOOL, " " + REVIEW_YOURS),  # (0.2.0)
             " " + RUN_CHECKS_LEAD,
             "\n\n" + OWN_TESTS,

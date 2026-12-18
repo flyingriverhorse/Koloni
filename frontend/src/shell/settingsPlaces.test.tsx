@@ -157,7 +157,7 @@ const WHERE: [string | RegExp, string][] = [
   ['When the judge finds a command risky', 'When you’re asked'], // under More (0.1.11)
   ['Judge model', 'When you’re asked'], // # The app › Agents
   ['When you’re away', 'When you’re asked'],
-  ['Minutes before the Orchestrator answers', 'When you’re asked'],
+  ['Minutes before the Orchestrator goes on', 'When you’re asked'],
   ['Opening a sub-agent', 'When you’re asked'],
   [/^Agents may delete what is disposable/, 'When you’re asked'], // under More
   ['Longest command (minutes)', 'When you’re asked'], // under More

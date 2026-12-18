@@ -330,12 +330,18 @@ def _said_unanswered(
     runner: AgentRunner, ctx: Ctx, name: str, text: str, in_reply: bool = False
 ) -> None:
     """KOLONİ's line in the chat for a question that got no answer (`in_reply`: told to ask in its
-    reply): the words masked - a secret given on a card this turn too -, on one line, cut - the
-    user may answer them in a message."""
-    shown = OutputMask(runner.given_spellings(ctx.run_id)).hide(" ".join(text.split()))
-    shown = shown if len(shown) <= SHOWN_MOST else shown[: SHOWN_MOST - 1] + "…"
+    reply) - the user may answer it in a message."""
     line = IN_REPLY_LINE if in_reply else NO_ANSWER_LINE
-    runner._koloni_line(ctx.cid, ctx.run_id, line.format(name=name, question=quoted(shown)))
+    runner._koloni_line(
+        ctx.cid, ctx.run_id, line.format(name=name, question=shown(runner, ctx, text))
+    )
+
+
+def shown(runner: AgentRunner, ctx: Ctx, text: str) -> str:
+    """A question as KOLONİ's line in the chat quotes it: masked - a secret given on a card this
+    turn too -, on one line, cut."""
+    said = OutputMask(runner.given_spellings(ctx.run_id)).hide(" ".join(text.split()))
+    return quoted(said if len(said) <= SHOWN_MOST else said[: SHOWN_MOST - 1] + "…")
 
 
 def _ended(runner: AgentRunner, asked: _Asked) -> None:

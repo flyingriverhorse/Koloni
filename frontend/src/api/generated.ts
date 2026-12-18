@@ -10471,7 +10471,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "parked";
+            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "parked" | "went_on";
             /** Tool Call Id */
             tool_call_id: string | null;
         };

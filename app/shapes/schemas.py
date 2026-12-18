@@ -2044,7 +2044,10 @@ class QuestionOut(Out):
     options: list[str]
     # KOLONİ's own question, not the agent's: leave for a tool; its options are the only answers.
     leave: bool
-    status: Literal["pending", "answered", "cancelled", "interrupted", "superseded", "parked"]
+    # "went_on": the Orchestrator's own question, unanswered in Settings' minutes - it went on.
+    status: Literal[
+        "pending", "answered", "cancelled", "interrupted", "superseded", "parked", "went_on"
+    ]
     answer: str | None
     created_at: datetime
     answered_at: datetime | None

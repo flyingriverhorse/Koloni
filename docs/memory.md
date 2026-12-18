@@ -256,7 +256,7 @@ into Your preferences.
 put the line in with no click of yours. It reaches every agent as a wish about how to work - apart from
 your own lines, under "Noted by KOLONİ from the chat, not yet confirmed by the user:" - but where a
 line of your preferences could let something through or speak for you - Full auto's judge, the judge of
-a read outside the project, the Orchestrator answering a recipe's Ask me for you - only the
+a read outside the project - only the
 lines you confirmed count: typed into the box, kept with a click on a card, or kept with **Keep as
 mine**. The mark is kept with the line itself:
 deleting the project it was said in, or moving it, does not confirm it. On the Memory page such a line

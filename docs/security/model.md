@@ -174,10 +174,11 @@ agent. What those rules mean for a line that runs another program, an install, a
 and an MCP tool is listed in
 [Known limits](../reference/known-limits.md#work-while-youre-away). An agent's question goes to the Orchestrator,
 which answers it in its own words - never taken as yours - or asks you; it is never a card of its own: one nobody
-answers, the agent goes on without, and the chat says so. A recipe's Ask me it answers at once - an Orchestrator on a CLI only with Settings › When you're asked ›
-**When you're away** at **The Orchestrator answers what it safely can** -, and the row under
-[Decided for you](../use/decisions.md) says what it chose and why
-([Answering for you](../automation/answering-for-you.md)). A push of a woken answer goes only on
+answers, the agent goes on without, and the chat says so. Since 0.2.1 no model answers a card or a question
+for you: the Orchestrator's own question, unanswered in Settings' minutes, comes back to it, and it decides
+only what can be undone - noted under [Decided for you](../use/decisions.md) -, leaving what goes out or
+cannot be undone for you; KOLONİ's cards wait for you as ever
+([Answering for you](../automation/answering-for-you.md#when-you-are-not-at-the-screen)). A push of a woken answer goes only on
 your own message's words, through the same measured check as when you are there. A judge that gives no
 verdict gives the card, so such work waits for you; where every judge's provider has no room, the command
 goes as with the judge switched off, and the chat says so. With

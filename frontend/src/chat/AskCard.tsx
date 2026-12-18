@@ -1,7 +1,7 @@
 import { CaretDown, CaretRight, Check, Question as QuestionIcon } from '@phosphor-icons/react'
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
-import { PARKED_ENDED, shownOption } from '../agents/teamRun'
+import { PARKED_ENDED, WENT_ON, shownOption } from '../agents/teamRun'
 import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { when } from '../canvas/turns'
@@ -281,6 +281,7 @@ const ENDED: Partial<Record<Question['status'], string>> = {
   interrupted: 'not answered',
   superseded: 'asked again: its files changed since',
   parked: PARKED_ENDED,
+  went_on: WENT_ON,
 }
 
 /** In its turn, the Orchestrator's question once it is over: "Question: … / Answered: …"; opened, its options, the one given ticked. */

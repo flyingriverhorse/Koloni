@@ -63,11 +63,15 @@ export function askedSaid(
       folded?: string[]
     },
 ) {
-  // Its agents' questions go to the Orchestrator (0.2.1); `when_away` says only whether one on a CLI answers a recipe's
-  // Ask me, and a sub-agent to open waits for you at either choice - the minutes open nothing any more.
+  // Its agents' questions go to the Orchestrator (0.2.1); `when_away` says what its own question does when you do not
+  // answer it (k-soru-2), and a sub-agent to open waits for you at either choice.
   const opening = now.spawn_approval === 'never' ? '' : '; a sub-agent to open waits for you'
-  const cli = now.when_away === 'lead' ? ', on a CLI too' : ' (on a CLI it leaves it to you)'
-  const away = `Its agents’ questions go to the Orchestrator, which answers them or asks you; a recipe’s Ask me it answers at once${cli}${opening}.`
+  const minutes = now.away_minutes === 1 ? '1 minute' : `${now.away_minutes} minutes`
+  const own =
+    now.when_away === 'lead'
+      ? `its own question to you goes on after ${minutes} with no answer: it decides what can be undone, records it and leaves the rest for you`
+      : 'its own question waits for you'
+  const away = `Its agents’ questions go to the Orchestrator, which answers them or asks you; ${own}${opening}.`
   const folded = now.folded?.length ? ` Under More: ${now.folded.join('; ')}.` : ''
   return `${judgeSaid(now)} ${away} ${SPAWN[now.spawn_approval] ?? ''}${folded}`.trim()
 }

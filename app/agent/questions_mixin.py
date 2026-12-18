@@ -25,6 +25,7 @@ from app.db.models import (
     Question,
     now,
 )
+from app.db.settings_models import app_settings
 from app.llm.delivery import NOT_SENT, TAKEN, UNKNOWN
 from app.shapes.serialize import file_change_out, question_out
 from app.teams.team import quoted
@@ -51,6 +52,24 @@ ASKED_STOPPED = (
 ASKED_STOPPED_UNANSWERED = (
     "stopped: it asked the same question {count} times, and nobody answered it. KOLONİ ends its "
     "work here."
+)
+
+# The Orchestrator's own question the user did not answer in Settings' minutes (`when_away` "lead",
+# `away_minutes`): its ask_user returns this - the Orchestrator decides what can be undone, as the
+# main session in a Claude Code session does with the user away (no other model, no side call).
+AWAY_LEFT = (
+    "The user has not answered in {minutes} and may not be at the screen. Decide yourself what "
+    "can be undone and record each such decision {record}; leave what is outward or cannot be "
+    "undone (a push, a send, a delete, spending) for them; go on with the rest, and say in your "
+    "answer what you decided for them and what still waits for their word."
+)
+RECORDED = "with note_decision"
+RECORDED_IN_ANSWER = "in your answer (you have no note_decision here)"
+# ...and KOLONİ's line in the chat (kept out of the answer's fold: MessageList's `UNFOLDED`).
+WENT_ON_LINE = (
+    "You did not answer the Orchestrator's question in {minutes}: {question} - it went on "
+    "without your answer, deciding what can be undone itself; its answer says what it decided "
+    "and what waits for you."
 )
 
 # The user's own word to an agent at work, from its window (`tell_at_work`).
@@ -104,7 +123,7 @@ class QuestionsMixin:
             asked[key] = (count + 1, given or answer or "")
             return status, said
         ids: list[str] = []
-        status, output = await self._ask_user(ctx, call_id, args, ids=ids)
+        status, output = await self._ask_user(ctx, call_id, args, ids=ids, away=True)
         with self._factory() as session:
             given = session.get_one(Question, ids[0]).answer
         if given is not None:
@@ -119,12 +138,14 @@ class QuestionsMixin:
         leave: bool = False,
         ids: list[str] | None = None,
         tell: bool = True,
+        away: bool = False,
     ) -> tuple[str, str]:
         """Put a question to the user and wait, however long, for the answer. `leave`:
         the question is KOLONİ's own - may a tool run - and not the agent's; the record
         says so, and the user is shown it as such. `ids`: given, the question's id is put in it.
         `tell`: False where the caller tells the desktop itself (`_users_word`). `call_id` None:
-        a card of the turn's own, under no call."""
+        a card of the turn's own, under no call. `away`: the Orchestrator's own ask_user - not
+        answered in Settings' minutes, it returns to the Orchestrator (`_away_clock`)."""
         text, options = plan_question(args)
         with self._factory() as session:
             question = Question(
@@ -146,9 +167,15 @@ class QuestionsMixin:
         self._answers[question_id] = future
         self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
 
+        went: list[int] = []  # (its minutes, once they went with no answer: `_away_clock`)
+        stand_down = self._away_clock(future, went) if away else (lambda: None)
+
         def heard(answer: str, _waits: bool) -> None:
             # On record the moment it is given, however long the agent then stands in
-            # line for a place: an answer is not asked for twice.
+            # line for a place: an answer is not asked for twice. (None where the minutes went:
+            # no answer is the user's - `_went_unanswered`.)
+            if went:
+                return
             with self._factory() as session:
                 question = session.get_one(Question, question_id)
                 question.status, question.answer, question.answered_at = ("answered", answer, now())
@@ -159,10 +186,53 @@ class QuestionsMixin:
         try:
             answer = await self._users_word(ctx, future, heard, tell=tell)
         finally:
+            stand_down()
             self._answers.pop(question_id, None)
             # Also when it is cut short: the turn no longer waits on this question.
             self._update_run(ctx.run_id, ctx.cid, status="running")
+        if went:
+            return "succeeded", self._went_unanswered(ctx, question_id, text, went[0])
         return "succeeded", ANSWER_PREFIX + answer
+
+    def _away_clock(
+        self: "AgentRunner", asked: asyncio.Future[str], went: list[int]
+    ) -> Callable[[], None]:
+        """The Orchestrator's own question, at Settings' `when_away` "lead": after `away_minutes`
+        unanswered, it is let go (its minutes put in `went`) - the Orchestrator goes on and decides
+        what can be undone (`AWAY_LEFT`); "waits": it waits for the user. Returns its stand-down.
+        shortcut: the minutes are read as it is asked - a change in Settings counts for the next
+        question; read them again at their end if one is seen to wait on."""
+        with self._factory() as session:
+            own = app_settings(session)
+            if own.when_away != "lead":
+                return lambda: None
+            minutes = own.away_minutes
+
+        def gone() -> None:
+            if not asked.done():
+                went.append(minutes)
+                asked.set_result("")
+
+        later = self.call_later or asyncio.get_running_loop().call_later
+        return later(minutes * 60.0, gone).cancel
+
+    def _went_unanswered(
+        self: "AgentRunner", ctx: Ctx, question_id: str, text: str, minutes: int
+    ) -> str:
+        """The Orchestrator's question its minutes went by unanswered: its card closed as not
+        answered ("went_on"), KOLONİ's line in the chat (`WENT_ON_LINE`), and what its ask_user
+        returns (`AWAY_LEFT`). Its decisions are its own records (note_decision), none here."""
+        with self._factory() as session:
+            question = session.get_one(Question, question_id)
+            question.status = "went_on"
+            session.commit()
+            payload = question_out(question)
+        self.bus.emit(ctx.cid, ctx.run_id, "question.updated", payload)
+        said = f"{minutes} minute" + ("" if minutes == 1 else "s")
+        shown = lead_questions.shown(self, ctx, text)
+        self._koloni_line(ctx.cid, ctx.run_id, WENT_ON_LINE.format(minutes=said, question=shown))
+        record = RECORDED if self._at_work_open(ctx) else RECORDED_IN_ANSWER
+        return AWAY_LEFT.format(minutes=said, record=record)
 
     def answer_question(self: "AgentRunner", question_id: str, answer: str) -> bool:
         """Deliver the user's answer to the waiting agent; False if nothing waits."""
