@@ -4519,8 +4519,27 @@ def _long_prefix(word: str, names: tuple[str, ...]) -> bool:
     return len(name) > 2 and name.startswith("--") and any(one.startswith(name) for one in names)
 
 
-# grep's ways into every folder below by a long option (`--rec`, `--der`, `--dir recurse`).
-_GREP_DOWN = ("--recursive", "--dereference-recursive", "--directories")
+def _greps_down(rest: list[str]) -> bool:
+    """Whether grep's words take it into every folder below: `-r` / `-R` (in a bundle too),
+    `--recursive` / `--dereference-recursive` by any prefix (`--rec`, `--der`), and `-d` /
+    `--directories` whose value is `recurse` by any prefix (`-d rec`, `-drecurse`,
+    `--dir=recurse`) - grep takes read, skip or recurse, and refuses an unclear one (`-d r`):
+    taken as recursive, as one with no value."""
+    for at, word in enumerate(rest):
+        after = rest[at + 1 : at + 2] or [""]
+        if _cluster(word, "r") or _cluster(word, "R"):
+            return True
+        if _long_prefix(word, ("--recursive", "--dereference-recursive")):
+            return True
+        if _long_prefix(word, ("--directories",)):
+            value = word.split("=", 1)[1] if "=" in word else after[0]
+        elif _cluster(word, "d"):
+            value = word[word.index("d", 1) + 1 :] or after[0]
+        else:
+            continue
+        if "recurse".startswith(value.strip("'\"").lower()):
+            return True
+    return False
 
 
 def searches_folder(command: str) -> bool:
@@ -5160,19 +5179,7 @@ def _search_scopes(  # noqa: C901
         grep = program == "git" and _after_options(rest, _GIT_VALUE_OPTIONS)[:1] == ["grep"]
         if program in ("rg", "ripgrep") and not names:  # (no path, fed text: rg reads the pipe)
             found.append(scope("rg", handed=([], []) if piped else None))
-        elif (
-            program in _GREPS
-            and not fed
-            and any(
-                # (`-d` with any value - `-d recurse`, `-drecurse` - fails closed, as
-                # `--directories` by any prefix does: what it is told is not read)
-                _cluster(w, "r")
-                or _cluster(w, "R")
-                or _cluster(w, "d")
-                or _long_prefix(w, _GREP_DOWN)
-                for w in rest
-            )
-        ):
+        elif program in _GREPS and not fed and _greps_down(rest):
             found.append(scope("grep"))
         elif grep:
             # (git told anything before its grep - `-C ..`, `--git-dir` - asks)

@@ -2,35 +2,37 @@
 
 The decision is keyed on the TREE, not on a command's words: `tracked_away` - the links git tracks
 in the folder (index entries of mode 120000) that are links on the disk and lead out of the
-project, onto a secret's path in it or onto one asked about by its name. Where there is one, a line
-that would run unjudged (a plain read, ordinary work, a narrow rule's) is judged, told the list;
-where there is none, nothing changes. `leads_away` only adds the judge a line where a path the
-command names lands - a miss costs the judge a line, never a card - and is the best-effort look
-where no git says what the tree holds."""
+project, onto a secret's path in it, onto one asked about by its name, or up the tree. Where there
+is one, a line that would run unjudged (a plain read, ordinary work, a narrow rule's) is judged,
+told the list; where there is none, nothing changes. `leads_away` only adds the judge a line where
+a path the command names lands - a miss costs the judge a line, never a card - and is the
+best-effort look where no git says what the tree holds. Names and places are quoted as JSON
+strings (`_q`): a link's name cannot read as another entry."""
 
 import glob
 import hashlib
 import itertools
+import json
 import os
 import re
 import shlex
 import sys
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
 from app import git
 from app.shell import read_edges
 from app.shell.commands import _harm, _joined_words, _read_spellings, standing_asked
-from app.workspace import far_or_device, secret_in_project
+from app.workspace import SECRET_FOLDERS, SECRET_PAIRS, far_or_device, secret_in_project
 
-# Tracked links followed at most, and for how long: past either the tree fails closed - it counts
-# as one with links that lead away, none followed.
+# Tracked links followed at most, and for how long: past either the rest are listed by what they
+# say (`os.readlink`) as not looked at - the tree counts as one with links that lead away.
 MOST_TRACKED = 512
 FOLLOW_SECONDS = 2.0
-# What the judge is shown of the list - its first links, each name and place cut - and of a lead:
-# both together stay under the command's own limit (`risk_judge.MOST_COMMAND_CHARS`), which
-# `LEADS_UNASKED` holds them to.
+# What the judge is shown of the list - its first links, each name and place cut, then how many
+# more - and of a lead: both together stay under the command's own limit
+# (`risk_judge.MOST_COMMAND_CHARS`), which `LEADS_UNASKED` holds them to.
 MOST_SHOWN = 10
 SHOWN_CHARS = 200
 LEAD_CHARS = 1000
@@ -40,56 +42,83 @@ MOST_NAMED = 256
 # Past this many characters a path is not looked at on Windows: where long paths are off, Python's
 # own look at it fails (MAX_PATH, 260 with the drive and the end) while git and the shells read it.
 _WIN_LONGEST = 247
+# A failure of git's to list them is asked again after this long, the index as it was.
+RETRY_SECONDS = 60.0
+# Folders whose files are secrets by the pair they make (`.git/config`) or by being in one (`.ssh`):
+# a link landing in one is read through by a name no secret's (`g/config`, `g/../config`).
+_SECRET_HOMES = frozenset({pair[0] for pair in SECRET_PAIRS} | SECRET_FOLDERS)
 
 
 class Tree(NamedTuple):
     """`tracked_away`'s fact: `said` the judge's list ("" none leads away), `digest` of all of it
     ("" none), `follow` False where a path must not be followed here (a link to a share or a
-    device - a look would dial it -, or links not all looked at)."""
+    device: a look would dial it)."""
 
     said: str
     digest: str
     follow: bool = True
 
 
-# (folder, project) -> (the index's stamp, what `_listed` found by it)
-_KNOWN: dict[tuple[str, str], tuple[tuple, list[str] | str | None]] = {}
+class _Known(NamedTuple):
+    stamp: tuple  # (the index's, and each submodule's: `_stamps`)
+    links: list[str] | str | None  # (`_listed`)
+    subs: list[str]
+    when: float
+
+
+# (folder, project) -> what `_listed` found by the index's stamp; (a link's path, its own lstat,
+# the tops) -> what it says and where it lands (`_looked`)
+_KNOWN: dict[tuple[str, str], _Known] = {}
+_LOOKED: dict[tuple[str, tuple, tuple[str, ...]], str] = {}
+
+
+def _q(text: object) -> str:
+    return json.dumps(str(text), ensure_ascii=False)
 
 
 def tracked_away(root: Path, project: Path | None = None) -> Tree | None:
     """Which links git tracks in `root` (a project, or a working copy with its own index - a link
     into the `project` it is made from counts as inside) lead away; None where no git says what the
-    tree holds: no `.git` here or above, git not found, or it tracks nothing here. The tracked
-    paths are kept by the index's stamp (`_stamp`: a commit, a checkout, a `git add` rewrite it);
-    each is looked at on the disk at every call - a link git tracks but the checkout wrote as a
-    plain file (`core.symlinks=false`) is none. A link made on this machine and not added is not
-    looked at (making one by a command is a card). Fails closed - one entry that says so - where
-    git fails (kept by the stamp too), past MOST_TRACKED links or FOLLOW_SECONDS. Blocking: git
-    once a stamp, the disk at each call where it tracks links.
-    shortcut: a submodule's links are listed (`--recurse-submodules`) but kept by the top index's
-    stamp alone, and a repository inside the folder that is no submodule is not looked at; key on
-    their indexes too if that is met."""
+    tree holds: no `.git` here or above, git not found, git answering that there is no repository
+    here (or none of the user's: `safe.directory`), or it tracks nothing here. The tracked paths
+    are kept by the stamps of the index and of each submodule's (`_stamps`: a commit, a checkout,
+    a `git add`, a submodule set up rewrite one); each link is looked at on the disk at every call,
+    what it found kept by the link's own lstat (`_looked`) - a link git tracks but the checkout
+    wrote as a plain file (`core.symlinks=false`) is none. A link made on this machine and not
+    added is not looked at (making one by a command is a card). Where git fails (a time-out, an
+    error in a repository) it fails closed - one entry that says so -, asked again after
+    RETRY_SECONDS. Blocking: git once a stamp, the disk at each call where it tracks links.
+    shortcut: a repository inside the folder that is no submodule is not looked at; list its
+    links too if that is met."""
     stamp = _stamp(root)
     if stamp is None:
         return None
     key = (str(root), str(project))
     known = _KNOWN.get(key)
-    if known is None or known[0] != stamp:
+    if (
+        known is None
+        or known.stamp != _stamps(root, stamp, known.subs)
+        or isinstance(known.links, str)
+        and time.monotonic() - known.when > RETRY_SECONDS
+    ):
         if len(_KNOWN) > 256:  # (copies come and go)
             _KNOWN.clear()
-        known = _KNOWN[key] = (stamp, _listed(root))
-    paths = known[1]
-    if paths is None:
+        links, subs = _listed(root)
+        known = _KNOWN[key] = _Known(_stamps(root, stamp, subs), links, subs, time.monotonic())
+    if known.links is None:
         return None
-    if isinstance(paths, str):
-        return closed(paths)
-    if len(paths) > MOST_TRACKED:
-        return closed(f"git tracks more than {MOST_TRACKED} links here: none followed")
-    return _followed(root, project, paths)
+    if isinstance(known.links, str):
+        return closed(known.links)
+    return _followed(root, project, known.links)
 
 
 def closed(why: str) -> Tree:
     return Tree(LISTED + why, hashlib.sha256(why.encode()).hexdigest(), follow=False)
+
+
+def _stamps(root: Path, stamp: tuple, subs: list[str]) -> tuple:
+    """The index's stamp and each submodule's own (one set up later has an index of its own)."""
+    return (stamp, *(_stamp(root / sub) for sub in subs))
 
 
 def _stamp(root: Path) -> tuple | None:
@@ -117,10 +146,11 @@ def _stamp(root: Path) -> tuple | None:
     return None
 
 
-def _listed(root: Path) -> list[str] | str | None:
+def _listed(root: Path) -> tuple[list[str] | str | None, list[str]]:
     """The paths of the links git tracks in `root` (`ls-files -s`, mode 120000), each once, as
-    they are spelt (a name not UTF-8 too: `git._listed`); None where git is not found or tracks
-    nothing here; why, where git did not answer. A submodule's too, where this git lists them
+    they are spelt (a name not UTF-8 too: `git._listed`) - None where git is not found, says
+    there is no repository here or tracks nothing here; why, where it failed -, and its
+    submodules' paths (mode 160000). A submodule's links too, where this git lists them
     (`--recurse-submodules` with `-s`: else the top's alone)."""
     failed = "git could not list the links it tracks here: none followed"
     try:
@@ -137,47 +167,66 @@ def _listed(root: Path) -> list[str] | str | None:
             if code == 0:
                 break
         else:
-            return failed
+            return failed, []
     except git.Refused as exc:
-        return None if str(exc) == git.NOT_FOUND else failed
-    entries = [entry for entry in git._listed(out) if "\t" in entry]
+        # (only a time-out is a failure of a repository's: any other refusal says there is none)
+        return (failed if str(exc).startswith("git did not") else None), []
+    entries = [entry.split("\t", 1) for entry in git._listed(out) if "\t" in entry]
     if not entries:
-        return None
-    return list(
-        dict.fromkeys(entry.split("\t", 1)[1] for entry in entries if entry.startswith("120000 "))
-    )
+        return None, []
+    links = [path for mode, path in entries if mode.startswith("120000 ")]
+    subs = [path for mode, path in entries if mode.startswith("160000 ")]
+    return list(dict.fromkeys(links)), list(dict.fromkeys(subs))
 
 
 def _followed(root: Path, project: Path | None, paths: list[str]) -> Tree:
-    """Of the tracked `paths`, those that are links on the disk and lead away (`_away`), as the
-    judge's list. A link whose target is a share or a device is listed unfollowed, and then no
-    link is followed (a chain through it would dial it)."""
+    """Of the tracked `paths`, those that are links on the disk and lead away (`_looked`), as the
+    judge's list - each other one listed by what it says where it is not followed: all of them
+    where one says a share or a device (then none is followed: a chain through it would dial it),
+    those past MOST_TRACKED or FOLLOW_SECONDS. One too long to look at on Windows is listed as
+    leading away."""
     tops = [root.resolve(), *([project.resolve()] if project else [])]
-    # (one too long to look at on Windows fails closed: listed as leading away)
-    long = [f"`{path}` is too long a path to look at" for path in paths if _too_long(root / path)]
-    if long:
-        return _tree(long, follow=False)
-    links = [(path, root / path) for path in paths if _is_link(root / path)]
-    targets = [(path, _target(at)) for path, at in links]
-    far = [
-        f"`{path}` leads to {target}, a share or a device"
-        for path, target in targets
-        if far_or_device(target)
-    ]
-    if far:
-        return _tree(far, follow=False)
+    away = [f"{_q(path)} is too long a path to look at" for path in paths if _too_long(root / path)]
+    links = [(path, root / path) for path in paths if not _too_long(root / path)]
+    links = [(path, at, seen) for path, at in links if (seen := _link_stat(at)) is not None]
+    said = {path: _target(at) for path, at, _seen in links}  # (a link's own text: dials nothing)
+    if any(map(far_or_device, said.values())):
+        for path, target in said.items():
+            far = far_or_device(target)
+            away.append(
+                f"{_q(path)} "
+                + ("leads to" if far else "says it leads to")
+                + f" {_q(target)}, "
+                + ("a share or a device" if far else "not followed")
+            )
+        return _tree(away, follow=False)
     until = time.monotonic() + FOLLOW_SECONDS
-    away = []
-    for path, at in links:
-        if time.monotonic() > until:
-            return closed(f"not all of its {len(links)} links followed in time")
+    for at_most, (path, at, seen) in enumerate(links):
+        if at_most >= MOST_TRACKED or time.monotonic() > until:
+            away += [
+                f"{_q(one)} says it leads to {_q(said[one])}, not looked at"
+                for one, *_ in links[at_most:]
+            ]
+            break
+        if where := _looked(path, at, seen, tops):
+            away.append(f"{_q(path)} leads {where}")
+    return _tree(away)
+
+
+def _looked(path: str, at: Path, seen: tuple, tops: list[Path]) -> str:
+    """Where a tracked link lands away (`_away`, with its own depth: `up the tree`), kept by its
+    own lstat."""
+    key = (str(at), seen, tuple(map(str, tops)))
+    if (kept := _LOOKED.get(key)) is None:
+        if len(_LOOKED) > 4096:
+            _LOOKED.clear()
         try:
-            where = _away(at.resolve(), tops)
+            real = at.resolve()
+            where = _away(real, tops, len(PurePosixPath(path).parts) if real.is_dir() else None)
         except (OSError, ValueError, RuntimeError):  # (a loop of links, a name too long)
             where = "where it cannot be followed to its end"
-        if where:
-            away.append(f"`{path}` leads {where}")
-    return _tree(away)
+        kept = _LOOKED[key] = where
+    return kept
 
 
 def _tree(away: list[str], follow: bool = True) -> Tree:
@@ -193,11 +242,15 @@ def _too_long(path: Path) -> bool:
     return sys.platform == "win32" and len(str(path)) > _WIN_LONGEST
 
 
-def _is_link(path: Path) -> bool:
+def _link_stat(path: Path) -> tuple | None:
+    """A link's own lstat (its times, its file id), None where no link is there."""
     try:
-        return os.path.islink(path) or os.path.isjunction(path)
+        if not (os.path.islink(path) or os.path.isjunction(path)):
+            return None
+        seen = os.lstat(path)
     except (OSError, ValueError):
-        return False
+        return None
+    return (seen.st_mtime_ns, seen.st_ino, seen.st_size)
 
 
 def _target(path: Path) -> str:
@@ -209,18 +262,26 @@ def _target(path: Path) -> str:
     return said[4:] if re.match(r"\\\\\?\\[A-Za-z]:", said) else said
 
 
-def _away(real: Path, tops: list[Path]) -> str:
-    """Where a path, followed to its end (`real`), lands away from `tops` - out of them, on a
-    secret's path or on one a line naming it is asked about (`.koloni`: `_harm`) -, "" where not."""
+def _away(real: Path, tops: list[Path], depth: int | None = None) -> str:
+    """Where a path, followed to its end (`real`), lands away from `tops` - out of them; on a
+    secret's path or in a folder of secrets (`_SECRET_HOMES`: `.git`, whose `config` is one); on
+    one a line naming it is asked about (`.koloni`: `_harm`); or, for a folder link standing
+    `depth` parts below the top, up the tree: shallower than it stands, so `link/..` taken as many
+    times as the link is deep - words still inside - climbs out of the project from where it lands
+    (`here -> .`: `cat here/../x`) -, "" where not."""
     top = next((top for top in tops if real.is_relative_to(top)), None)
     if top is None:
-        return f"out of the project, to {real}"
+        return f"out of the project, to {_q(real)}"
     rel = real.relative_to(top).as_posix()
-    if secret_in_project(rel):
-        return f"to {rel}, a secret's path"
+    parts = [] if rel == "." else rel.split("/")
+    if secret_in_project(rel) or any(part.lower().rstrip(". ") in _SECRET_HOMES for part in parts):
+        return f"to {_q(rel)}, a secret's path"
     named = f"cat {shlex.quote(rel)}"
-    asked = rel != "." and (_harm(named) or standing_asked(named, False))
-    return f"to {rel}, a path asked about by its name" if asked else ""
+    if rel != "." and (_harm(named) or standing_asked(named, False)):
+        return f"to {_q(rel)}, a path asked about by its name"
+    if depth is not None and len(parts) < depth:
+        return f"up the tree, to {_q(rel)}: a `..` after it climbs out of the project"
+    return ""
 
 
 def leads_away(command: str, root: Path, cwd: str = ".", project: Path | None = None) -> str:
@@ -236,7 +297,7 @@ def leads_away(command: str, root: Path, cwd: str = ".", project: Path | None = 
         tops = [root.resolve(), *([project.resolve()] if project else [])]
         here = (root / cwd).resolve()
         if not any(here.is_relative_to(top) for top in tops):
-            return f"its folder {cwd} leads out of the project, to {here}"
+            return f"its folder {_q(cwd)} leads out of the project, to {_q(here)}"
         words = [
             word
             for word in dict.fromkeys(_joined_words(command.strip())[1:])
@@ -251,7 +312,7 @@ def leads_away(command: str, root: Path, cwd: str = ".", project: Path | None = 
         )
         for piece in itertools.islice(pieces, MOST_NAMED):
             if where := _lands(here, piece, tops):
-                lead = f"{piece} leads {where}"
+                lead = f"{_q(piece)} leads {where}"
                 return lead if len(lead) <= LEAD_CHARS else f"{lead[:LEAD_CHARS]} …cut"
     except Exception:  # noqa: BLE001  (it only informs: never a card of its own)
         return ""

@@ -24,21 +24,36 @@ from tests.test_take_in_scenarios import git, needs_git, repository
 pytestmark = needs_git
 
 
-def tracked(repo: Path, path: str, target: Path, on_disk: bool = True) -> None:
+def tracked(
+    repo: Path, path: str, target: Path, on_disk: bool = True, says: str | None = None
+) -> None:
     """A link git tracks at `path` of `repo`: its index entry and, `on_disk`, a link there - else
-    the plain file a checkout with `core.symlinks=false` writes (Windows with no symlink right)."""
+    the plain file a checkout with `core.symlinks=false` writes (Windows with no symlink right).
+    `says`: a relative link's own text (`.`, `../v2`) - a symlink of it on Linux and macOS, as a
+    clone's checkout makes; a junction to `target` on Windows (it holds a full path)."""
     blob = subprocess.run(
         ["git", "hash-object", "-w", "--stdin"],
         cwd=repo,
-        input=str(target).encode(),
+        input=(says or str(target)).encode(),
         capture_output=True,
         check=True,
     ).stdout.decode()
     git(repo, "update-index", "--add", "--cacheinfo", f"120000,{blob.strip()},{path}")
-    if on_disk:
-        link(repo / path, target)
+    if not on_disk:
+        (repo / path).write_text(says or str(target), encoding="utf-8")
+    elif says is not None and sys.platform != "win32":
+        os.symlink(says, repo / path, target_is_directory=True)
     else:
-        (repo / path).write_text(str(target), encoding="utf-8")
+        link(repo / path, target)
+
+
+def _q(text) -> str:
+    return json.dumps(str(text), ensure_ascii=False)
+
+
+def _said(at: Path) -> str:
+    """What a link says, as `tracked_away` reads it (a junction's `\\\\?\\` taken off)."""
+    return link_reads._target(at)
 
 
 @pytest.fixture
@@ -77,7 +92,7 @@ def test_a_tracked_link_out_of_the_project_flags_the_tree(repo, outside):
     tracked(repo, "out", outside)
     tree = link_reads.tracked_away(repo)
     assert tree is not None and tree.follow and tree.digest
-    assert tree.said.startswith(link_reads.LISTED + "`out` leads out of the project, to "), tree
+    assert tree.said.startswith(link_reads.LISTED + '"out" leads out of the project, to '), tree
 
 
 def test_a_checkout_that_wrote_a_plain_file_is_no_link(repo, outside):
@@ -105,8 +120,8 @@ def test_a_tracked_link_inside_the_project_flags_it_only_onto_a_secret_or_koloni
     tracked(repo, "k", repo / ".koloni")
     tree = link_reads.tracked_away(repo)
     assert tree is not None and tree.said == link_reads.LISTED + (
-        "`k` leads to .koloni, a path asked about by its name; "
-        "`neutral` leads to .ssh, a secret's path"
+        '"k" leads to ".koloni", a path asked about by its name; '
+        '"neutral" leads to ".ssh", a secret\'s path'
     )
 
 
@@ -122,7 +137,7 @@ def test_a_working_copy_is_its_own_tree_its_linked_folders_untracked(repo, outsi
     assert link_reads.tracked_away(copy, repo) == link_reads.Tree("", "")
     tracked(copy, "out", outside)
     tree = link_reads.tracked_away(copy, repo)
-    assert tree is not None and "`out` leads out of the project" in tree.said
+    assert tree is not None and '"out" leads out of the project' in tree.said
     assert link_reads.tracked_away(repo) == link_reads.Tree("", "")  # (the project's own index)
 
 
@@ -144,16 +159,16 @@ def test_the_fact_follows_the_index_and_the_disk(repo, outside, tmp_path):
 
 def test_a_link_git_tracks_anew_is_seen_once_the_index_changes(repo, outside):
     tracked(repo, "out", outside)
-    assert "`out` leads" in link_reads.tracked_away(repo).said
+    assert '"out" leads' in link_reads.tracked_away(repo).said
     # (a new path in the index: the list is read again - a list kept unread would miss it)
     tracked(repo, "more", outside)
-    assert "`more` leads" in link_reads.tracked_away(repo).said
+    assert '"more" leads' in link_reads.tracked_away(repo).said
     # (a rename of the same length: an index of the same size)
     unlink(repo / "out")
     git(repo, "rm", "-q", "--cached", "out")
     tracked(repo, "oux", outside)
     said = link_reads.tracked_away(repo).said
-    assert "`oux` leads" in said and "`out` leads" not in said
+    assert '"oux" leads' in said and '"out" leads' not in said
 
 
 def test_the_list_and_a_lead_stay_under_the_commands_own_limit():
@@ -165,32 +180,63 @@ def test_the_list_and_a_lead_stay_under_the_commands_own_limit():
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="MAX_PATH is Windows'")
-def test_a_tracked_link_too_long_to_look_at_fails_closed(repo, outside):
-    # (where long paths are off Python's own look fails past 260 while git and the shells read it)
+def test_a_tracked_link_too_long_to_look_at_is_listed_beside_the_others(repo, outside):
+    # (where long paths are off Python's own look fails past 260 while git and the shells read it:
+    # listed as leading away - an entry in the index, not even on the disk -, the others followed)
     deep = "/".join(["L" * 60] * 4) + "/out"
     blob = git(repo, "hash-object", "a.py")
     git(repo, "update-index", "--add", "--cacheinfo", f"120000,{blob},{deep}")
+    tracked(repo, "out", outside)
     tree = link_reads.tracked_away(repo)
-    assert tree is not None and not tree.follow and tree.said.startswith(link_reads.LISTED + "`L")
+    assert tree is not None and tree.follow and tree.said.startswith(link_reads.LISTED + '"L')
+    assert '"out" leads out of the project, to ' in tree.said
 
 
-def test_past_the_cap_or_where_git_fails_the_tree_fails_closed(repo, monkeypatch):
-    blob = git(repo, "hash-object", "a.py")
-    listed = "".join(f"120000 {blob}\tl{at}\n" for at in range(link_reads.MOST_TRACKED + 1))
-    subprocess.run(
-        ["git", "update-index", "--add", "--index-info"],
-        cwd=repo,
-        input=listed.encode(),
-        capture_output=True,
-        check=True,
+def test_past_the_cap_the_rest_are_listed_by_what_they_say(repo, outside, monkeypatch):
+    (repo / "pkg").mkdir()
+    tracked(repo, "a", repo / "pkg")  # (inside: followed, quiet)
+    tracked(repo, "b", outside)
+    monkeypatch.setattr(link_reads, "MOST_TRACKED", 1)
+    tree = link_reads.tracked_away(repo)
+    assert tree is not None and tree.follow  # (`leads_away` still runs: no share in play)
+    assert (
+        tree.said
+        == link_reads.LISTED + f'"b" says it leads to {_q(_said(repo / "b"))}, not looked at'
     )
-    tree = link_reads.tracked_away(repo)
-    assert tree is not None and not tree.follow
-    assert f"more than {link_reads.MOST_TRACKED} links" in tree.said
-    monkeypatch.setattr(link_reads.git, "_in", lambda *_args, **_more: (128, b"", b"fatal"))
-    git(repo, "rm", "-q", "--cached", "l0")  # (another index: listed again)
+
+
+def test_where_git_fails_the_tree_fails_closed_and_is_asked_again(repo, monkeypatch):
+    real = link_reads.git._in
+
+    def failing(where, found, *args, **more):
+        return (128, b"", b"fatal") if "ls-files" in args else real(where, found, *args, **more)
+
+    monkeypatch.setattr(link_reads.git, "_in", failing)
     tree = link_reads.tracked_away(repo)
     assert tree is not None and not tree.follow and "git could not list" in tree.said
+    # (kept for a while, the index as it was - then asked again)
+    monkeypatch.setattr(link_reads.git, "_in", real)
+    assert "git could not list" in link_reads.tracked_away(repo).said
+    monkeypatch.setattr(link_reads, "RETRY_SECONDS", -1.0)
+    assert link_reads.tracked_away(repo) == link_reads.Tree("", "")
+
+
+def test_a_time_out_fails_closed_and_no_repository_is_none(repo, tmp_path, monkeypatch):
+    def late(*_args, **_more):
+        raise link_reads.git.Refused("git did not end within 5 seconds and was stopped")
+
+    monkeypatch.setattr(link_reads.git, "_in", late)
+    assert "git could not list" in link_reads.tracked_away(repo).said
+    monkeypatch.undo()
+    # (a `.git` git does not take for a repository: an empty folder above, a file leading nowhere)
+    above = tmp_path / "above"
+    (above / ".git").mkdir(parents=True)
+    (above / "proj").mkdir()
+    assert link_reads.tracked_away(above / "proj") is None
+    lost = tmp_path / "lost"
+    lost.mkdir()
+    (lost / ".git").write_text("gitdir: ../nowhere\n", encoding="utf-8")
+    assert link_reads.tracked_away(lost) is None
 
 
 def test_a_link_to_a_share_is_listed_unfollowed(repo, outside, monkeypatch):
@@ -199,7 +245,10 @@ def test_a_link_to_a_share_is_listed_unfollowed(repo, outside, monkeypatch):
     monkeypatch.setattr(link_reads, "_target", lambda _path: "\\\\host\\share")
     tree = link_reads.tracked_away(repo)
     assert tree is not None and not tree.follow
-    assert tree.said == link_reads.LISTED + "`out` leads to \\\\host\\share, a share or a device"
+    assert (
+        tree.said
+        == link_reads.LISTED + '"out" leads to "\\\\\\\\host\\\\share", a share or a device'
+    )
 
 
 # `leads_away`: where a named path lands - the judge's line, never a card of its own.
@@ -231,10 +280,10 @@ def test_a_link_onto_a_secret_or_koloni_says_so(tmp_path):
     link(project / "neutral", project / ".ssh")
     link(project / "k", project / ".koloni")
     assert link_reads.leads_away("cat neutral/a.txt", project) == (
-        "neutral/a.txt leads to .ssh/a.txt, a secret's path"
+        '"neutral/a.txt" leads to ".ssh/a.txt", a secret\'s path'
     )
     assert link_reads.leads_away("cat k/a.txt", project) == (
-        "k/a.txt leads to .koloni/a.txt, a path asked about by its name"
+        '"k/a.txt" leads to ".koloni/a.txt", a path asked about by its name'
     )
 
 
@@ -325,3 +374,128 @@ def test_a_look_that_would_raise_or_run_long_says_nothing_and_stays_cheap(tmp_pa
     assert done.returncode == 0, done.stderr[-2000:]
     # (the last names a link out past MOST_NAMED candidates: not looked at - a miss, no card)
     assert json.loads(done.stdout) == [""] * 6
+
+
+# Review of the tree-keyed design (k-link-oku): a link landing up the tree, a decoy, a folder of
+# secrets, a submodule set up later, the list's quoting and its count.
+
+
+@pytest.mark.parametrize(
+    ("path", "says", "lands", "flagged"),
+    [
+        ("here", ".", ".", True),  # (`cat here/../x` reads beside the project)
+        ("docs/latest", "../v2", "v2", True),  # (stands 2 deep, lands 1 deep)
+        ("a/b/up", "..", "a", True),
+        ("docs/latest", "v2", "docs/v2", False),  # (a sibling: `..` climbs as the words do)
+        ("deep", "x/y", "x/y", False),  # (deeper than it stands)
+    ],
+)
+def test_a_folder_link_landing_shallower_than_it_stands_leads_up_the_tree(
+    repo, path, says, lands, flagged
+):
+    target = repo / lands
+    target.mkdir(parents=True, exist_ok=True)
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    tracked(repo, path, target, says=says)
+    tree = link_reads.tracked_away(repo)
+    rel = "." if lands == "." else lands
+    entry = f"{_q(path)} leads up the tree, to {_q(rel)}: a `..` after it climbs out of the project"
+    assert (tree.said == link_reads.LISTED + entry) if flagged else tree == link_reads.Tree("", "")
+
+
+def test_a_file_link_up_the_tree_is_no_way_up(repo):
+    # (`f/..` is no folder: the shells refuse it) - a file's link needs a right on Windows
+    (repo / "sub").mkdir()
+    blob = subprocess.run(
+        ["git", "hash-object", "-w", "--stdin"], cwd=repo, input=b"../a.py", capture_output=True
+    ).stdout.decode()
+    git(repo, "update-index", "--add", "--cacheinfo", f"120000,{blob.strip()},sub/f")
+    try:
+        os.symlink("../a.py", repo / "sub" / "f")
+    except OSError:
+        pytest.skip("no file symlink can be made here (Windows without the right)")
+    assert link_reads.tracked_away(repo) == link_reads.Tree("", "")
+
+
+def test_a_relative_symlink_out_of_the_project_is_followed(repo, outside):
+    if sys.platform == "win32":
+        pytest.skip("a relative symlink needs a right on Windows; its junction is a full path")
+    tracked(repo, "out", outside, says="../outside")
+    assert '"out" leads out of the project, to ' in link_reads.tracked_away(repo).said
+
+
+@pytest.mark.parametrize("home", [".git", ".git/hooks", ".kube", ".docker", ".ssh"])
+def test_a_link_into_a_folder_of_secrets_is_a_secrets_path(repo, home):
+    # (`cat g/config` is `.git/config`, a card when named so; `g/../config` from `.git/hooks`)
+    (repo / home).mkdir(parents=True, exist_ok=True)
+    tracked(repo, "g", repo / home)
+    assert link_reads.tracked_away(repo).said == link_reads.LISTED + (
+        f"{_q('g')} leads to {_q(home)}, a secret's path"
+    )
+
+
+def test_a_share_decoy_does_not_hide_the_other_links(repo, outside, monkeypatch):
+    # (each listed by what it says: reading a link's text dials nothing - none resolved)
+    tracked(repo, "out", outside)
+    tracked(repo, "zz", outside)
+    real = link_reads._target
+    monkeypatch.setattr(
+        link_reads, "_target", lambda at: "//host/share" if Path(at).name == "zz" else real(at)
+    )
+    monkeypatch.setattr(link_reads, "_looked", lambda *_args: pytest.fail("resolved"))
+    tree = link_reads.tracked_away(repo)
+    assert tree is not None and not tree.follow
+    assert tree.said == link_reads.LISTED + (
+        f'"out" says it leads to {_q(_said(repo / "out"))}, not followed; '
+        '"zz" leads to "//host/share", a share or a device'
+    )
+
+
+def test_a_cut_list_says_how_many_more_and_a_name_cannot_forge_an_entry(repo, outside):
+    names = [f"o{at}" for at in range(link_reads.MOST_SHOWN + 2)]
+    # (a `"` is no name on Windows: there a backtick and `; ` try it)
+    names[0] = 'a` is a plain folder; "docs' if sys.platform != "win32" else "a` x; `docs"
+    for name in names:
+        tracked(repo, name, outside)
+    said = link_reads.tracked_away(repo).said
+    assert said.endswith("; and 2 more")
+    assert _q(names[0]) + " leads out of the project" in said
+
+
+def test_a_submodule_set_up_after_the_first_look_is_looked_at(repo, outside, tmp_path):
+    inner = tmp_path / "inner"
+    inner.mkdir()
+    (inner / "x.txt").write_text("x\n", encoding="utf-8")
+    repository(inner)
+    tracked(inner, "lnk", outside, on_disk=False)
+    git(inner, "commit", "-q", "-m", "a link")
+    file_ok = ("-c", "protocol.file.allow=always")
+    git(repo, *file_ok, "submodule", "add", "-q", inner.as_posix(), "sub")
+    git(repo, "commit", "-q", "-m", "sub")
+    git(repo, "submodule", "deinit", "-q", "-f", "sub")
+    assert link_reads.tracked_away(repo) == link_reads.Tree("", "")
+    git(repo, *file_ok, "submodule", "update", "-q", "--init")
+    os.remove(repo / "sub" / "lnk")  # (a plain file or a symlink as the checkout wrote it)
+    link(repo / "sub" / "lnk", outside)
+    assert '"sub/lnk" leads out of the project' in link_reads.tracked_away(repo).said
+
+
+def test_a_warm_look_does_not_follow_a_link_again(repo, outside, monkeypatch):
+    tracked(repo, "out", outside)
+    first = link_reads.tracked_away(repo)
+    monkeypatch.setattr(link_reads, "_away", lambda *_args: pytest.fail("followed again"))
+    assert link_reads.tracked_away(repo) == first
+
+
+def test_a_nul_in_a_path_is_no_path_on_any_python(monkeypatch):
+    # (POSIX's realpath on 3.13+ raises on a NUL: the judge's "fine" on such a line crashed its
+    # turn - `risk_judge.on_disk`)
+    real = os.path.realpath
+
+    def realpath(path, *args, **more):
+        if "\x00" in os.fspath(path):
+            raise ValueError("embedded null byte")
+        return real(path, *args, **more)
+
+    monkeypatch.setattr(os.path, "realpath", realpath)
+    assert risk_judge.on_disk(Path.cwd(), "rm a\x00b") is False

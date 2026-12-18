@@ -331,27 +331,38 @@ messages.
   this machine's secret variables, secrets given in the chat and values it knows by their shape (an
   `API_KEY=…` or `aws_secret_access_key = …` line, the password in `postgres://user:pw@…`) - not every
   value (`PASSWORD=hunter2` passes). A line that names the file (`git show HEAD:.env`) waits on a card.
-- Where git tracks a link in the folder that leads out of the project, or onto a secret-named folder
-  or `.koloni` in it (a cloned repository's symlink), every command there that would run unjudged - a
-  plain read such as `cat out/data.txt` or `ls out`, ordinary work such as `pytest`, `ruff check .`,
-  `git add .` or `git diff`, a line a narrow **Always run** rule covers - goes to Full auto's judge,
-  whatever its words, told the list of those links and, where KOLONİ finds it, where a path the
-  command names lands. Your own test command does not. What still holds:
+- Where git tracks a link in the folder that leads out of the project, onto a secret-named folder in it
+  (`.ssh`, `.git`, `.kube`, `.docker` and what is inside them) or onto `.koloni`, or up the tree - a
+  folder link that lands shallower than it stands (`here` -> `.`), so `cat here/../x` reads beside the
+  project - (a cloned repository's symlink), every command there that would run unjudged - a plain read
+  such as `cat out/data.txt` or `ls out`, ordinary work such as `pytest`, `ruff check .`, `git add .` or
+  `git diff`, a line a narrow **Always run** rule covers - goes to Full auto's judge, whatever its words,
+  told those links (the first 10, then how many more) and, where KOLONİ finds it, where a path the
+  command names lands. Your own test command does not. Such a line is asked once a turn (again once a
+  link is re-pointed), and neither refused unasked nor let by for the turn's refusals. What still holds:
     - With the judge off it runs, as `cat ../outside/x` does - though naming the secret-named place
-      itself (`cat .ssh/config`) waits on a card.
+      itself (`cat .ssh/config`) waits on a card. Where no judge model can be asked at all it runs too;
+      where one cannot be asked right now (the turn past its token limit), it is a card as any judged
+      line is.
     - A link made on this machine and not added to git is not looked at: a venv's `bin/python`,
       `node_modules/.bin`, a junction you made by hand. Making one by a command is asked on a card;
-      one you let through there, or one an unpacked archive or another program made, lets a plain
-      read through it run unjudged. A link git tracks that the checkout wrote as a plain file
-      (Windows without the right to make symlinks, `core.symlinks=false`) is no link.
-    - What git tracks is read again each time its index changes (a commit, a checkout, a `git add`);
-      the links themselves are looked at before each command is judged, not again as it starts: one
-      re-pointed in between, by another program at the same moment, is not seen. A submodule's links
-      are listed (where your git lists them with the project's) but read again only when the
-      project's own index changes; a repository inside the project that is no submodule of it is not
-      looked at. Past 512 tracked links, past a path too long to look at on Windows, or where git
-      does not answer, every such command is judged, none followed - until the index next changes,
-      where git failed once.
+      one you let through there, or one an unpacked archive, a package's install script or another
+      program made, lets a plain read through it run unjudged. So does a link in a repository inside
+      the project that is no submodule of it (one an agent's `git clone` put there). A link git tracks
+      that the checkout wrote as a plain file (Windows without the right to make symlinks,
+      `core.symlinks=false`) is no link.
+    - What git tracks is read again each time its index or a submodule's changes (a commit, a
+      checkout, a `git add`, a submodule set up); the links themselves are looked at before each
+      command is judged, not again as it starts: one re-pointed in between, by another program at the
+      same moment, is not seen. A submodule's links are listed where your git lists them with the
+      project's. Past 512 tracked links, or past 2 seconds of following them, the rest are listed by
+      what they say, not followed. A link whose target is a network share or a device is listed by
+      what it says and nothing is followed then - every other link is listed by what it says too.
+      Where git fails in a repository (it does not answer in time), every such command is judged, the
+      list saying so, and git is asked again a minute later; a `.git` git does not take for a
+      repository (an empty one above the project, one not yours) counts as no git.
+    - A link whose name or target reads like orders to a model makes every such command in that folder
+      a card, the judge not asked.
     - A **Run** or **Don't ask about this line again here** kept for a line in such a folder holds
       only while git's links there lead where they did.
     - In a folder with no git, or where git tracks nothing, KOLONİ follows the paths a command names,

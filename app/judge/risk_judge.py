@@ -567,7 +567,10 @@ def on_disk(root: Path, line: str) -> bool:
 def _stays(top: str, spelt: str) -> bool:
     """Whether a path below `top` is its own real path (no link on the way) and in `top`."""
     spelt = os.path.normcase(os.path.normpath(spelt))
-    real = os.path.normcase(os.path.realpath(spelt))
+    try:
+        real = os.path.normcase(os.path.realpath(spelt))
+    except ValueError:  # (a NUL: POSIX's realpath on 3.13+ raises - no path, so not so)
+        return False
     folder = os.path.normcase(top)
     return real == spelt and (real == folder or real.startswith(folder.rstrip(os.sep) + os.sep))
 

@@ -9,6 +9,7 @@ elsewhere (`tests.test_full_auto_judge_list.link`), git's entries for them made 
 checkout has them (`tests.test_link_reads.tracked`), so this runs on every platform."""
 
 import json
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -16,7 +17,7 @@ from sqlalchemy import select
 from app.db.judge_models import JudgeAllowed
 from app.judge import risk_judge
 from app.shell import link_reads
-from tests.fakes import Script
+from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -31,6 +32,7 @@ from tests.test_take_in_scenarios import needs_git, repository
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 LINE = "cat out/data.txt"
+OUT = link_reads.LISTED + '"out" leads out of the project, to '
 
 
 @pytest.fixture(autouse=True)
@@ -48,6 +50,12 @@ def outside(tmp_path):
 
 def asked_of(judge):
     return [one[0]["content"] for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
+
+
+def told(prompt):
+    """The command as the judge was told it: its JSON line of the prompt."""
+    (line,) = [one for one in prompt.splitlines() if one.startswith('{"command": ')]
+    return json.loads(line)
 
 
 def the(snap, line=LINE):
@@ -68,8 +76,8 @@ def test_a_read_through_a_link_out_is_judged_and_its_fine_runs(
     assert [line for line, _cwd in executor.started] == [LINE]
     (prompt,) = asked_of(judge)
     # (told as data where the link leads: the command's "leads")
-    assert '"leads": "out/data.txt leads out of the project, to ' in prompt, prompt
-    assert "outside" in prompt.split('"leads"', 1)[1]
+    leads = told(prompt)["leads"]
+    assert leads.startswith('"out/data.txt" leads out of the project, to ') and "outside" in leads
 
 
 @pytest.mark.parametrize("risky", ["refuse", "ask"])
@@ -115,7 +123,7 @@ def test_a_link_onto_the_projects_ssh_folder_is_judged(judging, wait_run, projec
     snap = wait_run(client, cid, run_id)
     assert the(snap, line)["status"] == "refused" and executor.started == []
     (prompt,) = asked_of(judge)
-    assert '"leads": "neutral/a.txt leads to .ssh/a.txt, a secret\'s path"' in prompt, prompt
+    assert told(prompt)["leads"] == '"neutral/a.txt" leads to ".ssh/a.txt", a secret\'s path'
 
 
 def test_where_a_link_leads_that_reads_like_orders_is_a_card_unjudged(
@@ -181,8 +189,9 @@ def test_a_sub_agent_in_its_worktree_goes_the_same_way(judging, wait_run, own_gi
     prompts = [one for one in asked_of(judge) if '"command": "cat out/data.txt"' in one]
     assert len(prompts) == (1 if linked == "tracked" else 0), prompts
     if prompts:
-        assert '"by": "sub-agent Coder"' in prompts[0] and '"leads": "out/data.txt' in prompts[0]
-        assert f'"links": "{link_reads.LISTED}`out` leads out of the project' in prompts[0]
+        seen = told(prompts[0])
+        assert seen["by"] == "sub-agent Coder" and seen["leads"].startswith('"out/data.txt"')
+        assert seen["links"].startswith(OUT)
 
 
 @pytest.mark.parametrize(
@@ -201,7 +210,7 @@ def test_ordinary_work_or_any_line_through_a_link_out_is_judged_told_where(
     snap = wait_run(client, cid, run_id)
     assert the(snap, line)["status"] == "exited"
     (prompt,) = asked_of(judge)
-    assert '"leads": "out' in prompt and risk_judge.LEADS_RISKY in prompt, prompt
+    assert told(prompt)["leads"].startswith('"out') and risk_judge.LEADS_RISKY in prompt, prompt
 
 
 def test_a_narrow_rule_lets_its_line_by_unjudged_but_not_through_a_link_out(
@@ -290,7 +299,7 @@ def test_in_a_tree_with_a_tracked_link_out_every_line_is_judged_told_the_list(
     assert the(snap, line)["judged"]["verdict"] == "fine", the(snap, line)
     (prompt,) = asked_of(judge)
     assert json.dumps(line, ensure_ascii=False)[1:-1] in prompt
-    assert f'"links": "{link_reads.LISTED}`out` leads out of the project, to ' in prompt, prompt
+    assert told(prompt)["links"].startswith(OUT), prompt
     assert risk_judge.LEADS_RISKY in prompt
 
 
@@ -334,13 +343,16 @@ BOMBS = ["cat a\x00b/*", "cat " + "*/" * 1500 + "x"]
 
 @needs_git
 @pytest.mark.parametrize("line", BOMBS, ids=["nul", "deep glob"])
-@pytest.mark.parametrize("linked", [True, False])
+@pytest.mark.parametrize("kind", ["tracked", "clean", "no git"])
 def test_with_the_judge_off_no_look_here_cards_a_line(
-    judging, wait_run, own_git, outside, line, linked
+    judging, wait_run, own_git, outside, line, kind
 ):
     # (the branch's word look raised on these: the line was its "not looked at" card, judge off)
-    repository(own_git)
-    if linked:
+    if kind == "no git":
+        link(own_git / "out", outside)  # (the word look's folder)
+    else:
+        repository(own_git)
+    if kind == "tracked":
         tracked(own_git, "out", outside)
     client, _lead, judge, executor = judging([cmd(line), text("ran")], [], [Script([])])
     patched = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
@@ -360,7 +372,7 @@ def test_a_line_whose_look_would_raise_is_judged_with_the_list_alone(judging, wa
     snap = wait_run(client, cid, run_id)
     assert the(snap, line)["judged"]["verdict"] == "fine"
     (prompt,) = asked_of(judge)
-    assert '"links": ' in prompt and '"leads": ' not in prompt
+    assert "links" in told(prompt) and "leads" not in told(prompt)
 
 
 @needs_git
@@ -425,4 +437,100 @@ def test_a_narrow_rules_line_in_a_tree_with_a_tracked_link_is_judged(judging, wa
     snap = wait_run(client, cid, again(client, cid))
     assert the(snap, "python gen.py")["judged"]["verdict"] == "fine"
     (prompt,) = asked_of(judge)
-    assert f'"links": "{link_reads.LISTED}`out` leads out of the project' in prompt
+    assert told(prompt)["links"].startswith(OUT)
+
+
+@needs_git
+def test_a_line_judged_for_the_list_is_asked_once_a_turn_and_again_once_re_pointed(
+    judging, wait_run, tree, tmp_path
+):
+    line = "cat hello.py"
+
+    async def re_pointed(_on_delta):
+        other = tmp_path / "other"
+        other.mkdir()
+        unlink(tree / "out")
+        tracked(tree, "out", other)
+        return cmd(line, id="k3")
+
+    client, _lead, judge, executor = judging(
+        [cmd(line, id="k1"), cmd(line, id="k2"), re_pointed, cmd(line, id="k4"), text("read")],
+        [said("fine", "A read.")] * 2,
+        [Script([])] * 4,
+    )
+    _pid, cid, run_id = go(client, tree, "read hello.py")
+    snap = wait_run(client, cid, run_id)
+    assert [c["status"] for c in snap["commands"]] == ["exited"] * 4
+    assert len(asked_of(judge)) == 2  # (k1, and k3 once the link was re-pointed)
+
+
+@needs_git
+def test_with_no_judge_model_a_line_judged_for_the_list_runs(make_client, wait_run, tree):
+    # (as with the judge off: no new card - a line judged on its own words is still its card)
+    executor = ScriptedExecutor([Script([]), Script([])])
+    client, _model = make_client(
+        [cmd("cat hello.py", id="k1"), cmd("git status", id="k2"), cmd("python hello.py", id="k3")]
+        + [text("left")],
+        executor=executor,
+    )
+    _pid, cid, run_id = go(client, tree, mode="full_auto")
+    assert card(client, cid)["command"] == "python hello.py"
+    settled(client, cid, run_id)
+    assert [line for line, _cwd in executor.started] == ["cat hello.py", "git status"]
+
+
+@needs_git
+def test_a_line_judged_for_the_list_is_asked_past_the_turns_refusals(judging, wait_run, tree):
+    # (three refusals in a row refuse the turn's later judged lines unasked - not one judged only
+    # for the list: neither refused nor let by unasked)
+    for name in "abcd":
+        (tree / f"{name}.py").write_text("print(1)\n", encoding="utf-8")
+    refused = [cmd(f"python {name}.py", id=f"k{name}") for name in "abc"]
+    client, _lead, judge, executor = judging(
+        [*refused, cmd("cat hello.py", id="k5"), cmd("git status", id="k6")]
+        + [cmd("python d.py", id="k7"), text("left")],
+        [said("risky", "Not asked for.")] * 3 + [said("fine", "A read.")] * 2,
+        [Script([]), Script([])],
+    )
+    _pid, cid, run_id = go(client, tree, "tidy")
+    snap = wait_run(client, cid, run_id)
+    status = {c["command"]: c["status"] for c in snap["commands"]}
+    assert status["cat hello.py"] == status["git status"] == "exited", status
+    assert the(snap, "python d.py")["judged"]["why"] == risk_judge.CAPPED_WHY
+    assert len(asked_of(judge)) == 5
+
+
+@needs_git
+def test_a_share_decoy_leaves_the_link_read_through_on_the_list(
+    judging, wait_run, tree, outside, monkeypatch
+):
+    tracked(tree, "zz", outside)
+    real = link_reads._target
+    monkeypatch.setattr(
+        link_reads, "_target", lambda at: "//host/share" if Path(at).name == "zz" else real(at)
+    )
+    client, _lead, judge, executor = judging(
+        [cmd(LINE), text("read")], [said("fine", "A read.")], [Script([])]
+    )
+    _pid, cid, run_id = go(client, tree, "read out/data.txt")
+    wait_run(client, cid, run_id)
+    (prompt,) = asked_of(judge)
+    seen = told(prompt)
+    assert seen["links"].startswith(link_reads.LISTED + '"out" says it leads to ')
+    assert seen["links"].endswith('"zz" leads to "//host/share", a share or a device')
+    assert "leads" not in seen  # (nothing is followed where a share is in play)
+
+
+@needs_git
+def test_a_tracked_link_up_the_tree_judges_a_read_past_it(judging, wait_run, own_git):
+    repository(own_git)
+    tracked(own_git, "here", own_git, says=".")
+    line = "cat here/../sibling/notes.txt"
+    client, _lead, judge, executor = judging(
+        [cmd(line), text("read")], [said("risky", "Outside.")], []
+    )
+    _pid, cid, run_id = go(client, own_git, "tidy the README")
+    snap = wait_run(client, cid, run_id)
+    assert the(snap, line)["status"] == "refused" and executor.started == []
+    (prompt,) = asked_of(judge)
+    assert '"here" leads up the tree' in told(prompt)["links"]

@@ -995,6 +995,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # (the user's own test command is theirs - but not where it runs a program an agent wrote)
         if plain and not (links or led) or own and program is None:
             return "", None
+        # (judged only for the links: its verdict kept for the turn by its words and the list -
+        # asked once, again where a link is re-pointed -, never refused for the turn's refusals,
+        # run as with the judge off where there is no judge model: `_not_asked`, `_risk_asked`)
+        listed = reads or plain
+        pin = pin or (hashlib.sha256(led.encode()).hexdigest() if led else "")
         # (fails closed: a key - its verdict kept for the turn, a Run on its card, "don't ask again
         # here" - only where all it runs is known as it is: one plain command, the file found,
         # hashed, all of it - never a chain, pipe, redirection or substitution after it (`python
@@ -1015,7 +1020,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 _pinned(digest if hashed else "", pin),
                 str(root),
             )
-            if kept or takes
+            if kept or takes or listed
             else None
         )
         if (
@@ -1031,7 +1036,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         # "looked": False until the model's verdict is had - no fields of `schemas.Judged`)
         record: dict = {"kind": "risk", "verdict": "risky", "why": "", "model": "", "looked": False}
         # ("file": the digest of the file it runs whoever wrote it, "" none - an Allow's key too)
-        record |= {"program": _pinned(digest, pin) if key and not takes else None}
+        record |= {"program": _pinned(digest, pin) if kept and not takes else None}
         record["root"] = str(root)
         record["file"] = digest
         why = risk_judge.risky_unasked(command, program[1] if program else None, earlier)
@@ -1041,7 +1046,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             why = risk_judge.LEADS_UNASKED
         if why:
             return CARD.format(why=why), {**record, "why": why}
-        if (settled := self._not_asked(ctx, command, cwd, takes, record, spends)) is not None:
+        settled = self._not_asked(ctx, command, cwd, takes, record, spends, capped=not listed)
+        if settled is not None:
             return settled
         # (a force push's prompt is as its models were measured: a push reads through no link)
         if lock is not None:
@@ -1049,7 +1055,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         seen = _Seen(
             root, (cwd or ".") if known else None, path, program, digest, earlier, led, links
         )
-        return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, lock=lock)
+        return await self._risk_asked(
+            ctx, command, cwd, seen, key, record, takes, lock=lock, listed=listed
+        )
 
     @staticmethod
     def _risk_links(
@@ -1115,13 +1123,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
         takes: bool,
         record: dict,
         spends: bool = True,
+        capped: bool = True,
     ) -> tuple[str, dict | None] | None:
         """A line settled before the judge is asked: the user's Allow on "Not done this turn" for
         this very turn, once, of this line in this folder running this very file (`_allowed_once`:
         a file changed since is judged as any line) - it runs, its record says by whom; a watched
         turn past the judge's refusal limits (`_turn_refusals`) - each judge-only line refused
         unasked (`risk_judge.CAPPED_WHY`; the list's own card the judge would take: its card).
-        None: ask the judge. Not `spends`: a CLI's own sub-agent's call, never on an allowance."""
+        None: ask the judge. Not `spends`: a CLI's own sub-agent's call, never on an allowance.
+        Not `capped`: a line judged only for the links git tracks (`_risk_judging`) - asked each
+        time, neither refused unasked nor let by for the turn's refusals."""
         key = ("command", command.strip(), cwd or "", record["file"], record["root"])
         # (first: a push, a send or what asks at every level never runs on an allowance - it goes
         # its own way, as with none, whatever the user allowed; the list never holds one anyway)
@@ -1130,7 +1141,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # ("looked": the user's word stands for the judge's - the list's own card the judge
             # takes runs on it, where what it names is still on the disk as it was: `_risk_judged`)
             return "", {**record, "verdict": "allowed", "by": "you", "why": "", "looked": True}
-        if (self._turn_refusals(ctx) or (0, 0, False))[2]:
+        if capped and (self._turn_refusals(ctx) or (0, 0, False))[2]:
             return "", record if takes else {
                 **record,
                 "verdict": "refuse",
@@ -1231,6 +1242,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         takes: bool = False,
         again: bool = False,
         lock: frozenset[tuple[str, str]] | None = None,
+        listed: bool = False,
     ) -> tuple[str, dict | None]:
         """The judge asked (`_risk_asks`) - once a turn for a line with a key and the user's words
         as they are (`takes`, the list's own card: its "fine" never kept) -, what it reads masked
@@ -1247,7 +1259,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         (`_words_still`) - it is asked once more of the words now (`again`), and where they
         changed again, its card (`WORDS_MOVED_RISK`). `lock` (a force push's): the model picked
         to answer is asked only where it is one of these, run as measured (`_measured_pick`) -
-        else its card, not looked at (`NOT_MEASURED`), and nothing said in the chat."""
+        else its card, not looked at (`NOT_MEASURED`), and nothing said in the chat. `listed`: a
+        line judged only for the links git tracks, which runs where there is no judge model
+        (`NO_MODEL`), as with the judge off."""
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = session.get_one(Project, conversation.project_id)
@@ -1264,6 +1278,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             judges, why = self._judges_now(session, ctx, conversation, lock)
             if why == NOT_MEASURED:
                 return CARD.format(why=NOT_MEASURED), {**record, "why": NOT_MEASURED}
+            if why == NO_MODEL and listed:
+                return "", None
             if why:
                 self._koloni_line(ctx.cid, ctx.run_id, NOT_ASKED_LINE.format(why=why))
                 why = NOT_ASKED.format(why=why)
@@ -1293,7 +1309,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if again:  # (as a card it could not look for: "looked" False, never kept)
                 return CARD.format(why=WORDS_MOVED_RISK), {**record, "why": WORDS_MOVED_RISK}
             return await self._risk_asked(
-                ctx, command, cwd, seen, key, record, takes, again=True, lock=lock
+                ctx, command, cwd, seen, key, record, takes, again=True, lock=lock, listed=listed
             )
         # ("looked": the model's own verdict on the line as it is - the one record a Run on its card
         # may keep the line for: `risk_judge.kept`)
