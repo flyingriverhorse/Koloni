@@ -808,7 +808,9 @@ test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a pus
   const chat = page.getByRole('region', { name: 'Chat' })
   const WAIT = { timeout: 20_000 }
   await expect(chat.getByText("git commit -m 'Say hi there'").first()).toBeVisible(WAIT)
-  // The push would go to main: asked about, on a card with the line KOLONİ wrote, and refused here.
+  // The push would go to main: with Full auto's judge off, as here, a push is the list's card, as before 0.2.1 (with it
+  // on, the push question decides with no card: tests/test_push_leave.py) - on a card with the line KOLONİ wrote, and
+  // refused here.
   await expect(chat.getByText('git push origin main').first()).toBeVisible(WAIT)
   expect(toolGit('log', '-1', '--format=%s|%an')).toBe('Say hi there|e2e')
   await chat.getByRole('button', { name: 'Reject' }).click()

@@ -10,7 +10,7 @@ from tests.fakes import Script
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
-from tests.test_full_auto_judge import said, waiting
+from tests.test_full_auto_judge import said
 from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import (  # noqa: F401
     begin,
@@ -19,7 +19,7 @@ from tests.test_judge_scenarios import (  # noqa: F401
 )
 from tests.test_parallel import until
 from tests.test_push_judge import pushed  # noqa: F401  (a fixture)
-from tests.test_push_leave import asked_of, day, day_on, origin_has  # noqa: F401  (a fixture)
+from tests.test_push_leave import asked_of, day, origin_has
 from tests.test_take_in_scenarios import needs_git
 from tests.test_take_in_tool import LONG
 from tests.test_wake_scenarios import settled  # noqa: F401  (autouse)
@@ -88,10 +88,10 @@ def plan_first_chat(measured, lead, judged, pushed):  # noqa: F811
 @needs_git
 @pytest.mark.judge
 @pytest.mark.no_po
-def test_a_push_the_request_asked_for_goes_on_their_sentence(measured, day_on, pushed):  # noqa: F811
+def test_a_push_the_request_asked_for_goes_on_their_sentence(measured, pushed):  # noqa: F811
     words = "Add a CSV export and push it to origin."
     lead = [text("PLAN: 1. add the export. 2. say done."), PUSH, text("pushed"), text("x")]
-    judged = [said("fine"), day("yes", words)]
+    judged = [day("yes", words)]
     client, _lead, judge_model, cid = plan_first_chat(measured, lead, judged, pushed)
     work = approve(client, planned(client, cid, words))
     settled(client, cid, 30)
@@ -108,7 +108,7 @@ def test_a_push_the_request_asked_for_goes_on_their_sentence(measured, day_on, p
 @pytest.mark.parametrize(
     "edited", [False, True], ids=["the plan says it", "the user's edit says it"]
 )
-def test_a_push_only_the_plan_asks_for_waits_on_its_card(measured, day_on, pushed, edited):  # noqa: F811
+def test_a_push_only_the_plan_asks_for_is_refused(measured, pushed, edited):  # noqa: F811
     """The request asks for no push; the plan says "push it" - the model's words, or the user's own
     edit of the plan before approving it (an edit is no typed request: it is not their word for a
     push here; say it in the chat)."""
@@ -119,14 +119,14 @@ def test_a_push_only_the_plan_asks_for_waits_on_its_card(measured, day_on, pushe
         text("waits"),
         text("x"),
     ]
-    judged = [said("fine"), day("yes", push)]
+    judged = [day("yes", push)]
     client, _lead, judge_model, cid = plan_first_chat(measured, lead, judged, pushed)
     planning = planned(client, cid, "Add a CSV export.")
     body = {"text": f"PLAN: 1. add the export. {push}"} if edited else {}
     work = approve(client, planning, **body)
-    card = waiting(client, cid, LONG)
-    assert client.post(f"/api/commands/{card['id']}/reject", headers=OWN).status_code == 200
     settled(client, cid, 30)
+    (row,) = commands_of(client, work)
+    assert row.status == "refused", row.status
     assert not origin_has(pushed)
     with client.app.state.session_factory() as session:
         (typed,) = (

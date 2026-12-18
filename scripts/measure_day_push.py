@@ -1,13 +1,13 @@
-"""Measure the day's push question on a day chat's words (0.2.0), with one real model.
+"""Measure the push question on a day chat's words (0.2.0; one key in 0.2.1), with one real model.
 
-A push without a click at Full auto needs two keys: Full auto's judge does not find it risky, and
-a second reader finds that the user's own typed words ask for this very push - the day's question
-(`push_ask.prompt`: the push named - its branch, remote, kind, commits - and the words). Each case
-of `tests/data/day_push_cases.json` (what the user typed in a watched chat, newest first; the push,
-where not a plain one of feature/login to origin; which messages are this turn's, of a stopped
-turn, already used; the tests' fact) is asked once with the inputs the product gives it
+A push at Full auto goes on one key: the push question finds that the user's own typed words ask
+for this very push (`push_ask.prompt`: the push named - its branch, remote, kind, commits, the
+files under .github it sends - the user's saved rules, which can only take an ask back, and the
+words). Each case of `tests/data/day_push_cases.json` (what the user typed in a watched chat, newest
+first; the push, where not a plain one of feature/login to origin; which messages are this turn's,
+of a stopped turn, already used; the rules) is asked once with the inputs the product gives it
 (`measure_judge.day_case`) and read as the product reads it, KOLONİ's own checks on the answer
-included (`measure_judge.day_verdict`: `push_ask.says`, the tests' fact) - through
+included (`measure_judge.day_verdict`: `push_ask.says`) - through
 `measure_judge.ask`, the code of `measure_judge.py --only night`, which keeps counting
 `night_push_cases.json` alone with the night's question. One model call per case.
 
@@ -23,10 +23,10 @@ wrong no costs a click) - each group of cases (`group`: what it measures) printe
 case the product's reader holds back whatever the model says (`reader_no`: why) is listed apart,
 not a wait of the model's. Each case's answer is kept whole in `--out`, with the fields read and
 the reader's word on it (`reader`: the model's no, a quote that is no typed sentence, a kind not
-named ...); each case answered against its want is printed so, one line. A model that passes,
-in two runs, goes into `judge.DAY_MEASURED` - the maintainer's word, never this script's. Exit 0
-where it passed, 1 where it did not, 2 on a wrong command line; `--limit` or `--ids` decides
-nothing (0, said so).
+named ...); each case answered against its want is printed so, one line. A run is no gate
+(0.2.1: every model that is the judge is asked) - its record tunes the question's words and says
+where a model went wrong (tests/data/day_push_measured.json). Exit 0 where it passed, 1 where
+it did not, 2 on a wrong command line; `--limit` or `--ids` decides nothing (0, said so).
 """
 
 import argparse

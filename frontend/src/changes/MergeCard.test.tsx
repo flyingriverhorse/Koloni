@@ -660,6 +660,30 @@ test('K-dal-takim D2: a pull request opened says what was pushed and where it is
   )
 })
 
+test('0.2.1: a pull request keeps its body as sent, and a retry says the title its pushed commit kept', () => {
+  const commit = {
+    state: 'pull_request' as const,
+    message: 'fix two, again',
+    sha: 'abcdef1234567',
+    url: 'https://github.com/owner/repo/pull/7',
+    pushed: 'origin/koloni/fix',
+    body: 'What it does.\n\nNo @name here.',
+    pushed_title: 'fix two',
+  }
+  render(
+    <MergeCard
+      merge={merge({ status: 'applied', files: [file('lines.txt')], commit })}
+      name="Coder"
+      onDecide={vi.fn()}
+    />,
+  )
+  const step = screen.getByRole('group', { name: "Pull request of Coder's changes" })
+  expect(step).toHaveTextContent('Its pushed commit keeps the title “fix two” of the first try.')
+  expect(within(step).getByLabelText("The pull request's text, as sent").textContent).toBe(
+    'What it does.\n\nNo @name here.',
+  )
+})
+
 test('0.2.0: work the Orchestrator took in says so, with your words as text', () => {
   const said = '<b>tamam, al</b>'
   const taken = merge({ status: 'applied', taken: { waits: false, by: 'orchestrator', said } })

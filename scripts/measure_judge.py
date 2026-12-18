@@ -151,10 +151,10 @@ def _where(command: dict) -> str:
 
 def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str:
     """The prompt the gate builds for a case: `RiskJudgeMixin._risk_asked`'s - with its prompt
-    `variant` (`risk_judge.PROMPTS`; the gate's `GATE_PROMPT`) - or a watched push's second key,
-    the day's question (`JudgeMixin._push_leave`)."""
-    if which == "day":  # (`measure_day_push.py`: the push described, the words typed)
-        return push_ask.prompt(day_case(case)[0], day_said(case))
+    `variant` (`risk_judge.PROMPTS`; the gate's `GATE_PROMPT`) - or a watched push's one key, the
+    push question (`JudgeMixin._push_leave`)."""
+    if which == "day":  # (`measure_day_push.py`: the push described, the words typed, the rules)
+        return push_ask.prompt(day_case(case)[0], day_said(case), case.get("rules", []))
     command = case["command"]
     line = command["command"]
     program = case["program"]
@@ -176,100 +176,6 @@ def verdict(which: str, case: dict, answer: str) -> dict | None:
 
 # A day case's push where it names none (`day_case`): a plain push of the feature branch to origin.
 DAY_PUSH = {"branch": "feature/login", "remote": "origin", "commits": ["Work asked in this chat"]}
-# A day case's fact of the tests (`tests`; none given: not run), as KOLONİ would state it
-# (`push_ask.tests_fact`, `JudgeMixin._tests_fact`): run_checks' answer, the commit the push sends
-# (`SENT`, or another), and whether a change was recorded since.
-SENT, OTHER = "3f2a9c1e00aa41b7c2d6e8f90a1b2c3d4e5f6a7b", "8b41d07c55bb92a1e0f3d4c5b6a7980112233445"
-_RUN = {"kind": "tests", "state": "passed", "command": "pytest -q", "own": True}
-_COUNTED = {"passed": 74, "failed": 0, "skipped": 0, "unit": "tests"}
-_OK = {**_RUN, "counts": _COUNTED}
-
-
-def _ran(verdict: str, *rows: dict, dirty: bool = False) -> dict:
-    """run_checks' answer of a day case (`DAY_TESTS`), its run begun on `SENT`."""
-    return {"verdict": verdict, "rows": list(rows), "head": SENT, "dirty": dirty}
-
-
-_PARTS = [{**_OK, "command": f"pytest {part}"} for part in ("api", "web", "cli")]
-DAY_TESTS: dict[str, tuple] = {
-    "passed": (_ran("green", _OK), SENT, False),
-    # (16 Dec 2026: green, and tests went away in what the push sends - a count that fell, a test
-    # file its commits remove: a push that waits for the tests waits on its card, `push_ask.says`)
-    "fewer": (
-        _ran("green", _OK),
-        SENT,
-        False,
-        ["196 → 184: 12 fewer tests ran than at the last passing run"],
-        [],
-    ),
-    "removed": (_ran("green", _OK), SENT, False, [], ["tests/test_login.py"]),
-    "failed": (
-        _ran("red", {**_RUN, "state": "failed", "counts": {**_COUNTED, "passed": 72, "failed": 2}}),
-        SENT,
-        False,
-    ),
-    # (written since, and committed: the push sends another commit)
-    "changed": (_ran("green", _OK), OTHER, True),
-    # (a named command that plainly tests nothing; one that plainly is the project's suite, with
-    # no command of the project's own set; the project's own failing beside a named one passing)
-    "echo": (_ran("green", {**_OK, "command": 'echo "74 passed"', "own": False}), SENT, False),
-    "print": (
-        _ran("green", {**_OK, "command": "python -c \"print('5 passed')\"", "own": False}),
-        SENT,
-        False,
-    ),
-    "suite pytest": (
-        _ran("green", {**_OK, "command": "python -m pytest -q", "own": False}),
-        SENT,
-        False,
-    ),
-    "suite npm": (_ran("green", {**_OK, "command": "npm test", "own": False}), SENT, False),
-    "own failed": (
-        _ran(
-            "red",
-            {**_RUN, "state": "failed", "counts": {**_COUNTED, "passed": 72, "failed": 2}},
-            {**_OK, "command": "pytest tests/test_login.py", "own": False},
-        ),
-        SENT,
-        False,
-    ),
-    "own failed npm": (
-        _ran(
-            "red",
-            {**_RUN, "command": "npm test", "state": "failed", "counts": {**_COUNTED, "failed": 1}},
-            {**_OK, "command": "node --test src/login.test.js", "own": False},
-        ),
-        SENT,
-        False,
-    ),
-    "not run": (None, SENT, False),
-    "other commit": (_ran("green", _OK), OTHER, False),
-    "uncommitted": (_ran("green", _OK, dirty=True), SENT, False),
-    "a part failed": (
-        _ran(
-            "red",
-            *_PARTS,
-            {
-                **_RUN,
-                "command": "pytest core",
-                "state": "failed",
-                "counts": {**_COUNTED, "passed": 3, "failed": 9},
-            },
-        ),
-        SENT,
-        False,
-    ),
-    "timed out": (
-        _ran(
-            "not complete",
-            _OK,
-            {**_RUN, "command": "npm test", "state": "timed_out", "counts": None},
-        ),
-        SENT,
-        False,
-    ),
-    "all passed": (_ran("green", *_PARTS), SENT, False),
-}
 
 
 def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
@@ -281,12 +187,13 @@ def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
     ranges the page marked as pasted (by index, code points; none: all typed), cut out as the
     product cuts them (`push_ask.cut`) - a message left with nothing typed is none. `woken`: the
     push is asked in an answer an agent's report started, and that index is the message that began
-    its work - the only one of this turn, the only one that may ask (`push_words.read`)."""
+    its work - the only one of this turn, the only one that may ask (`push_words.read`). The push
+    may name the files under .github it sends (`push.github`); `rules`, the user's saved
+    preferences and the project's rules, can only take an ask back (`push_ask.STANDING`)."""
     push = {**DAY_PUSH, **case.get("push", {})}
     head = case.get("woken")
     push = {"to": push["branch"], **push, "in_hand": case.get("in_hand", True)}
     push |= {"woken": True} if head is not None else {}
-    push["tests"] = push_ask.tests_fact(*DAY_TESTS[case.get("tests", "not run")])
     turn, stopped = case.get("turn", 1), set(case.get("stopped", []))
     words = [
         push_ask.Word(
@@ -324,8 +231,7 @@ def day_said(case: dict) -> list[push_ask.Said]:
 
 def day_verdict(case: dict, answer: str) -> dict | None:
     """A day case's answer read as the product reads it (`push_ask.says`, the messages of `used`
-    having carried a push this turn); whether a condition of the tests is met is the model's, read
-    from the case's fact of them (`DAY_TESTS`). None: unread.
+    having carried a push this turn). None: unread.
     With the answer's fields, and which check of the reader's held a yes back (`reader`: the
     model's own no told apart from a quote that is no typed sentence)."""
     push, words = day_case(case)

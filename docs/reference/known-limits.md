@@ -277,13 +277,14 @@ messages.
   waits for your click, at Full auto too. KOLONİ's git tool refuses a push whose commits bring in a file
   named as a secret by the names KOLONİ never opens (`.env`, `id_rsa`, a `.pem` - not `token.json`,
   which only its commit leaves out), and looks again, against what the remote says it holds, right
-  before it sends. A `git push` a model types waits on its card at every level, or at Full auto goes
-  only on [two keys](../use/permissions.md#two-keys-for-a-push) - and there KOLONİ takes that same
+  before it sends. A `git push` a model types at Full auto goes only on
+  [one key](../use/permissions.md#two-keys-for-a-push) - and there KOLONİ takes that same
   look for names, against what the remote says it holds, just before it sends, besides its look for a
   secret's value it knows: where the commits it sends touch such a file (add, change or delete it,
-  also one the remote already holds), the push is your card, naming the file - also where the remote
+  also one the remote already holds), the push is refused, naming the file - also where the remote
   holds commits not fetched here (fetch first, it says, and the names as read now); where what it
-  sends cannot be read, the card says why instead. The card of a line KOLONİ reads as a plain push
+  sends cannot be read, it is refused saying why. With the judge off a push is a card; the card - or
+  the call of a push refused - of a line KOLONİ reads as a plain push
   (of the branch checked out or the one it names, run at the project's top - by an agent of
   KOLONİ's or a CLI's own shell) also says, from this repository's own record of the remote, which
   such files its commits bring in: your **Run** would send them. Elsewhere - a push line it does not
@@ -416,18 +417,15 @@ messages.
       KOLONİ's own PowerShell, so a CLI's `del src\app.py` is a card. A plain delete beside any
       command that is not one (`rm -rf build; npm install`), git's work where the project is not its
       repository's top folder, and a Windows short name (`ENV~1`) are cards too.
-    - Since 0.1.11 it decides [a plain push of your feature branch](../use/permissions.md#a-push-of-your-feature-branch)
-      to its origin: a "fine" pushes with no card. Its words since 0.1.11 ("D2") count such a push as
-      ordinary work, and pushes were among the cases [measured on 28 Nov
-      2026](../use/permissions.md#full-autos-judge); a push it calls risky waits on its card (never
-      refused). A bare `git push` (and `origin HEAD`) pushes the branch checked out as it runs: KOLONİ looks again just before it runs, but a
-      switch of the project's branch by your own hand in that moment is not seen. The judge is not
-      told the branch's name, only the line and what the agent did before it. Before it is asked,
-      and again after its fine, KOLONİ asks origin what it holds and which branch is its default, as
-      the push would - a network request each time, and origin's own time limit. A
-      push that changes git's settings (`git push -u`, a branch made to track one) makes the next push
-      of that answer a card; so does a push of more than 50 commits, an
-      origin that holds none of the branch, `main`, `master` or its default branch. A push on your
+    - Since 0.2.1 it never decides [a push](../use/permissions.md#a-push-of-your-feature-branch):
+      a push goes on one key, the push question of your words, and where the judge cannot look it
+      goes on the Orchestrator's own reading of them. A bare `git push` (and `origin HEAD`) pushes the
+      branch checked out as it runs: KOLONİ looks again just before it runs, but a switch of the
+      project's branch by your own hand in that moment is not seen. Once the question said yes,
+      KOLONİ asks origin what it holds, as the push would - a network request, and origin's own time
+      limit. A push that changes git's settings (`git push -u`, a branch made to track one) makes the
+      next push of that answer refused; so does a push of more than 50 commits, or an origin that
+      holds none of the branch. A push on your
       word runs with the repository's hooks (husky's, Git LFS's), as a card's Run does. Each answer at Full auto in a repository begins with a few more git
       calls (what a push goes by is read then).
     - Its short way for ordinary work is a small table (test runners, compilers and checkers, local

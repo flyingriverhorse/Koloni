@@ -286,17 +286,14 @@ def _cid(session, run_id):
 @pytest.mark.parametrize("deleted", [True, False], ids=["a test deleted", "none deleted"])
 def test_a_deleted_test_file_is_a_fact(deleted, make_client, wait_run, project_dir):
     """A plain answer that deleted a test file: run_checks stays green and names it in a fact line
-    (16 Dec 2026: a fact, never red), and the push's tests fact names it; an answer that deleted
-    none reads as before."""
-    from types import SimpleNamespace
-
+    (16 Dec 2026: a fact, never red); an answer that deleted none reads as before. (The push's
+    tests fact went in 0.2.1: "when the tests pass" is the Orchestrator's own step.)"""
     from app.checked import proof
     from app.db.models import Agent, FileChange
 
     old = "def test_old():\n    assert True\n"
     (project_dir / "tests").mkdir()
     (project_dir / "tests" / "test_old.py").write_text(old)
-    facts: list[str] = []
     holder: list = []
 
     async def deletes(_on_delta):  # (as a CLI's delete is recorded: on disk and on record)
@@ -319,32 +316,16 @@ def test_a_deleted_test_file_is_a_fact(deleted, make_client, wait_run, project_d
             session.commit()
         return asked()
 
-    async def push_fact(_on_delta):
-        runner = holder[0].app.state.runner
-        (rid,) = [rid for rid, held in runner._proofs.items() if held.answered]
-        with runner._factory() as session:
-            facts.append(
-                runner._tests_fact(
-                    session, SimpleNamespace(run_id=rid, cid=_cid(session, rid)), "c" * 40
-                )
-            )
-        return text("done")
-
     first = [deletes] if deleted else [write("a.py", "x = 1\n"), asked()]
-    client, _model = make_client([*first, push_fact], executor=ScriptedExecutor([PASS]))
+    client, _model = make_client([*first, text("done")], executor=ScriptedExecutor([PASS]))
     holder.append(client)
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     (said,) = [one["result"] for one in snap["tool_calls"] if one["name"] == "run_checks"]
-    (fact,) = facts
-    if not deleted:
-        assert said.startswith("CHECKS: green\n") and "removed" not in fact, (said, fact)
-        return
     assert said.startswith("CHECKS: green\n"), said
-    assert proof.TEST_REMOVED.format(files="tests/test_old.py") in said, said
-    # (the push reads removed files off git - this project is none: `test_push_tests_went`)
-    assert "- its verdict, as the Checked section shows it: green" in fact, fact
+    removed = proof.TEST_REMOVED.format(files="tests/test_old.py")
+    assert (removed in said) == deleted, said
 
 
 @pytest.mark.parametrize("old", ["check", "tests", "nothing"])
@@ -366,55 +347,22 @@ def test_every_project_answer_is_told_its_checks(old, make_client, wait_run, pro
 
 
 @pytest.mark.no_po
-def test_push_green_needs_no_review(make_client, wait_run, project_dir, monkeypatch):
+def test_push_green_needs_no_review(make_client, wait_run, project_dir):
     """A big change that touches security, under Test and review: run_checks is green with no
-    Reviewer, and the push's tests fact - all a "when the tests pass" is read from - is that green
-    pass with no Reviewer's word in it. A sentence that asks for a review ("push it if nothing is
-    wrong") is the push question's own reading: a condition KOLONİ cannot check - its card."""
-    from types import SimpleNamespace
-
-    from app.judge import push_ask
-    from tests.test_push_ask import PUSH, answer, now
-
-    facts: list[str] = []
-    holder: list = []
-
-    async def push_fact(_on_delta):  # (what a push now would be told, read while the turn lives)
-        runner = holder[0].app.state.runner
-        (rid,) = [rid for rid, held in runner._proofs.items() if held.answered]
-        with runner._factory() as session:
-            facts.append(
-                runner._tests_fact(
-                    session, SimpleNamespace(run_id=rid, cid=_cid(session, rid)), "c" * 40
-                )
-            )
-        return text("done")
-
+    Reviewer. (0.2.1: a push "when the tests pass" is the Orchestrator's own reading of that green -
+    no tests fact goes to the push question; a sentence that waits for a review is a condition it
+    does not settle itself: `test_push_ask`.)"""
     client, _model = make_client(
         {
-            "Lead": [write("a.py", BIG), write("tool.py", SHELL, "w2"), asked(), push_fact],
+            "Lead": [write("a.py", BIG), write("tool.py", SHELL, "w2"), asked(), text("done")],
             "Reviewer": [hold("tool.py runs a shell with what it is given")],
             "Security reviewer": [hold("tool.py runs a shell with what it is given")],
         },
         executor=ScriptedExecutor([PASS] * 2),
     )
-    holder.append(client)
     cid, run_id = begin(client, project_dir, check_command="python check.py")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert reviewers(snap) == []
-    (fact,) = facts
-    assert "- its verdict, as the Checked section shows it: green" in fact, fact
-    assert "Reviewer" not in fact, fact
-    leave, _why = push_ask.says(
-        answer(quote="Push it when the tests pass.", condition="tests"),
-        {**PUSH, "tests": fact},
-        now("Push it when the tests pass."),
-        set(),
-    )
-    assert leave is not None and leave.condition == "tests" and leave.tests == fact
-    wrong = "Push it if nothing is wrong."
-    assert push_ask.says(answer(quote=wrong, condition="other"), PUSH, now(wrong), set()) == (
-        None,
-        push_ask.OTHER_CONDITION,
-    )
+    (said,) = [one["result"] for one in snap["tool_calls"] if one["name"] == "run_checks"]
+    assert said.startswith("CHECKS: green\n") and "Reviewer" not in said, said

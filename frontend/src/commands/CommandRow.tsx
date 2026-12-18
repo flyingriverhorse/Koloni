@@ -57,26 +57,30 @@ const NOT_LET: readonly string[] = ['refused', 'rejected', 'proposed', 'parked']
  *  went on and the judge's why - or, where the judge could not look, that it went on the Orchestrator's own reading. An
  *  older record of the check of the user's words (gone in 0.2.0) reads as it was kept: ran or not run, on its line. */
 function OnYourWords({ command: { judged, status } }: { command: Command }) {
-  if (judged?.kind === 'risk') {
-    if (judged.verdict !== 'fine' || NOT_LET.includes(status)) return null
-    if (judged.unjudged)
-      return (
-        <div className="tool-row-note muted">
-          {`KOLONİ's judge could not look at this push (${judged.unjudged}): it went on the Orchestrator's own reading of the user's words`}
-        </div>
-      )
-    return judged.quote ? (
-      <div className="tool-row-note muted" title={judged.model || undefined}>
-        Ran on your word: “{judged.quote}”{judged.why ? ` · judge: ${judged.why}` : ''}
-      </div>
-    ) : null
-  }
+  if (judged?.kind === 'risk')
+    return judged.verdict === 'fine' && !NOT_LET.includes(status) ? <Pushed judged={judged} /> : null
   if (!judged || (judged.kind !== 'words' && judged.kind !== '') || judged.verdict === 'ask' || !judged.source)
     return null
   return (
     <div className="tool-row-note muted">
       {judged.verdict === 'run' ? 'Ran without asking' : 'Not run'} · your rule: “{judged.quote}” (
       {JUDGED_FROM[judged.source]})
+    </div>
+  )
+}
+
+/** A push let go (`OnYourWords`): where the judge could not look, said so; else the sentence it went on. */
+function Pushed({ judged }: { judged: NonNullable<Command['judged']> }) {
+  if (judged.unjudged)
+    return (
+      <div className="tool-row-note muted">
+        {`KOLONİ's judge could not look at this push (${judged.unjudged}): it went on the Orchestrator's own reading of the user's words`}
+      </div>
+    )
+  if (!judged.quote) return null
+  return (
+    <div className="tool-row-note muted" title={judged.model || undefined}>
+      Ran on your word: “{judged.quote}”{judged.why ? ` · judge: ${judged.why}` : ''}
     </div>
   )
 }

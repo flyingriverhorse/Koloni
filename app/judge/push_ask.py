@@ -122,7 +122,7 @@ MAY_ASK, TAKE_BACK = "[may ask]", "[can only take back]"
 # ask never undoes them - and they can only take an ask back, never make one (`_whole` reads no
 # quote of theirs).
 STANDING = """Their saved preferences and this project's rules - they hold whatever came after \
-them, and can only take an ask back ("never push to upstream", "no pull requests in this \
+them, and can only take an ask back ("never push to staging", "no pull requests in this \
 project"), never make one: no quote from them.
 {lines}"""
 # A push in an answer an agent's report started (`push.woken`, `JudgeMixin._push_leave`): said in

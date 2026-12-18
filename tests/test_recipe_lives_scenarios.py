@@ -381,16 +381,14 @@ def test_a_restart_mid_recipe_keeps_the_branch_card_from_its_ref(settings_env, p
 
 
 def test_a_woken_answer_after_a_recipe_is_no_users_word_for_a_push(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
     # The woken answer is no turn of the user's: a push in it may rest only on the words of the
     # message that started its chain - through that head's start of the repository, kept while its
     # lead worked (`_chain_git`) - never on the lead's report; with that start gone, on none.
-    from app import judge
     from app.agent.ctx import Ctx
-    from app.agent.judge_mixin import DAY_NOT_MEASURED, DAY_NOT_YOURS, PUSH_NOT_ASKED
+    from app.agent.judge_mixin import DAY_NOT_YOURS, Asked
 
-    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
     client, _model, cid, run_id, gate = at_work(make_client, wait_run, project_dir)
     runner = client.app.state.runner
     assert run_id in runner._chain_git  # (kept as the answer ended with its lead at work)
@@ -402,14 +400,11 @@ def test_a_woken_answer_after_a_recipe_is_no_users_word_for_a_push(
     with client.app.state.session_factory() as session:
         assert not session.get_one(Run, woken.id).by_user
         assert runner._push_turn(session, lead) == run_id  # (the head's, by its kept start)
-    left = asyncio.run(runner._push_leave(lead, {}))
-    # (here the chat's judge is no model measured for the question: asked of none)
-    assert left == (None, PUSH_NOT_ASKED.format(why=DAY_NOT_MEASURED), ""), left
     runner._chain_git.pop(run_id)
     with client.app.state.session_factory() as session:
         assert runner._push_turn(session, lead) is None
     left = asyncio.run(runner._push_leave(lead, {}))
-    assert left == (None, PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS), ""), left
+    assert left == Asked(no=DAY_NOT_YOURS), left
     gone(client, run_id)
 
 

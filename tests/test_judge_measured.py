@@ -1,9 +1,8 @@
-"""A judge model counts as measured for a question (`judge.measured`) only on its own service, run
-as a session or natively, with no setup or environment that points it elsewhere - the day's push
-question's set (`judge.DAY_MEASURED`) and the force push's (`risk_judge.MEASURED_FOR`). (Check what
-I said first, whose own set held no model, is gone in 0.2.0.) 0.1.11 (nod a): what the user writes
-while a judge reads is read before anything runs on its answer (`written_meanwhile`, used by Full
-auto's judge's tests)."""
+"""What a judge reads of the user's words (`JudgeMixin._users_said`, `_words_read`), and 0.1.11
+(nod a): what the user writes while a judge reads is read before anything runs on its answer
+(`written_meanwhile`, used by Full auto's judge's tests). (Which models counted as measured for a
+question - `judge.measured`, `DAY_MEASURED`, the force push's set - went in 0.2.1: every question is
+asked of whichever model is the judge.)"""
 
 from datetime import timedelta
 from types import SimpleNamespace
@@ -11,78 +10,11 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from app import judge
 from app.agent import judge_mixin
-from app.db.models import Agent, Message, Project, Provider, Run, now
+from app.db.models import Agent, Message, Project, Run, now
 from app.memory import rules_in_effect
-from tests.test_team import ADDRESS
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
-# A set a model's measurement passed would be in (as `judge.DAY_MEASURED` is).
-HAIKU = frozenset({("claude_cli", "haiku")})
-
-
-@pytest.fixture(autouse=True)
-def _nothing_points_elsewhere(monkeypatch):
-    """None of `judge.ELSEWHERE` in the environment the tests run from: a test that wants one sets
-    it."""
-    for name in judge.ELSEWHERE:
-        monkeypatch.delenv(name, raising=False)
-
-
-def claude(**more) -> Provider:
-    return Provider(name="Claude", kind="claude_cli", **more)
-
-
-@pytest.mark.parametrize(
-    ("provider", "model", "measured"),
-    [
-        (claude(), "haiku", True),
-        (claude(mode="session"), "haiku", True),
-        (claude(mode="native"), "haiku", True),
-        # (a step's JSON framing was never measured; on the user's model server "haiku" is theirs)
-        (claude(mode="step"), "haiku", False),
-        (claude(base_url="http://127.0.0.1:9/v1"), "haiku", False),
-        (claude(options={"own_setup": True}), "haiku", False),
-        (claude(), "sonnet", False),
-        (claude(), "Haiku", False),
-        (Provider(name="Copilot", kind="copilot_cli"), "haiku", False),
-        (Provider(name="Fast", kind="openai_compat", base_url=ADDRESS), "haiku", False),
-    ],
-)
-def test_what_counts_as_the_measured_model(provider, model, measured):
-    assert judge.measured(provider, model, HAIKU) is measured
-
-
-@pytest.mark.parametrize(
-    ("kind", "model", "mode", "live"),
-    [
-        ("claude_cli", "sonnet", "session", True),
-        ("claude_cli", "sonnet", "native", True),  # (its talker is a session: as measured)
-        ("codex_cli", "gpt-6.2-astra", "session", True),
-        # (asked through `codex exec`'s step, the prompt in its framing: never measured)
-        ("codex_cli", "gpt-6.2-astra", "native", False),
-    ],
-)
-def test_run_as_measured_is_a_session_or_claude_codes_native(kind, model, mode, live):
-    # (the push question's set: moved from the night's, gone in 0.2.0)
-    provider = Provider(name="p", kind=kind, mode=mode)
-    assert judge.measured(provider, model, judge.DAY_MEASURED) is live
-
-
-@pytest.mark.parametrize("name", judge.ELSEWHERE)
-def test_an_environment_that_points_claude_code_elsewhere_is_not_the_measured_model(
-    monkeypatch, name
-):
-    monkeypatch.setenv(name, "1")
-    assert not judge.measured(claude(), "haiku", HAIKU)
-
-
-def test_each_measured_claude_code_alias_has_its_variable_among_elsewhere():
-    # (Claude Code's ANTHROPIC_DEFAULT_<ALIAS>_MODEL makes "haiku" or "sonnet" another model)
-    for kind, model in judge.DAY_MEASURED:
-        if kind == "claude_cli":
-            assert f"ANTHROPIC_DEFAULT_{model.upper()}_MODEL" in judge.ELSEWHERE, model
 
 
 def written_meanwhile(client, content, then):

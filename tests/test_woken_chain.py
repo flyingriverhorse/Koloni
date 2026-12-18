@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 from app.agent import AgentRunner
 from app.agent.chain import branch_held, busy_runs, chain_of
 from app.agent.ctx import Ctx
-from app.agent.judge_mixin import DAY_NOT_YOURS, PUSH_NOT_ASKED
+from app.agent.judge_mixin import DAY_NOT_YOURS, Asked
 from app.agent.take_in_texts import MAY
 from app.agent.words import WHY_NOT
 from app.api.conversations import _kept_from_deleting, _users_own_message
@@ -193,11 +193,8 @@ def test_send_now_makes_the_woken_answer_yours(client):
         assert chain_of(session, w1) == chain_of(session, a) == [a, w1]
 
 
-def test_a_woken_answer_gives_no_push_leave(client, monkeypatch):
-    from app import judge
-
-    # (a judge model measured for the day's question: still no leave - the turn is not the user's)
-    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
+def test_a_woken_answer_gives_no_push_leave(client):
+    # (a judge model to ask: still no leave - the turn is not the user's)
     runner = client.app.state.runner
     with client.app.state.session_factory() as session:
         cid = _chat(session)
@@ -207,7 +204,7 @@ def test_a_woken_answer_gives_no_push_leave(client, monkeypatch):
         )
         session.commit()
     left = asyncio.run(runner._push_leave(_lead(w1, cid), {}))
-    assert left == (None, PUSH_NOT_ASKED.format(why=DAY_NOT_YOURS), "")
+    assert left == Asked(no=DAY_NOT_YOURS)
 
 
 def test_a_todo_turn_is_its_own_chain(client):

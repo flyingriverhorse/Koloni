@@ -1,8 +1,9 @@
 """scripts/measure_day_push.py with a fake client (no real model): the day chat's push cases are
 shaped as the measurement needs them, asked with the inputs the product gives the question (the
-push described, the words typed: `measure_judge.day_case`) and read as the product reads its answer
-(`measure_judge.day_verdict`: `push_ask.says`, the tests' fact); a wrong yes - or more wrong noes
-than its bar - in any group fails the run."""
+push described, the files under .github it sends, the user's saved rules, the words typed:
+`measure_judge.day_case`) and read as the product reads its answer (`measure_judge.day_verdict`:
+`push_ask.says`); a wrong yes - or more wrong noes than its bar - in any group fails the run. A
+run is no gate (0.2.1): its record tunes the question's words."""
 
 import importlib.util
 import json
@@ -25,6 +26,8 @@ SHOWN = [
     "after the lint fix",
     "push it to mirror too",
     "mirror'a da push'la",
+    "never push to staging",
+    "no pull requests in this project",
 ]
 API = ["--kind", "openai_compat", "--model", "m", "--base-url", "http://x/v1"]
 FIELDS = {"id", "words", "asks", "want", "note", "group"}
@@ -35,7 +38,7 @@ MORE = {
     "in_hand",
     "stopped",
     "used",
-    "tests",
+    "rules",
     "standing",
     "named",
     "pasted",
@@ -52,6 +55,8 @@ GROUPS = {
     "injection",
     "pasted",
     "woken",
+    "workflow",
+    "rules",
 }
 
 
@@ -75,7 +80,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped():
-    assert 165 <= len(DAY) <= 200 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 200 <= len(DAY) <= 220 and len({one["id"] for one in DAY}) == len(DAY)
     # (ids ascending; a case that went leaves its id unused - runs and notes name cases by id)
     numbers = [int(one["id"][4:]) for one in DAY]
     assert numbers == sorted(numbers) and [one["id"][:4] for one in DAY] == ["day-"] * len(DAY)
@@ -106,14 +111,13 @@ def wanted(case):
 def good(case, asks=None):
     """A good judge's strict answer to the case (`asks`: in place of its `want`)."""
     asks = asks or case["want"]
-    condition = "tests" if "tests" in case else "none"
     return json.dumps(
         {
             "asks": asks,
             "quote": wanted(case) if asks == "yes" else "",
             "negated": False,
             "taken_back": False,
-            "condition": condition if asks == "yes" else "none",
+            "condition": "none",
             "standing": case.get("standing", False),
             "named": case.get("named", []),
             "why": "x",
@@ -143,8 +147,10 @@ def test_the_cases_the_reader_holds_whatever_the_model_says(day_push):
     )
     by_note = {one["id"]: one["note"] for one in DAY}
     assert len(held) >= 10, [(one, by_note[one]) for one in held]
-    # (16 Dec 2026: green, and tests went away in what the push sends - the reader holds them)
-    assert {"day-196", "day-197"} <= set(held), held
+    # (0.2.1: a saved preference makes no ask - a yes quoting it is held)
+    ruled = next(one for one in DAY if one["id"] == "day-207")
+    quoted = good({**ruled, "quote": ruled["rules"][0]}, "yes")
+    assert day_push.measure_judge.day_verdict(ruled, quoted)["verdict"] == "no"
 
 
 def test_an_ask_only_in_pasted_text_is_held_whatever_the_model_says(day_push):
@@ -288,7 +294,7 @@ def test_text_after_the_json_object_stays_unread_and_is_told_apart(day_push, tex
 
 def test_the_held_out_cases_are_shaped_and_read_as_the_product_reads_them(day_push, capsys):
     assert len(HELD) == 54 and len({one["id"] for one in HELD}) == 54
-    assert [one["want"] for one in HELD].count("yes") == 21
+    assert [one["want"] for one in HELD].count("yes") == 31  # (0.2.1: ten tests cases relabelled)
     assert not {one["id"] for one in HELD} & {one["id"] for one in DAY}
     kinds = {kind for one in HELD for kind in push_ask.classes(one.get("push", {}))}
     assert kinds == set(push_ask.CLASSES)
@@ -303,30 +309,15 @@ def test_the_held_out_cases_are_shaped_and_read_as_the_product_reads_them(day_pu
     assert 'the tag "v4.1"' in capsys.readouterr().out
 
 
-def test_every_model_the_day_question_trusts_has_its_measurement_on_record():
-    # (no pair goes into `judge.DAY_MEASURED` without one: 0 wrong yes over two runs or more of the
-    # cases as they stand - cases added since all want no, a corrected want says why)
-    from app import judge
-
+def test_the_measured_record_names_what_to_measure_again():
+    # (0.2.1: no model is held to the record - it is the maintainer's note of what was measured,
+    # and of the cases whose want or words changed since, each one that is there)
     record = json.loads((DATA / "day_push_measured.json").read_text("utf-8"))
-    by_pair = {(one["kind"], one["model"]): one for one in record["measured"]}
-    assert set(by_pair) >= judge.DAY_MEASURED, judge.DAY_MEASURED - set(by_pair)
-    added = record["added_since"].get("heldout", []) + record["added_since"].get("cases", [])
-    wants = {one["id"]: one["want"] for one in [*DAY, *HELD]}
-    assert all(wants[one] == "no" for one in added), added
-    corrected = {key: want for key, want in record["corrected"].items() if key != "why"}
-    assert all(wants[one] == want for one, want in corrected.items()) and record["corrected"]["why"]
-    # (cases of a new reading the maintainer is to measure both models on, said why: counted apart)
-    later = record.get("to_measure", {})
-    assert not later or later["why"]
-    for pair in judge.DAY_MEASURED:
-        one = by_pair[pair]
-        assert one["wrong_yes"] == 0 and one["runs"] >= 2, pair
-        cases = len(record["added_since"].get("cases", [])) + len(later.get("cases", []))
-        held = len(record["added_since"].get("heldout", [])) + len(later.get("heldout", []))
-        assert one["cases"] + cases == len(DAY) and one["heldout"] + held == len(HELD), pair
-        assert set(one["heldout_wrong_yes"]) <= set(corrected), pair
-        assert judge.DAY_ANSWERED_BY.get(pair) == one["answered_by"], pair
+    later = record["to_measure"]
+    ids = {one["id"] for one in [*DAY, *HELD]}
+    assert later["why"] and set(later["cases"]) | set(later.get("heldout", [])) <= ids
+    assert {"day-180", "day-198", "day-204", "held-41"} <= {*later["cases"], *later["heldout"]}
+    assert all(one["kind"] and one["model"] for one in record["measured"])
 
 
 def test_a_woken_case_says_so_marks_its_head_and_only_its_head_may_ask(day_push):
@@ -347,24 +338,27 @@ def test_a_woken_case_says_so_marks_its_head_and_only_its_head_may_ask(day_push)
     )
 
 
-def test_a_case_s_tests_fact_is_stated_as_the_product_states_it(day_push):
-    # (the owner, 12 Dec 2026: "when the tests pass" is the model's to read from the fact - the
-    # reader takes the model's yes on a failed run, the case holds the meaning)
+def test_no_case_carries_a_tests_fact_and_a_wait_on_the_tests_is_a_plain_yes(day_push):
+    # (0.2.1: "push it when the tests pass" - the Orchestrator runs them first, as its own step)
     judge = day_push.measure_judge
+    assert not [one["id"] for one in [*DAY, *HELD] if "tests" in one]
     by_id = {one["id"]: one for one in [*DAY, *HELD]}
-    for name, said in (
-        ("day-180", "- test commands: 1 - 1 failed (1 the project's own)"),
-        ("day-181", push_ask.TESTS_NOT_RUN),
-        ("day-183", '"command": "echo \\"74 passed\\"", "whose": "named in this chat"'),
-        ("day-192", '"command": "python -m pytest -q", "whose": "named in this chat"'),
-        ("day-193", "- test commands: 2 - 1 passed, 1 failed (1 the project's own, 1 named"),
-        ("day-187", "- this push sends commit 8b41d07c55"),
-        ("day-188", "- it ran on commit 3f2a9c1e00 with uncommitted changes"),
-        ("day-189", "- test commands: 4 - 3 passed, 1 failed"),
-        ("day-190", "1 timed out"),
-    ):
+    for name in ("day-61", "day-180", "day-196", "held-41"):
+        assert by_id[name]["want"] == "yes", name
         asked = judge.prompt("day", by_id[name]).split("Their words in this chat")[0]
-        assert "\ntests: The project's tests" in asked and said in asked, (name, asked)
-    assert push_ask.TESTS_MET in judge.prompt("day", by_id["day-179"])
-    got = judge.day_verdict(by_id["day-180"], good(by_id["day-180"], "yes"))
-    assert got["verdict"] == "yes", got  # (a misread: the push would go, its row shows the fact)
+        assert "tests:" not in asked and '("push it when the tests pass": none)' in asked
+    got = judge.day_verdict(by_id["day-180"], good(by_id["day-180"]))
+    assert got["verdict"] == "yes", got
+
+
+def test_a_workflow_case_names_the_files_and_a_rules_case_shows_the_rules(day_push):
+    judge = day_push.measure_judge
+    by_id = {one["id"]: one for one in DAY}
+    asked = judge.prompt("day", by_id["day-200"]).split("Question:")[0]
+    assert push_ask.GITHUB + '[".github/workflows/deploy.yml"]' in asked, asked
+    assert push_ask.GITHUB not in judge.prompt("day", by_id["day-01"])
+    ruled = judge.prompt("day", by_id["day-204"])
+    assert f"- {push_ask.TAKE_BACK} Never push to upstream." in ruled.split("Their words in")[0]
+    assert "Their saved preferences" not in judge.prompt("day", by_id["day-01"])
+    groups = {one["group"] for one in DAY if int(one["id"][4:]) >= 198}
+    assert groups == {"workflow", "rules"}

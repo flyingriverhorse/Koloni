@@ -8,12 +8,14 @@ origin's address or git's config changed in the turn, a hook a push runs, a secr
 a bare repository beside the project: nothing reaches a network."""
 
 import asyncio
-import logging
+import json
 import subprocess
 import threading
 
 import pytest
 
+from app.agent import risk_judge_mixin
+from app.agent.judge_mixin import Asked
 from app.db.models import Command, Conversation, project_of
 from app.judge import push_ask, push_judge
 from app.judge.push_judge import at_start, refused, shape
@@ -474,13 +476,13 @@ def test_an_origin_that_does_not_answer_is_a_card(pushed):
     assert refused(pushed, "", at_start(pushed), [])
 
 
-# --- the gate: a watched Full auto turn with a judge ---------------------------------------------
+# --- the gate: a watched Full auto turn, one key (0.2.1) -----------------------------------------
 
 
 def your_word(client, monkeypatch, then=None):
-    """The second key given (0.2.0, `JudgeMixin._push_leave`: "Push it." found as the user's) -
-    the judge's "fine" alone pushes nothing (tests/test_push_leave.py). `then`: done once both keys
-    held and the push was looked at again (`_push_goes`), before it runs."""
+    """The push question's yes given (`JudgeMixin._push_leave`: "Push it." found as the user's - its
+    own suite: tests/test_push_leave.py). `then`: done once it held and the push was looked at again
+    (`_push_goes`), before it runs."""
     runner = client.app.state.runner
     goes = runner._push_goes
 
@@ -488,7 +490,7 @@ def your_word(client, monkeypatch, then=None):
         with runner._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             digest = runner._push_words(session, ctx, project)[2]
-        return push_ask.Leave("Push it.", "m", False, "none"), "", digest
+        return Asked(leave=push_ask.Leave("Push it.", "m", False, "none", "Asked."), digest=digest)
 
     async def then_goes(*args):
         got = await goes(*args)
@@ -500,15 +502,20 @@ def your_word(client, monkeypatch, then=None):
     monkeypatch.setattr(runner, "_push_goes", then_goes)
 
 
+def day(asks, quote="", **more):
+    """The judge model's answer to the push question (`push_ask.strict`)."""
+    fields = {"negated": False, "taken_back": False, "condition": "none", "standing": False}
+    said_ = {"asks": asks, "quote": quote, **fields, "named": [], "why": "x", **more}
+    return text(json.dumps(said_), i=30, o=10)
+
+
 @pytest.mark.parametrize(
     "line", ["git push", f"git push -u origin {BRANCH}", "git push origin HEAD"]
 )
-def test_fine_and_your_word_push_the_feature_branch_unasked(
+def test_your_word_pushes_the_feature_branch_and_the_risk_judge_never_looks(
     judging, wait_run, pushed, line, monkeypatch
 ):
-    client, _lead, judge, executor = judging(
-        [cmd(line), text("pushed")], [said("fine", "The user asked for it.")], [Script([])]
-    )
+    client, _lead, judge, executor = judging([cmd(line), text("pushed")], [], [Script([])])
     your_word(client, monkeypatch)
     _, cid, run_id = go(client, pushed)
     (ran,) = wait_run(client, cid, run_id)["commands"]
@@ -520,39 +527,10 @@ def test_fine_and_your_word_push_the_feature_branch_unasked(
     )
     judged = ran["judged"]
     assert (judged["kind"], judged["verdict"], judged["quote"]) == ("risk", "fine", "Push it.")
+    assert judged["why"] == "Asked."
     with client.app.state.session_factory() as session:  # (the record keeps what ran too)
         assert session.get_one(Command, ran["id"]).judged["ran_as"] == pinned_of(pushed)
-    assert len(judge.calls) == 1 and JUDGE_ASKED in judge.calls[0][0]["content"]
-
-
-@pytest.mark.parametrize("word", ["approve", "reject"])
-def test_risky_is_the_lists_push_card_never_a_refusal(judging, wait_run, pushed, word):
-    # (the coordinator's 27 Nov: a push is never lost without a word - the plain push card the list
-    # gave before the judge took pushes; no refusal, so none counted towards its limits)
-    client, lead, judge, executor = judging(
-        [cmd("git push"), text("left it")],
-        [said("risky", "Not asked for.")],
-        [Script([])] if word == "approve" else [],
-    )
-    _, cid, run_id = go(client, pushed, risky="refuse")  # (at Refuse and go on too)
-
-    def proposed():
-        snap = client.get(f"/api/conversations/{cid}").json()
-        return [one for one in snap["commands"] if one["status"] == "proposed"]
-
-    (asked,) = until(proposed, 30)
-    # (it says why, as the judge's own card did: its sentence, masked, beside the list's)
-    assert asked["danger"] == harms("git push", False), asked
-    assert card_says(client, cid, asked) == "KOLONİ's judge: Not asked for."
-    judged = (asked["judged"]["kind"], asked["judged"]["verdict"], asked["judged"]["why"])
-    assert judged == ("risk", "risky", "Not asked for."), asked
-    path = f"/api/commands/{asked['id']}/{word}"
-    assert client.post(path, json={}, headers=OWN).status_code == 200
-    (ran,) = wait_run(client, cid, run_id)["commands"]
-    want = ("exited", ["git push"]) if word == "approve" else ("rejected", [])
-    assert (ran["status"], [one[0] for one in executor.started]) == want, ran
-    assert ran["judged"]["verdict"] == "risky" and len(judge.calls) == 1
-    assert REFUSED not in str(lead.calls[-1])
+    assert judge.calls == []  # (the one key: no risk judge for a push)
 
 
 def card_says(client, cid, asked):
@@ -561,47 +539,44 @@ def card_says(client, cid, asked):
     return next(one["why_asked"] for one in calls if one["id"] == asked["tool_call_id"])
 
 
-def test_the_judges_reason_on_the_push_card_is_masked(judging, wait_run, pushed, monkeypatch):
+def test_the_judges_why_on_a_push_s_record_is_masked(judging, wait_run, pushed, monkeypatch):
     token = "ghp_" + "a1B2c3D4e5" * 4
     monkeypatch.setenv("PUSH_REASON_TOKEN", token)
     client, _lead, _judge, _executor = judging(
-        [cmd("git push"), text("left it")], [said("risky", f"It sends {token} off.")], []
+        [cmd("git push"), text("pushed")],
+        [day("yes", "Push it.", why=f"They asked; it sends {token} off.")],
+        [Script([])],
     )
-    _, cid, run_id = go(client, pushed)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    shown = card_says(client, cid, asked)
-    assert shown.startswith("KOLONİ's judge: It sends ") and token not in shown, shown
-    assert token not in asked["judged"]["why"], asked
+    _, cid, run_id = go(client, pushed, "Push it.")
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "exited" and ran["judged"]["why"].startswith("They asked; it sends ")
+    assert token not in ran["judged"]["why"], ran
 
 
-def test_another_risky_command_is_still_refused_beside_a_risky_push(judging, wait_run, pushed):
-    # (K3's delete the judge calls risky: refused, as before, where Refuse and go on is chosen -
-    # the push after it: its card)
+def test_a_risky_command_and_a_push_the_question_says_no_to_are_both_refused(
+    judging, wait_run, pushed
+):
+    # (K3's delete the judge calls risky: refused, as before; the push after it: the push
+    # question's no - refused too, told why and the user's way out, never a card)
+    from app.agent.judge_mixin import PUSH_NO_SENTENCE
+
     client, lead, judge, executor = judging(
         [cmd("rm -rf src", id="k1"), cmd("git push", id="k2"), text("left it")],
-        [said("risky", "Not asked for."), said("risky", "Not asked for.")],
+        [said("risky", "Not asked for."), day("no")],
         [],
     )
     _, cid, run_id = go(client, pushed, risky="refuse")
-
-    def proposed():
-        snap = client.get(f"/api/conversations/{cid}").json()
-        return [one for one in snap["commands"] if one["status"] == "proposed"]
-
-    (asked,) = until(proposed, 30)
-    assert asked["command"] == "git push" and asked["judged"]["verdict"] == "risky", asked
-    assert client.post(f"/api/commands/{asked['id']}/reject", headers=OWN).status_code == 200
     refused_one, pushed_one = wait_run(client, cid, run_id)["commands"]
     assert (refused_one["status"], refused_one["judged"]["verdict"]) == ("refused", "refuse")
-    assert (pushed_one["status"], pushed_one["judged"]["verdict"]) == ("rejected", "risky")
+    assert (pushed_one["status"], pushed_one["judged"]["why"]) == ("refused", PUSH_NO_SENTENCE)
     assert lead.calls[1][-1]["content"] == REFUSED and executor.started == []
+    assert lead.calls[2][-1]["content"] == risk_judge_mixin.PUSH_NO.format(why=PUSH_NO_SENTENCE)
     assert len(judge.calls) == 2
 
 
 def card(client, cid):
     """The command waiting on its card, turned down - a ceiling of 30 s, not 5: a push's look at
-    git, before the judge and again after it, is some 20 git calls, seconds under load."""
+    git, before the question and again after it, is some 20 git calls, seconds under load."""
 
     def proposed():
         snap = client.get(f"/api/conversations/{cid}").json()
@@ -612,79 +587,65 @@ def card(client, cid):
     return asked
 
 
-def unjudged_card(client, cid, run_id, wait_run, judge, executor, line):
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["command"] == line and asked["danger"] == harms(line, False), asked
-    assert not asked["judged"] or asked["judged"]["kind"] != "risk", asked
-    assert not [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
-    assert executor.started == []
-    return asked
+def refused_unasked(client, cid, run_id, wait_run, judge, executor, line):
+    """The one command of the turn, refused with no card and no model asked: its row."""
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert (ran["command"], ran["status"]) == (line, "refused"), ran
+    assert ran["judged"]["not_pushed"] and ran["judged"]["model"] == "", ran
+    assert judge.calls == [] and executor.started == []
+    return ran
 
 
 @pytest.mark.parametrize(
-    ("onto", "line"),
+    "line",
     [
-        (BRANCH, "git push origin main"),
-        (BRANCH, f"git push --force origin {BRANCH}"),
-        (BRANCH, "git push --tags"),
-        (BRANCH, f"git push upstream {BRANCH}"),
-        (BRANCH, "git push origin other"),
+        "git push origin main",  # (main by name, another branch checked out)
+        "git push --tags",
+        f"git push upstream {BRANCH}",  # (no such remote)
+        "git push origin other",
     ],
 )
-def test_main_and_what_is_not_plain_stay_the_lists_card_at_full_auto(
-    judging, wait_run, pushed, onto, line
-):
-    git(pushed, "switch", "-q", onto)
+def test_what_kolonis_look_holds_is_refused_before_anyone_is_asked(judging, wait_run, pushed, line):
     git(pushed, "branch", "other")
-    client, _lead, judge, executor = judging([cmd(line), text("left")], [said("fine")], [])
+    client, _lead, judge, executor = judging([cmd(line), text("left")], [], [])
     _, cid, run_id = go(client, pushed)
-    unjudged_card(client, cid, run_id, wait_run, judge, executor, line)
+    ran = refused_unasked(client, cid, run_id, wait_run, judge, executor, line)
+    assert ran["judged"]["why"], ran
 
 
-@pytest.mark.parametrize("line", ["git push", "git push origin HEAD", "git push origin main"])
-def test_with_no_model_for_your_words_main_is_its_card_at_once(
-    judging, wait_run, pushed, monkeypatch, line
+def test_with_no_judge_model_a_push_goes_on_the_orchestrators_reading(
+    judging, wait_run, pushed, monkeypatch
 ):
-    # (round 4: with a judge model not in `judge.DAY_MEASURED` a push of main goes as before 0.2.0 - its card
-    # at once, the judge not asked, nothing read for the day's question)
-    from app import git as app_git
+    # (the owner, 19 Dec 2026: where the judge cannot look, the Orchestrator's own reading of the
+    # user's words stands - said plainly on its record and its row)
+    from app.agent.judge_mixin import NO_JUDGE
 
-    git(pushed, "switch", "-q", "main")
-    ran = []
-    real = app_git._in
-
-    def watched(root, exe, *args, **kwargs):
-        ran.append(args)
-        return real(root, exe, *args, **kwargs)
-
-    monkeypatch.setattr(app_git, "_in", watched)
-    client, _lead, judge, executor = judging([cmd(line), text("left")], [said("fine")], [])
-    _, cid, run_id = go(client, pushed)
-    unjudged_card(client, cid, run_id, wait_run, judge, executor, line)
-    # (what this slice reads for the day's question - the subjects, the work in hand, the files a
-    # pass ran on - and origin itself)
-    added = {"-n10", "merge-base", "ls-remote", "blob", "diff"}
-    assert not [one for one in ran if added & set(one) and "--get-url" not in one], ran
+    client, _lead, judge, executor = judging([cmd("git push"), text("pushed")], [], [Script([])])
+    monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
+    _, cid, run_id = go(client, pushed, "Push it.")
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "exited" and sent_on_word(pushed), ran
+    assert (ran["judged"]["unjudged"], ran["judged"].get("quote", "")) == (NO_JUDGE, "")
+    assert judge.calls == [] and executor.started == []
 
 
-@pytest.mark.parametrize("why", ["no model", "switch off"])
-def test_with_no_judge_to_decide_it_is_the_lists_card(judging, wait_run, pushed, monkeypatch, why):
+def test_with_the_judge_switched_off_a_push_is_the_lists_card(judging, wait_run, pushed):
     client, _lead, judge, executor = judging([cmd("git push"), text("left")], [], [])
-    if why == "no model":
-        monkeypatch.setattr("app.agent.risk_judge_mixin.judge_pick", lambda *_a, **_k: None)
     client.post("/api/projects", json={"root_path": str(pushed)})
-    if why == "switch off":
-        off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
-        assert off.status_code == 200
+    off = client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN)
+    assert off.status_code == 200
     _, cid, run_id = go(client, pushed)
-    unjudged_card(client, cid, run_id, wait_run, judge, executor, "git push")
+    asked = card(client, cid)
+    wait_run(client, cid, run_id)
+    assert asked["danger"] == harms("git push", False) and asked["judged"] is None
+    assert judge.calls == [] and executor.started == []
 
 
-def test_a_to_do_tasks_turn_keeps_the_lists_card(judging, wait_run, pushed):
+def test_a_to_do_tasks_turn_is_refused(judging, wait_run, pushed):
+    from app.agent.judge_mixin import DAY_NOT_YOURS
     from tests.test_todo_chat import do_in_chat, ended
 
-    client, _lead, judge, executor = judging([cmd("git push"), text("done")], [said("fine")], [])
+    client, _lead, judge, executor = judging([cmd("git push"), text("done")], [], [])
     pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     assert client.patch(
@@ -695,16 +656,13 @@ def test_a_to_do_tasks_turn_keeps_the_lists_card(judging, wait_run, pushed):
     ).json()["id"]
     client.headers.update(OWN)
     do_in_chat(client, pid, [task_id], cid)
-    asked = card(client, cid)
     ended(client, cid, 1)
-    assert asked["danger"] == harms("git push", False) and asked["judged"] is None
-    assert not [one for one in judge.calls if JUDGE_ASKED in one[0]["content"]]
-    assert executor.started == []
+    (ran,) = client.get(f"/api/conversations/{cid}").json()["commands"]
+    assert (ran["status"], ran["judged"]["why"]) == ("refused", DAY_NOT_YOURS), ran
+    assert judge.calls == [] and executor.started == []
 
 
-def test_origin_changed_in_the_turn_is_the_lists_card(judging, wait_run, pushed, caplog):
-    caplog.set_level(logging.INFO, "app.agent")
-
+def test_origin_changed_in_the_turn_is_refused(judging, wait_run, pushed):
     async def changed_then_push(_on_delta):
         # (after the turn began: what it goes by was read then)
         elsewhere = bare(pushed.parent / "elsewhere.git")
@@ -712,84 +670,71 @@ def test_origin_changed_in_the_turn_is_the_lists_card(judging, wait_run, pushed,
         git(pushed, "remote", "set-url", "origin", str(elsewhere))
         return cmd("git push")
 
-    client, _lead, judge, executor = judging([changed_then_push, text("left")], [said("fine")], [])
+    client, _lead, judge, executor = judging([changed_then_push, text("left")], [], [])
     _, cid, run_id = go(client, pushed)
-    unjudged_card(client, cid, run_id, wait_run, judge, executor, "git push")
-    assert "changed in this turn" in caplog.text, caplog.text
+    ran = refused_unasked(client, cid, run_id, wait_run, judge, executor, "git push")
+    assert "changed in this turn" in ran["judged"]["why"], ran
 
 
-def test_a_secret_of_this_machine_in_what_it_sends_is_the_lists_card(
-    judging, wait_run, pushed, monkeypatch, caplog
+def test_a_secret_of_this_machine_in_what_it_sends_is_refused(
+    judging, wait_run, pushed, monkeypatch
 ):
-    caplog.set_level(logging.INFO, "app.agent")
     token = "ghp_" + "a1B2c3D4e5" * 4
     monkeypatch.setenv("PUSH_TEST_TOKEN", token)
     commit(pushed, "settings.py", f"TOKEN = '{token}'\n")
-    client, _lead, judge, executor = judging([cmd("git push"), text("left")], [said("fine")], [])
-    your_word(client, monkeypatch)  # (both keys: only then is origin asked what it would send)
+    client, _lead, judge, executor = judging([cmd("git push"), text("left")], [], [])
+    your_word(client, monkeypatch)  # (its yes: only then is origin asked what it would send)
     _, cid, run_id = go(client, pushed)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["command"] == "git push" and executor.started == []
-    assert "holds a secret" in caplog.text, caplog.text
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert (ran["command"], ran["status"]) == ("git push", "refused") and executor.started == []
+    assert "holds a secret" in ran["judged"]["why"], ran
 
 
-def test_your_push_it_goes_to_the_judge_on_the_feature_branch(
-    judging, wait_run, pushed, monkeypatch
-):
-    # (K5's quoted card is the fallback: here the judge, which reads your words too, decides)
+def test_your_push_it_goes_on_the_push_questions_yes(judging, wait_run, pushed):
     client, _lead, judge, executor = judging(
-        [cmd("git push"), text("pushed")], [said("fine", "Asked for.")], [Script([])]
+        [cmd("git push"), text("pushed")], [day("yes", "Push it.", why="Asked for.")], [Script([])]
     )
-    your_word(client, monkeypatch)
     _, cid, run_id = go(client, pushed, "Push it.")
     (ran,) = wait_run(client, cid, run_id)["commands"]
-    assert ran["status"] == "exited" and ran["judged"]["kind"] == "risk", ran
-    assert len(judge.calls) == 1
+    assert ran["status"] == "exited" and ran["judged"]["quote"] == "Push it.", ran
+    assert len(judge.calls) == 1 and JUDGE_ASKED not in judge.calls[0][0]["content"]
 
 
-def test_your_push_it_the_judge_does_not_call_fine_is_its_card(judging, wait_run, pushed):
-    # (never refused: you asked for it - its card, saying why; 0.2.0: it quotes you no more)
-    client, _lead, judge, executor = judging(
-        [cmd("git push"), text("left")], [said("risky", "Not sure it was asked.")], []
-    )
+def test_your_push_it_the_question_says_no_to_is_refused(judging, wait_run, pushed):
+    from app.agent.judge_mixin import PUSH_NO_SENTENCE
+
+    client, lead, judge, executor = judging([cmd("git push"), text("left")], [day("no")], [])
     _, cid, run_id = go(client, pushed, "Push it.")
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert (asked["judged"]["kind"], asked["judged"]["quote"]) == ("risk", ""), asked
-    assert card_says(client, cid, asked) == "KOLONİ's judge: Not sure it was asked."
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert (ran["status"], ran["judged"]["why"]) == ("refused", PUSH_NO_SENTENCE), ran
+    assert lead.calls[1][-1]["content"] == risk_judge_mixin.PUSH_NO.format(why=PUSH_NO_SENTENCE)
     assert len(judge.calls) == 1 and executor.started == []
 
 
-def test_your_push_it_on_main_keeps_its_card(judging, wait_run, pushed):
+def test_your_push_it_on_main_needs_main_named(judging, wait_run, pushed):
+    # (a bare "push it" while on main: the push question's yes names no kind - not this push)
     git(pushed, "switch", "-q", "main")
-    client, _lead, judge, executor = judging([cmd("git push"), text("left")], [said("fine")], [])
+    client, _lead, _judge, executor = judging(
+        [cmd("git push"), text("left")], [day("yes", "Push it.")], []
+    )
     _, cid, run_id = go(client, pushed, "Push it.")
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["judged"] is None and executor.started == [], asked
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "refused" and executor.started == [], ran
+    assert ran["judged"]["why"].endswith("does not ask for that by name"), ran
 
 
-@pytest.mark.parametrize("changed", ["level", "switch"])
-def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_looked(
-    judging, wait_run, pushed, changed
-):
+def test_with_the_switch_turned_off_while_it_looked_a_yes_lifts_nothing(judging, wait_run, pushed):
     looked, release = threading.Event(), threading.Event()
 
     async def held(_on_delta):
         looked.set()
         await asyncio.to_thread(release.wait, scaled(20))
-        return said("fine", "Asked for.")
+        return day("yes", "Push it.")
 
     client, _lead, judge, executor = judging([cmd("git push"), text("left")], [held], [])
-    pid, cid, run_id = go(client, pushed)
+    _pid, cid, run_id = go(client, pushed, "Push it.")
     assert looked.wait(scaled(10))
-    path, body = (
-        (f"/api/conversations/{cid}", {"permission_mode": "full_auto"})
-        if changed == "level"
-        else ("/api/settings", {"full_auto_judge": False})
-    )
-    assert client.patch(path, json=body, headers=OWN).is_success
+    assert client.patch("/api/settings", json={"full_auto_judge": False}, headers=OWN).is_success
     release.set()
     asked = card(client, cid)
     wait_run(client, cid, run_id)
@@ -797,25 +742,22 @@ def test_a_fine_lifts_nothing_once_the_level_or_the_switch_changed_while_it_look
     assert len(judge.calls) == 1 and executor.started == []
 
 
-def test_claude_codes_own_push_is_its_card_never_on_your_word(
+def test_claude_codes_own_push_is_refused_and_told_to_use_kolonis_git_tool(
     claude_app,  # noqa: F811
     wait_run,
     pushed,
-    monkeypatch,
 ):
     # (the re-check of 12 Dec: a CLI's own shell runs its push by name - KOLONİ cannot run what was
-    # looked at in its place, so such a push never goes on the user's word: its card, as before)
+    # looked at in its place: refused, told the way that works)
     client, cli, default = claude_app(
         [{"tool": "Bash", "input": {"command": "git push"}, "result": ""}, {"say": "left"}],
-        default_steps=[said("fine", "Asked for.")],
+        default_steps=[],
     )
     judged_by_local(client, cli)
-    your_word(client, monkeypatch)
-    _, cid, run_id = go(client, pushed, provider=cli)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id, 30)
-    assert asked["command"] == "git push" and asked["origin"] == "cli", asked
-    assert asked["judged"] is None and default.calls == []
+    _, cid, run_id = go(client, pushed, "Push it.", provider=cli)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert (ran["command"], ran["origin"], ran["status"]) == ("git push", "cli", "refused"), ran
+    assert ran["judged"]["why"] == risk_judge_mixin.CLI_PUSH and default.calls == []
 
 
 @pytest.mark.parametrize(
@@ -879,21 +821,23 @@ def test_an_agents_origin_change_is_a_card_in_the_turn_it_makes_it(judging, wait
     assert judge.calls == [] and executor.started == []
 
 
-def test_a_branch_moved_between_the_fine_and_the_run_is_the_lists_card(
+def test_a_branch_moved_between_the_yes_and_the_run_is_the_lists_card(
     judging, wait_run, pushed, monkeypatch
 ):
-    # (the command may wait after the judge's fine: the gate looks at the branch and its commit
-    # again just before it runs - `push_judge.moved`)
-    client, _lead, judge, executor = judging([cmd("git push"), text("left")], [said("fine")], [])
+    # (the gate looks at the branch and its commit again just before it runs -
+    # `push_judge.moved`; what is decided then is the command runner's, as for any line)
+    client, _lead, judge, executor = judging([cmd("git push"), text("left")], [], [])
     your_word(client, monkeypatch, lambda: commit(pushed, "late.py", "x = 1\n", "meanwhile"))
     _, cid, run_id = go(client, pushed)
     asked = card(client, cid)
     wait_run(client, cid, run_id)
     assert asked["command"] == "git push" and asked["judged"] is None, asked
-    assert len(judge.calls) == 1 and executor.started == []
+    assert judge.calls == [] and executor.started == []
 
 
-def test_a_plain_push_at_the_projects_top_is_the_judges_to_take(judging, pushed, monkeypatch):
+def test_a_plain_push_at_the_projects_top_is_the_push_questions_to_take(
+    judging, pushed, monkeypatch
+):
     from app.agent.ctx import Ctx
 
     client, *_ = judging([], [], [])
@@ -904,7 +848,7 @@ def test_a_plain_push_at_the_projects_top_is_the_judges_to_take(judging, pushed,
     ctx = Ctx(run_id="r", cid=cid, root=str(pushed), agent_id="a", role="Lead", tools=(), depth=0)
     found = (harms("git push", False), None)
     got = client.portal.call(runner._push_takes, ctx, "git push", ".", pushed, found, True)
-    assert got is not None
+    assert isinstance(got, dict) and got["branch"] == BRANCH, got
 
 
 # --- 0.2.0: the one reader of a push line, and main by name ---------------------------------------

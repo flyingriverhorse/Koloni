@@ -351,12 +351,44 @@ def gh_calls(log):
     return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 
 
-def test_a_pull_request_is_a_card_at_full_auto_and_opened_with_the_users_gh(
+@pytest.fixture
+def push_said(monkeypatch):
+    """The push question's answer for the git tool's pull request (`JudgeMixin._push_leave`, its
+    own suite: test_push_leave): a yes on "Open a pull request." unless `answer` is set; each push
+    it was asked of in `asked`."""
+    from app.agent import AgentRunner
+    from app.agent.judge_mixin import Asked
+    from app.judge.push_ask import Leave
+
+    yes = Leave("Open a pull request.", "m0", False, "none", "They asked.")
+    said: dict = {"answer": Asked(leave=yes, digest="d"), "asked": []}
+
+    async def leave(_self, _ctx, push):
+        said["asked"].append(push)
+        return said["answer"]
+
+    monkeypatch.setattr(AgentRunner, "_push_leave", leave)
+    monkeypatch.setattr(AgentRunner, "_push_words_still", lambda _self, _ctx, _digest: True)
+    return said
+
+
+@pytest.mark.parametrize("asks", ["yes", "no"])
+def test_a_pull_request_goes_on_the_push_question_and_is_opened_with_the_users_gh(
     make_client,
     wait_run,
     repo,  # noqa: F811
     on_github,
+    push_said,
+    asks,
 ):
+    # (0.2.1: one key, no card - the push question of a pull request of the branch as it stands
+    # on origin; its title and body on its row as sent, gate (f). The question's own suite:
+    # test_push_leave)
+    from app.agent.judge_mixin import PUSH_NO_SENTENCE, Asked
+    from app.agent.risk_judge_mixin import PUSH_NO
+
+    if asks == "no":
+        push_said["answer"] = Asked(no=PUSH_NO_SENTENCE)
     body = "What it does.\n\n`rm -rf /` is only text here."
     client, model, cid, run_id = setup(
         make_client,
@@ -364,15 +396,24 @@ def test_a_pull_request_is_a_card_at_full_auto_and_opened_with_the_users_gh(
         acts({"action": "pull_request", "title": "Add  halve(x)\n", "body": body}),
         permission_mode="full_auto",
     )
-    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    snap = wait_run(client, cid, run_id)
+    (row,) = snap["commands"]
     # (the description is no word of the line: the line says that one goes along, and how long)
-    assert card["command"] == (
+    assert row["command"] == (
         "gh pr create --head feat/halve --base main '--title=Add halve(x)' "
         f"'--body=({len(body)} characters, not shown here)'"
     )
-    assert not [one for one in gh_calls(on_github) if one[:2] == ["pr", "create"]]
-    client.post(f"/api/commands/{card['id']}/approve", json={})
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
+    (asked,) = push_said["asked"]
+    assert (asked["branch"], asked["pr"], asked["commits"]) == ("feat/halve", "main", [])
+    shown = "It reaches beyond this machine (gh) and opens this pull request, as it is sent:"
+    assert row["danger"] == f"{shown}\nAdd halve(x)\n\n{body}", row["danger"]
+    if asks == "no":
+        assert row["status"] == "refused" and row["judged"]["why"] == PUSH_NO_SENTENCE, row
+        assert told(model, 1) == PUSH_NO.format(why=PUSH_NO_SENTENCE)
+        assert not [one for one in gh_calls(on_github) if one[:2] == ["pr", "create"]]
+        return
+    assert (row["status"], row["judged"]["quote"]) == ("exited", "Open a pull request."), row
+    assert snap["runs"][0]["status"] == "completed"
     assert told(model, 1) == "Opened https://github.com/owner/repo/pull/7"
     (made,) = [one for one in gh_calls(on_github) if one[:2] == ["pr", "create"]]
     assert made[2:6] == [
@@ -1035,6 +1076,7 @@ def test_a_pull_request_goes_out_masked_and_with_the_whole_environment(
     on_github,
     monkeypatch,
     tmp_path,
+    push_said,
 ):
     """gh runs no program of the repository's: the user's sign-in to gh - a token in the
     environment, maybe - is its to use. What is sent is masked of each secret KOLONİ knows."""
@@ -1066,11 +1108,10 @@ def test_a_pull_request_goes_out_masked_and_with_the_whole_environment(
         ),
         permission_mode="full_auto",
     )
-    card = wait_status(client, cid, "waiting_approval")["commands"][0]
+    (row,) = wait_run(client, cid, run_id)["commands"]
     # (the title after "=": one that starts with a dash is no option on the line either)
-    assert "'--title=-web: ???'" in card["command"] and "s3cr3t" not in card["command"]
-    client.post(f"/api/commands/{card['id']}/approve", json={})
-    wait_run(client, cid, run_id)
+    assert "'--title=-web: ???'" in row["command"] and "s3cr3t" not in row["command"]
+    assert "s3cr3t" not in row["danger"] and "It holds ***." in row["danger"], row["danger"]
     token, *sent = seen.read_text().split("|")
     assert token == "made-up-gh-token"
     assert "--title=-web: ***" in sent and "s3cr3t-in-koloni" not in "|".join(sent)

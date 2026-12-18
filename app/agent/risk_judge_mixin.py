@@ -33,7 +33,7 @@ from app.db.models import (
     project_of,
 )
 from app.db.settings_models import app_settings
-from app.judge import no_room, push_ask, push_judge, risk_judge
+from app.judge import masking, no_room, push_ask, push_judge, risk_judge
 from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
@@ -861,7 +861,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 return self._push_refused(push_ask.USED, asked.model, no=True)
             used.add(leave.word)
             said = {"quote": leave.quote, "source": "message", "word": leave.word, "woken": woken}
-            record |= {**said, "standing": leave.standing, "why": raw.hidden(leave.why)}
+            record |= {
+                **said,
+                "standing": leave.standing,
+                "why": masking.masked(leave.why)[: risk_judge.WHY_CHARS],
+            }
             record["looked"] = True
         pin = push_judge.pinned(record) or ()  # (what KOLONİ runs: what was looked at, by its sha)
         return "", {**record, "ran_as": " ".join(("git", "push", *pin)) if pin else None}
@@ -889,7 +893,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if not self._push_words_still(ctx, asked.digest):
             return self._push_refused(WORDS_MOVED_PUSH)
         said = {"quote": leave.quote, "source": "message", "word": leave.word}
-        return "", {**record, **said, "why": raw.hidden(leave.why), "looked": True}
+        return "", {
+            **record,
+            **said,
+            "why": masking.masked(leave.why)[: risk_judge.WHY_CHARS],
+            "looked": True,
+        }
 
     def _risk_line(
         self: "AgentRunner",
