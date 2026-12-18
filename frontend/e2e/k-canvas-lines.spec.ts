@@ -400,7 +400,14 @@ test('a chat whose teams have no recipe has its agents framed by their roles, on
     conversation: {
       ...snap.conversation,
       teams_mode: 'manual',
-      teams: [web, other].map(t => ({ team_id: t.id, recipe_id: null, picked_by: 'user', why: null })),
+      teams: [web, other].map(t => ({
+        team_id: t.id,
+        // (the first is set to No recipe; the second has a recipe chosen that ran in no row of this turn)
+        recipe_id: t === web ? null : 'bugfix',
+        no_recipe: t === web,
+        picked_by: 'user',
+        why: null,
+      })),
     },
     agents: [lead, agent('a1', web.lead.name), agent('a2', web.roles[0], 'a1'), agent('b1', theirs)],
     channel_messages: [said('m1', 'a2', 'a1', 'message', 'Done?'), said('m2', 'a1', 'a2', 'reply', 'Yes, ship it.')],
@@ -412,6 +419,9 @@ test('a chat whose teams have no recipe has its agents framed by their roles, on
   await page.reload()
   await expect(page.locator('.team-frame')).toHaveCount(2)
   await expect(page.locator('.team-frame').first()).toContainText('no recipe')
+  await expect(page.locator('.team-frame').filter({ hasText: other.name })).toContainText(
+    'recipe chosen, not used in this answer',
+  )
   await expect(page.locator('.ready-node')).toHaveCount(0)
   await expect(page.locator('.team-frame').getByRole('button', { name: /^Stop/ })).toHaveCount(0)
   await settled(page)

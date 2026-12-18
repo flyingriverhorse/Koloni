@@ -39,7 +39,7 @@ import { linksIn } from './attachments'
 import { ChangeActions, type ChangeAction } from '../changes/ChangeActions'
 import { hasCard, pendingMerge } from '../changes/copies'
 import { MergeCard, type Shown } from '../changes/MergeCard'
-import { NotApplied } from '../changes/NotApplied'
+import { NotApplied, takenInLater } from '../changes/NotApplied'
 import { callWaits } from '../claims/claims'
 import { CommandApproval, type CommandDecision } from '../commands/CommandApproval'
 import { OutsideApproval, type OutsideDecision } from '../commands/OutsideApproval'
@@ -404,7 +404,7 @@ export function SubtreeRequests({
         ))}
       {/* Settled, and not all of it reached the project: said here, in a turn nobody watched too. */}
       {state.merges
-        .filter(m => inside.has(m.agent_id))
+        .filter(m => inside.has(m.agent_id) && !takenInLater(m, state.merges))
         .map(m => (
           <NotApplied key={m.id} merge={m} name={who(m.agent_id)} />
         ))}

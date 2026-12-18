@@ -347,6 +347,8 @@ def test_unreachable_receivers_are_tool_errors(make_client, wait_run, project_di
                 call("message_agent", {"to": "Reviewer", "message": "  "}, "c"),
                 call("message_agent", {"to": "Reviewer", "message": "x" * 8001}, "d"),
                 call("message_agent", {"to": "Reviewer", "message": "hi"}, "e"),
+                # (G81: the name given as `name` - the error says where it goes; no alias)
+                call("message_agent", {"name": "Reviewer", "message": "hi"}, "f"),
             ),
             text("done"),
         ]
@@ -362,6 +364,8 @@ def test_unreachable_receivers_are_tool_errors(make_client, wait_run, project_di
     assert "at most 8000 characters" in results[3]
     assert "Reviewer cannot be messaged by you" in results[4]
     assert "never ran" in results[4]  # it was declined
+    named = "missing required argument: to - the agent's name goes in to, not in name"
+    assert [one for one in results if one.endswith(named)], results
     assert [c["kind"] for c in snap["channel_messages"]] == ["task"]
     assert not [m for m in snap["messages"] if m["role"] == "agent"]
 

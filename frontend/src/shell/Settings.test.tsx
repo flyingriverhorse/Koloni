@@ -123,7 +123,7 @@ test('Settings is one list of sections, in their order - no levels (0.1.11); it 
     'Your data',
   ])
   expect(
-    screen.getByText('The same in every project and chat. A chat keeps only its own level, Plan first and model.'),
+    screen.getByText('The same in every project and chat. A chat keeps only its own Plan first and model.'),
   ).toBeVisible()
   unmount()
   render(<Settings {...base} project={null} />)
