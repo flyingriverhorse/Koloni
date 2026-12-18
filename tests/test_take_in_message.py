@@ -165,6 +165,7 @@ def test_a_pull_request_goes_with_the_message_and_its_card_shows_what_is_sent(
     model_of(client).by_agent["Lead"] += [take("pull_request", TOLD), text("sent")]
     run_id = said_later(client, cid, "open a pull request for it")
     asked = wait_status(client, cid, "waiting_approval")["commands"][-1]
+    assert asked["danger"].startswith("It sends work off this machine (git push"), asked
     client.post(f"/api/commands/{asked['id']}/approve", json={})
 
     def both():
@@ -183,6 +184,8 @@ def test_a_pull_request_goes_with_the_message_and_its_card_shows_what_is_sent(
     shown = take_in["why_asked"]
     # (S3: its card's reason, once - KOLONİ's line, then the words it sends)
     assert gh["danger"] == shown and shown.startswith(PR_SHOWN_HEAD + "\nAdd slugify\n"), shown
+    # (G84: one call, two rows - the push keeps its own reason once gh's card is asked)
+    assert push["danger"] == asked["danger"], (push, asked)
     client.post(f"/api/commands/{gh['id']}/approve", json={})
     wait_run(client, cid, run_id, timeout=LONG)
     assert result_of(model_of(client), "t").startswith("PULL REQUEST ")
