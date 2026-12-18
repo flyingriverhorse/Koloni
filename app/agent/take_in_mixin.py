@@ -844,11 +844,12 @@ class TakeInMixin(TakeInWaysMixin):
                     self._waiting_gone(session, merge, Path(root), record)
                     continue
                 into = (merge.branch or {}).get("conflicts") and merge.branch["into"]
-                # (git's config as its work FIRST began, not as this turn found it: `_pr_held`)
-                copy.config_at = (merge.branch or {}).get("config") or None
                 merge.status, merge.files, merge.kept_in = "discarded", [], None
                 merge.check, merge.decided_at = None, now()
                 where = session.get_one(Agent, earlier).copy or {}
+                # (git's settings as its work FIRST began, not as this turn found them: `_pr_held`;
+                # its card's, else its agent's record of them)
+                copy.config_at = (merge.branch or {}).get("config") or where.get("config") or None
                 session.commit()
                 self.bus.emit(run.conversation_id, run.id, "merge.updated", merge_out(merge))
                 break

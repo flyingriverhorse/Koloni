@@ -1757,10 +1757,8 @@ def test_a_config_changed_during_the_turn_holds_the_push_for_a_click(
     merge = kept(client, cid, wait_run, run_id)
     first = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert first.status_code == 409, first.text
-    assert ".git/config changed since this work began" in first.text
-    assert (
-        ".git/config changed since this work began" in card(client, cid, "kept")["branch"]["note"]
-    )
+    assert "changed since this work began" in first.text
+    assert "changed since this work began" in card(client, cid, "kept")["branch"]["note"]
     assert run(bare, "branch", "--list", "koloni/*") == ""
     went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert went.status_code == 200, went.text
@@ -1785,7 +1783,7 @@ def test_the_click_that_says_the_config_changed_asks_neither_gh_nor_origin(
     merge = kept(client, cid, wait_run, run_id)
     gh_before = len(gh_calls(log))
     first = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
-    assert first.status_code == 409 and ".git/config changed" in first.text, first.text
+    assert first.status_code == 409 and "changed since this work began" in first.text, first.text
     assert asked == [] and len(gh_calls(log)) == gh_before
     went = client.post(f"/api/merges/{merge['id']}/approve", json=PR)
     assert went.status_code == 200, went.text

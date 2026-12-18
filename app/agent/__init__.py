@@ -772,16 +772,19 @@ BRANCH_NOT_KEPT = (
 )
 BRANCH_UNKNOWN = "The branch {branch} was not kept: what it was made from is not known"
 # (its body: `pr_words.team_pr_body`)
+# (`push_judge.config_digest`: every scope git reads - system, global, the repository's, a
+# worktree's, includes - not .git/config alone)
 PR_CONFIG = (
-    ".git/config changed since this work began - a push runs what it names (an address, a "
-    "credential helper, an ssh command): the user looks at it and opens the pull request from its "
-    "card"
+    "git's settings for this project (.git/config, or a wider file git reads) changed since this "
+    "work began - a push runs what they name (an address, a credential helper, an ssh command): "
+    "the user looks at them and opens the pull request from its card"
 )
-# ... where no digest of it as the work began is on record (an older card, git gave none then).
+# ... where no digest of them as the work began is on record (an older card, git gave none then).
 PR_CONFIG_UNKNOWN = (
-    "KOLONİ has no record of .git/config as it was when this work began, so it cannot say it is "
-    "unchanged - a push runs what it names (an address, a credential helper, an ssh command): the "
-    "user looks at it and opens the pull request from its card"
+    "KOLONİ has no record of git's settings for this project (.git/config, or a wider file git "
+    "reads) as they were when this work began, so it cannot say they are unchanged - a push runs "
+    "what they name (an address, a credential helper, an ssh command): the user looks at them and "
+    "opens the pull request from its card"
 )
 PR_NAMED_SECRET = "{files}: named as a secret - it goes to GitHub only on your click"
 # ... and where the user holds commits origin does not, or a stash: what an agent copied of them

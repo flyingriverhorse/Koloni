@@ -63,7 +63,7 @@ def test_a_card_of_an_agent_that_went_on_is_not_held_for_a_config_that_did_not_c
 ):
     answer = went_on(make_client, wait_run, repo)
     assert answer.startswith("WAITS: "), answer  # (the next hold)
-    assert ".git/config" not in answer, answer
+    assert "git's settings" not in answer, answer
 
 
 @pytest.mark.parametrize("when", ["first", "pause", "second"])
@@ -77,7 +77,7 @@ def test_a_config_changed_since_the_work_first_began_holds_the_went_on_card(
     answer = went_on(make_client, wait_run, repo, when)
     assert PR_CONFIG in answer, answer
     # (the user looks and presses the card's button: the model is not told to read the file)
-    assert "the user looks at it" in answer and "Open pull request" not in answer, answer
+    assert "the user looks at them" in answer and "Open pull request" not in answer, answer
 
 
 def test_a_card_with_no_record_of_the_config_says_so_not_changed(
@@ -86,15 +86,17 @@ def test_a_card_with_no_record_of_the_config_says_so_not_changed(
     repo,
     github,  # noqa: F811
 ):
-    """Card 1 made before KOLONİ kept git's config with its work (an older card): card 2 inherits
-    no record - held all the same, said as it is."""
-    from app.db.models import Merge
+    """Card 1 and its agent's record made before KOLONİ kept git's config with its work (an older
+    card): card 2 inherits no record - held all the same, said as it is."""
+    from app.db.models import Agent, Merge
 
     client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
     wait_run(client, cid, run_id, timeout=LONG)
     with client.app.state.runner._factory() as session:
         (merge,) = session.query(Merge).all()
         merge.branch = {**merge.branch, "config": None}
+        agent = session.get_one(Agent, merge.agent_id)
+        agent.copy = {key: one for key, one in agent.copy.items() if key != "config"}
         session.commit()
     model = model_of(client)
     model.by_agent["Coder"] += [step(edit("three", "THREE-agent", id="e2")), text("B")]
@@ -102,6 +104,43 @@ def test_a_card_with_no_record_of_the_config_says_so_not_changed(
     wait_run(client, cid, said_later(client, cid, "line three too"), timeout=LONG)
     answer = result_of(model, "t")
     assert PR_CONFIG_UNKNOWN in answer and "changed since" not in answer, answer
+
+
+def test_a_refused_commits_card_keeps_the_config_for_the_card_after_it(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    monkeypatch,
+):
+    """The review's probe: git refused KOLONİ's commit on card 1 (`_refused_waits`), whose state
+    kept no config; the agent went on and card 2 said "no record" with the config untouched."""
+    from app import git
+
+    real, calls = git.commit_branch, []
+
+    def once(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise git.Refused("refused once")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(git, "commit_branch", once)
+    coder = [
+        step(edit("two", "TWO-agent")),
+        text("A"),
+        step(edit("three", "THREE-agent", id="e2")),
+        text("B"),
+    ]
+    client, cid, run_id = on_branch(make_client, repo, coder)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    (first,) = snap["merges"]
+    assert "could not be committed" in (first["branch"]["note"] or ""), first["branch"]
+    model_of(client).by_agent["Lead"] += [GO_ON, take("pull_request"), text("ok")]
+    snap = wait_run(client, cid, said_later(client, cid, "line three too"), timeout=LONG)
+    assert [m["status"] for m in snap["merges"]] == ["discarded", "kept"], snap["merges"]
+    answer = result_of(model_of(client), "t")
+    assert answer.startswith("WAITS: ") and "git's settings" not in answer, answer
 
 
 @pytest.mark.parametrize("changed", [False, True])
@@ -134,7 +173,7 @@ def test_a_branch_opened_again_after_a_discard_keeps_the_config_its_work_first_b
     if changed:
         assert PR_CONFIG in answer, answer
     else:
-        assert answer.startswith("WAITS: ") and ".git/config" not in answer, answer
+        assert answer.startswith("WAITS: ") and "git's settings" not in answer, answer
 
 
 def test_a_go_on_in_the_same_turn_is_not_held_for_its_config_either(
@@ -153,4 +192,4 @@ def test_a_go_on_in_the_same_turn_is_not_held_for_its_config_either(
     wait_run(client, cid, run_id, timeout=LONG)
     answer = result_of(model_of(client), "t")
     assert answer.startswith("WAITS: "), answer
-    assert ".git/config" not in answer, answer
+    assert "git's settings" not in answer, answer
