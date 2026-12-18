@@ -19,7 +19,7 @@ from tests.test_chat_teams_scenarios import OWN, former, teams_of
 from tests.test_claim_scenarios import write
 from tests.test_parallel import until
 from tests.test_recipe_conditions import FAILING
-from tests.test_recipe_run_scenarios import NONE, asked, by_call, made, recipe_named, row
+from tests.test_recipe_run_scenarios import NONE, by_call, made, recipe_named, row
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, led_by, spawn, step, under
@@ -526,11 +526,13 @@ def test_the_reproduce_step_is_told_to_write_a_failing_test_only(
     ]
 
 
-def test_a_reproduce_step_that_shows_no_failing_test_is_held(make_client, wait_run, project_dir):
-    # R4 (S7): Reproduce it must leave a failing test run on record - words alone are no bug
-    # shown: held, and its card asks before Fix it (10 Dec 2026: no longer Ready for you, with
-    # Fix it skipped - `test_bugfix_reproduce_scenarios`).
-    from app.agent.words import NOT_REPRODUCED
+def test_a_reproduce_step_that_shows_no_failing_test_is_told_and_fix_it_starts(
+    make_client, wait_run, project_dir
+):
+    # R4 (S7): Reproduce it is to leave a failing test run on record - words alone are no bug
+    # shown. Until k-tarif (block 13) that held it, and a card asked before Fix it; now the fact is
+    # told to its lead and to Fix it, which starts: the lead decided to go on.
+    from app.agent.words import NOT_REPRODUCED, UNSHOWN_TOLD
     from tests.test_recipe_cost_scenarios import THIN, fixed
 
     shown = {
@@ -539,13 +541,13 @@ def test_a_reproduce_step_that_shows_no_failing_test_is_held(make_client, wait_r
         "Coder": fixed(),
     }
     client, _model = make_client(shown, executor=ScriptedExecutor([PASSED]))
-    cid, _run_id = bugfix_run(client, project_dir, ready=True)  # (the ready Bugfix's R4)
-    snap = until(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
-    held = agent(snap, "Debugger")["findings"] or []
-    assert (NOT_REPRODUCED["what"], True) in [(f["what"], f["blocking"]) for f in held], held
-    assert opened(snap) == ["Debugger"], by_call(snap)  # (no Fix it on a bug not shown, unasked)
-    assert NOT_REPRODUCED["what"] in asked(snap)["question"]
-    assert row(snap)["status"] == "running", row(snap)
+    cid, run_id = bugfix_run(client, project_dir, ready=True)  # (the ready Bugfix's R4)
+    snap = wait_run(client, cid, run_id)
+    fact = UNSHOWN_TOLD.format(why=NOT_REPRODUCED)
+    assert agent(snap, "Debugger")["findings"] in ([], None)  # (no finding: a fact)
+    assert fact in told(snap, "Debugger")  # (its lead is told)
+    assert fact in agent(snap, "Coder")["task"]  # (and Fix it, under its task)
+    assert not [q for q in snap["questions"] if "Go on to" in q["question"]]  # (no card)
 
 
 def test_a_reproduce_steps_red_counts_by_its_test_files_not_by_the_test_named(
@@ -564,14 +566,14 @@ def test_a_reproduce_steps_red_counts_by_its_test_files_not_by_the_test_named(
         text("Reproduced: calc(2) crashes."),
     ]
     client, _model = make_client(shown, executor=ScriptedExecutor([other, PASSED]))
-    cid, _run_id = bugfix_run(client, project_dir)
-    snap = until(client, cid, lambda s: "Coder" in opened(s))
-    held = agent(snap, "Debugger")["findings"] or []
-    shown_not = NOT_REPRODUCED["what"].split(":")[0]
-    assert not any(f["what"].startswith(shown_not) for f in held), held
+    cid, run_id = bugfix_run(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert NOT_REPRODUCED.split(":")[0] not in told(snap, "Debugger")
 
 
-def test_a_reproduce_step_whose_test_does_not_even_load_is_held(make_client, wait_run, project_dir):
+def test_a_reproduce_step_whose_test_does_not_even_load_is_told_so(
+    make_client, wait_run, project_dir
+):
     # (Review of S7: its run failed on a syntax error, collecting - where its runner says no test
     # ran (`ledger._ran_none`), no bug shown. shortcut: pytest's bare "1 error in 0.1s" is read as
     # a failure, and counts.)
@@ -592,13 +594,12 @@ def test_a_reproduce_step_whose_test_does_not_even_load_is_held(make_client, wai
         text("Reproduced: calc(2) crashes."),
     ]
     client, _model = make_client(shown, executor=ScriptedExecutor([broken, PASSED]))
-    cid, _run_id = bugfix_run(client, project_dir)
-    snap = until(client, cid, lambda s: asked(s) and "Go on" in asked(s)["options"])
-    held = agent(snap, "Debugger")["findings"] or []
-    assert NOT_REPRODUCED["what"] in [f["what"] for f in held], held
+    cid, run_id = bugfix_run(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert NOT_REPRODUCED in told(snap, "Debugger")
 
 
-def test_a_reproduce_step_whose_own_test_failed_is_not_held(make_client, wait_run, project_dir):
+def test_a_reproduce_step_whose_own_test_failed_is_told_nothing(make_client, wait_run, project_dir):
     from app.agent.words import NOT_REPRODUCED
 
     mine = Script(
@@ -613,5 +614,5 @@ def test_a_reproduce_step_whose_own_test_failed_is_not_held(make_client, wait_ru
     client, _model = make_client(shown, executor=ScriptedExecutor([mine, PASSED]))
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)
-    held = [f["what"] for f in agent(snap, "Debugger")["findings"] or []]
-    assert not any(one.startswith(NOT_REPRODUCED["what"].split(":")[0]) for one in held), held
+    assert NOT_REPRODUCED.split(":")[0] not in told(snap, "Debugger")
+    assert NOT_REPRODUCED.split(":")[0] not in agent(snap, "Coder")["task"]

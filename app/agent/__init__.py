@@ -273,6 +273,7 @@ from app.agent.words import (
     RUN_THERE,
     SECRET_IN_COPY,
     SHARED_WITH_PROJECT,
+    UNSHOWN_TOLD,
 )
 from app.agent.words import ANSWER_PREFIX as ANSWER_PREFIX
 from app.agent.words import MAX_FINDINGS as MAX_FINDINGS
@@ -1244,8 +1245,9 @@ class AgentRunner(
         # The agents opened for a review step (done when no findings), each with its step's id:
         # told the findings' format and read for them, whatever their role's kind of work.
         self._reviews: dict[str, str] = {}
-        # A reproduce step's agent that showed no bug - why (`reproduce_step.held`, `_after_step`).
-        self._not_checked: dict[str, str] = {}
+        # A reproduce step's agent that showed no bug - why (`reproduce_step.unshown`), told to its
+        # opener and kept on its row for the step after it (`_after_step`).
+        self._unshown: dict[str, str] = {}
         # The report each agent last handed back in REPORT_SCHEMA, valid (`_found`).
         self._schema_reports: dict[str, dict] = {}
         # Those of them whose step goes on to one that runs only if a problem was found
@@ -4558,7 +4560,7 @@ class AgentRunner(
             return None
         with self._factory() as session:
             kind_of = find_role(session, child.role)
-            # (a reproduce step's agent too, `reproduce_step.held`)
+            # (a reproduce step's agent too: its failing run is its work, `_failing_held`)
             if (
                 kind_of is not None
                 and kind_of.kind == "check"
@@ -4608,13 +4610,11 @@ class AgentRunner(
 
     def _on_record(self, session, child: Ctx, found: list | None, before: list[str]) -> list[dict]:
         """For `_found`: what KOLONİ's record holds against a check whose report gave no
-        blocking finding (`_failing_held`, `reproduce_step.held`)."""
-        if _blocking(found):
-            return []
-        return [
-            *self._failing_held(session, child, before),
-            *reproduce_step.held(self, session, child),
-        ]
+        blocking finding (`_failing_held`) - and, kept to be told, why a reproduce step's agent
+        showed no bug (`reproduce_step.unshown`, `_unshown`): a fact, no finding."""
+        if (why := reproduce_step.unshown(self, session, child)) is not None:
+            self._unshown[child.agent_id] = why
+        return [] if _blocking(found) else self._failing_held(session, child, before)
 
     def _failing_held(self, session, child: Ctx, before: list[str]) -> list[dict]:
         """A test run of its own that failed (and no later pass of that line or whole run of its
@@ -4640,6 +4640,13 @@ class AgentRunner(
                 }
             ]
         return [{"what": ledger.failed_line(ran), "kind": "test", "role": None, "blocking": True}]
+
+    def _record_told(self, child: Ctx) -> str:
+        """The measured facts its opener is told under an agent's report, where a recipe's rule
+        once held it: why a reproduce step's agent showed no bug (`_unshown`, `UNSHOWN_TOLD`), and
+        `_ran_nothing`'s."""
+        why = self._unshown.get(child.agent_id)
+        return ("\n\n" + UNSHOWN_TOLD.format(why=why) if why else "") + self._ran_nothing(child)
 
     def _ran_nothing(self, child: Ctx) -> str:
         """A measured fact its opener is told under the report of the built-in Tester at a recipe's
@@ -5050,15 +5057,12 @@ class AgentRunner(
                 if recipe_run.lost(state)
                 else "The step goes on once its other agents are done."
             )
-        elif state.get("approved") != state["at"] and (
-            (unshown := reproduce_step.unshown(state))
-            or any(s.ask_me for s in recipe_run.steps_of(graph, state["at"]))
+        elif state.get("approved") != state["at"] and any(
+            s.ask_me for s in recipe_run.steps_of(graph, state["at"])
         ):
             # (With the part's agents: their files are what the card's yes is bound to.)
             ask = (
-                reproduce_step.card(team.name, state, unshown)
-                if unshown
-                else f"{team.name}: {recipe_run.name_of(graph, state['at'])} is done. Go on "
+                f"{team.name}: {recipe_run.name_of(graph, state['at'])} is done. Go on "
                 f"with the {state['recipe']} recipe?",
                 ASK_ME,
                 [e["agent"] for e in state["here"]],
@@ -5266,8 +5270,6 @@ class AgentRunner(
             entry["ok"], entry["found"], entry["unchecked"] = True, False, True
         elif entry["ok"] is not False and word == "Go on":
             state["approved"] = state["at"]
-            if unshown := reproduce_step.unshown(state):  # (no bug shown: not taken in unasked)
-                state["unchecked"], state["why"] = True, unshown
         elif entry["ok"] is not False and options == ASK_ME:
             # (A reasoned "no" is no question asked again: it is Ask for changes.)
             state["here"] = []
@@ -5675,14 +5677,15 @@ class AgentRunner(
             if child.agent_id in self._candidates
             else None
         )
-        declined = self._not_checked.pop(child.agent_id, None)  # (`reproduce_step`)
+        unshown = self._unshown.pop(child.agent_id, None)  # (`reproduce_step.unshown`)
 
         def ended(state: dict, entry: dict) -> None:
             # (A suggestion sends no work back - it is the user's, on the card.)
             entry["ok"], entry["found"] = ok, found is None or bool(_blocking(found))
             entry["findings"] = bool(_blocking(found))  # (some to hand on with findings_from)
             entry["changed"] = changed
-            recipe_run.not_checked(state, declined, entry)
+            if entry["step"] == "reproduce":  # (its record for the step after it: `fixed_before`)
+                state["unshown"] = unshown
             if score is not None:  # (with its end, so no pick is made without it)
                 # (Its name, model and round, for the card and the strip.)
                 state.setdefault("scores", {})[child.agent_id] = {

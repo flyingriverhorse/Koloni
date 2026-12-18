@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from app.agent import candidates_pick, chat_candidates, reproduce_step
+from app.agent import candidates_pick, chat_candidates
 from app.agent.ctx import Ctx, _NobodyToAsk
 from app.agent.merge import _cli, keep_turn
 from app.agent.words import ANSWER_PREFIX, SAME_MESSAGE
@@ -600,15 +600,13 @@ class ChatRowsMixin:
 
     def _ask_me_unasked(self: "AgentRunner", session, child: Ctx) -> tuple[str, str] | None:
         """`NOT_ASKED`'s line and the card's why (`YOU_SAID`) where `child`'s row holds the user's
-        sentence and its card is the step's drawn Ask me - not the card of a step that showed no
-        bug (`reproduce_step.card`)."""
+        sentence and its card is the step's drawn Ask me."""
         for row, team, _lead in self._rows(session, child.cid):
             state = self._live_state(row, child.run_id)
             if (
                 state
                 and state.get("not_asked")
                 and recipe_run.entry_of(state, child.agent_id) is not None
-                and not reproduce_step.unshown(state)
             ):
                 step = recipe_run.name_of(recipe_run.graph_of(state), state["at"])
                 said = quoted(state["not_asked"])

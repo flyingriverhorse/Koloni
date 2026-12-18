@@ -837,18 +837,6 @@ def fills_review(state: dict, role: str) -> bool:
     return fills(state, role) in _reviews(graph_of(state), state["at"])
 
 
-def not_checked(state: dict, why: str | None, entry: dict | None = None) -> None:
-    """End the run where the user declined a check's command: such a check checked nothing, and
-    nothing a fixer could act on. Given `why` while the run is at work, it sets the status to
-    done, `unchecked` and `why`, as a check that failed does at Full auto - its lead's report and
-    KOLONİ's line beside it say so. At a step with the id "reproduce" (`entry`'s) it is kept on the
-    entry instead: its card asks first, its next step to come."""
-    if why and entry is not None and entry["step"] == "reproduce":
-        entry["unshown"] = why
-    elif why and state["status"] == RUNNING:
-        state["status"], state["unchecked"], state["why"] = DONE, True, why
-
-
 def opened(state: dict, agent_id: str, role: str) -> dict:
     """An agent of `role` was opened for its part: it takes the first slot it fits with room
     (`_free`), else the first it fits. Returns its entry in the part."""
@@ -1073,7 +1061,7 @@ def advance(state: dict, on_branch: bool = False) -> str:
         if stop
         else f"findings are left after {name_of(graph, at)}"
     )
-    # (A why the user said Go on past - no bug shown, `not_checked` - is not lost to it.)
+    # (A why the row ended on before - a check that failed, `unchecked` - is not lost to it.)
     kept_why = "; ".join(filter(None, [state.get("unchecked") and state.get("why"), left_why]))
     if found and end is None and not fixes:
         # No round left (or no loop) with findings left - the work does not go on.
