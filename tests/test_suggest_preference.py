@@ -1,7 +1,7 @@
 """suggest_preference (the user, 28 Nov): when the user states how they want work done from now on,
 the Orchestrator keeps it for Your preferences - only from the user's own prose of the turn (never
-a pasted, fenced, `>`-quoted or backticked line), masked and capped, at most 3 a turn. As their
-setting "New preferences from your words" says: "add" (the default) keeps their own sentence at
+a pasted, fenced, `>`-quoted or backticked line), masked and capped, as many a turn as it finds. As
+their setting "New preferences from your words" says: "add" (the default) keeps their own sentence at
 once - never the model's wording - with Undo in the chat; "ask" puts the model's line on a card,
 their quote above it, for their Add or Not now."""
 

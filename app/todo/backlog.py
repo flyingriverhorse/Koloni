@@ -627,13 +627,12 @@ def add_task(
     args: dict,
     chat: str | None = None,
     orders: list[str] | None = None,
-    run_id: str | None = None,
     by: str = ORCHESTRATOR,
 ) -> str:
-    """An agent's add_task: a task on the list at once (`by` added it, in turn `run_id`), in the
-    story it names, said back with an open task it looks like. `chat`:
-    the one it is added in. `orders`: the injection rules its words break
-    (`injection.scan`) - then it is not on the list but proposed, on a card that names them."""
+    """An agent's add_task: a task on the list at once (`by` added it), in the story it names,
+    said back with an open task it looks like. `chat`: the one it is added in. `orders`: the
+    injection rules its words break (`injection.scan`) - then it is not on the list but proposed,
+    on a card that names them."""
     fields = _fields(args, title_required=True)
     # The first task not done yet that looks like this one: said, never refused - a likeness
     # wrongly seen must not hold the work up.
@@ -653,9 +652,9 @@ def add_task(
         "agent",
     )
     if orders:  # (as before 0.2.0: the user reads it first)
-        task.po = {"chat": chat, "injection": orders, "run": run_id}
+        task.po = {"chat": chat, "injection": orders}
     else:
-        task.status, task.po = "todo", {"added_by": by, "run": run_id}
+        task.status, task.po = "todo", {"added_by": by}
         _logged(task, "added", by, chat)
     session.flush()
     said = (

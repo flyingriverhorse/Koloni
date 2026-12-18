@@ -89,17 +89,21 @@ def test_a_pick_with_no_reason_or_spaces_alone_opens_and_says_so(team, wait_run,
     # (Refused once: "give why: say in one sentence why this job needs another model than ...".)
     client, default, fast = team(
         [
-            step(pick("Reviewer", "Fast", why="  \n ", id="a"), pick("Reviewer", "Fast", id="b")),
+            step(
+                pick("Reviewer", "Fast", why="  \n ", id="a"),
+                pick("Reviewer", "Fast", id="b"),
+                pick("Reviewer", "Fast", "deep", id="c"),  # (a model named, not only a provider)
+            ),
             text("done"),
         ],
-        [text("looked"), text("looked")],
+        [text("looked"), text("looked"), text("looked")],
     )
     cid, run_id = begin(client, project_dir, spawn_approval="never")
     snap = wait_run(client, cid, run_id)
-    assert [status for status, _said in results(snap)] == ["succeeded", "succeeded"]
+    assert [status for status, _said in results(snap)] == ["succeeded"] * 3
     # not that a string is no string: spaces alone are no reason, as none is
-    assert [one["chosen_why"] for one in snap["agents"][1:]] == [NO_REASON, NO_REASON]
-    assert len(fast.calls) == 2  # (both ran on the pick)
+    assert [one["chosen_why"] for one in snap["agents"][1:]] == [NO_REASON] * 3
+    assert len(fast.calls) == 3  # (each ran on the pick)
 
 
 @pytest.mark.parametrize("may_pick", [["Fast"], []])
