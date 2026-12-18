@@ -261,3 +261,51 @@ def test_no_mark_where_no_lead_runs_a_recipe_and_the_list_is_as_before(
     with client.app.state.session_factory() as session:
         roles: list[Role] = list_roles(session)
         assert spawn_schema(roles) == spawn_schema(roles, (), {}) == spawn_schema(roles, (), None)
+
+
+def test_a_role_in_two_led_teams_names_both_teams(make_client, wait_run, project_dir):
+    from app.agent.chat_rows_mixin import LEADS_OPEN
+
+    client, model = make_client({"Lead": [text("nothing to do")]})
+    teams = teams_of(client)
+    cid, run_id = manual(
+        client,
+        project_dir,
+        (teams["Web app"], one_step(client, "Just build", "Coder")),
+        (teams["Quality"], one_step(client, "Just test", "Tester")),
+    )
+    wait_run(client, cid, run_id)
+    lines = {
+        one.split(" — ")[0][2:]: one
+        for one in spawn_told(model).split("\n")
+        if one.startswith("- ")
+    }
+    assert lines["Tester"].endswith(LEADS_OPEN.format(teams="Web app's and Quality's")), lines
+    assert lines["Coder"].endswith(LEAD_OPENS.format(teams="Web app's")), lines
+    assert lines["Security reviewer"].endswith(LEAD_OPENS.format(teams="Quality's")), lines
+
+
+def test_an_expert_opened_where_learn_was_passed_stays_learns_kind_of_work():
+    # (The ready Integration: Learn the team's experts whose guide is old → Plan → every expert
+    # checks the plan → Build. With every guide fresh, Learn is passed: an expert its lead opens to
+    # learn at Plan stays the row's agent in no step - not Check's, which would leave Plan skipped
+    # under the Planner that comes next.)
+    from app.shapes.schemas import RecipeGraph
+    from app.teams import recipe_run
+    from tests.test_experts_work_scenarios import EXPERTS
+
+    experts = [("Pay expert",), ("Users expert",)]
+
+    def slots(step):
+        return [] if step.id == "learn" else experts if step.id == "check" else [(step.who.role,)]
+
+    drawn = RecipeGraph.model_validate(EXPERTS)
+    state = recipe_run.begin(drawn, "r", "Integration", slots)
+    assert state["at"] == "plan"
+    assert recipe_run.later(state, "Pay expert") is None
+    assert recipe_run.later(state, "Coder") == "build"  # (a later step's own role moves it)
+    stale = recipe_run.begin(
+        drawn, "r", "Integration", lambda s: [("Pay expert",)] if s.id == "learn" else slots(s)
+    )
+    assert stale["at"] == "learn"  # (an expert whose guide is fresh, at Learn: Learn's too)
+    assert recipe_run.later(stale, "Users expert") is None

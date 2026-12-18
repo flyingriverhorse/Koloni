@@ -176,7 +176,8 @@ decided otherwise on record:
   Coder is back), and the steps passed over are drawn skipped. A role two later steps name moves it to
   the nearer one; a role of an earlier step, opened after the row moved on, does not take it back (only
   a drawn loop does, on a review's findings) - it is the row's agent in no step. The row moves only
-  where nobody was opened for its step yet;
+  where nobody was opened for its step yet, and not for a role its step names itself (its place full,
+  or an expert opened to learn at a Learn step - or right after one passed with no guide to learn);
 - a step left out or done another way has no agent of its own: when the lead ends, the strip draws it
   skipped and the row's why says "<step> was not run as a step", which the Orchestrator is told beside
   the lead's report. **A lead that ends with a report has reached the row's end**: the row is done,

@@ -24,6 +24,7 @@ they meet again waits for all of them. A step that runs only if the part before 
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime
+from itertools import takewhile
 
 from app.shapes.schemas import (
     RecipeGraph,
@@ -1233,14 +1234,15 @@ def reported(state: dict) -> None:
 
 def later(state: dict, role: str) -> str | None:
     """The part an agent of `role` its runner opens now moves the run on to (`moves`): the nearest
-    after its part along the way with a place `role` may take, where `role` has none in its part
-    and nobody was opened for its part. None: it stays - an earlier part's role (a drawn loop alone
+    after its part along the way with a place `role` may take, where its part's steps do not name
+    `role` (`_named_here`: one there, its place full or kept off, stays) and nobody was opened for
+    its part. None: it stays - an earlier part's role (a drawn loop alone
     goes back, on a review's findings: `advance`) or one of no part is the row's agent in no step.
     shortcut: two parts' roles asked in one reply (Spec writer and Coder) move it by the first
     alone - the other is in no step; move it on as the first's part is done if that is met.
     shortcut: a later part's role outside the chat's teams is refused at the door (`_door` opens
     its part's only) till the run comes to it; add the later parts' roles there if that is met."""
-    if state["status"] != RUNNING or role.casefold() in allowed(state) or at_work(state):
+    if state["status"] != RUNNING or role.casefold() in _named_here(state) or at_work(state):
         return None
     graph = graph_of(state)
     way, ends = strip(graph), {end.id for end in graph.ends}
@@ -1251,6 +1253,25 @@ def later(state: dict, role: str) -> str | None:
         if role.casefold() in allowed(moved):
             return part
     return None
+
+
+def _named_here(state: dict) -> set[str]:
+    """The roles (casefolded) its part's steps name as drawn, whether a place is free or not: its
+    slots' - and at a step of the team's experts, or right after one passed with nobody to fill it
+    (`_ahead`), every expert of the team the run knows: an expert opened to learn there is still
+    Learn's kind of work, not the later Check's."""
+    graph = graph_of(state)
+    experts = {s.id for s in graph.steps if isinstance(s.who, WhoExperts)}
+    way, unmet = strip(graph), state.get("unmet", {})
+    back = way[: way.index(state["at"])] if state["at"] in way else []
+    passed = list(takewhile(lambda part: part in unmet, reversed(back)))
+    here = state["slots"].get(state["at"], [])
+    every = (
+        [roles for held in state["slots"].values() for step, roles in held if step in experts]
+        if any(s.id in experts for part in [state["at"], *passed] for s in steps_of(graph, part))
+        else []
+    )
+    return {role.casefold() for roles in [*(r for _s, r in here), *every] for role in roles}
 
 
 def toward(state: dict | None, role: str) -> dict | None:
