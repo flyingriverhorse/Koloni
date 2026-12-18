@@ -123,6 +123,29 @@ def test_the_leads_report_wakes_an_answer_that_takes_its_branch_in(
     gone(client, run_id)
 
 
+def test_a_woken_answer_that_opens_a_reviewer_of_the_team_is_no_recipe_unused(
+    make_client, wait_run, project_dir
+):
+    # (k-tarif-2: a woken answer is a turn of its own; it goes on with the recipe's own run - its
+    # Reviewer is no "recipe not used". A message of the user's later is its own chain: said there.)
+    client, _model, cid, run_id, gate = at_work(
+        make_client,
+        wait_run,
+        project_dir,
+        lead=[spawn("Reviewer", "a look at a.py", "r9"), text("reviewed")],
+        Reviewer=[text("Looks fine.\n\nFindings: none")],
+    )
+    gate.release()
+    woken = woken_one(client, cid, seconds=LONG)
+    assert woken.woken_by == run_id and woken.status == "completed", woken.error
+    snap = client.get(f"/api/conversations/{cid}").json()
+    (reviewer,) = [a for a in snap["agents"] if a["name"] == "Reviewer"]
+    assert (reviewer["run_id"], reviewer["status"]) == (woken.id, "completed"), reviewer
+    said = [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+    assert not [one for one in said if "was not used" in one], said
+    gone(client, run_id)
+
+
 def test_the_users_message_meanwhile_is_its_own_answer(make_client, wait_run, project_dir):
     client, model, cid, run_id, gate = at_work(
         make_client, wait_run, project_dir, lead=[text("still at work"), text("read the report")]

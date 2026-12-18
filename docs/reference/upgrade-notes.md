@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227, 0228 and 0229 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0230 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files.
 
 **A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
@@ -112,6 +112,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0227 | A project's **Run commands on**, Docker image and network access are dropped: every project runs its commands on this machine. A command's own record keeps where it ran: an old row still shows the Docker image. Going back adds the three again as a new project has them - this machine, no image, no network. |
 | 0228 | Every chat's permission level and Settings' level for a new chat that is not Full auto - Auto-edit files, or anything else a row held - becomes Full auto, and Full auto is both columns' default. Going back makes Auto-edit files the default again and leaves the rows at Full auto: which chats were at Auto-edit is not kept. |
 | 0229 | A built-in Reviewer and Security reviewer with no tool that writes a file get **Run commands** among their tools, your other choices on them kept. Going back takes it off them. |
+| 0230 | A team's lead whose description is still the one KOLONİ gave it ("Runs its team's stages when the team works beside another team.") says instead that it is the one to give its team's work to in a chat that chose the team - it runs the team's recipe, or its stages where there is none; a description you wrote is kept. Going back gives the old words back where the new ones stand. |
 
 ### 0.2.0
 

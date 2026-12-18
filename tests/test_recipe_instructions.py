@@ -1,7 +1,7 @@
 """k-tarif: a recipe is its team lead's instructions - what no longer holds the work, and what
 still does (the chat's teams, a step's count), with what the lead is told instead."""
 
-from app.agent.chat_rows_mixin import LEAD_RUNS_RECIPE, RECIPE_UNUSED, ROW_LEFT
+from app.agent.chat_rows_mixin import LEAD_RUNS_RECIPE, LEADS_RUN, RECIPE_UNUSED, ROW_LEFT
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
@@ -236,3 +236,129 @@ def test_the_texts_that_carry_the_recipe_to_the_orchestrator():
     assert "Opening the Web app team's roles yourself leaves the recipe" in told
     assert "say in your answer that the Feature recipe was not used, and why" in told
     assert ROW_LEFT.endswith("Say this in your answer to the user.")
+
+
+def test_the_orchestrator_reads_where_the_recipe_is_first_and_its_lead_says_it_takes_the_work(
+    make_client, wait_run, project_dir
+):
+    # (k-tarif-2: the lead's line in the list of roles said it ran stages "beside another team",
+    # and "Now:" came after the whole list - a cheap model opened the team's roles.)
+    from app.teams.roles import LEAD_DESCRIPTION
+
+    client, model = make_client({"Lead": [text("nothing to do")]})
+    web = teams_of(client)["Web app"]
+    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+    wait_run(client, cid, run_id)
+    told = next(
+        t["function"]["description"]
+        for t in model.tool_args[0]
+        if t["function"]["name"] == "spawn_agent"
+    )
+    now = "Now: " + LEAD_RUNS_RECIPE.format(team="Web app", recipe="Just build", lead=LEAD)
+    assert told.startswith(now), told
+    assert f"{LEAD} — {LEAD_DESCRIPTION}" in told, told
+
+
+def test_a_coder_the_user_declined_writes_no_such_line(make_client, wait_run, project_dir):
+    from tests.keyed import OWN
+    from tests.test_agent_writes import wait_status
+
+    client, _model = make_client(
+        {"Lead": [spawn("Coder", "fix it", "c1"), text("understood")], "Coder": [text("ok")]}
+    )
+    web = teams_of(client)["Web app"]
+    own_test(client, project_dir)
+    cid, run_id = begin(
+        client,
+        project_dir,
+        mode="full_auto",
+        spawn_approval="always",
+        teams_mode="manual",
+        teams=[{"team_id": web["id"]}],
+    )
+    snap = wait_status(client, cid, "waiting_approval")
+    coder = next(a for a in snap["agents"] if a["name"] == "Coder")
+    assert client.post(f"/api/agents/{coder['id']}/reject", headers=OWN).status_code == 200
+    snap = wait_run(client, cid, run_id)
+    assert next(a for a in snap["agents"] if a["name"] == "Coder")["status"] == "rejected"
+    assert not [one for one in koloni_lines(snap) if "was not used" in one], koloni_lines(snap)
+
+
+def test_the_answer_its_lead_ran_the_recipe_in_with_a_reviewer_of_its_own_writes_no_line(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client(
+        {
+            "Lead": [
+                spawn(LEAD, "the user's message", "l1"),
+                spawn("Reviewer", "a look of my own", "r1"),
+                text("its lead reports"),
+            ],
+            LEAD: [spawn("Coder", "build", "c1"), text("built")],
+            "Coder": [text("built")],
+            "Reviewer": [text(NONE)],
+        }
+    )
+    web = teams_of(client)["Web app"]
+    cid, run_id = manual(client, project_dir, (web, one_step(client, "Just build", "Coder")))
+    snap = wait_run(client, cid, run_id)
+    assert next(a for a in snap["agents"] if a["name"] == "Reviewer")["status"] == "completed"
+    assert not [one for one in koloni_lines(snap) if "was not used" in one], koloni_lines(snap)
+
+
+def test_a_team_on_no_recipe_writes_no_such_line(make_client, wait_run, project_dir):
+    # (The user's way to silence it for a chat of small changes: its default Feature is not used.)
+    client, _model = make_client(
+        {"Lead": [spawn("Coder", "fix the typo", "c1"), text("fixed")], "Coder": [text("ok")]}
+    )
+    web = teams_of(client)["Web app"]
+    own_test(client, project_dir)
+    cid, run_id = begin(
+        client,
+        project_dir,
+        mode="full_auto",
+        spawn_approval="never",
+        teams_mode="manual",
+        teams=[{"team_id": web["id"], "no_recipe": True}],
+    )
+    snap = wait_run(client, cid, run_id)
+    assert next(a for a in snap["agents"] if a["name"] == "Coder")["status"] == "completed"
+    assert not [one for one in koloni_lines(snap) if "was not used" in one], koloni_lines(snap)
+
+
+def test_beside_two_led_teams_the_line_names_the_team_whose_roles_it_opened_itself(
+    make_client, wait_run, project_dir
+):
+    client, model = make_client(
+        {
+            "Lead": [
+                spawn(LEAD, "the page", "l1"),
+                spawn("Docs writer", "a line in the README", "d1"),
+                text("both done"),
+                text("both done"),  # (told once that it did not open the Docs team: `_left_to_do`)
+            ],
+            LEAD: [spawn("Coder", "build a.py", "c"), text("web done")],
+            "Coder": [step(write("a.py", "a\n")), text("built")],
+            "Docs writer": [text("written")],
+        }
+    )
+    teams = teams_of(client)
+    build, words = (
+        one_step(client, "Just build", "Coder"),
+        one_step(client, "Just write", "Docs writer"),
+    )
+    cid, run_id = manual(client, project_dir, (teams["Web app"], build), (teams["Docs"], words))
+    snap = wait_run(client, cid, run_id)
+    lines = [one for one in koloni_lines(snap) if "was not used" in one]
+    assert lines == [
+        RECIPE_UNUSED.format(team="Docs", recipe="Just write", agents="Docs writer")
+    ], (snap["runs"][0]["error"], koloni_lines(snap))
+    # (Beside it, KOLONİ's line of a team whose lead was not opened: the two say different things.)
+    assert "Docs was not opened in this answer." in koloni_lines(snap), koloni_lines(snap)
+    # (What it was told of two led teams: a lead's recipe, and its own opening of a team's roles.)
+    told = next(
+        t["function"]["description"]
+        for t in model.tool_args[0]
+        if t["function"]["name"] == "spawn_agent"
+    )
+    assert told.startswith("Now: " + LEADS_RUN.format(leads="Web app lead, Docs lead")), told

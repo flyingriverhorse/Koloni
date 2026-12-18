@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, select
 
 from app.agent import candidates_pick, chat_candidates
+from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _NobodyToAsk
 from app.agent.merge import _cli, keep_turn
 from app.agent.words import ANSWER_PREFIX, SAME_MESSAGE
@@ -55,10 +56,13 @@ if TYPE_CHECKING:
 LEADS_RUN = (
     "this chat's teams are run by their leads ({leads}): open only those the user's "
     f"message needs, with the work for each - {SAME_MESSAGE} - and they open their "
-    "teams' roles; a message none of them is for, answer yourself; where two teams' "
-    "work meets (one file, API or contract), say so in both leads' tasks: a team's "
-    "lead writes the contract into the shared folder (contracts/) and asks the "
-    "other team for its part with request_work"
+    "teams' roles; a lead whose team has a recipe runs it, and what the user said of its steps "
+    "goes in that lead's task (the lead leaves a step out, not you); opening a team's roles "
+    "yourself leaves its lead out, and its recipe where it has one: do it only where the work "
+    "needs it (a one-line change, a question), and then say so in your answer, and why; a "
+    "message none of them is for, answer yourself; where two teams' work meets (one file, API "
+    "or contract), say so in both leads' tasks: a contract can go into the shared folder "
+    "(contracts/), and a team asks the other for its part with request_work"
 )
 # What the Orchestrator is told of a chat of one team whose recipe its lead runs (`_door`). (Seen
 # live, k-tarif-2: a cheap model read the team's roles in the list as its own to open, and the
@@ -126,19 +130,30 @@ class ChatRowsMixin:
     def _recipe_unused(self: "AgentRunner", ctx: Ctx) -> None:
         """Where the Orchestrator's answer opened roles of a chosen team that has a recipe itself,
         and no run of that recipe began in it: KOLONİ's line in the chat (`RECIPE_UNUSED`), by the
-        agents on record. Nothing is refused or asked: the recipe is instructions."""
+        agents on record - none the user declined or still asks for. A row whose recipe ran in this
+        answer's chain (`chain_of`: a woken answer goes on with its message's run) is not one."""
         said = []
         with self._factory() as session:
             if ctx.depth or not self._holds_teams(session, ctx):
                 return
             own = session.execute(
                 select(Agent.name, Agent.role_name)
-                .where(Agent.run_id == ctx.run_id, Agent.parent_agent_id == ctx.agent_id)
+                .where(
+                    Agent.run_id == ctx.run_id,
+                    Agent.parent_agent_id == ctx.agent_id,
+                    Agent.status.not_in(("rejected", "proposed")),
+                )
                 .order_by(Agent.created_at, literal_column("agents.rowid"))
             ).all()
+            chain = chain_of(session, ctx.run_id)
             for row, team, lead in self._rows(session, ctx.cid):
                 found = self._recipe_of(session, row, team)
-                if found is None or lead is None or self._live_state(row, ctx.run_id) is not None:
+                held = (row.state or {}).get("run_id")
+                if (
+                    found is None
+                    or lead is None
+                    or (held in chain and self._live_state(row, held) is not None)
+                ):
                     continue
                 roles = set(team_roles(session, team))
                 names = [name for name, role in own if role in roles]

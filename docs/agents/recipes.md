@@ -150,7 +150,10 @@ review": the lead leaves a step out). Where the Orchestrator does the team's wor
 itself instead (a one-line change, a question), the recipe is not used: it is told to say so in its
 answer, and KOLONİ says it under the answer - "Web app's Feature recipe was not used in this answer: the
 Orchestrator opened Coder, Tester itself." - and the team's box on the Canvas reads "recipe chosen, not
-used in this answer". To have it used, say "use the recipe" or "give it to the team's lead". Where a
+used in this answer". An agent you declined is not counted, nor is an answer that a report of the
+recipe's own run woke; with two teams, each team's recipe is said apart. To have it used, say "use the
+recipe" or "give it to the team's lead"; for a chat where you want small changes done without it, pick
+**No recipe** for the team: then nothing is said. Where a
 recipe ended with a step left out, nothing shown (a Reproduce with no failing test) or findings left,
 the Orchestrator is told KOLONİ's record of it and to say it in its answer.
 
