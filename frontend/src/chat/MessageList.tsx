@@ -126,6 +126,12 @@ function sideName(state: ConvState, runId: string): string {
 type Notice = { title: string; text?: string; alert: boolean; step?: string | null; console?: string | null }
 
 const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
+// KOLONİ's lines that stay in sight beside a turn's fold: news the user may act on, said mid-turn - a sub-agent's question
+// nobody answered, or that it was told to ask in its reply (`lead_questions.NO_ANSWER_LINE`, `IN_REPLY_LINE`).
+const UNFOLDED = [
+  /^.+'s question got no answer from the Orchestrator: /,
+  /^.+ asked while the Orchestrator waited for its reply: /,
+]
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */
 function RunNotice({ notice }: { notice: Notice }) {
@@ -1276,7 +1282,10 @@ export function MessageList({
         }
     }
     if (KOLONI_LINES.has(message.role))
-      return { folds: true, node: <KoloniLine message={message} onShowGit={onShowGit} /> }
+      return {
+        folds: !UNFOLDED.some(line => line.test(message.content)),
+        node: <KoloniLine message={message} onShowGit={onShowGit} />,
+      }
     if (!message.content || compare) return null
     return {
       folds: true,
