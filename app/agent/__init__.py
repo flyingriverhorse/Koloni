@@ -774,7 +774,14 @@ BRANCH_UNKNOWN = "The branch {branch} was not kept: what it was made from is not
 # (its body: `pr_words.team_pr_body`)
 PR_CONFIG = (
     ".git/config changed since this work began - a push runs what it names (an address, a "
-    "credential helper, an ssh command): look at it, then Open pull request"
+    "credential helper, an ssh command): the user looks at it and opens the pull request from its "
+    "card"
+)
+# ... where no digest of it as the work began is on record (an older card, git gave none then).
+PR_CONFIG_UNKNOWN = (
+    "KOLONİ has no record of .git/config as it was when this work began, so it cannot say it is "
+    "unchanged - a push runs what it names (an address, a credential helper, an ssh command): the "
+    "user looks at it and opens the pull request from its card"
 )
 PR_NAMED_SECRET = "{files}: named as a secret - it goes to GitHub only on your click"
 # ... and where the user holds commits origin does not, or a stash: what an agent copied of them
@@ -1114,7 +1121,8 @@ class AgentRunner(
         # ...and those taken out of it, still at their last look (`_native_work_last_look`).
         self._last_looks: list[_Watch] = []
         # run id -> git's hooks and config (`_git_parts`) when an agent first worked in its
-        # project in that turn: a pull request's push asks where its config changed.
+        # project in that turn: a new branch's `Copy.config_at` ("all"), what a pull request's push
+        # asks where its config changed.
         # shortcut: one small entry per turn, never dropped; and none after a restart (that
         # turn's commit then asks nothing); keep it on the run if that matters.
         self._git_at_start: dict[str, dict[str, str]] = {}
@@ -1893,6 +1901,7 @@ class AgentRunner(
                 "snapshot": record.get("snapshot"),
                 "from_head": record.get("from_head"),
                 "not_taken": record.get("not_taken"),
+                "config": record.get("config"),
             }
 
     async def _copy_record(
@@ -1930,6 +1939,9 @@ class AgentRunner(
             # (...in every scope: a global one, a worktree's)
             mine = await asyncio.to_thread(push_judge.config_digest, made.project)
             self._git_at_start[ctx.run_id].setdefault("all", mine or "")
+            # (A branch opened again: as its work FIRST began - a change in the pause is asked.)
+            began = left.get("config") if left else self._git_at_start[ctx.run_id]["all"]
+            made.config_at = where["config"] = began or None
         elif left:
             # Its branch not opened again, and still there: a later go-on tries it again
             # (not `on_branch`: the git map would name this copy's agent its team).
@@ -1940,6 +1952,7 @@ class AgentRunner(
                 snapshot=left.get("snapshot"),
                 from_head=left.get("from_head"),
                 not_taken=left.get("not_taken"),
+                config=left.get("config"),
             )
         return where
 
