@@ -373,7 +373,7 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
         judged = judged or {}
         risk = judged.get("kind") == "risk"
         # (a push that went on the judge's "fine" and a sentence of yours, and ran: its row)
-        if _pushed_on_your_word(judged, status):
+        if _pushed_on_your_word(judged, status, line):
             build = partial(_pushed_row, command_id, judged, utc(at), (cid, title), (status, code))
             rows.append((utc(at), None, build))
             continue
@@ -401,9 +401,13 @@ PUSH_ENDED_ON = "A push of {branch} to {remote}{marks} - {on} - its command {end
 ON_YOUR_WORD = "on your word: '{quote}'"
 JUDGE_WHY = " (judge: {why})"
 ON_ITS_OWN = (
-    "KOLONİ's judge could not look at this push ({why}): it went on the Orchestrator's own "
+    "KOLONİ's judge could not look at this {what} ({why}): it went on the Orchestrator's own "
     "reading of your words"
 )
+# ...a pull request let go on it (`RiskJudgeMixin._pr_judged`): the git tool's, take_in's - on its
+# `gh pr create` line's row alone (take_in's push line carries the same record).
+PR_ON = "Opened a pull request of {branch} into {into} - {on}"
+PR_ENDED_ON = "A pull request of {branch} into {into} - {on} - its command {ended}"
 PUSH_REACHED = "; this repository's record of {remote}'s branch shows it there"
 PUSH_NOT_KNOWN = "; whether it reached {remote} is not known: look there"
 # How a row says a let-go push's command ended badly, by its status (`Command.status`); any status
@@ -417,15 +421,18 @@ _RAN = {
 }
 
 
-def _pushed_on_your_word(judged: dict, status: str | None) -> bool:
+def _pushed_on_your_word(judged: dict, status: str | None, line: str = "") -> bool:
     """Whether a command's record is a push let go on the push question - a sentence of the
     user's (`quote`), or where its judge could not look (`unjudged`) - beside what it looked at
-    (`push`), from the moment it was let go, whatever came of it (a record kept on a card that
-    asked holds none of these: `_kept`)."""
+    (`push`; a pull request's `pr`, on its `gh pr create` line), from the moment it was let go,
+    whatever came of it (a record kept on a card that asked holds none of these: `_kept`)."""
+    sent = isinstance(judged.get("push"), dict) or (
+        isinstance(judged.get("pr"), dict) and line.startswith("gh pr create")
+    )
     return (
         judged.get("kind") == "risk"
         and judged.get("verdict") == "fine"
-        and isinstance(judged.get("push"), dict)
+        and sent
         and bool(judged.get("quote") or judged.get("unjudged"))
         and status not in _NOT_LET
     )
@@ -443,7 +450,10 @@ def _pushed_row(
     standing word's. One whose command did not exit 0
     says so, and whether the repository's own ref of the remote's branch holds the commit it sent
     (`push_judge.reached`: git updates it as the remote takes it) - else that it is not known."""
-    pushed, (status, code) = judged["push"], end
+    status, code = end
+    if not isinstance(judged.get("push"), dict):
+        return _pr_row(command_id, judged, at, chat, end)
+    pushed = judged["push"]
     branch = said(str(pushed.get("branch") or "")) or "the branch"
     if pushed.get("tag") or pushed.get("delete"):  # (what it sent is no branch of HEAD's)
         what = "the tag" if pushed.get("tag") else "a delete of"
@@ -458,14 +468,7 @@ def _pushed_row(
         )
         if on
     )
-    why = said(str(judged.get("why") or ""))
-    on = (
-        ON_YOUR_WORD.format(quote=said(str(judged["quote"])) or "")
-        + (JUDGE_WHY.format(why=why) if why else "")
-        if judged.get("quote")
-        else ON_ITS_OWN.format(why=said(str(judged["unjudged"])))
-    )
-    words = {"branch": branch, "remote": remote, "marks": marks, "on": on}
+    words = {"branch": branch, "remote": remote, "marks": marks, "on": _went_on(judged, "push")}
     if status == "exited" and code == 0:
         what = PUSHED_ON.format(**words)
     else:
@@ -476,6 +479,41 @@ def _pushed_row(
         )
         reached = PUSH_REACHED if push_judge.reached(pushed) else PUSH_NOT_KNOWN
         what = PUSH_ENDED_ON.format(**words, ended=ended) + reached.format(remote=remote)
+    return _sent_row(command_id, what, at, chat)
+
+
+def _went_on(judged: dict, what: str) -> str:
+    """What a push or a pull request let go went on (`_pushed_row`): the user's sentence, with the
+    judge's why - or why its judge could not look."""
+    why = said(str(judged.get("why") or ""))
+    if judged.get("quote"):
+        quoted = ON_YOUR_WORD.format(quote=said(str(judged["quote"])) or "")
+        return quoted + (JUDGE_WHY.format(why=why) if why else "")
+    return ON_ITS_OWN.format(what=what, why=said(str(judged["unjudged"])))
+
+
+def _pr_row(
+    command_id: str,
+    judged: dict,
+    at: datetime,
+    chat: tuple[str, str],
+    end: tuple[str, int | None],
+) -> Decision:
+    """The row of a pull request let go on the push question (`_pushed_row`'s, of a `pr`)."""
+    pr, (status, code) = judged["pr"], end
+    branch = said(str(pr.get("branch") or "")) or "the branch"
+    into = said(str(pr.get("into") or "")) or "its base"
+    words = {"branch": branch, "into": into, "on": _went_on(judged, "pull request")}
+    if status == "exited" and code == 0:
+        what = PR_ON.format(**words)
+    else:
+        ended = _RAN.get(status, "has not said how it ended") if status != "exited" else ""
+        what = PR_ENDED_ON.format(**words, ended=ended or f"failed (exit {code})")
+    return _sent_row(command_id, what, at, chat)
+
+
+def _sent_row(command_id: str, what: str, at: datetime, chat: tuple[str, str]) -> Decision:
+    """A push's or a pull request's row (`_pushed_row`): none of it to OK or undo."""
     return Decision(
         id=f"command:{command_id}",
         at=at,

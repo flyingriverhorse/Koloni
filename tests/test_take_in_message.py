@@ -516,3 +516,43 @@ def test_a_pushed_note_comes_back_once_a_later_hold_no_longer_holds(
     # (0.2.1: no card waits between - the old hold is gone from the card once the step went)
     assert result_of(model_of(client), "p3").startswith("PULL REQUEST ")
     assert "not on origin" not in (card(snap)["branch"]["note"] or ""), card(snap)["branch"]
+
+
+def test_with_web_off_turning_down_gh_s_card_closes_the_push_ran_before_it_as_not_run(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    """With Web off (Tools page) both rows are still cards at every level: Run on the push, then
+    no to gh's card - nothing goes to origin, the push's row says it was not run (`NOT_SENT`), and
+    a second Run of that push is refused."""
+    from app.agent.take_in_ways import NOT_SENT
+    from tests.test_agent_writes import wait_status
+    from tests.test_dal_takim import gh_calls, pushed_main
+    from tests.test_dal_takim import run as in_git
+    from tests.turn_helpers import until
+
+    bare, log = github
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    assert client.put("/api/builtin-tools/http_request", json={"on": False}).status_code == 200
+    model_of(client).by_agent["Lead"] += [take("pull_request", TOLD), text("x")]
+    run_id = said_later(client, cid, "a pull request")
+    asked = wait_status(client, cid, "waiting_approval")["commands"][-1]
+    client.post(f"/api/commands/{asked['id']}/approve", json={})
+
+    def both():
+        now = client.get(f"/api/conversations/{cid}").json()
+        return now if len(now["commands"]) == 2 else None
+
+    push, gh = until(both, "gh's card asked after the push's Run", scaled(20))["commands"]
+    assert client.post(f"/api/commands/{push['id']}/approve", json={}).status_code == 409
+    client.post(f"/api/commands/{gh['id']}/reject", json={})
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    rows = {one["id"]: one for one in snap["commands"]}
+    assert (rows[push["id"]]["status"], rows[push["id"]]["exit_code"]) == ("exited", 1)
+    assert rows[push["id"]]["output"] == NOT_SENT and rows[gh["id"]]["status"] == "rejected"
+    assert in_git(bare, "branch", "--list") == "main" and gh_calls(log) == []
+    assert card(snap)["status"] == "kept"

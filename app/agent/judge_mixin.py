@@ -54,6 +54,28 @@ DAY_NO_ROOM = (
 )
 PUSH_NO_ANSWER = "it did not answer in time, or its request failed"
 PUSH_UNREAD = push_ask.UNREAD
+# Where the judge could not look and the push is refused all the same (`_push_leave`): a kind no
+# plain "push it" asks for - only a sentence the judge read and named it may - and a push the judge
+# said no to earlier in this turn (an agent that tries again until it cannot look gets no further).
+NOT_LOOKED_KIND = (
+    "KOLONİ's judge could not look ({why}), and {what} goes only on a sentence of the user's that "
+    "the judge read and found naming it - they can push it themselves, or ask again once the "
+    "judge can look"
+)
+SAID_NO_BEFORE = (
+    "KOLONİ's judge answered no to this push earlier in this turn, and could not look this time "
+    "({why})"
+)
+
+
+def _place(push: dict) -> tuple[str, str]:
+    """Where a push sends (`JudgeMixin._push_leave`'s key of the turn's no): its remote and the ref
+    there - a tag's, a deleted branch's or the branch it goes to -, however its line was spelt."""
+    if push.get("tag"):
+        ref = f"refs/tags/{push['tag']}"
+    else:
+        ref = f"refs/heads/{push.get('to') or push.get('branch') or ''}"
+    return push.get("remote") or "origin", ref
 
 
 class Asked(NamedTuple):
@@ -67,20 +89,19 @@ class Asked(NamedTuple):
     not_looked: str = ""
     digest: str = ""
     model: str = ""
+    held: bool = False  # (a no of KOLONİ's own, no answer of the judge's: `NOT_LOOKED_KIND`)
 
 
 def _answered(answer: str, push: dict, words: list, used: set[str], model: str) -> Asked:
-    """The push question's answer read (`JudgeMixin._push_leave`): a no anywhere in one not read
-    whole is a no; else its first line is read as the answer, every check of the reader's on it
-    (`push_ask.says`) - never a push with none of them where only text came after it; nothing read:
-    no look (`PUSH_UNREAD`)."""
+    """The push question's answer read (`JudgeMixin._push_leave`): a yes only from an answer strict
+    as a whole (`push_ask.strict`: one JSON object, at most in one fence) - never a line of one
+    with more around it, which may be data the judge quotes -, every check of the reader's on it
+    (`push_ask.says`); a no in one not read whole is a no (`push_ask.said_no`); anything else: no
+    look (`PUSH_UNREAD`)."""
     if push_ask.strict(answer) is None:
         if push_ask.said_no(answer):
             return Asked(no=push_ask.SAID_NO, model=model)
-        # (a fence's first line is no answer: the first line that opens an object is)
-        answer = next((one for one in answer.splitlines() if one.strip().startswith("{")), "")
-        if push_ask.strict(answer) is None:
-            return Asked(not_looked=PUSH_UNREAD, model=model)
+        return Asked(not_looked=PUSH_UNREAD, model=model)
     leave, why = push_ask.says(answer, push, words, used)
     return Asked(leave=leave, model=model) if leave is not None else Asked(no=why, model=model)
 
@@ -186,6 +207,29 @@ class JudgeMixin:
         ).all()
 
     async def _push_leave(self: "AgentRunner", ctx: Ctx, push: dict) -> Asked:
+        """`_push_look`, with what holds where the judge could not look: a no to this push earlier
+        in this turn stays a no (`SAID_NO_BEFORE`: kept by where it sends, `_place`, in the
+        turn's start - a woken answer's is its chain head's; a new typed message starts afresh),
+        and a force push, main, a tag, a delete or another remote is refused (`NOT_LOOKED_KIND`):
+        only an ordinary push of the branch goes on the Orchestrator's own reading."""
+        asked = await self._push_look(ctx, push)
+        start = self._words_start(ctx)[0]
+        said_no = start.setdefault("said_no", set()) if isinstance(start, dict) else set()
+        if asked.no:
+            said_no.add(_place(push))
+        if not asked.not_looked:
+            return asked
+        why = asked.not_looked
+        if _place(push) in said_no:
+            return Asked(no=SAID_NO_BEFORE.format(why=why), model=asked.model)
+        if kinds := push_ask.classes(push):
+            what = " and ".join(push_ask._what(push, one) for one in kinds)
+            return Asked(
+                no=NOT_LOOKED_KIND.format(why=why, what=what), model=asked.model, held=True
+            )
+        return asked
+
+    async def _push_look(self: "AgentRunner", ctx: Ctx, push: dict) -> Asked:
         """A push's one key at Full auto (`RiskJudgeMixin._push_goes`; take_in's and the git tool's
         pull request, `_pr_judged`): the sentence of the user's own typed words in this chat that
         asks for this very push (`push`: what was looked at - its branch, remote, kind and commits;
@@ -203,8 +247,10 @@ class JudgeMixin:
         no, KOLONİ's own look at what is sent failing, their newest words longer than it reads
         whole (never cut: a "don't" may stand past the cut - they ask again in a short message).
         No look (`Asked.not_looked`): no judge model, the turn past its token limit or no room on
-        its provider, no answer, or one that cannot be read - the push goes on the
-        Orchestrator's own reading of the user's words (the owner, 19 Dec 2026)."""
+        its provider, no answer, or one that cannot be read - an ordinary push goes on the
+        Orchestrator's own reading of the user's words (the owner, 19 Dec 2026; `_push_leave`).
+        A pull request's own push is of the same ask as the push of its branch the same sentence
+        asked for: no sentence is used up for it."""
         with self._factory() as session:
             if (turn := self._push_turn(session, ctx)) is None:
                 return Asked(no=DAY_NOT_YOURS)
@@ -233,7 +279,7 @@ class JudgeMixin:
         model = (by[0] if by else None) or picked[0].model_name or ""
         if answer is None:
             return Asked(not_looked=PUSH_NO_ANSWER, model=model)
-        used: set[str] = set(start.get("pushed_on") or ())
+        used: set[str] = set() if push.get("pr") else set(start.get("pushed_on") or ())
         return _answered(answer, described, words, used, model)._replace(digest=digest)
 
     async def _push_described(

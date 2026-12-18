@@ -419,8 +419,9 @@ messages.
       command that is not one (`rm -rf build; npm install`), git's work where the project is not its
       repository's top folder, and a Windows short name (`ENV~1`) are cards too.
     - Since 0.2.1 it never decides [a push](../use/permissions.md#a-push-of-your-feature-branch):
-      a push goes on one key, the push question of your words, and where the judge cannot look it
-      goes on the Orchestrator's own reading of them. A bare `git push` (and `origin HEAD`) pushes the
+      a push goes on one key, the push question of your words, and where the judge cannot look an
+      ordinary push of the branch goes on the Orchestrator's own reading of them (a force push, main,
+      a tag, a delete or another remote does not). A bare `git push` (and `origin HEAD`) pushes the
       branch checked out as it runs: KOLONİ looks again just before it runs, but a switch of the
       project's branch by your own hand in that moment is not seen. Once the question said yes,
       KOLONİ asks origin what it holds, as the push would - a network request, and origin's own time

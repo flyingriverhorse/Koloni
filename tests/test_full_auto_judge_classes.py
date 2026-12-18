@@ -31,7 +31,7 @@ from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import JUDGE_ASKED, card, go, said
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_push_judge import commit, git, pushed, sent_on_word  # noqa: F401  (a fixture)
+from tests.test_push_judge import bare, commit, git, pushed, sent_on_word  # noqa: F401  (a fixture)
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]
 
@@ -362,15 +362,18 @@ def test_a_force_push_the_push_question_says_no_to_is_refused_and_told_why(
 
 
 @pytest.mark.parametrize("why", ["no answer", "no model"])
-def test_a_force_push_with_no_judge_to_look_goes_on_the_orchestrators_reading(
+def test_a_force_push_where_the_judge_cannot_look_is_refused(
     measured, wait_run, pushed, monkeypatch, why
 ):
-    # (the owner, 19 Dec 2026: "if the judge cannot look, the model looks itself and decides" -
-    # the record says so plainly)
-    from app.agent.judge_mixin import NO_JUDGE, PUSH_UNREAD
+    # (the owner's "if the judge cannot look, the model decides" is for an ordinary push alone -
+    # k-push review, 18 Dec 2026: with no judge model a force push rewrote origin; a force push,
+    # main, a tag, a delete or another remote goes only on a sentence the judge read naming it)
+    from app.agent.judge_mixin import NO_JUDGE, NOT_LOOKED_KIND, PUSH_UNREAD
 
-    client, _lead, judged, executor = measured(
-        [cmd(FORCE), text("pushed")],
+    git(pushed, "push", "-q", "origin", BRANCH)
+    git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
+    client, lead, judged, executor = measured(
+        [cmd(FORCE), text("left")],
         [text("fine I guess")] if why == "no answer" else [],
         [Script([])],
     )
@@ -378,11 +381,48 @@ def test_a_force_push_with_no_judge_to_look_goes_on_the_orchestrators_reading(
         monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
     _, cid, run_id = go(client, pushed, FORCE_IT)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ran["status"] == "exited" and sent_on_word(pushed), ran
-    record = looked(client, ran["id"])
-    assert (record["verdict"], record["looked"]) == ("fine", False) and "quote" not in record
-    assert record["unjudged"] == (PUSH_UNREAD if why == "no answer" else NO_JUDGE), record
-    assert executor.started == [] and judge_asked(judged) == []
+    assert ran["status"] == "refused" and not sent_on_word(pushed), ran
+    what = f'a FORCE push of "{BRANCH}" (it overwrites what origin holds of it)'
+    cause = PUSH_UNREAD if why == "no answer" else NO_JUDGE
+    assert ran["judged"]["why"] == NOT_LOOKED_KIND.format(why=cause, what=what), ran
+    assert ran["judged"]["not_pushed"] and executor.started == [] and judge_asked(judged) == []
+    # (KOLONİ's hold, not the judge's no: never "ask for it in a message", which would not help)
+    assert model_told(client, cid) == push_judge.PUSH_HELD.format(
+        why=ran["judged"]["why"].rstrip(". ")
+    )
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["git push origin main", "git push origin --delete old", f"git push upstream {BRANCH}"],
+    ids=["main", "a delete", "another remote"],
+)
+@pytest.mark.parametrize("why", ["no model", "a prose no"])
+def test_main_a_delete_or_another_remote_unasked_never_go_where_the_judge_cannot_look(
+    measured, wait_run, pushed, monkeypatch, line, why
+):
+    # (the review's probes: with no judge model main was reached; on a prose "No." a delete and a
+    # push to another remote went - a prose no is a no now, and no look holds them all)
+    git(pushed, "push", "-q", "origin", f"{BRANCH}:refs/heads/old")
+    upstream = bare(pushed.parent / "upstream.git")
+    git(pushed, "remote", "add", "upstream", str(upstream))
+    git(pushed, "push", "-q", "upstream", "main")
+    if line.endswith(" main"):
+        git(pushed, "switch", "-q", "main")
+        git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
+    prose = [text("No. The user did not ask for any push.", i=30, o=10)]
+    client, _lead, _judged, executor = measured(
+        [cmd(line), text("x")], prose if why == "a prose no" else [], []
+    )
+    if why == "no model":
+        monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
+    _, cid, run_id = go(client, pushed, "add a CSV export")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "refused" and ran["judged"]["not_pushed"], ran
+    assert executor.started == []
+    origin = pushed.parent / "origin.git"
+    assert git(origin, "branch", "--list", "old").strip(), "the delete went"
+    assert not sent_on_word(pushed, "main") and not sent_on_word(pushed, remote="upstream")
 
 
 def test_a_force_push_with_the_judge_switched_off_goes_on_the_push_question_all_the_same(

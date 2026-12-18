@@ -790,6 +790,15 @@ class GitToolMixin:
         code, out, _said = git._in(root, exe, "rev-parse", "-q", "--verify", "HEAD")
         return out.decode("ascii", "replace").strip() if code == 0 else ""
 
+    def _git_remote_ref(self: "AgentRunner", root: Path, to: dict) -> str | None:
+        """The commit this repository's ref of `to`'s branch on its remote is at (None: none)."""
+        if not _BRANCH.fullmatch(to["branch"]) or not _REMOTE.fullmatch(to["remote"]):
+            return None
+        exe, _folder = git.repository(root)
+        ref = f"refs/remotes/{to['remote']}/{to['branch']}"
+        code, out, _said = git._in(root, exe, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
+        return out.decode("ascii", "replace").strip() if code == 0 else None
+
     def _git_pr_words(self: "AgentRunner", root: Path, args: dict) -> dict:
         """A pull request of the branch HEAD is on, as it stands on origin, into `into` (the
         remote's default branch where none is given): its GitHub repository, branch, `into`, and
@@ -806,7 +815,10 @@ class GitToolMixin:
             raise ToolError(f"pull_request is not available: {why or git.NO_ANSWER}")
         to = git.target(root)
         seen = git.state(root)
-        if to["publish"] or to["elsewhere"] or seen is None or seen["ahead"] != 0:
+        # (a branch with no upstream whose remote ref is HEAD - a push on the user's word, pinned,
+        # sets none: `push_judge.pinned` - is on the remote as it stands here)
+        there = to["publish"] and self._git_remote_ref(root, to) == self._git_head(root)
+        if not there and (to["publish"] or to["elsewhere"] or seen is None or seen["ahead"] != 0):
             raise ToolError(
                 f"{to['branch']} is not on {to['remote']} as it stands here: push it first "
                 "(the push action), then open the pull request"

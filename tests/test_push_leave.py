@@ -22,6 +22,7 @@ from app.agent.judge_mixin import (
     DAY_NO_ROOM,
     DAY_NOT_YOURS,
     DAY_TOO_LONG,
+    NOT_LOOKED_KIND,
     PUSH_NO_ANSWER,
     PUSH_NO_SENTENCE,
     PUSH_UNREAD,
@@ -591,9 +592,11 @@ def test_an_answer_it_cannot_read_goes_on_the_orchestrators_reading(measured, wa
     ],
     ids=["prose after", "in a fence"],
 )
-def test_a_yes_with_prose_around_it_is_read_and_checked(measured, wait_run, pushed, said):  # noqa: F811
-    # (its first line that opens an object is the answer: read, so main unnamed is refused -
-    # never "could not look", which would let it go)
+def test_a_yes_with_prose_around_it_is_no_yes_and_main_does_not_go(
+    measured, wait_run, pushed, said
+):  # noqa: F811
+    # (k-push review: a yes is read only from an answer strict as a whole - a line of one may be
+    # data the judge quotes; such an answer is "could not look", and main never goes on that)
     git(pushed, "switch", "-q", "main")
     git(pushed, "commit", "-q", "--allow-empty", "-m", "on main")
     answer = text(said(strict("yes", "Push it.")), i=30, o=10)
@@ -602,8 +605,11 @@ def test_a_yes_with_prose_around_it_is_read_and_checked(measured, wait_run, push
     )
     _, cid, run_id = go(client, pushed, "Push it.")
     ran = refused(client, cid, run_id, wait_run)
-    assert "does not ask for that by name" in ran["judged"]["why"], ran
+    assert ran["judged"]["why"] == NOT_LOOKED_KIND.format(
+        why=PUSH_UNREAD, what='a push of "main" to "main", origin\'s main branch'
+    ), ran
     assert not ran["judged"].get("unjudged") and executor.started == []
+    assert not sent_on_word(pushed, "main")
 
 
 def test_an_answer_not_read_whole_that_says_no_is_a_no(measured, wait_run, pushed):  # noqa: F811
@@ -1284,3 +1290,161 @@ def test_a_run_s_uncommitted_changes_are_git_s_whole_answer_secret_named_files_t
     (pushed / "build").mkdir()
     (pushed / "build" / "out.txt").write_text("x\n")  # (ignored, as git says: no change)
     assert proof.sources_before(pushed).dirty is False
+
+
+# --- a no holds in its turn: no retry until the judge cannot look (k-push review, 18 Dec 2026) --
+
+
+def test_a_no_holds_for_the_same_push_spelt_otherwise_till_the_turn_ends(
+    measured, wait_run, pushed
+):  # noqa: F811
+    # (the review's probe: three spellings each got a no, the fourth a garbled answer - which let
+    # it reach origin; a no is kept by where the push sends, origin's feature/login, in this turn)
+    from app.agent.judge_mixin import SAID_NO_BEFORE
+
+    lead = [
+        cmd("git push"),
+        cmd("git push origin"),
+        cmd("git push origin HEAD"),
+        cmd(f"git push origin {BRANCH}"),
+        text("x"),
+    ]
+    garbled = text("Sorry, I lost track of the format.", i=30, o=10)
+    client, _lead, judged, executor = measured(
+        lead, [day("no"), day("no"), day("no"), garbled], [Script([])]
+    )
+    _, cid, run_id = go(client, pushed)
+    commands = wait_run(client, cid, run_id, 60)["commands"]
+    assert [one["status"] for one in commands] == ["refused"] * 4, commands
+    whys = [one["judged"]["why"] for one in sorted(commands, key=lambda one: one["command"])]
+    assert sorted(whys) == sorted([PUSH_NO_SENTENCE] * 3 + [SAID_NO_BEFORE.format(why=PUSH_UNREAD)])
+    assert not sent_on_word(pushed) and executor.started == [] and len(judged.calls) == 4
+
+
+def test_a_new_typed_message_starts_afresh_after_a_no(measured, wait_run, pushed, monkeypatch):  # noqa: F811
+    # (their new words are new: the next turn's push where the judge cannot look goes as any
+    # ordinary push does, on the Orchestrator's reading)
+    from app.agent.judge_mixin import NO_JUDGE
+
+    client, _lead, judged, _executor = measured(
+        [cmd("git push"), text("left"), cmd("git push"), text("pushed")], [day("no")], [Script([])]
+    )
+    pid, cid, run_id = go(client, pushed)
+    assert refused(client, cid, run_id, wait_run)["judged"]["why"] == PUSH_NO_SENTENCE
+    monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
+    sent = client.post(
+        f"/api/conversations/{cid}/messages", json={"content": "Push it.", "pasted": []}
+    )
+    assert sent.status_code == 201, sent.text
+    commands = wait_run(client, cid, sent.json()["run"]["id"], 30)["commands"]
+    (ran,) = [one for one in commands if one["run_id"] == sent.json()["run"]["id"]]
+    assert ran["status"] == "exited" and ran["judged"]["unjudged"] == NO_JUDGE, ran
+    assert sent_on_word(pushed) and len(judged.calls) == 1
+    assert row_of(client, pid, ran["id"]).what.startswith(f"Pushed {BRANCH} to origin - KOLONİ's")
+
+
+# --- the git tool's pull request after its own push in one turn ---------------------------------
+
+
+@pytest.mark.parametrize("upstream", [True, False], ids=["an upstream", "a new branch"])
+@pytest.mark.parametrize("words", ["Open a pull request.", "Push it and open a pull request."])
+def test_the_git_tool_s_pull_request_follows_its_own_push_in_one_turn(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    words,
+    upstream,
+):
+    # (the review's probe: the push used the sentence up, and a new branch's pinned push sets no
+    # upstream - so the pull request was refused either way; a pull request of the work the same
+    # sentence asked to push is the same ask, and a remote ref at HEAD is "on the remote")
+    opened = []
+    monkeypatch.setattr(app_git, "pr_ready", lambda _root: ("owner/repo", None))
+    monkeypatch.setattr(
+        app_git,
+        "open_pr",
+        lambda *a, **_k: opened.append(a[2:4]) or "https://example.invalid/pull/7",
+    )
+    if upstream:
+        git(pushed, "push", "-q", "-u", "origin", BRANCH)
+        git(pushed, "commit", "-q", "--allow-empty", "-m", "more")
+    lead = [
+        step(call("git", {"action": "push", "publish": not upstream}, "g1")),
+        step(call("git", {"action": "pull_request", "title": "Login", "into": "main"}, "g2")),
+        text("done"),
+    ]
+    client, _lead, judged, _executor = measured(lead, [day("yes", words), day("yes", words)], [])
+    pid, cid, run_id = go(client, pushed, words)
+    snap = wait_run(client, cid, run_id, 60)
+    told = [one["result"] for one in snap["tool_calls"] if one["name"] == "git"]
+    assert [one["status"] for one in snap["commands"]] == ["exited", "exited"], (snap, told)
+    assert sent_on_word(pushed) and opened == [(BRANCH, "main")], told
+    (pr,) = [one for one in snap["commands"] if one["command"].startswith("gh pr create")]
+    assert pr["judged"]["quote"] == words and len(judged.calls) == 2
+    row = row_of(client, pid, pr["id"])
+    assert (
+        row.what
+        == f"Opened a pull request of {BRANCH} into main - on your word: '{words}' (judge: x)"
+    )
+
+
+def test_a_pull_request_the_judge_could_not_look_at_is_a_row_of_decided_for_you(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (an outward act that went on the model's own reading is on that list - k-push review)
+    from app.agent.judge_mixin import NO_JUDGE
+
+    monkeypatch.setattr(app_git, "pr_ready", lambda _root: ("owner/repo", None))
+    monkeypatch.setattr(app_git, "open_pr", lambda *_a, **_k: "https://example.invalid/pull/8")
+    monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
+    git(pushed, "push", "-q", "-u", "origin", BRANCH)
+    pull = step(call("git", {"action": "pull_request", "title": "Login", "into": "main"}, "g1"))
+    client, _lead, judged, _executor = measured([pull, text("done")], [], [])
+    pid, cid, run_id = go(client, pushed, "Open a pull request.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and ran["judged"]["unjudged"] == NO_JUDGE, ran
+    assert row_of(client, pid, ran["id"]).what == (
+        f"Opened a pull request of {BRANCH} into main - KOLONİ's judge could not look at this pull "
+        f"request ({NO_JUDGE}): it went on the Orchestrator's own reading of your words"
+    )
+    assert judged.calls == []
+
+
+def test_a_pull_request_s_row_is_on_its_gh_line_alone():
+    # (take_in's push line carries the pull request's record too: one row, gh's)
+    record = {"kind": "risk", "verdict": "fine", "pr": {"branch": "x", "into": "main"}}
+    for said_ in ({"quote": "PR aç."}, {"quote": "", "unjudged": "no judge"}):
+        assert decisions._pushed_on_your_word(
+            {**record, **said_}, "exited", "gh pr create --head x"
+        )
+        assert not decisions._pushed_on_your_word(
+            {**record, **said_}, "exited", "git push origin x"
+        )
+    assert not decisions._pushed_on_your_word(record, "exited", "gh pr create --head x")
+
+
+def test_a_look_at_a_push_that_fails_refuses_it_and_says_so_on_the_log(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    caplog,
+):
+    # (anything gone wrong in KOLONİ's own look: refused, never run, never a card)
+    client, _lead, judged, executor = measured([cmd("git push"), text("x")], [], [])
+    runner = client.app.state.runner
+
+    async def broken(*_a, **_k):
+        raise RuntimeError("a look that broke")
+
+    monkeypatch.setattr(runner, "_push_takes", broken)
+    caplog.set_level("WARNING", logger="app.agent")
+    _, cid, run_id = go(client, pushed, "Push it.")
+    ran = refused(client, cid, run_id, wait_run)
+    assert ran["judged"]["why"] == risk_judge_mixin.PUSH_FAILED, ran
+    assert "KOLONİ's look at a push failed" in caplog.text and "a look that broke" in caplog.text
+    assert executor.started == [] and judged.calls == [] and not sent_on_word(pushed)

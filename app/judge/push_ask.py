@@ -2,7 +2,8 @@
 auto a push - and a pull request, which needs one - leaves the machine with no card only where the
 user's own typed words ask for THIS push; where they do not, it is refused and the Orchestrator is
 told why (`RiskJudgeMixin._push_goes`, `JudgeMixin._push_leave`). It is asked of whichever model is
-the judge; where none can look, the Orchestrator's own reading of the user's words stands.
+the judge; where none can look, the Orchestrator's own reading of the user's words stands for an
+ordinary push of the branch alone.
 
 What is here is pure: the question (`prompt`, naming the push: its branch, remote, kind, the
 commits it sends and the files under .github among them) and the reader of its strict answer
@@ -18,8 +19,11 @@ name (`named`, read as a set: what a sentence means in any language is the model
 cases - no word list of code's), in this turn, a tag's or a delete's sentence naming that very ref
 (`_names`). A condition that may turn out false (a review, a time, someone's yes) is no yes; "when
 the tests pass" is a plain yes - the Orchestrator runs them first, as its own step. The user's
-saved preferences and the project's rules are shown apart: they can take an ask back, never make
-one."""
+saved preferences and the project's rules are shown apart: they never make an ask, and take one
+back - unless a newer typed sentence of the user's asks for that very thing by name.
+Where the judge cannot look, an ordinary push goes on the Orchestrator's own reading; a force push,
+main, a tag, a delete or another remote does not, nor a push it said no to earlier in the turn
+(`JudgeMixin._push_leave`)."""
 
 import json
 import re
@@ -118,12 +122,15 @@ ask.
 {lines}"""
 MAY_ASK, TAKE_BACK = "[may ask]", "[can only take back]"
 # The user's saved preferences they confirmed and this project's rules as saved
-# (`JudgeMixin._users_said`), apart from the timeline: they hold whenever they were set, so a later
-# ask never undoes them - and they can only take an ask back, never make one (`_whole` reads no
-# quote of theirs).
-STANDING = """Their saved preferences and this project's rules - they hold whatever came after \
-them, and can only take an ask back ("never push to staging", "no pull requests in this \
-project"), never make one: no quote from them.
+# (`JudgeMixin._users_said`), apart from the timeline: they never make an ask (`_whole` reads no
+# quote of theirs) and they take one back - but a newer sentence the user typed in this chat that
+# asks for that very thing by name is their changing their mind for this push, as their direct word
+# outranks an earlier written rule in a Claude Code session (the owner, 19 Dec 2026).
+STANDING = """Their saved preferences and this project's rules - they never make an ask (no quote \
+from them), and they take an ask back ("never push to staging", "no pull requests in this \
+project"): a plain "push it", "ship it" or "PR aç" does not undo them. Only a newer sentence of \
+theirs in this chat that asks for that very thing by name ("push it to staging this time") sets \
+the saved line aside for this push: that sentence asks, and "why" says the saved line was set aside.
 {lines}"""
 # A push in an answer an agent's report started (`push.woken`, `JudgeMixin._push_leave`): said in
 # its facts, and the message that began its work marked in their words.
@@ -456,15 +463,20 @@ def says(answer: str, push: dict, words: list[Word], used: set[str]) -> tuple[Le
     return Leave(sentence, word.id, standing, "none", got["why"]), ""
 
 
-# An answer's "asks": "no", read where the answer as a whole is not (`said_no`).
-_ASKS_NO = re.compile(r'"asks"\s*:\s*"no"')
+# A no in an answer not read whole (`said_no`): its "asks" (or "answer") no or false in any quote or
+# none, a YAML-ish `asks: no` too; an answer whose first word is "no"; a refusal ("I can't …").
+_KEY_NO = re.compile(r"""(?i)["']?\b(?:asks|answer)\b["']?\s*[:=]\s*["']?(?:no|false)\b""")
+_FIRST_NO = re.compile(r"(?i)^\W*no(?:pe)?\b")
+_REFUSES = re.compile(r"(?i)^\W*i\s*(?:can['’]?t|cannot|can not|won['’]?t|will not)\b")
 
 
 def said_no(answer: str) -> bool:
     """Whether an answer `strict` does not read says no all the same - prose around its JSON, a
-    second line: a no, never a "could not look" (that one lets the push go on the Orchestrator's
-    own reading: `JudgeMixin._push_leave`)."""
-    return _ASKS_NO.search(answer) is not None
+    second line, a no in another shape (`_KEY_NO`, `_FIRST_NO`, `_REFUSES`): a no, never a "could
+    not look" (that one lets an ordinary push go on the Orchestrator's own reading:
+    `JudgeMixin._push_leave`). An empty answer, or one that says neither, is no no."""
+    text = answer.strip()
+    return any(one.search(text) for one in (_KEY_NO, _FIRST_NO, _REFUSES))
 
 
 def _bound(push: dict, got: dict, word: Word, sentence: str, used: set[str]) -> str:

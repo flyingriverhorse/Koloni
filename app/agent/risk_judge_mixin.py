@@ -631,10 +631,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
         on its card -, and runs only on the model's own "fine", what it names looked at again
         (`risk_judge.on_disk`); any other answer but its "risky" (no verdict, not asked, the switch
         off) gives the card back.
-        A push (`push_judge.pushes`) is not the judge's (0.2.1): with the judge's switch on, it goes
-        on one key, the push question (`_push_goes`) - run, or refused and its agent told why
-        (`_push_refused`), never a card; a CLI's own push and one from a working copy are refused
-        first, whatever else asks (`_push_held`).
+        A push (`push_judge.pushes`) is not the judge's (0.2.1): in a chat with a project, whatever
+        the judge's switch says (`_push_judged_on`), it goes on one key, the push question
+        (`_push_goes`) - run, or refused and its agent told why (`_push_refused`), never a card; a
+        CLI's own push and one from a working copy are refused first, whatever else asks
+        (`_push_held`). A reason of KOLONİ's own (`exempt`: one asked at every level - Web off, a
+        branch's, a secret's) keeps its card.
         A sub-agent's "fine" in a watched turn holds only in its copy, made before the
         judge looked (`CommandRunner.run`'s `seen`; none made yet: its card)."""
         pushes = push_judge.pushes(command) and self._push_judged_on(ctx)
@@ -797,9 +799,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         """A push at Full auto on one key (0.2.1, "as it is in a Claude Code session"): what it is
         (`_push_takes`; else refused, saying why), then the push question - a sentence of the
         user's own typed words that asks for this very push (`_push_leave`). Its no: refused, the
-        agent told why (`PUSH_NO`). Its yes, or no look at all (no judge model, a failure, a late or
-        unreadable answer, no room: the push goes on the Orchestrator's own reading of the user's
-        words, and its record says so - `unjudged`, `NOT_LOOKED_PUSH`): what it sends is looked at
+        agent told why (`PUSH_NO`) - where the judge could not look, so is a force push, main, a
+        tag, a delete or another remote, and a push it said no to earlier in the turn. Its yes, or
+        no look at all at an ordinary push (no judge model, a failure, a late or unreadable answer,
+        no room: it goes on the Orchestrator's own reading of the user's words, and its record says
+        so - `unjudged`, `NOT_LOOKED_PUSH`): what it sends is looked at
         again (`_push_takes`: the question may take seconds; it must be the push asked of; only
         now is origin asked) and for a secret by its name in what it brings in (`_named_in`: the
         git tool's last look; `tool`: its own push, which takes it as it runs); on a yes their
@@ -816,7 +820,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked = await self._push_leave(ctx, pushed)
         if asked.no:
             log.info("run %s: a push is refused: %s", ctx.run_id, asked.no)
-            return self._push_refused(asked.no, asked.model, no=True)
+            return self._push_refused(asked.no, asked.model, no=not asked.held)
         again = await self._push_takes(ctx, command, cwd, root, found, known, remote=True)
         if isinstance(again, str):
             return self._push_refused(again)
@@ -858,15 +862,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
         push of a line's). Its no: refused (`_push_refused`). Its yes, or no look: what the gate
         lets run, on record - the sentence and the judge's why, or why it could not look
         (`unjudged`) - as `pr` (`push_judge.moved` holds no pin to it). One sentence may carry
-        more than one pull request: each is seen on GitHub, and can be closed there. None with Full
-        auto's judge off: the gate goes as before 0.2.1."""
+        more than one pull request: each is seen on GitHub, and can be closed there. Whatever Full
+        auto's judge's switch says; None only in a chat with no project (`_push_judged_on`): the
+        gate goes as before 0.2.1."""
         if not self._push_judged_on(ctx):
             return None
         if held := self._push_held(ctx, False):
             return self._push_refused(held)
         asked = await self._push_leave(ctx, push)
         if asked.no:
-            return self._push_refused(asked.no, asked.model, no=True)
+            return self._push_refused(asked.no, asked.model, no=not asked.held)
         pr = {"branch": push["branch"], "into": push["pr"]}
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "pr": pr}
         if (leave := asked.leave) is None:

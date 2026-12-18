@@ -1,7 +1,8 @@
 """The Orchestrator's `git` tool (0.1.11): one action a call, each that changes something held as a
 command is - the line KOLONİ writes for it, local ones unasked at Full auto (the one level since
-0.2.1), a push to main asked but on Full auto's two keys - and done by Source Control's engine. What
-no word opens: a secret is not staged, committed or pushed by it. Real git, a remote that is a folder; no model."""
+0.2.1), a push on the push question's one key (a test not marked `judge`: the list's card) - and
+done by Source Control's engine. What no word opens: a secret is not staged, committed or pushed by
+it. Real git, a remote that is a folder; no model."""
 
 import json
 import os
@@ -12,6 +13,7 @@ import pytest
 from sqlalchemy import select
 
 from app import git
+from app.agent import risk_judge_mixin
 from app.agent.git_tool_mixin import (
     FETCH_FIRST,
     IN_A_COPY,
@@ -24,6 +26,7 @@ from app.agent.git_tool_mixin import (
     _secret_in_push,
     _subject,
 )
+from app.agent.judge_mixin import PUSH_NO_SENTENCE
 from app.db.models import Command
 from tests.test_agent_writes import wait_status
 from tests.test_background_spawn import tool_result
@@ -210,19 +213,31 @@ def test_staging_and_a_commit_are_not_asked_about_and_a_push_is(
     assert "Signed-off-by: The User" in run(repo, "log", "-1", "--format=%b")
 
 
-def test_a_push_to_main_is_asked_about_at_full_auto_too(make_client, wait_run, repo, origin):  # noqa: F811
+def refused_push(client, cid, run_id, wait_run):
+    """The turn's one command: the git tool's push, refused with no card (0.2.1)."""
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert (ran["status"], ran["judged"]["not_pushed"]) == ("refused", True), ran
+    return ran
+
+
+@pytest.mark.judge
+def test_a_push_to_main_nobody_typed_for_is_refused_at_full_auto(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+    origin,
+):
+    # (the judge not stubbed: "go" was typed by no page - no word may ask; `test_push_leave`)
     (repo / "a.txt").write_text("changed\n")
     run(repo, "commit", "-q", "-am", "mine")
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "push"}))
-    card = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (card["command"], card["status"]) == ("git push origin main", "proposed")
-    assert run(origin, "rev-parse", "main") != run(repo, "rev-parse", "HEAD")
-    client.post(f"/api/commands/{card['id']}/reject", json={})
-    wait_run(client, cid, run_id)
+    ran = refused_push(client, cid, run_id, wait_run)
+    assert (ran["command"], ran["judged"]["why"]) == ("git push origin main", PUSH_NO_SENTENCE)
     assert run(origin, "rev-parse", "main") != run(repo, "rev-parse", "HEAD")
 
 
-def test_a_push_that_goes_to_a_branch_of_another_name_is_asked_about_at_full_auto_too(
+@pytest.mark.judge
+def test_a_push_that_goes_to_a_branch_of_another_name_is_refused_at_full_auto(
     make_client,
     wait_run,
     repo,  # noqa: F811
@@ -234,11 +249,11 @@ def test_a_push_that_goes_to_a_branch_of_another_name_is_asked_about_at_full_aut
     (repo / "a.txt").write_text("changed\n")
     run(repo, "commit", "-q", "-am", "mine")
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "push"}))
-    card = wait_status(client, cid, "waiting_approval")["commands"][0]
-    assert (card["command"], card["status"]) == ("git push origin feature:develop", "proposed")
-    client.post(f"/api/commands/{card['id']}/approve", json={})
-    assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert run(origin, "rev-parse", "develop") == run(repo, "rev-parse", "HEAD")
+    # (a branch to another name is a line KOLONİ does not read as a push it knows: never sent)
+    ran = refused_push(client, cid, run_id, wait_run)
+    assert ran["command"] == "git push origin feature:develop"
+    assert ran["judged"]["why"] == risk_judge_mixin.NOT_READ_PUSH, ran
+    assert run(origin, "rev-parse", "develop") != run(repo, "rev-parse", "HEAD")
 
 
 def test_a_secret_is_not_staged_committed_or_pushed_by_the_tool(
@@ -666,7 +681,8 @@ def test_a_push_where_the_remote_moved_on_asks_for_a_fetch_not_of_an_old_secret(
     assert run(origin, "rev-parse", "harmless") == run(repo, "rev-parse", "HEAD")
 
 
-def test_a_first_push_to_the_remote_for_pushes_is_read_and_reaches_its_card(
+@pytest.mark.judge
+def test_a_first_push_to_the_remote_for_pushes_is_read_and_held_till_it_is_fetched(
     make_client,
     wait_run,
     repo,  # noqa: F811
@@ -686,10 +702,11 @@ def test_a_first_push_to_the_remote_for_pushes_is_read_and_reaches_its_card(
     assert (to["remote"], to["to"], to["publish"]) == ("fork", "main", False)
     assert _secret_in_push(repo, to) == []
     client, model, cid, run_id = setup(make_client, repo, acts({"action": "push"}))
-    snap = wait_status(client, cid, "waiting_approval")
-    assert [(one["command"], one["status"]) for one in snap["commands"]] == [
-        ("git push fork main", "proposed")
-    ]
+    # (a remote this repository holds no ref of is refused before the question, saying why)
+    ran = refused_push(client, cid, run_id, wait_run)
+    assert ran["command"] == "git push fork main"
+    assert ran["judged"]["why"].startswith("what fork holds is not known here"), ran
+    assert "main" not in run(fork, "branch", "--list")
     (repo / ".env").write_text("TOKEN=made-up\n")
     subprocess.run(["git", "add", "-f", ".env"], cwd=repo, check=True)
     run(repo, "commit", "-q", "-m", "a secret")

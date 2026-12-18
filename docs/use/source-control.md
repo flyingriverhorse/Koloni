@@ -372,7 +372,8 @@ What no level and no word of yours opens for the tool:
   (0.2.1, no card): a sentence of yours in this chat that asks for this very push, as the judge model
   reads your words - a push to `main`, `master` or the remote's default branch, or to another remote,
   only where your sentence names it. Its no refuses it and the Orchestrator is told why; where the judge
-  cannot look, it goes on the Orchestrator's own reading, said on its row. A push to a branch of another
+  cannot look, an ordinary push of the branch goes on the Orchestrator's own reading, said on its row -
+  a push to main or another remote does not go then. A push to a branch of another
   name there (an upstream that is not the branch's own name) is refused: push it yourself. Dropping a
   stash is a card at every level.
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
