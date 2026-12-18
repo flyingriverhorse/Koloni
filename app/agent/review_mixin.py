@@ -1,11 +1,11 @@
 """Where a Reviewer works - `ReviewMixin`. A built-in Reviewer or Security reviewer an agent opens
 (`_looks_in_place`: its role has no tool that writes a file) looks at the work where it is: it gets
 no copy or branch of its own (`_copy_owner`), and its commands are any agent's there - its role's
-run_command tile, asked about as the place's rules say. Where it works in another's working copy (a
-team lead's worktree), what such a command writes there is put back after it (`_look_kept`)."""
+run_command tile, asked about as the place's rules say; what one writes in another's working copy
+(a team lead's worktree) stays there, as any agent's write. Also the snapshot and put back of a run
+of KOLONİ's own in a copy (`_look_trace`, `_look_untrace`: Code style's)."""
 
 import asyncio
-import contextlib
 import logging
 from typing import TYPE_CHECKING
 
@@ -20,10 +20,10 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 REVIEWERS = ("Reviewer", "Security reviewer")
-# What a Reviewer's command wrote in the copy that could not be put back (`_look_untrace`).
+# What a run of KOLONİ's own in a copy (Code style's) wrote there that could not be put back
+# (`_look_untrace`).
 LEFT_IN_COPY = "\n\nKOLONİ could not put back what this command wrote in the copy: {paths}"
-# (how long a Reviewer's command waits for KOLONİ's own test run in its copy to end - `_look_kept`)
-LOOK_WAIT = 30.0
+# (a copy whose window another run holds past the wait: `KindsMixin._copy_window`)
 COPY_BUSY = (
     "not run: the copy is busy with KOLONİ's own test run - read the files, or run it again "
     "in a while"
@@ -31,54 +31,11 @@ COPY_BUSY = (
 
 
 class ReviewMixin:
-    """Where a Reviewer looks, and what its commands leave in another's copy."""
-
-    @contextlib.asynccontextmanager
-    async def _look_kept(self: "AgentRunner", ctx: Ctx, review: bool, where=None):
-        """Around a command: for a Reviewer's (`review`) in the copy of the work it reads (its
-        opener's, `_ws`; `where` makes it, as `CommandRunner.run` asks for it), what it writes
-        there is put back after it. Yields `where` as the command is to ask for it - once it may
-        run, past any card - and the list that what could not be put back is said into. Its
-        window is the copy's one at a time (`_copy_lock`: another such command, KOLONİ's own test
-        run), taken only once the command may run and waited for at most `LOOK_WAIT` seconds: a
-        command that cannot have it is not run (`COPY_BUSY`). In the project (no `where`) what it
-        writes stays, as any agent's command's."""
-        opener = self._ctxs.get(ctx.parent_id or "") if review else None
-        said: list[str] = []
-        if opener is None or where is None:
-            yield where, said
-            return
-        held: list = []  # (the copy's lock and its trace, once taken)
-
-        async def looked():
-            ws = await where()  # (the copy, made now where its first command makes it)
-            copy = self._copies.get(self._works_in(opener) or "")
-            if copy is None:
-                return ws
-            lock = self._copy_lock(copy)
-            try:
-                await asyncio.wait_for(lock.acquire(), LOOK_WAIT)
-            except TimeoutError:
-                raise ToolError(COPY_BUSY) from None
-            try:
-                held.extend([lock, await self._look_trace(copy)])
-            except BaseException:
-                lock.release()
-                raise
-            return ws
-
-        try:
-            yield looked, said
-        finally:
-            if held:
-                try:
-                    said.append(await self._look_untrace(ctx, held[1]))
-                finally:
-                    held[0].release()
+    """Where a Reviewer looks; a copy's snapshot and put back around a run of KOLONİ's own."""
 
     @staticmethod
     async def _look_trace(copy) -> tuple:
-        """The copy as it is before a Reviewer's command, for `_look_untrace`. A copy that cannot
+        """The copy as it is before a run of KOLONİ's own in it, for `_look_untrace`. A copy that cannot
         be read first: the command is not run (ToolError) - never one whose writes could not be
         put back."""
         try:
@@ -92,8 +49,8 @@ class ReviewMixin:
         return copy, was, kept
 
     async def _look_untrace(self: "AgentRunner", ctx: Ctx, trace: tuple) -> str:
-        """Put back what one command of a Reviewer wrote in the copy (a report, a cache): it is
-        not the work, and is never taken in. Returns a sentence naming at most five paths that
+        """Put back what one run of KOLONİ's own wrote in the copy (a report, a cache): it is not
+        the work, and is never taken in. Returns a sentence naming at most five paths that
         could not be put back, "" where all were."""
         copy, was, kept = trace
         try:
@@ -105,7 +62,7 @@ class ReviewMixin:
             failed = [str(exc)]
         if not failed:
             return ""
-        log.warning("run %s: a Reviewer's command left in the copy: %s", ctx.run_id, failed)
+        log.warning("run %s: a run of KOLONİ's left in the copy: %s", ctx.run_id, failed)
         return LEFT_IN_COPY.format(paths=", ".join(failed[:5]))
 
     @staticmethod

@@ -1,7 +1,8 @@
-"""A Reviewer's commands in a working copy (a team lead's worktree): they run only where what they
-write can be put back, one window at a time in a copy (`_copy_lock`) shared with KOLONİ's own test
-runs, which take it only once they have the machine. (0.2.0: KOLONİ's own look at a turn's end went
-with the end check; these windows and locks are a Reviewer's and run_checks' now.)"""
+"""KOLONİ's own runs in a working copy (a team lead's worktree): one window at a time in a copy
+(`_copy_lock`), taken only once a run has the machine; a run whose copy cannot be read first is not
+run, and what it wrote is put back after it (`_look_trace`, `_look_untrace`: Code style's).
+(k-dokum-21: a Reviewer's command no longer takes the window - what it writes there stays, as any
+agent's.)"""
 
 import pytest
 
@@ -42,7 +43,7 @@ class _Runner:
         return "lead"
 
 
-def test_a_looks_command_runs_only_where_what_it_writes_can_be_put_back():
+def test_a_run_of_kolonis_runs_only_where_what_it_writes_can_be_put_back():
     # (review: a copy that could not be read first never runs the command unkept; what the put
     # back left is said with its output, never dropped)
     import asyncio
@@ -60,138 +61,12 @@ def test_a_looks_command_runs_only_where_what_it_writes_can_be_put_back():
     assert "could not put back" in said and "htmlcov/index.html" in said, said
 
 
-def test_two_looks_commands_in_one_copy_leave_neither_ones_report(tmp_path):
-    # (S1 of the review: the Reviewer's and the Security reviewer's runs at once - A writes its
-    # report, B starts, A puts back, B puts back: B's snapshot held A's report and brought it
-    # back as work. One window at a time in a copy, `_copy_lock`: B waits for A's put back.)
-    import asyncio
-    import contextlib
-
-    from app.agent.check_runs_mixin import CheckRunsMixin
-    from app.agent.ctx import Ctx
-    from app.agent.review_mixin import ReviewMixin
-    from app.workspace import copies
-
-    project, runtime = tmp_path / "proj", tmp_path / "rt"
-    project.mkdir()
-    runtime.mkdir()
-    (project / "calc.py").write_text("x = 1\n", encoding="utf-8")
-    copy = copies.make(project, runtime, "two-looks")
-
-    class Runner:
-        _ctxs, _copies, _copy_locks = {"lead": object()}, {"lead": copy}, {}
-        _works_in = staticmethod(lambda _ctx: "lead")
-        _copy_lock = CheckRunsMixin._copy_lock
-        _look_kept, _look_untrace = ReviewMixin._look_kept, ReviewMixin._look_untrace
-        _look_trace = staticmethod(ReviewMixin._look_trace)
-
-    runner = Runner()
-
-    async def where():
-        return copy.workspace()
-
-    a = Ctx("r", "c", "x", "rev", "Reviewer", (), 1, parent_id="lead")
-    b = Ctx("r", "c", "x", "sec", "Security reviewer", (), 1, parent_id="lead")
-
-    async def both():
-        (copy.root / "calc.py").write_text("x = 2  # the work\n", encoding="utf-8")
-        a_in, a_go, b_in, b_go = (asyncio.Event() for _ in range(4))
-
-        async def look_a():
-            async with runner._look_kept(a, True, where) as (go, _said):
-                await go()  # (it may run: its window taken)
-                (copy.root / "report_a.xml").write_text("<a/>\n", encoding="utf-8")
-                a_in.set()
-                await a_go.wait()
-
-        async def look_b():
-            await a_in.wait()
-            async with runner._look_kept(b, True, where) as (go, _said):
-                await go()
-                (copy.root / "report_b.xml").write_text("<b/>\n", encoding="utf-8")
-                b_in.set()
-                await b_go.wait()
-
-        first, second = asyncio.ensure_future(look_a()), asyncio.ensure_future(look_b())
-        await asyncio.wait_for(a_in.wait(), 30)
-        # (B's command starts while A's still goes - or, held to the copy's one window, waits)
-        with contextlib.suppress(TimeoutError):
-            await asyncio.wait_for(b_in.wait(), 1)
-        a_go.set()
-        await asyncio.wait_for(first, 30)  # (A puts back first)
-        b_go.set()
-        await asyncio.wait_for(second, 30)
-
-    try:
-        asyncio.run(both())
-        assert [path for path, _kind, _state in copy.changes()] == ["calc.py"], copy.changes()
-        assert (copy.root / "calc.py").read_text(encoding="utf-8") == "x = 2  # the work\n"
-    finally:
-        copies.remove(runtime, "two-looks")
-
-
-def test_a_looks_command_takes_its_window_only_once_it_may_run(tmp_path):
-    # (k-dokum-21: a Reviewer's command is asked about as any agent's now - while its card waits,
-    # its copy's window is not held: KOLONİ's test runs and other looks go on, and a Coder's writes
-    # meanwhile are no part of what it puts back. A card said no to never takes it.)
-    import asyncio
-
-    from app.agent.check_runs_mixin import CheckRunsMixin
-    from app.agent.ctx import Ctx
-    from app.agent.review_mixin import ReviewMixin
-    from app.workspace import copies
-
-    project, runtime = tmp_path / "proj", tmp_path / "rt"
-    project.mkdir()
-    runtime.mkdir()
-    (project / "calc.py").write_text("x = 1\n", encoding="utf-8")
-    copy = copies.make(project, runtime, "card")
-
-    class Runner:
-        _ctxs, _copies, _copy_locks = {"lead": object()}, {"lead": copy}, {}
-        _works_in = staticmethod(lambda _ctx: "lead")
-        _copy_lock = CheckRunsMixin._copy_lock
-        _look_kept, _look_untrace = ReviewMixin._look_kept, ReviewMixin._look_untrace
-        _look_trace = staticmethod(ReviewMixin._look_trace)
-
-    runner = Runner()
-    look = Ctx("r", "c", "x", "rev", "Reviewer", (), 1, parent_id="lead")
-
-    async def where():
-        return copy.workspace()
-
-    async def go():
-        lock = runner._copy_lock(copy)
-        async with runner._look_kept(look, True, where) as (_go, said):  # (said no to: never run)
-            (copy.root / "calc.py").write_text("x = 2  # the Coder's\n", encoding="utf-8")
-            assert not lock.locked()
-        assert said == [] and not lock.locked()
-        async with runner._look_kept(look, True, where) as (may_run, said):
-            (copy.root / "calc.py").write_text(
-                "x = 3  # the Coder's, as it waits\n", encoding="utf-8"
-            )
-            assert not lock.locked()
-            await may_run()
-            assert lock.locked()
-            (copy.root / "report.xml").write_text("<r/>\n", encoding="utf-8")
-        assert said == [""] and not lock.locked()
-
-    try:
-        asyncio.run(go())
-        assert (copy.root / "calc.py").read_text(
-            encoding="utf-8"
-        ) == "x = 3  # the Coder's, as it waits\n"
-        assert not (copy.root / "report.xml").exists()
-    finally:
-        copies.remove(runtime, "card")
-
-
-def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
+def test_a_run_waiting_for_the_machine_holds_up_no_other_run_in_its_copy(
     make_client, tmp_path, monkeypatch
 ):
     # (review of k-bakis-yeri's lock: a run of KOLONİ's queued for the app-wide test slot held its
-    # copy's lock all the while - every command of a look there, a `cat` too, waited behind it.
-    # The window is taken once the run has the machine.)
+    # copy's lock all the while - every other run there waited behind it. The window is taken once
+    # the run has the machine.)
     import asyncio
 
     from app.agent.check_runs_mixin import Check, Slots
@@ -208,7 +83,6 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
     (project / "calc.py").write_text("x = 1\n", encoding="utf-8")
     copy = copies.make(project, runtime, "waits")
     lead = Ctx("r", "c", str(project), "lead", "Lead", (), 1)  # (a team lead in its worktree)
-    look = Ctx("r", "c", str(project), "look", "Reviewer", (), 1, parent_id="lead")
     ran = []
 
     async def run_in_copy(_ctx, ws, _line, _call_id, **more):
@@ -229,11 +103,8 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
         "_run_in_copy": run_in_copy,
     }.items():
         monkeypatch.setattr(runner, name, value)
-    # (the lead's worktree, its Reviewer reading there)
+    # (the lead's worktree)
     runner._copies["lead"], runner._ctxs["lead"] = copy, lead
-
-    async def where():
-        return copy.workspace()
 
     async def both():
         slot = Slots(1)
@@ -245,9 +116,10 @@ def test_a_run_waiting_for_the_machine_holds_up_no_looks_command_in_its_copy(
             )
         )
         await asyncio.wait_for(check.started, 10)  # (past its card, waiting for the machine)
-        async with asyncio.timeout(5):  # (the look's command goes on at once)
-            async with runner._look_kept(look, True, where) as (go, _said):
-                await go()
+        async with asyncio.timeout(5):  # (another run's window is had at once)
+            lock = runner._copy_lock(copy)
+            await lock.acquire()
+            lock.release()
         slot.release()
         await asyncio.wait_for(going, 10)
 

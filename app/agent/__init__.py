@@ -3635,39 +3635,32 @@ class AgentRunner(
             ctx, call_id, planned.command, place, planned.cwd_rel, bool(owner), found, in_a_copy
         )
         started_ns = time.time_ns()
-        # (a Reviewer's command in the copy of the work it looks at - put back after; not a
-        # server's, which goes on writing after its answer)
-        review = ctx.agent_id in self._review_commands and not planned.keep_running
         try:
-            where = in_copy if owner else None
-            async with self._look_kept(ctx, review, where) as (where, left):
-                status, output = await self.commands.run(
-                    run_id,
-                    cid,
-                    ctx.agent_id,
-                    ws,
-                    call_id,
-                    args,
-                    ask=not unasked,
-                    where=where,
-                    always=bool(in_a_copy),
-                    web_off=bool(web_off),
-                    judgement=judged,
-                    disposable=found,
-                    seen=made.root if made else None,  # (the copy the judge looked at, made)
-                )
+            status, output = await self.commands.run(
+                run_id,
+                cid,
+                ctx.agent_id,
+                ws,
+                call_id,
+                args,
+                ask=not unasked,
+                where=in_copy if owner else None,
+                always=bool(in_a_copy),
+                web_off=bool(web_off),
+                judgement=judged,
+                disposable=found,
+                seen=made.root if made else None,  # (the copy the judge looked at, made)
+            )
         finally:
             if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
                 koloni.scratch(ctx.folder, made=True)
-        output += "".join(left)
         # What it made (where it ran: its line's copy, made by this very command
         # maybe). shortcut: by when files were written - in the project, another agent's
         # command or a Take in at the same moment is put down to it too; a server
         # (keep_running) is looked at once it is up.
         # Snapshot per command if any of it is seen.
         made_in = self._copies.get(owner) if owner else None
-        # (not after a look's put back - `left` holds its sentence: what it wrote is gone)
-        if status != "denied" and not left and (made_in is not None or not owner):
+        if status != "denied" and (made_in is not None or not owner):
             root = made_in.root if made_in else ws.root
             await self._record_made(
                 ctx, root, await asyncio.to_thread(views.made_since, root, started_ns), made_in

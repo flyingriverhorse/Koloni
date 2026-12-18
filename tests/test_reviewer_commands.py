@@ -439,13 +439,16 @@ def test_a_reviewer_opened_on_a_named_branch_still_works_in_the_project(make_cli
     assert not snap.get("merges"), snap.get("merges")
 
 
-def test_what_a_reviewers_command_writes_in_its_coders_worktree_is_put_back(make_client, repo):
-    # (its opener's copy: the work it looks at - a report, a cache, a change by its command are
-    # put back; the Coder's own command's stays, the work)
+def test_what_a_reviewers_command_writes_in_its_coders_worktree_stays_on_its_card(
+    make_client, repo
+):
+    # (its opener's copy: the work it looks at. Nothing puts its command's writes back - as in a
+    # Claude Code session, a review is told not to change files: what it writes there is the
+    # Coder's branch's, on the Coder's card, and it is told so as any agent there)
     coder = call("run_command", {"command": "python make.py"}, "m")
     look = call("run_command", {"command": "python make.py"}, "r")
     opens = step(call("spawn_agent", {"role": "Reviewer", "task": "look"}, "s"))
-    client, _model = make_client(
+    client, model = make_client(
         {
             "Lead": [step(call("spawn_agent", {"role": "Coder", "task": "x"}, "c")), text("ok")],
             "Coder": [step(coder), opens, text("done")],
@@ -461,13 +464,15 @@ def test_what_a_reviewers_command_writes_in_its_coders_worktree_is_put_back(make
     cid, run_id = _go(client, repo)
     snap = _through(client, cid, run_id)
     agents = {a["role_name"]: a for a in snap["agents"]}
-    branch = agents["Coder"]["copy"]["on_branch"]  # (its worktree, kept for its card)
+    branch = agents["Coder"]["copy"]["on_branch"]
     places = git(repo, "worktree", "list", "--porcelain").split("\n\n")
     (tree,) = [one.split("\n")[0].removeprefix("worktree ") for one in places if branch in one]
-    assert (Path(tree) / "made.txt").read_text(encoding="utf-8") == "the coder's\n"
-    assert not (Path(tree) / "report.xml").exists()
-    said = results(snap, agents["Reviewer"]["id"])
-    assert said["r"][1] == "succeeded" and "could not put back" not in said["r"][2], said
+    assert (Path(tree) / "made.txt").read_text(encoding="utf-8") == "the look's\n"
+    assert (Path(tree) / "report.xml").exists()
+    (card,) = [m for m in snap["merges"] if m["agent_id"] == agents["Coder"]["id"]]
+    assert {f["path"] for f in card["files"]} == {"made.txt", "report.xml"}, card["files"]
+    told = json.dumps(model.calls_of["Reviewer"][-1], ensure_ascii=False)
+    assert f"the changes are committed on {branch} and wait on a card" in told, told[-3000:]
 
 
 def secret_in(folder, kind):
