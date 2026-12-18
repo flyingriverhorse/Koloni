@@ -1,7 +1,6 @@
 """Rules about shell commands: allow-list matching and what the model gets to see."""
 
 import fnmatch
-import glob
 import itertools
 import ntpath
 import os
@@ -29,7 +28,6 @@ from app.shell.read_edges import (
     bare,
     chained,
     globs_an_option,
-    looks_bare,
     sets_git_config,
 )
 from app.workspace import (
@@ -3485,7 +3483,7 @@ def _path_parts(command: str, sh: bool = False) -> list[str]:
     # (`..` split by quotes, a caret or a backtick is `..` to the shell: judged without them.)
     # (Live: `ls .koloni/tmp; git status --short` asked. A git that only reads - `_git_looks`,
     # by its bare name - is no such line; but one run inside the scratch, `_ENTERS`: a
-    # repository shaped there could set what git runs, as `reads_here` has it.)
+    # repository shaped there could set what git runs, as `risk_judge.git_below` has it.)
     # KOLONİ's trees (`TREES`) are free too, to a line that only reads (`_looks_only`).
     entered = bool(_ENTERS.match(command))
     free = ("tmp", *TREES) if _looks_only(command) else ("tmp",)
@@ -5226,7 +5224,7 @@ def only_reads(command: str) -> bool:
     programs, not a sandbox; `rg foo a.py` is judged a folder search and asked - tell a named file
     apart if that is met. shortcut: git's diff and log run a diff driver or textconv set in its
     config; writing .git or running `git config` is asked, so one got there only on the user's word.
-    Where git's may run unasked: `reads_here`."""
+    Where git's may run unasked: at the folder's root (`risk_judge.git_below`)."""
     # (`_harm`, not `danger`: a read of AGENTS.md is a read - `names_standing` asks this)
     if (
         not is_plain(git_reads.inert(command))  # (`HEAD~1`, a format's `%H`: inert to a shell)
@@ -5280,60 +5278,6 @@ def only_looks(command: str) -> bool:
     )
 
 
-def reads_here(command: str, root: Path, at_root: bool, cwd: str = ".") -> bool:
-    """Whether a command only reads here (`only_reads`): git's only at the root of the
-    folder it works in (a repository shaped in a folder below could set what git runs; the root
-    itself shaped as a bare one: `looks_bare`) and while git tracks no file named as a secret
-    there (`git_secret`) - its diff, log and show print a committed one's lines without naming it.
-    And every path it names, followed through links and junctions as `read_file` follows them,
-    ends in the folder and on no secret path (`_named_here`). `cwd`: where in `root` it runs.
-    Blocking: call it off the event loop."""
-    from app.shell.git_looks import git_secret  # (here: it reads app.git, which reads this)
-
-    if not only_reads(command) or not _named_here(command, root, cwd):
-        return False
-    git = _program(_words(command.strip())[0]) == "git"
-    return not git or at_root and not looks_bare(root) and git_secret(root) is None
-
-
-# What a read's paths are followed for, at most: a line naming more is asked.
-MOST_NAMED = 64
-MOST_MATCHED = 256
-
-
-def _named_here(command: str, root: Path, cwd: str) -> bool:
-    """Whether each path a plain read names (`only_reads`' words, a glob's matches), followed
-    through links and junctions, ends inside `root` and on no secret path - a link in the
-    project that leads out of it (planted, or a repository's symlink) reads nothing outside
-    unasked, as `read_file` refuses it. A name that is no file reads nothing: passed. A line
-    naming more than it is worth following (MOST_NAMED, a glob over MOST_MATCHED): False.
-    shortcut: the paths are followed when the line is judged - a link made between this and
-    the run needs a second process at work at the same time; follow again at the run if that
-    is met. shortcut: a hard link to a secret file is one file of two names, which `resolve()`
-    does not see (as for `read_file`); compare file ids if that is met."""
-    try:
-        top = root.resolve()
-        here = (root / cwd).resolve()
-    except (OSError, ValueError, RuntimeError):  # (a NUL in `cwd`: no folder, nothing read)
-        return False
-    if not here.is_relative_to(top):
-        return False
-    pieces = [
-        piece
-        for word in _joined_words(command.strip())[1:]
-        for name in _names_in(word)
-        for piece in re.split(r"[=:,]", name)
-        if piece
-    ]
-    if len(pieces) > MOST_NAMED:
-        return False
-    for piece in pieces:
-        found = _named_paths(here, piece)
-        if found is None or not all(_lands_here(one, top) for one in found):
-            return False
-    return True
-
-
 def _joined_words(command: str) -> list[str]:
     """A line's words as a shell splits them: at whitespace outside quotes - a word's quoted
     pieces stay one word (`".e"nv`, which `shlex`'s non-POSIX split cuts in two)."""
@@ -5363,43 +5307,6 @@ def _read_spellings(word: str) -> list[str]:
     and resolved as sh's escapes (Git Bash, a CLI's Bash tool) - followed both ways everywhere,
     a spelling that names no file passing."""
     return list(dict.fromkeys((_dequoted(word), read_edges.unescaped(word))))
-
-
-def _names_in(word: str) -> list[str]:
-    """What a read's word may name: the word, unquoted - each spelling (`_read_spellings`) - or,
-    for an option, its value (`-Path:x`, `--file=x`) and an attached short option's tail (`-fx`).
-    More candidates cost nothing: one that is no file passes."""
-    return [name for spelt in _read_spellings(word) for name in _option_names(spelt)]
-
-
-def _option_names(word: str) -> list[str]:
-    """What a word may name: itself, or an option's value after `=` / `:` and a short one's tail."""
-    if not word.startswith("-"):
-        return [word]
-    value = re.split(r"[=:]", word, maxsplit=1)
-    return [*value[1:], *([word[2:]] if not word.startswith("--") and len(word) > 2 else [])]
-
-
-def _named_paths(here: Path, piece: str) -> list[Path] | None:
-    """What a word of a read names in `here`: its glob's matches, or the path where something
-    is there (a dangling link too); None: a glob over MOST_MATCHED."""
-    if glob.has_magic(piece):
-        matched = list(itertools.islice(glob.iglob(str(here / piece)), MOST_MATCHED + 1))
-        return None if len(matched) > MOST_MATCHED else [Path(one) for one in matched]
-    path = here / piece
-    return [path] if os.path.lexists(path) else []
-
-
-def _lands_here(path: Path, top: Path) -> bool:
-    """Whether a named path, followed through every link, ends in the folder and on no secret
-    path."""
-    try:
-        real = path.resolve()
-    except (OSError, ValueError, RuntimeError):  # (a loop of links, a name too long: asked)
-        return False
-    if not (real == top or real.is_relative_to(top)):
-        return False
-    return real == top or not secret_in_project(real.relative_to(top).as_posix())
 
 
 def search_reason(command: str, root: Path, cwd: str = ".") -> str:

@@ -35,9 +35,9 @@ class ReviewMixin:
 
     @staticmethod
     async def _look_trace(copy) -> tuple:
-        """The copy as it is before a run of KOLONİ's own in it, for `_look_untrace`. A copy that cannot
-        be read first: the command is not run (ToolError) - never one whose writes could not be
-        put back."""
+        """The copy as it is before a run of KOLONİ's own in it, for `_look_untrace`. A copy that
+        cannot be read first: the command is not run (ToolError) - never one whose writes could
+        not be put back."""
         try:
             was, kept = await asyncio.to_thread(
                 lambda: copy.snapshot([path for path, _kind, _state in copy.changes()])
