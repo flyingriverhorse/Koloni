@@ -143,7 +143,11 @@ MERGED_NOTHING = (
     "MERGED: {branch} brought nothing new - {into} holds all of its changes already, so no commit "
     "was made for it."
 )
-WAITS = "WAITS: {why}. Nothing was done with it: tell the user it waits on its card."
+# (G72: its last order was obeyed alone - "it waits", the reason and the way out dropped)
+WAITS = (
+    "WAITS: {why}. Nothing was done with it: it waits on its card - tell the user why, and what "
+    "they can do."
+)
 # ...way pull_request: the branch pushed and its pull request opened (`_pr_waiting`).
 SENT = (
     "PULL REQUEST {url}: {branch} was pushed to origin as one commit and a pull request opened "

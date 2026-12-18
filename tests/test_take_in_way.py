@@ -652,8 +652,15 @@ def test_a_hold_read_from_the_last_fetch_says_so(
     model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
     snap = wait_run(client, cid, said_later(client, cid, "a pull request"), timeout=LONG)
     answer = result_of(model_of(client), "t")
-    tail = "That is as this repository last fetched origin: only if you believe they are on"
-    assert answer.startswith("WAITS: ") and tail in answer and snap["commands"] == [], answer
+    fetched = "That is as this repository last fetched origin: only if the user says they are on"
+    assert answer.startswith("WAITS: ") and fetched in answer and snap["commands"] == [], answer
+    # (G72: the way out for the user last - a model obeys the last order alone)
+    way_out = (
+        "Else the user can push them first, or press Open pull request on its card, which shows "
+        "its files. Nothing was done with it: it waits on its card - tell the user why, and what "
+        "they can do."
+    )
+    assert answer.endswith(way_out), answer
 
 
 def test_a_card_the_user_discarded_while_the_asks_waited_is_told_as_decided(
