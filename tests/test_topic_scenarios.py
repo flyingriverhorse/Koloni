@@ -254,7 +254,6 @@ def test_going_on_with_an_agent_counts_against_the_turns_agents(make_client, wai
 
 
 def test_a_continued_agent_has_what_its_role_may_do_today(make_client, wait_run, project_dir):
-    # (Karar 5: the Coder keeps its file tools - a Refactorer, whose are the user's.)
     spawn_one = step(call("spawn_agent", {"role": "Refactorer", "task": OLD_TASK}, "s1"))
     go_on = step(call("message_agent", {"to": "Refactorer", "message": MORE}, "m1"))
     scripts = {

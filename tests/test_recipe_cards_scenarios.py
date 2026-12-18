@@ -448,8 +448,7 @@ def test_with_no_other_role_on_to_check_it_the_writer_checks_and_its_node_says_s
     )
     for role in client.get("/api/roles").json():
         if role["kind"] == "check":
-            # (Karar 5: a core role is never off - moved out of the checking roles instead.)
-            off = {"kind": "build"} if role["locked_tools"] else {"enabled": False}
+            off = {"enabled": False}  # (0.2.1: the Reviewer, Tester... too - Karar 5 went)
             assert (
                 client.patch(f"/api/roles/{role['id']}", json=off, headers=OWN).status_code == 200
             )

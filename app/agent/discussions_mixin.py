@@ -35,7 +35,6 @@ from app.llm.providers import NotListed, allowed
 from app.shapes.serialize import discussion_out, discussion_post_out
 from app.teams import candidates_apart
 from app.teams.discussion import (
-    NOT_BETWEEN,
     WHY,
     fit,
     is_pass,
@@ -246,14 +245,6 @@ class DiscussionsMixin:
                     )
                 )
 
-            between = self._between(
-                session,
-                ctx,
-                [spec[0].name for _known, spec in plans if spec is not None],
-                [ctx.agent_id, *(known.agent_id for known, _spec in plans if known is not None)],
-            )
-            if between and not self._leads_teams(session, ctx):
-                raise ToolError(NOT_BETWEEN.format(teams=", ".join(between)))
         members = self._discuss_opens(ctx, call_id, topic, plans, recipe)
 
         with self._factory() as session:

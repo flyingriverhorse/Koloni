@@ -3213,10 +3213,9 @@ class AgentRunner(
         Orchestrator that opened it, so its team's agents can do their work; any other sub-agent's,
         the Orchestrator's (an Architect, which cannot write, opens Coders that can), or its own
         where its opener is gone.
-        shortcut: a core role's locked tools (`roles.CORE`) lock its role, not its agents - an
-        Orchestrator without run_command caps every Tester's, and a check held to a command it
-        ran then holds none of them (`_held_to_run`); lock the Orchestrator's tools a core role
-        needs too if that is met."""
+        A role's tools are its tiles, the user's alone: an Orchestrator without run_command caps
+        every Tester's, and a check held to a command it ran (`_held_to_run`) then holds none of
+        them - it passes on what it read, as a Tester whose own role lacks the tile does."""
         while (
             ctx.agent_id not in self._leads
             and ctx.depth > 0

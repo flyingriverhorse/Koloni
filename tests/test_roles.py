@@ -392,52 +392,31 @@ def test_two_old_names_that_read_alike_open_neither_in_the_others_place(tmp_path
 CORE_ROLES = ("Coder", "Tester", "Reviewer", "Debugger", "Security reviewer")
 
 
-def test_core_roles_lock_tools_their_built_in_role_has():
-    from app.teams.roles import CORE
-
-    # (Reset gives a built-in role its spec's tools: they must hold what is locked.)
-    assert tuple(CORE) == CORE_ROLES
-    assert all(set(CORE[name]) <= set(BUILTIN_ROLES[name].tools) for name in CORE)
-    assert CORE["Tester"] == (*READ, "run_command") and CORE["Reviewer"] == tuple(READ)
-
-
-def test_a_core_roles_locked_tool_cannot_be_taken_away(client):
+def test_every_tool_of_a_built_in_role_is_the_users(client):
+    # (0.2.1, the user: what a role can do is its tiles alone - the five roles KOLONİ's ready
+    # recipes use, locked till then (Karar 5), are no exception.)
     from tests.test_chat_teams_scenarios import OWN
 
     tester = roles(client)["Tester"]
-    assert tester["locked_tools"] == [*READ, "run_command"]
+    assert "locked_tools" not in tester
     kept = [one for one in tester["tools"] if one != "run_command"]
-    refused = client.patch(f"/api/roles/{tester['id']}", json={"tools": kept}, headers=OWN)
-    assert refused.status_code == 422, refused.text
-    assert refused.json()["detail"] == (
-        "the Tester keeps run_command: KOLONİ's ready recipes need them"
-    )
-    assert roles(client)["Tester"]["tools"] == tester["tools"]
-    # Its other tools are the user's: one taken away, one given.
-    browser_off = [one for one in tester["tools"] if one not in BROWSER] + ["web_search"]
+    taken = client.patch(f"/api/roles/{tester['id']}", json={"tools": kept}, headers=OWN)
+    assert taken.status_code == 200, taken.text
+    assert roles(client)["Tester"]["tools"] == kept
+    # Its other tools are the user's too: one taken away, one given.
+    browser_off = [one for one in kept if one not in BROWSER] + ["web_search"]
     changed = client.patch(f"/api/roles/{tester['id']}", json={"tools": browser_off}, headers=OWN)
     assert changed.status_code == 200, changed.text
     assert "web_search" in changed.json()["tools"] and "browser_open" not in changed.json()["tools"]
     coder = roles(client)["Coder"]
-    refused = client.patch(f"/api/roles/{coder['id']}", json={"tools": ["read_file"]}, headers=OWN)
-    assert refused.json()["detail"] == (
-        "the Coder keeps list_dir, search, view_image, write_file, edit_file, run_command: "
-        "KOLONİ's ready recipes need them"
-    )
+    only = client.patch(f"/api/roles/{coder['id']}", json={"tools": ["read_file"]}, headers=OWN)
+    assert only.status_code == 200, only.text
+    assert only.json()["tools"] == ["read_file"]
 
 
-def test_a_core_role_cannot_be_switched_off(client):
+def test_each_built_in_role_but_the_lead_and_the_planner_can_be_switched_off(client):
     from tests.test_chat_teams_scenarios import OWN
 
-    for name in CORE_ROLES:
-        role = roles(client)[name]
-        assert role["enabled"] is True
-        off = client.patch(f"/api/roles/{role['id']}", json={"enabled": False}, headers=OWN)
-        assert off.status_code == 422, off.text
-        assert off.json()["detail"] == (
-            f"the {name} role is always on: KOLONİ's ready recipes use it"
-        )
-        assert roles(client)[name]["enabled"] is True
     # (On, as it is: no change, no refusal - the page's form sends it unchanged.)
     reviewer = roles(client)["Reviewer"]
     assert (
@@ -448,20 +427,31 @@ def test_a_core_role_cannot_be_switched_off(client):
         ).status_code
         == 200
     )
+    for name in CORE_ROLES:
+        role = roles(client)[name]
+        assert role["enabled"] is True
+        off = client.patch(f"/api/roles/{role['id']}", json={"enabled": False}, headers=OWN)
+        assert off.status_code == 200, off.text
+        assert roles(client)[name]["enabled"] is False
+    # The Lead and the Planner stay always there (`roles.ALWAYS`).
+    planner = roles(client)["Planner"]
+    refused = client.patch(f"/api/roles/{planner['id']}", json={"enabled": False}, headers=OWN)
+    assert refused.status_code == 422 and "always there" in refused.json()["detail"]
 
 
-def test_reset_of_a_core_role_still_works(client):
+def test_reset_of_a_built_in_role_gives_its_tools_back(client):
     from tests.test_chat_teams_scenarios import OWN
 
     debugger = roles(client)["Debugger"]
-    client.patch(f"/api/roles/{debugger['id']}", json={"instructions": "Mine."}, headers=OWN)
+    client.patch(
+        f"/api/roles/{debugger['id']}", json={"instructions": "Mine.", "tools": READ}, headers=OWN
+    )
     reset = client.post(f"/api/roles/{debugger['id']}/reset", headers=OWN)
     assert reset.status_code == 200, reset.text
     assert reset.json()["tools"] == list(BUILTIN_ROLES["Debugger"].tools)
-    assert reset.json()["locked_tools"] == [*READ, "write_file", "edit_file", "run_command"]
 
 
-def test_a_users_role_is_never_locked(client):
+def test_a_users_role_and_a_built_in_one_that_is_no_core_one_are_the_users(client):
     from tests.test_chat_teams_scenarios import OWN
 
     mine = client.post(
@@ -474,7 +464,6 @@ def test_a_users_role_is_never_locked(client):
         },
         headers=OWN,
     ).json()
-    assert mine["locked_tools"] == []
     assert (
         client.patch(
             f"/api/roles/{mine['id']}", json={"tools": ["read_file"]}, headers=OWN
@@ -485,15 +474,41 @@ def test_a_users_role_is_never_locked(client):
         client.patch(f"/api/roles/{mine['id']}", json={"enabled": False}, headers=OWN).status_code
         == 200
     )
-    # Nor is a built-in role that is no core one: the Data analyst's switch and tools are the user's.
     analyst = roles(client)["Data analyst"]
-    assert analyst["locked_tools"] == []
     assert (
         client.patch(
             f"/api/roles/{analyst['id']}", json={"enabled": False}, headers=OWN
         ).status_code
         == 200
     )
+
+
+def test_a_ready_recipe_whose_role_is_off_is_refused_with_why_as_it_starts(
+    make_client, wait_run, project_dir
+):
+    """With the Debugger off, the ready Bugfix cannot open its first step: the spawn call that
+    would start it fails and says why, and where the user changes it - no new check, the recipe's
+    own (`AgentRunner._start_runs`)."""
+    from tests.conftest import ready_recipe
+    from tests.test_chat_flow import text
+    from tests.test_chat_teams_scenarios import OWN, teams_of
+    from tests.test_recipe_run_scenarios import LEAD, by_call, manual
+    from tests.test_spawn import opens
+
+    client, _model = make_client({"Lead": opens(LEAD), LEAD: [text("could not")]})
+    bugfix = ready_recipe(client, "Bugfix")
+    debugger = roles(client)["Debugger"]
+    assert (
+        client.patch(
+            f"/api/roles/{debugger['id']}", json={"enabled": False}, headers=OWN
+        ).status_code
+        == 200
+    )
+    cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], bugfix))
+    ((status, said),) = by_call(wait_run(client, cid, run_id))
+    assert status == "failed", said
+    assert "the Bugfix recipe of Web app cannot run" in said, said
+    assert "no role that is on to open" in said and "Agents page" in said, said
 
 
 def test_where_the_lead_decides_its_picks_are_no_fence_for_a_built_in_role():

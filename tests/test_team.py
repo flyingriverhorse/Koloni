@@ -703,7 +703,7 @@ def test_a_note_to_an_agent_that_cannot_message_says_nothing_of_answering(
         }
     )
     coder = role_id(client, "Coder")
-    # (Without message_agent; Karar 5: the Coder keeps its files and commands.)
+    # (Without message_agent.)
     client.patch(
         f"/api/roles/{coder}",
         json={
