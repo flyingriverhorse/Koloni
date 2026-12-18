@@ -142,7 +142,6 @@ test('each place a link or Ctrl+K asks for lands on its section - a place folded
  * its page scripts over a page's preview; the project map's test commands, slash commands and runs without asking are rows.)
  */
 const WHERE: [string | RegExp, string][] = [
-  ['Who changes the files', 'How agents work'], // # This project › How agents work
   ['Answer in', 'How agents work'], // # The app › Agents
   // (A new chat's Permission level: no row while there is one level, 0.2.1.)
   [/^Plan first/, 'How agents work'],

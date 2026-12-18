@@ -12,8 +12,9 @@ switch, but plans only once it is moved into a folder.
 can only list, read and search files, look at images, ask you questions, read notes and recall memory, at
 any permission level.
 
-When **Who changes the files** is **Orchestrator delegates the work** (Settings › How agents work), the plan is asked to say that the Orchestrator changes no files in the plan's work, and to name
-the sub-agent or role that makes each change.
+The plan says which role should do which part. Whether the Orchestrator makes a change itself in the work turn is
+its own [Tools tiles](../agents/roles.md#a-roles-panel) (since 0.2.1): with its write tiles unticked, every change goes to a
+sub-agent.
 
 ## The plan card
 

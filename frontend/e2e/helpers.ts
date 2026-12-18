@@ -85,7 +85,6 @@ export async function dropKnowledge(request: APIRequestContext, topic: string) {
 
 /** The app's settings (0.1.11, every project's and chat's): `PATCH /api/settings` - a project's PATCH refuses them. */
 const APP = new Set([
-  'lead_work',
   'full_auto_judge',
   'judge_risky',
   'when_away',
@@ -140,7 +139,7 @@ export async function setProject(page: Page, data: Record<string, unknown>, root
 
 /** The app's settings as every spec starts with them (0.1.11: the app's, not the e2e project's - so what one spec
  *  changes would reach the next: each fresh chat puts them back, and a spec that opens none after a change calls
- *  `putAppBack`). Every one the app has (`AppSettings`; `lead_work` is given by the two that put them back), each as a
+ *  `putAppBack`). Every one the app has (`AppSettings`), each as a
  *  new KOLONİ has it unless said why not. The sub-agent settings as a new project had them before 0158 (0147). */
 const APP_DEFAULTS = {
   disposable_deletes: false,
@@ -186,14 +185,29 @@ const APP_DEFAULTS = {
   new_chat_model_id: null,
 }
 
+/** The Orchestrator's write tiles. */
+const WRITES = ['write_file', 'edit_file', 'diagram_image']
+
+/** The Lead role's write tiles on (as it comes) or off - 0.2.1: its Tools tiles say whether the Orchestrator writes, and
+ *  unticked it hands every change on. Kept on the role: each fresh chat says which it wants. */
+export async function leadWritesTiles(request: APIRequestContext, on: boolean) {
+  const roles = (await (await request.get('/api/roles')).json()) as { id: string; name: string; tools: string[] }[]
+  const lead = roles.find(role => role.name === 'Lead')!
+  const tools = on ? [...new Set([...lead.tools, ...WRITES])] : lead.tools.filter(tool => !WRITES.includes(tool))
+  if (tools.length === lead.tools.length) return
+  expect((await request.patch(`/api/roles/${lead.id}`, { data: { tools }, headers: OWN })).ok()).toBe(true)
+}
+
 /**
  * A new conversation in the e2e's project - or the project at `root` (`repoProject`) -, opened: KOLONİ opens on the chat with the latest activity, which this one is made.
- * `leadWrites`: the fake Lead writes files itself in most specs, so slice 48's default (the Lead hands code to sub-agents) is switched off unless a spec asks for it.
+ * `leadWrites`: the fake Lead writes files itself in most specs, as the Orchestrator as it comes does; a spec whose Lead
+ * hands every change on asks for its write tiles unticked (`leadWritesTiles`).
  */
 export async function openFreshConversation(page: Page, { leadWrites = true, root = PROJECT_DIR } = {}) {
   const pid = await e2eProject(page, root)
   // Every chat follows the app's settings: an earlier spec's are put back to the defaults.
-  await setProject(page, { ...APP_DEFAULTS, lead_work: leadWrites ? 'itself' : 'delegates' }, root)
+  await setProject(page, APP_DEFAULTS, root)
+  await leadWritesTiles(page.request, leadWrites)
   const made = await page.request.post('/api/conversations', { data: { project_id: pid }, headers: OWN })
   expect(made.ok()).toBe(true)
   const id: string = (await made.json()).id
@@ -225,8 +239,9 @@ export async function openFreshConversation(page: Page, { leadWrites = true, roo
 /** The app's settings put back as every spec starts with them (`APP_DEFAULTS`), the Lead writing itself: by each spec
  *  that changes one (`test.afterAll`, or `afterEach`) - they outlive the spec, where a project's did not. */
 export async function putAppBack(request: APIRequestContext) {
-  const back = await request.patch('/api/settings', { data: { ...APP_DEFAULTS, lead_work: 'itself' }, headers: OWN })
+  const back = await request.patch('/api/settings', { data: APP_DEFAULTS, headers: OWN })
   expect(back.ok(), await back.text()).toBe(true)
+  await leadWritesTiles(request, true)
 }
 
 /** Every change still waiting in a chat, turned down: one left waiting holds its file (hello.py) from the specs after. */

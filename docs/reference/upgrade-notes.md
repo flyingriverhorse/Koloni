@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0230 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0231 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files.
 
 **A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
@@ -103,6 +103,17 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   copy of the old words until you press **Reset to default** on the Judge role (Agents › Roles) - which also takes
   back a model or tier you gave it. A round kept from before loads as it was, its strip keeping the words it had
   ([The pick](../use/candidates.md#the-pick)).
+- **The Orchestrator can now do small jobs itself on every install.** Settings › How agents work › **Who changes
+  the files** is gone: what the Orchestrator may do is its role's Tools tiles, as for any role. As it comes it has
+  every tile, so after the upgrade it writes a small change itself and decides what to hand on - also where you
+  had **Orchestrator delegates the work** (the old default, which KOLONİ cannot tell from a choice). To have it hand
+  every job to a sub-agent, untick its write tiles (**Write files**, **Edit files**, **Diagram pictures**) on its
+  Tools tab (Agents page), or say so in your preferences. Write tiles you had unticked on it stay unticked, and
+  instructions you wrote for it are not touched ([Roles](../agents/roles.md#a-roles-panel)).
+- **A sub-agent is no longer capped by the Orchestrator's tiles.** Before, a sub-agent never had a tool the
+  Orchestrator lacked (an Orchestrator without **Run commands** gave no Tester one); now each has its own role's
+  tiles. A tool you want off for everyone is switched off on the [Tools page](../tools/built-in.md). A role an agent
+  makes gets no tool its maker's role lacks.
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by
   name: reload it.
@@ -121,6 +132,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0227 | A project's **Run commands on**, Docker image and network access are dropped: every project runs its commands on this machine. A command's own record keeps where it ran: an old row still shows the Docker image. Going back adds the three again as a new project has them - this machine, no image, no network. |
 | 0228 | Every chat's permission level and Settings' level for a new chat that is not Full auto - Auto-edit files, or anything else a row held - becomes Full auto, and Full auto is both columns' default. Going back makes Auto-edit files the default again and leaves the rows at Full auto: which chats were at Auto-edit is not kept. |
 | 0229 | A built-in Reviewer and Security reviewer with no tool that writes a file get **Run commands** among their tools, your other choices on them kept. Going back takes it off them. |
+| 0231 | Settings' **Who changes the files** (`lead_work`) is dropped. No role is changed: the Orchestrator's tiles were never taken off by it, so one as it came has its write tiles on, and one whose tiles you unticked keeps them. Going back adds the setting as a new install had it, **Orchestrator delegates the work**. |
 | 0230 | A team's lead whose description is still the one KOLONİ gave it ("Runs its team's stages when the team works beside another team.") says instead that it is the one to give its team's work to in a chat that chose the team - it runs the team's recipe, or its stages where there is none; a description you wrote is kept. Going back gives the old words back where the new ones stand. |
 
 ### 0.2.0

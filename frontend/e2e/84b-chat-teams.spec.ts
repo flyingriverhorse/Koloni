@@ -15,7 +15,7 @@ for (const theme of ['light', 'dark'] as const) {
     test.setTimeout(60_000)
     await page.addInitScript(chosen => localStorage.setItem('koloni-theme', chosen), theme)
     await page.setViewportSize({ width: 1440, height: 900 })
-    // (The Lead hands code on: asked to make the farewell, it asks for a Coder - not named by the user, who would let it in.)
+    // (The Lead's write tiles unticked: asked to make the farewell, it asks for a Coder - not named by the user, who would let it in.)
     await openFreshConversation(page, { leadWrites: false })
 
     await page.getByRole('button', { name: 'Teams for this chat: No teams' }).click()

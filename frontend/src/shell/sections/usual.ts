@@ -7,7 +7,6 @@ import type { ProjectSettingsValues } from '../ProjectSettings'
  * (tests/test_settings_usual.py keeps them the same). A cell says "the default" where a value is this.
  */
 export const USUAL = {
-  lead_work: 'delegates',
   teams_mode: 'none',
   also_in: [],
   read_in: [],
@@ -45,7 +44,6 @@ export const USUAL = {
 
 /** Each setting a section's Save sends, by the name it has on the page: the save bar says these. */
 const NAMES: Record<keyof ProjectSettingsValues | keyof AppSettingsPatch, string> = {
-  lead_work: 'Who changes the files',
   teams_mode: 'New chats’ teams',
   teams: 'New chats’ teams',
   also_in: 'Other folders',

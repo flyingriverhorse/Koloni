@@ -572,9 +572,8 @@ running each case, in `tests/test_unattended_rules.py`:
   to the judge like any other and runs on its "fine" - one that writes outside the worktree without naming
   a path (`cd ~ && …`) included.
   A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
-  recorded as it reports it - but for an Orchestrator that delegates the work (the default): a
-  tool of its own that may write is a card at every level; its web fetch and web search, which
-  write nothing, run at Full auto all the same.
+  recorded as it reports it - the Orchestrator's too (since 0.2.1). One whose role has no write tile
+  is refused its own writes, as any role without them.
 - **An MCP server's tool**: no longer switched off when nobody watches. A tool you did not mark "Runs
   without asking" asks at every level, Full auto too, and its card holds only its agent; the
   Orchestrator never answers it for you.

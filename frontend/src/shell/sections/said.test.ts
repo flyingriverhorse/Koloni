@@ -21,15 +21,11 @@ const judge: JudgeOut = {
   choices: [],
 }
 
-test('How agents work: who changes the files and the language agents write in once it is read (what a new chat starts with is the Project page’s, 0.1.11)', () => {
-  const now = { lead_work: 'delegates' } as const
-  expect(agentsSaid(now)).toBe('The Orchestrator plans, asks and checks; sub-agents change the files.')
-  expect(agentsSaid({ ...now, lead_work: 'itself' })).toBe('The Orchestrator changes the files itself.')
+test('How agents work: the language agents write in once it is read (who changes the files is the Orchestrator’s tiles since 0.2.1)', () => {
+  expect(agentsSaid({})).toBe('')
   // (Answer in, The app's Agents' before 0.1.11: said once read - Auto is the language you write in)
-  expect(agentsSaid({ ...now, answer_in: '' })).toBe(
-    'The Orchestrator plans, asks and checks; sub-agents change the files. Agents answer in the language you write in.',
-  )
-  expect(agentsSaid({ ...now, answer_in: 'Türkçe' })).toContain(' Agents answer in Türkçe.')
+  expect(agentsSaid({ answer_in: '' })).toBe('Agents answer in the language you write in.')
+  expect(agentsSaid({ answer_in: 'Türkçe' })).toBe('Agents answer in Türkçe.')
 })
 
 test('When you’re asked: the judge as it is set, who answers a card that waits, and when a sub-agent asks', () => {
