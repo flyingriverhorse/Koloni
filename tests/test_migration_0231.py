@@ -4,8 +4,9 @@ with its Lead's write tiles on, as they always were in its row; a Lead whose wri
 unticked keeps those ticks, and instructions the user wrote are not touched. What the Lead's row
 lacked of commands and web was off for every agent (a sub-agent's tools were within the
 Orchestrator's): it is taken off every other role, so nothing any agent can do changes at the upgrade
-- write and browser tiles are never carried, nor is a role left with no tool. Going back adds the
-column as a new install had it, and ticks nothing again."""
+- write and browser tiles are never carried; a role left with none keeps a tool that does no work,
+so it is refused at spawn as before. Going back adds the column as a new install had it, and
+ticks nothing again."""
 
 import json
 import sqlite3
@@ -84,13 +85,13 @@ CODER = ["read_file", "write_file", "edit_file", "run_command", "browser_open"]
         # (every tile: nothing changes)
         (list(ALL_TOOLS), {"Tester": TESTER, "Coder": CODER, "Porter": ["run_command"]}),
         # (no Run commands nor web search on the Orchestrator: off for everyone, as before - a role
-        # a model made too; one left with no tool keeps its own)
+        # a model made too; one left with none keeps a tool that does no work)
         (
             [t for t in ALL_TOOLS if t not in ("run_command", "web_search")],
             {
                 "Tester": ["read_file", "search"],
                 "Coder": ["read_file", "write_file", "edit_file", "browser_open"],
-                "Porter": ["run_command"],
+                "Porter": ["read_notes"],
                 "Made": ["read_file"],
             },
         ),
@@ -122,3 +123,19 @@ def test_0231_takes_off_every_role_the_commands_and_web_the_orchestrator_lacked(
         assert now["Made"] == ["read_file", "run_command"]
     command.downgrade(cfg, "0230")
     assert _tools(db) == now  # (ticks nothing again)
+
+
+def test_0231_reads_a_role_row_with_no_list_of_tools_and_leaves_it(tmp_path):
+    db = tmp_path / "old.db"
+    cfg = _config(db)
+    command.upgrade(cfg, "0230")
+    with sqlite3.connect(db) as conn:
+        _role(conn, "l", LEAD, [t for t in ALL_TOOLS if t != "run_command"])
+        _role(conn, "p", "Porter", ["read_file", "run_command"])
+        _role(conn, "n", "Nothing", [])
+        conn.execute("UPDATE roles SET tools = 'null' WHERE id = 'n'")
+    command.upgrade(cfg, "0231")
+    with sqlite3.connect(db) as conn:
+        found = dict(conn.execute("SELECT name, tools FROM roles"))
+    assert json.loads(found["Porter"]) == ["read_file"]
+    assert found["Nothing"] == "null"

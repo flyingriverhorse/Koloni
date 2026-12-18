@@ -11,8 +11,9 @@ Before, no agent had a tool the Orchestrator's row lacked (a sub-agent's tools w
 within the Orchestrator's); from now each has its role's own. So that nothing an agent can do
 changes at the upgrade, each of `CARRIED` the Lead's row lacks is taken off every other role -
 the user had it off for everyone. Not the write tiles (unticked on the Orchestrator, they are now
-how it hands every change on) nor the browser's (one missing may be an old gap, not the user's),
-and not where a role would be left with no tool.
+how it hands every change on) nor the browser's (one missing may be an old gap, not the user's).
+A role left with none of its tools keeps `IDLE`, a tool that does no work: it is refused at
+spawn as before ("would have no tools here"), and a role always has a tool.
 
 Going back adds the column as a new install had it: "delegates". What was chosen is not kept, and
 the tiles taken off the roles are not ticked again: which were the user's is not known then.
@@ -35,22 +36,30 @@ depends_on = None
 # As they were when this was written: a migration does not follow later code.
 LEAD = "Lead"
 CARRIED = ("run_command", "web_search", "http_request", "read_page")
+IDLE = "read_notes"
+
+
+def _tools(held) -> list:
+    tools = json.loads(held) if isinstance(held, str) and held else held
+    return tools if isinstance(tools, list) else []
 
 
 def _carry_the_leads_lack() -> None:
     bind = op.get_bind()
-    lead = bind.execute(sa.text("SELECT tools FROM roles WHERE name = :n"), {"n": LEAD}).scalar()
-    if lead is None:
+    lead = _tools(
+        bind.execute(sa.text("SELECT tools FROM roles WHERE name = :n"), {"n": LEAD}).scalar()
+    )
+    if not lead:  # (no Lead row yet - a new install seeds it at its start -, or none readable)
         return
-    off = {tool for tool in CARRIED if tool not in json.loads(lead)}
+    off = {tool for tool in CARRIED if tool not in lead}
     if not off:
         return
     for role_id, tools in bind.execute(
         sa.text("SELECT id, tools FROM roles WHERE name != :n"), {"n": LEAD}
     ).all():
-        had = json.loads(tools) if tools else []
-        kept = [tool for tool in had if tool not in off]
-        if kept and len(kept) != len(had):
+        had = _tools(tools)
+        kept = [tool for tool in had if tool not in off] or [IDLE]
+        if had and kept != had:
             bind.execute(
                 sa.text("UPDATE roles SET tools = :t WHERE id = :i"),
                 {"t": json.dumps(kept), "i": role_id},

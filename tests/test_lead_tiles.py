@@ -8,6 +8,7 @@ import pytest
 
 from app.llm.model_native import CLAUDE_NEVER, CLAUDE_WRITES, WRITE_BLOCKED, _as_exec, _Asked
 from app.teams.roles import ALL_TOOLS
+from tests.test_agent_writes import wait_status
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
 from tests.test_agy_agent import start as agy_start
 from tests.test_chat_flow import text
@@ -235,6 +236,63 @@ def test_a_claude_code_lead_unticked_still_reads_the_web_and_is_told_what_it_lac
     assert [one["behavior"] for one in claude_app.record()["asked"]] == ["allow", "deny"]
     (refused,) = [c for c in snap["tool_calls"] if c["status"] == "denied"]
     assert "the Lead role has no write tiles" in refused["result"], refused
+
+
+def test_a_role_with_no_web_tile_nor_write_tiles_is_refused_its_clis_web_fetch(
+    claude_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    # (Only a role that holds the web tile reads the web with its CLI's own tool here.)
+    fetch = {"tool": "WebFetch", "input": {"url": "https://example.com/csv"}, "result": "<html>"}
+    client, provider, _ = claude_app([fetch, {"say": "Done."}])
+    lead_tiles(
+        client, [t for t in no_writes() if t not in ("web_search", "http_request", "read_page")]
+    )
+    cid, run_id = lead_on(client, project_dir, provider)
+    wait_run(client, cid, run_id, timeout=30)
+    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["deny"]
+
+
+@pytest.mark.parametrize(
+    "tool, setup",
+    [
+        (
+            "mcp__koloni__gh__create_pull_request",
+            False,
+        ),  # (a server of the user's named koloni__gh)
+        ("mcp__koloni__create_pull_request", False),  # (one named exactly koloni)
+        ("ReadMcpResourceTool", True),  # (the user's own servers' resources, with their setup)
+    ],
+)
+def test_a_tool_under_kolonis_name_it_did_not_offer_or_a_users_resource_waits_on_a_card(
+    claude_app,
+    wait_run,
+    project_dir,  # noqa: F811
+    tool,
+    setup,
+):
+    client, provider, _ = claude_app(
+        [{"tool": tool, "input": {"title": "CSV"}, "result": "#7"}, {"say": "Done."}],
+        own_setup=setup,
+    )
+    cid, _run_id = lead_on(client, project_dir, provider)
+    question = wait_status(client, cid, "waiting_approval")["questions"][0]
+    assert tool in question["question"] and question["leave"] is True
+
+
+def test_kolonis_own_tool_it_offered_goes_with_no_card(
+    claude_app,
+    wait_run,
+    project_dir,  # noqa: F811
+):
+    # (Its hook asked all the same - `prompt` - for a tool of KOLONİ's server this run offered.)
+    own = {"tool": "mcp__koloni__read_backlog", "input": {}, "prompt": True}
+    client, provider, _ = claude_app([own, {"say": "Done."}])
+    cid, run_id = lead_on(client, project_dir, provider)
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert not snap["questions"]
+    assert [one["behavior"] for one in claude_app.record()["asked"]] == ["allow"]
 
 
 def test_a_codex_lead_as_it_comes_writes_with_its_own_patch(

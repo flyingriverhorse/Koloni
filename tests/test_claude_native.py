@@ -710,16 +710,21 @@ def test_a_request_without_an_id_or_for_kolonis_own_tool_is_answered_safely(
         ]
     )
     cid, run_id = start(client, project_dir, provider, "full_auto")
+    # The hook lets through only KOLONİ's tools it offered; a write it cannot tie to a tool use is
+    # refused. (No approve is offered: under KOLONİ's name, a server of the user's - a card.)
+    card = wait_status(client, cid, "waiting_approval")["questions"][0]
+    assert "mcp__koloni__approve" in card["question"]
+    client.post(
+        f"/api/questions/{card['id']}/answer", json={"answer": "Deny"}, headers={"Origin": ORIGIN}
+    )
     snap = wait_run(client, cid, run_id)
-    # The hook lets through only the tools of KOLONİ's it offered; a write it cannot tie to
-    # a tool use is refused. (No approve is offered: its tool server refuses that call.)
     seen = claude_app.record()
     assert [h["hookSpecificOutput"]["permissionDecision"] for h in seen["hooks"]] == [
         "ask",
         "ask",
         "allow",
     ]
-    assert [v["behavior"] for v in seen["asked"]] == ["deny", "allow"]
+    assert [v["behavior"] for v in seen["asked"]] == ["deny", "deny"]
     assert hello(project_dir) == "print('hi')\n"
     assert snap["file_changes"] == [] and snap["commands"] == []
 

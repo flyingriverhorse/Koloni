@@ -685,16 +685,17 @@ def test_an_orchestrators_web_tools_go_at_full_auto_and_the_users_own_mcp_tools_
     assert typed == ["allow", "deny"], claude_app.record()["asked"]
 
 
-@pytest.mark.parametrize("name", ["mcp__koloni__read_file", "mcp__koloni__github__create_issue"])
+@pytest.mark.parametrize("name", ["mcp__koloni__read_backlog", "mcp__koloni__post_note"])
 def test_a_woken_answer_leaves_kolonis_own_tools_to_where_they_run(
     claude_app,  # noqa: F811
     project_dir,
     tmp_path,
     name,
 ):
-    # (a tool of KOLONİ's own server - one of an MCP server added on its Tools page too, offered as
-    # <server>__<tool> - is let through by its hook; were it asked all the same, the answer is the
-    # same: allowed, judged where it runs)
+    # (a tool of KOLONİ's own server this run offered it - one of an MCP server added on its Tools
+    # page too, offered as <server>__<tool> - is let through by its hook; were it asked all the
+    # same, the answer is the same: allowed, judged where it runs. One it did not offer under that
+    # name is a server of the user's: `test_lead_tiles`)
     own = {"tool": name, "input": {"path": "hello.py"}, "prompt": True}
     client, cid, _run_id, gate, rescript = native_chat(
         claude_app, project_dir, tmp_path, own_setup=True

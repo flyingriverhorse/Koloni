@@ -417,6 +417,7 @@ class NativeMixin:
         self._native_work_notes(ctx, transcript, who, collaborates)
         await self._native_work_scratch(ctx, copy, root, ro)
         view, watch = await self._native_work_watch(ctx, root, copy, transcript, hold)
+        watch.koloni = frozenset(schema["function"]["name"] for schema in offered)
 
         async def call_tool(name: str, arguments: str) -> tuple[bool, str]:
             return await self._native_work_call(ctx, transcript, watch, view, hold, name, arguments)

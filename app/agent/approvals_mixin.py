@@ -32,7 +32,6 @@ from app.extensions import mcp_client
 from app.llm.copilot_own_agents import TASK as OWN_TASK
 from app.llm.model_native import (
     CLAUDE_AGENTS,
-    CLAUDE_REACHES,
     CLAUDE_READS,
     CLAUDE_RUNS,
     CLAUDE_SHELL_OUTPUT,
@@ -96,6 +95,10 @@ CWD_NOT_KNOWN = (
     "KOLONİ cannot check"
 )
 NO_CHANGES = "the {role} role may not change files: do not change them another way. " + CARRY_ON
+# Claude Code's own web reads, by the web tile that gives each (`_approve_read`).
+CLAUDE_WEB_OF = {"web_search": "WebSearch", "http_request": "WebFetch", "read_page": "WebFetch"}
+# Its tools that reach an MCP server's resources: with the user's own setup, the user's servers.
+CLAUDE_MCP_RESOURCES = ("ReadMcpResourceTool", "ListMcpResourcesTool")
 ONLY_READS = (
     "the {role} role has no {lacks}, and KOLONİ cannot tell what {tool} would change: do not "
     "use it, or anything else, to do the same. " + CARRY_ON
@@ -352,9 +355,10 @@ class ApprovalsMixin:
                 parent=under,
             )
             return deny(why)
-        if koloni_tool(tool):
-            # KOLONİ's own tools: leave for them is not this tool's to give or withhold.
-            # (One it was not offered fails where they run: its tool server has none such.)
+        if koloni_tool(tool) and tool.removeprefix(PREFIX) in watch.koloni:
+            # KOLONİ's own tools: leave for them is not this tool's to give or withhold. (One
+            # this run did not offer under that prefix is a server of the user's named `koloni`
+            # or `koloni__<x>`: a foreign MCP tool, below.)
             return allow
         # Leave is given for a tool use the CLI itself has announced, and for nothing
         # else: not for a request the model makes up by calling this tool directly.
@@ -481,6 +485,7 @@ class ApprovalsMixin:
         if (
             not given.get("reason")
             and not tool.startswith("mcp__")
+            and not (tool in CLAUDE_MCP_RESOURCES and getattr(ctx.model, "_own_setup", False))
             and not (tool in (*CLAUDE_AGENTS, OWN_TASK) and self._inside_asks())
         ):
             return allow  # recorded when it reports it done
@@ -1042,8 +1047,9 @@ class ApprovalsMixin:
             )
             if not has
         ]
-        # (Its web reads write nothing: held by the Tools page's switches, `withheld`.)
-        if tool not in CLAUDE_READS and tool not in CLAUDE_REACHES and lacks:
+        # (Its web reads write nothing: let through where the role holds that web tile.)
+        reach = any(tool == CLAUDE_WEB_OF.get(tile) for tile in ctx.tools if tile in CLAUDE_WEB_OF)
+        if tool not in CLAUDE_READS and not reach and lacks:
             # A tool KOLONİ does not know - an MCP server of the user's, a sub-agent - may
             # write or run anything. A role that may not do both gets none of them.
             self._note(

@@ -115,7 +115,9 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   ([Roles](../agents/roles.md#a-roles-panel)).
 - **A sub-agent has its own role's tiles, no longer capped by the Orchestrator's.** What you had switched off on
   the Orchestrator for everyone - commands, web - stays off: KOLONİ unticked it on each role; tick it back per role
-  on the Agents page. A role an agent makes gets no tool its maker's role lacks.
+  on the Agents page. Browser tiles are not carried so: a browser tile unticked on the Orchestrator no longer keeps
+  the browser from roles that hold it - untick it on those roles. A role an agent makes gets no tool its maker's
+  role lacks.
 - **A Claude Code Orchestrator's own tools other than reads, web and your MCP servers' go at Full auto without a
   card**, as any agent's (before, an Orchestrator that handed code on was asked on a card). A tool of your own MCP
   servers (a pull request, a chat post) still waits on a card, for every agent.
@@ -138,7 +140,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0228 | Every chat's permission level and Settings' level for a new chat that is not Full auto - Auto-edit files, or anything else a row held - becomes Full auto, and Full auto is both columns' default. Going back makes Auto-edit files the default again and leaves the rows at Full auto: which chats were at Auto-edit is not kept. |
 | 0229 | A built-in Reviewer and Security reviewer with no tool that writes a file get **Run commands** among their tools, your other choices on them kept. Going back takes it off them. |
 | 0230 | A team's lead whose description is still the one KOLONİ gave it ("Runs its team's stages when the team works beside another team.") says instead that it is the one to give its team's work to in a chat that chose the team - it runs the team's recipe, or its stages where there is none; a description you wrote is kept. Going back gives the old words back where the new ones stand. |
-| 0231 | Settings' **Who changes the files** (`lead_work`) is dropped. The Orchestrator's row is not changed (it was never taken off by the setting): one as it came has its write tiles on, one whose tiles you unticked keeps them. Each of **Run commands**, **Search the web**, **Web requests** and **Read pages** the Orchestrator's row lacks is taken off every other role (not where a role would be left with no tool): what it lacked was off for every agent, and stays so. Going back adds the setting as a new install had it, **Orchestrator delegates the work**, and ticks nothing again. |
+| 0231 | Settings' **Who changes the files** (`lead_work`) is dropped. The Orchestrator's row is not changed (it was never taken off by the setting): one as it came has its write tiles on, one whose tiles you unticked keeps them. Each of **Run commands**, **Search the web**, **Web requests** and **Read pages** the Orchestrator's row lacks is taken off every other role (a role left with none keeps **Read notes**, which does no work, so it still cannot be opened): what it lacked was off for every agent, and stays so. Going back adds the setting as a new install had it, **Orchestrator delegates the work**, and ticks nothing again. |
 
 ### 0.2.0
 
