@@ -1748,8 +1748,9 @@ class AgentRunner(
         the agents it works for that works in one (in a recipe, its team's lead, on whose branch
         the recipe's work waits). None for an agent that works in
         the project: the lead, a CLI with tools of its own that is not started in a copy
-        (`only_in_project`), and a Reviewer it opens on no branch (`_review_commands`: it
-        looks at the work where it is). A candidate's line has the candidate's own copy.
+        (`only_in_project`), and a Reviewer it opens on no branch that runs commands
+        (`_review_commands`: it looks at the work where it is - one that runs none makes no copy,
+        and its answer need not wait for it). A candidate's line has the candidate's own copy.
         shortcut: there a CLI with tools of its own not started in a copy writes in the project
         all the same; give it the worktree as its folder if such a helper is seen there."""
         # A candidate's line works in the candidate's own copy, first and always (none
@@ -1761,7 +1762,7 @@ class AgentRunner(
             above = self._ctxs.get(above.parent_id or "")
         if ctx.depth == 0 or only_in_project(ctx.model, ctx.tools):
             return None
-        if ctx.depth == 1 and ctx.agent_id in self._review_commands:
+        if ctx.depth == 1 and ctx.agent_id in self._review_commands and "run_command" in ctx.tools:
             # (one opened on a named branch has that branch's worktree: the work it reviews)
             mine = ctx.agent_id in self._on_branch or ctx.agent_id in self._copies
             return ctx.agent_id if mine else None

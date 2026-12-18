@@ -298,6 +298,37 @@ def test_a_reviewers_output_in_the_project_is_on_record_as_the_orchestrators_is(
     assert (repo / "report.html").exists()  # (in the project, as any agent's command's)
 
 
+def test_a_reviewer_that_runs_commands_owns_no_copy_and_works_where_its_opener_does(make_client):
+    # (`_copy_owner`: one the Orchestrator opens works in the project - so, as any agent there, it
+    # is waited for (`_outlives`); one opened on a named branch has that branch's worktree; one an
+    # agent opens works in that agent's copy; one whose tile is unticked makes no copy at all)
+    from app.agent.ctx import Ctx
+
+    client, _model = make_client([])
+    runner = client.app.state.runner
+    lead = Ctx("r", "c", "x", "lead", "Lead", ("run_command",), 0)
+    coder = Ctx("r", "c", "x", "coder", "Coder", ("write_file", "run_command"), 1, parent_id="lead")
+    looks = Ctx(
+        "r", "c", "x", "look", "Reviewer", ("read_file", "run_command"), 1, parent_id="lead"
+    )
+    below = Ctx("r", "c", "x", "below", "Reviewer", ("run_command",), 2, parent_id="coder")
+    reads = Ctx("r", "c", "x", "reads", "Reviewer", ("read_file",), 1, parent_id="lead")
+    for ctx in (lead, coder, looks, below, reads):
+        runner._ctxs[ctx.agent_id] = ctx
+    runner._review_commands |= {"look", "below", "reads"}
+    try:
+        assert runner._copy_owner(looks) is None
+        assert runner._copy_owner(below) == "coder"
+        assert runner._copy_owner(reads) == "reads"  # (as any agent that only reads: none made)
+        runner._on_branch["look"] = "koloni/coder-abc123"
+        assert runner._copy_owner(looks) == "look"
+    finally:
+        for one in ("lead", "coder", "look", "below", "reads"):
+            runner._ctxs.pop(one, None)
+            runner._on_branch.pop(one, None)
+        runner._review_commands -= {"look", "below", "reads"}
+
+
 def test_what_a_reviewers_command_writes_in_its_coders_worktree_is_put_back(make_client, repo):
     # (its opener's copy: the work it looks at - a report, a cache, a change by its command are
     # put back; the Coder's own command's stays, the work)
