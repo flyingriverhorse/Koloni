@@ -2047,6 +2047,25 @@ test('at a turn’s end everything before the answer is one closed "Completed N 
   expect(fold.closest('article')).toHaveClass('turn')
 })
 
+test('KOLONİ’s line that a recipe was not used stays in sight beside the fold; an ordinary line of its folds', () => {
+  const said = (id: string, content: string): Message => ({
+    ...assistantMessage(id, 'r', content),
+    role: 'koloni',
+    agent_id: null,
+  })
+  const state = twoSteps('completed')
+  const unused = "Web app's Feature recipe was not used in this answer: the Orchestrator opened Coder, Tester itself."
+  const { container } = render(
+    <MessageList
+      {...handlers}
+      state={{ ...state, messages: [...state.messages, said('k1', unused), said('k2', 'Tester was not opened.')] }}
+    />,
+  )
+  const fold = container.querySelector('details.turn-steps') as HTMLElement
+  expect(fold).not.toContainElement(screen.getByText(unused))
+  expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
+})
+
 test('under two steps before the answer nothing folds', () => {
   const state = twoSteps('completed')
   const { container } = render(<MessageList {...handlers} state={{ ...state, toolCalls: [] }} />)
