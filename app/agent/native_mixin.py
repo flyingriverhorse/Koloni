@@ -236,9 +236,9 @@ class NativeMixin:
         as its description, its instructions, its tools (its tiles within the turn's, `_caps`) as
         the CLI's own and, on Claude Code, its model where it runs on this agent's provider and that
         provider may run it. Nothing else of the role's or the user's goes. A role with no tools is
-        not given (it would get every tool of the CLI); nor one with a tool this agent's own run
-        lacks (the CLI was started without it); nor, where this agent's own writes are withheld (it
-        has no write tool), one that would change things (its Bash would write in that agent's
+        not given (it would get every tool of the CLI); nor one that runs commands where this
+        agent's own run was started without them; nor, where this agent's own writes are withheld
+        (it has no write tool), one that would change things (its Bash would write in that agent's
         folder, past any diff); nor one given no model here where this agent's own model is closed
         to agents (`_closed_here`): each is opened as an agent of KOLONİ's. Each is put on
         `watch` with its tools as `approve` is asked of them, and `_approve` holds it to those.
@@ -270,15 +270,15 @@ class NativeMixin:
                 else:
                     tools = held = claude_tools(capped, withheld)
                 # (No tools would be every tool to its CLI: such a role is not offered. Nor one
-                # with a tool its opener's run was started without, nor, under an opener that
-                # cannot write, one that would change things: its Bash would write in the opener's
-                # folder, past any diff - it is opened as KOLONİ's, with its own tiles.)
+                # that runs commands where its opener's run was started without them, nor, under an
+                # opener that cannot write, one that would change things: its Bash would write in
+                # the opener's folder, past any diff - it is opened as KOLONİ's, with its tiles.)
                 if (
                     not role.inside_cli
                     or not tools
                     or name in given
                     or closed(role, door, named)
-                    or not set(capped) <= set(ctx.tools)
+                    or ("run" in withheld and "run_command" in capped)
                     or ("write" in withheld and can_change_things(capped))
                 ):
                     continue

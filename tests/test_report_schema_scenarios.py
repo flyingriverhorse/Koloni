@@ -183,7 +183,7 @@ def test_the_lead_is_given_no_schema_and_its_structured_output_goes_as_its_own_t
     assert not snap["questions"]
     seen = claude_app.record()
     assert "--json-schema" not in seen["argv"]
-    assert [one["hookSpecificOutput"]["permissionDecision"] for one in seen["hooks"]] == ["allow"]
+    assert [one["behavior"] for one in seen["asked"]] == ["allow"], seen["asked"]
 
 
 @pytest.mark.anyio
