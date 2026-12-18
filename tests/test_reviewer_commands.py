@@ -20,9 +20,14 @@ from tests.conftest import TERMINAL, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture)
 from tests.test_chat_flow import text
+from tests.test_claude_native import BASH as CLAUDE_BASH
+from tests.test_claude_native import WRITE as CLAUDE_WRITE
+from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
+from tests.test_claude_native import hello as claude_hello
+from tests.test_claude_native import start as claude_start
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_proof_end_scenarios import OWN, begin
-from tests.test_spawn import call, role_id, step
+from tests.test_spawn import call, role_id, spawn, step
 from tests.test_take_in_scenarios import git, needs_git, repository
 
 pytestmark = needs_git
@@ -613,3 +618,26 @@ def test_the_admitted_reads_run_for_a_reviewer_and_it_is_told_where_its_tests_ru
     assert not [c for c in snap["commands"] if c["status"] in ("proposed", "rejected")]
     sent = json.dumps(model.calls_of["Reviewer"][0], ensure_ascii=False)
     assert "not on the agent's branch" in sent, sent[:2000]
+
+
+def test_a_reviewer_with_its_run_commands_tile_has_claude_codes_bash_not_its_writes(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+):
+    # (k-dokum-21: the built-in Reviewer's tile, ticked as it comes - its Bash, asked through
+    # KOLONİ as any agent's; its Write and Edit still withheld, and refused were they asked)
+    client, provider, _default = claude_app(
+        [CLAUDE_WRITE, CLAUDE_BASH, {"say": "done"}],
+        default_steps=[spawn("Reviewer", "Review hello.py"), text("ok")],
+    )
+    client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
+    cid, run_id = claude_start(client, project_dir, None, "full_auto")
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    argv = claude_app.record()["argv"]
+    withheld = set(argv[argv.index("--disallowedTools") + 1].split(","))
+    assert {"Write", "Edit"} <= withheld and "Bash" not in withheld, withheld
+    assert [v["behavior"] for v in claude_app.record()["asked"]] == ["deny", "allow"]
+    assert claude_hello(project_dir) == "print('hi')\n"
+    assert [(c["command"], c["status"]) for c in snap["commands"]] == [("pytest -q", "exited")]
