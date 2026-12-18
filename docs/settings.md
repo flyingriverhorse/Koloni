@@ -1,8 +1,8 @@
 # Settings
 
 The Settings page holds what you set for KOLONİ as a whole: one list of sections, the same in every project and every
-chat, a chat with no folder too (0.1.11). A chat keeps only its own permission level, **Plan first** and model, under
-the message box - a new chat starts with those of [A new chat starts with](#a-new-chat-starts-with) - and its own
+chat, a chat with no folder too (0.1.11). A chat keeps only its own **Plan first** and model, under the message box
+(since 0.2.1 there is one permission level, **Full auto**) - a new chat starts with those of [A new chat starts with](#a-new-chat-starts-with) - and its own
 teams, folders and page scripts where they are used ([below](#this-chat)). What truly belongs to one project - where
 its commands run, its map, tests and git, the teams and folders a new chat in it starts with - is on its own [Project page](use/project-page.md), a window over the chat that ⚙ beside the folder button opens.
 
@@ -38,8 +38,8 @@ its sections, always in this order (**When the work is done** is gone since 0.2.
 | **Voice** | This browser's: how answers are read aloud and dictation. |
 | **Your data** | Export, Restore, what KOLONİ's data takes, kept copies, the places no agent opens. |
 
-The page says it at its top: "The same in every project and chat. A chat keeps only its own level, Plan first and
-model." What you type in one section is kept while you look at another.
+The page says it at its top: "The same in every project and chat. A chat keeps only its own Plan first and model." What
+you type in one section is kept while you look at another.
 
 What belongs to one project is on its [Project page](use/project-page.md), a window over whatever is shown: ⚙ beside
 the folder button at the top left, **Project page** beside a folder's name or beside each of its chats on the
