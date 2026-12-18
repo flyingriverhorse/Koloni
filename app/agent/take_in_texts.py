@@ -145,8 +145,8 @@ MERGED_NOTHING = (
 )
 # (G72: its last order was obeyed alone - "it waits", the reason and the way out dropped)
 WAITS = (
-    "WAITS: {why}. Nothing was done with it: it waits on its card - tell the user why, and what "
-    "they can do."
+    "WAITS: {why}. Nothing was done with it: it waits on its card - say why and what can be done "
+    "next: by you where its reason says so, else by the user."
 )
 # ...way pull_request: the branch pushed and its pull request opened (`_pr_waiting`).
 SENT = (

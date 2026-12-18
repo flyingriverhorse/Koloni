@@ -652,13 +652,15 @@ def test_a_hold_read_from_the_last_fetch_says_so(
     model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
     snap = wait_run(client, cid, said_later(client, cid, "a pull request"), timeout=LONG)
     answer = result_of(model_of(client), "t")
-    fetched = "That is as this repository last fetched origin: only if the user says they are on"
+    fetched = (
+        "That is as this repository last fetched origin: only if you judge that fetch may be old"
+    )
     assert answer.startswith("WAITS: ") and fetched in answer and snap["commands"] == [], answer
     # (G72: the way out for the user last - a model obeys the last order alone)
     way_out = (
         "Else the user can push them first, or press Open pull request on its card, which shows "
-        "its files. Nothing was done with it: it waits on its card - tell the user why, and what "
-        "they can do."
+        "its files. Nothing was done with it: it waits on its card - say why and what can be done "
+        "next: by you where its reason says so, else by the user."
     )
     assert answer.endswith(way_out), answer
 

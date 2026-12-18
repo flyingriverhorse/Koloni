@@ -789,8 +789,8 @@ PR_FETCHED_NOTE = " (as this repository last fetched origin)"
 # model fetched, asked again and told the user only "it waits" (`WAITS` ends on the way out).
 PR_AS_FETCHED = (
     "the user has {commits} not on {where} yet, and an agent's commit may carry some of them. "
-    "That is as this repository last fetched origin: only if the user says they are on {where} "
-    "already, fetch with the git tool and call take_in again. Else the user can push them first, "
+    "That is as this repository last fetched origin: only if you judge that fetch may be old, "
+    "fetch with the git tool and call take_in again. Else the user can push them first, "
     "or press Open pull request on its card, which shows its files"
 )
 # ... said with its commits where another worktree of the user's holds one (`git.unpushed_places`):

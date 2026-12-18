@@ -93,7 +93,7 @@ with a ✓. A choice changes only when you press another: arrow keys move nowher
 
 | Choice | What it does |
 |---|---|
-| **Runs without asking** | For a trusted server, it runs at every level, where its tools are offered at all ([below](#giving-a-server-to-roles)). A watched server's still asks, and is not green. |
+| **Runs without asking** | For a trusted server, it runs always, Full auto too, where its tools are offered at all ([below](#giving-a-server-to-roles)). A watched server's still asks, and is not green. |
 | **Ask** | A card asks you first, Full auto too. |
 | **Off** | No agent is given it. |
 

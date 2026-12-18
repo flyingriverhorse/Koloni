@@ -279,7 +279,7 @@ def test_a_hold_said_before_is_gone_from_the_card_once_it_no_longer_holds(
     answer = result_of(model_of(client), "p1")
     # ("origin", not "GitHub": the push goes to a folder here - `pr_words.origin_name`)
     assert answer.startswith("WAITS: the user has 2 commits not on origin yet"), answer
-    assert "only if the user says they are on origin already, fetch" in answer
+    assert "only if you judge that fetch may be old, fetch" in answer
     assert "Else the user can push them first, or press Open pull request on its card" in answer
     # (S1: the card says it in the user's words - take_in is told it in its own)
     assert card(snap)["branch"]["note"] == (

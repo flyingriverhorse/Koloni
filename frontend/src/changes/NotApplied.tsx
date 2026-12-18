@@ -16,6 +16,7 @@ function whyNot(merge: Merge, file: MergeFile): string {
  * nor a card you turned down: your Discard deleted its branch, and a later one of its name is another (`_branch_again`).
  */
 export function takenInLater(merge: Merge, merges: Merge[]): boolean {
+  // shortcut: a branch deleted by hand and made again under the same name would hide a true note, key on the branch's first commit if that is ever seen
   const branch = merge.branch?.name
   return (
     !!branch &&
