@@ -295,7 +295,7 @@ def test_with_every_guide_fresh_learn_is_passed(make_client, project_dir):
     client, _model = make_client(
         {
             "Lead": opens(LEAD),
-            LEAD: [spawn("Pay expert", "learn", "p0"), text("so")],
+            LEAD: [spawn("Pay expert", "learn", "p0"), text("so"), text("so")],
             "Pay expert": [text("Nothing to learn.")],
         }
     )
@@ -303,14 +303,14 @@ def test_with_every_guide_fresh_learn_is_passed(make_client, project_dir):
     learn(project_dir, pay["knowledge"])
     cid, _run_id = manual(client, project_dir, (team, recipe_named(client, "Integration")))
 
-    snap = until(client, cid, lambda s: len(by_call(s)) > 1 and by_call(s)[1][0] != "running")
+    snap = until(client, cid, over)  # (its lead ends: what it left undone is drawn skipped)
     # (The recipe is at Plan, for the Planner: the expert opens all the same since k-tarif,
     # outside the step - the row's agent, in no pass.)
     opened = by_call(snap)[1]  # (the lead's: the Orchestrator's opened it first)
     assert opened[0] == "succeeded", opened
     assert row(snap)["passes"] == []
     # (Passed, nobody to fill it: drawn skipped, with why - not done.)
-    assert strip(row(snap))[:2] == [("learn", "skipped", 0), ("plan", "now", 0)]
+    assert strip(row(snap))[:2] == [("learn", "skipped", 0), ("plan", "skipped", 0)]
     assert row(snap)["steps"][0]["unmet"] == "no expert's guide is to be learned"
 
 
