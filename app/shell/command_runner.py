@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import func, literal_column, or_, select, true
 from sqlalchemy.exc import IntegrityError
 
-from app.checked import ledger, proof, proof_style
+from app.checked import ledger, proof
 from app.db.models import (
     Agent,
     AllowedCommand,
@@ -30,6 +30,7 @@ from app.db.settings_models import app_settings
 from app.executors.base import Executor, StartError
 from app.judge import push_judge, risk_judge
 from app.shapes.serialize import allowed_command_out, command_event, command_out
+from app.shell import planted
 from app.shell.cards import PLANTED, PLANTED_READ, PLANTED_SAYS, card_reason
 from app.shell.commands import (
     _INTERPRETER,
@@ -289,7 +290,7 @@ _COPY_PATH = (".", "src")  # (`host.copy_python_path`'s, from the copy's root)
 
 class _Reach(NamedTuple):
     """Where a line's program comes from - folders and files from the root (None: its path,
-    `proof_style.wrote_program`), install folders it may take it from anywhere in the project -
+    `planted.wrote_program`), install folders it may take it from anywhere in the project -
     and, of a Python, whether it imports the modules of the folder it runs in first (`python
     -m`), whether it reads PYTHONPATH (a copy's root and `src`), and whether only
     `sitecustomize` / `usercustomize` count (`pytest`'s tests import the project's code anyway -
@@ -368,7 +369,7 @@ def _program_word(words: list[str]) -> str:
     script = next((word for word in words[1:] if not word.startswith("-")), "")
     parts = PurePosixPath(script.replace("\\", "/")).parts
     if _INTERPRETER.fullmatch(_program(program)) and any(
-        part.casefold() in proof_style.INSTALLS for part in parts
+        part.casefold() in planted.INSTALLS for part in parts
     ):
         return script
     return program
@@ -389,12 +390,12 @@ def _path_reach(parts: tuple[str, ...]) -> _Reach:
 def _reach_of(words: list[str], program: str, cwd: str) -> tuple[_Reach, list[str], bool] | None:
     """Where a line's program comes from (`_Reach`), the names of what a write there is looked up
     by - and whether it runs tsc (tsc's settings count too - but on Code style's own line, word for
-    word `proof_style.TSC_WORDS`, whose `--composite false --generateTrace null` win over them:
+    word `planted.TSC_WORDS`, whose `--composite false --generateTrace null` win over them:
     measured, 5.9); None: none of these."""
     parts = PurePosixPath(program.replace("\\", "/")).parts
     # (a runner first: `.venv/Scripts/python.exe -m x` is named by its path, and reads its folder)
     reach = _runner_places(words, cwd)
-    tsc = words[1:] != proof_style.TSC_WORDS.split() and (
+    tsc = words[1:] != planted.TSC_WORDS.split() and (
         _program(program).removesuffix(".js") in ("tsc", "_tsc")  # (`node …/lib/tsc.js` too)
         or reach is not None
         and reach.node_settings
@@ -406,7 +407,7 @@ def _reach_of(words: list[str], program: str, cwd: str) -> tuple[_Reach, list[st
         reach = _path_reach(parts)
         named = [
             next(
-                (part for part in parts if part.casefold() in proof_style.INSTALLS),
+                (part for part in parts if part.casefold() in planted.INSTALLS),
                 parts[-1].split(".")[0],
             )
         ]
@@ -422,7 +423,7 @@ def _written_settings(
 ) -> tuple[list[str], Callable[[str], str | None]]:
     """The settings files anywhere in the project an agent's write of which stops a rule of the
     line - a node runner's (`_node_setting`), a Python runner's (`_python_setting`), tsc's
-    (`proof_style.tsc_setting`): the names a write's record is looked up by, and the test of its
+    (`planted.tsc_setting`): the names a write's record is looked up by, and the test of its
     path (the place said; None: not one)."""
     names: list[str] = []
     tests: list[Callable[[str], str | None]] = []
@@ -433,19 +434,19 @@ def _written_settings(
         names += [*_PY_EVERYWHERE, *_PY_RUNNER_SETTINGS.get(reach.py_settings, ()), "requirements"]
         tests.append(functools.partial(_python_setting, runner=reach.py_settings))
     if tsc:
-        read = proof_style.tsc_reads(root, cwd, words)
+        read = planted.tsc_reads(root, cwd, words)
         names += ["tsconfig", "jsconfig", *map(os.path.basename, read or [".json"])]
-        tests.append(functools.partial(proof_style.tsc_setting, root, read=read))
+        tests.append(functools.partial(planted.tsc_setting, root, read=read))
     return names, lambda rel: next((place for test in tests if (place := test(rel))), None)
 
 
 def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | None:
     """Why a rule, a yes given before or a trigger's leave - each matches by the line's text, in any
     folder - does not cover `command`: its program, named by its path, is one an agent wrote on
-    record - any turn's, as it still stands in `root` (`proof_style.still_written`) -, or is in the
-    install folder such a write is in (`proof_style.wrote_program`); or a package runner's line
+    record - any turn's, as it still stands in `root` (`planted.still_written`) -, or is in the
+    install folder such a write is in (`planted.wrote_program`); or a package runner's line
     (`_runner_places`) finds its program where such a write is; or a Python imports a module such a
-    write is (`proof_style.shadows`); or such a write is a setting the line reads
+    write is (`planted.shadows`); or such a write is a setting the line reads
     (`_written_settings`). None: no such write. In a thread: the records are matched to the
     program's place first, and only those files are read, once the session is closed.
     shortcut: the program alone - a script an interpreter is given (`node x.js`) is not judged so;
@@ -470,7 +471,7 @@ def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | Non
             one.lower()
             for one in [
                 *named,
-                *((*proof_style.MODULE_ENDINGS, "__init__") if own or path else ()),
+                *((*planted.MODULE_ENDINGS, "__init__") if own or path else ()),
                 *settings,
             ]
         ]
@@ -496,19 +497,19 @@ def _planted(factory, cid: str, root: Path, command: str, cwd: str) -> str | Non
     def plants(rel: str) -> str | None:
         """Why `rel` stops the line's rule: its program, or a file it may read or load."""
         if places is None:
-            found = proof_style.wrote_program(root, cwd, program, [rel])
-        elif found := proof_style.planted_in(root, places, anywhere, rel):
+            found = planted.wrote_program(root, cwd, program, [rel])
+        elif found := planted.planted_in(root, places, anywhere, rel):
             # (an install folder, or yarn's `.yarn` - its release, its unplugged installs - is what
             # it runs; any other place of a runner's is a file it reads or loads: `.npmrc`)
-            code = PurePosixPath(found).name.casefold() in (*proof_style.INSTALLS, "venv", ".yarn")
+            code = PurePosixPath(found).name.casefold() in (*planted.INSTALLS, "venv", ".yarn")
             return (PLANTED if code else PLANTED_READ).format(place=found)
-        module = (one for entry, only in imported if (one := proof_style.shadows(entry, rel, only)))
+        module = (one for entry, only in imported if (one := planted.shadows(entry, rel, only)))
         if found := found or next(module, None):
             return PLANTED.format(place=found)
         return PLANTED_READ.format(place=read) if (read := setting(rel)) else None
 
     # (every version an agent wrote: its file holding any of them is the agent's)
-    held = proof_style.still_written(root, [one for one in found if plants(one[0])])
+    held = planted.still_written(root, [one for one in found if plants(one[0])])
     said = [one for rel in held if (one := plants(rel))]
     # (a program an agent wrote is said first, whichever write came first: it is what runs)
     return next((one for one in said if one.startswith(PLANTED_SAYS[0])), next(iter(said), None))

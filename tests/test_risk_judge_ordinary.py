@@ -13,10 +13,10 @@ import pytest
 
 from app.agent.ctx import Ctx
 from app.agent.risk_judge_mixin import planted_program
-from app.checked.proof_style import still_written
 from app.judge import risk_judge
 from app.judge.risk_judge import ordinary, own_python
 from app.shell.command_runner import _planted
+from app.shell.planted import still_written
 from app.workspace import sha256_text
 from tests.fakes import Script
 from tests.test_agent_commands import cmd

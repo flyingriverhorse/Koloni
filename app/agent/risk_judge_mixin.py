@@ -18,7 +18,7 @@ from app import git, judge
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.judge_room_mixin import JudgeRoomMixin
-from app.checked import ledger, proof, proof_style
+from app.checked import ledger, proof
 from app.db.judge_models import JudgeAllowed
 from app.db.models import (
     Command,
@@ -36,7 +36,7 @@ from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
 from app.memory import one_line
-from app.shell import commands, secret_set
+from app.shell import commands, planted, secret_set
 from app.shell.command_runner import _planted
 from app.shell.commands import (
     _BLOCKS,
@@ -397,7 +397,7 @@ def _only_fetches(program: str, words: list[str]) -> bool:
 
 def _agents(factory, cid: str, root: Path, path: Path, scratch: bool = True) -> bool:
     """Whether `path` (in `root`) is as an agent wrote it - any of its writes on record, of any
-    turn of the project's, still stands (`proof_style.still_written`: not only the newest - E
+    turn of the project's, still stands (`planted.still_written`: not only the newest - E
     written, committed on a branch, E2 written on another and the first checked out again is E,
     the agent's) - or, with `scratch`, in the agents' scratch, theirs whoever wrote it there
     (`workspace.in_scratch`)."""
@@ -417,7 +417,7 @@ def _agents(factory, cid: str, root: Path, path: Path, scratch: bool = True) -> 
             )
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         ).all()
-    return bool(proof_style.still_written(root, found))
+    return bool(planted.still_written(root, found))
 
 
 def planted_program(factory, cid: str, root: Path, command: str, cwd: str) -> Path | None:

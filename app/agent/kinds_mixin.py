@@ -38,6 +38,7 @@ from app.db.models import (
 from app.executors.host import NO_COPY_PATH
 from app.judge import injection
 from app.llm.model_client import ToolCallRequest
+from app.shell import planted
 from app.toolbox import browser
 from app.toolbox.tools import ToolError
 from app.workspace import Workspace, koloni
@@ -198,7 +199,7 @@ class KindsMixin:
         """Code style and types: the project's own tools on the turn's files, where the work is
         (`proof_style.planned`), each run as KOLONİ's own command. What asks for a reason of
         KOLONİ's still does; else no card. A no on a card stands for the tool in that folder. Never
-        a program the turn planted (`proof_style.planted`); a tool the project's own check ran in
+        a program the turn planted (`planted.planted`); a tool the project's own check ran in
         this pass is not run again. They run in the app-wide slot of KOLONİ's test runs; in a copy,
         in its one window, and what one writes there (a cache) is put back. A problem on a line the
         turn wrote fails (a fix round, its words as data); the others are said. `STYLE_SECONDS` is
@@ -248,7 +249,7 @@ class KindsMixin:
         """How a tool's command goes ("ask": the level decides, an Always rule covers it), or what
         is said instead: a
         no on its card this turn (the tool in that folder), a program the turn planted or one
-        outside the project (`proof_style.planted`, by real paths)."""
+        outside the project (`planted.planted`, by real paths)."""
 
         def note(why: str) -> list[Row]:
             return [proof.row(proof_style.STYLE, "note", f"{run.tool}: not run - {why}")]
@@ -258,18 +259,16 @@ class KindsMixin:
         before = self._installs_written(ctx)
         written = [
             *(one.path for one in held.changes),
-            *await asyncio.to_thread(proof_style.still_written, ws.root, before),
+            *await asyncio.to_thread(planted.still_written, ws.root, before),
         ]
-        if why := await asyncio.to_thread(
-            proof_style.planted, ws.root, Path(ctx.folder), run, written
-        ):
+        if why := await asyncio.to_thread(planted.planted, ws.root, Path(ctx.folder), run, written):
             return note(why)
         return "ask"
 
     def _installs_written(self: "AgentRunner", ctx: Ctx) -> list[tuple[str, str]]:
         """What agents of any turn in this project wrote on record under an install folder
-        (`proof_style.INSTALLS`), every version of each path: (path, digest of what it wrote) -
-        its file holding any of them is the agent's (`proof_style.still_written`)."""
+        (`planted.INSTALLS`), every version of each path: (path, digest of what it wrote) -
+        its file holding any of them is the agent's (`planted.still_written`)."""
         with self._factory() as session:
             project_id = session.get_one(Conversation, ctx.cid).project_id
             found = session.execute(
@@ -283,7 +282,7 @@ class KindsMixin:
                     or_(
                         *(
                             func.lower(FileChange.path).contains(folder)
-                            for folder in proof_style.INSTALLS
+                            for folder in planted.INSTALLS
                         )
                     ),
                 )
@@ -292,7 +291,7 @@ class KindsMixin:
         return [
             (path, digest)
             for path, digest in found
-            if any(part.casefold() in proof_style.INSTALLS for part in Path(path).parts)
+            if any(part.casefold() in planted.INSTALLS for part in Path(path).parts)
         ]
 
     async def _style_run(
