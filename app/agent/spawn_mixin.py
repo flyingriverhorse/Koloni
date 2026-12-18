@@ -2486,7 +2486,7 @@ class SpawnMixin:
         if asks:
             approved = False
             try:
-                approved = (await self._spawn_word(ctx, child, went_on))[0] == "approve"
+                approved = await self._spawn_word(ctx, child, went_on) == "approve"
             finally:
                 if not approved:  # (as it failed: the user's no, or a Stop while it waited)
                     self._set_agent(ctx.cid, child.agent_id, **was)
