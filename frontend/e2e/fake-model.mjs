@@ -845,11 +845,11 @@ function nextStep(all, tools = [], model = '') {
       if (!called('write_file')) return toolCall('ckb3', 'write_file', { path: waits[1], content: 'waited for you\n' })
       return say(`Wrote ${waits[1]}.`)
     }
-    // K-dikkat-satiri: a config file, which the card says is worth a look.
-    if (/^Write config\/app\.yaml/.test(String(messages[1]?.content))) {
+    // K-dikkat-satiri: a large file (301 lines), which the card says is worth a look.
+    if (/^Write big\.txt/.test(String(messages[1]?.content))) {
       return last.role === 'user'
-        ? toolCall('c73', 'write_file', { path: 'config/app.yaml', content: 'port: 8000\n' })
-        : say('Wrote config/app.yaml.')
+        ? toolCall('c73', 'write_file', { path: 'big.txt', content: 'line\n'.repeat(301) })
+        : say('Wrote big.txt.')
     }
     // Two Coders, each on a file of its own (working copies): each writes its file - in
     // its copy - and reports. The one told to check "at length" stays at work for a while.
@@ -1065,8 +1065,8 @@ function nextStep(all, tools = [], model = '') {
     if (/a clash in lines\.txt/i.test(last.content)) {
       return toolCall('c90', 'spawn_agent', { role: 'Coder', task: 'Edit lines.txt and check it at length' })
     }
-    if (/a coder on the config file/i.test(last.content))
-      return toolCall('c74', 'spawn_agent', { role: 'Coder', task: 'Write config/app.yaml' })
+    if (/a coder on the large file/i.test(last.content))
+      return toolCall('c74', 'spawn_agent', { role: 'Coder', task: 'Write big.txt' })
     // Slice 70: the same, with the first at work long enough to look at its copy and the project's git meanwhile.
     if (/own copies, in git/i.test(last.content)) {
       return toolCalls([
