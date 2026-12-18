@@ -75,10 +75,12 @@ Click a role to open its panel. It has four tabs:
   file and it works as any agent that writes, on a branch of its own ([The review](../use/checked.md#the-review)). The Orchestrator's
   tiles are its own too (since 0.2.1): as it comes it has every tile, so it does small jobs itself and decides
   what to hand on; untick **Write files**, **Edit files** and **Diagram pictures** and it hands every change
-  on. A sub-agent has its own role's tiles, never fewer because its opener lacks one - a Coder opened by an
-  Orchestrator that cannot write still writes; a tool you want off for everyone is switched off on the
-  [Tools page](../tools/built-in.md). A role an agent makes (`create_role`) gets no tool its maker's role
-  lacks. Tools marked
+  on - with **Run commands** still ticked it can change files through a command, as any role with that tile.
+  A sub-agent has its own role's tiles, never fewer because its opener lacks one - a Coder opened by an
+  Orchestrator that cannot write still writes. Web search, web requests, attachments, earlier output and
+  diagram pictures you switch off for everyone on the [Tools page](../tools/built-in.md); any other tile
+  (**Run commands**, **Write files**) you untick on each role that should not have it. A role an agent makes
+  (`create_role`) gets no tool its maker's role lacks. Tools marked
   "asks" wait for your yes, as the chat's permission level says. Below, the MCP servers and skills the
   role has; you change those on the Tools page.
 - **Knowledge**: a switch for each Knowledge topic. On, choose **Full** ("its whole guide at each

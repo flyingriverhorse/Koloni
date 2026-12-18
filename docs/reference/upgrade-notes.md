@@ -108,12 +108,20 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   every tile, so after the upgrade it writes a small change itself and decides what to hand on - also where you
   had **Orchestrator delegates the work** (the old default, which KOLONİ cannot tell from a choice). To have it hand
   every job to a sub-agent, untick its write tiles (**Write files**, **Edit files**, **Diagram pictures**) on its
-  Tools tab (Agents page), or say so in your preferences. Write tiles you had unticked on it stay unticked, and
+  Tools tab (Agents page), or say so in your preferences; with **Run commands** still ticked it can still change
+  files through a command, as any role with that tile. Write tiles you had unticked on it stay unticked, and
   instructions you wrote for it are not touched ([Roles](../agents/roles.md#a-roles-panel)).
-- **A sub-agent is no longer capped by the Orchestrator's tiles.** Before, a sub-agent never had a tool the
-  Orchestrator lacked (an Orchestrator without **Run commands** gave no Tester one); now each has its own role's
-  tiles. A tool you want off for everyone is switched off on the [Tools page](../tools/built-in.md). A role an agent
-  makes gets no tool its maker's role lacks.
+- **Tiles you unticked on the Orchestrator no longer reach its sub-agents.** Before, a sub-agent never had a tool
+  the Orchestrator lacked (an Orchestrator without **Run commands** gave no Tester one); now each has its own role's
+  tiles. If you unticked a tile on the Orchestrator to keep it from every agent, the agents it opens have it again
+  after the upgrade: web search, web requests, attachments, earlier output and diagram pictures you switch off for
+  everyone on the [Tools page](../tools/built-in.md); any other tile (**Run commands**, **Write files**) untick on
+  each role that should not have it. A role an agent makes gets no tool its maker's role lacks.
+- **A Claude Code Orchestrator's own tools go at Full auto without a card.** Before, an Orchestrator that handed
+  code on was asked on a card before a tool of its own that is not a read or a web tool - your own MCP servers'
+  too (a pull request, a chat post). Now it is held as any agent: at Full auto they run unasked, unless the CLI
+  gives a reason of its own; an MCP tool of KOLONİ's Tools page still asks unless you marked it "Runs without
+  asking".
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by
   name: reload it.

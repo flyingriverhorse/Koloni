@@ -288,8 +288,9 @@ class LoopMixin:
             role_tokens = limits.max_tokens if limits else None
             window = limits.context_window if limits else None
             effort = effort or (limits.effort if limits else None)
-            # The MCP servers it may use: its role's, and like its tools never one the
-            # agent that opens it has not (the Orchestrator, which nobody opens, has its role's).
+            # The MCP servers it may use: its role's, and never one the agent that opens it has
+            # not (the Orchestrator, which nobody opens, has its role's). Unlike its tools: those
+            # are its role's tiles within the turn's (`_caps`), whatever its opener's.
             mcp = [
                 name
                 for name in (limits.mcp if limits else [])

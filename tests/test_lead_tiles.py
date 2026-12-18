@@ -12,7 +12,6 @@ from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
-from tests.test_copilot_agent import copilot_native  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import manual, one_step, over
@@ -210,20 +209,23 @@ def test_a_codex_lead_as_it_comes_writes_with_its_own_patch(
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hello')\n"
 
 
-def test_a_copilot_lead_unticked_writes_nothing_with_its_own_tools_as_any_role(
-    copilot_native,
+def test_a_codex_lead_unticked_starts_read_only_and_is_refused_its_patch_as_any_role(
+    native_app,
     wait_run,
     project_dir,  # noqa: F811
 ):
-    client, provider = copilot_native(
-        [{"write": "hello.py", "content": "print('hello')\n"}, {"say": "Handed it on."}]
+    client, provider, _ = native_app(
+        [{"write": "hello.py", "content": "print('hello')\n"}, {"say": "Handed it on."}], timeout=10
     )
     lead_tiles(client, no_writes())
     cid, run_id = lead_on(client, project_dir, provider)
-    snap = wait_run(client, cid, run_id)
-    # (Its session is not given its own write tool, as no role without the tiles is.)
-    assert not [c for c in snap["tool_calls"] if c["status"] == "succeeded"], snap["tool_calls"]
-    assert not snap["file_changes"]
+    snap = wait_run(client, cid, run_id, timeout=30)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # (Run commands still ticked: as any Codex role without the write tiles, `reads_only`.)
+    assert native_app.record()["thread"]["sandbox"] == "read-only"
+    (refused,) = [c for c in snap["tool_calls"] if c["name"] == "edit_file"]
+    assert refused["status"] == "denied", refused
+    assert "the Lead role may not change files" in refused["result"]
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
 
 

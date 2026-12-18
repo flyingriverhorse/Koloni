@@ -187,8 +187,8 @@ Claude Code session does:
   instead, and so does Copilot run **Native** on any sign-in (its sessions are kept in a folder of
   KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
   without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's tools
-  of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) are asked
-  exactly as in an answer you typed for - where that answer would ask, a card the woken answer waits on. Its
+  of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) go exactly
+  as in an answer you typed for - at Full auto with no card, the Orchestrator's too since 0.2.1. Its
   built-in tools go as in an answer you typed for, at the chat's level: its web fetch and web search
   run at Full auto. KOLONİ's own tools go as always. That holds for
   the woken answer's own Orchestrator only: a sub-agent of it, and an agent that lives past the answer,
