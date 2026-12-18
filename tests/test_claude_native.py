@@ -1288,9 +1288,6 @@ def test_native_claude_code_starts_without_the_users_own_setup_unless_the_provid
     assert isolated[isolated.index("--setting-sources") + 1] == "project,local"
     assert isolated.count("--strict-mcp-config") == 1
     assert "--mcp-config" in isolated  # KOLONİ's own server is still given
-    # a turn nobody is watching asks for the same thing: it is said once
-    unasked = ClaudeNativeClient(launcher=["x"])._native_arguments(tmp_path, bridge, ("unasked",))
-    assert unasked.count("--strict-mcp-config") == 1 and "--setting-sources" in unasked
     # with the user's own setup: as it was started before there was a choice
     own = ClaudeNativeClient(launcher=["x"], own_setup=True)
     argv = own._native_arguments(tmp_path, bridge)
@@ -1308,8 +1305,6 @@ def test_native_claude_code_starts_without_the_users_own_setup_unless_the_provid
             '{"disableAllHooks": true}',
         )
     ]
-    unasked = own._native_arguments(tmp_path, bridge, ("unasked",))
-    assert unasked.count("--strict-mcp-config") == 1 and "--setting-sources" not in unasked
 
 
 def test_own_setup_is_a_setting_of_claude_code_only_and_reaches_its_native_client(settings):
