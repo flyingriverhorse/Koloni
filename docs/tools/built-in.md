@@ -64,7 +64,12 @@ switch here. "Asks" means it waits for your card, as the chat's permission level
 | **To-do** | Read the To-do list · Add tasks · Change tasks |
 | **Memory** | Remember · Recall |
 
-A role needs at least one tool. Tools from MCP servers and skills are given to roles on the Tools page;
+A role needs at least one tool, and its tiles are all it can do: in a chat with teams, a role with
+**Discussions** may invite the chat's other teams' agents, and one with **Leave notes** may write a
+note for every team, not only its own (since 0.2.1; before, only the Orchestrator and the teams'
+leads did).
+
+Tools from MCP servers and skills are given to roles on the Tools page;
 see [MCP servers](mcp.md) and [Skills](skills.md). The Orchestrator has tools of its own besides these,
 given by no tile ([below](#the-orchestrators-own-tools)).
 

@@ -49,7 +49,8 @@ too; with no recipe, steps in only when this team works beside another team - el
 runs it." The Orchestrator then opens the lead with your message, and the lead opens the recipe's
 steps one after another - the recipe is its instructions; where it opens a role a step does not
 name or leaves a step out, the strip on the Canvas shows it and its report says why. Switched off, the Orchestrator runs the team itself only where it has **No
-recipe**; a recipe still runs under its lead.
+recipe**; a recipe still runs under its lead. Where the Orchestrator does a team's work with its roles
+itself, the recipe is not used, and KOLONİ says so under the answer ([How a recipe runs and ends](recipes.md#how-a-recipe-runs-and-ends)).
 
 The lead works on a git branch of its own, and the steps' agents write in its worktree. When the recipe
 ends, the lead reports and the whole team's work waits on one card, the lead's

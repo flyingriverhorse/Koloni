@@ -3,8 +3,6 @@ agents the Orchestrator opens, each on a git branch of its own; KOLONİ measures
 with the last report of a round, tells its order of them as a fact; the Orchestrator takes one in.
 Nothing of theirs goes in, or is thrown away, by itself."""
 
-import pytest
-
 from app.agent import chat_candidates
 from app.db.models import Agent, Merge, Message, Run
 from app.teams import candidates_chat
@@ -339,16 +337,13 @@ def with_tests(client, project_dir):
     return chat(client, project_dir, check=PYTEST)
 
 
-@pytest.mark.parametrize(
-    "moved", [None, "a.py", "conftest.py"], ids=["as it began", "moved", "planted"]
-)
-def test_a_failure_there_at_the_start_is_checked_against_the_branchs_start(
-    make_client, wait_run, project_dir, moved
-):
-    from tests.test_candidates_evidence import BAD, GOOD
+def test_koloni_runs_no_test_of_a_chat_candidate(make_client, wait_run, project_dir):
+    # (0.2.1) The project has its own test command, and Coder 2's a.py breaks a test of it: KOLONİ
+    # runs none of it on their branches - its words on each are of the change alone.
+    from tests.test_candidates_evidence import BAD, GOOD, lines_run
 
     gates = [Gate(), Gate()]
-    client, _model = make_client(
+    client, model = make_client(
         {
             "Lead": [opened(2), text("two at work"), text("one back"), text("both back")],
             "Coder": [step(write("a.py", GOOD, id="w")), gates[0].step(text("built"))],
@@ -357,18 +352,15 @@ def test_a_failure_there_at_the_start_is_checked_against_the_branchs_start(
     )
     cid = with_tests(client, project_dir)
     wait_run(client, cid, send(client, cid, most=2), 30)
-    gates[0].wait_partial()
-    if moved:  # (a file of the start changed, or a new one planted: nothing is excused)
-        (project_dir / moved).write_text("def last_two(xs):\n    return []\n", encoding="utf-8")
     for at, gate in enumerate(gates, 1):
         gate.wait_partial()
         back(client, cid, gate, at)
     lines = "\n".join(said(client, cid))
-    if moved:
-        assert "not checked against the start" in lines and "failing at the start too" not in lines
-    else:
-        assert '1 failing at the start too ("test_known_bad")' in lines, lines
-        assert 'tests failed: 1 new ("test_last_two")' in lines, lines
+    assert "1 file, +5 −1" in lines and "1 file, +4 −0" in lines, lines
+    assert "tests passed" not in lines and "tests failed" not in lines, lines
+    assert lines_run(client) == []
+    # What each ran comes to the Orchestrator with its report, from KOLONİ's record.
+    assert "What it did, from KOLONİ's record:" in lead_saw(model)
 
 
 def test_at_full_auto_the_order_comes_and_the_woken_take_in_goes_through(

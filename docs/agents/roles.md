@@ -48,9 +48,10 @@ changed: one that names an old role is renamed there, by hand.
 
 The **Roles** list on the **Teams & roles** tab shows them all. **Filter roles…** searches it, and the
 buttons **All**, **In no team** and **Off** narrow it. Each role has an on / off switch. The
-Orchestrator and the Planner are always on. So are the Coder, Tester, Reviewer, Debugger and Security
-reviewer: KOLONİ's ready recipes use them, so they have no switch (a chat's teams still decide
-whether they are opened there).
+Orchestrator and the Planner are always on. Every other role is yours to switch off, the Coder,
+Tester, Reviewer, Debugger and Security reviewer too: a ready recipe that needs one that is off
+says so as it starts ("… cannot run: Reproduce it with a failing test: no role that is on to open")
+and you switch it on again on this page.
 
 In a window narrower than 1280 px the list folds to a **Roles ▸ N** button over the teams, which opens it
 as a drawer; it stays at the top of the page however far you scroll.
@@ -64,15 +65,14 @@ Click a role to open its panel. It has four tabs:
   where a role can run inside the CLI). Click an answer, or **Edit**, to change it.
 - **Instructions**: what the role is told.
 - **Tools**: the tools it may use, grouped (Files, Commands, Web, Browser, Team, To-do, Memory). A
-  click switches a tool on or off and saves at once. A role needs at least one tool. The Coder, Tester,
-  Reviewer, Debugger and Security reviewer keep the tools their job needs: reading files for all five,
-  writing files for the Coder and the Debugger, **Run commands** for the Coder, the Tester and the
-  Debugger. Those tiles stay on, greyed: "Kept: KOLONİ's ready recipes need it". Their other tools
-  are yours to change, and **Reset to default** still works. A role can do what its tiles say, and no
-  more: the Reviewer and Security reviewer come with **Run commands** ticked, yours to untick, and their
-  commands are asked about as any agent's. Each looks at the work where it is, with no copy or branch
-  of its own; give the role a tool that writes a file and it works as any agent that writes, on a
-  branch of its own ([The review](../use/checked.md#the-review)). A sub-agent never has a tool its opener
+  click switches a tool on or off and saves at once. A role needs at least one tool. Every tile is
+  yours, the built-in roles' too (since 0.2.1; before, the five roles the ready recipes use kept
+  theirs), and **Reset to default** gives a built-in role its own tools back. A Tester without
+  **Run commands** checks by reading, and its recipe's lead is not told it has no test run of its own
+  (it could run none). A role can do what its tiles say, and no more: the Reviewer and Security
+  reviewer come with **Run commands** ticked, yours to untick, and their commands are asked about as any agent's. Each looks
+  at the work where it is, with no copy or branch of its own; give the role a tool that writes a
+  file and it works as any agent that writes, on a branch of its own ([The review](../use/checked.md#the-review)). A sub-agent never has a tool its opener
   may not hand on: an Orchestrator without **Run commands** gives no Tester one. Tools marked
   "asks" wait for your yes, as the chat's permission level says. Below, the MCP servers and skills the
   role has; you change those on the Tools page.

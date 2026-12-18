@@ -18,7 +18,8 @@ it: the verdict is kept on the row by the part's round (`state["judged"]`), with
 What it is shown: the user's request (`typed_of`; none typed: the step's task as an agent wrote
 it, fenced as data and never called the user's), each candidate's diff - cut where its window
 asks (`candidates_judge.fitted`, from the catalogue's window of its model) - and KOLONİ's evidence
-line - never a name, a model, a score. Its sentence on the work picked is said as its words,
+line - never a name, a model, a score - with KOLONİ's record of what it ran (`ledger.did_parts`:
+its last test run and how it ended first). Its sentence on the work picked is said as its words,
 quoted and masked as Decided for you shows a judge's (`candidates_judge._words`, then
 `decisions.said`)."""
 
@@ -32,11 +33,13 @@ import secrets
 from typing import TYPE_CHECKING
 
 from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
+from app.checked import ledger
 from app.checked.checks_now import typed_of
+from app.checked.did_grades import AGAIN
 from app.checked.proof import is_test
 from app.db.judge_models import PICK, JudgedRead
 from app.db.models import Agent, Conversation, Project
-from app.teams import candidates, candidates_judge, evolve, recipe_run
+from app.teams import candidates, candidates_judge, evolve, handoff, recipe_run
 from app.teams.candidates import Change
 from app.teams.candidates_judge import Judged
 from app.teams.roles import LEAD, find_role, judge_role
@@ -62,6 +65,7 @@ CHANGED = "the work changed after it was read"
 # What the record says beside the Judge's pick where it was not shown all, or read like orders.
 PARTIAL = "The Judge was not shown all of {names}'s work"
 NOTED = "KOLONİ noted instructions in what the Judge read"
+RECORD = "KOLONİ's record of what it ran:"  # (before the first of its record's items, `_ran_items`)
 MOST_TEXTS = 64  # (an Evolve's base: the files a step before changed, kept as they were - `_texts`)
 # Line breaks `str.splitlines` (and so a diff) splits on that a diff cannot show; `\r\n` is one.
 ODD_BREAKS = re.compile("[\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]|\r(?!\n)")
@@ -283,7 +287,7 @@ def _texts(runner: "AgentRunner", run_id: str, seed: dict, agent: str) -> dict[s
 def changes_of(
     runner: "AgentRunner", child: "Ctx", copy: copies.Copy, seeded: dict, moved: list[str]
 ) -> tuple[list[Change], tuple[str, ...], list[Change] | None, frozenset[str] | None]:
-    """What `CandidatesMixin._evidence` reads of a candidate before its tests run: its change
+    """What `CandidatesMixin._evidence` reads of a candidate: its change
     since its seed (`seeded`, `moved`), the changed files its project's measure command names, and
     - in an Evolve round after work was kept - its change since the step's start (`remember`),
     the start its test files are old against (`candidates._test_changed`). None for that: one
@@ -398,11 +402,20 @@ async def _verdict(runner: "AgentRunner", ctx: "Ctx", shown: list[tuple[str, str
         asking, mode = runner._on(session, ctx, *picked)
         typed = typed_of(session, ctx.run_id)
         request = typed or getattr(session.get(Agent, agents[0]), "task", None) or ""
+        # (KOLONİ's record of what each ran - read here: the last one's `_did` is set after this -
+        # its zeros said where its opener's line says them: `handoff.counted_on` its model; its
+        # context gone - the turn over - none is said.)
+        records = {
+            agent: ledger.did_parts(session, agent, _seen(runner, agent)) for agent in agents
+        }
         guidance = judge.instructions
         window = runner._catalogued_window(session, asking, asking.model_name)
     model = f"{asking.provider} · {asking.model_name}"
     read = {agent: await asyncio.to_thread(_files, runner, ctx.run_id, agent) for agent in agents}
-    each = [candidates_judge.Shown(agent, read[agent][0], _items(line)) for agent, line in shown]
+    each = [
+        candidates_judge.Shown(agent, read[agent][0], (*_items(line), *_ran_items(records[agent])))
+        for agent, line in shown
+    ]
     text, letters, seen = candidates_judge.briefed(
         request,
         each,
@@ -425,6 +438,26 @@ async def _verdict(runner: "AgentRunner", ctx: "Ctx", shown: list[tuple[str, str
 def _items(line: str) -> tuple[str, ...]:
     """KOLONİ's evidence line of a candidate as items - its flags among them."""
     return tuple(line.split("; ")) if line else ()
+
+
+# KOLONİ's record of a candidate as the Judge is shown it: its last test run first - past
+# `MOST_EVIDENCE` items the last are counted, not shown, and the test is what matters most.
+RECORD_ORDER = ("test", "ran", "wrote", "read", "web")
+
+
+def _seen(runner: "AgentRunner", agent: str) -> bool:
+    """Whether a candidate's work is on record whole, as its opener's line takes it
+    (`spawn_mixin`'s `ledger.did`): `handoff.counted_on` its model; False where its context is
+    gone."""
+    ctx = runner._ctxs.get(agent)
+    return ctx is not None and handoff.counted_on(ctx.model)
+
+
+def _ran_items(parts: dict[str, str]) -> tuple[str, ...]:
+    """`ledger.did_parts` of a candidate as evidence items, in `RECORD_ORDER`; the first said as
+    KOLONİ's record. A pass is said without its word to the opener (`did_grades.AGAIN`)."""
+    items = [parts[key].removesuffix(AGAIN) for key in RECORD_ORDER if key in parts]
+    return (f"{RECORD} {items[0]}", *items[1:]) if items else ()
 
 
 async def now(runner: "AgentRunner", ctx: "Ctx", child: "Ctx") -> None:

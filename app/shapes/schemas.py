@@ -28,7 +28,6 @@ from app.shapes.schemas_models import ModelState
 from app.shapes.schemas_tests import RunsNowOut
 from app.shell.commands import held_back
 from app.teams.recipe_rooms import MOST_STEPS, without_rooms
-from app.teams.roles import CORE
 from app.workspace import copies
 
 
@@ -2021,7 +2020,7 @@ class BoardPostOut(BaseModel):
     # Its team's notebook (id, and name as it was then); None: the whole turn's.
     team_id: str | None
     team: str | None
-    # A team lead's note for every team.
+    # A note for every team, not only its writer's.
     everyone: bool
     # KOLONİ's continuation note, written as the turn ended.
     koloni: bool
@@ -2367,13 +2366,6 @@ class RoleOut(Out):
     tools: list[str]
     builtin: bool
     created_by_agent: bool
-
-    @computed_field
-    @property
-    def locked_tools(self) -> list[str]:
-        """The tools it keeps whatever the user takes away, as `app.teams.roles.locked_tools`
-        gives them (a core role's: never off either); [] for any other."""
-        return list(CORE.get(self.name, ())) if self.builtin else []
 
     provider_id: str | None
     model_id: str | None

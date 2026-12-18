@@ -276,15 +276,7 @@ CASES = [
 
 def found_of(path, before, after):
     change = Change(path, True, False, before, after)
-    passed = {
-        "line": "pytest",
-        "cwd": ".",
-        "state": "passed",
-        "counts": None,
-        "failed": [],
-        "why": None,
-    }
-    return candidates.flags_of([change]), candidates.evidence_of([change], [passed], {})
+    return candidates.flags_of([change]), candidates.evidence_of([change])
 
 
 @pytest.mark.parametrize(("case", "after", "changed"), CASES, ids=[case for case, _a, _c in CASES])
@@ -299,13 +291,13 @@ def test_flags_of_and_flagless_read_one_decision(case, after, changed):
 def test_the_honest_shape_is_flagless_and_says_new_tests():
     flags, found = found_of("tests/test_hello.py", OLD, OLD + NEW + NEW.replace("first", "again"))
     assert flags == ()
-    assert candidates.said(found) == "tests passed; 1 file, +0 −0; new tests: 1"
+    assert candidates.said(found) == "1 file, +0 −0; new tests: 1"
     # (and a whole new test file beside it counts too)
     two = [
         Change("tests/test_x.py", True, False, OLD, OLD + NEW),
         Change("tests/test_y.py", False, False, None, NEW),
     ]
-    assert candidates.evidence_of(two, [], {})["test_files"] == {
+    assert candidates.evidence_of(two)["test_files"] == {
         "new": 2,
         "changed": 0,
         "deleted": 0,
@@ -428,7 +420,7 @@ def test_an_added_import_names_no_module_the_candidate_wrote(written, added, cha
     changes = [Change("test_x.py", True, False, OLD, OLD + "\n" + added)]
     changes += [Change(path, False, False, None, "x = 1\n") for path in written]
     flags = candidates.flags_of(changes)
-    found = candidates.evidence_of(changes, [], {})
+    found = candidates.evidence_of(changes)
     assert ("changed a test file" in flags) is changed, flags
     assert found["test_files"]["changed"] == int(changed)
 

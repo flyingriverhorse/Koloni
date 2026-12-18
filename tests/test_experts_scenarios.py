@@ -345,7 +345,6 @@ def test_an_expert_reads_only_and_only_a_role_of_your_own_is_one(client, project
     ).json()
     refused = client.put(f"{use}/{writer['id']}", json={"mode": "full"}, headers=OWN)
     assert refused.status_code == 422 and "reads only" in refused.text
-    # (A built-in one that may read only: Karar 5's core roles keep tools that write.)
     researcher = next(r for r in client.get("/api/roles").json() if r["name"] == "Researcher")
     assert (
         client.patch(

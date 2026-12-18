@@ -157,7 +157,8 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   src\" | head`): sh reads `\"` as a quote kept in the word, PowerShell as the path's end. Drop the
   trailing backslash.
 - The teams' `shared/` folder is not free: who writes where there is the teams' own rule (`write_shared`
-  writes a team's folder only, and each file says who wrote it); agents read and write it with their
+  writes the agent's own team's folder and `contracts/` - any agent of a team with the tool, its lead
+  or not, since 0.2.1 - and each file says who wrote it); agents read and write it with their
   `read_shared` and `write_shared` tools.
 
 ## The cards

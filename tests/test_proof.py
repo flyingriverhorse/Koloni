@@ -469,32 +469,8 @@ def test_a_run_with_no_exit_code_is_never_fresh(factory):
         assert proof.fresh(s, "r", "lead", RUN, None) is None
 
 
-def test_a_run_over_the_wait_last_time_is_said_slow(factory):
-    at = now()
-    with factory() as s:
-        assert proof.too_slow(s, "p", RUN, 120) is None
-        ran(s, "pytest -q", 0, at)
-        assert proof.too_slow(s, "p", RUN, 120) is None
-        s.add(
-            Command(
-                run_id="r",
-                agent_id="lead",
-                command="pytest -q",
-                cwd=".",
-                location="host",
-                status="timed_out",
-                output="",
-                timeout_seconds=120,
-                started_at=at + timedelta(seconds=1),
-                ended_at=at + timedelta(seconds=121),
-            )
-        )
-        s.commit()
-        assert proof.too_slow(s, "p", RUN, 120) is not None
-        # (a quick run after it - an agent's, the user's - lets it run again)
-        ran(s, "pytest -q", 0, at + timedelta(seconds=200))
-        assert proof.too_slow(s, "p", RUN, 120) is None
-        assert json.dumps(proof.row("tests", "note", "x"))  # (a row is plain JSON)
+def test_a_row_is_plain_json():
+    assert json.dumps(proof.row("tests", "note", "x"))
 
 
 # --- fix round (review of 22 Nov) -----------------------------------------------------------

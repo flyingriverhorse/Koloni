@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227, 0228 and 0229 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0230 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files.
 
 **A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
@@ -94,6 +94,15 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   On agy in either mode it is looked at as any agy agent that may change the project, so a file
   someone else changes in the project while it runs can be put down to it
   ([The review](../use/checked.md#the-review)).
+- **KOLONİ runs no test of a candidate's.** A step of Candidates or Evolve, and `/candidates` or `/evolve` in a
+  chat, no longer run the project's tests in each candidate's copy: a candidate whose change breaks a test is no
+  longer out of the pick for it, and "tests passed" no longer ranks one above another. The pick goes by the score,
+  the flags, the Judge and the smaller change; what each candidate ran is in its report, with KOLONİ's record of
+  its commands under it, and the Judge, where it reads them, is shown that record. The built-in **Judge** role's
+  words now say a failing test on KOLONİ's record counts against a candidate; an existing install keeps its own
+  copy of the old words until you press **Reset to default** on the Judge role (Agents › Roles) - which also takes
+  back a model or tier you gave it. A round kept from before loads as it was, its strip keeping the words it had
+  ([The pick](../use/candidates.md#the-pick)).
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by
   name: reload it.
@@ -112,6 +121,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0227 | A project's **Run commands on**, Docker image and network access are dropped: every project runs its commands on this machine. A command's own record keeps where it ran: an old row still shows the Docker image. Going back adds the three again as a new project has them - this machine, no image, no network. |
 | 0228 | Every chat's permission level and Settings' level for a new chat that is not Full auto - Auto-edit files, or anything else a row held - becomes Full auto, and Full auto is both columns' default. Going back makes Auto-edit files the default again and leaves the rows at Full auto: which chats were at Auto-edit is not kept. |
 | 0229 | A built-in Reviewer and Security reviewer with no tool that writes a file get **Run commands** among their tools, your other choices on them kept. Going back takes it off them. |
+| 0230 | A team's lead whose description is still the one KOLONİ gave it ("Runs its team's stages when the team works beside another team.") says instead that it is the one to give its team's work to in a chat that chose the team - it runs the team's recipe, or its stages where there is none; a description you wrote is kept. Going back gives the old words back where the new ones stand. |
 
 ### 0.2.0
 
