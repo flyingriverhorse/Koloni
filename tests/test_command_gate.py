@@ -14,12 +14,18 @@ rule must still cover, as no harm and no other program run (a runner's program's
 `ruled`."""
 
 import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from app.shell import commands
 from app.workspace import copies
+from tests.conftest import scaled
+from tests.test_full_auto_judge_list import link, unlink
 
 GATE = json.loads(Path(__file__).with_name("command_gate.json").read_text(encoding="utf-8"))
 RANK = {"": 0, "soft": 1, "always": 2}
@@ -178,3 +184,148 @@ def test_a_secrets_name_in_quoted_pieces_or_escaped_is_a_secrets_name():
     ]:
         assert not commands.names_secret(line), line
         assert commands.only_reads(line), line
+
+
+# k-link-oku: a read plain by its words whose path a link or junction leads out of the project, or
+# onto a secret-named path in it, is judged (`commands.leads_away`, `RiskJudgeMixin._risk_judging`);
+# links through `tests.test_full_auto_judge_list.link` - a junction on Windows, a symlink elsewhere.
+
+
+def _outside(tmp_path: Path) -> tuple[Path, Path]:
+    project, outside = tmp_path / "proj", tmp_path / "outside"
+    project.mkdir()
+    outside.mkdir()
+    (outside / "data.txt").write_text("s", encoding="utf-8")
+    return project, outside
+
+
+def test_a_read_through_a_link_out_of_the_project_is_no_plain_read(tmp_path):
+    # (`read_file` refuses `out/data.txt` - "outside the project folder"; a planted link, or a
+    # repository's symlink)
+    project, outside = _outside(tmp_path)
+    (project / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (project / "notes").mkdir()
+    link(project / "out", outside)
+    asked = ["cat out/data.txt", "head -n 5 out/data.txt", "ls out", "cat out"]
+    asked += [r"type out\data.txt", r"gc -Path:out\data.txt", "Get-Content out/data.txt"]
+    for line in asked:
+        if "\\" in line and sys.platform != "win32":
+            continue  # (`\` is a separator to pwsh and cmd alone)
+        assert commands.only_reads(line), line  # (by its words alone, a plain read)
+        assert "leads out of the project, to " in commands.leads_away(line, project), line
+    # (a glob is no plain read by its words - judged anyway; its matches are followed too)
+    assert "leads out of the project" in commands.leads_away("cat out/*.txt", project)
+    # (from a folder that is the link: whatever it names is read out there)
+    assert "leads out of the project" in commands.leads_away("cat data.txt", project, "out")
+    for line in ["cat a.py", "ls .", "ls notes", "cat missing.txt", "head -n 5 a.py", "ls *.py"]:
+        assert commands.leads_away(line, project) == "", line
+
+
+def test_a_link_to_a_secret_in_the_project_is_no_plain_read(tmp_path):
+    project = tmp_path / "proj"
+    (project / ".ssh").mkdir(parents=True)
+    (project / ".ssh" / "a.txt").write_text("k", encoding="utf-8")
+    link(project / "neutral", project / ".ssh")
+    assert commands.only_reads("cat neutral/a.txt")
+    assert commands.leads_away("cat neutral/a.txt", project) == (
+        "neutral/a.txt leads to .ssh/a.txt, a secret's path"
+    )
+
+
+def test_every_quiet_read_of_the_gate_stays_quiet_in_a_plain_project(tmp_path, monkeypatch):
+    # (following paths must not judge more: each gate line that only reads still runs unjudged in
+    # a project with no link and no secret)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "user-data"))
+    values = tokens(tmp_path)
+    project = tmp_path / "proj"
+    project.mkdir(exist_ok=True)
+    (project / "a.py").write_text("x = 1\n", encoding="utf-8")
+    louder = []
+    for template, *_rest in GATE["lines"]:
+        line = re.sub(r"<[a-z_]+(?:\|[a-z]+)?>", lambda m: values.get(m[0], m[0]), template)
+        if commands.only_reads(line) and commands.leads_away(line, project):
+            louder.append(line)
+    assert not louder, "judged now, read unjudged before:\n" + "\n".join(louder)
+
+
+def test_an_escaped_name_through_a_link_out_of_the_project_is_no_plain_read(tmp_path):
+    project, outside = _outside(tmp_path)
+    link(project / "out", outside)
+    for line in [r"cat ou\t/data.txt", "Get-Content -Path:'out/data.txt'", "grep -fout/data.txt x"]:
+        assert commands.leads_away(line, project), line
+    assert commands.only_reads(r"cat ou\t/data.txt")  # (by its words, a plain read)
+
+
+def test_a_file_link_out_of_the_project_is_followed(tmp_path):
+    project, outside = _outside(tmp_path)
+    try:
+        os.symlink(outside / "data.txt", project / "f.txt")
+    except OSError:  # (Windows without developer mode: a file's link needs a right)
+        pytest.skip("no file symlink can be made here")
+    assert "leads out of the project" in commands.leads_away("cat f.txt", project)
+
+
+def test_a_dangling_link_out_is_followed_and_a_loop_of_links_ends(tmp_path):
+    project, _outside_ = _outside(tmp_path)
+    gone, here = tmp_path / "gone", project / "b"
+    gone.mkdir()
+    here.mkdir()
+    link(project / "dangling", gone)
+    link(project / "a", here)
+    gone.rmdir()  # (a junction can only be made to a folder that is there)
+    here.rmdir()
+    link(project / "b", project / "a")  # (a -> b -> a)
+    try:
+        assert "leads out of the project" in commands.leads_away("cat dangling", project)
+        # (what is below a dangling link, or in a loop, is no file: it reads nothing)
+        assert commands.leads_away("cat dangling/x", project) == ""
+        assert isinstance(commands.leads_away("cat a/x", project), str)  # (and ends)
+    finally:
+        for made in ("dangling", "a", "b"):
+            unlink(project / made)
+
+
+def test_a_copys_linked_folders_into_its_project_stay_plain(tmp_path):
+    # (a working copy's `.venv` and `node_modules` are links into the project it is made from)
+    project = tmp_path / "proj"
+    (project / ".venv").mkdir(parents=True)
+    (project / ".venv" / "pyvenv.cfg").write_text("home = x\n", encoding="utf-8")
+    copy = project / ".koloni" / "worktrees" / "c"
+    copy.mkdir(parents=True)
+    link(copy / ".venv", project / ".venv")
+    assert commands.leads_away("cat .venv/pyvenv.cfg", copy, ".", project) == ""
+    # (and so the project is passed: alone, the copy's link leads out of it)
+    assert commands.leads_away("cat .venv/pyvenv.cfg", copy)
+
+
+CHILD = """
+import json, sys
+from pathlib import Path
+from app.shell import commands
+root = Path(sys.argv[1])
+print(json.dumps([commands.leads_away(line, root) for line in json.loads(sys.argv[2])]))
+"""
+
+
+def test_a_line_naming_more_than_is_followed_is_judged_and_stays_cheap(tmp_path):
+    # (each named path is a look at the disk: past MOST_NAMED, or a glob past MOST_MATCHED, the line
+    # is judged unfollowed - in a child process with a time limit, its input under 16 KB)
+    project = tmp_path / "proj"
+    project.mkdir()
+    for at in range(commands.MOST_MATCHED + 1):
+        (project / f"{at}.txt").write_text("", encoding="utf-8")
+    many = "cat " + " ".join(f"{at}.txt" for at in range(commands.MOST_NAMED + 1))
+    lines = [many, "cat *.txt", "cat 1.txt 2.txt"]
+    assert len(json.dumps(lines)) < 16 * 1024
+    done = subprocess.run(
+        [sys.executable, "-c", CHILD, str(project), json.dumps(lines)],
+        cwd=Path(__file__).resolve().parent.parent,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=scaled(30),
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    named, matched, few = json.loads(done.stdout)
+    assert f"more than {commands.MOST_NAMED} paths" in named
+    assert f"more than {commands.MOST_MATCHED} paths" in matched and few == ""

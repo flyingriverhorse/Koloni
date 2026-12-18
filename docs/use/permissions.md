@@ -42,7 +42,7 @@ in the chat and on [Decided for you](decisions.md)), git, and **Stop**.
 |---|---|
 | Reading, listing or searching files in the project | Runs |
 | Changing a file | Runs |
-| A command that only reads, such as `cat`, `ls` or `git status` (a path it names that is a secret's name - an option's value (`--file=x`, `-Path:'x'`) and a name written in quoted pieces (`.e'nv'`) too - is a card; links and junctions are not followed: [known limits](../reference/known-limits.md)) | Runs |
+| A command that only reads, such as `cat`, `ls` or `git status` (a path it names that is a secret's name - an option's value (`--file=x`, `-Path:'x'`) and a name written in quoted pieces (`.e'nv'`) too - is a card; one whose path a link or junction leads out of the project or onto a secret-named folder in it, `cat out/data.txt` where `out` is such a link, is any other command: it goes to [Full auto's judge](#full-autos-judge), told where the link leads) | Runs |
 | Any other command | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky |
 | A command that keeps running, such as a dev server | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |

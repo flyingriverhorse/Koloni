@@ -53,6 +53,7 @@ from app.shell.commands import (
     is_exactly,
     is_plain,
     is_wrapped,
+    leads_away,
     names_secret,
     only_reads,
     rules_here,
@@ -529,6 +530,7 @@ class _Seen(NamedTuple):
     program: tuple[str, str | None, int] | None
     digest: str
     earlier: list[str]
+    leads: str = ""  # (where a link leads a plain read's path: `commands.leads_away`)
 
 
 def _named_in(root: Path, push: dict) -> str:
@@ -611,7 +613,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
         run or KOLONİ asks of anyway (`exempt`: a skill's script they allowed, a disposable
         delete, a reason in a working copy, a role that runs no command), the app's switch off
         (`AppSettings.full_auto_judge`, read at each command; every judge refused for want of
-        room is done as that: `_as_off`), one that only reads (and an
+        room is done as that: `_as_off`), one that only reads (but where a link or junction leads a
+        path it names out of the project or onto a secret: `commands.leads_away`, which the judge
+        is told as the command's "leads") (and an
         ordinary line: git's at the root alone, `risk_judge.git_below`), their own test
         command (but where the program it runs is an agent's or in the agents' scratch), one asked
         at every level anyway
@@ -933,13 +937,22 @@ class RiskJudgeMixin(JudgeRoomMixin):
         line = with_cwd(command, cwd)
         # (git where another repository may stand: a folder below, or one not known; a bare root)
         below = await asyncio.to_thread(risk_judge.git_below, command, cwd if known else None, root)
+        reads = only_reads(command) and not below
+        # (a read plain by its words is any other line where a path it names leads, through a link
+        # or junction, out of the project or onto a secret in it: judged. shortcut: where its
+        # folder is no fact, followed from the root - a CLI's `cd` first is not read)
+        project_root = Path(ctx.root) if ctx.root else None
+        here = (cwd or ".") if known else "."
+        led = (
+            await asyncio.to_thread(leads_away, command, root, here, project_root) if reads else ""
+        )
         with self._factory() as session:
             conversation = session.get_one(Conversation, ctx.cid)
             project = project_of(session, conversation)
             if (
                 project is None
                 or not app_settings(session).full_auto_judge
-                or (only_reads(command) and not below)
+                or (reads and not led)
                 or names_secret(line)
                 or standing_asked(line, False)
             ):
@@ -1015,7 +1028,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return CARD.format(why=why), {**record, "why": why}
         if (settled := self._not_asked(ctx, command, cwd, takes, record, spends)) is not None:
             return settled
-        seen = _Seen(root, (cwd or ".") if known else None, path, program, digest, earlier)
+        seen = _Seen(root, (cwd or ".") if known else None, path, program, digest, earlier, led)
         return await self._risk_asked(ctx, command, cwd, seen, key, record, takes, lock=lock)
 
     @staticmethod
@@ -1220,6 +1233,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
                 "command": raw.hidden(command),
                 "where": raw.hidden(cwd) if cwd else "not known",
                 "by": "Orchestrator" if not ctx.depth else raw.hidden(f"sub-agent {ctx.role}"),
+                **({"leads": raw.hidden(seen.leads)} if seen.leads else {}),
             },
             seen.earlier,
             (raw.hidden(program[0]), program[1] and raw.hidden(program[1]), program[2])
