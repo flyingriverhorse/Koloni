@@ -728,12 +728,14 @@ class DiscussionsMixin:
                             member.run_id, member.cid, member.agent_id, only=turn.own_calls
                         )
         finally:
-            # It only spoke: it is what it was, also when it was cut off - unless something else
-            # ended it meanwhile (another discussion it was opened for, which marks it done).
+            # It only spoke: it is what it was, also when it was cut off - where its status is
+            # still one this speech set on its way in ("queued" while it stood in line for a
+            # place, `_take`; "running"), not where something else settled it meanwhile
+            # (another discussion it was opened for marks it done; a cancel).
             self._answering.pop(member.agent_id, None)
             with self._factory() as session:
                 still = session.get_one(Agent, member.agent_id).status
-            if still == "running":
+            if still in ("running", "queued"):
                 self._set_agent(member.cid, member.agent_id, status=previous)
         if cut:
             return None
