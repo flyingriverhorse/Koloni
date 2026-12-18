@@ -111,7 +111,8 @@ def test_a_push_the_request_asked_for_goes_on_their_sentence(measured, pushed): 
 def test_a_push_only_the_plan_asks_for_is_refused(measured, pushed, edited):  # noqa: F811
     """The request asks for no push; the plan says "push it" - the model's words, or the user's own
     edit of the plan before approving it (an edit is no typed request: it is not their word for a
-    push here; say it in the chat)."""
+    push here; say it in the chat). The question never shows the plan; whether anything shown asks
+    is the judge's reading since 20 Dec 2026 - here its no."""
     push = "Then push it to origin."
     lead = [
         text(f"PLAN: 1. add the export. {'' if edited else push}"),
@@ -119,7 +120,7 @@ def test_a_push_only_the_plan_asks_for_is_refused(measured, pushed, edited):  # 
         text("waits"),
         text("x"),
     ]
-    judged = [day("yes", push)]
+    judged = [day("no")]
     client, _lead, judge_model, cid = plan_first_chat(measured, lead, judged, pushed)
     planning = planned(client, cid, "Add a CSV export.")
     body = {"text": f"PLAN: 1. add the export. {push}"} if edited else {}
