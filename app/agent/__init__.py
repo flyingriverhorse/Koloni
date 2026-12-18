@@ -973,6 +973,8 @@ class AgentRunner(
         # its word comes (`_paid_heard`).
         self._paid_word: dict[tuple[str, str], bool] = {}
         self._paid_asked: dict[str, tuple[tuple[str, str], bool]] = {}
+        # (turn, expert's folder) learned in that turn on a model paid per token: once a turn.
+        self._learned_now: set[tuple[str, str]] = set()
         # add_skill tool call id -> (conversation id, proposed skill, decision future)
         self._skill_requests: dict[str, tuple[str, dict, asyncio.Future[str]]] = {}
         # tool call id -> future resolved with "once", "folder" or "reject": a path

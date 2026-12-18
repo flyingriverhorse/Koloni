@@ -77,7 +77,10 @@ itself is kept in the folder.
 Web pages are read only from public addresses, following the site's `robots.txt`, and never from
 another site the page redirects to. Reading stops after 10 minutes.
 
-**Learning again** reads only what changed. If nothing changed, no model is asked.
+**Learning again** reads only what changed. If nothing changed, no model is asked. An expert asked to learn
+again in the same answer does so, unless the model it learns with is paid per token (an API key; not a CLI,
+a model on this machine or a key marked as a plan): then it learns once an answer, and is told to answer from
+that guide.
 
 **This project's code** is offered as a dashed card until you add it. "Free: KOLONİ reads the files
 here, no model." Press **Scan the code**: it becomes a card like the others.
