@@ -240,10 +240,10 @@ checked out, not on an agent's branch (it reads that work with `git diff` or `gi
 waits for it as for any agent that works there; one an agent opens works in that agent's working copy -
 a team lead's worktree, say. There, what one of KOLONİ's `run_command`s of it writes - a report, a cache,
 a file it changed - is put back once the command is over (not a server's, which keeps running, nor what
-a CLI that runs commands with tools of its own - Claude Code, Copilot - writes there: that stays, as any
-agent's); what could not be put back is named under the command's output. Git's own state (a stash, a commit, a
-switched branch) and a package installed into a folder the copy links are not put back: those
-commands are asked about first, as for any agent there. In the project what its command writes stays,
+Claude Code's own shell writes there: that stays, as any agent's); what could not be put back is named
+under the command's output. Git's own state and a package installed into a folder the copy links are not
+put back: a stash, a branch switch and such an install wait on a card there, as for any agent; a commit
+goes to Full auto's judge, as any agent's there, and stays on the lead's branch. In the project what its command writes stays,
 as the Orchestrator's command's does, and a page or picture it made shows beside the chat. Its report and findings go to the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks
 runs none", or names who looked - any agent of a Check role (the category on its role's page, a
 Tester's too) that finished after the last change: "Review: by Security reviewer, opened by the

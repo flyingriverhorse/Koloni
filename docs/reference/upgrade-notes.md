@@ -85,7 +85,8 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   file); untick it on the role's Tools tab to keep it from running commands. Its commands are no longer held
   to a list of reads: each is asked about as any agent's where it works, so a Reviewer's `git stash` in a
   team lead's working copy waits on a card, and one Full auto's judge finds harmful too. What its command
-  writes in a team lead's working copy is still put back, git's own state and an install aside
+  writes in a team lead's working copy is still put back - its files, not a commit (which stays on the
+  lead's branch) nor an install
   ([The review](../use/checked.md#the-review)).
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by
