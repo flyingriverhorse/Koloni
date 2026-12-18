@@ -554,3 +554,38 @@ def test_a_teams_new_lead_is_given_what_the_leads_noted_for_it_and_what_a_room_d
         room,
     ]
     assert FOR_TEAM not in brief_of(model, "Lead", -1)
+
+
+def test_a_members_note_for_every_team_reaches_the_next_turns_leads_its_team_note_does_not(
+    make_client, wait_run, project_dir
+):
+    # (0.2.1: any agent with post_note writes for every team; the next turn's leads are given such
+    # a note whoever wrote it - a note for its own team only, still only a lead's.)
+    client, model = make_client(
+        {
+            "Lead": [
+                spawn("Web app lead", "the page", "l1"),
+                spawn("Docs lead", "the words", "l2"),
+                text("done"),
+                spawn("Web app lead", "go on", "l3"),
+                spawn("Docs lead", "go on", "l4"),
+                text("done again"),
+            ],
+            "Web app lead": [spawn("Coder", "build it", "c1"), text("web done"), text("web 2")],
+            "Coder": [
+                to_all("the API is /v2 from now on", "e1"),
+                post("web/app.js is mine", "p1"),
+                text("built"),
+            ],
+            "Docs lead": [text("docs done"), text("docs 2")],
+        }
+    )
+    client.headers.update(OWN)
+    cid, run_id = two_teams(client, project_dir)
+    wait_run(client, cid, run_id, timeout=30)
+    turn(client, wait_run, cid, "go on with it", timeout=20)
+    for lead in ("Web app lead", "Docs lead"):
+        brief = brief_of(model, lead, -1)
+        assert brief.count(FOR_TEAM) == 1, brief
+        handed = brief.split(FOR_TEAM)[1].strip().split("\n\n")[0]
+        assert '"the API is /v2 from now on"' in handed and "web/app.js" not in handed, handed

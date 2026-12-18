@@ -174,8 +174,7 @@ class DiscussionsMixin:
         opened, where a new member would be opened after the turn's last answer, and where a new
         member would break the turn's limits, need the user's approval or word, or run on a
         provider or model that cannot have it (`_discuss_joins`, `_discuss_role`,
-        `_discuss_within`, `_discuss_unasked`, `_discuss_paid`, `_discuss_on`). Members from
-        teams other than the caller's are invited only by one that leads teams. In a recipe's
+        `_discuss_within`, `_discuss_unasked`, `_discuss_paid`, `_discuss_on`). In a recipe's
         step the members it opens are the step's agents, as spawn_agent opens them: the step goes
         on as the discussion ends - it writes no file. The discussion ends by agreement, the round
         limit, the budget, too few members left, or the user (`WHY`). Another discussion of the

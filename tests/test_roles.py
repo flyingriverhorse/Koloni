@@ -451,7 +451,7 @@ def test_reset_of_a_built_in_role_gives_its_tools_back(client):
     assert reset.json()["tools"] == list(BUILTIN_ROLES["Debugger"].tools)
 
 
-def test_a_users_role_and_a_built_in_one_that_is_no_core_one_are_the_users(client):
+def test_a_users_role_and_any_other_built_in_one_are_the_users(client):
     from tests.test_chat_teams_scenarios import OWN
 
     mine = client.post(
