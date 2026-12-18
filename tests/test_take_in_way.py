@@ -268,7 +268,7 @@ def test_a_steering_files_row_says_the_fact_and_a_claude_settings_row_the_users_
 ):
     """G63 (live, 0.2.1): an AGENTS.md row said "taken only on the user's word" though the
     Orchestrator takes it in on its own judgement - now the fact alone; `.claude/` keeps it."""
-    from app.agent.words import USERS_WORD_ONLY, STEERS_NOTE
+    from app.agent.words import STEERS_NOTE, USERS_WORD_ONLY
     from app.workspace import NOT_WRITTEN_UNATTENDED
     from tests.test_claim_scenarios import write
 

@@ -23,13 +23,13 @@ from app.agent.ctx import TERMINAL, Ctx
 from app.agent.not_applied import gone_said, shown_on
 from app.agent.words import (
     AGENT_TERMINAL,
-    USERS_WORD_ONLY,
     CHECK_CUT_SHORT,
     MAX_PATHS_TOLD,
     NO_TRIGGER_ALLOWS,
     OPEN,
     SECRET_IN_COPY,
     STEERS_NOTE,
+    USERS_WORD_ONLY,
 )
 from app.checked import ledger, proof, request_kept
 from app.db.models import (
