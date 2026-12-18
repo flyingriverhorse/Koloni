@@ -1347,8 +1347,8 @@ class AtWorkMixin:
         self._close_cards(run_id, list(line), word)
 
     def _close_cards(self: "AgentRunner", run_id: str, agents: list[str], word: str) -> None:
-        """The recipe cards these agents' calls wait on, answered `word` by KOLONİ - not the
-        user's answer (`_who_answered`); and their questions with the Orchestrator closed."""
+        """The recipe cards these agents' calls wait on, answered `word` by KOLONİ; and their
+        questions with the Orchestrator closed."""
         lead_questions.stopped(self, agents)
         with self._factory() as session:
             asked = session.scalars(
@@ -1362,8 +1362,7 @@ class AtWorkMixin:
                 )
             ).all()
         for question_id in asked:
-            if self.answer_question(question_id, word):  # (not one the user answered first)
-                self._closed_cards.add((run_id, question_id))
+            self.answer_question(question_id, word)  # (not one the user answered first)
 
     def stop_team(self: "AgentRunner", cid: str, team_id: str, finish: bool = False) -> str | None:
         """The user's Stop on a team of the chat: its row stops, and so does each of its

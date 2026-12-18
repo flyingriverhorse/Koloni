@@ -27,7 +27,7 @@ from tests.test_recipe_proof_scenarios import (
     bugfix_run,
     opened,
 )
-from tests.test_recipe_run_scenarios import by_call, row
+from tests.test_recipe_run_scenarios import approves, asks_approval, by_call, row
 from tests.test_recipes_scenarios import SMALL, graph, listed
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import begin, call, opens, spawn, step
@@ -277,13 +277,12 @@ def built(body="def calc(x):\n    return 1 / x if x else 0\n"):
 
 
 def feature_lead(*more):
-    """The Orchestrator's way through the thin Feature at Full auto - it answers Ask me for the
-    user - then `more`, then its answer."""
-    from tests.test_lead_decides import says
-
+    """Its team lead's way through the thin Feature at Full auto - it asks the Orchestrator to
+    approve the spec (Write the spec is marked Ask the Orchestrator) - then `more`, then its
+    answer."""
     return [
         spawn("Spec writer", "write the spec", "s1"),
-        says("Go on", "The spec covers it."),
+        asks_approval(),
         spawn("Coder", "build it", "c0"),
         spawn("UI designer", "look at its screens", "u0"),
         *more,
@@ -304,6 +303,10 @@ def feature_run(client, project_dir):
     )
 
 
+# (it opens the lead, answers its question, ends its steps, then reads the lead's report)
+LEAD_CALLS = 4
+
+
 @pytest.mark.no_po
 def test_a_small_feature_opens_three_agents_and_asks_the_lead_five_times(
     make_client, wait_run, project_dir
@@ -312,9 +315,9 @@ def test_a_small_feature_opens_three_agents_and_asks_the_lead_five_times(
     make_client = naming(make_client, project_dir, PYTEST)
     client, model = make_client(
         {
-            # (the Ask me card is the Orchestrator's to answer at Full auto, its lead's call waiting)
-            "Lead": [*opens(WEB)[:1], feature_lead()[1], *opens(WEB)[1:]],
-            WEB: [one for at, one in enumerate(feature_lead()) if at != 1],
+            # (k-soru-2: the lead's question for approval is the Orchestrator's to answer)
+            "Lead": [*opens(WEB)[:1], approves(to=WEB), text("its lead goes on"), *opens(WEB)[1:]],
+            WEB: feature_lead(),
             "Spec writer": [text("the spec")],
             "Coder": built(),
             "UI designer": [text(LOOKED)],
@@ -327,8 +330,8 @@ def test_a_small_feature_opens_three_agents_and_asks_the_lead_five_times(
     assert row(snap)["recipe"] == "Feature"
     assert opened(snap, 2) == ["Spec writer", "Coder", "UI designer"], by_call(snap)
     assert len(snap["agents"]) == 5, by_call(snap)  # (the Lead, its team's lead, its three)
-    assert len(model.calls_of[WEB]) == 4  # (three spawn_agent calls, then the answer)
-    assert len(model.calls_of["Lead"]) == 3  # (it opens the lead, answers Ask me, then its own)
+    assert len(model.calls_of[WEB]) == 5  # (three spawn_agent calls, its question, its answer)
+    assert len(model.calls_of["Lead"]) == LEAD_CALLS, model.calls_of["Lead"][-1][-1]
     assert row(snap)["status"] == "done"
 
 

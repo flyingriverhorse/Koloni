@@ -16,7 +16,6 @@ from sqlalchemy import func, literal_column, or_, select, update
 from app import git
 from app.agent import candidates_plans, lead_questions, message_modes
 from app.agent.cards import _changes_nothing
-from app.agent.chat_rows_mixin import ASK_ME_SAID, SAID_PROPERTY
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _lines_written_out
 from app.agent.words import CANT_UNDO, FROM, HANDED, LEADS_LATER, NOT_HEARD
@@ -126,10 +125,11 @@ RECIPE_RULES = (
     "A chosen team's recipe is your instructions for the work it covers: open each step's "
     "roles, step by step to its end. Where the work needs another way - a role the step does "
     "not name, a step left out or done another way - you may take it: say what and why in "
-    "that agent's task and in your report; the strip shows the steps as they ran. An Ask me "
-    "step is the user's own approval: where you leave the order past one, ask with ask_user "
-    "first (a sub-agent's goes to the Orchestrator, which answers from the user's words or asks "
-    "them). Its work "
+    "that agent's task and in your report; the strip shows the steps as they ran. A step "
+    "marked Ask the Orchestrator needs the Orchestrator's approval of its work before the next "
+    "step, also where you leave the order past it: a team's lead asks it with ask_user, and it "
+    "answers from the user's words and instructions or asks them; the Orchestrator running the "
+    "recipe itself decides so, asking the user with ask_user where they want to decide. Its work "
     "waits on its lead's branch card, for the Orchestrator's take_in or the user's Merge - "
     "never offer to copy it in another way. With findings left it goes back along its loop by "
     "itself: open the step it names; your report says them and the Orchestrator decides. When "
@@ -437,10 +437,6 @@ class TalkMixin:
             else:
                 spawn["description"] += f"\n{now}"
             spawn["description"] += f"\n{RECIPE_RULES}." if running else ""
-            if (
-                not ctx.depth and ASK_ME_SAID in step[1]
-            ):  # (a recipe's lead to open: `_ask_me_said`)
-                spawn["parameters"]["properties"]["said"] = SAID_PROPERTY
 
     def _offered_files(self: "AgentRunner", schemas: list[dict], off: frozenset[str]) -> list[dict]:
         """The schemas where the user attached files: spawn_agent and message_agent take

@@ -410,12 +410,6 @@ test('a spawn call is one row with its approval card, and both report back', asy
 // (under its call), or a team's lead (with what its team asks).
 test.each([
   [
-    'an Ask me step',
-    'Web app: Build it is done. Go on with the Feature recipe?',
-    ['Go on', 'Stop'],
-    'Go on with the recipe?',
-  ],
-  [
     'a step that failed',
     'Web app: Test it failed (Tester). Try it again, skip it, or stop the Feature recipe?',
     ['Try again', 'Skip', 'Stop'],
@@ -801,22 +795,30 @@ test('a recipe’s question, put in the call that opened its step’s agent, is 
     questions: [
       question('q', 'r', {
         tool_call_id: '1',
-        question: 'Web app: Write the spec is done. Go on with the Feature recipe?',
-        options: ['Go on', 'Stop'],
+        question: 'Web app: Write the spec failed (Spec writer). Try it again, skip it, or stop the Feature recipe?',
+        options: ['Try again', 'Skip', 'Stop'],
         leave: true,
       }),
     ],
   })
   const { rerender } = render(<MessageList {...handlers} state={state} onAnswer={onAnswer} />)
   expect(screen.getByRole('button', { name: /Spec writer.*Write the spec/ })).toBeInTheDocument()
-  expect(screen.getByText('Go on with the recipe?')).toHaveClass('cmd-approval-kicker')
-  expect(screen.getByText('Web app: Write the spec is done. Go on with the Feature recipe?')).toHaveClass('card-said')
-  await userEvent.click(screen.getByRole('button', { name: 'Go on' }))
-  expect(onAnswer).toHaveBeenCalledWith('q', 'Go on')
+  expect(screen.getByText('A recipe step did not finish')).toHaveClass('cmd-approval-kicker')
+  expect(
+    screen.getByText(
+      'Web app: Write the spec failed (Spec writer). Try it again, skip it, or stop the Feature recipe?',
+    ),
+  ).toHaveClass('card-said')
+  await userEvent.click(screen.getByRole('button', { name: 'Skip' }))
+  expect(onAnswer).toHaveBeenCalledWith('q', 'Skip')
   // answered: what was asked and said stays, and no card
-  const answered = { ...state.questions[0], status: 'answered' as const, answer: 'Go on' }
+  const answered = { ...state.questions[0], status: 'answered' as const, answer: 'Skip' }
   rerender(<MessageList {...handlers} state={{ ...state, questions: [answered] }} onAnswer={onAnswer} />)
-  expect(screen.getByText('Web app: Write the spec is done. Go on with the Feature recipe?')).toBeInTheDocument()
+  expect(
+    screen.getByText(
+      'Web app: Write the spec failed (Spec writer). Try it again, skip it, or stop the Feature recipe?',
+    ),
+  ).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument()
   // the recipe's next question, in the same call: under the first, and answered there
   const takeIn = question('q2', 'r', {

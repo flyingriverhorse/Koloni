@@ -854,6 +854,7 @@ def opened(state: dict, agent_id: str, role: str) -> dict:
     )
     if moving := state.pop("moving", None):  # (`_move`: undone if the user declines it)
         entry["moved"] = moving
+    state.pop("asks", None)  # (a step's Ask me: its approval asked before this - `ASK_ME_STEP`)
     # The canvas draws its work line by these: each time the run came to a part, who it opened -
     # a round of a loop to itself (a step of candidates) a pass of its own, to fold.
     # shortcut: a part run again right after itself (Ask for changes) adds to its last pass - but
@@ -1144,39 +1145,6 @@ def _anew(state: dict, other: bool) -> None:
         state["kept_best"].pop(part)
 
 
-def carried(old: dict | None, recipe: tuple[str, RecipeGraph] | None) -> dict:
-    """What a row's run of `recipe` keeps of its earlier state `old`, when begun anew.
-    `recipe` is its name and drawing. What is kept is the user's words at a card (Ask for changes)
-    for a part a turn ended before it ran again with them - {"carried": [the part, the words, its
-    name]} - for that part when the new run is there (`words`); {} where the drawing has no such
-    part by that name now (the recipe changed since: an id may be another part's)."""
-    if (
-        not recipe
-        or not old
-        or old.get("recipe") != recipe[0]
-        or old.get("status") not in (STOPPED, WAITING)
-    ):
-        return {}  # (taken in, or another recipe: they were for that work)
-    kept = (
-        [old["at"], old["words"], name_of(graph_of(old), old["at"])]
-        if old.get("words")
-        else old.get("carried")
-    )
-    graph = recipe[1]
-    there = (
-        kept
-        and kept[0] in {part_of(graph, step.id) for step in graph.steps}
-        and (name_of(graph, kept[0]) == kept[2])
-    )
-    return {"carried": kept} if there else {}
-
-
-def words(state: dict) -> str | None:
-    """The user's words for its part now: given in this run, or carried to it (`carried`)."""
-    kept = state.get("carried")
-    return state.get("words") or (kept[1] if kept and kept[0] == state["at"] else None)
-
-
 def found_left(state: dict) -> str | None:
     """What is said where the runner ended with the run sent back along a loop for findings.
     That holds only if nothing of the round was done yet. It is the end where findings are left,
@@ -1230,11 +1198,12 @@ def not_run(state: dict) -> str:
 
     def said(part: str) -> str:
         # (Measured: no agent of the step ran as it - its work may have been done another way, off
-        # the steps, which the lead's report says. A drawn Ask me there was never asked: said so.)
+        # the steps, which the lead's report says. A drawn Ask the Orchestrator there was never
+        # asked: said so.)
         off = outside(state, part)
         asked = part != begun and any(s.ask_me for s in steps_of(graph, part))
         notes = [
-            *(["its Ask me not asked"] if asked else []),
+            *(["the Orchestrator was not asked"] if asked else []),
             *([f"{' and '.join(off)} worked outside it"] if off else []),
         ]
         return name_of(graph, part) + (f" ({'; '.join(notes)})" if notes else "")
@@ -1251,12 +1220,10 @@ def not_run(state: dict) -> str:
 
 def worked(state: dict) -> bool:
     """Whether its part was worked since the run came to it: an agent opened for it there (its
-    last pass is this part's, not all of it declined) or the user's words for it."""
+    last pass is this part's, not all of it declined)."""
     last = (state.get("passes") or [None])[-1]
     gone = {e["agent"] for e in state["here"] if e.get("gone")}
-    return bool(words(state)) or bool(
-        last and last["part"] == state["at"] and set(last["agents"]) - gone
-    )
+    return bool(last and last["part"] == state["at"] and set(last["agents"]) - gone)
 
 
 def outside(state: dict, part: str) -> list[str]:

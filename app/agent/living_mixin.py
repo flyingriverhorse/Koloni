@@ -1025,7 +1025,6 @@ class LivingMixin:
         self._checks_said.pop(run_id, None)
         self._git_at.pop(run_id, None)
         self._maps.pop(run_id, None)
-        self._closed_cards = {key for key in self._closed_cards if key[0] != run_id}
         for key in [key for key in self._paid_word if key[0] == run_id]:
             del self._paid_word[key]
         if (making := self._map_tasks.pop(run_id, None)) is not None:

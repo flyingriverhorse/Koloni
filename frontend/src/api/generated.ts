@@ -10755,6 +10755,11 @@ export interface components {
          *     steps at once, or its end ("You", "Report").
          */
         RecipePart: {
+            /**
+             * Asks
+             * @default false
+             */
+            asks: boolean;
             /** Best */
             best?: number | null;
             /** Best Said */

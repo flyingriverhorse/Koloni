@@ -629,6 +629,7 @@ test('the user’s (4 Nov): a step’s earlier round is one line that opens in p
     round: 0,
     own_check: false,
     left_out: [],
+    asks: false,
     group,
   })
   const ids = ['coder', 'rev', 'coder2', 'rev2']
@@ -704,6 +705,7 @@ test('talk on a work line into a folded round names nobody on its 💬, not "an 
     round: 0,
     own_check: false,
     left_out: [],
+    asks: false,
     group,
   })
   const ids = ['coder', 'rev', 'coder2', 'rev2']
@@ -975,6 +977,7 @@ test('findings handed out of a team’s frame to an agent outside it get their l
     round: 0,
     own_check: false,
     left_out: [],
+    asks: false,
     group: false,
   }
   const conv = convState({
@@ -1049,6 +1052,7 @@ test('a wait out of a team’s frame keeps React Flow’s line, not option A’s
     round: 0,
     own_check: false,
     left_out: [],
+    asks: false,
     group: false,
   }
   const conv = convState({
@@ -1111,6 +1115,7 @@ test('a team’s frame is drawn behind, never dragged or picked; an agent picked
     round: 0,
     own_check: false,
     left_out: [],
+    asks: false,
     group: false,
   })
   const conv = convState({
@@ -1208,6 +1213,7 @@ test('the user’s (6 Nov): talk between two agents of a team is drawn on an arc
     round: 0,
     own_check: false,
     left_out: [],
+    asks: false,
     group,
   })
   const said = (id: string, from: string, to: string, kind: 'message' | 'reply', content: string) => ({

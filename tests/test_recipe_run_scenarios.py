@@ -13,8 +13,9 @@ Contract:
 - A step is done when each of its roles has an agent that finished; an "all at once" group when
   all of its steps are. A review step (done when "no findings") whose report leaves findings goes
   back along its loop while rounds are left, else on: what is left goes to the user.
-- "Ask me" on a step: KOLONİ's question card ("Go on" / "Stop") in the spawn call that finished
-  it. At its end the lead's work waits on its branch card (T2; in this module take_in is off: it
+- "Ask the Orchestrator" on a step (`ask_me`, k-soru-2): no card of KOLONİ's - the spawn call that
+  finished it tells its runner to ask the Orchestrator for approval with ask_user (a lead's goes to
+  the Orchestrator, which answers from the user's words or asks them). At its end the lead's work waits on its branch card (T2; in this module take_in is off: it
   goes in by 0.1.13's way at the lead's end, no card asked).
 - The row's `state` on the conversation: {"run_id", "team", "recipe", "status" (running / ready / done /
   in / failed / stopped / interrupted), "why", "steps": [{"id", "name", "state": done|now|next,
@@ -29,10 +30,12 @@ Contract:
 
 import pytest
 
-from app.agent import recover_interrupted
+from app.agent import ASK_ME_STEP, recover_interrupted
+from app.agent.lead_questions import LEAD_ANSWER
 from app.db.models import ConversationTeam, Team
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.llm.model_client import ModelUnavailable
+from app.teams.team import quoted
 from tests.conftest import over as over
 from tests.conftest import ready_recipe as recipe_named
 from tests.test_chat_flow import text
@@ -45,7 +48,6 @@ from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_recovery import seed
 from tests.test_spawn import begin, call, opens, role_id, spawn, step
-from tests.turn_helpers import HeldClock
 
 READY = "Ready for you"  # (an older chat's card: T2 asks none at a recipe's end)
 
@@ -162,6 +164,16 @@ def row(snap, at=0):
     return snap["conversation"]["teams"][at]["state"]
 
 
+def asks_approval(id="a1", question="Is the spec approved?"):
+    """A lead's question for approval at a step marked Ask the Orchestrator (`ASK_ME_STEP`)."""
+    return step(call("ask_user", {"question": question}, id))
+
+
+def approves(to=LEAD, words="Approved - go on.", id="m1"):
+    """The Orchestrator's answer to its lead's question (k-soru: message_agent is its answer)."""
+    return step(call("message_agent", {"to": to, "message": words}, id))
+
+
 def strip(state):
     return [(s["id"], s["state"], s["round"]) for s in state["steps"]]
 
@@ -172,9 +184,15 @@ def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
     # T1 (`k-tarif-lider`): the team's lead runs it, one team in the chat too.
     client, model = make_client(
         {
-            "Lead": [spawn("Web app lead", "the user's message", "l1"), text("its lead reports")],
+            "Lead": [
+                spawn("Web app lead", "the user's message", "l1"),
+                approves(),
+                text("its lead goes on"),
+                text("its lead reports"),
+            ],
             "Web app lead": [
                 spawn("Spec writer", "write the spec", "s1"),
+                asks_approval(),
                 spawn("Coder", "build greet.py", "c1"),
                 step(
                     call("spawn_agent", {"role": "Reviewer", "task": "review"}, "r1"),
@@ -205,26 +223,15 @@ def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
     web, recipe = teams_of(client)["Web app"], small_feature(client)
     cid, run_id = manual(client, project_dir, (web, recipe))
 
-    # The spec's "ask me": KOLONİ's card in the call that finished it.
-    snap = until(client, cid, asked)
-    card = asked(snap)
-    assert (
-        "Write the spec" in card["question"]
-        and card["options"] == ["Go on", "Ask for changes", "Stop"]
-        and card["leave"]
-    )
-    assert strip(row(snap))[:2] == [("spec", "now", 0), ("build", "next", 0)]
+    # (T2: no Ready for you card - in this module take_in is off, and the lead's work goes in by
+    # 0.1.13's way in at its end; the findings its one round left stay the row's why.)
+    snap = wait_run(client, cid, run_id)
     # The step's roles open whatever team they are in: Spec writer is in no Web app stage. (A later
     # step's Tester was refused here until k-tarif: `test_r146` opens one outside its step.)
     offered = next(  # (the lead's first step: the Orchestrator's opened it)
         t["function"] for t in model.tool_args[1] if t["function"]["name"] == "spawn_agent"
     )
     assert "Spec writer" in offered["description"]
-    answer(client, card, "Go on")
-
-    # (T2: no Ready for you card - in this module take_in is off, and the lead's work goes in by
-    # 0.1.13's way in at its end; the findings its one round left stay the row's why.)
-    snap = wait_run(client, cid, run_id)
     state = row(snap)
     assert state["why"].endswith("1 round of Reviews"), state
     assert len(state["agents"]) == 8  # (its lead among them)
@@ -235,6 +242,12 @@ def test_one_team_runs_its_recipe_step_by_step_and_its_work_waits_for_take_in(
     assert strip(row(snap))[-1] == ("end", "done", 0)
     calls = by_call(snap)[1:]  # (the lead's: the Orchestrator's one opened it first)
     assert "Next: Build it" in calls[0][1]
+    # The spec's Ask the Orchestrator: no card - its call told the lead to ask the Orchestrator,
+    # which answered it in its own words (k-soru-2).
+    assert ASK_ME_STEP.format(step="Write the spec") in calls[0][1], calls[0][1]
+    assert snap["questions"] == []
+    asked_it = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "a1")
+    assert asked_it["result"] == LEAD_ANSWER.format(answer=quoted("Approved - go on."))
     # The group goes on once both are done; its findings send it back once, then on.
     first_round = calls[2:4]
     assert any("back to Build it, round 1 of 1" in said for _, said in first_round)
@@ -506,20 +519,40 @@ def test_a_row_running_when_koloni_restarted_says_so(tmp_path):
     }
 
 
-def test_at_full_auto_the_lead_answers_ask_me_and_the_work_goes_in_by_itself(
-    make_client, wait_run, project_dir
+@pytest.mark.parametrize("user", [False, True])
+def test_ask_the_orchestrator_is_the_leads_question_the_orchestrator_answers_or_asks_the_user(
+    make_client, wait_run, project_dir, user
 ):
-    """K-fullauto-sorma 2: the Ask me card is the Lead's at once (its reason on record); the end
-    asks nobody."""
-    from tests.test_lead_decides import says
+    """k-soru-2: no card of KOLONİ's at a step marked Ask the Orchestrator - its lead asks the
+    Orchestrator, which approves from the user's words (`user` False) or asks the user with its
+    own question and passes their word on (`user` True)."""
+    from app.db.models import ConversationTeam
+    from tests.test_question_to_orchestrator import ask as orchestrator_asks
+    from tests.test_question_to_orchestrator import when
 
+    held: dict = {}
+
+    def asking() -> bool:
+        """The row shows Write the spec as asking the Orchestrator (`state["asks"]`)."""
+        with held["client"].app.state.session_factory() as session:
+            state = session.query(ConversationTeam).one().state or {}
+        return any(s["id"] == "spec" and s.get("asks") for s in state.get("steps", []))
+
+    asks_user = [orchestrator_asks("Is the spec good enough?", ("Yes", "No"), id="lq")]
+    said = "Yes - the user approves." if user else "Approved - go on."
     client, _model = make_client(
         {
-            # (the card is the Orchestrator's to answer at Full auto, its lead's call waiting)
-            "Lead": [spawn(LEAD, "the user's message", "l1"), says("Go on", "The spec covers it.")]
-            + opens(LEAD)[1:],
+            "Lead": [
+                spawn(LEAD, "the user's message", "l1"),
+                *(asks_user if user else []),
+                # (answered once the strip shows the step asking: the question is open till then)
+                when(asking, approves(words=said)),
+                text("its lead goes on"),
+                text("its lead reports"),
+            ],
             LEAD: [
                 spawn("Spec writer", "write the spec", "s1"),
+                asks_approval(),
                 spawn("Coder", "build it", "c1"),
                 text("done"),
             ],
@@ -527,6 +560,7 @@ def test_at_full_auto_the_lead_answers_ask_me_and_the_work_goes_in_by_itself(
             "Coder": [step(write("a.py", "a\n")), text("built")],
         }
     )
+    held["client"] = client
     recipe = made(
         client,
         "Spec first",
@@ -546,11 +580,19 @@ def test_at_full_auto_the_lead_answers_ask_me_and_the_work_goes_in_by_itself(
         teams_mode="manual",
         teams=[{"team_id": teams_of(client)["Web app"]["id"], "recipe_id": recipe["id"]}],
     )
+    if user:  # (the card is the Orchestrator's own question - the lead's is with it)
+        card = asked(until(client, cid, asked))
+        assert (card["question"], card["leave"]) == ("Is the spec good enough?", False)
+        answer(client, card, "Yes")
     snap = wait_run(client, cid, run_id, timeout=10)
-    (card,) = snap["questions"]
-    assert "Write the spec" in card["question"] and card["leave"]
-    assert (card["answer"], card["lead_why"]) == ("Go on", "The spec covers it.")
+    assert [q["question"] for q in snap["questions"]] == (
+        ["Is the spec good enough?"] if user else []
+    )
+    asked_it = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "a1")
+    assert asked_it["result"] == LEAD_ANSWER.format(answer=quoted(said))
     assert (project_dir / "a.py").exists() and row(snap)["status"] == "done"
+    # (the next part's roles opened: the step no longer shows as asking)
+    assert not [s["id"] for s in row(snap)["steps"] if s["asks"]], row(snap)["steps"]
 
 
 def test_at_full_auto_a_failed_step_is_tried_once_more_then_skipped_with_no_card(
@@ -641,9 +683,10 @@ def test_the_ready_feature_recipe_runs_to_its_end_on_a_default_chat(
     # Approve step, batch-16.)
     client, _model = make_client(
         {
-            "Lead": opens(LEAD),
+            "Lead": [*opens(LEAD)[:1], approves(), text("goes on"), *opens(LEAD)[1:]],
             LEAD: [
                 spawn("Spec writer", "write the spec", "s1"),
+                asks_approval(),  # (its Write the spec is marked Ask the Orchestrator)
                 spawn("Coder", "build", "c1"),
                 spawn("UI designer", "review", "u1"),
                 step(
@@ -674,7 +717,6 @@ def test_the_ready_feature_recipe_runs_to_its_end_on_a_default_chat(
         teams=[{"team_id": web["id"], "recipe_id": feature["id"]}],
     )
     assert client.get("/api/settings").json()["spawn_max_agents"] == 6
-    answer(client, asked(until(client, cid, asked)), "Go on")
     snap = until(client, cid, over, timeout=10)
     assert len(snap["agents"]) == 7 and not [c for c in by_call(snap) if c[0] == "failed"]
     assert [s["id"] for s in row(snap)["steps"]] == ["spec", "build", "ui", "end"]
@@ -1083,48 +1125,14 @@ def test_an_extra_agents_failure_does_not_fail_a_step_another_filled(
     assert row(snap)["status"] != "failed"
 
 
-def test_stop_answers_the_card_its_step_waits_on(make_client, wait_run, project_dir):
-    client, _model = make_client(
-        {
-            "Lead": opens(LEAD),
-            LEAD: [spawn("Coder", "build"), text("done")],
-            "Coder": [text("built")],
-        }
-    )
-    # (0.2.1: a failed step's card is KOLONİ's own word at Full auto, the one level - the card the
-    # step waits on is its Ask me, the Orchestrator's at once: its clock held, it waits for the user)
-    client.app.state.runner.call_later = HeldClock()
-    web = teams_of(client)["Web app"]
-    build = made(
-        client,
-        "Just build",
-        graph(
-            [part("do", "Just build", {"role": "Coder"}, ask_me=True)],
-            [("start", "do"), ("do", "end")],
-        ),
-    )
-    cid, run_id = manual(client, project_dir, (web, build))
-    until(client, cid, asked)
-    assert (
-        client.post(f"/api/conversations/{cid}/teams/{web['id']}/stop", headers=OWN).status_code
-        == 200
-    )
-    snap = wait_run(client, cid, run_id)
-    assert row(snap)["status"] == "stopped" and not [
-        q for q in snap["questions"] if q["status"] == "pending"
-    ]
-
-
 # --- third review round (84b-2) ---------------------------------------------------------------
 
 
-# (Go on: the spec's step done, the lead's end at Build it, which nobody opened - T1's lead names no
-# step there: "<lead> ended before its end".)
-@pytest.mark.parametrize(
-    ("word", "then"), [("Go on", f"{LEAD} ended before its end"), ("Stop", "Stopped by you")]
-)
-def test_the_word_on_a_card_in_a_declined_agents_call_is_heard(
-    make_client, wait_run, project_dir, word, then
+# (The spec's step done with one agent declined, the lead's end at Build it, which nobody opened -
+# T1's lead names no step there: "<lead> ended before its end". Its Ask the Orchestrator asks no
+# card of the user's since k-soru-2: the lead's own question, which this lead does not ask.)
+def test_a_step_done_beside_a_declined_agent_goes_on_with_no_card(
+    make_client, wait_run, project_dir
 ):
     client, _model = make_client(
         {
@@ -1175,11 +1183,10 @@ def test_the_word_on_a_card_in_a_declined_agents_call_is_heard(
         lambda s: any(a["id"] == first["id"] and a["status"] == "completed" for a in s["agents"]),
     )
     assert client.post(f"/api/agents/{second['id']}/reject", headers=OWN).status_code == 200
-    answer(client, asked(until(client, cid, asked)), word)
     snap = wait_run(client, cid, run_id, timeout=10)
-    assert then in (row(snap)["why"] or "")
-    if word == "Go on":
-        assert strip(row(snap))[0] == ("spec", "done", 0), row(snap)
+    assert f"{LEAD} ended before its end" in (row(snap)["why"] or "")
+    assert strip(row(snap))[0] == ("spec", "done", 0), row(snap)
+    assert not [q for q in snap["questions"] if q["leave"]]
 
 
 def test_a_teams_lead_opens_no_more_planners_than_the_chat_allows(

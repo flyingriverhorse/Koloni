@@ -13,7 +13,7 @@ interface Props {
   line?: { text: string; onDetails: () => void }
 }
 
-/** A recipe's card's option (Ask me, Ready for you) that takes the user's words with it (B-114). */
+/** A recipe's card's option (an old Ask me or Ready for you card) that takes the user's words with it (B-114). */
 const CHANGES = 'Ask for changes'
 
 /**
@@ -22,7 +22,6 @@ const CHANGES = 'Ask for changes'
  */
 const TITLES: [(option: string) => boolean, string][] = [
   [option => option === 'Allow', 'Allow this?'],
-  [option => option === 'Go on', 'Go on with the recipe?'],
   [option => option === 'Try again' || option === 'Skip', 'A recipe step did not finish'],
   [option => option === 'Take it in and go on', 'Go on from the kept work?'],
   [option => option === 'Start it', 'Start this MCP server?'],

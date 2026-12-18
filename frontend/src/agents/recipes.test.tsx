@@ -651,7 +651,7 @@ test('K-evrim-model: the candidates’ models are the Lead’s, the same, or you
   expect(within(attached()).queryByRole('group', { name: 'Each candidate’s model' })).toBeNull()
 })
 
-test('a part’s panel: If it fails, Ask me to approve, a candidate’s model taken off, a step removed, how it ends - saved as drawn', async () => {
+test('a part’s panel: If it fails, Ask the Orchestrator to approve, a candidate’s model taken off, a step removed, how it ends - saved as drawn', async () => {
   const providers = [{ id: 'local', name: 'Local', for_agents: true, default_model: 'big-model' }] as Provider[]
   const given = actions()
   render(
@@ -671,7 +671,9 @@ test('a part’s panel: If it fails, Ask me to approve, a candidate’s model ta
   fireEvent.click(screen.getByRole('button', { name: '+ Step' }))
   fireEvent.change(within(panel()).getByLabelText('Name'), { target: { value: 'Build it' } })
   fireEvent.change(within(panel()).getByLabelText('If it fails'), { target: { value: 'stop' } })
-  fireEvent.click(within(panel()).getByRole('checkbox', { name: 'Ask me to approve its work before it goes on' }))
+  fireEvent.click(
+    within(panel()).getByRole('checkbox', { name: 'Ask the Orchestrator to approve its work before the next step' }),
+  )
   fireEvent.change(within(panel()).getByLabelText('Who'), { target: { value: 'role:Coder' } })
   fireEvent.click(screen.getByRole('button', { name: '+ Candidates' }))
   fireEvent.change(within(attached()).getByRole('combobox', { name: 'Models' }), { target: { value: 'each' } })

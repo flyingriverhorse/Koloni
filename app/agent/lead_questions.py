@@ -65,8 +65,10 @@ QUESTION_FOR_YOU = (
     "your words, not the user's. Answer what you know from this chat and the user's own words; "
     "what you do not know, or what the user said they want to be asked about, ask the user with "
     "ask_user, "
-    'then send {name} their answer. Never answer "ask the user" - ask them yourself. If you do '
-    "not answer, {name} goes on without an answer."
+    'then send {name} their answer. Never answer "ask the user" - ask them yourself. Where it asks '
+    "you to approve a recipe step's work, approve it yourself where the user's words or "
+    "instructions cover it; where they want to see or decide it themselves, ask them with your "
+    "own ask_user. If you do not answer, {name} goes on without an answer."
 )
 # ...once more, where its steps ended with the question read and no answer (`unanswered`).
 REMINDER = (
