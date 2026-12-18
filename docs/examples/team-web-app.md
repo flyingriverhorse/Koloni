@@ -16,8 +16,9 @@ A small web app, built by the ready **Web app** team, from the first message to 
    or **Stop**.
 6. **Preview it.** An agent can start a dev server and show the page; running servers are listed under **Previews** in the Workspace.
 7. **Take it in.** When the recipe ends, the lead reports and the team's work waits on one card, the
-   lead's: **Merge koloni/… into main?**. Feature ends **Ask me, then in**, so the Orchestrator asks you
-   before it takes the work in: say "take it in", or press **Merge** on the card yourself. To have
+   lead's: **Merge koloni/… into main?**. The Orchestrator reads the lead's report and takes the work
+   in, or leaves it waiting where you said you want to look first: say "take it in", or press **Merge**
+   on the card yourself. To have
    something changed first, say so in the chat: the Orchestrator sends the lead back to it, on the same
    branch.
 8. **Take it back if needed.** Say "take that back": the Orchestrator reverts the merge's commit with git

@@ -23,7 +23,7 @@ from tests.test_spawn import role_id, spawn
 
 WORDS = {"say": "Reviewed hello.py; one problem."}
 FOUND = {"what": "greet() | prints Helo", "kind": "code", "role": "Coder", "blocking": True}
-GOOD = {"report": "Reviewed hello.py.", "checked": "hello.py, ran it", "findings": [FOUND]}
+GOOD = {"report": "Reviewed hello.py.", "findings": [FOUND]}
 BAD = {"report": "Reviewed.", "findings": [{**FOUND, "kind": "perf"}]}
 
 
@@ -242,7 +242,7 @@ async def test_a_report_handed_back_before_a_steered_turn_is_kept(tmp_path):
 
 def test_handed_findings_keep_b_192s_rules_and_cut_what_is_long():
     roles = ["Coder"]
-    found, checked, before = _handed_findings(
+    found, before = _handed_findings(
         {
             "report": "",
             "findings": [
@@ -264,8 +264,8 @@ def test_handed_findings_keep_b_192s_rules_and_cut_what_is_long():
     assert [f["blocking"] for f in found] == [True, True, False, True]
     assert found[0]["role"] == "Coder" and found[2]["role"] is None
     assert found[3]["what"] == "x" * MAX_WHAT
-    assert checked is False and before == ["old test"]
-    assert _handed_findings({"report": "fine", "findings": []}, roles) == ([], False, [])
+    assert before == ["old test"]
+    assert _handed_findings({"report": "fine", "findings": []}, roles) == ([], [])
 
 
 def test_the_schema_fits_a_cmd_shims_line():

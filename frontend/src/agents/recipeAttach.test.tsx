@@ -54,7 +54,7 @@ const stored = (who: Step['who'], loops: RecipeGraph['loops']): RecipeGraph => (
   version: 1,
   steps: [step('try', 'Try it', { who })],
   groups: [],
-  ends: [{ id: 'end', then: 'in' }],
+  ends: [{ id: 'end' }],
   arrows: [
     { from: 'start', to: 'try' },
     { from: 'try', to: 'end' },
@@ -88,7 +88,7 @@ const LINE: RecipeGraph = {
     step('g2', 'Second at once', { group: 'g' }),
   ],
   groups: [{ id: 'g', name: 'All at once, wait for all', wait: 'all' }],
-  ends: [{ id: 'end', then: 'in' }],
+  ends: [{ id: 'end' }],
   arrows: [
     { from: 'start', to: 'a' },
     { from: 'a', to: 'b' },
@@ -469,10 +469,12 @@ test('the step’s panel says what is attached; the attached panel: How many and
 })
 
 test('the list says what is attached: “Candidates · 2”, “Evolve · 3 candidates a round · up to 4 rounds · target 80”', () => {
-  expect(summary(EVOLVE)).toBe('Try it · Evolve · 3 candidates a round · up to 4 rounds · target 80 → Ask me, then in')
-  expect(summary(ONE_ROUND)).toBe('Try it · Candidates · 2 → Ask me, then in')
+  expect(summary(EVOLVE)).toBe(
+    'Try it · Evolve · 3 candidates a round · up to 4 rounds · target 80 → Tell me what was found',
+  )
+  expect(summary(ONE_ROUND)).toBe('Try it · Candidates · 2 → Tell me what was found')
   expect(summary(changeAttached(KEPT, 'try', { target: null }))).toBe(
-    'Try it · Evolve · 2 candidates a round · up to 3 rounds → Ask me, then in',
+    'Try it · Evolve · 2 candidates a round · up to 3 rounds → Tell me what was found',
   )
   // (A loop between two parts still says its rounds.)
   expect(summary(attach(LINE, 'a', 'candidates', 4))).toContain('Build it · Candidates · 2 →')

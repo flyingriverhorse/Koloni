@@ -1,9 +1,10 @@
 """A chat team's row run by its recipe: where it is and what comes next.
-The Lead - or the team's lead, beside another team - opens each step's roles itself; the
-server keeps it to the step (`allowed`) and moves the row on as the step's agents finish (the
-runner's `ended`, `complete`, `advance`). Nothing here reads the record: the row's state is a
-dict kept on the row (`ConversationTeam.state`), and a step's roles come from the caller
-(`Slots`).
+The Lead - or the team's lead, beside another team - opens each step's roles itself; an agent of a
+role the step names takes its place (`allowed`, `opened`), and the row moves on as the step's
+agents finish (the runner's `ended`, `complete`, `advance`). An agent of any other role is the
+row's, in no step: the recipe is its runner's instructions, never refused (k-tarif). Nothing
+here reads the record: the row's state is a dict kept on the row (`ConversationTeam.state`), and
+a step's roles come from the caller (`Slots`).
 
 A part is what the arrows join: a step outside a group, or a group (its steps at once). It is done
 when each of its slots has an agent that finished: a step whose Who is a role has one slot, "the
@@ -567,11 +568,10 @@ def branch_strip(state: dict, graph: RecipeGraph, part: str, shown: str) -> list
 
 def name_of(graph: RecipeGraph, part: str) -> str:
     """A part's name as the strip says it.
-    An end is "You" or "Report", a fork its ways joined with " + " (the steps of a way with " → "),
+    An end is "Report", a fork its ways joined with " + " (the steps of a way with " → "),
     any other part its group's or step's name."""
-    end = next((e for e in graph.ends if e.id == part), None)
-    if end is not None:
-        return "You" if end.then == "in" else "Report"
+    if any(e.id == part for e in graph.ends):
+        return "Report"
     if (fork := _fork(graph, part)) is not None:
         return " + ".join(" → ".join(name_of(graph, one) for one in line) for line in fork[0])
     group = next((g for g in graph.groups if g.id == part), None)
@@ -627,8 +627,8 @@ def writers(state: dict) -> set[str]:
 
 
 def unchecked(state: dict) -> list[tuple[int, str, list[str]]]:
-    """Its part's review slots only roles that did the work could fill (`_fits`): who checks
-    is the user's ("Who checks?", `checks`). Each its index, its step and those roles."""
+    """Its part's review slots only roles that did the work could fill (`_fits`): that role
+    checks it (`checks`), its lead told so. Each its index, its step and those roles."""
     at = state["at"]
     if state["status"] != RUNNING:
         return []
@@ -640,13 +640,10 @@ def unchecked(state: dict) -> list[tuple[int, str, list[str]]]:
     ]
 
 
-def checks(state: dict, part: str, slot: int, role: str | None) -> None:
-    """The user's word on who checks a slot `unchecked` found: `role` in place of its roles;
-    None, the role that did the work - its step on record (`own`), the node says so."""
-    if role is not None:
-        state["slots"][part][slot][1] = [role]
-    else:
-        state["own"] = sorted({*state.get("own", ()), state["slots"][part][slot][0]})
+def checks(state: dict, part: str, slot: int) -> None:
+    """A slot `unchecked` found is checked by the role that did the work: its step on record
+    (`own`), the node says so."""
+    state["own"] = sorted({*state.get("own", ()), state["slots"][part][slot][0]})
 
 
 def own_checks(graph: RecipeGraph) -> list[tuple[str, str]]:
@@ -731,7 +728,7 @@ def open_to(state: dict) -> list[str]:
 
 
 def allowed(state: dict) -> set[str]:
-    """The roles (casefolded) its agents may be opened in now: its part's, while it runs."""
+    """The roles (casefolded) whose agents opened now take a place of its part, while it runs."""
     if state["status"] != RUNNING:
         return set()
     return {role.casefold() for role in open_to(state)}
@@ -835,18 +832,6 @@ def fills(state: dict, role: str) -> str | None:
 def fills_review(state: dict, role: str) -> bool:
     """Whether an agent of `role` opened now takes a review's place (`opened`)."""
     return fills(state, role) in _reviews(graph_of(state), state["at"])
-
-
-def not_checked(state: dict, why: str | None, entry: dict | None = None) -> None:
-    """End the run where the user declined a check's command: such a check checked nothing, and
-    nothing a fixer could act on. Given `why` while the run is at work, it sets the status to
-    done, `unchecked` and `why`, as a check that failed does at Full auto - its lead's report and
-    KOLONİ's line beside it say so. At a step with the id "reproduce" (`entry`'s) it is kept on the
-    entry instead: its card asks first, its next step to come."""
-    if why and entry is not None and entry["step"] == "reproduce":
-        entry["unshown"] = why
-    elif why and state["status"] == RUNNING:
-        state["status"], state["unchecked"], state["why"] = DONE, True, why
 
 
 def opened(state: dict, agent_id: str, role: str) -> dict:
@@ -1073,7 +1058,7 @@ def advance(state: dict, on_branch: bool = False) -> str:
         if stop
         else f"findings are left after {name_of(graph, at)}"
     )
-    # (A why the user said Go on past - no bug shown, `not_checked` - is not lost to it.)
+    # (A why the row ended on before - a check that failed, `unchecked` - is not lost to it.)
     kept_why = "; ".join(filter(None, [state.get("unchecked") and state.get("why"), left_why]))
     if found and end is None and not fixes:
         # No round left (or no loop) with findings left - the work does not go on.
@@ -1179,7 +1164,7 @@ def words(state: dict) -> str | None:
 def found_left(state: dict) -> str | None:
     """What is said where the runner ended with the run sent back along a loop for findings.
     That holds only if nothing of the round was done yet. It is the end where findings are left,
-    not a rule broken (`skip`). None where it is not so."""
+    not steps left undone (`skip`). None where it is not so."""
     graph, at, found = graph_of(state), state["at"], state.get("sent_back")
     if (
         not found
@@ -1203,13 +1188,21 @@ def found_left(state: dict) -> str | None:
 def skip(state: dict) -> str:
     """Its runner ended with the run at work, told what was left: skip the parts left.
     The parts from where it is to its end are skipped - kept on the state for the step strip. What
-    is said of them: a rule broken."""
+    is said of them: not run as steps (the recipe is its runner's instructions; its report says
+    why)."""
     graph = graph_of(state)
     way, ends = strip(graph), {end.id for end in graph.ends}
     left = way[way.index(state["at"]) :] if state["at"] in way else []
     state["skipped"] = [part for part in left if part not in ends and part not in state["done"]]
-    names = [name_of(graph, part) for part in state["skipped"]]
-    return f"rule broken: {' and '.join(names)} {'was' if len(names) == 1 else 'were'} not done"
+    # (Measured: no agent of the step ran as it - its work may have been done another way, off
+    # the steps, which the lead's report says. A drawn Ask me there was never asked: said so.)
+    names = [
+        name_of(graph, part)
+        + (" (its Ask me not asked)" if any(s.ask_me for s in steps_of(graph, part)) else "")
+        for part in state["skipped"]
+    ]
+    said = "was not run as a step" if len(names) == 1 else "were not run as steps"
+    return f"{' and '.join(names)} {said}"
 
 
 def strip(graph: RecipeGraph) -> list[str]:

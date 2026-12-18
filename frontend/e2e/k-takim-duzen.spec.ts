@@ -53,7 +53,7 @@ for (const theme of ['light', 'dark'] as const) {
         'Experts review the plan · skipped: no expert has learned yet',
         'Build it ✓',
         'Compare the metrics ✓',
-        /^You/,
+        /^Report/, // (one end since k-tarif: "You" was an "Ask me, then in" end's)
       ],
       { timeout: 30_000 },
     )

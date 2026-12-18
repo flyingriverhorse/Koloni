@@ -18,7 +18,6 @@ from app.llm.model_client import ModelUnavailable
 from app.toolbox.tools_at_work import NOT_THEIRS as TURN_NOT_THEIRS
 from app.toolbox.tools_at_work import OWN_SENTENCE
 from tests.conftest import over
-from tests.fakes import ScriptedExecutor
 from tests.test_chat_flow import not_the_users, text
 from tests.test_chat_teams_scenarios import OWN, pick, teams_of
 from tests.test_claim_scenarios import write
@@ -262,40 +261,6 @@ def test_an_approved_plans_work_quotes_the_request_the_user_typed(
     snap = wait_run(client, cid, work)
     told = NOT_ASKED.format(step="Write the spec", team="Web app", said=QUOTED)
     assert told in lines(snap), lines(snap)
-
-
-def test_a_card_of_a_step_that_showed_no_bug_still_asks(make_client, wait_run, project_dir):
-    # (Bugfix's Reproduce it with no failing test: KOLONİ's card of the same options, not a drawn
-    # Ask me - whether to go on to Fix it with nothing shown is asked all the same.)
-    from tests.test_bugfix_reproduce_scenarios import GREEN, card_at_reproduce, passing
-    from tests.test_bugfix_reproduce_scenarios import LEAD as BACKEND_LEAD
-    from tests.test_chat_teams_scenarios import former
-    from tests.test_recipe_cost_scenarios import THIN, fixed
-
-    client, _model = make_client(
-        {
-            "Lead": [opens(lead=BACKEND_LEAD), text("its lead reports")],
-            BACKEND_LEAD: [*THIN, text("done again")],
-            "Debugger": passing(),
-            "Coder": fixed(),
-        },
-        executor=ScriptedExecutor([GREEN]),
-    )
-    backend = former(client, "Backend / API")["Backend / API"]
-    cid, run_id = begin(
-        client,
-        project_dir,
-        content=MESSAGE,
-        spawn_approval="never",
-        teams_mode="manual",
-        teams=[{"team_id": backend["id"], "recipe_id": None}],
-    )
-    card = asked(card_at_reproduce(client, cid))
-    assert "Go on to Fix it" in card["question"], card
-    answer(client, card, "Stop")
-    snap = wait_run(client, cid, run_id)
-    assert row(snap)["status"] == "stopped", row(snap)
-    assert not not_asked_lines(snap), lines(snap)
 
 
 def test_the_sentence_does_not_answer_a_signed_out_steps_card_and_stop_still_stops(

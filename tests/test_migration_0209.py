@@ -22,6 +22,7 @@ from app.db.models import (
     Recipe,
     Team,
 )
+from app.shapes.schemas import RecipeGraph
 from app.teams.recipes import KEPT, READY
 from tests.conftest import scaled
 from tests.test_migration_0002 import _config
@@ -102,7 +103,13 @@ def test_at_0208_the_nine_are_the_catalogues_and_known_as_drawn(tmp_path):
     # catalogue at head: `test_recipes_scenarios.test_the_ready_catalogue_is_what_the_migrations_draw`.)
     db, _cfg = _before(tmp_path)
     drawn = _ready(db)
-    assert {name: drawn[name] for name in NINE} == {name: READY[name] for name in NINE}
+
+    # (As read: the migrations' ends still say "then", the catalogue's no longer - k-tarif's one end
+    # drops it as a recipe is read, `RecipeEnd`.)
+    def read(graph):
+        return RecipeGraph.model_validate(graph).model_dump(mode="json", by_alias=True)
+
+    assert {name: read(drawn[name]) for name in NINE} == {name: read(READY[name]) for name in NINE}
     assert set(_migration.AS_DRAWN) == NINE and len(NINE) == 9
     assert {name: _migration.digest(drawn[name]) for name in NINE} == _migration.AS_DRAWN
 

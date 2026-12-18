@@ -3,7 +3,8 @@ were when it failed, read where its agent really works (`reproduce_step._place`)
 production runs (take_in on). In a git project that is the team lead's worktree, which the step's
 agents share; in a folder git holds no branch for, the project itself. Before, the second read the
 agent's own copy, which there is none of: every Reproduce said KOLONİ kept no record of its test
-files and asked "Go on to Fix it?"."""
+files and asked "Go on to Fix it?". (k-tarif: no card - what is measured is told to its lead, and
+Fix it starts.)"""
 
 import functools
 import sys
@@ -17,8 +18,8 @@ from tests.conftest import over
 from tests.test_bugfix_reproduce_scenarios import CASES, EXISTING, TEST, approving, bugfix
 from tests.test_chat_flow import text
 from tests.test_parallel import until
-from tests.test_recipe_proof_scenarios import opened
-from tests.test_recipe_run_scenarios import answer, asked, by_call
+from tests.test_recipe_proof_scenarios import opened, told
+from tests.test_recipe_run_scenarios import by_call
 from tests.test_take_in_scenarios import LONG, needs_git, repository
 
 
@@ -29,8 +30,7 @@ def at_gits_pace(monkeypatch):
 
 
 def reproduce(make_client, project_dir, case, git=False):
-    """The ready Bugfix run on the Debugger of `case`, at Auto-edit; its snapshot once its Reproduce
-    card asks or the turn is over."""
+    """The ready Bugfix run on the Debugger of `case`; its snapshot once the turn is over."""
     debugger, _want = CASES[case]
     (project_dir / "tests").mkdir(exist_ok=True)
     (project_dir / EXISTING).write_text("def test_e(): assert 0\n")  # (the project's own)
@@ -43,9 +43,7 @@ def reproduce(make_client, project_dir, case, git=False):
         [bugfix_scenarios.REPRO, bugfix_scenarios.GREEN],
         "full_auto",
     )
-    snap = approving(
-        client, cid, lambda s: (asked(s) and "Go on" in asked(s)["options"]) or over(s)
-    )
+    snap = approving(client, cid, over)
     return client, cid, run_id, snap
 
 
@@ -61,23 +59,19 @@ def test_reproduce_holds_its_red_run_to_the_tests_where_its_agent_works(
     assert (lead["copy"]["state"], (debugging["copy"] or {}).get("state")) == (
         ("own", "parent") if git else ("no_branch", None)
     ), (lead["copy"], debugging["copy"])
-    if CASES[case][1] == "held":
-        assert asked(snap)["question"].startswith("Backend / API: Reproduce it"), asked(snap)
-        assert TESTS_CHANGED.format(files=TEST) in asked(snap)["question"], asked(snap)
-        assert opened(snap, 2) == ["Debugger"], by_call(snap)
-        answer(client, asked(snap), "Stop")
-    else:
-        assert opened(snap, 2) == ["Debugger", "Coder"], (by_call(snap), asked(snap))
+    held = TESTS_CHANGED.format(files=f'"{TEST}"') in told(snap, "Debugger")
+    assert held is (CASES[case][1] == "held"), told(snap, "Debugger")
+    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
     wait_run(client, cid, run_id, timeout=LONG)
 
 
 @pytest.mark.parametrize("why", ["too big", "a folder gone"])
-def test_a_project_it_cannot_walk_whole_keeps_no_record_and_the_card_asks(
+def test_a_project_it_cannot_walk_whole_keeps_no_record_and_its_lead_is_told(
     why, make_client, wait_run, project_dir, monkeypatch
 ):
     """Past a copy's own limit (made small here: never a real big tree), or a folder of the project
-    gone while it is walked (another chat's build): no record, and the card asks - an untouched red
-    test that would go on to Fix it."""
+    gone while it is walked (another chat's build): no record, and its lead is told so - an
+    untouched red test that would go on to Fix it unsaid."""
     if why == "too big":
         monkeypatch.setattr(copies, "MAX_FILES", 1)
     else:
@@ -92,7 +86,6 @@ def test_a_project_it_cannot_walk_whole_keeps_no_record_and_the_card_asks(
     client, cid, run_id, snap = reproduce(
         make_client, project_dir, "its test untouched, then green"
     )
-    assert NONE_KEPT in asked(snap)["question"], asked(snap)
-    assert opened(snap, 2) == ["Debugger"], by_call(snap)
-    answer(client, asked(snap), "Stop")
+    assert NONE_KEPT in told(snap, "Debugger"), by_call(snap)
+    assert opened(snap, 2) == ["Debugger", "Coder"], by_call(snap)
     wait_run(client, cid, run_id, timeout=LONG)

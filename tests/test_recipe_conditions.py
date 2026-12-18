@@ -369,7 +369,8 @@ def test_quality_check_whose_tester_finds_a_problem_debugs_and_tests_again(
     )
 
 
-# A Tester's report as real ones come: each a problem, so the Debugger runs.
+# A Tester's report as real ones come: each a problem, so the Debugger runs - but the two
+# below `SUGGESTS_UNCHECKED`, no problem since k-tarif (blocks 11, 12).
 CHECKED_NOTHING = "All good.\n\nFindings: none"
 NO_SECTION = "Ran the tests: 2 failed."
 FAILING = "Ran pytest.\n\nAlready failing before: test_x\n\nChecked: ran pytest - test_x fails\n\nFindings: none"
@@ -379,18 +380,18 @@ FAILS_MARKED = (
 )
 # ...and suggestions alone are no problem: the Debugger is skipped.
 SUGGESTS = "Checked: ran pytest, 3 passed\n\n## Findings\n- name the test better | kind: test | role: Tester | suggestion"
-# (Suggestions alone with nothing checked are no pass, as nothing found is not: G1.5.)
+# (Suggestions alone with nothing checked were no pass, as nothing found with nothing checked
+# and no run on record was not: G1.5, R3. k-tarif: no `Checked:` line and no test run of its own
+# are facts its lead reads - no finding, so the Debugger is skipped.)
 SUGGESTS_UNCHECKED = SUGGESTS.split("\n\n", 1)[1]
 
 
 @pytest.mark.parametrize(
     ("report", "hand"),
     [
-        (CHECKED_NOTHING, True),
         (NO_SECTION, False),
         (FAILING, True),
         (FAILS_MARKED, True),
-        (SUGGESTS_UNCHECKED, True),
     ],
 )
 def test_a_tester_report_that_is_no_pass_runs_the_debugger(
@@ -423,6 +424,31 @@ def test_a_tester_report_that_is_no_pass_runs_the_debugger(
     if report == FAILING:  # (handed on as a finding: the Debugger's to fix)
         debugger = next(a for a in snap["agents"] if a["role_name"] == "Debugger")
         assert "already failing before: test_x" in debugger["task"]
+
+
+@pytest.mark.parametrize("report", [CHECKED_NOTHING, SUGGESTS_UNCHECKED])
+def test_a_tester_that_found_nothing_with_nothing_checked_nor_run_is_no_problem(
+    make_client, wait_run, project_dir, report
+):
+    # (Until k-tarif both ran the Debugger as "no pass": G1.5's missing `Checked:` line, R3's
+    # missing test run. Now its lead is told the fact under its report and decides.)
+    client, _model = make_client(
+        {
+            "Lead": opens(LEAD),
+            LEAD: [spawn("Tester", "run the tests", "t1"), reviews(1), text("all checked")],
+            "Tester": [text(report)],
+            **{role: [text(NONE)] for role in REVIEWERS},
+        }
+    )
+    cid, run_id = quality_run(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert not [c for c in by_call(snap) if c[0] == "failed"], by_call(snap)
+    assert opened(snap) == ["Tester", *REVIEWERS]
+    assert strip(row(snap))[1] == ("fix", "skipped", 0)
+    told = by_call(snap)[1][1]  # (the lead's first: the Orchestrator's opened it)
+    assert "KOLONİ's record: Tester has no test run of its own on record." in told, told
+    tester = next(a for a in snap["agents"] if a["role_name"] == "Tester")
+    assert all(not f["blocking"] for f in tester["findings"]), tester["findings"]
 
 
 def test_a_failing_test_run_runs_the_debugger_whatever_the_tester_reports(

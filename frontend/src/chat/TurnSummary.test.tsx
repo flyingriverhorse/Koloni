@@ -210,7 +210,7 @@ test('G1.3: under a recipe turn whose team ended before its end, the details say
       team: 'Web app',
       recipe: 'Build then test',
       status: 'stopped' as const,
-      why: 'rule broken: Test it was not done',
+      why: 'Test it was not run as a step',
       steps: [],
       agents: ['c'],
       ended_ready: false,
@@ -237,7 +237,7 @@ test('G1.3: under a recipe turn whose team ended before its end, the details say
   await userEvent.click(within(line).getByRole('button', { name: 'details ▸' }))
   expect(
     within(line).getByText(
-      'Web app: rule broken: Test it was not done. The card also takes in what Web app left before it stopped.',
+      'Web app: Test it was not run as a step. The card also takes in what Web app left before it stopped.',
     ),
   ).toBeInTheDocument()
 })

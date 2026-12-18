@@ -124,13 +124,13 @@ for (const theme of ['light', 'dark'] as const) {
     // (R57: the first part it is about chosen, its words in its panel; the others on their ⚠ - none under a node, over its arrows)
     await expect(part(page).getByRole('alert')).toContainText('Your message leads nowhere')
     await expect(page.getByRole('img', { name: /New step is not reached from Your message/ })).toBeVisible()
-    // Joined from the start, given to the Coder, ended with "Ask me, then in", then saved.
+    // Joined from the start, given to the Coder, ended with its end (+ End), then saved.
     await page.getByRole('button', { name: /^Your message/ }).click()
     await part(page).getByLabel('Add an arrow to').selectOption({ label: 'New step' })
     await page.getByRole('button', { name: /^New step/ }).click()
     await part(page).getByLabel('Name').fill('Build it')
     await part(page).getByLabel('Who').selectOption('role:Coder')
-    await page.getByRole('button', { name: '+ Ask me' }).click()
+    await page.getByRole('button', { name: '+ End' }).click()
     // Every arrow drawn as it is made, and still drawn once saved (B-85: they were gone till the recipe was opened again):
     // your message → Build it → the end (0.2.0: no Checks step between).
     const arrows = page.locator('.recipe-flow .react-flow__edge')

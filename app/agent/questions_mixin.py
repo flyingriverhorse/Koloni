@@ -60,10 +60,10 @@ log = logging.getLogger("app.agent")
 # secret, a folder, a role or a skill, deleting, Take in, Discard, Commit, another model that may
 # cost money.
 DELEGABLE = frozenset({"ask_user", "ask_me", "spawn"})
-# KOLONİ's own cards the Orchestrator answers at once: "Who checks?" of a recipe
-# ("checker"), a "card" - kept work before a recipe starts again, an expert's "Add this to the
-# guide?".
-FULL_AUTO_CARDS = frozenset({"card", "checker"})
+# KOLONİ's own cards the Orchestrator answers at once: a "card" - kept work before a recipe
+# starts again, an expert's "Add this to the guide?". ("Who checks?" of a recipe, "checker",
+# went with k-tarif: its lead decides.)
+FULL_AUTO_CARDS = frozenset({"card"})
 # A question whose answer the user types is not decided for them until this long after their
 # last keystroke (`typing`).
 TYPING_HOLD_SECONDS = 120.0
@@ -251,13 +251,13 @@ class QuestionsMixin:
                 session.commit()
             future.set_result(answer)
 
-        # (Stop is the user's - `LEAD_ASK_ME` -, and so is a writer checking its own work.)
+        # (Stop is the user's - `LEAD_ASK_ME`.)
         offered = [one for one in options if one != "Stop"]
         stand_down = self._lead_may_answer(
             ctx,
             kind,
             text,
-            offered[:-1] if kind == "checker" else offered,
+            offered,
             future,
             lead_says,
             question_id,

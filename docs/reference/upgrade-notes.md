@@ -97,6 +97,13 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by
   name: reload it.
+- **A recipe is its team lead's instructions now: nothing in it holds the work or asks you by itself.** No migration
+  changes your recipes; they run so from the upgrade on. A test step whose Tester ran no test, Bugfix's Reproduce
+  step that showed no failing test, a check only the role that did the work could fill, and a role a step does not
+  name no longer send the work back, stop on a card ("Go on to Fix it?", "Who checks?") or get refused: the lead is
+  told the fact ("KOLONİ's record: …") and decides, and the strip shows what ran as which step. A recipe that ended
+  **Ask me, then in** reads as the one end, and the team's lead may ask you a question while its recipe runs; your
+  own **Ask me** steps still ask where the lead runs them as their step ([Recipes](../agents/recipes.md#how-a-recipe-runs-and-ends)).
 
 #### Migrations { #021-migrations }
 
