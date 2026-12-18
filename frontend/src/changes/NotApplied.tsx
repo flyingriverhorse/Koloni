@@ -12,12 +12,14 @@ function whyNot(merge: Merge, file: MergeFile): string {
 
 /**
  * Whether a later card of the same branch merged it into the project (G85: a card discarded, its branch gone on with
- * and taken in later) - then what this card did not bring in is no longer "not in the project". A pull request is not.
+ * and taken in later) - then what this card did not bring in is no longer "not in the project". A pull request is not;
+ * nor a card you turned down: your Discard deleted its branch, and a later one of its name is another (`_branch_again`).
  */
 export function takenInLater(merge: Merge, merges: Merge[]): boolean {
   const branch = merge.branch?.name
   return (
     !!branch &&
+    merge.status === 'discarded' &&
     merges.some(
       m =>
         m.branch?.name === branch &&

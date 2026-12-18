@@ -599,6 +599,10 @@ test('a card discarded on a branch that a later card merged no longer says its f
   const sent = merge({ ...later, commit: { state: 'pull_request', message: 'Text' } })
   rerender(<MessageList {...handlers} state={{ ...quiet, merges: [dropped, sent] }} />)
   expect(screen.getByRole('group', { name: /reached the project/ })).toBeInTheDocument()
+  // ...nor does one of its name after you turned it down: your Discard deleted that branch
+  const turnedDown = merge({ ...dropped, status: 'rejected', taken: null })
+  rerender(<MessageList {...handlers} state={{ ...quiet, merges: [turnedDown, later] }} />)
+  expect(screen.getByRole('group', { name: /reached the project/ })).toHaveTextContent('you discarded it')
 })
 
 test('an agent whose card waits is not said to be done: its row says its changes wait for you', () => {
