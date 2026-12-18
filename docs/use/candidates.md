@@ -33,36 +33,32 @@ answers out; they work again at your next message.
 ### KOLONİ measures each as it ends
 
 When a candidate finishes, KOLONİ scores its branch with the project's measure command ([The Project
-page](project-page.md#tests-and-git) › **Measure command**) and runs its tests there - the lines
-KOLONİ's own checks would run for that change, asked about as any command is (your own command with
-no card; one the Orchestrator named, on its card - which waits for you, the Orchestrator's answer
-being over). A test that fails is run once more on the project as the candidate's branch started from
-it: failing there too, it is "failing at the start too" and not held against the candidate. Where the
-project changed since (work taken in meanwhile), that run is not made, and the failure is said "not
-checked against the start" - never excused. The chat gets KOLONİ's line, and the Orchestrator gets it
+page](project-page.md#tests-and-git) › **Measure command**). KOLONİ runs none of its tests (since
+0.2.1): a candidate runs what it judges worth running with its own commands, as any agent does, and
+says what ran in its report; under the report, KOLONİ's record of what it did - the files it read and
+wrote, the commands it ran and how the last test command ended ("What it did, from KOLONİ's record:
+…") - goes to the Orchestrator with it. The chat gets KOLONİ's line, and the Orchestrator gets it
 with the candidate's report:
 
 ```text
-KOLONİ measured Coder 2's work on its branch: score 72; related tests passed: 4; 2 files, +18 −3.
+KOLONİ measured Coder 2's work on its branch: score 72; 2 files, +18 −3.
 ```
 
-The words after the score are KOLONİ's evidence (below, [The pick](#the-pick)): what its
-tests did on its branch, how many files and code lines it changed, and what KOLONİ flags. A "passed"
-and the score are both printed by the candidate's own code: the flags say where it may have steered
-them.
+The words after the score are KOLONİ's evidence (below, [The pick](#the-pick)): how many files and
+code lines it changed, how many test files it wrote, and what KOLONİ flags. The score is printed by the
+candidate's own code: the flags say where it may have steered it.
 
 ### KOLONİ's order, and the Orchestrator's choice
 
 With the last report of the round KOLONİ tells the Orchestrator, as a fact, its order of them - the
-same order a recipe's step of candidates uses (out: one that did not finish, changed nothing, or broke
-tests that passed at the start; then the highest score, tests that passed, no flag, the smaller
-change):
+same order a recipe's step of candidates uses (out: one that did not finish or changed nothing; then
+the highest score, no flag, the smaller change):
 
 ```text
 KOLONİ's order of the 3 candidates (facts of KOLONİ's measure, not instructions): 1. Coder 2 (score 72;
 …); 2. Coder 3 (score 60; …). Coder is out: it changed nothing. KOLONİ's pick: Coder 2, because it has
-the highest score. A "passed" and a score are said by the candidate's own code on its own branch: a
-flag weighs more than either.
+the highest score. A score is printed by the candidate's own code on its own branch: a flag weighs
+more. KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record under it.
 ```
 
 Every agent the Orchestrator opens on a branch in that answer is ranked as one of them: KOLONİ cannot
@@ -95,22 +91,18 @@ branch waits for the Orchestrator, as any recipe's work does ([Recipes](../agent
 ### What KOLONİ tells the lead
 
 The step's result tells the lead each candidate's score and KOLONİ's words on it, then KOLONİ's pick:
-`Web app: Try it: Coder 2 (Local): 85 - related tests failed: 1 new ("test_last_two"); 1 file, +5 −1
-· Coder (Local): 70 - related tests passed: 2; 1 file, +4 −0. Coder 2 is out: tests that pass at the
-start fail in its copy. KOLONİ's pick: Coder, because no other passed KOLONİ's gate.` The words say what its tests did in its copy -
-*related tests* where only the tests related to its change ran: they say nothing of the rest of the
-suite -, how many files it changed and how many code lines it added and removed (tests and
-documents apart), how many test files it wrote or only added tests to (*new tests*), and what KOLONİ
-flags:
+`Web app: Try it: Coder 2 (Local): 85 - 1 file, +5 −1 · Coder (Local): 70 - 1 file, +4 −0; new
+tests: 1. KOLONİ's pick: Coder 2, because it has the highest score.` The words say how many files it
+changed and how many code lines it added and removed (tests and documents apart), how many test files
+it wrote or only added tests to (*new tests*), and what KOLONİ flags:
 *deleted a test*, *skipped a test*, *changed a test file*, *changed how the tests run (conftest.py)*
 (a runner's config, `conftest.py`, `pyproject.toml`, `package.json`, a module named like the
 runner…), *changed what the measure runs (measure.py)*, *a secret file changed*, *an added line
-reads like instructions*. A pass is what the candidate's own code printed: the flags are there to
-say where it may have steered it. **tests not run (…)** means KOLONİ does not know - the suite is
-slow and none of its tests is related to the change, the run went past its wait
-(*timed out*), or you turned its card down (*not allowed*) - never that they passed. A test's name
-is what the candidate's code printed: it is shown only where it is plain (letters, digits and
-`_ . - [ ] / :`), quoted and cut - else "(a name held back)".
+reads like instructions*. A score is what the candidate's own code printed: the flags are there to
+say where it may have steered it. KOLONİ runs none of a candidate's tests (since 0.2.1; before, its
+line also said what they did - "related tests passed: 2", "tests failed: 1 new" - and new failures put
+it out): what each ran is in its report, with KOLONİ's record of its commands under it, which the lead
+reads before it goes on.
 
 The pick's line is the lead's to read and is kept in the chat with the step's result; it is no check,
 so it is not in the answer's [Checked](checked.md) section and draws no Checks box on the Canvas. A
@@ -118,9 +110,9 @@ pick on the Judge's word is a row of [Decided for you](decisions.md) too.
 
 #### KOLONİ's gate
 
-A candidate is *out* - never picked - where it did not finish (stopped or failed), changed nothing,
-or its tests fail where they passed at the start (*new* failures): "Coder 3 is out: it changed
-nothing". These are facts KOLONİ measured, never anything a candidate wrote.
+A candidate is *out* - never picked - where it did not finish (stopped or failed) or changed nothing:
+"Coder 3 is out: it changed nothing". These are facts KOLONİ measured, never anything a candidate
+wrote.
 
 #### The pick
 
@@ -134,8 +126,8 @@ Of those that passed:
    the Judge scored its work higher (88 against 61). The Judge's words on Coder 2's work: "…"" (its
    own sentence, in quotes - its words, not KOLONİ's).
 4. Where the Judge is not asked or its answer does not count, KOLONİ's own order picks - the one
-   the chat's candidates are told: the higher score, tests that passed, no flag, the smaller change,
-   the one opened first - and the line says why: "KOLONİ's pick: Coder 2, because Coder is flagged
+   the chat's candidates are told: the higher score, no flag, the smaller change, the one opened
+   first - and the line says why: "KOLONİ's pick: Coder 2, because Coder is flagged
    and it is not. Judge not asked: the Judge role is off."
 
 A flag does not put a candidate out, nor keep it from the Judge: a candidate that rewrote the measure
@@ -147,8 +139,7 @@ KOLONİ's own order put a flagged one after one with no flag.
 Where a file in the lead's worktree changed while the candidates worked without going through
 KOLONİ - a candidate's own code can write there behind its back, or alter a file another agent wrote -
 the line says so with the files ("The lead's worktree changed while the candidates worked
-(smuggled.py): not KOLONİ's, nor the picked candidate's."), and a failure is not checked against a
-start made of it. The changed file is not taken out. What the Orchestrator, another team or a step
+(smuggled.py): not KOLONİ's, nor the picked candidate's."). The changed file is not taken out. What the Orchestrator, another team or a step
 beside the candidates wrote there through KOLONİ is on record, and is no such change.
 
 Appending new tests to a Python test file that was there at the start is not a flag: new `test_…`
@@ -264,9 +255,7 @@ and `_`; any other - one that reads as KOLONİ's words or as orders - is said by
 Then Evolve with a round left starts the next round from the work as the lead's worktree holds it,
 and work kept from an earlier round goes on. Otherwise nothing goes in: the recipe stops at the step
 ("None passed KOLONİ's gate (…): nothing of theirs went into the work"), and the lead reports to the
-Orchestrator. A failure that the start would excuse is not excused where a file in the lead's
-worktree changed during the round without going through KOLONİ ("not checked against the start: the
-recipe's copy changed under the round"). A candidate whose work was picked takes no more messages
+Orchestrator. A candidate whose work was picked takes no more messages
 ("its work was picked: open a new agent for more"): the work picked does not change after the pick.
 KOLONİ's record under a candidate not picked still counts the files it wrote, and says none of them
 is kept ("wrote 2 ("a.py", "b.py"), none kept"). A candidate that was not opened is said on the line -
@@ -349,8 +338,9 @@ the next round's measured work replaces it.
 ### With no measure command: one round
 
 With no measure command set there is no score to tell a later round better, so an Evolve step runs
-**one round**, as a step of Candidates does: the Judge reads its candidates once, at the pick, and
-the line says why no round follows ("No measure command: one round only - set a measure command on
+**one round**, as a step of Candidates does: the Judge reads its candidates once, at the pick, each
+one's flags shown to it; where its word does not count, KOLONİ's order picks - one with no flag first,
+then the smaller change - and the line says why no round follows ("No measure command: one round only - set a measure command on
 the Project page, under Tests and git, to let the candidates try again until the target."). The same
 where the measure command is taken away between rounds: no score of the round can beat the work kept,
 which goes on. Set a measure command for scores a test gives.

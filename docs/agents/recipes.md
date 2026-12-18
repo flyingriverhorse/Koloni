@@ -228,24 +228,21 @@ A step cannot take one, and the tool says why, where:
 - for Candidates in a group, the group has one already, or goes on once the first branch is done.
 
 Each candidate's work is scored by the project's **Measure command** ([the Project page](../use/project-page.md#tests-and-git)):
-a command whose last line of output is a number from 0 to 100. In its own copy KOLONİ also runs the
-project's test lines for that change, asked about as `run_checks` asks (your own test
-command with no card; one the Orchestrator named, on its card once an answer), one run at a time; where
-that needs no card, a failure is run again on the work the round started from, and one that fails
-there too is not held against it.
+a command whose last line of output is a number from 0 to 100. KOLONİ runs none of a candidate's tests
+(since 0.2.1): each runs what it judges worth running with its own commands and says so in its report,
+and the lead reads that report with KOLONİ's record of what it did under it.
 
 Then KOLONİ picks, **with no card at any level**, as a session that tried a job several ways reads the
 results and the numbers and picks. **KOLONİ's gate** puts out of the pick a candidate that did not
-finish, changed nothing, or has new failures against the start. Of the rest, one alone goes on; else
+finish or changed nothing. Of the rest, one alone goes on; else
 the one whose score is the highest - its own, and with no flag - goes on; else (no score, a tie at the
 top, or the top one flagged) the built-in **Judge** role's model reads them once, each one's flags shown
 to it as facts, and the one it scores highest goes on; where the Judge is not asked or does not count,
-KOLONİ's own order picks (the score, tests that passed, no flag, the smaller change, the first opened). A flag - *changed a test file*, *changed what the measure
+KOLONİ's own order picks (the score, no flag, the smaller change, the first opened). A flag - *changed a test file*, *changed what the measure
 runs (measure.py)* … - keeps no candidate from the Judge: it reads the flag as a fact. The step's result tells
-the lead each candidate's score, KOLONİ's words on it and the pick: "Coder 2 (Local): 85 - related tests
-passed: 2; 1 file, +5 −1 · Coder (Local): 70 - … KOLONİ's pick: Coder 2, because it has the highest
-score." "tests not run (…)" is not known, never passed (see [Candidates from the
-chat](../use/candidates.md#in-a-recipes-step)). The picked work goes into the lead's worktree and the
+the lead each candidate's score, KOLONİ's words on it and the pick: "Coder 2 (Local): 85 - 1 file, +5
+−1 · Coder (Local): 70 - … KOLONİ's pick: Coder 2, because it has the highest score." (see [Candidates
+from the chat](../use/candidates.md#in-a-recipes-step)). The picked work goes into the lead's worktree and the
 recipe goes on from it. A pick's line is no check: it is not in the answer's Checked section. Where none
 passes, Evolve's next round starts (or the work kept goes on); else nothing goes in and the recipe stops
 at the step. A candidate whose work was picked takes no more messages. Nothing on disk is deleted by
@@ -271,8 +268,7 @@ does: nothing would tell a later round better, and the Judge reads its candidate
 [Candidates from the chat](../use/candidates.md#evolve).
 
 The step's start says what it can cost at most, from the recipe's own numbers: "At most, each time the
-recipe comes to it: 6 agent runs (2 candidates × 3 rounds), 3 Judge requests and each test command runs
-up to 9 times: once for each candidate and once on the starting code, every round." No Reviewer looks
+recipe comes to it: 6 agent runs (2 candidates × 3 rounds) and 3 Judge requests." No Reviewer looks
 before the pick (since 0.2.0): a recipe that wants a review draws a Reviewer step after the candidates,
 and the Orchestrator decides what of the lead's branch it takes in.
 

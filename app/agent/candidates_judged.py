@@ -283,7 +283,7 @@ def _texts(runner: "AgentRunner", run_id: str, seed: dict, agent: str) -> dict[s
 def changes_of(
     runner: "AgentRunner", child: "Ctx", copy: copies.Copy, seeded: dict, moved: list[str]
 ) -> tuple[list[Change], tuple[str, ...], list[Change] | None, frozenset[str] | None]:
-    """What `CandidatesMixin._evidence` reads of a candidate before its tests run: its change
+    """What `CandidatesMixin._evidence` reads of a candidate: its change
     since its seed (`seeded`, `moved`), the changed files its project's measure command names, and
     - in an Evolve round after work was kept - its change since the step's start (`remember`),
     the start its test files are old against (`candidates._test_changed`). None for that: one

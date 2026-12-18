@@ -58,7 +58,7 @@ def no_card(snap):
         ([c("A", 50), c("B", 80)], [], "KOLONİ's pick: B, because it has the highest score"),
         # one alone passed: no Judge
         (
-            [c("A", 90, ev("failed", new=1)), c("B")],
+            [c("A", 90, ev(nothing=True)), c("B")],
             [],
             "KOLONİ's pick: B, because no other passed KOLONİ's gate",
         ),
@@ -89,7 +89,7 @@ def test_with_no_judges_word_kolonis_own_order_picks():
     )
     level = [c("A"), c("B")]
     assert candidates_pick._chosen(level, [0, 1], None)[1] == (
-        "KOLONİ's pick: A, the first in its order - neither a score nor the tests tell them apart"
+        "KOLONİ's pick: A, the first in its order - neither a score nor a flag tells them apart"
     )
     counted = {"first": "b", "at": 1, "scores": [{"a": 40, "b": 90}]}
     assert candidates_pick._chosen(level, [0, 1], counted)[1] == (

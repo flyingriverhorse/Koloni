@@ -94,6 +94,12 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   On agy in either mode it is looked at as any agy agent that may change the project, so a file
   someone else changes in the project while it runs can be put down to it
   ([The review](../use/checked.md#the-review)).
+- **KOLONİ runs no test of a candidate's.** A step of Candidates or Evolve, and `/candidates` or `/evolve` in a
+  chat, no longer run the project's tests in each candidate's copy: a candidate whose change breaks a test is no
+  longer out of the pick for it, and "tests passed" no longer ranks one above another. The pick goes by the score,
+  the flags, the Judge and the smaller change; what each candidate ran is in its report, with KOLONİ's record of
+  its commands under it. A round kept from before shows its line as it was
+  ([The pick](../use/candidates.md#the-pick)).
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by
   name: reload it.

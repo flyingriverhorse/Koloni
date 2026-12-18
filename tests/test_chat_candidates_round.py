@@ -77,8 +77,9 @@ def test_the_order_names_the_score_as_the_candidates_own_too(make_client, wait_r
         gate.wait_partial()
         back(client, cid, gate, at)
     assert (
-        'A "passed" and a score are said by the candidate\'s own code on its own branch: a flag '
-        "weighs more than either."
+        "A score is printed by the candidate's own code on its own branch: a flag weighs more. "
+        "KOLONİ ran none of their tests - what each ran is in its report and KOLONİ's record "
+        "under it."
     ) in lead_saw(model)
 
 

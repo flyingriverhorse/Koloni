@@ -401,7 +401,7 @@ def test_a_measure_an_agents_command_would_be_asked_about_is_asked_at_full_auto_
     snap = wait_run(client, cid, run_id, timeout=60)
     said = " ".join(t["result"] or "" for t in snap["tool_calls"] if t["name"] == "spawn_agent")
     assert "no score (the measure command was declined)" in said, said
-    assert "neither a score nor the tests tell them apart" in said, said
+    assert "neither a score nor a flag tells them apart" in said, said
 
 
 def test_a_candidate_whose_measure_fails_is_left_out(make_client, wait_run, project_dir):
@@ -515,7 +515,7 @@ def test_with_no_score_and_no_judge_kolonis_order_picks_with_no_card(
         in said
     ), said
     assert (
-        "KOLONİ's pick: Coder, the first in its order - neither a score nor the tests tell them "
+        "KOLONİ's pick: Coder, the first in its order - neither a score nor a flag tells them "
         "apart. Judge not asked: no model can be asked." in said
     ), said
     assert (project_dir / "a.py").read_text(encoding="utf-8") == "x\n"

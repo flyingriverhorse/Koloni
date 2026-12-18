@@ -55,13 +55,13 @@ def test_a_test_file_an_earlier_round_wrote_is_the_candidates_own_and_no_flag():
     now = Change("test_g.py", True, False, OWN_TESTS, BETTER)  # (there at the round's start)
     since = [Change("test_g.py", False, False, None, BETTER)]  # (not at the step's)
     assert flags([now], since) == ()
-    found = candidates.evidence_of([now], [], {}, since=since)
+    found = candidates.evidence_of([now], since=since)
     assert found["test_files"] == {"new": 1, "changed": 0, "deleted": 0}
     assert candidates.said(found) == "1 file, +0 −0; new tests: 1"
     assert candidates.flagless(Candidate("Coder 3", True, None, found))
     # The start not known (one round, a restart, a row from before it): old, as before.
     assert flags([now], None) == ("changed a test file",)
-    assert candidates.evidence_of([now], [], {})["test_files"]["changed"] == 1
+    assert candidates.evidence_of([now])["test_files"]["changed"] == 1
 
 
 def test_a_round_cannot_launder_an_old_test_changed_under_appended_ones():
@@ -128,7 +128,7 @@ def test_an_old_test_file_the_work_kept_deleted_and_a_later_round_wrote_again_is
     assert flags([now], None) == ()  # (the round's start alone: a new test file)
     since = [Change("test_a.py", True, False, TESTS, WEAKER)]
     assert flags([now], since) == ("changed a test file",)
-    found = candidates.evidence_of([now], [], {}, since=since)
+    found = candidates.evidence_of([now], since=since)
     assert found["test_files"] == {"new": 0, "changed": 1, "deleted": 0}
     # Written again as it was: not named since the step's start - old, read as at the round's
     # start, where it was not there: a change (fail closed).
