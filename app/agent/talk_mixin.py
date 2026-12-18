@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, or_, select, update
 
 from app import git
-from app.agent import candidates_plans, message_modes
+from app.agent import candidates_plans, lead_questions, message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.chat_rows_mixin import ASK_ME_SAID, SAID_PROPERTY
 from app.agent.ctx import Ctx, announce
@@ -372,6 +372,7 @@ class TalkMixin:
         )
         schemas = [capped(s, cap) if s["function"]["name"] == "run_command" else s for s in schemas]
         schemas = knows.one_look_up(schemas)  # (one look-up tool)
+        schemas = lead_questions.offered(ctx, schemas)  # (a sub-agent's ask_user)
         # (with the To-do list's tools: the jobs go onto it)
         at = next(
             (i + 1 for i, s in enumerate(schemas) if s["function"]["name"] == "assess_task"),
@@ -600,6 +601,8 @@ class TalkMixin:
             raise ToolError(f"a message has at most {MAX_MESSAGE_CHARS} characters")
         if to.casefold() == ctx.name.casefold():
             raise ToolError("you cannot message yourself")
+        if (given := lead_questions.answered(self, ctx, to, body)) is not None:
+            return "succeeded", given  # (its answer to a question that waits for it)
         handed_files = self._named_files(ctx, args.get("attachments"))
         reachable = self._reachable(ctx)
         match = next((m for m in reachable if m[0].name.casefold() == to.casefold()), None)
@@ -742,8 +745,6 @@ class TalkMixin:
                 raise ToolError(f"{target.name} can no longer be messaged by you")
             else:
                 status, result = await self._reply_turn(ctx, target, now_kind, body)
-                if status == "succeeded":
-                    await self._add_to_guide(ctx, target, call_id, result)
                 if not self._is_above(target.agent_id, ctx):
                     return self._reply_read(ctx, call_id, status, result)
         return status, result

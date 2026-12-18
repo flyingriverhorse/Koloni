@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select, update
 
-from app.agent import candidates_plans, chat_candidates
+from app.agent import candidates_plans, chat_candidates, lead_questions
 from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.living_mixin import USERS_STOP, _opened_by
@@ -776,9 +776,11 @@ class AtWorkMixin:
 
     def _word_in(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether a word of the user's waits in this Orchestrator's turn, unread: one sent
-        into it, or one about an agent that hears nothing (`_told_lead_word`)."""
+        into it, one about an agent that hears nothing (`_told_lead_word`) - or a question."""
         return not (ctx.depth or ctx.answering or ctx.discussion) and bool(
-            self._unheard.get(ctx.run_id) or self._told_lead_unread(ctx.run_id)
+            self._unheard.get(ctx.run_id)
+            or self._told_lead_unread(ctx.run_id)
+            or lead_questions.unread(self, ctx)
         )
 
     def _word_comes(self: "AgentRunner", ctx: Ctx) -> "asyncio.Future[bool]":
@@ -1347,9 +1349,8 @@ class AtWorkMixin:
 
     def _close_cards(self: "AgentRunner", run_id: str, agents: list[str], word: str) -> None:
         """The recipe cards these agents' calls wait on, answered `word` by KOLONİ - not the
-        user's answer (`_who_answered`)."""
-        if not agents:
-            return
+        user's answer (`_who_answered`); and their questions with the Orchestrator closed."""
+        lead_questions.stopped(self, agents)
         with self._factory() as session:
             asked = session.scalars(
                 select(Question.id)
@@ -1465,7 +1466,7 @@ class AtWorkMixin:
                     at=since.replace(tzinfo=UTC).astimezone().strftime("%H:%M"),
                     minutes=max(0, int((at - since).total_seconds() // 60)),
                     later=", in the background" if one.id in later else "",
-                    waits=waits[one.id] or "unknown",
+                    waits=lead_questions.waits(self, one.id) or waits[one.id] or "unknown",
                     said=_last_said(last.get(one.id)),
                 )
                 + marks[one.id]

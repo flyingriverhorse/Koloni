@@ -467,6 +467,9 @@ class MemoryMixin:
             self._answering[target.agent_id] = previous
         # The sender goes nowhere until the turn is over (`app.workspace.claims`).
         self.claims.awaiting(ctx.agent_id, target.agent_id)
+        waited = left is None and not ctx.depth  # (the Orchestrator hears no question of it now)
+        if waited:
+            self._waited_on.add(target.agent_id)
         try:
             async with self._working(turn):
                 self._reply_turn_start(ctx, target, kind)
@@ -494,6 +497,8 @@ class MemoryMixin:
             raise
         finally:
             self._in_reply.discard(target.agent_id)
+            if waited:
+                self._waited_on.discard(target.agent_id)
             self.claims.returned(ctx.agent_id, target.agent_id)
             if kind == "answer":
                 # It only answered: it is what it was, also when Stop cut the answer short.

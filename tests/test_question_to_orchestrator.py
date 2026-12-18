@@ -1,0 +1,373 @@
+"""k-soru A (0.2.1): a sub-agent's question goes to the Orchestrator in its own session, as a
+subagent's does in a Claude Code session - it answers with message_agent (its own words, never the
+user's), or asks the user itself. It never waits silently: where the Orchestrator cannot hear it,
+can not be woken for it, reads it and does not answer, or its turn ends with it, the question is
+the user's card (`lead_questions`)."""
+
+import asyncio
+import shutil
+import time
+
+import pytest
+
+from app.agent.lead_questions import LEAD_ANSWER, QUESTION_YOURS
+from app.agent.push_words import timeline
+from app.db.models import Question
+from app.teams.team import quoted
+from tests.conftest import answer_question, scaled
+from tests.test_background_spawn import bg
+from tests.test_chat_flow import text
+from tests.test_spawn import begin, call, step
+from tests.test_take_in_scenarios import ready
+
+
+def until(check, seconds=20.0):
+    deadline = time.monotonic() + scaled(seconds)
+    while not (seen := check()):
+        assert time.monotonic() < deadline, "never came"
+        time.sleep(0.02)
+    return seen
+
+
+def when(check, result):
+    """A scripted step taken once `check()` holds (looked at in the app's own loop)."""
+
+    async def held(on_delta):
+        deadline = asyncio.get_running_loop().time() + scaled(20)
+        while not check():
+            assert asyncio.get_running_loop().time() < deadline, "the step's moment never came"
+            await asyncio.sleep(0.01)
+        if result.content:
+            await on_delta(result.content)
+        return result
+
+    return held
+
+
+def ask(question="Strict or lenient?", options=("strict", "lenient"), id="q1"):
+    return step(call("ask_user", {"question": question, "options": list(options)}, id))
+
+
+def tell(to, message, id="m1"):
+    return step(call("message_agent", {"to": to, "message": message}, id))
+
+
+def snap_of(client, cid):
+    return client.get(f"/api/conversations/{cid}").json()
+
+
+def result_of(snap, call_id):
+    return next(t for t in snap["tool_calls"] if t["provider_call_id"] == call_id)
+
+
+def made(make_client, script, holder):
+    """`make_client` whose runner `holder` names, for the scripted steps that look at it."""
+    client, model = make_client(script)
+    holder["runner"] = client.app.state.runner
+    return client, model
+
+
+def asked(holder):
+    """Whether a question waits with the Orchestrator now."""
+    return lambda: bool(holder["runner"]._to_lead)
+
+
+def test_the_orchestrator_answers_at_its_steps_in_its_own_words(make_client, wait_run, project_dir):
+    holder: dict = {}
+    client, model = made(
+        make_client,
+        {
+            "Lead": [
+                step(bg("Coder", "review", "s1")),
+                when(asked(holder), tell("Coder", "Strict.")),
+                text("Coder goes on strictly."),
+                text("Coder is done."),
+            ],
+            "Coder": [ask(), text("Reviewed strictly.")],
+        },
+        holder,
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    # (the asker's call: the Orchestrator's words, said as its own - no question on record)
+    assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(answer=quoted("Strict."))
+    assert result_of(snap, "m1")["result"] == "answered: Coder has your answer and goes on."
+    assert snap["questions"] == []
+    # (on the page: the question to it and its answer, as two channel rows)
+    rows = [(c["content"], c["kind"]) for c in snap["channel_messages"]]
+    assert ("Strict or lenient?", "note") in rows and ("Strict.", "note") in rows, rows
+    # (the note it was handed: the question quoted as data, how to answer)
+    note = next(
+        m["content"]
+        for m in model.calls_of["Lead"][2]
+        if "asks you (ask_user)" in str(m["content"])
+    )
+    assert '"Strict or lenient?"' in note and "message_agent to Coder" in note
+    assert 'Never answer "ask the user"' in note
+    # (the Orchestrator's answer is not among the user's words the push judge is given)
+    factory = client.app.state.runner._factory
+    with factory() as session:
+        said = timeline(session, cid)
+        assert not session.query(Question).count()
+    assert not [one for one in said if "Strict." in str(one)], said
+
+
+def lead_waits(holder):
+    """Whether the Orchestrator waits now for its agents (`_each_back`, `_held_for_work`)."""
+
+    def check():
+        runner = holder["runner"]
+        return any(runner._out.get(c.agent_id) for c in runner._ctxs.values() if not c.depth)
+
+    return check
+
+
+def answered_over(holder):
+    """Whether an answer of the chat is over while an agent of it works on."""
+    return lambda: bool(holder["runner"]._answer_over)
+
+
+def pending(client, cid):
+    return [q for q in snap_of(client, cid)["questions"] if q["status"] == "pending"]
+
+
+def lines(snap):
+    return [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+
+
+def settled(client, cid):
+    """The chat once every turn of it is over and no agent of it is at work."""
+    return until(
+        lambda: (
+            (snap := snap_of(client, cid))
+            and all(r["status"] in ("completed", "failed", "cancelled") for r in snap["runs"])
+            and not [a for a in snap["agents"] if a["status"] in ("running", "waiting", "queued")]
+            and snap
+        )
+    )
+
+
+def test_the_orchestrator_waiting_for_its_agents_is_woken_by_the_question(
+    make_client, wait_run, project_dir
+):
+    holder: dict = {}
+    client, model = made(
+        make_client,
+        {
+            "Lead": [
+                step(bg("Coder", "review", "s1")),
+                text("Coder is at work."),
+                tell("Coder", "Lenient."),
+                text("Answered it."),
+                text("Coder is done."),
+            ],
+            "Coder": [when(lead_waits(holder), ask()), text("Reviewed leniently.")],
+        },
+        holder,
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(answer=quoted("Lenient."))
+    assert snap["questions"] == [] and not lines(snap)
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="an agent outlives its answer on a branch")
+def test_an_answer_over_is_woken_for_the_question_and_answers_it(make_client, project_dir):
+    ready(project_dir)  # (git: the Coder works on a branch of its own and outlives the answer)
+    holder: dict = {}
+    client, _model = made(
+        make_client,
+        {
+            "Lead": [
+                step(bg("Coder", "review", "s1")),
+                text("Coder is at work."),
+                tell("Coder", "Strict."),
+                text("Answered it."),
+                text("Coder is done."),
+                text("Read its report."),
+            ],
+            "Coder": [when(answered_over(holder), ask()), text("Reviewed strictly.")],
+        },
+        holder,
+    )
+    cid, _run_id = begin(client, project_dir)
+    snap = settled(client, cid)
+    assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(answer=quoted("Strict.")), snap[
+        "runs"
+    ]
+    assert any(r["woken"] for r in snap["runs"]), snap["runs"]  # (an answer woken for it)
+    assert snap["questions"] == []
+
+
+def test_the_orchestrator_asks_the_user_and_passes_the_answer_on(
+    make_client, wait_run, project_dir
+):
+    holder: dict = {}
+    client, model = made(
+        make_client,
+        {
+            "Lead": [
+                step(bg("Coder", "review", "s1")),
+                when(asked(holder), ask("How strict, for the Coder?", (), id="lq")),
+                tell("Coder", "Strict - the user's answer."),
+                text("Passed it on."),
+                text("Coder is done."),
+            ],
+            "Coder": [ask(), text("Reviewed strictly.")],
+        },
+        holder,
+    )
+    cid, run_id = begin(client, project_dir)
+    question = until(lambda: pending(client, cid))[0]
+    # (the card is the Orchestrator's own question - the Coder's is with it, not the user)
+    lead = next(a for a in snap_of(client, cid)["agents"] if a["depth"] == 0)
+    assert (question["agent_id"], question["question"]) == (
+        lead["id"],
+        "How strict, for the Coder?",
+    )
+    answer_question(client, cid, "strict")
+    snap = wait_run(client, cid, run_id)
+    assert result_of(snap, "lq")["result"] == "The user answered: strict"
+    assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(
+        answer=quoted("Strict - the user's answer.")
+    )
+
+
+def test_an_orchestrator_that_waits_on_the_askers_branch_leaves_it_to_the_user_at_once(
+    make_client, wait_run, project_dir
+):
+    client, model = make_client(
+        {
+            "Lead": [
+                step(
+                    call("spawn_agent", {"role": "Coder", "task": "t", "background": False}, "s1")
+                ),
+                text("Coder is done."),
+            ],
+            "Coder": [ask(), text("Reviewed strictly.")],
+        }
+    )
+    cid, run_id = begin(client, project_dir)
+    question = until(lambda: pending(client, cid))[0]
+    coder = next(a for a in snap_of(client, cid)["agents"] if a["name"] == "Coder")
+    assert question["agent_id"] == coder["id"]
+    assert not client.app.state.runner._to_lead  # (never put to the Orchestrator)
+    answer_question(client, cid, "strict")
+    snap = wait_run(client, cid, run_id)
+    assert result_of(snap, "q1")["result"] == "The user answered: strict"
+    assert not lines(snap)  # (no "did not answer": it was never asked)
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="an agent outlives its answer on a branch")
+def test_no_answer_can_be_woken_for_it_and_it_is_the_users(make_client, project_dir):
+    ready(project_dir)
+    holder: dict = {}
+    client, _model = made(
+        make_client,
+        {
+            "Lead": [step(bg("Coder", "review", "s1")), text("Coder is at work.")],
+            "Coder": [when(answered_over(holder), ask()), text("Reviewed strictly.")],
+        },
+        holder,
+    )
+    # (as for agy, or no Orchestrator it could run on: `_wake` says why none woke)
+    holder["runner"]._lead_wakes = lambda session, conversation: None
+    cid, _run_id = begin(client, project_dir)
+    question = until(lambda: pending(client, cid))[0]
+    assert question["question"] == "Strict or lenient?"
+    assert QUESTION_YOURS.format(name="Coder") in lines(snap_of(client, cid))
+    answer_question(client, cid, "strict")
+    snap = settled(client, cid)
+    assert result_of(snap, "q1")["result"] == "The user answered: strict"
+
+
+@pytest.mark.parametrize("said", ["Ask the user to specify the strictness.", "I'll leave it."])
+def test_an_orchestrator_that_reads_it_and_ends_without_an_answer_leaves_it_to_the_user(
+    make_client, wait_run, project_dir, said
+):
+    # G78 (live): "ask the user to specify" twice, the question never reached the user, the Coder
+    # ended Blocked. Said in its own words, not with message_agent: the card is the user's.
+    holder: dict = {}
+    client, model = made(
+        make_client,
+        {
+            "Lead": [
+                step(bg("Coder", "review", "s1")),
+                when(asked(holder), step(call("list_dir", {"path": "."}, "l1"))),
+                text(said),
+                text("Coder is done."),
+            ],
+            "Coder": [ask(), text("Reviewed strictly.")],
+        },
+        holder,
+    )
+    cid, run_id = begin(client, project_dir)
+    question = until(lambda: pending(client, cid))[0]
+    assert question["question"] == "Strict or lenient?"
+    assert QUESTION_YOURS.format(name="Coder") in lines(snap_of(client, cid))
+    answer_question(client, cid, "strict")
+    snap = wait_run(client, cid, run_id)
+    assert result_of(snap, "q1")["result"] == "The user answered: strict"
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+
+
+def test_ask_the_user_sent_as_its_answer_is_its_answer_not_a_silent_one(
+    make_client, wait_run, project_dir
+):
+    holder: dict = {}
+    client, model = made(
+        make_client,
+        {
+            "Lead": [
+                step(bg("Coder", "review", "s1")),
+                when(asked(holder), tell("Coder", "ask the user to specify")),
+                text("Told it."),
+                text("Coder is done."),
+            ],
+            "Coder": [ask(), text("Asked again - nothing to go on.")],
+        },
+        holder,
+    )
+    cid, run_id = begin(client, project_dir)
+    snap = wait_run(client, cid, run_id)
+    # (the Coder is not left waiting: it has the Orchestrator's words and goes on)
+    assert result_of(snap, "q1")["result"] == LEAD_ANSWER.format(
+        answer=quoted("ask the user to specify")
+    )
+    coder = next(a for a in snap["agents"] if a["name"] == "Coder")
+    assert coder["status"] == "completed"
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="an agent outlives its answer on a branch")
+def test_the_orchestrators_turn_ending_with_the_question_unread_leaves_it_to_the_user(
+    make_client, project_dir
+):
+    ready(project_dir)
+    holder: dict = {}
+
+    async def fails(on_delta):
+        deadline = asyncio.get_running_loop().time() + scaled(20)
+        while not holder["runner"]._to_lead:
+            assert asyncio.get_running_loop().time() < deadline
+            await asyncio.sleep(0.01)
+        raise RuntimeError("the model is gone")
+
+    client, _model = made(
+        make_client,
+        {
+            "Lead": [step(bg("Coder", "review", "s1")), fails],
+            "Coder": [ask(), text("Reviewed strictly.")],
+        },
+        holder,
+    )
+    cid, run_id = begin(client, project_dir)
+    question = until(lambda: pending(client, cid))[0]
+    snap = snap_of(client, cid)
+    assert snap["runs"][0]["status"] == "failed", snap["runs"]
+    assert question["question"] == "Strict or lenient?"
+    assert QUESTION_YOURS.format(name="Coder") in lines(snap)
+    answer_question(client, cid, "strict")
+    snap = settled(client, cid)
+    assert result_of(snap, "q1")["result"] == "The user answered: strict"

@@ -50,7 +50,6 @@ from app.agent.summary import (
 from app.agent.take_in_mixin import NO_PLACE_WHY
 from app.agent.words import (
     AGENT_TERMINAL,
-    ANSWER_PREFIX,
     MAX_WHAT,
     MAX_WHY,
     NOT_WORK,
@@ -64,7 +63,7 @@ from app.agent.words import (
     TEAM_STOPPED,
     TURN_ANSWERED,
 )
-from app.api.usage import over_month, past_its_limit
+from app.api.usage import past_its_limit
 from app.checked import ledger
 from app.checked.proof import PROOF_CALL
 from app.db.models import (
@@ -82,7 +81,7 @@ from app.db.models import (
 from app.db.settings_models import app_settings
 from app.judge import injection
 from app.llm import raw
-from app.llm.limits import another_account, has_room
+from app.llm.limits import another_account
 from app.llm.limits import window as limit_window
 from app.llm.model_client import EFFORTS, ModelClient, ModelUnavailable, ToolCallRequest
 from app.llm.providers import (
@@ -95,9 +94,7 @@ from app.llm.providers import (
     per_token,
     stand_in,
 )
-from app.memory import knowledge, knows
 from app.shapes.schemas import WhoCandidates
-from app.shapes.serialize import question_out
 from app.teams import candidates_apart, handoff, recipe_run, team_requests
 from app.teams.recipes import model_refused
 from app.teams.roles import (
@@ -157,13 +154,6 @@ CANT_RUN_ON = {
 }
 
 SPAWN_WORDS = {"Approve": "approve", "Reject": "reject"}
-
-# The Orchestrator's no to a sub-agent the user would have been asked about.
-LEAD_DECLINED = (
-    "rejected: the Orchestrator, answering for the user, declined to open it: {why} This is "
-    "not a tool error: do not try to open it again. Do the work yourself if you can, or stop "
-    "and leave it for the user."
-)
 
 CHANGES_ASKED = "The user's words at the card, asking for changes to this work:"
 
@@ -1485,8 +1475,6 @@ class SpawnMixin:
             )
         finally:
             takes = self._took.pop(child.agent_id, None)
-        if status == "succeeded":
-            await self._add_to_guide(ctx, child, call_id, result)
         unmoved = self._said_with_result(
             child,
             role,
@@ -1695,46 +1683,6 @@ class SpawnMixin:
                 left=", ".join(f"{name} ({why})" for name, why in held["left_out"].items()),
             )
         return unmoved
-
-    async def _add_to_guide(
-        self: "AgentRunner", ctx: Ctx, expert: Ctx, call_id: str, said: str
-    ) -> None:
-        """An expert that may search while answering ends with "Add this to the guide?", not its
-        caller's to answer (who opened or messaged it): a card under the call asks the user - at
-        Full auto the Orchestrator may answer (`_lead_answers`); the word, and who gave it, goes to
-        that caller, and to the Orchestrator too where the caller is a sub-agent (`_users_card`)."""
-        if knowledge.ADD not in said:
-            return
-        with self._factory() as session:
-            known = knows.known_here(
-                session,
-                find_role(session, expert.role),
-                session.get_one(Conversation, expert.cid).project_id,
-            )
-            if not (known or {}).get("search_answering"):
-                return
-        ids: list[str] = []
-        try:
-            _status, word = await self._ask_user(
-                ctx,
-                call_id,
-                {
-                    "question": f"{expert.name} found it on the web: {knowledge.ADD} (It is added "
-                    "when it next learns.)",
-                    "options": ["Add", "Not now"],
-                },
-                leave=True,
-                ids=ids,
-                kind="card",
-            )  # (the Orchestrator's at Full auto)
-        except _NobodyToAsk:
-            return
-        self._users_card(
-            ctx,
-            f"{expert.name}: {knowledge.ADD}",
-            word.removeprefix(ANSWER_PREFIX),
-            self._who_answered(ctx, ids),
-        )
 
     @staticmethod
     async def _diff_for_review(copy: copies.Copy) -> str:
@@ -2254,16 +2202,14 @@ class SpawnMixin:
         self: "AgentRunner", ctx: Ctx, child: Ctx, told: asyncio.Future | None, declined: str
     ) -> tuple[str, str] | None:
         """`_see_through`'s card: the word on the sub-agent - None for a yes, else what its
-        opener is told of the no (the Orchestrator's for the user: `LEAD_DECLINED`)."""
+        opener is told of the no."""
         if told is not None:
             told.set_result(SPAWN_PROPOSED.format(name=child.name))
-        decision, lead_why = await self._spawn_word(ctx, child, went_on=told is not None)
+        decision = await self._spawn_word(ctx, child, went_on=told is not None)
         if decision == "reject":
             # On record at once; the opener then takes its place again to go on.
             self._set_agent(ctx.cid, child.agent_id, ended_at=now(), status="rejected")
             await self._settle(ctx)
-            if lead_why:
-                declined = LEAD_DECLINED.format(why=lead_why[0])
             return "denied", declined + await self._declined(ctx, child)
         return None
 
@@ -2323,79 +2269,15 @@ class SpawnMixin:
         self._channel(ctx, child.agent_id, ctx.agent_id, "report", result, did)
         return "failed", result
 
-    async def _spawn_word(
-        self: "AgentRunner", ctx: Ctx, child: Ctx, went_on: bool
-    ) -> tuple[str, list[str]]:
-        """The word on a proposed sub-agent's card - approve or reject - and, where the Orchestrator
-        answered for the user, its why. It may answer only for an agent on its role's own model with
-        no reason on record (no pick, tier, move or third opening), whose provider has room, the
-        project within its month's budget - under Away, or after the app's away minutes where
-        `when_away` is "lead" (`_decide_after`). `went_on`: its opener, a
-        CLI answered at once, goes on meanwhile and waits for nothing here."""
+    async def _spawn_word(self: "AgentRunner", ctx: Ctx, child: Ctx, went_on: bool) -> str:
+        """The user's word on a proposed sub-agent's card - approve or reject: theirs alone.
+        `went_on`: its opener, a CLI answered at once, goes on meanwhile and waits for nothing
+        here."""
         future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
         self._spawn_decisions[child.agent_id] = future
         self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
         with self._factory() as session:
-            opened = session.get_one(Agent, child.agent_id)
-            # Only on what its role runs on unasked: another model - picked, a tier the
-            # opener gave, one moved to - may cost money, and is the user's to say. And
-            # only while that provider has room (wherever there is a subscription or a
-            # credit that is enough, it may be used; an unknown must not
-            # block an API key whose credit KOLONİ cannot read): known at its plan's limit
-            # with no credits to run on, used up or out of credits, or - nothing known - its
-            # last run not ended well (`has_room`), or the project over its month's budget,
-            # and the card waits for the user. (One past the limit the user set for it is not
-            # opened at all: `past_its_limit` in `_spawn_one`.)
-            conversation = session.get_one(Conversation, ctx.cid)
-            own = would_run(
-                session, find_role(session, child.role), conversation, tools=child.tools
-            )
-            kind = (
-                None
-                if opened.chosen
-                or opened.chosen_why
-                or (own.provider.id, own.model_id) != (child.provider_id, child.model_name)
-                or (
-                    has_room(
-                        session,
-                        own.provider,
-                        self.providers.limits.last(own.provider),
-                        never_ran_is_room=True,
-                        model=own.model_id,
-                    )
-                    is None
-                    or over_month(session)
-                )
-                else "spawn"
-            )
-            call_id, reason = opened.tool_call_id, opened.chosen_why
-        asked = f"Open {child.name or child.role} for this task? {(child.task or '')[:600]}"
-        lead_why: list[str] = []
-
-        def lead_says(answer: str, why: str) -> None:
-            # On record as a card of KOLONİ's the Orchestrator answered.
-            with self._factory() as session:
-                question = Question(
-                    run_id=ctx.run_id,
-                    agent_id=ctx.agent_id,
-                    tool_call_id=call_id,
-                    question=asked,
-                    options=list(SPAWN_WORDS),
-                    leave=True,
-                    status="answered",
-                    answer=answer,
-                    created_at=(at := now()),
-                    answered_at=at,
-                    lead_why=why,
-                )
-                session.add(question)
-                session.commit()
-                payload = question_out(question)
-            self.bus.emit(ctx.cid, ctx.run_id, "question.created", payload)
-            lead_why.append(why)
-            future.set_result(SPAWN_WORDS[answer])
-
-        stand_down = self._lead_may_answer(ctx, kind, asked, list(SPAWN_WORDS), future, lead_says)
+            reason = session.get_one(Agent, child.agent_id).chosen_why
         try:
             # No place is taken back for a yes: the wait for the sub-agent follows
             # at once (nothing is awaited in between), and the place is the
@@ -2405,10 +2287,9 @@ class SpawnMixin:
             self._paid_heard(child.agent_id, decision == "approve")
             self._third_heard(child, decision == "approve", reason)
         finally:
-            stand_down()
             self._spawn_decisions.pop(child.agent_id, None)
             self._update_run(ctx.run_id, ctx.cid, status="running")
-        return decision, lead_why
+        return decision
 
     def _paid_heard(self: "AgentRunner", agent_id: str, yes: bool) -> None:
         """The user's word on a card PAID_SWITCH asked: kept for the turn and that provider -

@@ -69,6 +69,7 @@ from app.agent import (
     candidates_plans,
     card_closed,
     chat_rows_mixin,
+    lead_questions,
     reproduce_step,
 )
 from app.agent.approvals_mixin import LEAVE_REJECTED as LEAVE_REJECTED
@@ -1324,6 +1325,10 @@ class AgentRunner(
         self._native_in: dict[str, int] = {}  # (`_native_looks`)
         # Sub-agents whose opener went on beside them (`_see_through`), until the turn's end.
         self._went_on: set[str] = set()
+        # ...and of those, the ones the Orchestrator waits for now, in a reply turn (`_reply_turn`);
+        # a sub-agent's question with the Orchestrator, by its asker (`lead_questions`).
+        self._waited_on: set[str] = set()
+        self._to_lead: dict[str, lead_questions._Asked] = {}
         self._later_work: dict[str, list[tuple[str, str, str, asyncio.Future]]] = {}
         self._noting: set[asyncio.Future] = set()  # the Scout's proposals (`_propose_tasks`)
         self._telling: set[asyncio.Future] = set()  # `_tell_hands_on`'s
@@ -1507,6 +1512,7 @@ class AgentRunner(
                 self.start_next(t.cid)
         finally:
             self._shut_door(run_id, t.cid)  # (a word no step read goes on in its own turn)
+            lead_questions.turn_over(self, run_id, t.cid)  # (a question it held: the user's)
             ended_later = [*t.later, *self._forget_turn(run_id, t.cid)]
             if t.idle is not None:
                 t.idle.set()

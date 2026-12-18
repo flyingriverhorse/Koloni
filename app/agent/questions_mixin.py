@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import object_session
 
+from app.agent import lead_questions
 from app.agent.cards import _answer, lead_pick
 from app.agent.ctx import Ctx
 from app.agent.words import (
@@ -151,8 +152,9 @@ class QuestionsMixin:
         call_id: str,
         args: dict,
     ) -> tuple[str, str]:
-        """An agent's own ask_user. The Orchestrator's waits for the user; the Orchestrator may
-        answer its sub-agents'. The same words and options, answered twice in
+        """An agent's own ask_user. The Orchestrator's waits for the user; a sub-agent's is the
+        Orchestrator's to answer or ask the user (`lead_questions`). The same words and options,
+        answered twice in
         the turn, are not asked a third time: the agent is told the answer stands
         (`ASKED_AGAIN`). Asked `signs.STOP_AT` times, the agent stops (`ASKED_STOPPED`), watched
         or not."""
@@ -179,10 +181,14 @@ class QuestionsMixin:
                 )
                 self._stopped_by_koloni(ctx)
             return "failed", ASKED_AGAIN.format(count=count, answer=quoted(answer[:300]))
+        # A sub-agent's goes to the Orchestrator first (`lead_questions`); the user's card where
+        # the Orchestrator cannot hear it or did not answer.
+        if ctx.depth and (lead := await lead_questions.ask(self, ctx, text, options)) is not None:
+            if lead[0] == "succeeded":
+                asked[key] = (count + 1, lead[2])
+            return lead[0], lead[1]
         ids: list[str] = []
-        status, output = await self._ask_user(
-            ctx, call_id, args, ids=ids, kind="ask_user" if ctx.depth else None
-        )
+        status, output = await self._ask_user(ctx, call_id, args, ids=ids)
         with self._factory() as session:
             given = session.get_one(Question, ids[0]).answer
         if given is not None:
