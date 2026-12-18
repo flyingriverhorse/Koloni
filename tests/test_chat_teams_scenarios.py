@@ -244,7 +244,10 @@ def test_the_lead_picks_teams_it_may_pick_with_a_reason_and_is_held_to_them(
         (teams["Docs"]["id"], recipe(client, "Review only")["id"], "lead", "it is a text to check")
     ]
     ((status, said),) = spawned(snap)
-    assert status == "failed" and "Docs" in said
+    # (Held to its picks' leads until k-tarif - "open Docs lead"; a recipe refuses nothing now: the
+    # Coder, a built-in role, is the Orchestrator's own, in no team's row.)
+    assert status == "succeeded", said
+    assert not (chat["teams"][0]["state"] or {}).get("agents")
     # To Manual, the Lead's picks stay, the user's now to change.
     moved = client.patch(
         f"/api/conversations/{cid}", json={"teams_mode": "manual"}, headers=OWN
@@ -391,12 +394,13 @@ def test_no_recipe_in_one_chat_leaves_the_teams_default_to_the_others(
 ):
     """K-tarifsiz: a chat's "No recipe" runs its team with none - not its default, which 0103
     gives Docs - while another chat with the team still runs by that default."""
-    client, _model = make_client(
+    client, model = make_client(
         [
             step(call("spawn_agent", {"role": "Translator", "task": "translate it"}, "s1")),
             text("translated"),
             text("done"),
             step(call("spawn_agent", {"role": "Translator", "task": "translate it"}, "s2")),
+            text("translated"),
             text("done"),
         ]
     )
@@ -442,7 +446,15 @@ def test_no_recipe_in_one_chat_leaves_the_teams_default_to_the_others(
     ).json()["run"]["id"]
     snap = wait_run(client, other, run_id)
     ((status, said),) = spawned(snap)
-    assert status == "failed" and "open Docs lead" in said, said  # (it runs the recipe's steps)
+    # (Refused until k-tarif - "open Docs lead": the Orchestrator is told the team runs by its
+    # default under its lead, and is no longer held to it.)
+    assert status == "succeeded", said
+    told = next(
+        t["function"]["description"]
+        for t in model.tool_args[3]
+        if t["function"]["name"] == "spawn_agent"
+    )
+    assert "the Docs team works by its" in told and "open Docs lead" in told, told
     assert snap["conversation"]["teams"][0]["no_recipe"] is False
     # As a folder's default, a new chat there starts with it.
     pid = snap["conversation"]["project_id"]

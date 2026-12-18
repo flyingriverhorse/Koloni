@@ -146,9 +146,11 @@ recipe kept in the folder travels with the project, but only recipes kept in KOL
 
 A recipe always runs under its team's lead, one team in the chat too and with the lead switched off
 on the Agents page: the Orchestrator opens the lead with your message, and the lead opens each step's
-roles in the drawing's order. **The recipe is the lead's instructions: KOLONİ refuses no order of work.**
-It shows where the work is - the strip on the Canvas -, says what it measured (above), and keeps what
-was decided otherwise on record:
+roles in the drawing's order. **The recipe is the lead's instructions: KOLONİ refuses no role and no
+order of work for it.** (What still holds is counted, not judged: a step opens at most the agents it
+draws, and a branch KOLONİ stopped in a "first one done" race is not opened again in that turn.) It
+shows where the work is - the strip on the Canvas -, says what it measured (above), and keeps what was
+decided otherwise on record:
 
 - a role a step does not name, opened by the lead (or the Orchestrator), works as the row's agent in
   no step - drawn under the lead, not in a step's column -, its task saying why (the lead is told to

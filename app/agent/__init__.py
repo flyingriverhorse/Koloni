@@ -5641,6 +5641,8 @@ class AgentRunner(
             entry["changed"] = changed
             if entry["step"] == "reproduce":  # (its record for the step after it: `fixed_before`)
                 state["unshown"] = unshown
+                if unshown:  # (and the row's why: the page, the Orchestrator at its end - ROW_LEFT)
+                    state["unchecked"], state["why"] = True, unshown
             if score is not None:  # (with its end, so no pick is made without it)
                 # (Its name, model and round, for the card and the strip.)
                 state.setdefault("scores", {})[child.agent_id] = {

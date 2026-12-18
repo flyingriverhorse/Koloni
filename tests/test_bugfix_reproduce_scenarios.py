@@ -146,6 +146,8 @@ def test_no_failing_test_is_told_to_the_lead_and_to_fix_it_which_starts(
     assert NOT_SHOWN in told(snap, "Debugger")
     assert NOT_SHOWN in agent(snap, "Coder")["task"]
     assert (row(snap)["status"], strip(row(snap))) == ("done", ALL_DONE), row(snap)
+    # (On the row's why too, as before k-tarif: the page shows it, the Orchestrator is told it.)
+    assert row(snap)["why"] == NOT_REPRODUCED, row(snap)
 
 
 def test_a_running_recipe_refuses_no_role_and_opens_its_steps_whatever_team():

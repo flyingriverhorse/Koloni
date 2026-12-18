@@ -734,3 +734,27 @@ test('0.2.0: a recipe’s turn has no Ready for you, and the main check the Orch
   // (Its arrow from the Orchestrator, which took the work in: none from the team's agents, out of their frame.)
   expect(g.edges.filter(edge => edge.target === 'checks:r').map(edge => edge.source)).toEqual(['agent:r'])
 })
+
+test('k-tarif: an agent the lead opened outside the recipe’s steps is drawn in the lead’s column, in no step’s', () => {
+  // (A recipe is its lead's instructions: a role a step does not name opens, as the row's agent in no pass.)
+  const base = row('running', 'Build it', ['lead', 'coder', 'away'])
+  const state = convState({
+    conversation: {
+      ...conversation,
+      teams_mode: 'manual',
+      teams: [{ ...base, state: { ...base.state, passes: [{ part: '1', agents: ['coder'] }] } }],
+    },
+    runs: [run('r')],
+    agents: [
+      agent('r'),
+      agent('r', 'running', { id: 'lead', role_name: 'Web app lead', depth: 1, parent_agent_id: 'r' }),
+      agent('r', 'running', { id: 'coder', role_name: 'Coder', depth: 2, parent_agent_id: 'lead' }),
+      agent('r', 'completed', { id: 'away', role_name: 'Reviewer', depth: 2, parent_agent_id: 'lead' }),
+    ],
+  })
+  const frame = deriveGraph(state).nodes.find(n => n.id === 'team:r:web')!.data as TeamData
+  expect(frame.columns).toEqual([
+    { ids: ['agent:lead', 'agent:away'], atOnce: false },
+    { ids: ['agent:coder'], atOnce: false },
+  ])
+})
