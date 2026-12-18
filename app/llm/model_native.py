@@ -4285,7 +4285,7 @@ def _says_more(request: dict) -> bool:
     """Whether a request of Copilot's says more than a hook's request showed (protocol 4): it
     asks to leave its sandbox, or, of a command, what it may reach or write to - then it is judged
     again, whatever was answered at the hook. (Its word that a part is not read-only is not more:
-    KOLONİ's own read of a command, `reads_here`, is stricter.)"""
+    KOLONİ's own read of a command, `only_reads`, is stricter.)"""
     return (
         bool(request.get("requestSandboxBypass"))
         or request.get("kind") == "shell"

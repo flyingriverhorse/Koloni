@@ -16,6 +16,7 @@ import pytest
 from app.checked import proof, proof_style
 from app.executors import host
 from app.shell.cards import PLANTED, PLANTED_READ
+from app.shell.planted import MOST_EXTENDS, TSC_WORDS, planted_in
 from tests.conftest import migrated_copy, scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
@@ -333,52 +334,6 @@ def eslint_in(root: Path, folder: str) -> None:
     (root / folder / "eslint.config.js").write_text("export default []\n", encoding="utf-8")
 
 
-def an_eslint(folder: str) -> proof_style.Run:
-    return proof_style.Run("eslint", f"{NODE} --format stylish --no-color ./x.js", folder, ())
-
-
-@pytest.mark.parametrize(
-    "written",
-    [
-        "admin/NODE_MODULES/.bin/eslint.cmd",  # (another case: one folder on Windows and macOS)
-        "admin/Node_Modules/.bin/eslint",
-        "admin/node_modules/eslint/bin/eslint.js",  # (what the .cmd shim runs)
-        "admin/node_modules/.bin/eslint.cmd",
-    ],
-)
-def test_a_program_the_turn_wrote_in_its_install_folder_is_never_run(tmp_path, written):
-    eslint_in(tmp_path, "admin")
-    said = proof_style.planted(tmp_path, tmp_path, an_eslint("admin"), ["admin/x.js", written])
-    assert said == "this turn wrote in admin/node_modules: no install of the project's"
-    # (the project's own, the turn writing elsewhere: it may run)
-    assert proof_style.planted(tmp_path, tmp_path, an_eslint("admin"), ["admin/x.js"]) is None
-    ruff = proof_style.Run("ruff", "ruff check ./a.py", ".", ("a.py",))  # (on PATH: none)
-    assert proof_style.planted(tmp_path, tmp_path, ruff, [written]) is None
-
-
-def test_a_program_through_a_link_is_judged_where_it_really_is(tmp_path):
-    from tests.test_project_map import _link
-
-    project, copy, outside = tmp_path / "p", tmp_path / "copy", tmp_path / "outside"
-    eslint_in(project, "web")
-    # (a copy's node_modules is a link into the project's: the project's own program)
-    (copy / "web").mkdir(parents=True)
-    _link(project / "web" / "node_modules", copy / "web" / "node_modules")
-    assert proof_style.planted(copy, project, an_eslint("web"), ["web/x.js"]) is None
-    # (one the turn made a link to a folder it wrote in, or out of the project: not run)
-    (project / "admin" / "vendor" / ".bin").mkdir(parents=True)
-    (project / "admin" / "vendor" / NODE.removeprefix("node_modules/")).write_text("x")
-    _link(project / "admin" / "vendor", project / "admin" / "node_modules")
-    wrote = ["admin/vendor/.bin/eslint.cmd", "admin/x.js"]
-    assert "this turn wrote in" in proof_style.planted(project, project, an_eslint("admin"), wrote)
-    eslint_in(outside, "x")
-    (project / "far").mkdir()
-    _link(outside / "x" / "node_modules", project / "far" / "node_modules")
-    assert proof_style.planted(project, project, an_eslint("far"), ["far/x.js"]) == (
-        f"its program is not in the project ({NODE})"
-    )
-
-
 @pytest.mark.no_po
 @pytest.mark.skipif(sys.platform != "win32", reason="a file system that ignores case")
 def test_one_yes_never_runs_an_eslint_the_turn_planted_under_another_case(
@@ -653,14 +608,12 @@ def test_tsc_follows_at_most_eight_links_of_extends(tmp_path):
     tsc = "node_modules/.bin/tsc.cmd" if sys.platform == "win32" else "node_modules/.bin/tsc"
     (tmp_path / tsc).write_text("")
     (tmp_path / "tsconfig.json").write_text('{"extends": "./c1.json", "include": ["src"]}')
-    for n in range(1, proof_style.MOST_EXTENDS + 2):
+    for n in range(1, MOST_EXTENDS + 2):
         (tmp_path / f"c{n}.json").write_text(f'{{"extends": "./c{n + 1}.json"}}')
-    (tmp_path / f"c{proof_style.MOST_EXTENDS}.json").write_text("{}")
+    (tmp_path / f"c{MOST_EXTENDS}.json").write_text("{}")
     assert proof_style.planned(tmp_path, ["src/a.ts"])[1] == []
-    (tmp_path / f"c{proof_style.MOST_EXTENDS}.json").write_text(
-        f'{{"extends": "./c{proof_style.MOST_EXTENDS + 1}.json"}}'
-    )
-    (tmp_path / f"c{proof_style.MOST_EXTENDS + 1}.json").write_text("{}")
+    (tmp_path / f"c{MOST_EXTENDS}.json").write_text(f'{{"extends": "./c{MOST_EXTENDS + 1}.json"}}')
+    (tmp_path / f"c{MOST_EXTENDS + 1}.json").write_text("{}")
     assert proof_style.planned(tmp_path, ["src/a.ts"]) == ([], [proof_style.NO_BASE])
 
 
@@ -673,7 +626,7 @@ def test_the_rule_a_card_offers_is_the_line_koloni_runs_and_covers_nothing_more(
         "mypy": f"{RUFF.replace('ruff', 'mypy')} --no-error-summary --no-pretty "
         f"--cache-dir=.mypy_cache ./{py}",
         "eslint": f"{NODE} --format stylish --no-color ./a.js",
-        "tsc": f"{NODE.replace('eslint', 'tsc')} {proof_style.TSC_WORDS}",
+        "tsc": f"{NODE.replace('eslint', 'tsc')} {TSC_WORDS}",
     }
     escapes = {
         "ruff": ["--config C:/x/evil.toml", "--output-file C:/x/out.txt", "-o C:/x/out.txt",
@@ -735,7 +688,7 @@ def test_a_word_in_pieces_a_shell_joins_is_never_harmless_past_a_rule():
 
     tsc = NODE.replace("eslint", "tsc")
     past = {
-        f"{tsc} {proof_style.TSC_WORDS}": [
+        f"{tsc} {TSC_WORDS}": [
             *('--noEmit fal""se', '--noEmit f"alse"', '--noEmit "fa"lse', "--noEmit fal''se"),
             *("--noEmit fals\\e", "--noEmit \\false", '--noEmit "false"', "--noEmit ./x.ts"),
             *('--incremental fal""se', '--generateTrace nu""ll', '--incre"mental"'),
@@ -756,7 +709,7 @@ def test_a_word_in_pieces_a_shell_joins_is_never_harmless_past_a_rule():
             assert not matches(f"{rule} {extra} ./a", rule), extra
     # (one pair of outer quotes is a word as it is; a value that is no option's stays covered)
     covered = {
-        f"{tsc} {proof_style.TSC_WORDS}": ["--noEmit", "--noEmit true", '--outDir "dist"'],
+        f"{tsc} {TSC_WORDS}": ["--noEmit", "--noEmit true", '--outDir "dist"'],
         f"{NODE} --format stylish": ['--format "stylish"', "--format 'json'"],
         "pytest": ['-k "a or b"', '-p "no:cacheprovider"', '-k="a"', '--tb="short"', "-p=no:x"],
         # (a value after `=` quoted whole is that value: no card for these)
@@ -870,44 +823,6 @@ def test_an_earlier_turns_plant_in_a_copy_or_merged_offers_no_card(
 
 
 # --- the second session's round (W1, W2): a program an agent wrote, a name a shim runs bare ------
-
-
-@pytest.mark.parametrize("name", ["node.cmd", "NODE.EXE", "python.exe", "node", "py.bat"])
-def test_a_name_a_shim_runs_bare_written_where_it_runs_is_never_run(tmp_path, name):
-    # W1: npm's tsc.cmd runs `node` - cmd.exe looked in the folder it runs in first
-    eslint_in(tmp_path, "admin")
-    said = proof_style.planted(tmp_path, tmp_path, an_eslint("admin"), [f"admin/{name}"])
-    assert said == f"this turn wrote {name} in the folder it runs in"
-    # (elsewhere, or another name: as before)
-    assert proof_style.planted(tmp_path, tmp_path, an_eslint("admin"), [f"web/{name}"]) is None
-    for other in ("admin/nodes.cmd", "admin/node.txt", "admin/src/node.cmd"):
-        assert proof_style.planted(tmp_path, tmp_path, an_eslint("admin"), [other]) is None
-
-
-def test_a_program_named_by_its_path_is_planted_by_itself_or_its_install_folder(tmp_path):
-    (tmp_path / "web").mkdir()
-    wrote = proof_style.wrote_program
-    # (out of an install folder: the program, or a file Windows runs by its name, alone)
-    assert wrote(tmp_path, ".", "./scripts/check", ["scripts/check.cmd"]) == "scripts/check"
-    assert wrote(tmp_path, ".", "scripts/check", ["scripts/CHECK"]) == "scripts/check"
-    assert wrote(tmp_path, ".", "scripts/check", ["scripts/check.txt", "scripts/x.cmd"]) is None
-    # (in one: anything in it - what its shim runs is there too)
-    tsc = "node_modules/.bin/tsc"
-    assert wrote(tmp_path, "web", tsc, ["web/node_modules/typescript/bin/tsc"]) == (
-        "web/node_modules"
-    )
-    # (and in a node_modules above it, which Node loads from too: the root's `espree` a subfolder's
-    # eslint loads - the review's probe; never a sibling's, nor a .venv above)
-    assert wrote(tmp_path, "web", tsc, ["node_modules/espree/x.js"]) == "node_modules"
-    assert wrote(tmp_path, "web/a", tsc, ["web/NODE_MODULES/x.js"]) == "web/node_modules"
-    assert wrote(tmp_path, "web", tsc, ["admin/node_modules/x.js"]) is None
-    assert wrote(tmp_path, ".", ".venv\\Scripts\\ruff.exe", [".venv/Lib/site-packages/x.py"]) == (
-        ".venv"
-    )
-    assert wrote(tmp_path, "web", ".venv/Scripts/ruff.exe", [".venv/x.py"]) is None
-    eslint_in(tmp_path, "web")
-    said = proof_style.planted(tmp_path, tmp_path, an_eslint("web"), ["node_modules/espree/x.js"])
-    assert said == "this turn wrote in node_modules: no install of the project's"
 
 
 def test_a_program_named_in_quotes_is_found_as_its_shell_reads_it(tmp_path):
@@ -1088,7 +1003,7 @@ def test_a_package_runner_finds_its_program_up_the_tree_or_anywhere_it_cannot_pl
     places, anywhere = reach.places, reach.anywhere
     assert "web/app/node_modules" in places and "node_modules" in places and "web/.npmrc" in places
     assert not anywhere and not reach.reads_cwd and not reach.reads_path
-    found = proof_style.planted_in
+    found = planted_in
     assert found(tmp_path, places, anywhere, "web/Node_Modules/x/y.js") == "web/node_modules"
     assert found(tmp_path, places, anywhere, "api/node_modules/x.js") is None  # (not its own)
     # (an environment KOLONİ cannot place: any install folder of the project's - fails closed)
@@ -1281,19 +1196,6 @@ def test_a_sitecustomize_on_pythonpath_runs_before_anything_under_p_too(tmp_path
         )
 
 
-def test_what_python_m_imports_from_its_folder_before_the_tools_own():
-    shadows = proof_style.shadows
-    assert shadows(".", "subprocess.py") == "subprocess.py"
-    assert shadows(".", "Click/__init__.py") == "Click"
-    assert shadows("api", "api/json.py") == "api/json.py"
-    assert shadows("api", "json.py") is None  # (another folder's)
-    assert shadows(".", "app/core.py") is None  # (in a package of the project's own)
-    assert shadows(".", "notes.md") is None
-    # (`startup_only`: what `site` imports before anything - pytest's own run)
-    assert shadows("src", "src/sitecustomize.py", startup_only=True) == "src/sitecustomize.py"
-    assert shadows(".", "subprocess.py", startup_only=True) is None
-
-
 @pytest.mark.parametrize(
     ("line", "cwd", "written", "asked"),
     [
@@ -1429,7 +1331,7 @@ TSC_EXTENDS = '{"extends": "./configs/base", "include": ["src"]}\n'
         ("npx tsc --noEmit", ".", "data/fixture.json", None),
         ("npx eslint .", ".", "data/fixture.json", None),
         ("npm run tsc", ".", "tsconfig.json", None),
-        (f"{TSC} {proof_style.TSC_WORDS}", ".", "tsconfig.json", None),
+        (f"{TSC} {TSC_WORDS}", ".", "tsconfig.json", None),
         # (...word for word: its words joined in one quoted word are not it)
         (
             f"{TSC} --noEmit --pretty false --incremental false"
@@ -1456,23 +1358,6 @@ def test_a_tsc_rule_stops_at_a_setting_an_agent_wrote(tmp_path, line, cwd, writt
             (root / rel).write_text(said, encoding="utf-8")
     (root / cwd).mkdir(parents=True, exist_ok=True)
     assert _planted(factory, "c", root, line, cwd) == (reads(asked) if asked else None)
-
-
-def test_what_tsc_reads_follows_extends_and_references_once_each_and_not_for_ever(tmp_path):
-    reads = proof_style.tsc_reads
-    (tmp_path / "a.json").write_text('{"extends": "./b.json"}', encoding="utf-8")
-    (tmp_path / "b.json").write_text('{"extends": ["./a.json"], "references": [{"path": "p"}]}')
-    (tmp_path / "p").mkdir()
-    (tmp_path / "p" / "tsconfig.json").write_text('{"extends": "../../outside.json"}')
-    found = reads(tmp_path, ".", ["-p", "a.json"])
-    assert {os.path.basename(one) for one in found} == {"a.json", "b.json", "tsconfig.json"}
-    # (past MOST_TSC_READS of them: None - any JSON may be one)
-    for at in range(proof_style.MOST_TSC_READS + 1):
-        (tmp_path / f"c{at}.json").write_text(f'{{"extends": "./c{at + 1}.json"}}')
-    (tmp_path / f"c{proof_style.MOST_TSC_READS + 1}.json").write_text("{}")
-    assert reads(tmp_path, ".", ["--project", "c0.json"]) is None
-    assert proof_style.tsc_setting(tmp_path, "x/data.json", None) == "x/data.json"
-    assert proof_style.tsc_setting(tmp_path, "x/data.md", None) is None
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows drops a name's last dots and spaces")

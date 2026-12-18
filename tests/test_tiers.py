@@ -365,8 +365,10 @@ def test_a_tier_lands_on_codex_for_a_coder_the_opener_leaves_no_commands(
 
 def real_codex(stub):
     """The stand-in as native Codex is: it asks first (89a), looks at files only by running
-    commands, and is started read-only for a role short of the write and command tools (B-301)."""
+    commands, and is started read-only for a role short of the write tools, its commands in a
+    read-only sandbox (B-301)."""
     stub.asks, stub.looks_by_running, stub.starts_read_only = True, True, True
+    stub.read_only_commands = True
 
 
 def test_a_reviewer_whose_own_model_is_codex_runs_there_read_only(

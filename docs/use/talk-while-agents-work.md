@@ -207,7 +207,8 @@ Claude Code session does:
   say who to stop first: "Coder is still at work: stop it first". A reloaded page lists it with its
   **Stop**, however many older answers it shows.
 - An agent that works in the project itself (git holds no branch for it: no repository, a detached HEAD,
-  a path too long for a git worktree, …) is waited for - that is known before the Orchestrator hears it
+  a path too long for a git worktree, …; or a Reviewer the Orchestrator opens, which looks at the work
+  there with commands of its own) is waited for - that is known before the Orchestrator hears it
   began, and "started" says it. One whose card waited for your yes until the answer was over, and that
   then gets no branch or copy of its own, never writes in the project while nobody waits for it: it is
   stopped before its first write, and its row says why.

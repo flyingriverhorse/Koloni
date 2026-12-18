@@ -42,7 +42,7 @@ in the chat and on [Decided for you](decisions.md)), git, and **Stop**.
 |---|---|
 | Reading, listing or searching files in the project | Runs |
 | Changing a file | Runs |
-| A command that only reads, such as `cat`, `ls` or `git status` (every path it names - an option's value (`--file=x`, `-Path:'x'`) and a name written in quoted pieces (`.e'nv'`) too - followed through links and junctions, inside the project and no secret file - else it is any other command) | Runs |
+| A command that only reads, such as `cat`, `ls` or `git status` (a path it names that is a secret's name - an option's value (`--file=x`, `-Path:'x'`) and a name written in quoted pieces (`.e'nv'`) too - is a card; links and junctions are not followed: [known limits](../reference/known-limits.md)) | Runs |
 | Any other command | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky |
 | A command that keeps running, such as a dev server | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
@@ -86,10 +86,10 @@ block is fed, it may reach any secret file of the folder. A loop that reads file
 (`for f in *.py; do head -1 "$f"; done`) asks there too, as `gc $f` does; the brackets of a message
 (`git commit -m "fix (rg x)"`, `echo "done (ls)"`) and a commit message's here-document hold none.
 
-A plain `git` command counts as read-only only when it runs at the top of the project and git
-neither tracks a file named as a secret there nor holds one the folder has in any commit (a `.env`
-committed once and untracked since still counts: `git log -p` prints its lines); a `.env` git
-ignores and never took does not count. Where git cannot say, the command is asked. The reads are
+A plain `git` command counts as read-only only when it runs at the top of the project - whatever git
+tracks there: where it tracks a file named as a secret, a read prints its lines, masked only where
+KOLONİ knows a value
+([Known limits](../reference/known-limits.md)). The reads are
 `git status`, `diff`, `log`, `show`, `blame`, `ls-files`, `rev-parse`, `merge-base`,
 `for-each-ref`, a listing `git branch` (`-a`, `--list`, `-v`; not one that names a new branch, `-d`,
 `-m` or `-u`) and a bare `git remote` (names only: `-v` and `get-url` print a URL, which may hold a

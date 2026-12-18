@@ -147,8 +147,10 @@ recipe kept in the folder travels with the project, but only recipes kept in KOL
 A recipe always runs under its team's lead, one team in the chat too and with the lead switched off
 on the Agents page: the Orchestrator opens the lead with your message, and the lead opens each step's
 roles in the drawing's order. **The recipe is the lead's instructions: KOLONİ refuses no role and no
-order of work for it.** (What still holds is counted, not judged: a step opens at most the agents it
-draws, and a branch KOLONİ stopped in a "first one done" race is not opened again in that turn.) It
+order of work for it.** (What still holds is mechanics, not judgement: a step opens at most the agents
+it draws; a branch KOLONİ stopped in a "first one done" race is not opened again in that turn; and an
+agent on a CLI that works with tools of its own in the project itself - agy, say, a Reviewer with **Run
+commands** there too - is no recipe step, since its work could not stay on the lead's branch.) It
 shows where the work is - the strip on the Canvas -, says what it measured (above), and keeps what was
 decided otherwise on record:
 
@@ -215,7 +217,9 @@ lead to bring its branch up to date first.
 There is no **Teams' work is ready** card, no **Fix the findings** or **Ask for changes**, and no fix
 round of KOLONİ's at a recipe's end (all gone in 0.2.0). The Orchestrator may open any of the chat's
 roles - a Reviewer of the lead's card, a Coder for a finding left -, while a recipe runs too: such an
-agent is its own, not the row's.
+agent is its own, not the row's, and works where any agent of the Orchestrator's does - not on the lead's
+branch: a Reviewer there reads the lead's work with git and is told its commands run in the project as it is
+checked out.
 
 [![The recipe engine: steps, all at once, a review and a fixer, loop back for up to 5 rounds; blocking findings and suggestions; candidates and Evolve; Ask me cards; at the end the lead's branch waits on its card, and the Orchestrator takes it in with take_in](../diagrams/recipe-engine.svg)](../diagrams/recipe-engine.svg)
 

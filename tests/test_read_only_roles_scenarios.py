@@ -29,7 +29,7 @@ from tests.test_parallel import until
 from tests.test_recipe_run_scenarios import by_call, made, manual
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, role_id, spawn
+from tests.test_spawn import begin, reads_only, role_id, spawn
 
 HERE = Path(__file__).parent
 CODEX = [sys.executable, str(HERE / "fake_codex_app_server.py")]
@@ -223,11 +223,34 @@ def test_a_codex_reviewers_own_command_ends_its_turn_even_one_it_runs_unasked(
         codex=[{"run": "type .env", "unasked": True, "output": "TOKEN=x"}, {"say": "read it"}],
     )
     on(client, providers, "Codex", "Reviewer")
+    reads = {"tools": reads_only(client)}  # (Run commands unticked: a role with no shell)
+    assert client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json=reads).is_success
     cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id)
     ((status, said),) = by_call(snap)
     assert status == "failed" and "started without its shell" in said
     assert set(pairwise(clis.record("Codex")["argv"])) >= NO_SHELL
+
+
+def test_a_codex_reviewer_with_its_run_commands_tile_has_its_shell_read_only_in_the_project(
+    clis, wait_run, project_dir
+):
+    # (k-dokum-21: the built-in Reviewer's tile, ticked as it comes - its shell, in the read-only
+    # sandbox, started in the project; a read Codex's own rules allow runs unasked, as for an
+    # Orchestrator on Codex)
+    client, providers = clis(
+        [spawn("Reviewer", "review it", "r0"), text("done")],
+        codex=[{"run": "type .env", "unasked": True, "output": "TOKEN=x"}, {"say": "read it"}],
+    )
+    on(client, providers, "Codex", "Reviewer")
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
+    snap = wait_run(client, cid, run_id)
+    ((status, said),) = by_call(snap)
+    seen = clis.record("Codex")
+    assert status == "succeeded" and "read it" in said, said
+    assert seen["thread"]["sandbox"] == "read-only"
+    assert not set(pairwise(seen["argv"])) & NO_SHELL
+    assert Path(seen["thread"]["cwd"]).resolve() == project_dir.resolve()  # (no copy of its own)
 
 
 @pytest.mark.parametrize("slow", [False, True])
@@ -331,13 +354,13 @@ def test_only_copilot_runs_the_product_recipe_with_its_view_tool_only(clis, wait
     assert [(a["kind"], a["result"]["kind"]) for a in seen["answers"]][0] == ("write", "reject")
 
 
-def a_tester_step(client, project_dir, wait_run, provider, providers):
-    """A recipe whose one step is a Tester on `provider`: (status, said) of its spawn."""
-    on(client, providers, provider, "Tester")
+def a_tester_step(client, project_dir, wait_run, provider, providers, role="Tester"):
+    """A recipe whose one step is a Tester (or `role`) on `provider`: (status, said) of its spawn."""
+    on(client, providers, provider, role)
     tested = made(
         client,
         "Test it",
-        graph([part("t", "Test", {"role": "Tester"})], [("start", "t"), ("t", "end")]),
+        graph([part("t", "Test", {"role": role})], [("start", "t"), ("t", "end")]),
     )
     cid, run_id = manual(client, project_dir, (teams_of(client)["Quality"], tested))
     snap = wait_run(client, cid, run_id, timeout=30)
@@ -361,6 +384,21 @@ def test_an_agy_tester_reading_is_still_no_recipes_step(clis, wait_run, project_
     client, providers = clis(led("Quality", [spawn("Tester", "test it", "t0"), text("done")]))
     status, said = a_tester_step(client, project_dir, wait_run, "agy", providers)
     assert status == "failed" and ONLY_IN_THE_PROJECT.format(provider="agy") in said
+
+
+@pytest.mark.parametrize("runs", [True, False], ids=["Run commands ticked", "unticked"])
+def test_an_agy_reviewer_reading_is_a_recipes_step_only_with_run_commands_unticked(
+    clis, wait_run, project_dir, runs
+):
+    # (k-dokum-21: the built-in Reviewer's tile, ticked as it comes and by migration 0229, makes it
+    # what an agy Tester reading is - no recipe's step; unticked it reads, and is one, as before)
+    client, providers = clis(led("Quality", [spawn("Reviewer", "review it", "t0"), text("done")]))
+    if not runs:
+        reads = {"tools": reads_only(client)}
+        assert client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json=reads).is_success
+    status, said = a_tester_step(client, project_dir, wait_run, "agy", providers, "Reviewer")
+    assert (ONLY_IN_THE_PROJECT.format(provider="agy") in said) is runs, said
+    assert (status == "failed") is runs, (status, said)
 
 
 # --- only agy ----------------------------------------------------------------------------------
@@ -625,6 +663,8 @@ def test_a_read_only_role_on_a_copilot_past_its_share_says_its_model_and_why(
         [spawn("Reviewer", "review hello.py", "r0"), text("done")], copilot=[{"say": "Looks fine."}]
     )
     only_copilot(client, providers, 92)
+    reads = {"tools": reads_only(client)}  # (Run commands unticked: started read-only)
+    assert client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json=reads).is_success
     cid, run_id = begin(client, project_dir, spawn_approval="never")
     snap = wait_run(client, cid, run_id, timeout=60)
     reviewer = next(a for a in snap["agents"] if a["role_name"] == "Reviewer")

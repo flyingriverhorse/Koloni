@@ -612,8 +612,8 @@ def test_a_sub_agent_can_run_as_a_session(session_app, wait_run, project_dir):
     read = next(t for t in snap["tool_calls"] if t["name"] == "read_file")
     assert read["agent_id"] == reviewer["id"]
     seen = session_app.record()
-    # the Reviewer's own, and run_command held to reads and the approved tests (a session's tools
-    # are KOLONİ's: `_runs_held`), with ask_secret, which comes with it
+    # the Reviewer's own - run_command its tile (k-dokum-21) - with ask_secret, command_output
+    # and stop_command, which come with it
     assert seen["tools"] == [
         "list_dir",
         "read_file",
@@ -629,6 +629,8 @@ def test_a_sub_agent_can_run_as_a_session(session_app, wait_run, project_dir):
         "remember",
         "recall",
         "recall_output",
+        "command_output",
+        "stop_command",
     ]
     document = json.loads(seen["stdin"][seen["stdin"].index("\n\n{") + 2 :])
     assert document["conversation"] == [{"role": "user", "content": "Review hello.py"}]
@@ -1203,7 +1205,8 @@ def test_a_note_on_the_notebook_reaches_a_session_with_its_next_result(
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     seen = session_app.record()
-    assert seen["tools"][-5:-3] == ["post_note", "read_notes"]
+    at = seen["tools"].index("post_note")
+    assert seen["tools"][at : at + 2] == ["post_note", "read_notes"], seen["tools"]
     answered, listed, wrote = [r["content"][0]["text"] for r in seen["results"]]
     assert answered == (
         "The user answered: yes\n\nNote from Tester on the shared notebook (another agent "

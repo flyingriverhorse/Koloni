@@ -208,7 +208,9 @@ def test_the_new_roles_are_there_each_with_its_tools_and_its_tier(team):  # noqa
         assert roles[name]["instructions"] and roles[name]["description"], name
     writes = {"write_file", "edit_file"}
     assert not writes & set(roles["Architect"]["tools"])
-    assert not (writes | {"run_command"}) & set(roles["Security reviewer"]["tools"])
+    # (k-dokum-21: its commands are its Run commands tile, ticked as it comes)
+    assert not writes & set(roles["Security reviewer"]["tools"])
+    assert "run_command" in roles["Security reviewer"]["tools"]
     assert writes <= set(roles["Debugger"]["tools"]) and "run_command" in roles["Debugger"]["tools"]
     assert writes <= set(roles["Docs writer"]["tools"])
     # slice 43 gave them a tier; slice 81b took it: the Lead picks one for each job

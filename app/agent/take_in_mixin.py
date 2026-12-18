@@ -213,8 +213,8 @@ class TakeInMixin(TakeInWaysMixin):
         that takes work in itself (`_takes_in`: any but a plan turn) - an agent of one part too: its
         branch holds the whole project, its commands run in its part (K2) - not a candidate (it
         still has a copy of its kind), nor a
-        CLI that works in the project itself (`only_in_project`: waited for), nor a Reviewer whose
-        commands only read (`_review_commands`: it runs where it reads)."""
+        CLI that works in the project itself (`only_in_project`: waited for), nor a Reviewer
+        (`_review_commands`: it looks at the work where it is, `_copy_owner`)."""
         lead = ctx.agent_id in self._leads
         return (
             ctx.depth == 1

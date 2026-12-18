@@ -311,12 +311,10 @@ def test_git_below_the_root_is_neither_a_read_nor_ordinary_to_the_judge():
 def test_a_root_shaped_as_a_bare_repository_is_no_root_to_git(tmp_path):
     (tmp_path / "a.txt").write_text("x", encoding="utf-8")
     assert not risk_judge.git_below("git status", ".", tmp_path)
-    assert commands.reads_here("git status", tmp_path, True)
     (tmp_path / "HEAD").write_text("ref: refs/heads/main", encoding="utf-8")
     (tmp_path / "objects").mkdir()
     assert risk_judge.git_below("git status", ".", tmp_path)
-    assert not commands.reads_here("git status", tmp_path, True)
-    assert commands.reads_here("cat a.txt", tmp_path, True)  # (only git's)
+    assert not risk_judge.git_below("cat a.txt", ".", tmp_path)  # (only git's)
     (tmp_path / ".git").mkdir()  # (a .git there: git takes that one)
     assert not risk_judge.git_below("git status", ".", tmp_path)
 
@@ -333,7 +331,6 @@ def test_any_head_with_no_git_folder_is_no_root_to_git(tmp_path, shape):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text(body, encoding="utf-8")
     assert risk_judge.git_below("git status", ".", tmp_path)
-    assert not commands.reads_here("git status", tmp_path, True)
 
 
 @pytest.mark.judge

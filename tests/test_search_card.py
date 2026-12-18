@@ -183,7 +183,7 @@ def test_a_secret_installed_in_node_modules_or_venv_or_in_git_is_not_counted(tmp
     for kept in ("node_modules/pkg/.env", ".venv/lib/x.pem", ".git/config", "src/.env.example"):
         (tmp_path / kept).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / kept).write_text("x", encoding="utf-8")
-    assert workspace.secret_held(tmp_path.resolve()) is None
+    assert not commands.secret_files(tmp_path.resolve())
     assert commands.search_reason("rg KEY", tmp_path.resolve()) == ""
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / ".env").write_text("x", encoding="utf-8")

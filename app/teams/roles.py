@@ -290,7 +290,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "Reviews changes and reports problems.",
         "Read the code under review and report concrete problems with file and line. "
         f"Say plainly when you find none. Do not change files. {RAN}",
-        (*READ, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
     "Researcher": RoleSpec(
@@ -331,7 +331,7 @@ BUILTIN_ROLES: dict[str, RoleSpec] = {
         "Read the code as an attacker would: what comes in from outside, what is trusted, "
         "where secrets go. Report concrete problems with file and line, and how each "
         f"could be used. Say plainly when you find none. Do not change files. {RAN}",
-        (*READ, "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
+        (*READ, "run_command", "ask_user", "message_agent", *NOTEBOOK, *MEMORY),
         "check",
     ),
     "Docs writer": RoleSpec(

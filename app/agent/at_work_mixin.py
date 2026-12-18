@@ -202,7 +202,7 @@ class AtWorkMixin:
         """Whether this run_command runs in the background (`_command_later`): asked with
         `background` and without `keep_running`, by the Orchestrator of an API model at its own
         work (`_background_offered`), where command_output and stop_command are its
-        (`_serving_not`: its role has run_command and is not read-only, not in an answer). Else it
+        (`_serving_not`: its role has run_command, not in an answer). Else it
         runs as any command does, whatever it asked."""
         return (
             request.name == "run_command"

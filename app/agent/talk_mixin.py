@@ -199,7 +199,7 @@ class TalkMixin:
         where keep_running itself runs, a To-do task's turn too, since its server's card was the
         user's. It goes by the role's tools: a CLI with tools of its own runs its commands with
         them, not with KOLONİ's."""
-        if "run_command" not in ctx.tools or ctx.agent_id in self._review_commands:
+        if "run_command" not in ctx.tools:
             return f"not to the {ctx.role} role"
         if ctx.answering:
             return "not while answering a message"
@@ -411,11 +411,9 @@ class TalkMixin:
             schemas
             + between
             + [mcp_client.schema(server.name, tool) for server, tool in self._mcp(ctx).values()]
-            + skill_schemas(
-                known, "run_command" in tools and ctx.agent_id not in (self._review_commands)
-            )
+            + skill_schemas(known, "run_command" in tools)
             + pick,
-        )  # (a skill's script: not for KOLONİ's Reviewer)
+        )
 
     def _offered_step(
         self: "AgentRunner",

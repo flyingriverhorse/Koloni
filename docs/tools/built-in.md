@@ -139,9 +139,9 @@ the answer stays green. Nothing else checks the work at the end of an
 answer, so **Checked** under the answer shows what `run_checks` found, and says
 so where it did not run: "Not checked: no check ran after this answer's change (run_checks was not
 called)", or "Tests not run on the last change: run_checks was not called after it". Its review line
-reads "No review: run_checks runs none" - or, where a Reviewer or Security reviewer the Orchestrator
-opened has looked since the last change, "Review: by Security reviewer, opened by the Orchestrator -
-run_checks itself runs none". Say "run the tests" and it calls it. No answer runs a check of its own
+reads "No review: run_checks runs none" - or, where an agent of a Check role the Orchestrator opened
+(a Reviewer, a Tester...) has finished since the last change, "Looked at by Security reviewer, opened
+by the Orchestrator - run_checks itself runs none". Say "run the tests" and it calls it. No answer runs a check of its own
 at its end (since 0.2.0). See [Checked](../use/checked.md). Its `tests` argument tells KOLONİ which
 commands run the project's tests, as the Orchestrator read them in the project - `[{"command":
 "...", "folder": "."}]`, at most 5, `[]` for none -, kept with the project and run from then on

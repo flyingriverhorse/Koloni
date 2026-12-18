@@ -457,14 +457,20 @@ def test_a_tester_that_ran_nothing_is_told_as_no_test_run_and_the_recipe_goes_on
     assert "Next: Review it" in told(snap, "Tester")
 
 
-def test_a_reviewer_without_run_command_is_not_held_to_r3(make_client, wait_run, project_dir):
-    # (and Take in's check of the Debugger's own test - 0.1.7)
+def test_a_reviewer_that_ran_no_command_is_told_no_test_fact_that_is_the_testers(
+    make_client, wait_run, project_dir
+):
+    # (and Take in's check of the Debugger's own test - 0.1.7) A Reviewer may run commands since
+    # k-dokum-21 (its Run commands tile): one that read and ran none is no Tester - R3's fact,
+    # "no test run of its own on record", is told of the built-in Tester alone (`_ran_nothing`).
     executor = ScriptedExecutor([REPRO, PASSED, PASSED])
     client, _model = make_client(scripts(ran_tests()), executor=executor)
+    reviewer = next(r for r in client.get("/api/roles").json() if r["name"] == "Reviewer")
+    assert "run_command" in reviewer["tools"]
     cid, run_id = bugfix_run(client, project_dir)
     snap = wait_run(client, cid, run_id)
     assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
-    # (It ran no command - it has none to run: its "none" stands.)
+    # (It ran no command: its "none" stands.)
     assert not [c for c in snap["commands"] if c["agent_id"] == agent(snap, "Reviewer")["id"]]
     assert agent(snap, "Reviewer")["findings"] == []
     assert "no test run of its own" not in told(snap, "Reviewer")

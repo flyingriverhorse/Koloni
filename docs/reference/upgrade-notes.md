@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 and 0228 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227, 0228 and 0229 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files.
 
 **A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
@@ -80,6 +80,20 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
     What is left of it: the commands such a project ran keep their rows, still labelled Docker with their image;
     the copy of the database KOLONİ makes before the upgrade (`runtime/data/backups/koloni-0226-….db`) still
     holds the setting; and a folder's `.koloni/settings.json`, if KOLONİ had written one, stays, read no more.
+- **A Reviewer's commands are its Run commands tile.** The built-in Reviewer and Security reviewer come with
+  **Run commands** ticked, and the upgrade ticks it on yours (unless you gave the role a tool that writes a
+  file); untick it on the role's Tools tab to keep it from running commands. Its commands are no longer held
+  to a list of reads: each is asked about as any agent's where it works, so a Reviewer's `git stash` in a
+  team lead's working copy waits on a card, and one Full auto's judge finds harmful too; its git reads
+  are any agent's, where git tracks a secret too. What its command writes in a team lead's working copy
+  stays on that lead's branch, on its card - nothing puts it back. On Claude Code it has its Bash; Write
+  and Edit stay withheld; on Codex its shell in the read-only sandbox, where a read that Codex's own
+  rules allow runs without KOLONİ being asked, as for an Orchestrator on Codex. On agy (Reads with its
+  own tools) a Reviewer with Run commands is no recipe step, as a Tester there never was: untick Run
+  commands on it, or run it on another provider - every ready recipe's Review step on agy needs that.
+  On agy in either mode it is looked at as any agy agent that may change the project, so a file
+  someone else changes in the project while it runs can be put down to it
+  ([The review](../use/checked.md#the-review)).
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by
   name: reload it.
@@ -97,6 +111,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 |---|---|
 | 0227 | A project's **Run commands on**, Docker image and network access are dropped: every project runs its commands on this machine. A command's own record keeps where it ran: an old row still shows the Docker image. Going back adds the three again as a new project has them - this machine, no image, no network. |
 | 0228 | Every chat's permission level and Settings' level for a new chat that is not Full auto - Auto-edit files, or anything else a row held - becomes Full auto, and Full auto is both columns' default. Going back makes Auto-edit files the default again and leaves the rows at Full auto: which chats were at Auto-edit is not kept. |
+| 0229 | A built-in Reviewer and Security reviewer with no tool that writes a file get **Run commands** among their tools, your other choices on them kept. Going back takes it off them. |
 
 ### 0.2.0
 

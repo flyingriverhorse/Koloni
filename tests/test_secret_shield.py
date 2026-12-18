@@ -72,7 +72,6 @@ def test_the_secret_files_are_each_one_in_the_folder_and_a_secret_folder_as_itse
         "config/.env.local",
         "keys/id_rsa",
     ]
-    assert workspace.secret_held(root) == ".env"  # the search card's walk is the same one
 
 
 # --- which variables ----------------------------------------------------------------------------
