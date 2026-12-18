@@ -19,7 +19,7 @@ import {
   toolCall,
   userMessage,
 } from '../test-fixtures'
-import { type AgentData, type RoundData, type TeamData, deriveGraph } from './deriveGraph'
+import { type AgentData, RECIPE_NOT_USED, type RoundData, type TeamData, deriveGraph } from './deriveGraph'
 import { foldAll, foldGraph, unfold } from './foldGraph'
 import {
   ARC_ROOM,
@@ -1262,4 +1262,31 @@ test('the Checks node stands a row’s gap under the Orchestrator, below its che
   expect(g.edges.filter(e => e.target === 'checks:r')).toEqual([
     { id: 'agent:r>checks:r', source: 'agent:r', target: 'checks:r', active: false },
   ])
+})
+
+test('k-tarif-2: a team whose chosen recipe ran no row in the turn - its roles opened by the Orchestrator - says so, not "no recipe"', () => {
+  // (Seen live: "Web app · no recipe" with Feature chosen for the chat, and the Orchestrator's own Coder and Tester.)
+  const web = { id: 'web', name: 'Web app', roles: ['Coder', 'Tester'], lead: { name: 'Web app lead' } }
+  const chosen = (recipe_id: string | null, no_recipe = false): ChatTeam => ({
+    team_id: 'web',
+    recipe_id,
+    no_recipe,
+    picked_by: 'user',
+    why: null,
+  })
+  const said = (row: ChatTeam, defaultRecipe: string | null = null) => {
+    const state = convState({
+      conversation: { ...conversation, teams_mode: 'manual', teams: [row] },
+      runs: [run('r', 'completed')],
+      messages: [userMessage('r', 'add titleCase')],
+      agents: [agent('r', 'completed'), sub('c', 'Coder'), sub('t', 'Tester')],
+    })
+    const teams = [{ ...web, default_recipe_id: defaultRecipe } as unknown as Team]
+    return (deriveGraph(state, teams).nodes.find(n => n.id === 'team:r:web')!.data as TeamData).recipe
+  }
+  expect(said(chosen('feature'))).toBe(RECIPE_NOT_USED)
+  expect(said(chosen(null), 'feature')).toBe(RECIPE_NOT_USED) // (its team's default)
+  expect(said(chosen(null, true), 'feature')).toBe('no recipe') // (No recipe, the user's)
+  expect(said(chosen(null))).toBe('no recipe')
+  expect(RECIPE_NOT_USED).toBe('recipe chosen, not used in this answer')
 })

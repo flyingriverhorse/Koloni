@@ -423,10 +423,16 @@ class TalkMixin:
         running: bool,
     ) -> None:
         """In a recipe's step (`Door.step`), tell spawn_agent where the recipe is: the step now,
-        and, while the recipe runs, how it is read (`RECIPE_RULES`)."""
+        and, while the recipe runs, how it is read (`RECIPE_RULES`). The Orchestrator reads it
+        first, before the list of roles (k-tarif-2: a cheap model opened the team's roles in it)."""
         # Where the chat's recipes are, read at every step as the roles are.
         for spawn in (s["function"] for s in schemas if s["function"]["name"] == "spawn_agent"):
-            spawn["description"] += f"\nNow: {step[1]}." + (f"\n{RECIPE_RULES}." if running else "")
+            now = f"Now: {step[1]}."
+            if not ctx.depth:
+                spawn["description"] = f"{now}\n{spawn['description']}"
+            else:
+                spawn["description"] += f"\n{now}"
+            spawn["description"] += f"\n{RECIPE_RULES}." if running else ""
             if (
                 not ctx.depth and ASK_ME_SAID in step[1]
             ):  # (a recipe's lead to open: `_ask_me_said`)

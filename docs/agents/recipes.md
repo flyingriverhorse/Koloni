@@ -144,6 +144,19 @@ recipe kept in the folder travels with the project, but only recipes kept in KOL
 
 ## How a recipe runs and ends
 
+**A chosen recipe starts when the Orchestrator gives the work to the team's lead** - one agent, "Web app
+lead", with your whole message, what you said of its steps too ("no spec", "a Tester in place of the UI
+review": the lead leaves a step out). Where the Orchestrator does the team's work with the team's roles
+itself instead (a one-line change, a question), the recipe is not used: it is told to say so in its
+answer, and KOLONİ says it under the answer - "Web app's Feature recipe was not used in this answer: the
+Orchestrator opened Coder, Tester itself." - and the team's box on the Canvas reads "recipe chosen, not
+used in this answer". An agent you declined is not counted, nor is an answer that a report of the
+recipe's own run woke; with two teams, each team's recipe is said apart. To have it used, say "use the
+recipe" or "give it to the team's lead"; for a chat where you want small changes done without it, pick
+**No recipe** for the team: then nothing is said. Where a
+recipe ended with a step left out, nothing shown (a Reproduce with no failing test) or findings left,
+the Orchestrator is told KOLONİ's record of it and to say it in its answer.
+
 A recipe always runs under its team's lead, one team in the chat too and with the lead switched off
 on the Agents page: the Orchestrator opens the lead with your message, and the lead opens each step's
 roles in the drawing's order. **The recipe is the lead's instructions: KOLONİ refuses no role and no
