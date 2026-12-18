@@ -382,8 +382,8 @@ What is not framed:
   drawn "from KOLONİ" only where KOLONİ marked it as its own when it wrote it: an agent's message in
   KOLONİ's words ("KOLONİ: … as data: …") stays the agent's.
 - **MCP servers** you have not trusted ask before every call. But a server itself runs with your rights,
-  outside KOLONİ's cards. An agent that only reads - a plan's candidate, a Reviewer or Security reviewer,
-  any role that may not both write and run commands - on Claude Code run **Native** with **Use my own
+  outside KOLONİ's cards. An agent that may not both write and run commands - a plan's candidate, a Reviewer or Security
+  reviewer, any such role - on Claude Code run **Native** with **Use my own
   Claude Code setup** is refused your own MCP servers' tools at every level, Full auto too, never asked on
   a card; KOLONİ's own tools go as always.
 - **A word sent into an answer at work** (Send now) is taken only from the app's own page: from anywhere

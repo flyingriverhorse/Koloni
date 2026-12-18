@@ -68,11 +68,11 @@ Click a role to open its panel. It has four tabs:
   Reviewer, Debugger and Security reviewer keep the tools their job needs: reading files for all five,
   writing files for the Coder and the Debugger, **Run commands** for the Coder, the Tester and the
   Debugger. Those tiles stay on, greyed: "Kept: KOLONİ's ready recipes need it". Their other tools
-  are yours to change, and **Reset to default** still works. A Reviewer or Security reviewer an agent opens is also given
-  **Run commands**, held to commands that only read (a read piped into `head` or `Select-Object` too) and
-  the project's test command - your approved one, or one `run_checks` ran in the chat. Give the role a tool
-  that writes a file and it works as any agent that writes: on a branch of its own, its commands asked as
-  the chat's level says ([The review](../use/checked.md#the-review)). A sub-agent never has a tool its opener
+  are yours to change, and **Reset to default** still works. A role can do what its tiles say, and no
+  more: the Reviewer and Security reviewer come with **Run commands** ticked, yours to untick, and their
+  commands are asked about as any agent's. Each looks at the work where it is, with no copy or branch
+  of its own; give the role a tool that writes a file and it works as any agent that writes, on a
+  branch of its own ([The review](../use/checked.md#the-review)). A sub-agent never has a tool its opener
   may not hand on: an Orchestrator without **Run commands** gives no Tester one. Tools marked
   "asks" wait for your yes, as the chat's permission level says. Below, the MCP servers and skills the
   role has; you change those on the Tools page.

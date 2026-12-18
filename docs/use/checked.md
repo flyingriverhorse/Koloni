@@ -231,26 +231,21 @@ Orchestrator is told "Have a big change, or one that touches security, read by a
 before you call it done." Whether a change is big enough is its call. A recipe's Review step opens
 its own reviewers.
 
-A Reviewer or Security reviewer gets no tool that writes a file. It may run commands that only read:
-
-- `git diff`, `git log -p` and `git show`;
-- a `git grep` of what git tracks or of a branch's tree - never with `-O`, `--untracked`,
-  `--no-exclude-standard`, `--recurse-submodules` or `-f`, nor any part of such a name git takes for it
-  (`--untr`);
-- an `rg` search of named files, `--hidden`, `--no-ignore` and `--text` too - never of a folder such as
-  `.`, which can reach `.git`;
-- a read piped into what only picks from its text: `git show koloni/coder-3f2a91:app.py | Select-Object
-  -First 175`, `… | head -n 50`, `… | Select-String x`, `… | wc -l`, `… | findstr /I /N x`;
-- the project's test command exactly as it is set - your own, an approved CI line, or one the
-  Orchestrator named that `run_checks` ran in this chat.
-
-Any other command is refused in words, never a card. Where git tracks a file named as a secret, or its
-history (or only its reflog) holds one, its git reads are refused, saying why; where the line names an
-agent's branch it is told where that branch's files are ("koloni/coder-3f2a91's files are in its
-worktree: read them with read_file under .koloni/worktrees/…/tree/."), else to read the changed files
-with `read_file`. Its report and findings go to the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks
-runs none", or names who looked: "Review: by Security reviewer, opened by the Orchestrator -
-run_checks itself runs none" - never what it found.
+A Reviewer or Security reviewer gets no tool that writes a file, and is told not to change files. Its
+**Run commands** tile is ticked as it comes - yours to untick on its Tools tab - and each of its commands
+is asked about as any agent's where it works: the working copy's own asks, the harm list, Full auto's
+judge, a card. It works where the work is, with no copy or branch of its own: one the Orchestrator opens
+works in the project itself, so its tests run on the project as it is checked out, not on an agent's
+branch (it reads that work with `git diff` or `git show`); one an agent opens works in that agent's
+working copy - a team lead's worktree, say. There, what one of its commands writes - a report, a cache,
+a file it changed - is put back once the command is over (not a server's, which keeps running); what
+could not be put back is named under the command's output. Git's own state (a stash, a commit, a
+switched branch) and a package installed into a folder the copy links are not put back: those
+commands are asked about first, as for any agent there. In the project what its command writes stays,
+as the Orchestrator's command's does, and a page or picture it made shows beside the chat. Its report and findings go to the Orchestrator. Under the answer, after a `run_checks`, the review line says "No review: run_checks
+runs none", or names who looked - any agent of a Check role (the category on its role's page, a
+Tester's too) that finished after the last change: "Review: by Security reviewer, opened by the
+Orchestrator - run_checks itself runs none" - never what it found.
 
 <a id="how-long-it-waits"></a>
 
