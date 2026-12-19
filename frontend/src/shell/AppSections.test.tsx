@@ -17,7 +17,7 @@ function renderApp(
   projectId: string | null = 'p',
   more?: { section: Saved; n: number },
 ) {
-  const project = projectId ? ({ id: projectId, tests_found: {}, test_commands: {} } as unknown as Project) : null
+  const project = projectId ? ({ id: projectId, test_commands: {} } as unknown as Project) : null
   return renderSections(onSave, over, { project, more })
 }
 

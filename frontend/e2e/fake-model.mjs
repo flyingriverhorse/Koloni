@@ -837,7 +837,7 @@ function nextStep(all, tools = [], model = '') {
   }
   // K-takim-duzen: the ML team's Model change - the Lead opens each step's role as the one before finishes (its experts'
   // step is passed: none has learned), and each of them reports at once, finding nothing. (T3: no Tester or Reviewer step
-  // of its own since 0195 - KOLONİ's Checks run the tests.)
+  // of its own since 0195; since 0.2.1 the Orchestrator runs the tests itself.)
   if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content))) {
     // (Its task's first line: what a step adds goes under it.)
     if (/, mc$/m.test(String(messages[1]?.content)))

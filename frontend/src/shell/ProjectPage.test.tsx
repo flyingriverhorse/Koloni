@@ -12,9 +12,7 @@ const project: Project = {
   root_path: 'C:/demo',
   created_at: 't',
   measure_command: null,
-  tests_found: {},
   test_commands: {},
-  test_runs: [],
   memory_links: [],
   also_in: [],
   read_in: [],
@@ -175,16 +173,6 @@ test('the measure command is set beside the test command, saying its last line i
   await userEvent.clear(screen.getByLabelText('Measure command'))
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenLastCalledWith({ measure_command: '' })
-})
-
-test('Checked gone: a test command the Orchestrator named before is no longer shown, nor its Forget it', () => {
-  const named = {
-    ...project,
-    tests_found: { web: { command: 'npm test', from: 'orchestrator', at: '2026-11-29T10:01:00' } },
-  }
-  render(<ProjectPage {...base} project={named} onSave={vi.fn()} />)
-  expect(screen.queryByText('Named by the Orchestrator')).toBeNull()
-  expect(screen.queryByRole('checkbox', { name: /^Forget it/ })).toBeNull()
 })
 
 test('the teams and other folders a new chat starts with: shown, changed and sent as a chat’s “Use for new chats” sends them', async () => {

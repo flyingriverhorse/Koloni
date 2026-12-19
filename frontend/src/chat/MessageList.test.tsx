@@ -93,20 +93,10 @@ test('B-205: where the turn’s work is stands under the Lead’s answer, as KOL
 })
 
 test('an old chat (from before Checked was removed): its checked message is drawn nowhere, its KOLONİ test run stays a row of the record, nothing breaks', () => {
-  const rows = [
-    {
-      kind: 'tests',
-      state: 'passed' as const,
-      text: 'Tests passed: pytest -q - 4 passed',
-      command: 'pytest -q',
-      started_at: null,
-    },
-  ]
   const checked: Message = {
     ...assistantMessage('k', 'r', '✓ Tests passed: pytest -q - 4 passed'),
     role: 'checked',
     agent_id: null,
-    checked: rows,
   }
   const { container } = render(
     <MessageList
@@ -115,7 +105,7 @@ test('an old chat (from before Checked was removed): its checked message is draw
         runs: [run('r', 'completed')],
         agents: [agent('r', 'completed')],
         messages: [userMessage('r', 'fix it'), assistantMessage('m', 'r', 'Fixed, tests pass.'), checked],
-        // (KOLONİ's own test run at the answer's end, as run_checks recorded it.)
+        // (KOLONİ's own test run at the answer's end, as an older version recorded it.)
         toolCalls: [
           toolCall('p', 'r', 'run_command', 'succeeded', '{"command":"pytest -q"}', {
             provider_call_id: 'koloni_proof_p',

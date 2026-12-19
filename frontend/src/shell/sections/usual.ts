@@ -57,7 +57,6 @@ const NAMES: Record<keyof ProjectSettingsValues | keyof AppSettingsPatch, string
   hide_secrets: 'Hide secret files from commands',
   pass_env: 'Secret variables commands may see',
   canary: 'Planted test key (canary)',
-  check_kinds: 'Check by kind of work',
   measure_command: 'Measure command',
   monthly_budget: 'Monthly budget',
   turn_token_limit: 'Tokens a message’s work may take',

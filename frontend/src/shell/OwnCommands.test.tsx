@@ -91,7 +91,7 @@ test('How agents work lists it under More, with no Save of the section’s for i
     <AppSections
       section="agents"
       onSection={vi.fn()}
-      project={{ id: 'p', tests_found: {}, test_commands: {} } as unknown as Project}
+      project={{ id: 'p', test_commands: {} } as unknown as Project}
       desktopAvailable
     >
       {null}

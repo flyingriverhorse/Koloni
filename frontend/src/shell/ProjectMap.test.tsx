@@ -7,8 +7,6 @@ import { useApp } from '../state/store'
 import { ProjectMap } from './ProjectMap'
 
 const project = { id: 'p', name: 'Skyulf' } as Project
-// (A command the Orchestrator named before Checked was removed, still kept under the folder's key: no longer shown.)
-const named = { ...project, tests_found: { frontend: { command: 'npx vitest run', from: 'orchestrator', at: 't' } } }
 const part = (path: string, more: Partial<MapOf['parts'][number]> = {}): MapOf['parts'][number] => ({
   path,
   language: 'Python',
@@ -38,7 +36,7 @@ afterEach(() => vi.restoreAllMocks())
 
 test('the map lists each part with its language, files, AGENTS.md and test, and what is not copied', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(map as never)
-  render(<ProjectMap project={named} />)
+  render(<ProjectMap project={project} />)
   const table = await screen.findByRole('table', { name: 'Parts of this folder' })
   expect(screen.getByText('Skyulf (git, 2 parts)')).toBeInTheDocument()
   // (0.1.7: the whole project's row first, where no part is at its root - its test command may be set)
@@ -50,7 +48,7 @@ test('the map lists each part with its language, files, AGENTS.md and test, and 
   expect(within(core).getByLabelText('Test command for skyulf-core/')).toHaveValue(
     '..\\.venv\\Scripts\\python.exe -m pytest',
   )
-  // (none of yours: the Orchestrator finds one - a command it named before Checked was removed is not shown)
+  // (none of yours: the Orchestrator finds one)
   expect(front).toHaveTextContent(/TypeScript1000\+✗$/)
   expect(within(front).getByLabelText('Test command for frontend/')).toHaveAttribute(
     'placeholder',

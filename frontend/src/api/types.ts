@@ -1,12 +1,11 @@
 import type { components } from './generated'
-import type { GoneCommand, GoneMessage, GoneProject, GoneSettings } from './gone'
 
 type Schemas = components['schemas']
 
-export type Project = Schemas['ProjectOut'] & GoneProject
+export type Project = Schemas['ProjectOut']
 /** The app's settings (0.1.11, Settings in one place): How agents work and When you're asked, every project's. */
-export type AppSettings = Schemas['AppSettingsOut'] & GoneSettings
-export type AppSettingsPatch = Schemas['AppSettingsPatch'] & GoneSettings
+export type AppSettings = Schemas['AppSettingsOut']
+export type AppSettingsPatch = Schemas['AppSettingsPatch']
 export type ProjectDeletePreview = Schemas['ProjectDeletePreviewOut']
 export type Health = Schemas['HealthOut']
 export type SharedFile = Schemas['SharedFileOut']
@@ -19,7 +18,7 @@ export type ConversationsDeleted = Schemas['ConversationsDeletedOut']
 export type Run = Schemas['RunOut']
 /** A piece of work in a conversation: the turns that go on with the same thing. */
 export type Topic = Schemas['TopicOut']
-export type Message = Schemas['MessageOut'] & GoneMessage
+export type Message = Schemas['MessageOut']
 /** A file you added to a message (slice 85b); what it is was decided by the server, from its bytes. */
 export type Attachment = Schemas['AttachmentOut']
 export type GeminiVoice = Schemas['GeminiVoiceOut']
@@ -27,7 +26,7 @@ export type ToolCall = Schemas['ToolCallOut']
 export type FileChange = Schemas['FileChangeOut']
 export type Snapshot = Schemas['SnapshotOut']
 export type PermissionMode = Conversation['permission_mode']
-export type Command = Schemas['CommandOut'] & GoneCommand
+export type Command = Schemas['CommandOut']
 export type AllowedCommand = Schemas['AllowedCommandOut']
 /** A web search or an HTTP request the user is, or was, asked about before it went out. */
 export type WebRequest = Schemas['WebRequestOut']

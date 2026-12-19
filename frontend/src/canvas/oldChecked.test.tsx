@@ -19,9 +19,6 @@ const checked: Message = {
   ...assistantMessage('k', 'r', '✓ Tests passed: pytest - 2 passed'),
   role: 'checked',
   agent_id: null,
-  checked: [
-    { kind: 'tests', state: 'passed', text: 'Tests passed: pytest - 2 passed', command: 'pytest', started_at: null },
-  ],
 }
 const old = () =>
   convState({
