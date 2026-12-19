@@ -251,10 +251,22 @@ def test_a_hold_s_line_gives_no_way_out_a_new_message_would_not_give():
     # (a push no line read names no branch: said all the same, dropped where a later push went)
     unread = {"verdict": "refuse", "why": NOT_READ_PUSH, "not_pushed": True}
     said = push_ask.not_pushed([(unread, False)])
-    assert said is not None and said.startswith("Not pushed: a push - KOLONİ reads only "), said
+    head = f"Not pushed: {push_ask.SOME_PUSH} - KOLONİ reads only "
+    assert said is not None and said.startswith(head), said
     assert "new message" not in said and said.endswith("….")
+    # (security review S1: no later push can be told to be the line not read - it stays said)
     went = {"verdict": "fine", "push": {"branch": "feat", "to": "feat"}}
-    assert push_ask.not_pushed([(unread, False), (went, True)]) is None
+    assert push_ask.not_pushed([(unread, False), (went, True)]) == said
+
+
+def test_a_pull_request_that_went_sent_its_branchs_push_too():
+    # (security review S1: take_in's pull request pushes its branch - "Not pushed: x" was wrong)
+    no = {"verdict": "refuse", "why": push_ask.NO_SENTENCE, "not_pushed": True}
+    x = {**no, "refused_push": push_ask.refused_push({"branch": "x", "to": "x"})}
+    pr = {"verdict": "fine", "pr": {"branch": "x", "into": "main"}}
+    assert push_ask.not_pushed([(x, False), (pr, True)]) is None
+    other = {"verdict": "fine", "pr": {"branch": "y", "into": "main"}}
+    assert push_ask.not_pushed([(x, False), (other, True)]), "another branch's pull request"
 
 
 def test_a_line_shows_no_control_character_of_a_name():

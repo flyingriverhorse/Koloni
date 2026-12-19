@@ -639,8 +639,8 @@ NOT_PUSHED = "Not pushed: {pushes}."
 ASK_AGAIN = " Ask for it in a new message to push it."
 ASK_NAMED = " Ask for it in a new message, and name it there (for example: {say})."
 # A refusal of a push whose line named none KOLONİ read (a line not read, a CLI's own, a hold
-# before the look): listed without a branch, and dropped where any later push went.
-SOME_PUSH = "a push"
+# before the look): listed without a branch - and kept, as no later push can be told to be it.
+SOME_PUSH = "a push whose branch KOLONİ did not read"
 # The push question's no, in a few words of the user's side (`not_pushed`).
 _REASONS = {
     NO_SENTENCE: "your messages here did not ask for it",
@@ -668,8 +668,9 @@ def refused_push(push: dict) -> dict:
 def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
     """KOLONİ's line of an answer's refused pushes (`NOT_PUSHED`), from its commands' records in
     order - each (`Command.judged`, whether it ended well): each push or pull request refused and
-    not sent after by a later one of the same (its remote, ref and whether a pull request; one
-    refused with no push read - `SOME_PUSH` - by any later push that went), once; the way out
+    not sent after by a later one of the same (its remote, ref and whether a pull request - a pull
+    request that went sent its branch's push too; one refused with no push read, `SOME_PUSH`, is
+    never told to be sent), once; the way out
     only for the judge's no (`ASK_AGAIN`, `ASK_NAMED`). None where none is left."""
     left: dict[tuple, tuple[dict, str]] = {}
     for judged, ended in records:
@@ -680,12 +681,12 @@ def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
             one = refused if isinstance(refused, dict) else {}
             key = (one.get("remote"), one.get("to"), bool(one.get("pr"))) if one else ("", why, 0)
             left[key] = (one, why)
-        elif went and isinstance(pr, dict):
+        elif went and isinstance(pr, dict):  # (a pull request pushed its branch: both went)
             left.pop(("origin", pr.get("branch"), True), None)
+            left.pop(("origin", pr.get("branch"), False), None)
         elif went and isinstance(push, dict):
             to = push.get("tag") or push.get("to") or push.get("branch")
             left.pop((push.get("remote") or "origin", to, False), None)
-            left = {key: one for key, one in left.items() if key[0]}  # (`SOME_PUSH`: it went)
     if not left:
         return None
     pushes = "; ".join(_one_not_pushed(one, why) for one, why in left.values())

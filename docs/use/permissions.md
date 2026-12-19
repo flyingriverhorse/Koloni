@@ -1130,7 +1130,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   Only the judge's no ends so: a hold of KOLONİ's own says its reason alone ("Not pushed: main →
   origin - origin's main has commits this project does not have - fetch first, …."), which a new
   message would not change. A push whose line KOLONİ did not read names no branch: it is listed as
-  "a push - <why>", and left out where a later push of the answer went. A pull request's no
+  "a push whose branch KOLONİ did not read - <why>", and stays listed, as no later push can be told
+  to be it. A pull request that went counts as its branch's push too. A pull request's no
   says the same in its own words ("KOLONİ did not open the pull request: …"). What you TYPED into your
   newest message longer than the question reads whole (4000 characters) is a no too - never cut, since
   a "don't" may stand past the cut: ask for the push in a short message. What you pasted or showed in
