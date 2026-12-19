@@ -1,7 +1,18 @@
 """Helpers many tests share, moved here from the team and recipe tests when those went (0.2.1)."""
 
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+from app.config import load_settings
+from app.main import create_app
 from app.toolbox import web
+from tests.fakes import ScriptedModel
+from tests.keyed import TestClient
 from tests.test_chat_flow import text
+from tests.test_copilot_agent import HEADLESS, SERVER
 from tests.test_spawn import call, names, role_id
 from tests.test_tier_scenarios import ORIGIN
 
@@ -78,3 +89,91 @@ def patch_role(client, name, **body):
     return client.patch(
         f"/api/roles/{role_id(client, name)}", json=body, headers={"Origin": ORIGIN}
     )
+
+
+# The stand-in CLIs a test runs instead of the real ones (no process of the user's).
+CODEX = [sys.executable, str(Path(__file__).parent / "fake_codex_app_server.py")]
+AGY = [sys.executable, str(Path(__file__).parent / "fake_agy_cli.py")]
+
+
+@pytest.fixture
+def clis(settings_env, tmp_path):
+    """An app whose Lead is scripted and that has the stand-in Codex, Copilot and agy (reading),
+    each with a plan of its own; `make.record(name)` reads what that CLI wrote down."""
+    from app.llm.model_agy import AgyClient
+    from app.llm.model_native import CodexNativeClient, CopilotNativeClient
+
+    opened, plans = [], {}
+
+    def plan(name, script, **more):
+        record, told = tmp_path / f"{name}-record.json", tmp_path / f"{name}-plan.json"
+        told.write_text(
+            json.dumps({"record": str(record), "script": script, **more}), encoding="utf-8"
+        )
+        plans[name] = record
+        return str(told)
+
+    def make(lead, codex=(), copilot=(), agy=(), fast=()):
+        clients = {
+            "Codex": CodexNativeClient(
+                launcher=CODEX, timeout=30, env={"FAKE_CLI_PLAN": plan("Codex", list(codex))}
+            ),
+            "Copilot": CopilotNativeClient(
+                None,
+                "qwen-local",
+                timeout=30,
+                launcher=HEADLESS,
+                env={"FAKE_CLI_PLAN": plan("Copilot", list(copilot))},
+                base_url=SERVER["base_url"],
+                api_key=SERVER["api_key"],
+                options=SERVER["options"],
+            ),
+            "agy": AgyClient(
+                None,
+                "gemini-asked",
+                timeout=30,
+                launcher=AGY,
+                env={"FAKE_AGY_PLAN": plan("agy", list(agy))},
+            ),
+            "Fast": ScriptedModel(list(fast), model_id="quick"),
+        }
+        app = create_app(
+            load_settings(settings_env), model=ScriptedModel(lead, model_id="big"), clients=clients
+        )
+        client = TestClient(app, base_url="http://127.0.0.1:8790")
+        client.__enter__()
+        opened.append(client)
+        client.headers["Origin"] = OWN["Origin"]  # (Copilot's model server is the page's)
+        made_ = {}
+        for body in (
+            {"name": "Codex", "kind": "codex_cli", "mode": "native"},
+            {"name": "Copilot", "kind": "copilot_cli", "mode": "native", **SERVER},
+            {"name": "agy", "kind": "agy_cli", "mode": "reads", "default_model": "gemini-asked"},
+            {
+                "name": "Fast",
+                "kind": "openai_compat",
+                "base_url": "http://127.0.0.1:9/v1",
+                "default_model": "quick",
+            },
+        ):
+            answer_ = client.post("/api/providers", json=body)
+            assert answer_.status_code == 201, answer_.text
+            made_[body["name"]] = answer_.json()
+        return client, made_
+
+    make.record = lambda name: json.loads(plans[name].read_text(encoding="utf-8"))
+    make.plan = plan  # (a CLI's plan again, before its run)
+    yield make
+    for client in opened:
+        client.__exit__(None, None, None)
+
+
+def on(client, providers, provider, *roles):
+    for role in roles:
+        assert (
+            client.patch(
+                f"/api/roles/{role_id(client, role)}",
+                json={"provider_id": providers[provider]["id"]},
+            ).status_code
+            == 200
+        )
