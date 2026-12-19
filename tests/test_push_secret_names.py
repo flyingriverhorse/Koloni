@@ -1,4 +1,5 @@
-"""A secret by its name in what a push brings in (0.2.0): the git tool's push refuses it; a typed
+"""A secret by its name in what a push brings in (0.2.0; one rule for every push at Full auto
+since k-push review 3: a typed one, the git tool's and take_in's pull request): a typed
 `git push` at Full auto (`RiskJudgeMixin._push_goes`, 0.2.1: one key) shows the files to the push
 question as a fact - since 20 Dec 2026 the judge's to weigh, no hold - and takes the git tool's
 last look by what the remote holds (`_named_in`), refused only where it finds one the judge was not
@@ -24,6 +25,7 @@ from tests.test_full_auto_judge import go
 from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
 from tests.test_git_tool import acts, origin, told  # noqa: F401  (a fixture)
 from tests.test_git_view import run
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as start_native
 from tests.test_push_judge import (  # noqa: F401  (a fixture)
@@ -285,6 +287,77 @@ def test_the_git_tool_s_push_finds_a_root_commit_s_secret(make_client, wait_run,
     wait_run(client, cid, run_id)
     assert "bring in a secret by its name (.env)" in told(model, 1)
     assert "fresh" not in run(origin, "branch", "--list")
+
+
+@pytest.mark.parametrize("shown", [True, False], ids=["shown to the judge", "not shown"])
+def test_the_git_tool_s_push_shows_the_names_and_refuses_only_those_not_shown(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    shown,
+):
+    # (k-push review 3, point 11: one rule with a typed push - the names are the judge's to weigh;
+    # only one it was not shown is refused, as the pinned push runs: `_git_pinned`, `_named_in`)
+    from app.judge import push_ask
+    from tests.test_spawn import call, step
+
+    if not shown:
+        monkeypatch.setattr("app.agent.judge_mixin._secrets_sent", lambda *_a: [])
+    env_commit(pushed)
+    push = step(call("git", {"action": "push", "publish": True}, "g1"))
+    words = "Push it, the .env too."
+    client, _lead, judged, _executor = measured([push, text("done")], [day("yes", words)], [])
+    _, cid, run_id = go(client, pushed, words)
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    (asked,) = [one[0]["content"] for one in judged.calls]
+    assert (push_ask.SECRET_FILES + '[".env"]' in asked) is shown, asked
+    if shown:
+        assert ran["status"] == "exited" and origin_holds_env(pushed), ran
+        assert ran["judged"]["secrets"] == [".env"], ran
+    else:
+        assert ran["exit_code"] and not origin_holds_env(pushed), ran
+        assert SAID + ", not shown to the judge" in ran["output"], ran
+
+
+@pytest.mark.parametrize("shown", [True, False], ids=["shown to the judge", "not shown"])
+def test_take_in_s_pull_request_refuses_only_a_name_the_judge_was_not_shown(
+    judging,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    shown,
+):
+    # (k-push review 3, point 11: take_in's push of its card's work - `_pr_judged`'s `pushes` -
+    # takes a typed push's last look: the names the judge was shown are on the record)
+    from app.agent import AgentRunner
+    from app.agent.ctx import Ctx
+    from app.agent.judge_mixin import Asked
+    from app.judge.push_ask import Leave
+
+    env_commit(pushed)
+    secrets = (".env",) if shown else ()
+
+    async def leave(_self, _ctx, _push):
+        return Asked(leave=Leave("Open a PR.", False, "Asked."), digest="d", secrets=secrets)
+
+    monkeypatch.setattr(AgentRunner, "_push_leave", leave)
+    monkeypatch.setattr(AgentRunner, "_push_words_still", lambda *_a: True)
+    client, *_ = judging([text("ok")], [], [])
+    runner = client.app.state.runner
+    _pid, cid, run_id = go(client, pushed, "Open a PR.")
+    wait_run(client, cid, run_id)
+    ctx = Ctx(
+        run_id=run_id, cid=cid, root=str(pushed), agent_id="a", role="Lead", tools=(), depth=0
+    )
+    tip = git(pushed, "rev-parse", "HEAD")
+    push = {"root": str(pushed), "tip": tip, "branch": BRANCH, "to": BRANCH, "pr": "main"}
+    why, record = client.portal.call(runner._pr_judged, ctx, push, True)
+    if shown:
+        assert record["verdict"] == "fine" and record["secrets"] == [".env"], record
+    else:
+        assert record["verdict"] == "refuse", record
+        assert record["why"] == SAID + ", not shown to the judge", record
 
 
 @pytest.mark.parametrize("dirty", ["named", "checked out"])

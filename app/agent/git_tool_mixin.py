@@ -419,12 +419,15 @@ class GitToolMixin:
             judged = session.get_one(Command, command_id).judged
         if (pin := push_judge.pinned(judged)) is None:
             return None
-        seen = judged["push"]
-        to = {"remote": seen.get("remote") or "origin", "to": seen["to"], "publish": False}
+        from app.agent.risk_judge_mixin import _named_in  # (a cycle: by `app.agent`)
+
+        seen, shown = judged["push"], judged.get("secrets") or ()
 
         def push() -> str:
-            # (the same last look the git tool's own push takes, of the very commit pinned)
-            _looked_again(root, to, seen.get("sends") or seen["tip"])
+            # (a typed push's last look, of the very commit pinned: a file named like a secret the
+            # judge was not shown is refused - one it was shown, it weighed)
+            if why := _named_in(root, seen, shown):
+                raise git.Refused(why)
             code, said = push_judge.run_pinned(root, pin)
             if code:
                 raise git.Refused(f"git push failed: {said}")
@@ -746,14 +749,15 @@ class GitToolMixin:
         """Plan a push of the branch HEAD is on to where `git.target` says: its upstream, else a
         branch of its name on origin (or the one remote), or the remote the repository names for
         pushes.
-        Refused where the branch or the remote is not a plain name, where a branch not on the
-        remote yet is pushed without `publish`, and where its commits bring in a secret by its
-        name. Its line goes the push question's way (0.2.1, `RiskJudgeMixin._push_goes`): main,
-        master or the default branch, another remote, only where the user's sentence names it.
-        As it is done, nothing is sent where
-        the branch, HEAD or the upstream moved while its card waited; the secrets are looked for
-        again against what the remote itself says it holds (`FETCH_FIRST` where one is found and
-        the remote holds commits not fetched here)."""
+        Refused where the branch or the remote is not a plain name, and where a branch not on the
+        remote yet is pushed without `publish`. Its line goes the push question's way (0.2.1,
+        `RiskJudgeMixin._push_goes`): main, master or the default branch, another remote, only
+        where the user's sentence names it; the files named like secrets it sends are shown to the
+        judge, and only one it was not shown is refused as the pinned push runs (`_git_pinned`,
+        `_named_in` - one rule with a typed push). On its card (a reason of KOLONİ's own) nothing
+        is sent where the branch, HEAD or the upstream moved while it waited, nor where its commits
+        bring in a secret by its name, looked for against what the remote itself says it holds
+        (`FETCH_FIRST` where one is found and the remote holds commits not fetched here)."""
         to = git.target(root)
         publish = args.get("publish") is True
         # (its line is read as words: a name that reads as an option - `--dry-run` - or as
@@ -767,8 +771,6 @@ class GitToolMixin:
                 f"{to['branch']} is not on {to['remote']} yet: call again with publish true to "
                 "send it there for the first time"
             )
-        if secret := _secret_in_push(root, to):
-            raise ToolError(f"{SECRET_SAID.format(_shown(secret))}: {THE_USERS}")
         spec = to["branch"] if to["to"] == to["branch"] else f"{to['branch']}:{to['to']}"
 
         def push() -> str:

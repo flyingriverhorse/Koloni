@@ -933,7 +933,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             "looked": True,
         }
 
-    async def _pr_judged(self: "AgentRunner", ctx: Ctx, push: dict) -> tuple[str, dict] | None:
+    async def _pr_judged(
+        self: "AgentRunner", ctx: Ctx, push: dict, pushes: bool = False
+    ) -> tuple[str, dict] | None:
         """A pull request at Full auto on one key (0.2.1) - take_in's, whose push is KOLONİ's own
         `git.push_one` of the card's work, and the git tool's, of a branch pushed already: the push
         question of `push` (its `pr`, `commits` and `github` given - what is sent, never a pinned
@@ -951,6 +953,12 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return self._push_refused(asked.no, asked.model, no=not asked.held, pr=True)
         pr = {"branch": push["branch"], "into": push["pr"]}
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "pr": pr}
+        record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
+        # (take_in's push of its card's work, `pushes`: a file named like a secret the judge was not
+        # shown is refused - a typed push's rule, `_named_in`; the git tool's sends nothing more)
+        root = Path(push["root"])
+        if pushes and (named := await asyncio.to_thread(_named_in, root, push, asked.secrets)):
+            return self._push_refused(named, pr=True)
         if (leave := asked.leave) is None:
             record |= {"why": "", "looked": False, "unjudged": asked.not_looked}
         elif not self._push_words_still(ctx, asked.digest):
