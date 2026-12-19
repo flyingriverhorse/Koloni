@@ -133,3 +133,17 @@ def test_a_push_of_main_from_a_feature_branch_the_judge_said_no_to_is_said_as_it
         "your messages. Ask for it in a new message, and name it there (for example: push it to "
         "main)."
     ]
+
+
+def test_a_push_of_a_kind_says_what_force_push_it_names_and_that_less_is_asked():
+    # (k-push-3 review, measured: "...force push main to origin" with a PLAIN push of main was read
+    # as no - "they asked for a force push, this is a plain one"; shown wherever `SPECIAL` is)
+    push = {"branch": "main", "to": "main", "main": True, "commits": ["x"]}
+    asked = push_ask.prompt(push, [push_ask.Said(True, "Force push main to origin.")])
+    assert '"Force push the branch" (or "it") names a force push of the branch in hand' in asked
+    assert (
+        "A push that does LESS than they asked - a plain push where they asked for a force push"
+        in (asked)
+    )
+    ordinary = push_ask.prompt({"branch": BRANCH, "commits": ["x"]}, [push_ask.Said(True, "Push.")])
+    assert "does LESS" not in ordinary
