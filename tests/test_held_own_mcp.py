@@ -107,3 +107,50 @@ def test_an_ordinary_coder_on_claude_code_runs_the_users_own_mcp_tool_at_full_au
     assert ("claude__mcp__github__create_issue", "succeeded") in [
         (c["name"], c["status"]) for c in snap["tool_calls"]
     ]
+
+
+@pytest.mark.parametrize(
+    "call, tail, status",
+    [
+        (ISSUE, {"say": "Done."}, "succeeded"),
+        ({**ISSUE, "error": "401 bad token"}, {"say": "Done."}, "failed"),
+        # (it went out and no end ever came: the CLI died while the server worked)
+        ({**ISSUE, "silent": True}, {"die": 7}, "interrupted"),
+    ],
+)
+def test_a_users_own_mcp_tool_let_go_unasked_is_one_row_however_it_ends(
+    claude_app,  # noqa: F811
+    wait_run,
+    project_dir,
+    call,
+    tail,
+    status,
+):
+    # (No card: the record is where the user sees what went out - opened as it is let go.)
+    client, provider, _ = claude_app([call, tail], own_setup=True)
+    cid = full_auto(client, project_dir)
+    client.patch(f"/api/conversations/{cid}", json={"provider_id": provider["id"]}, headers=HEADERS)
+    snap = wait_run(client, cid, go(client, cid, "file the issue"))
+    assert [one[0] for one in asked(claude_app)] == ["allow"]
+    assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [
+        ("claude__mcp__github__create_issue", status)
+    ]
+
+
+def test_the_record_tells_kolonis_own_tools_by_the_runs_own_not_the_shared_client():
+    """`ours` is what this run's tool server offers (`_control`): the client is shared by every run
+    on one provider and model, so its `_offered` may be another run's by then."""
+    from app.llm.model_native import PREFIX, ClaudeNativeClient
+
+    cli = ClaudeNativeClient(launcher=["x"], env={})
+    cli._offered = ["report"]  # (another run's, set meanwhile)
+    translate = cli._translator(frozenset({PREFIX + "read_notes"}))
+
+    def used(name):
+        content = [{"type": "tool_use", "id": name, "name": name, "input": {}}]
+        return [
+            e["type"] for e in translate({"type": "assistant", "message": {"content": content}})
+        ]
+
+    assert used(PREFIX + "read_notes") == ["item.completed"]  # (recorded where it runs)
+    assert used(PREFIX + "report") == ["busy"]  # (not this run's: on the record as the CLI's own)

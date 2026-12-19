@@ -97,6 +97,8 @@ CWD_NOT_KNOWN = (
 NO_CHANGES = "the {role} role may not change files: do not change them another way. " + CARRY_ON
 # Claude Code's own web reads, by the web tile that gives each (`_approve_read`).
 CLAUDE_WEB_OF = {"web_search": "WebSearch", "http_request": "WebFetch", "read_page": "WebFetch"}
+# Its tools that read an MCP server's resources: with the user's own setup, the user's servers.
+CLAUDE_MCP_RESOURCES = ("ReadMcpResourceTool", "ListMcpResourcesTool")
 ONLY_READS = (
     "the {role} role has no {lacks}, and KOLONİ cannot tell what {tool} would change: do not "
     "use it, or anything else, to do the same. " + CARRY_ON
@@ -482,7 +484,19 @@ class ApprovalsMixin:
         if not given.get("reason") and not (
             tool in (*CLAUDE_AGENTS, OWN_TASK) and self._inside_asks()
         ):
-            return allow  # recorded when it reports it done
+            if tool.startswith("mcp__") or tool in CLAUDE_MCP_RESOURCES:
+                # What goes out to a server of the user's is on record from now: one whose end
+                # never comes (it died, a Stop) is closed "interrupted" (`_settle_watch`).
+                watch.asked_other[use_id] = self._note(
+                    ctx,
+                    transcript,
+                    re.sub(r"[^A-Za-z0-9_-]", "_", f"{cli}__{tool}")[:64],
+                    given,
+                    None,
+                    None,
+                    parent=under,
+                )
+            return allow  # (any other is recorded when it reports it done)
         return await self._ask_leave(
             ctx,
             transcript,

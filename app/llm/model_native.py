@@ -2993,12 +2993,13 @@ class ClaudeNativeClient(CodexNativeClient):
         replies: dict[str, asyncio.Future] = {}  # the ids of KOLONİ's requests -> answers
         answering: dict[object, asyncio.Future] = {}  # its requests' ids -> their answering
         writing = asyncio.Lock()
-        ours = {PREFIX + name for name in self._offered}  # KOLONİ's tools it was given
+        # KOLONİ's tools this run gave it: its tool server's, never the client's shared `_offered`.
+        ours = frozenset(PREFIX + tool["name"] for tool in server.describe())
         asked: set[str] = set()  # the tool uses KOLONİ was asked about
         roles_of: dict[str, str] = {}  # tool uses inside a sub-agent of its -> its kind
         # Its tools at work, and its requests KOLONİ is answering: none of it is silence.
         busy: set[str] = set()
-        translate = self._translator()
+        translate = self._translator(ours)
         heard = time.monotonic()
         said = False
         usage: dict | None = None
@@ -3423,7 +3424,7 @@ class ClaudeNativeClient(CodexNativeClient):
         request: dict,
         call_tool: CallTool,
         on_item: OnItem,
-        ours: set[str],
+        ours: frozenset[str],
         ours_skills: set[str],
         plugin: str | None,
         roles_of: dict[str, str],
@@ -3558,7 +3559,9 @@ class ClaudeNativeClient(CodexNativeClient):
             # its report - those of its answer before stand)
         return await self._heard(kind, item, said, busy, on_text, on_item)
 
-    def _translator(self) -> Callable[[dict], list[dict]]:
+    def _translator(self, ours: frozenset[str] = frozenset()) -> Callable[[dict], list[dict]]:
+        """`ours`: KOLONİ's tools this run gave it (`_control`), recorded where they run; another
+        under KOLONİ's server name is a server of the user's, recorded as any of the CLI's own."""
         using: dict[str, dict] = {}  # tool_use id -> the tool_use block, until its result
         # Its own sub-agents, by the id of the Agent tool use that started each: whether
         # KOLONİ has been told it started, whether it has been seen at work, and the last
@@ -3567,8 +3570,6 @@ class ClaudeNativeClient(CodexNativeClient):
         inside: dict[str, str] = {}
         # Those said to be done: what still comes from one is put down to it all the same.
         ended: set[str] = set()
-        # KOLONİ's own tools it was given: another under that name is a server of the user's.
-        ours = frozenset(PREFIX + name for name in self._offered)
 
         def translate(event: dict) -> list[dict]:
             kind = event.get("type")
