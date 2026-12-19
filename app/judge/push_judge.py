@@ -148,9 +148,11 @@ class Push(NamedTuple):
 
 # A lease's value a force push names (`--force-with-lease=<branch>[:<sha>]`, `refs/heads/` before
 # the branch or not), standing as a word of its own: read as the plain `--force-with-lease`, its
-# sha kept (`_leased`).
+# sha kept (`_leased`) - 7 hex characters or more, as git abbreviates one: a shorter one matches
+# a commit in 16 to 4096 (`_stale` compares by its start), and the line is not read.
 _LEASE = re.compile(
-    r"(?<!\S)--force-with-lease=(?:refs/heads/)?([A-Za-z0-9][A-Za-z0-9._/-]*)(?::([0-9a-f]+))?(?!\S)"
+    r"(?<!\S)--force-with-lease=(?:refs/heads/)?([A-Za-z0-9][A-Za-z0-9._/-]*)"
+    r"(?::([0-9a-f]{7,}))?(?!\S)"
 )
 
 

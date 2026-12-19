@@ -86,6 +86,7 @@ def test_an_origin_diverged_but_fetched_is_counted_and_git_refuses_the_push_itse
         ("git push -f origin feat", "feat", "origin"),
         ("git push --force-with-lease=feat origin feat", "feat", "origin"),
         ("git push --force-with-lease=feat:0123abcd origin feat", "feat", "origin"),
+        ("git push --force-with-lease=feat:0123abc origin feat", "feat", "origin"),  # (7: read)
         ("git push --force-with-lease=refs/heads/feat:0123abcd origin feat", "feat", "origin"),
         ("git push -u mirror feat", "feat", "mirror"),
         ("git push --force-with-lease=feat:0123abcd mirror feat", "feat", "mirror"),
@@ -113,6 +114,11 @@ def test_the_forms_the_unread_refusal_names_are_read(line, word, remote):
         "git push --force-with-lease=feat:0123abcd origin feat; rm -rf x",
         "git push -u origin",  # (NOT_READ_PUSH names `git push [-u] origin <branch>` alone)
         "git push --force-with-lease=feat:zz origin feat",  # (no sha)
+        # (re-check NIT: a sha shorter than 7 matches one commit in 16 to 4096 - not read)
+        "git push --force-with-lease=feat:a origin feat",
+        "git push --force-with-lease=feat:beef origin feat",
+        "git push --force-with-lease=feat:0123ab origin feat",
+        "git push --force-with-lease=feat:0123ab mirror feat",
     ],
 )
 def test_what_the_unread_refusal_says_is_not_read_is_not(line):

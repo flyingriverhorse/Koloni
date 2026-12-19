@@ -986,7 +986,8 @@ Which lines - one line, nothing else on it: `git push`, `git push origin`, `git 
 `git push -u origin <branch>` (or `--set-upstream`) and `git push origin HEAD`, where `<branch>` is the
 branch checked out, never a name git may read as another ref (`heads/main`, `refs/heads/x`); a force
 push of it (`git push --force-with-lease origin <branch>`, `-f`, `--force`; a lease's value of that very
-branch, `--force-with-lease=<branch>:<sha>` or `=refs/heads/<branch>:<sha>`, is read as the plain lease -
+branch, `--force-with-lease=<branch>:<sha>` or `=refs/heads/<branch>:<sha>` with a sha of 7 hex characters or
+more (a shorter one is not read), is read as the plain lease -
 KOLONİ's own push leases on what origin holds as it looks - and refused, as git would refuse it as
 stale, where origin's branch is not at that commit: "origin's <branch> is not at the commit the line
 leases on - git would refuse such a push as stale: fetch, look at what origin holds now, and push again"); `git push [-u] origin main`;
