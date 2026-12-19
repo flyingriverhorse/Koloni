@@ -1171,23 +1171,18 @@ def kept_paths(session: Session, run_id: str) -> list[str]:
 
 def test_lines(session: Session, run_id: str, project: Project | None) -> dict[str, bool] | None:
     """The project's test lines a check of this run must run one of (R3), each with whether its exit
-    code is enough.
-    They are the one list's lines that are the project's own (`proof.test_runs`, "own": the user's
-    map commands beside the CI's), each as one spaced line. The user's own and one an earlier
-    version of KOLONİ found itself, yes; one the Orchestrator named, no, only what it counted
-    (`_ran_tests`); a line that is both is the user's (exit code enough). A CI line only where it is
-    a test tool's (`test_line`).
+    code is enough: the user's own map commands (`Project.test_commands`, never their "no test"),
+    each as one spaced line - its exit code is enough (True).
     None where there is no such line, or where the run changed only documents, diagrams, data or
     slides (`proof.needs_tests`): then what it ran is judged by `_checks_nothing`."""
-    from app.checked.proof import needs_tests, test_runs  # (here: proof imports this module)
+    from app.checked.proof import needs_tests  # (here: proof imports this module)
 
     if project is None:
         return None
-    changed, lines = kept_paths(session, run_id), {}
-    for run in test_runs(project, None, changed, "own"):
-        if not run.ci or test_line(run.command):
-            key = " ".join(run.command.split())
-            lines[key] = lines.get(key, False) or not run.named
+    changed = kept_paths(session, run_id)
+    lines = {
+        " ".join(line.split()): True for line in (project.test_commands or {}).values() if line
+    }
     return lines if lines and (not changed or needs_tests(changed)) else None
 
 
