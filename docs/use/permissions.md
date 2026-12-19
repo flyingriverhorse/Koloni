@@ -1016,8 +1016,12 @@ refuses the push, saying why:
 - a secret KOLONİ knows - one you gave on a card in this message's work, a key it keeps, a secret of its environment -
   is in a commit the push sends, its message or a file it writes. What the push sends is counted
   against what origin itself says it holds (asked as a push would ask it), never a branch git keeps of
-  origin's here; origin that does not answer, holds none of the branch, or more than 50 commits to
-  send, refuses it too; a force push over a commit on origin's branch this branch never held (a
+  origin's here; origin that does not answer, or more than 50 commits to send, refuses it too - and so
+  does origin's branch at a commit this project never fetched (for a branch not on origin yet, its
+  main): "origin's main has commits this project does not have - fetch first, then merge or rebase,
+  and push again" (git would refuse such a push of the branch itself; for a new branch KOLONİ cannot
+  count what it sends). Before k-push-2 this said "origin holds none of the branch, main, master or
+  its default branch here", which a model read as "origin has no main"; a force push over a commit on origin's branch this branch never held (a
   teammate's, fetched or not, by the branch's own reflog) is refused;
 - the branch or its commit moved while the question was asked - KOLONİ looks again just before it
   sends.

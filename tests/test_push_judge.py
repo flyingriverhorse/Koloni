@@ -471,7 +471,48 @@ def test_an_origin_that_holds_nothing_to_count_from_is_a_card(pushed):
     repository(other)
     git(other, "push", "-q", str(alien), "main")
     git(pushed, "remote", "set-url", "origin", str(alien))
-    assert "holds none" in refused(pushed, "", at_start(pushed), [])
+    said = refused(pushed, "", at_start(pushed), [])
+    assert said == push_judge.ORIGIN_AHEAD.format(name="main"), said
+
+
+def origin_ahead(pushed):
+    """origin's main one commit ahead of the project, pushed from another clone - never fetched
+    here (k-push-2 G105, live: "Push it to main." was refused saying origin holds no main)."""
+    other = pushed.parent / "clone"
+    git(pushed.parent, "clone", "-q", str(pushed.parent / "origin.git"), str(other))
+    git(other, "config", "user.email", "o@x.y")
+    git(other, "config", "user.name", "other")
+    commit(other, "theirs.txt", "theirs\n", "theirs")
+    git(other, "push", "-q", "origin", "main")
+
+
+def test_an_origin_ahead_on_main_is_said_as_it_is_for_a_push_of_main(pushed):
+    git(pushed, "switch", "-q", "main")
+    commit(pushed, "mine.txt", "mine\n", "mine")
+    start = at_start(pushed)
+    origin_ahead(pushed)
+    said = refused(pushed, "main", start, [], main=True)
+    assert said == push_judge.ORIGIN_AHEAD.format(name="main"), said
+
+
+def test_a_new_branch_where_origins_main_is_ahead_says_so(pushed):
+    # (the branch is not on origin: nothing it holds is here to count from but main, ahead)
+    start = at_start(pushed)
+    origin_ahead(pushed)
+    said = refused(pushed, "", start, [])
+    assert said == push_judge.ORIGIN_AHEAD.format(name="main"), said
+
+
+def test_an_origin_diverged_but_fetched_is_counted_and_git_refuses_the_push_itself(pushed):
+    # (what it sends is counted from origin's main, here once fetched: KOLONİ holds nothing -
+    # git's own non-fast-forward refusal sends nothing)
+    git(pushed, "switch", "-q", "main")
+    commit(pushed, "mine.txt", "mine\n", "mine")
+    origin_ahead(pushed)
+    git(pushed, "fetch", "-q", "origin")
+    assert refused(pushed, "main", at_start(pushed), [], main=True) == ""
+    done = subprocess.run(["git", "push", "origin", "main"], cwd=pushed, capture_output=True)
+    assert done.returncode != 0, done.stderr
 
 
 def test_an_origin_that_does_not_answer_is_a_card(pushed):

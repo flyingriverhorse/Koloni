@@ -1065,6 +1065,23 @@ def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], s
     return listed, here, head
 
 
+# Why `_sends` finds no commit to count from (k-push-2 G105: "origin holds none of ... here" was
+# read as "origin has no main" where origin's main was a commit ahead, never fetched).
+ORIGIN_AHEAD = (
+    "origin's {name} has commits this project does not have - fetch first, then merge or rebase, "
+    "and push again"
+)
+ORIGIN_HOLDS_NONE = "origin holds none of the branch, main, master or its default branch"
+
+
+def _not_here(listed: dict[str, str], names: tuple[str, ...]) -> str:
+    """Why no branch of origin's `names` is a commit to count a push from (`_sends`): the first
+    origin holds at a commit this repository does not have (`ORIGIN_AHEAD`) - else none of them
+    is on origin at all."""
+    ahead = next((one for one in names if one in listed), None)
+    return ORIGIN_AHEAD.format(name=ahead) if ahead else ORIGIN_HOLDS_NONE
+
+
 def _held_once(root: Path, exe: str, branch: str, commit: str) -> bool:
     """Whether `branch` held `commit` at some time, by its own reflog (`git reflog show
     refs/heads/<branch>`) - as git's `--force-if-includes` reads it. False where the reflog is
@@ -1120,7 +1137,7 @@ def _sends(
         None,
     )
     if base is None:
-        return "origin holds none of the branch, main, master or its default branch here"
+        return _not_here(listed, (branch, *sorted(PROTECTED), head, default))
     code, out, _said = git._in(
         root,
         exe,
