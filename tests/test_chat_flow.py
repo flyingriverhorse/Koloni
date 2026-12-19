@@ -25,7 +25,6 @@ def start_in_mode(client, project_dir, mode, content="hello"):
         f"/api/conversations/{cid}",
         json={
             "permission_mode": mode,
-            "lead_hands_code": False,
         },  # (the Lead writes itself: slice 48's default off)
         headers={"Origin": "http://127.0.0.1:8790"},
     )

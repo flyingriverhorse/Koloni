@@ -581,7 +581,10 @@ def test_a_model_the_lead_could_not_choose_today_is_not_gone_on_with(with_fast, 
     assert status == "succeeded" and "ON-LOCAL went on" in said
 
 
-def test_a_role_widened_since_gives_no_more_than_the_lead_has(make_client, wait_run, project_dir):
+def test_a_role_widened_since_goes_on_with_its_own_tiles_whatever_the_lead_has(
+    make_client, wait_run, project_dir
+):
+    # (Until 0.2.1 the Lead's tiles capped it: here without run_command, so was it.)
     scripts = {
         "Lead": [
             step(call("spawn_agent", {"role": "Reviewer", "task": OLD_TASK}, "s1")),
@@ -613,14 +616,14 @@ def test_a_role_widened_since_gives_no_more_than_the_lead_has(make_client, wait_
     )
     snap, second = turn(client, wait_run, cid, SECOND)
     newest = next(a for a in agents_of(snap, second["id"]) if a["name"] == "Reviewer")
-    # what its role has today - and of that only what the lead of today has itself
-    assert "write_file" in newest["tools"] and "run_command" not in newest["tools"]
+    # what its role has today - whatever the lead of today has itself
+    assert "write_file" in newest["tools"] and "run_command" in newest["tools"]
     sent = [
         tools
         for request, tools in zip(model.calls, model.tool_args, strict=True)
         if MORE in json.dumps(request) and SECOND not in json.dumps(request)
     ]
-    assert sent and "run_command" not in [t["function"]["name"] for t in sent[0]]
+    assert sent and {"write_file", "run_command"} <= {t["function"]["name"] for t in sent[0]}
 
 
 # --- the chain's history -----------------------------------------------------------------------

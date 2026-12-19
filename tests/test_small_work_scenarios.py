@@ -1,6 +1,6 @@
 """Tarif maliyeti T2 (the user's decision 4, 23 Nov): under Orchestrator decides, a small change -
 a few lines in one or two files - needs no team: the Orchestrator makes it with one agent (or
-itself, where the project lets it write), says in one line why no team, and KOLONİ's end checks
+itself, where its tiles let it write), says in one line why no team, and KOLONİ's end checks
 run all the same. `pick_teams` lists each recipe with how many agents its run opens, so a pick
 weighs the cost - one whose stored drawing no longer reads is left out, failing no turn. (T2: a
 recipe's turn runs no end check of KOLONİ's - its test of half a recipe's work went.) A fake model and a scripted executor; KOLONİ's review and its ask for a

@@ -34,7 +34,6 @@ def started(client, project_dir, provider):
         json={
             "permission_mode": "full_auto",
             "provider_id": provider["id"],
-            "lead_hands_code": False,
         },
         headers=OWN,
     )

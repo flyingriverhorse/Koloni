@@ -9,7 +9,7 @@ CHAT = re.compile(r"^(?:https?://[^/]+)?/api/conversations/([0-9a-f]+)$")
 PROJECT = re.compile(r"^(?:https?://[^/]+)?/api/projects/([0-9a-f]+)$")
 # What no chat sets itself (Settings in one place, slices 2 and 3): the app's (`PATCH
 # /api/settings`) - an explicit list.
-APP_WIDE = {"spawn_approval", "when_away", "away_minutes", "lead_work", "lead_hands_code"} | {
+APP_WIDE = {"spawn_approval", "when_away", "away_minutes"} | {
     "spawn_max_depth",
     "spawn_max_agents",
     "spawn_max_parallel",
@@ -18,7 +18,6 @@ APP_WIDE = {"spawn_approval", "when_away", "away_minutes", "lead_work", "lead_ha
 # What of slice 2's the tests send to `/api/settings` themselves: a project's PATCH with one fails
 # the test here (`set_settings` sends those).
 APP_SETTINGS = {
-    "lead_work",
     "full_auto_judge",
     "judge_risky",
     "when_away",
@@ -85,9 +84,8 @@ class TestClient(testclient.TestClient):
         return super().request(method, url, *args, headers=headers, **kwargs)
 
     def patch(self, url, *args, json=None, **kwargs):
-        """A chat's PATCH, its sub-agent settings sent where Settings sends them: who changes the
-        files, when a sub-agent asks, who answers while you are away and the sub-agent limits to
-        the app's PATCH (every chat is refused them, 422). A project's PATCH, slice 3's settings
+        """A chat's PATCH, its sub-agent settings sent where Settings sends them: when a sub-agent
+        asks, who answers while you are away and the sub-agent limits to the app's PATCH (every chat is refused them, 422). A project's PATCH, slice 3's settings
         (`FROM_PROJECT`) to the app's PATCH (every project is refused them, 422), the rest to it.
         shortcut: so the tests of before set a turn up as they did; a test of that refusal itself
         sends `request("PATCH", ...)`. Move them over if this misleads.
@@ -116,8 +114,6 @@ class TestClient(testclient.TestClient):
             return super().patch(url, *args, json=json, **kwargs)
         app = {key: json[key] for key in APP_WIDE & set(json)}
         if app:
-            if "lead_hands_code" in app:
-                app["lead_work"] = "delegates" if app.pop("lead_hands_code") else "itself"
             done = super().patch("/api/settings", json=app, headers=kwargs.get("headers"))
             if done.status_code != 200:
                 return done

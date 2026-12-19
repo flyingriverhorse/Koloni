@@ -1,10 +1,10 @@
 """K-uzman, part 2: an expert that searches the web while it answers, and what it found kept.
 
 Contract:
-- Off by default. Where the user switched "May search while answering" on, an expert under an
-  opener that searches has web_search - at its work and answering a message - through the agents'
-  own web tool: asked as any search is, and in a turn nobody watches only where the trigger lets
-  it search. Its answer gives the address and ends with "Add this to the guide?".
+- Off by default. Where the user switched "May search while answering" on, an expert has
+  web_search where search is on on the Tools page, whatever its opener has - at its work and
+  answering a message - through the agents' own web tool: asked as any search is, and in a turn
+  nobody watches only where the trigger lets it search. Its answer gives the address and ends with "Add this to the guide?".
 - What the user or the Lead said yes to is passed to learn's add: kept in the guide, at every
   learning from then on, its label held as the guide's are.
 
@@ -111,9 +111,12 @@ def test_at_full_auto_the_search_is_not_asked_and_add_this_to_the_guide_is_its_c
     assert snap["questions"] == []  # (no card of KOLONİ's: the caller decides or asks)
 
 
-def test_under_an_opener_that_does_not_search_it_does_not_either(
-    make_client, wait_run, project_dir, monkeypatch
+@pytest.mark.parametrize("search_off", [False, True])
+def test_it_searches_where_search_is_on_whatever_its_opener_has(
+    make_client, wait_run, project_dir, monkeypatch, search_off
 ):
+    # (Until 0.2.1 an opener without web_search, the Orchestrator's tiles, kept it from searching.
+    # Its own switch off: `test_an_expert_searches_while_answering_only_where_the_user_switched_it_on`.)
     fake_search(monkeypatch, FOUND)
     client, model = make_client(
         {
@@ -130,12 +133,16 @@ def test_under_an_opener_that_does_not_search_it_does_not_either(
         ).status_code
         == 200
     )
+    if search_off:
+        off = client.put("/api/builtin-tools/web_search", json={"on": False}, headers=OWN)
+        assert off.status_code == 200
     expert(client, project_dir, SEARCHING)
     cid, run_id = begin(
         client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
     )
     wait_run(client, cid, run_id)
-    assert "web_search" not in offered_to(model, "Pay expert")
+    offered = offered_to(model, "Pay expert")
+    assert ("web_search" in offered) is not search_off, offered
 
 
 def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_search(

@@ -366,10 +366,11 @@ def test_child_tools_are_the_intersection(make_client, wait_run, project_dir):
     assert not (project_dir / "x.txt").exists()
 
 
-def test_a_grandchild_has_its_roles_tools_capped_by_the_orchestrators_not_its_openers(
+def test_a_grandchild_has_its_roles_tools_not_its_openers_nor_the_orchestrators(
     make_client, wait_run, project_dir
 ):
-    # B-333: the Planner cannot write, the Coder it opens can; the Lead's lack still holds.
+    # B-333: the Planner cannot write, the Coder it opens can; 0.2.1 (k-rol-2): the Lead's lack of
+    # a tile is its own, not a cap on the agents under it.
     client, model = make_client(
         [spawn("Planner"), spawn("Coder", id="s2"), text("coded"), text("planned"), text("led")]
     )
@@ -392,10 +393,8 @@ def test_a_grandchild_has_its_roles_tools_capped_by_the_orchestrators_not_its_op
         *NOTEBOOK,
         *MEMORY,
     ]
-    assert coder["tools"] == [
-        t for t in effective_tools(BUILTIN_ROLES["Coder"].tools, None) if t != "run_command"
-    ]
-    assert "write_file" in coder["tools"]
+    assert coder["tools"] == effective_tools(BUILTIN_ROLES["Coder"].tools, None)
+    assert {"write_file", "run_command"} <= set(coder["tools"])
     assert (coder["depth"], coder["parent_agent_id"]) == (2, planner["id"])
     assert "Your task comes from the Planner" in model.calls[2][0]["content"]
     assert [a["status"] for a in snap["agents"]] == ["completed"] * 3
@@ -565,13 +564,8 @@ def test_a_role_with_no_usable_tools_cannot_be_spawned(make_client, wait_run, pr
     client.patch(
         f"/api/roles/{role_id(client, 'Reviewer')}", json={"tools": [*READ, "spawn_agent"]}
     )
-    # (Capped by what the Orchestrator may hand on, B-333: the Lead runs nothing here.)
-    lead_tools = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")["tools"]
-    client.patch(
-        f"/api/roles/{role_id(client, 'Lead')}",
-        json={"tools": [t for t in lead_tools if t != "run_command"]},
-    )
-    created = client.post("/api/roles", json={"name": "Runner", "tools": ["run_command"]})
+    # (Within the turn's tools: no notification while they are off - a new KOLONİ's - in a turn.)
+    created = client.post("/api/roles", json={"name": "Runner", "tools": ["notify"]})
     assert created.status_code == 201
     cid, run_id = begin(client, project_dir)
     snap = wait_run(client, cid, run_id)
@@ -873,36 +867,21 @@ def test_a_role_without_create_role_cannot_create_roles(make_client, wait_run, p
     assert len(client.get("/api/roles").json()) == BUILT_IN
 
 
-def test_a_created_role_cannot_grant_more_than_the_orchestrator_has(
-    make_client, wait_run, project_dir
-):
+def test_a_created_role_cannot_grant_more_than_its_maker_has(make_client, wait_run, project_dir):
+    # (0.2.1, k-rol-2: an agent opened in a role is no longer capped by the Orchestrator's tiles -
+    # so a role a model makes is held to its maker's role's tiles as it is made.)
     everything = [*READ, "write_file", "edit_file", "run_command", "spawn_agent", "create_role"]
-    client, _ = make_client(
-        [
-            spawn("Reviewer"),
-            new_role("Omni", everything),
-            spawn("Omni", id="s2"),
-            text("o"),
-            text("r"),
-            text("l"),
-        ]
-    )
+    client, _ = make_client([spawn("Reviewer"), new_role("Omni", everything), text("r"), text("l")])
     client.patch(
         f"/api/roles/{role_id(client, 'Reviewer')}",
         json={"tools": [*READ, "spawn_agent", "create_role"]},
     )
-    lead_tools = next(r for r in client.get("/api/roles").json() if r["name"] == "Lead")["tools"]
-    client.patch(
-        f"/api/roles/{role_id(client, 'Lead')}",
-        json={
-            "tools": [t for t in lead_tools if t not in ("write_file", "edit_file", "run_command")]
-        },
-    )
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
-    omni = snap["agents"][2]
-    assert omni["role_name"] == "Omni"
-    assert omni["tools"] == [*READ, "spawn_agent", "create_role"]
+    refused = next(t for t in snap["tool_calls"] if t["name"] == "create_role")
+    assert refused["status"] == "failed", refused
+    assert "has no write_file, edit_file, run_command" in refused["result"]
+    assert "Omni" not in [r["name"] for r in client.get("/api/roles").json()]
 
 
 # --- review fixes -------------------------------------------------------------

@@ -573,7 +573,6 @@ def test_run_checks_after_a_together_run_runs_its_own_tests_in_the_project(
         stops(write("b.txt", "B")),
         [step(write("lead.py", "L = 1\n", "w9")), step(tried()), asked(), text("done")],
         executor=executor,
-        lead_hands_code=False,
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -694,7 +693,6 @@ def test_run_checks_takes_the_orchestrators_own_run_not_one_aside_after_it(
         ],
         parts={"./": PYTEST},
         executor=executor,
-        lead_hands_code=False,
     )
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
@@ -760,7 +758,6 @@ def test_stopping_a_together_run_leaves_run_checks_its_tests(make_client, wait_r
         ],
         parts={"./": PYTEST},
         executor=executor,
-        lead_hands_code=False,
     )
     deadline = time.monotonic() + scaled(60)  # (each Coder's worktree first: git's own time)
     while len(executor.started) < 2:

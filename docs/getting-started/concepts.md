@@ -35,9 +35,10 @@ how they hang together.
 ## Who does the work
 
 **The Orchestrator**
-: The agent you talk to in a chat. It plans, asks and checks, and hands changes to files to
-  sub-agents, unless you let it change files itself (Settings › How agents work › **Who
-  changes the files**). Behind the scenes its role is named Lead. See [Roles](../agents/roles.md).
+: The agent you talk to in a chat. It plans, asks and checks, and hands parts of the work to
+  sub-agents; a small job it does itself, and it decides what to hand on. Its role's Tools tiles say what
+  it may do: untick its write tiles and it hands every change on. Behind the scenes its role is named
+  Lead. See [Roles](../agents/roles.md).
 
 **Sub-agent**
 : An agent that the Orchestrator, or another agent, opens for one part of the work. One the

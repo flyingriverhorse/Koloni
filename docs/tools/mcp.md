@@ -102,7 +102,9 @@ asking** to **Ask**. **Set all to Ask** and **Set all to Off** change every tool
 
 ## Giving a server to roles
 
-Under **Roles that may use it**, tick the roles whose agents get its tools. Every tool's description is
+Under **Roles that may use it**, tick the roles whose agents get its tools. An agent is given a server only
+where the agent that opens it has it too (the Orchestrator, which nobody opens, has its role's): unlike tools,
+whose tiles are each role's own. Every tool's description is
 sent to the model at every step, so a server with many tools makes each step bigger: the page says by
 about how much.
 

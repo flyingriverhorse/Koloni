@@ -19,7 +19,21 @@ async function turnDownSince(request: APIRequestContext, since: number) {
   }
 }
 
-export const test = base.extend<{ request: APIRequestContext; leftWaiting: void }>({
+/** The Lead's write tiles, as it comes (`helpers.leadWritesTiles`). */
+const WRITES = ['write_file', 'edit_file', 'diagram_image']
+
+/** The Lead's write tiles put back on: a spec whose Lead hands every change on unticks them on the role (0.2.1), which
+ *  outlives the spec - a spec after it that reads the Lead without a fresh chat must find it as it comes. */
+async function leadWritesBack(request: APIRequestContext) {
+  const listed = await request.get('/api/roles')
+  if (!listed.ok()) return
+  const lead = ((await listed.json()) as { id: string; name: string; tools: string[] }[]).find(r => r.name === 'Lead')
+  if (!lead || WRITES.every(tool => lead.tools.includes(tool))) return
+  const tools = [...new Set([...lead.tools, ...WRITES])]
+  await request.patch(`/api/roles/${lead.id}`, { data: { tools }, headers: { Origin: APP_URL } })
+}
+
+export const test = base.extend<{ request: APIRequestContext; leftWaiting: void; leadWrites: void }>({
   // (`give`, not `use`: the linter takes that name for a React hook.)
   request: async ({ playwright }, give) => {
     const api = await playwright.request.newContext({
@@ -42,6 +56,13 @@ export const test = base.extend<{ request: APIRequestContext; leftWaiting: void 
       const since = Date.now() - 2_000 // (the server's clock is this machine's: a little room)
       await give()
       if (testInfo.status !== testInfo.expectedStatus) await turnDownSince(request, since)
+    },
+    { auto: true },
+  ],
+  leadWrites: [
+    async ({ request }, give) => {
+      await give()
+      await leadWritesBack(request)
     },
     { auto: true },
   ],

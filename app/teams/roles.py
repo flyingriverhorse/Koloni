@@ -43,9 +43,8 @@ DIAGRAM = ("diagram_image",)
 # add_skill only proposes: a skill is added on the user's card; so does ask_folder
 # a folder outside the project. add_task and change_task do not since 0.2.0: a task is added or
 # changed at once, on the record, for the user to remove or reopen.
-# shortcut: the Lead holds every tool, so the backlog's four schemas (some 500 tokens) ride on
-# each of its steps - it must have them to hand them on (`effective_tools`). Tell "may hand
-# on" apart from "offered to itself" if small local models suffer for it.
+# The Lead holds every tool by default; its tiles say only what it is offered itself - a sub-agent
+# is bounded by its own role's (`effective_tools`, `AgentRunner._caps`).
 ALL_TOOLS = (
     *READ,
     *WRITE,
@@ -789,8 +788,8 @@ def is_team_lead(session: Session, role: Role) -> bool:
 
 
 def effective_tools(role_tools: Iterable[str], parent_tools: Iterable[str] | None) -> list[str]:
-    """What an agent may use: its role's tools, never more than `parent_tools` (what its
-    opener may hand on: the Orchestrator's, `AgentRunner._caps`)."""
+    """What an agent may use: its role's tools, never more than `parent_tools` (the turn's,
+    `AgentRunner._caps` - not its opener's tiles)."""
     wanted = set(role_tools)
     if parent_tools is not None:
         wanted &= set(parent_tools)

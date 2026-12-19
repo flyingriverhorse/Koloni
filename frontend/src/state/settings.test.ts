@@ -19,8 +19,8 @@ test('the app’s settings are read and saved through their own endpoint, and ke
   await saveSettings({ full_auto_judge: false })
   expect(patch).toHaveBeenCalledWith('/settings', { full_auto_judge: false })
   expect(useSettings.getState().settings?.full_auto_judge).toBe(false)
-  settingsTold({ ...appSettings, lead_work: 'itself' })
-  expect(useSettings.getState().settings?.lead_work).toBe('itself')
+  settingsTold({ ...appSettings, when_away: 'waits' })
+  expect(useSettings.getState().settings?.when_away).toBe('waits')
 })
 
 /** The browser's EventSource as far as the page uses it: a frame with no id reports the last one's. */

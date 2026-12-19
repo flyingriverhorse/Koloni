@@ -10,7 +10,6 @@ from app.shapes.schemas import (
     MAX_AWAY_MINUTES,
     CheckKind,
     JudgeRisky,
-    LeadWork,
     Out,
     PermissionMode,
     SpawnApproval,
@@ -39,8 +38,6 @@ class AppSettingsOut(Out):
     may be none (`NULL_CLEARS`) is null where it is none; `new_chat_*` are what a new chat
     starts with."""
 
-    # How agents work: who changes the files.
-    lead_work: LeadWork
     # When you're asked: Full auto's judge, and its "risky".
     full_auto_judge: bool
     judge_risky: JudgeRisky
@@ -117,7 +114,6 @@ class AppSettingsPatch(BaseModel):
             )
         return data
 
-    lead_work: LeadWork | None = None
     full_auto_judge: bool | None = None
     judge_risky: JudgeRisky | None = None
     when_away: WhenAway | None = None
@@ -199,10 +195,19 @@ DOCKER_GONE_SAID = (
     "gone in 0.2.1 - an agent's commands run on this machine, as you; nothing runs them in Docker "
     "(reload a page left open from before)"
 )
+# How agents work's "Who changes the files", gone in 0.2.1: the Orchestrator's Tools tiles say
+# whether it writes, as any role's.
+LEAD_WORK_GONE = frozenset({"lead_work"})
+LEAD_WORK_GONE_SAID = (
+    "gone in 0.2.1 - the Orchestrator's Tools tiles say whether it changes files, as any role's: "
+    "untick its write tiles on the Agents page to have it hand every change on (reload a page "
+    "left open from before)"
+)
 GONES = (
     (GONE, GONE_SAID),
     (CHECKS_GONE, CHECKS_GONE_SAID),
     (COMMIT_GONE, COMMIT_GONE_SAID),
     (WAY_GONE, WAY_GONE_SAID),
     (DOCKER_GONE, DOCKER_GONE_SAID),
+    (LEAD_WORK_GONE, LEAD_WORK_GONE_SAID),
 )

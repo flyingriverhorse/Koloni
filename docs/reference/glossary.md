@@ -196,9 +196,10 @@ KOLONİ's own words, as they appear on screen.
   [The job's notebook](../automation/todo.md#the-storys-notebook).
 
 **Orchestrator**
-: The agent you talk to in a chat. It plans, asks and checks, and hands changes to files to
-  sub-agents, unless you let it change files itself (Settings › How agents work › **Who
-  changes the files**). (Behind the scenes its role is named Lead.)
+: The agent you talk to in a chat. It plans, asks and checks, and hands parts of the work to
+  sub-agents; a small job it does itself, and it decides what to hand on. Its role's Tools tiles say what
+  it may do: untick its write tiles and it hands every change on. (Behind the scenes its role is named
+  Lead.)
 
 **Outside content**
 : Text that comes from outside your messages: web pages and searches, MCP tools' results, Knowledge

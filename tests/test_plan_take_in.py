@@ -179,7 +179,7 @@ def test_a_plans_text_is_no_push_word(measured, day_on, pushed):  # noqa: F811
     client, lead_model, judge_model, _ex = measured(lead, judged, [Script([])])
     pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    setting = {"permission_mode": "full_auto", "lead_hands_code": False, "plan_first": True}
+    setting = {"permission_mode": "full_auto", "plan_first": True}
     assert client.patch(f"/api/conversations/{cid}", json=setting, headers=OWN).status_code == 200
     planned = client.post(
         f"/api/conversations/{cid}/messages",

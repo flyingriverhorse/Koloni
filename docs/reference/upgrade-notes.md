@@ -23,7 +23,7 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0230 ([the table](#021-migrations)), and going back to 0.2.0 does not
+upgrades the database with migrations 0227 to 0231 ([the table](#021-migrations)), and going back to 0.2.0 does not
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files.
 
 **A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
@@ -124,6 +124,28 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   copy of the old words until you press **Reset to default** on the Judge role (Agents › Roles) - which also takes
   back a model or tier you gave it. A round kept from before loads as it was, its strip keeping the words it had
   ([The pick](../use/candidates.md#the-pick)).
+- **The Orchestrator can now do small jobs itself on every install.** Settings › How agents work › **Who changes
+  the files** is gone: what the Orchestrator may do is its role's Tools tiles, as for any role. As it comes it has
+  every tile, so after the upgrade it writes a small change itself and decides what to hand on - also where you
+  had **Orchestrator delegates the work** (the old default, which KOLONİ cannot tell from a choice). To have it hand
+  every job to a sub-agent, untick its write tiles (**Write files**, **Edit files**, **Diagram pictures**) on its
+  Tools tab (Agents page), or say so in your preferences. Without them it still runs commands where **Run commands** is ticked, reads the web and opens agents;
+  a command can change files then, except on Codex, which starts in its read-only sandbox (its commands
+  write nothing, test caches included). Write tiles you had
+  unticked on it stay unticked, and instructions you wrote for it are not touched
+  ([Roles](../agents/roles.md#a-roles-panel)).
+- **A sub-agent has its own role's tiles, no longer capped by the Orchestrator's.** What you had switched off on
+  the Orchestrator for everyone - commands, web - stays off: KOLONİ unticked it on each role, and switched
+  **Search the web** or **Web requests** off on the [Tools page](../tools/built-in.md) where the Orchestrator lacked
+  it, so an expert - whose learning from addresses or a topic and search while answering follow its knowledge, not
+  a tile - reaches the web no more than before either. Nothing an agent or an expert can reach changes at the
+  upgrade. To give web access back: switch it on on the Tools page, then tick it on the roles that should have it.
+  Commands come back per role on the Agents page. Browser tiles are not carried so: a browser tile unticked on the
+  Orchestrator no longer keeps the browser from roles that hold it - untick it on those roles. A role an agent
+  makes gets no tool its maker's role lacks.
+- **A Claude Code Orchestrator's own tools other than reads, web and your MCP servers' go at Full auto without a
+  card**, as any agent's (before, an Orchestrator that handed code on was asked on a card). A tool of your own MCP
+  servers (a pull request, a chat post) still waits on a card, for every agent.
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by
   name: reload it.
@@ -143,6 +165,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0228 | Every chat's permission level and Settings' level for a new chat that is not Full auto - Auto-edit files, or anything else a row held - becomes Full auto, and Full auto is both columns' default. Going back makes Auto-edit files the default again and leaves the rows at Full auto: which chats were at Auto-edit is not kept. |
 | 0229 | A built-in Reviewer and Security reviewer with no tool that writes a file get **Run commands** among their tools, your other choices on them kept. Going back takes it off them. |
 | 0230 | A team's lead whose description is still the one KOLONİ gave it ("Runs its team's stages when the team works beside another team.") says instead that it is the one to give its team's work to in a chat that chose the team - it runs the team's recipe, or its stages where there is none; a description you wrote is kept. Going back gives the old words back where the new ones stand. |
+| 0231 | Settings' **Who changes the files** (`lead_work`) is dropped. The Orchestrator's row is not changed (it was never taken off by the setting): one as it came has its write tiles on, one whose tiles you unticked keeps them. Each of **Run commands**, **Search the web**, **Web requests** and **Read pages** the Orchestrator's row lacks is taken off every other role (a role left with none keeps **Read notes**, which does no work, so it still cannot be opened): what it lacked was off for every agent, and stays so. Where it lacks **Search the web** or **Web requests**, that tool is switched off on the Tools page too (**Read pages** goes off with **Web requests**), so an expert's own web reads, which are no tiles, stay off as well. Going back adds the setting as a new install had it, **Orchestrator delegates the work**, ticks nothing again and switches nothing on again. |
 
 ### 0.2.0
 
