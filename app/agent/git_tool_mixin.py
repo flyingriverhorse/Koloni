@@ -640,9 +640,8 @@ class GitToolMixin:
         while a secret by its name is staged, looked at again as it is done. Its line shows only
         the message's first line (`_subject`). What it holds that is not wholly the chat
         Orchestrator's own writes - looked at before it is made - is said after it
-        (`COMMITTED_NOT_YOURS`, G109): no refusal - and what is staged that the tool did not stage
-        in this answer, or is staged only in part (`COMMITTED_UNSEEN`: the user may have staged
-        it; whose lines those are KOLONİ cannot tell)."""
+        (`COMMITTED_NOT_YOURS`, G109): no refusal - and a file staged only in part
+        (`COMMITTED_UNSEEN`: whose lines went in KOLONİ cannot tell)."""
         message = args.get("message")
         if not isinstance(message, str) or not message.strip() or len(message) > MESSAGE_MOST:
             raise ToolError("message: the commit's message")
@@ -662,14 +661,8 @@ class GitToolMixin:
                 raise git.Refused(f"a secret by its name is staged now: {THE_USERS}")
             staged = [one["path"] for one in now_staged["staged"]]
             others = waiting.not_yours(self._factory, ctx.cid if ctx else None, root, staged)
-            here = self._git_staged_here(ctx.run_id if ctx else None)
             partly = {waiting.path_key(one["path"]) for one in now_staged["changed"]}
-            unseen = [
-                path
-                for path in staged
-                if path not in others
-                and (waiting.path_key(path) in partly or waiting.path_key(path) not in here)
-            ]
+            unseen = [path for path in staged if waiting.path_key(path) in partly]
             made = git.commit_own(root, message, signoff=signoff)
             said = [
                 *([COMMITTED_NOT_YOURS.format(files=waiting.paths_said(others))] if others else []),
@@ -680,22 +673,6 @@ class GitToolMixin:
 
         words = ["git", "commit", *(["--signoff"] if signoff else []), "-m", _subject(message)]
         return _line(*words), False, commit
-
-    def _git_staged_here(self: "AgentRunner", run_id: str | None) -> set[str]:
-        """The paths the tool's own stage put in the index in this answer (`git add -- ...`, done),
-        by `waiting.path_key`."""
-        if run_id is None:
-            return set()
-        with self._factory() as session:
-            lines = session.scalars(
-                select(Command.command).where(
-                    Command.run_id == run_id,
-                    Command.origin == "koloni",
-                    Command.exit_code == 0,
-                    Command.command.startswith("git add -- "),
-                )
-            )
-            return {waiting.path_key(one) for line in lines for one in shlex.split(line)[3:]}
 
     def _git_revert(
         self: "AgentRunner", root: Path, args: dict

@@ -407,3 +407,67 @@ def test_a_file_too_big_to_read_at_the_commit_is_never_its_own(repo):  # noqa: F
 
 def test_anyones_words_in_kolonis_sentence_lose_what_does_not_print():
     assert waiting.cleaned("Add\u202e evil\u200b\nline", 72) == "Add evil line"
+
+
+def test_its_own_file_staged_outside_the_tool_gets_no_fact_and_a_commands_quote_breaks_nothing(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (re-check of the review: the tool's commit read every done `git add -- ...` row of the answer
+    # with shlex - a run_command row "git add -- own.txt  # don't forget" made every later commit
+    # fail - and warned of a file wholly its own that it staged some other way. Only a file staged
+    # in part is said now)
+    from sqlalchemy import select
+
+    from app.db.models import Agent, Command, now
+
+    (repo / "lib.txt").write_bytes(LINES)
+    run(repo, "add", "lib.txt")
+    run(repo, "commit", "-qm", "lib")
+    (repo / "lib.txt").write_bytes(LINES.replace(b"seven", b"SEVEN-user"))
+    held = {}
+
+    async def its_command(_on_delta):  # (its own `git add` by a command, its row as one is kept)
+        with held["client"].app.state.runner._factory() as session:
+            lead = session.scalars(select(Agent).where(Agent.depth == 0)).all()[-1]
+            session.add(
+                Command(
+                    run_id=lead.run_id,
+                    agent_id=lead.id,
+                    tool_call_id=None,
+                    command="git add -- own.txt  # don't forget",
+                    cwd=".",
+                    location="host",
+                    timeout_seconds=0,
+                    status="exited",
+                    exit_code=0,
+                    ended_at=now(),
+                )
+            )
+            session.commit()
+        run(repo, "add", "--", "own.txt")
+        return step(call("git", {"action": "commit", "message": "Add own"}, "g1"))
+
+    lead = [
+        step(call("write_file", {"path": "own.txt", "content": "mine\n"}, "w1")),
+        its_command,
+        step(edit("two", "TWO-lead", "e1", path="lib.txt")),
+        step(call("git", {"action": "stage", "paths": ["lib.txt"]}, "g2")),
+        step(call("git", {"action": "commit", "message": "Add lib"}, "g3")),
+        text("done"),
+    ]
+    client, model = make_client({"Lead": lead})
+    held["client"] = client
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+    wait_run(client, cid, sent.json()["run"]["id"])
+    shas = run(repo, "log", "--format=%H", "-2").split()  # (Add lib, Add own)
+    told = tool_result(model.calls_of["Lead"][-1], "g1")
+    assert told == f"Committed {shas[1][:12]}: Add own", told
+    line = COMMIT_NOT_YOURS.format(sha=shas[0][:12], subject="Add lib", files="lib.txt")
+    assert until(lambda: koloni(client, cid)), koloni(client, cid)
+    assert koloni(client, cid) == [line]  # (nothing of its own file)
