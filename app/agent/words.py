@@ -90,8 +90,6 @@ ANSWER_TOOLS = READ_TOOLS | {"recall", LOOKUP}
 # the Orchestrator.)
 STEPS_STOP = "Stop here"
 
-TEAM_STOPPED = "the user stopped this team"
-
 # A minute of a turn's budget, in seconds.
 MINUTE = 60.0
 

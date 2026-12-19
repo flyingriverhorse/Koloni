@@ -42,7 +42,6 @@ from app.agent.words import (
     PAID_NO,
     PAID_SWITCH,
     STOPPED_BY,
-    TEAM_STOPPED,
     TURN_ANSWERED,
 )
 from app.api.usage import past_its_limit
@@ -380,10 +379,10 @@ class SpawnMixin:
             return "failed", f"internal error: {exc!r}"
 
     def _halted_by_stop(self: "AgentRunner", ctx: Ctx) -> bool:
-        """Whether a Stop of the user's or the Orchestrator's halted it - its team's, or the agent
-        it works for: it ends Stopped ("cancelled"), as that agent's own Stop leaves it, never
+        """Whether a Stop of the user's or the Orchestrator's halted it - its own, or the agent
+        it works for's: it ends Stopped ("cancelled"), as that agent's own Stop leaves it, never
         Failed (G33) - on KOLONİ's loop (`_run_child`), a CLI session's (`_Transcript._begin`)."""
-        stops = (TEAM_STOPPED, *(STOPPED_BY.format(who=who) for who in WHO_STOPS))
+        stops = tuple(STOPPED_BY.format(who=who) for who in WHO_STOPS)
         return ctx.agent_id in self._halted and self._halt_why.get(ctx.agent_id) in stops
 
     @staticmethod

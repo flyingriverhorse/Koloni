@@ -23,7 +23,7 @@ from app.agent.words import (
     MAX_WHY,
     MINUTE,
     STEPS_STOP,
-    TEAM_STOPPED,
+    STOPPED_BY,
 )
 from app.api.usage import month_spend
 from app.db.models import (
@@ -303,15 +303,15 @@ class LimitsMixin:
         has reported, as the turn's token limit counts them - a model that reports nothing is
         not held. A CLI session is held at each message it writes (`_Transcript`); one at work
         with its own tools reports what it spent when it ends: it is held before it starts, a
-        first or a later time. An agent `_halt` marked (its team
-        stopped by the user, say) stops here too, with its why. An agent KOLONİ stopped that
+        first or a later time. An agent `_halt` marked (one the user
+        or the Orchestrator stopped, and its helpers) stops here too, with its why. An agent KOLONİ stopped that
         takes a step again - a reply turn on a message - is no longer marked as stopped by it: a
         stop of it after this is a new one, counted (`_koloni_stop`). Its last step after the
         loop guard's stop does not come here."""
         self._koloni_stopped.pop(ctx.agent_id, None)
         if ctx.agent_id in self._halted:
             self._stopped_by_koloni(ctx)
-            raise OwnStop(self._halt_why.get(ctx.agent_id, TEAM_STOPPED))
+            raise OwnStop(self._halt_why.get(ctx.agent_id, STOPPED_BY.format(who="the user")))
         if ctx.role_tokens is None:
             return
         with self._factory() as session:

@@ -71,7 +71,7 @@ from app.agent.waiting import NO_START, NOTHING_TO_MERGE
 from app.agent.waiting import _unsaved_names as _unsaved_names
 from app.agent.waiting import held_name as held_name
 from app.agent.waiting import paths_said as paths_said
-from app.agent.words import AGENT_TERMINAL, STOPPED_BY, TEAM_STOPPED
+from app.agent.words import AGENT_TERMINAL, STOPPED_BY
 from app.db.models import Agent, Conversation, Merge, Project, Run, ToolCall, now
 from app.git import pr_words
 from app.shapes.serialize import merge_out
@@ -382,13 +382,13 @@ class TakeInMixin(TakeInWaysMixin):
             return await _landed(ready)
         files, state, why = ready
         cut = await _stopped_here()  # (a Stop during its finish: the card is kept, then it stops)
-        # (Its agent did not finish - a fact in its facts, not a lock: the user's own Stop, its
-        # team's or Stop everything said as theirs; any other - the answer's Stop, an error, a
+        # (Its agent did not finish - a fact in its facts, not a lock: the user's own Stop, or
+        # the one of an agent it works for, or Stop everything said as theirs; any other - the answer's Stop, an error, a
         # limit, KOLONİ's - as its agent's stop. Neither where it finished its work.)
         users = STOPPED_BY.format(who="the user")
         stops = (self._stopped_one.get(owner.agent_id), self._halt_why.get(owner.agent_id))
         if not finished:
-            by_user = stops[0] == users or stops[1] in (users, TEAM_STOPPED)
+            by_user = users in stops
             state["by_user" if by_user else "unfinished"] = True
         ended()
         if not cut:
