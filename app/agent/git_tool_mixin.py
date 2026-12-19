@@ -52,7 +52,7 @@ from app.shell.command_runner import refused_by_rule, rejected
 from app.shell.commands import held_back, web_off_reason
 from app.todo import stories
 from app.toolbox.tools import ToolError
-from app.workspace import is_secret
+from app.workspace import secret_in_push
 
 if TYPE_CHECKING:
     from app.agent import AgentRunner
@@ -228,7 +228,9 @@ def _secret_in_push(
     if code != 0:
         raise git.Refused(f"what the push would send could not be read: {git._text(out, said)}")
     names = {name for name in out.decode("utf-8", "surrogateescape").split("\0") if name}
-    return sorted(name for name in names if is_secret(name))
+    # (the names a branch's commit leaves out too - token.json, secrets/db.txt: as take_in's pull
+    # request names them, `secret_in_push`)
+    return sorted(name for name in names if secret_in_push(name))
 
 
 def _looked_again(root: Path, to: dict, tip: str = "HEAD", then: str = f": {THE_USERS}") -> None:

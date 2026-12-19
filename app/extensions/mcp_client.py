@@ -280,24 +280,77 @@ def keys_in(command: list[str]) -> list[str]:
     return [value for at in range(1, len(command)) for value in _part_shown(command, at)[1]]
 
 
+# Unicode's Default_Ignorable_Code_Point, by code point (`visible`): a category says nothing of an
+# unassigned one (U+2065, U+FFF0-FFF8, most of U+E0000-E0FFF), which a page shows as nothing too.
+_IGNORABLE = re.compile(
+    "[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e"
+    "\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U0001bca0-\U0001bca3"
+    "\U0001d173-\U0001d17a\U000e0000-\U000e0fff]"
+)
+
+
 def visible(text: str) -> str:
     """Text as the user is shown it where they give leave.
     A character that does not show is written out as its escape, so that what is seen is what is
     sent: a control or format character, a line or paragraph separator (`UNSEEN`), a letter that
-    shows as nothing (`BLANK_LETTERS`) and a mark that shows as nothing (`IGNORED_MARKS`).
-    shortcut: not other blanks (U+FFFC, U+1D159, U+16FE4), unassigned default-ignorables, private
-    use, nor any space but U+0020 (U+00A0, U+3000 and the like: a look-alike, not an invisible);
-    add them when a card must show those too."""
+    shows as nothing (`BLANK_LETTERS`), a mark that shows as nothing (`IGNORED_MARKS`) and every
+    default-ignorable code point, assigned or not (`_IGNORABLE`: a page shows none of them).
+    shortcut: not other blanks (U+FFFC, U+1D159, U+16FE4), private use, nor any space but U+0020
+    (U+00A0, U+3000 and the like: a look-alike, not an invisible); add them when a card must show
+    those too."""
     return "".join(
         ch
         if unicodedata.category(ch) not in UNSEEN
         and ch not in BLANK_LETTERS
         and ch not in IGNORED_MARKS
+        and not _IGNORABLE.match(ch)
         else f"\\u{ord(ch):04x}"
         if ord(ch) < 0x10000
         else f"\\U{ord(ch):08x}"
         for ch in text
     )
+
+
+# What parts a text's lines, as every reader calls one (`push_ask.LINE_BREAK`'s): `visible_lines`.
+_LINES = re.compile("\r\n|[\n\r\x0b\x0c\x85\u2028\u2029]")
+
+
+def visible_lines(text: str) -> str:
+    """`text` as `visible` shows it, line by line - its line breaks kept as LF, each line's
+    unseen characters written out: a model's question and its options on the Orchestrator's card,
+    so that the page, the record and the push question hold the same text (k-push-2 review M2: a
+    tag character or U+202E said what the page did not show). A TAB is four spaces, and U+FE0F and
+    U+200D inside an emoji are kept (`_in_emoji`: "⚠️", a keycap, a family) - they carry no text of
+    their own; anywhere else each is written out, as every other format character is."""
+    lines = [one.replace("\t", "    ") for one in _LINES.split(text)]
+    return "\n".join(
+        "".join(
+            ch if ch in "\ufe0f\u200d" and _in_emoji(line, at) else visible(ch)
+            for at, ch in enumerate(line)
+        )
+        for line in lines
+    )
+
+
+# What an emoji's U+FE0F or U+200D may follow (`_in_emoji`): the emoji blocks by code point, not by
+# category (which moves between Pythons) - skin tones and regional indicators among them.
+_PICTOGRAPH = re.compile(
+    "[\u00a9\u00ae\u203c\u2049\u2122\u2139\u2194-\u21aa\u231a-\u23ff\u24c2\u25aa-\u27bf"
+    "\u2934\u2935\u2b05-\u2b55\u3030\u303d\u3297\u3299\U0001f000-\U0001faff]"
+)
+
+
+def _in_emoji(line: str, at: int) -> bool:
+    """Whether `line[at]` (U+FE0F or U+200D) stands inside an emoji (`visible_lines`): U+FE0F right
+    after a pictograph, or after a keycap's 0-9 # * with U+20E3 next; U+200D right after a
+    pictograph (or such a U+FE0F) and right before one. Never after another joiner of a run: a run
+    of them after one emoji would carry what the card does not show."""
+    before, after = line[at - 1 : at] if at else "", line[at + 1 : at + 2]
+    if line[at] == "\ufe0f":
+        keycap = before != "" and before in "0123456789#*" and after == "\u20e3"
+        return keycap or bool(_PICTOGRAPH.fullmatch(before))
+    joined = _PICTOGRAPH.fullmatch(before) or before == "\ufe0f" and _in_emoji(line, at - 1)
+    return bool(joined and _PICTOGRAPH.fullmatch(after))
 
 
 def agents_folders(session: Session) -> list[Path]:
@@ -927,10 +980,21 @@ def watched(server, tool: dict, room: int) -> str:
     said = " ".join(said.split())
     if not said:
         return f"{head}nothing."
+    # (written out whole here, an emoji's joiners too: the card's question keeps those inside an
+    # emoji - `visible_lines` - but the server's words stay as `visible` shows them; measured so,
+    # since a character written out takes six to ten: the longest start of them that fits, cut)
     left = room - len(head)
-    while (over := len(json.dumps(said, ensure_ascii=False)) - left) > 0 and said != "…":
-        said = said[: -(over + 1)] + "…"
-    return head + json.dumps(said, ensure_ascii=False)
+
+    def shown(words: str) -> str:
+        return visible(json.dumps(words, ensure_ascii=False))
+
+    if len(shown(said)) <= left:
+        return head + shown(said)
+    low, high = 0, len(said) - 1
+    while low < high:
+        mid = (low + high + 1) // 2
+        low, high = (mid, high) if len(shown(said[:mid] + "…")) <= left else (low, mid - 1)
+    return head + shown(said[:low] + "…")
 
 
 def usable(servers: Iterable) -> dict[str, tuple]:

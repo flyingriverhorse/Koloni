@@ -814,13 +814,15 @@ def _not_rewritten(project: Path, git: str, url: str) -> None:
         raise core.Refused(core.REWRITTEN.format(key="ls-remote"))
 
 
-def _origin_holds(project: Path, git: str, url: str) -> tuple[dict[str, str], set[str]]:
+def _origin_holds(
+    project: Path, git: str, url: str, remote: str = "origin"
+) -> tuple[dict[str, str], set[str]]:
     """What origin at `url` holds, as origin itself says (`ls-remote --heads`, by the transports a
     push may use - `PUSH_OWN`): each branch's commit, by its name - and of those the commits this
     repository has (fetched). Never a remote-tracking ref of the repository's (`refs/remotes/
     origin/*`, which anything there may write: a symbolic one too): a commit only such a ref says
     is pushed counts as the user's. Refused where `url` is one git rewrites (`_not_rewritten`) or
-    origin does not answer (fails closed)."""
+    origin - `remote`, named so: `remote_held` asks another - does not answer (fails closed)."""
     core._not_rewritten(project, git, url)
     code, out, said = core._in(
         project,
@@ -834,7 +836,7 @@ def _origin_holds(project: Path, git: str, url: str) -> tuple[dict[str, str], se
     )
     if code != 0:
         raise core.Refused(
-            f"origin did not say what it holds: {core._text(out, said)[-core.TAIL :]}"
+            f"{remote} did not say what it holds: {core._text(out, said)[-core.TAIL :]}"
         )
     listed = {
         ref.removeprefix("refs/heads/"): sha
@@ -866,7 +868,7 @@ def remote_held(project: Path, remote: str) -> tuple[set[str], set[str]]:
         raise core.Refused(
             f"where a push to {remote} goes could not be read: none, or more than one"
         )
-    listed, here = core._origin_holds(project, git, url)
+    listed, here = core._origin_holds(project, git, url, remote)
     return set(listed.values()), here
 
 

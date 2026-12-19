@@ -212,8 +212,9 @@ def day_case(case: dict) -> dict:
 
 def _turn(case: dict) -> int:
     """How many of a day case's newest words are of the answer being given (`turn`; 1) - none in
-    an answer KOLONİ started (`started`)."""
-    return 0 if case.get("started") else case.get("turn", 1)
+    an answer KOLONİ started (`started`), but an answer given in it to the Orchestrator's question
+    (its `turn`)."""
+    return case.get("turn", 0 if case.get("started") else 1)
 
 
 def _marked(case: dict, at: int) -> list:
@@ -234,13 +235,17 @@ def day_said(case: dict) -> list[push_ask.Said]:
     """A day case's words in one timeline, oldest first, masked, as the product shows them
     (`push_words.timeline`): each message's typed lines, which may ask - marked by which message
     it is (`_when`) -, its lines shown inside a fence, a quote or an indented block, and the lines
-    the page marked as pasted, in the order they stand in it, and each {"back": ...} word, where
-    it came - which can only take an ask back."""
+    the page marked as pasted, in the order they stand in it, each {"back": ...} word, where
+    it came - which can only take an ask back -, and each {"asked": ..., "answer": ...}: a question
+    of the Orchestrator's own card and the user's answer to it, which may ask
+    (`push_ask.answered`)."""
     return [
         part._replace(text=raw.hidden(part.text), head=at == case.get("woken"))
         for at, one in reversed(list(enumerate(case["words"])))
         for part in (
-            [push_ask.Said(False, one["back"])]
+            push_ask.answered(one["asked"], one["answer"], _when(case, at))
+            if isinstance(one, dict) and "asked" in one
+            else [push_ask.Said(False, one["back"])]
             if isinstance(one, dict)
             else push_ask.parts(one, _marked(case, at), _when(case, at))
         )

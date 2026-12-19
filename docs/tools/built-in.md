@@ -192,7 +192,7 @@ card's buttons do, by its `way` (0.2.1):
   it looks at what needs no network - your project switched off the branch the card was made for, your commits or a
   stash origin lacks (as your repository last fetched it - the answer says to fetch only where you say they are on
   origin already, and ends on the way out: push them first, or press **Open pull request** on the card), a branch begun from your uncommitted work, a file named as a
-  secret, git's settings changed - and answers `WAITS` before anyone is asked. Then the push and the `gh pr create`
+  secret (said once: the next call goes on), git's settings changed - and answers `WAITS` before anyone is asked. Then the push and the `gh pr create`
   (its repository and title on the line; its title and description whole on gh's row, as they are sent) go on
   [one key](../use/permissions.md#two-keys-for-a-push), as the
   [git tool](../use/source-control.md#the-orchestrators-git-tool)'s push and pull request do (0.2.1, no card): one
@@ -245,13 +245,15 @@ A take-in shows on the card: **Taken in by the Orchestrator** (or **Sent as a pu
 your words - which KOLONİ does not check - and it is a row of [Decided for you](../use/decisions.md).
 
 **What it leaves to you.** Some cards are yours alone, and `take_in` answers `WAITS` on them whatever
-the Orchestrator reads: a branch whose agent's own commits hold a file named as a secret (`.env`,
-`id_rsa`, a `.pem`), a card that held a file back, one whose agent was given a secret while it worked,
-a file that clashes with your own change, a link or a submodule, or a steering file (but an instruction file or one
-under `.github/`, which `take_in` takes in as any file, its facts naming it). Its pull request waits on the first
-three; a clash, a link or a steering file does not hold it - nothing enters your project by it, and the push question
-is told of a file under `.github/` it sends. Its discard waits on the first three alone (their card is the only place that says a
-secret is on the branch); any other card it may discard - it destroys nothing. A lockfile at the project root is no hold since 0.2.1: it goes in as any file, and the
+the Orchestrator reads: a card that held a file back (one holding a secret KOLONİ knows), one whose agent was
+given a secret while it worked, a file that clashes with your own change, a link or a submodule, or a steering file
+(but an instruction file or one under `.github/`, which `take_in` takes in as any file, its facts naming it). Its
+pull request waits on the first two; a clash, a link or a steering file does not hold it - nothing enters your
+project by it, and the push question is told of a file under `.github/` it sends. Its discard waits on the first two
+alone (their card is the only place that says a secret is on the branch); any other card it may discard - it
+destroys nothing. A file named as a secret (`.env`, `id_rsa`, a `.pem`) is no hold: the agent's report names it
+("It holds files named like secrets: …"), `take_in`'s first call tells the Orchestrator the names and takes nothing
+in, and its next takes the work in as it is. A lockfile at the project root is no hold since 0.2.1: it goes in as any file, and the
 `MERGED` line says that an install in the agent's working copy may have emptied your linked dependency folders
 (`node_modules`, `.venv`). A project that had chosen pull requests before 0.2.0 is told nothing of it since 0.2.1 -
 no screen showed that choice: say "open a pull request" in your message. Nothing is merged while the agent is at work again, while

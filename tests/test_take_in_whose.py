@@ -660,3 +660,40 @@ def test_a_commit_of_files_the_chat_never_wrote_alone_is_said_nothing(repo, monk
     run(repo, "commit", "-qam", "Commit my changes")
     told = {run(repo, "rev-parse", "HEAD")[:12]} if by == "tool" else set()
     assert waiting.commits_not_yours(None, "c", repo, head, set(), told) is None
+
+
+def test_a_branch_with_a_secret_named_file_over_its_own_edits_names_both_then_goes(
+    make_client, wait_run, project_dir
+):
+    # (the joined release: take_in names files named like secrets once (`NAMED_TOLD`, k-push-2),
+    # and says a branch over its own uncommitted edits in its own terms (`BRANCH_YOURS_LEAD`, G108):
+    # the names first, its own edits on the next call - each once -, and once it committed them
+    # the work goes in, the names not said again)
+    from app.agent.take_in_texts import NAMED_TOLD
+    from tests.test_claim_scenarios import write
+
+    spawn = {"role": "Coder", "task": "five", "on_branch": "five", "background": False}
+    lead = [
+        step(edit("five", "FIVE-lead", "e5")),
+        step(call("spawn_agent", spawn, "s")),
+        step(call("take_in", {"agent": "Coder"}, "t1")),
+        step(call("take_in", {"agent": "Coder"}, "t2")),
+        step(call("git", {"action": "stage", "paths": ["lines.txt"]}, "g1")),
+        step(call("git", {"action": "commit", "message": "Five"}, "g2")),
+        step(call("take_in", {"agent": "Coder"}, "t3")),
+        text("done"),
+    ]
+    coder = [
+        step(edit("FIVE-lead", "FIVE-agent"), write("id_rsa", "-----BEGIN KEY-----\n", "w")),
+        text("ok"),
+    ]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead, repo=True)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    model = client.app.state.runner.providers.override
+    first, second, third = (result_of(model, one) for one in ("t1", "t2", "t3"))
+    yours = BRANCH_YOURS_LEAD.format(files="lines.txt")
+    assert NAMED_TOLD.format(files="id_rsa") in first and yours not in first, first
+    assert second.startswith("WAITS: ") and yours in second and "id_rsa" not in second, second
+    assert third.startswith("MERGED "), third
+    assert lines(project_dir)[4] == "FIVE-agent" and (project_dir / "id_rsa").exists()
