@@ -354,3 +354,35 @@ def test_another_branch_pushed_where_the_judge_cannot_look_is_refused(
     assert ran["status"] == "refused" and not held and executor.started == [], ran
     cause = {"no model": NO_JUDGE, "prose answer": PUSH_UNREAD, "request fails": PUSH_NO_ANSWER}
     assert ran["judged"]["why"] == NOT_LOOKED_OTHER.format(why=cause[judge]), ran
+
+
+def test_origins_default_by_another_name_never_goes_to_another_remote(tmp_path, monkeypatch):
+    # (the review's probe: origin's default is `trunk`, HEAD on it - `git push -f mirror trunk` was
+    # read and sent as a lease on mirror after k-push-3, which nobody decided; refused as before,
+    # plain and forced. To origin it is a push of main: asked by name)
+    from tests.test_push_judge import bare
+    from tests.test_take_in_scenarios import repository
+
+    config = tmp_path / "gitconfig"
+    config.write_text('[protocol "file"]\n\tallow = always\n')
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    project = tmp_path / "proj"
+    project.mkdir()
+    (project / "a.txt").write_text("a\n")
+    repository(project)
+    git(project, "branch", "-m", "trunk")
+    git(project, "remote", "add", "origin", str(bare(tmp_path / ORIGIN, "trunk")))
+    git(project, "push", "-q", "origin", "trunk")
+    git(project, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+    git(project, "remote", "add", "mirror", str(bare(tmp_path / "mirror.git", "trunk")))
+    git(project, "push", "-q", "mirror", "trunk")
+    git(project, "fetch", "-q", "mirror")
+    git(project, "commit", "-q", "--amend", "-m", "reworded")
+    start = at_start(project)
+    for line in ("git push -f mirror trunk", "git push mirror trunk"):
+        said = push_judge.refused_special(project, push_judge.read(line), start, [])
+        assert said == push_judge.DEFAULT_ELSEWHERE.format(name="trunk", remote="mirror"), line
+    seen: dict = {}
+    assert refused(project, "trunk", start, [], seen, True, True) == ""
+    assert (seen["force"], seen["main"]) == (True, True), seen

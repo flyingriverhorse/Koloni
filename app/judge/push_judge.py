@@ -575,6 +575,10 @@ NOT_FETCHED = (
 )
 DELETES_MAIN = "it deletes main, master or a remote's default branch"
 NOT_OPEN = "KOLONİ sends a branch to {remote} only while it is the branch open in the project"
+DEFAULT_ELSEWHERE = (
+    "{name} is origin's default branch: KOLONİ does not send it to {remote} - the user pushes it "
+    "there themselves"
+)
 
 
 def _special_sends(
@@ -582,8 +586,9 @@ def _special_sends(
 ) -> tuple[str, str]:
     """The commit a push `special` reads sends ("" for a delete: none); Refused, saying why, for
     a delete of a branch of `held`, a tag not held here, another branch than the one checked
-    out (`NOT_OPEN`), or a remote of which nothing is known here (`NOT_KNOWN`: what it lacks
-    cannot be told)."""
+    out (`NOT_OPEN`), origin's default by another name than main or master (`DEFAULT_ELSEWHERE`,
+    plain or forced; main and master by name go plain, `special`), or a remote of which nothing is
+    known here (`NOT_KNOWN`: what it lacks cannot be told)."""
     ref = f"refs/tags/{push.tag}" if push.tag else f"refs/heads/{push.word}"
     _plain_name(root, exe, ref)
     if push.delete:
@@ -598,6 +603,11 @@ def _special_sends(
         return _tag_commit(root, exe, push.tag, needles)
     if push.word != _ref(root, exe, "HEAD", "refs/heads/"):
         raise git.Refused(NOT_OPEN.format(remote=push.remote))
+    # (origin's default by another name than main or master, as it is now and as the answer began:
+    # never sent to another remote - as before k-push-3, which nobody decided otherwise)
+    default = {start["default"].casefold(), _default(root, exe).casefold()} - {""}
+    if not push.main and push.word.casefold() in default:
+        raise git.Refused(DEFAULT_ELSEWHERE.format(name=push.word, remote=push.remote))
     if not (sends := _tip(root, exe, push.word)):
         raise git.Refused(NO_BRANCH.format(name=push.word))
     return sends, ""
