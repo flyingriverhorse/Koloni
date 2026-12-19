@@ -118,13 +118,13 @@ test('each copy says how it stands in words, and how it gets back to the project
     expect(gitRows(git(), one)[0].small).toBe(
       '2 files so far · works on branch koloni/coder-1 (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
     )
-  // A plain copy is a recipe step's candidate's: no card waits for it - the pick decides.
+  // A plain copy - an agent of before 0.2.0 gone on - waits on its card too.
   const candidate = {
     ...state,
     agents: state.agents.map(one => (one.id === 'coder' ? { ...one, copy: { state: 'own' as const } } : one)),
   }
   expect(gitRows(git(), candidate)[0].small).toBe(
-    "2 files so far · works in its own copy (Codex) · no card: the pick brings the winner into its lead's branch, the others stay on disk",
+    '2 files so far · works in its own copy (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
   )
 })
 
@@ -642,24 +642,22 @@ test('K-dallar: New branch from here - a name, then the server makes it where th
   post.mockRestore()
 })
 
-test('K-dal-takim D2: a koloni/ branch says the team working on it', () => {
+test('K-dal-takim D2: a koloni/ branch says the agents working on it', () => {
   const state = convState({
     agents: [
       agent('r', 'completed', { id: 'lead', name: 'Lead', depth: 0 }),
       agent('r', 'running', {
         id: 'tl',
-        name: 'Team lead',
+        name: 'Coder',
         parent_agent_id: 'lead',
         copy: { state: 'own', branch: 'main', on_branch: 'koloni/login' },
       }),
-      agent('r', 'running', { id: 'c1', name: 'Coder 1', parent_agent_id: 'tl', copy: { state: 'parent' } }),
+      agent('r', 'running', { id: 'c1', name: 'Tester', parent_agent_id: 'tl', copy: { state: 'parent' } }),
       agent('r', 'running', { id: 'c2', name: 'Coder 2', parent_agent_id: 'lead', copy: { state: 'own' } }),
     ],
   })
   const rows = gitRows(git({ branches: [branch('koloni/login'), branch('fix-login')] }), state)
-  expect(rows.find(r => r.key === 'b:refs/heads/koloni/login')?.what).toBe(
-    'Branch koloni/login · team Team lead, Coder 1',
-  )
+  expect(rows.find(r => r.key === 'b:refs/heads/koloni/login')?.what).toBe('Branch koloni/login · agents Coder, Tester')
   expect(rows.find(r => r.key === 'b:refs/heads/fix-login')?.what).toBe('Branch fix-login')
 })
 
