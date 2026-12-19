@@ -6,6 +6,7 @@ import json
 import sqlite3
 
 from alembic import command
+
 from tests.test_migration_0002 import _config
 
 AT = "2026-10-25 10:00:00"

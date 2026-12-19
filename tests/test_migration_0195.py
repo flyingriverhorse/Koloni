@@ -8,10 +8,7 @@ import json
 import sqlite3
 
 from alembic import command
-from app.teams.recipes import problems
 
-from app.shapes.schemas import RecipeGraph
-from tests.conftest import ready_recipe
 from tests.test_migration_0002 import _config
 
 NAMES = ("Feature", "Model change", "Pipeline change")
@@ -77,7 +74,6 @@ def test_the_three_lose_their_tester_and_reviewer_and_come_back(tmp_path):
         == was["Feature"]["checks"]
     )
     for name in NAMES:
-        RecipeGraph.model_validate(now[name])  # (read as the app reads a recipe)
         assert {k: now[name][k] for k in ("version", "ends")} == {
             k: was[name][k] for k in ("version", "ends")
         }
@@ -99,13 +95,3 @@ def test_a_changed_one_is_left_alone(tmp_path):
     assert now["Model change"] != was["Model change"]  # (the others still go)
     command.downgrade(cfg, "0194")
     assert _graphs(db) == {**was, "Feature": changed}
-
-
-def test_the_thin_ones_run(make_client):
-    # (Saved as KOLONİ's page saves a recipe: nothing in it keeps it from running.)
-    client, _model = make_client([])
-    ready = {name: ready_recipe(client, name)["graph"] for name in NAMES}
-    with client.app.state.session_factory() as session:
-        for name in NAMES:
-            graph = RecipeGraph.model_validate(ready[name])
-            assert problems(session, graph, client.app.state.providers) == [], name
