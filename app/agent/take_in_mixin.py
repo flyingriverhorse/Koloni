@@ -631,7 +631,7 @@ class TakeInMixin(TakeInWaysMixin):
             files=waiting.paths_said(look["conflicts"]), name=ctx.name, into=state.get("into")
         )
         dirty = look["dirty"] and waiting.in_the_way(
-            self._factory, ctx.cid if unasked else None, look["dirty"]
+            self._factory, ctx.cid if unasked else None, look["dirty"], copy.project
         )
         # (S1: the card says the user's hold in their words, take_in is told it in its own)
         told = pr and why and why == pr.get("asks") and pr.get("told")

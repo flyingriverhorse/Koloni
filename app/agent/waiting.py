@@ -12,7 +12,7 @@ import unicodedata
 from collections.abc import Collection
 from pathlib import Path
 
-from sqlalchemy import or_, select
+from sqlalchemy import literal_column, or_, select
 
 from app import git
 from app.agent.merge import _as_branch, _few, closed_gone
@@ -212,25 +212,30 @@ def paths_said(paths: list[str]) -> str:
     return _few(shown)
 
 
-def in_the_way(factory, cid: str | None, dirty: list[str]) -> str:
-    """Why a merge waits for uncommitted files (`dirty`): told to take_in of chat `cid`, a file an
-    agent of the chat wrote in the project (applied, on KOLONİ's record) is its own to commit, the
-    rest the user's; None (the user's own click) - all the user's.
-    shortcut: a file the user changed again after an agent of the chat wrote it is told as the
-    agent's; compare it with its last write if that is seen to mislead."""
-    written: set[str] = set()
+def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
+    """Why a merge waits for uncommitted files (`dirty`, in project `root`): told to take_in of chat
+    `cid`, a file that holds what an agent of the chat last wrote there (applied, on KOLONİ's
+    record) is its own to commit, the rest the user's - one changed again since too; None (the
+    user's own click) - all the user's."""
+    last: dict[str, tuple[str, str]] = {}
     if cid is not None:
         with factory() as session:
-            written = {
-                path_key(path)
-                for path in session.scalars(
-                    select(FileChange.path)
-                    .join(Run, Run.id == FileChange.run_id)
-                    .where(Run.conversation_id == cid, FileChange.status == "applied")
-                )
-            }
-    yours = [path for path in dirty if path_key(path) in written]
-    theirs = [path for path in dirty if path_key(path) not in written]
+            for path, kind, sha in session.execute(
+                select(FileChange.path, FileChange.kind, FileChange.after_sha)
+                .join(Run, Run.id == FileChange.run_id)
+                .where(Run.conversation_id == cid, FileChange.status == "applied")
+                .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+            ).tuples():
+                last[path_key(path)] = (kind, sha)
+
+    def own(path: str) -> bool:
+        if (wrote := last.get(path_key(path))) is None:
+            return False
+        now = copies.digest(root / path)
+        return now == wrote[1] or (now is None and wrote[0] == "delete")
+
+    yours = [path for path in dirty if own(path)]
+    theirs = [path for path in dirty if path not in yours]
     if not yours:
         return IN_THE_WAY.format(files=paths_said(theirs))
     if not theirs:
