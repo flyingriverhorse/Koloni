@@ -6,7 +6,7 @@ import functools
 import os
 import re
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 from urllib.parse import urlsplit
@@ -573,7 +573,7 @@ def preview_url(output: str, closed: set[int]) -> str | None:
 
 def longest_seconds(session) -> int | None:
     """The longest a command may take (the app's `longest_command`), in seconds: an agent's, and
-    KOLONİ's own test runs'. None (the default): no limit."""
+    KOLONİ's own runs'. None (the default): no limit."""
     return app_settings(session).longest_command * 60 or None
 
 
@@ -663,7 +663,6 @@ class CommandRunner:
         web_off: bool = False,
         judgement: dict | None = None,
         disposable: dict | None = None,
-        env: Mapping[str, str] | None = None,
         seen: Path | None = None,
     ) -> tuple[str, str]:
         """Returns the tool call's final status and the result text for the model. `ask` is False
@@ -677,10 +676,9 @@ class CommandRunner:
         kept as a run where it is asked all the same; one it refused (`_refuses`) goes on record
         ended, "refused", and is neither asked nor run. `disposable`: what of it KOLONİ found
         disposable, {"what", "allowed"}: `allowed` lifts a delete's ask (`_free`), and its
-        card offers "Allow such deletes in every project" where it is asked. `env`: what its
-        environment gets besides (KOLONİ's own test runs: their processes) - never an agent's
-        command. `seen`: with `where`, the tree the judge looked at - the agent's copy, made already
-        (None: not made yet, and a judge's "fine" on a harm opens nothing)."""
+        card offers "Allow such deletes in every project" where it is asked. `seen`: with
+        `where`, the tree the judge looked at - the agent's copy, made already (None: not made
+        yet, and a judge's "fine" on a harm opens nothing)."""
         cap = self.longest(cid)
         planned = plan_command(ws, args, cap)
         searched = await asyncio.to_thread(search_reason, planned.command, ws.root, planned.cwd_rel)
@@ -816,7 +814,6 @@ class CommandRunner:
                     planned.cwd_path,
                     copy=ws.root if in_copy else None,
                     secrets=given,
-                    env=env,
                 )
             )
         except StartError as exc:

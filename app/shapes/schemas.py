@@ -551,13 +551,6 @@ class CompareChoice(BaseModel):
     run_id: str
 
 
-class CiApproveIn(BaseModel):
-    """The user's approval of the offer Run these, named by `offer`: only it is approved."""
-
-    # The offer Run these was shown, by its name (the row's `offer`): only it is approved.
-    offer: str = Field(min_length=64, max_length=64)
-
-
 class PlanApproveIn(BaseModel):
     """The user's approval of a plan; `text`: as they edited it (left out or empty: as proposed)."""
 

@@ -21,7 +21,7 @@ WINDOWS = pytest.mark.skipif(sys.platform != "win32", reason="Windows paths")
 def planted_program(factory, cid: str, root: Path, command: str, cwd: str) -> Path | None:
     """The file `command` runs by its name where an agent wrote it, as `_risk_line` reads it."""
     path = _named_file(root, command, cwd)[0]
-    return path if path is not None and _agents(factory, cid, root, path, scratch=False) else None
+    return path if path is not None and _agents(factory, cid, root, path) else None
 
 
 @pytest.fixture

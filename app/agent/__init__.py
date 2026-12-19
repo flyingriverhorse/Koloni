@@ -51,7 +51,7 @@ import threading
 import time
 import uuid
 from collections import Counter
-from collections.abc import Awaitable, Callable, Collection, Mapping
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -2843,37 +2843,25 @@ class AgentRunner(
         command: str,
         call_id: str,
         ask: bool = False,
-        cwd: str = ".",
-        seconds: int | None = None,
-        where: Callable[[dict], Awaitable[Workspace]] | None = None,
-        env: Mapping[str, str] | None = None,
-        keep_running: bool = False,
-        judged: tuple[str, dict | None] = ("", None),
     ) -> tuple[int | None, str, str, str | None]:
         """KOLONİ's own run of a project command where the agent's commands run (`ws`: its
         working copy, or the project), on record under `call_id`, without the level's card -
         whoever calls this has the leave; `ask`: asked about as an agent's command is (a
-        candidate's measure, the end gate's runs). It passes what an agent's own `run_command`
+        candidate's measure). It runs from the root, and passes what an agent's own `run_command`
         passes: one asked at every level - what may empty the project's linked dependency folders,
         names the project, moves its branch, or harms (`copy_reason`, `_branch_asks`,
         `_harm_asks`) - is asked where `ask`, else not run. Not run, or declined on its card:
         `_GateRefused` - as where that card has no call to go under (`call_id` None: the Lead's
         own copy), never run unasked so (`_card_on`); the caller says why. What it changes is
         changed, a file that steers agents as any other.
-        `cwd`: the folder it runs in, from the root; `seconds`: its
-        time limit, held to the app's Longest command (None: that setting alone - no limit unless it
-        is set); `where`: as `commands.run`'s, given the run's arguments, which it may change (its
-        time limit) - awaited once it may start; `env`: what its environment gets besides (KOLONİ's
-        test runs: their processes). `judged`: `_tests_judged`'s reason (a card at every level) and
-        record.
         Its exit code (None but where it ran to its end), what it wrote, what the run said of it,
         and how its record ended (None: no record - it never started). A ToolError, or Stop,
         reaches the caller."""
         in_copy = ws.root != Path(ctx.folder).resolve()
         why = (
-            (self._in_copy_asks(ctx, command, bool(ws.links), ws.root, cwd) if in_copy else "")
+            (self._in_copy_asks(ctx, command, bool(ws.links), ws.root, ".") if in_copy else "")
             or self._branch_asks(ctx, command, in_copy)
-            or (self._harm_asks(ctx, command, None, str(ws.root)) or judged[0])
+            or self._harm_asks(ctx, command, None, str(ws.root))
         )
         asks = bool(why) and ask
         if why and not asks:
@@ -2888,14 +2876,7 @@ class AgentRunner(
             self._set_call(ctx.cid, own, status="running", started_at=now())
         if asks:  # (on its card: why it is asked at every level)
             self._set_call(ctx.cid, own, why_asked=why)
-        # (a wait of its own held to the app's Longest command: `plan_command` would refuse more)
-        seconds = min(seconds, self.commands.longest(ctx.cid) or seconds) if seconds else seconds
-        args = {
-            "command": command,
-            **({"timeout_seconds": seconds} if seconds else {}),
-            "cwd": cwd,
-            **({"keep_running": True} if keep_running else {}),
-        }  # (keep_running: a dev server)
+        args = {"command": command, "cwd": "."}
         try:
             status, said = await self.commands.run(
                 ctx.run_id,
@@ -2906,9 +2887,6 @@ class AgentRunner(
                 args,
                 ask=ask or asks,
                 always=asks,
-                where=(lambda: where(args)) if where else None,
-                env=env,
-                judgement=judged[1],
             )
         finally:
             if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)

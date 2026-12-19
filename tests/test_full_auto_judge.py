@@ -620,15 +620,25 @@ def test_dont_ask_again_here_holds_for_the_program_as_it_was(judging, wait_run, 
 
 def test_dont_ask_again_is_only_a_judges_cards_and_with_no_rule(judging, wait_run, project_dir):
     client, *_ = judging(
-        [cmd("rm -rf build", id="k1"), cmd("python gen.py", id="k2"), text("left")],
+        [
+            cmd("rm -rf build", id="k1"),
+            cmd("python gen.py", id="k2"),
+            cmd("python make.py", id="k3"),
+            text("left"),
+        ],
         [said("risky")],
         [],
     )
     _, cid, run_id = go(client, project_dir, risky="ask")
-    for body in ({"remember_line": True}, {"remember_line": True, "remember": True}):
+    # (Always alone on the judge's card: 409 - it keeps no rule, Run once or Reject.)
+    for body, code in (
+        ({"remember_line": True}, 422),
+        ({"remember_line": True, "remember": True}, 422),
+        ({"remember": True}, 409),
+    ):
         asked = waiting(client, cid)
         path = f"/api/commands/{asked['id']}/approve"
-        assert client.post(path, json=body, headers=OWN).status_code == 422, asked["command"]
+        assert client.post(path, json=body, headers=OWN).status_code == code, asked["command"]
         assert client.post(f"/api/commands/{asked['id']}/reject", headers=OWN).status_code == 200
     wait_run(client, cid, run_id)
     with client.app.state.session_factory() as session:

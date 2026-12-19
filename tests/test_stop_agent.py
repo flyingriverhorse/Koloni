@@ -215,8 +215,8 @@ def test_stop_agent_only_its_own(make_client, wait_run, project_dir):
     snap = wait_run(client, cid, run_id)
     results = {c["provider_call_id"]: c["result"] for c in snap["tool_calls"]}
     assert results["x1"] == (
-        "error: Reviewer is KOLONİ's - a step of a recipe or its own check, not one you opened: "
-        "the user's Stop of its team or of the check stops it"
+        "error: Reviewer is KOLONİ's - a step of a recipe, not one you opened: "
+        "the user's Stop of its team stops it"
     )
     assert results["x2"] == "error: Helper is not one you opened in this turn"
     assert results["x3"] == "error: Writer has finished"

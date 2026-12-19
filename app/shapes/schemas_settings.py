@@ -46,7 +46,7 @@ class AppSettingsOut(Out):
     spawn_approval: SpawnApproval
     # Whether a delete KOLONİ checked is disposable goes without a card.
     disposable_deletes: bool
-    # The longest a command (KOLONİ's own test runs too) may take, in minutes; 0: no limit.
+    # The longest a command may take, in minutes; 0: no limit.
     longest_command: int
     # Whether commands see secret files as denied or empty; whether a test key is planted.
     hide_secrets: bool

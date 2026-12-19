@@ -185,7 +185,10 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   project's tests itself where they are worth running - your test command on the Project page where you set one,
   else as the project's own files run them - and says what ran; each command's row shows how it ended. Gone with
   it: `run_checks`, `try_changes_together`, **Check by kind of work**, KOLONİ's test runs at once, the command the
-  Orchestrator named for a project (and its **Use it?** card), **Run these**, **Stop this check** and **Put back**.
+  Orchestrator named for a project (and its **Use it?** card), **Run these**, **Stop this check** and **Put back** -
+  and what KOLONİ's own runs measured: the coverage of the changed lines, the reruns that told a flaky or
+  already-failing test from a new failure, the count of tests held against the last passing run, and the rows for
+  new and removed tests. For the API, the `project.changed` event goes too.
   A command the Orchestrator named before is no longer read: set it on the Project page if you want it told. If
   your machine cannot take two whole test suites at once, say so in the project's AGENTS.md. Old chats open as they
   were, their Checked rows kept on record but not shown. A page left open from before that saves **Check by kind

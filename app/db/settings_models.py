@@ -35,8 +35,7 @@ class AppSettings(Base):
     # A delete KOLONİ checked is disposable goes without a card (a watched turn). Off until the
     # user allows it.
     disposable_deletes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # The longest a command (KOLONİ's own test runs too) may take, 1 to 1440 minutes; 0 (the
-    # default): no limit.
+    # The longest a command may take, 1 to 1440 minutes; 0 (the default): no limit.
     longest_command: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Commands see secret files as denied or empty; a planted test key.
     hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())

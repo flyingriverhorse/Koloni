@@ -109,7 +109,7 @@ async def approve(
         raise HTTPException(
             422, "only a card of Full auto's judge keeps its line, and with no rule"
         )
-    # (Always there would make a line the judge found risky yours - on the map, unjudged)
+    # (Always there would make a line the judge found risky a rule of yours, never judged again)
     if (
         body.remember
         and (command := session.get(Command, command_id)) is not None

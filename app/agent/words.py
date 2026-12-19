@@ -224,7 +224,8 @@ TESTS_YOURS = (
     "what was not run; where the user said not to run tests, do not. When the user ties a step to "
     'the tests ("if the tests pass, commit / push / merge"), run them first on the work as it is '
     "in the project and take that step only if every test command passed after your last change; "
-    "otherwise fix the work or tell the user."
+    "otherwise fix the work or tell the user. Where you cannot run commands yourself, have an "
+    "agent run them or say they were not run."
 )
 # ...and what each agent under it that writes and runs code is told: the tests near its change,
 # and to add or update a test for it.
@@ -339,13 +340,13 @@ STOP_DONE_UNSEEN = (
 )
 STOP_NOT_YOURS = "{name} is not one you opened in this turn"
 STOP_KOLONIS = (
-    "{name} is KOLONİ's - a step of a recipe or its own check, not one you opened: the user's "
-    "Stop of its team or of the check stops it"
+    "{name} is KOLONİ's - a step of a recipe, not one you opened: the user's Stop of its team "
+    "stops it"
 )
 STOP_FINISHED = "{name} has finished"
 STOP_NONE = "no agent named {name} in this turn"
 STOP_ASKED = "{name} waits for the user's answer on its card: Reject it there"
-STOP_NOT_SPAWNED = "{name} was not opened with spawn_agent: its check's or its team's Stop stops it"
+STOP_NOT_SPAWNED = "{name} was not opened with spawn_agent: its team's Stop stops it"
 # Copilot's and agy's own sessions hear nothing while they work - the user's word about one
 # goes to the Orchestrator instead.
 LEAD_TOLD_ABOUT = (

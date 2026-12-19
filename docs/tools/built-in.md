@@ -154,7 +154,7 @@ While its agents work, the Orchestrator also has **stop_agent**: it stops one ag
 with Open sub-agents - in this answer, or one of the chat still at work after an earlier answer -
 alone. Its work so far stays on its branch and waits on its card, nothing of it in the project; one
 that worked in the project itself leaves what it wrote there; one that changed nothing is said so
-("Stopped Coder. It left no change: there is no work of it to take in."). Any other is refused ("… is not one you opened in this turn", "… is KOLONİ's - a step of a recipe or its own check", "… has finished"). In
+("Stopped Coder. It left no change: there is no work of it to take in."). Any other is refused ("… is not one you opened in this turn", "… is KOLONİ's - a step of a recipe", "… has finished"). In
 a chat you write to from the page, every agent the Orchestrator opens works on **in the background**: its
 answer need not wait for it, and the agent's report wakes its next answer
 ([Talk while agents work](../use/talk-while-agents-work.md#agents-in-the-background)). The Orchestrator of an

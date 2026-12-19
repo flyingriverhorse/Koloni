@@ -1,7 +1,7 @@
 import type { Agent, ToolCall } from '../api/types'
 
 /**
- * KOLONİ's own end-of-turn calls on the Lead's answer (`ProofMixin.PROOF_CALL`), and a test run of its made aside
+ * KOLONİ's own end-of-answer calls on the Lead's answer (`proof.PROOF_CALL`), and a test run of its made aside
  * (`ledger.ASIDE_CALL`). Checked is gone: no new one is made; an old chat's stay on record - their rows in the chat say
  * what they were (below), and the agents a look of KOLONİ's opened are not drawn on the Canvas (`kolonisAgent`).
  */

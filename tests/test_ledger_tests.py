@@ -821,3 +821,58 @@ def test_a_declined_check_is_named(factory):
         )
         s.commit()
         assert ledger.declined(s, "t") == "pytest -q"
+
+
+@pytest.mark.parametrize(
+    "given", ["koloni-proof-aside-1", "KOLONI_proof_aside_x", "cli-x", "Koloni", "cli"]
+)
+def test_a_models_call_id_never_reads_as_one_of_kolonis_own(given):
+    """SQL's LIKE reads `_` as any character and ASCII case alike: an id a model gives that starts
+    as KOLONİ's own calls' (`koloni_proof_aside_`, `cli_`) with any character there is renamed."""
+    from app.llm.model_client import provider_call_id
+
+    assert provider_call_id(given).startswith("call_")
+    assert provider_call_id("toolu_01Ab") == "toolu_01Ab"
+    assert "ESCAPE" in str(ledger.calls_named(ledger.ASIDE_CALL))
+
+
+@pytest.mark.parametrize("given", ["koloni-proof-aside-1", "koloniXproofXasideX2", "koloni%proof"])
+def test_a_command_under_an_id_like_kolonis_own_is_still_the_agents_work(factory, given):
+    """A call id that reads like one of KOLONİ's own only where `_` is LIKE's any character (or `%`
+    its any run) is no such call: its command is on the work and the agent's own - what it wrote
+    is a change of the work, never left out as KOLONİ's (`on_the_work`, `agents_own`)."""
+    from sqlalchemy import select
+
+    with factory() as s:
+        for seq, (provider, command) in enumerate(
+            [(given, "python write.py"), (f"{ledger.ASIDE_CALL}1", "python aside.py")]
+        ):
+            call = ToolCall(
+                run_id="r",
+                agent_id="t",
+                message_id="m",
+                seq=seq,
+                provider_call_id=provider,
+                name="run_command",
+                arguments="{}",
+                status="succeeded",
+            )
+            s.add(call)
+            s.flush()
+            s.add(
+                Command(
+                    run_id="r",
+                    agent_id="t",
+                    tool_call_id=call.id,
+                    command=command,
+                    location="host",
+                    status="exited",
+                    exit_code=0,
+                    output="",
+                    timeout_seconds=60,
+                )
+            )
+        s.commit()
+        work = s.scalars(select(Command.command).where(ledger.on_the_work())).all()
+        own = s.scalars(select(Command.command).where(ledger.agents_own())).all()
+    assert work == ["python write.py"] and own == ["python write.py"], (work, own)

@@ -26,7 +26,7 @@ TAKE_IN_SCHEMA = _fn(
     "Take it in when you judge it ready - never "
     "where its facts say it waits for the user, nor where the user said they want to look at it "
     "first or that it should not go in yet. KOLONİ runs no test before it goes in: its agent's "
-    "report says which tests it ran and how they went; the project's tests test this work only "
+    "report says which tests it ran and how they went; you run the project's tests on this work "
     "once it is in. Where the user wanted it in only "
     "if the tests pass: if its agent's report says they failed or did not run, leave it - send it "
     "back to its agent or tell the user; else take it in, run the project's tests, and if they "

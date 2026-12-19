@@ -426,15 +426,12 @@ def _only_fetches(program: str, words: list[str]) -> bool:
     return True
 
 
-def _agents(factory, cid: str, root: Path, path: Path, scratch: bool = True) -> bool:
+def _agents(factory, cid: str, root: Path, path: Path) -> bool:
     """Whether `path` (in `root`) is as an agent wrote it - any of its writes on record, of any
     turn of the project's, still stands (`planted.still_written`: not only the newest - E
     written, committed on a branch, E2 written on another and the first checked out again is E,
-    the agent's) - or, with `scratch`, in the agents' scratch, theirs whoever wrote it there
-    (`workspace.in_scratch`)."""
+    the agent's)."""
     rel = path.relative_to(root.resolve()).as_posix()
-    if scratch and in_scratch(rel):
-        return True
     with factory() as session:
         found = session.execute(
             select(FileChange.path, FileChange.after_sha)
@@ -939,7 +936,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             unknown = ruled and not ordinary and (_hands_on(command) or _builds_and_runs(command))
             return plain and not unknown, None, None, "", False
         shown, digest = _program_read(path, root)
-        written = _agents(self._factory, ctx.cid, root, path, scratch=False)
+        written = _agents(self._factory, ctx.cid, root, path)
         if not (written or in_scratch(shown[0])):
             return plain, path, None, digest, exact
         # (a ruled line that runs an agent's program is judged: no rule covers what an agent wrote)
