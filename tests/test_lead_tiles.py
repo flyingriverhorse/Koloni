@@ -6,6 +6,7 @@ model makes gets no tool its maker's role lacks. Besides: what a CLI's own comma
 
 import pytest
 
+from app.agent.context_mixin import NO_WRITES_PROMPT
 from app.llm.model_native import CLAUDE_NEVER, CLAUDE_WRITES, WRITE_BLOCKED, _as_exec, _Asked
 from app.teams.roles import ALL_TOOLS
 from tests.test_agy_agent import agy_app  # noqa: F401  (a fixture)
@@ -65,6 +66,7 @@ def test_the_lead_as_it_comes_writes_a_small_job_itself(make_client, wait_run, p
     told = model.calls[0][0]["content"]
     assert "Do small jobs yourself. Hand a part" in told
     assert "hand every change to files" not in told.lower()
+    assert NO_WRITES_PROMPT not in told  # (G97: only one without the write tiles is told)
 
 
 def test_unticked_the_lead_is_not_offered_its_writes_and_its_coder_keeps_them(
@@ -95,6 +97,10 @@ def test_unticked_the_lead_is_not_offered_its_writes_and_its_coder_keeps_them(
     assert {"write_file", "edit_file"} <= set(names(model.tool_args[2]))  # the Coder's offer
     assert [c["path"] for c in snap["file_changes"]] == ["calc.html"]
     assert not (project_dir / "made.txt").exists()
+    # G97 (live: it asked the user whether it may use the Coder, or wrote through a command): told
+    # it has no write tool, to hand the change on unasked - its Coder, who writes, is not told so
+    assert NO_WRITES_PROMPT in model.calls[0][0]["content"]
+    assert NO_WRITES_PROMPT not in model.calls[2][0]["content"]
 
 
 def test_unticked_the_leads_team_lead_opens_a_coder_that_writes(make_client, wait_run, project_dir):
@@ -186,6 +192,16 @@ def test_a_lead_that_may_open_no_sub_agent_writes(make_client, wait_run, project
     cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert [(c["name"], c["status"]) for c in snap["tool_calls"]] == [("write_file", "succeeded")]
+
+
+def test_a_lead_with_neither_write_tiles_nor_spawn_agent_is_not_told_to_hand_on(
+    make_client, wait_run, project_dir
+):
+    client, model = make_client([text("done")])
+    lead_tiles(client, [tool for tool in no_writes() if tool != "spawn_agent"])
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    assert NO_WRITES_PROMPT not in model.calls[0][0]["content"]
 
 
 def claude_lead_argv(claude_app, wait_run, project_dir, tools=None):  # noqa: F811
@@ -331,6 +347,7 @@ def test_a_codex_lead_as_it_comes_writes_with_its_own_patch(
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert not [c for c in snap["tool_calls"] if c["status"] == "denied"]
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hello')\n"
+    assert NO_WRITES_PROMPT not in native_app.record()["stdin"]
 
 
 def test_a_codex_lead_unticked_starts_read_only_and_is_refused_its_patch_as_any_role(
@@ -351,6 +368,8 @@ def test_a_codex_lead_unticked_starts_read_only_and_is_refused_its_patch_as_any_
     assert refused["status"] == "denied", refused
     assert "the Lead role may not change files" in refused["result"]
     assert (project_dir / "hello.py").read_text(encoding="utf-8") == "print('hi')\n"
+    # (G97: a CLI is told it too, in the instructions it is given)
+    assert NO_WRITES_PROMPT in native_app.record()["stdin"]
 
 
 def test_a_copilot_lead_as_it_comes_writes_with_its_own_tool(

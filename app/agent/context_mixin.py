@@ -64,7 +64,7 @@ from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, knowledge, knows, project_notes
 from app.shell.commands import recallable
 from app.teams import board, handoff, record
-from app.teams.roles import LEARN, find_role, shown_name, tools_off
+from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, tools_off
 from app.teams.team import guide, quoted
 from app.todo import stories, topics
 from app.toolbox import browser, web
@@ -244,6 +244,13 @@ BRIEF_PROMPT = (
     "A question or a lookup you answer yourself, and work that would end in about three tool "
     "calls you do yourself: no sub-agent for those. A comparison, or a review from different "
     "angles, takes two to four sub-agents."
+)
+# G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
+# Coder, or wrote the file through a command - nothing told it what to do with no write tool. Said
+# to a role that opens agents and has none of the write tiles (`_history_head`).
+NO_WRITES_PROMPT = (
+    "You have no tool that writes files here: hand a change to a role that writes (spawn_agent) - "
+    "that needs no leave from the user - and do not write files through a command."
 )
 # Seen live: an Orchestrator woken for each sub-agent's report wrote its whole Done /
 # In progress / Not verified report each time, five in one turn. Said to one that opens sub-agents.
@@ -1315,6 +1322,9 @@ class ContextMixin:
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:
             system = self._history_team(session, ctx, turn, system)
+            # (its tiles, not what is offered: a CLI that writes with its own tools is offered none)
+            if not any(tool in ctx.tools for tool in (*WRITE, *DIAGRAM)):
+                system += "\n\n" + NO_WRITES_PROMPT
         if any("__" in name for name in has):  # (none of KOLONİ's own tools is named so)
             system += "\n\n" + MCP_PROMPT.format(root=here)
         if (seen := self._git_of(ctx)) is not None:
