@@ -18,15 +18,15 @@ from app.agent.risk_judge_mixin import RiskJudgeMixin
 from app.db.models import Role
 from tests.conftest import TERMINAL, scaled
 from tests.fakes import Script, ScriptedExecutor
+from tests.keyed import OWN
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture)
-from tests.test_chat_flow import text
+from tests.test_chat_flow import begin, text
 from tests.test_claude_native import BASH as CLAUDE_BASH
 from tests.test_claude_native import WRITE as CLAUDE_WRITE
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_claude_native import hello as claude_hello
 from tests.test_claude_native import start as claude_start
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_proof_end_scenarios import OWN, begin
 from tests.test_spawn import call, role_id, spawn, step
 from tests.test_take_in_scenarios import git, needs_git, repository
 

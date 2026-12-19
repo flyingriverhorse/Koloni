@@ -19,12 +19,6 @@ const LINES: [dash: string | undefined, colour: string, width: number, what: str
     'From your message down to its plan, and from an approved plan down to the Orchestrator that carries it out',
   ],
   [
-    DASH.po,
-    'var(--border-strong)',
-    1.5,
-    'From the Orchestrator, or the end of its recipe, down to KOLONİ’s Checks node',
-  ],
-  [
     DASH.talk,
     'var(--member-line)',
     1.5,

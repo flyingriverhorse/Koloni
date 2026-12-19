@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, _unasked, folders_of
 from app.agent.ctx import Ctx, announce_memory
-from app.agent.proof_mixin import PROOF_CALL
 from app.agent.summary import (
     _compacted,
     _in_words,
@@ -40,9 +39,12 @@ from app.agent.words import (
     IMAGE_SHOWN,
     OWN_TESTS,
     REVIEW_TESTS_WHERE,
+    REVIEW_YOURS,
+    TESTS_YOURS,
     UNFINISHED,
 )
 from app.checked import ledger
+from app.checked.proof import PROOF_CALL
 from app.db.models import (
     Agent,
     BoardPost,
@@ -64,7 +66,7 @@ from app.llm.providers import ask_once, list_providers
 from app.memory import earlier, knowledge, knows, project_notes
 from app.shell.commands import recallable
 from app.teams import board, handoff, record
-from app.teams.roles import LEARN, find_role, shown_name, tools_off
+from app.teams.roles import DIAGRAM, LEARN, WRITE, find_role, shown_name, tools_off
 from app.teams.team import guide, quoted
 from app.todo import stories, topics
 from app.toolbox import browser, web
@@ -245,6 +247,13 @@ BRIEF_PROMPT = (
     "calls you do yourself: no sub-agent for those. A comparison, or a review from different "
     "angles, takes two to four sub-agents."
 )
+# G97 (live): an Orchestrator with its write tiles unticked asked the user whether it may use the
+# Coder, or wrote the file through a command - nothing told it what to do with no write tool. Said
+# to a role that opens agents and has none of the write tiles (`_history_head`).
+NO_WRITES_PROMPT = (
+    "You have no tool that writes files here: hand a change to a role that writes (spawn_agent) - "
+    "that needs no leave from the user - and do not make the change yourself through a command."
+)
 # Seen live: an Orchestrator woken for each sub-agent's report wrote its whole Done /
 # In progress / Not verified report each time, five in one turn. Said to one that opens sub-agents.
 REPORT_ONCE = (
@@ -375,25 +384,49 @@ MCP_PROMPT = (
     "them, so give them full paths. The folder you work in has the full path {root}"
 )
 # Said to a CLI in a project that is a git repository, as git was when the turn
-# began: the branch is the repository's, and quoted.
-GIT_PROMPT = (
-    "Git: the project is a git repository, on {branch}. {where} Don't switch branches, open "
-    "worktrees, commit or merge - KOLONİ does that. If you must, ask first with ask_user, and say "
-    "why and which branch it should be merged into.{report}"
-)
+# began: the branch is the repository's, and quoted. Only what is so for where it works: until
+# 0.2.1 every CLI was told "Don't ... commit or merge - KOLONİ does that. If you must, ask first
+# with ask_user" - untrue for the Orchestrator, which commits its own work (no commit is made for
+# it), and G98 (live): one asked the user for leave to commit its own edit.
+GIT_PROMPT = "Git: the project is a git repository, on {branch}. {where}{report}"
 GIT_IN_PROJECT = "You work in the project itself."
-GIT_IN_COPY = (
-    "You work in a copy of it, which is not a git repository: KOLONİ takes your changes "
-    "into the project when your work is over."
+# ...to one offered take_in (the Orchestrator, at its own work): it commits its own, and how
+# another agent's work comes in. (Not a sub-agent left in the project, nor a plan answer's.)
+GIT_TAKE_IN = (
+    " Commit your own work with git where the work calls for it - that needs no leave from the "
+    "user. Another agent's work comes in with take_in, not with a merge of your own."
 )
-GIT_REPORT = " If you did any of it, call report_git right after."
+# ...to one in its branch's worktree: KOLONİ commits there at its end (`_commit_line`), from that
+# branch alone (`git.commit_branch` refuses a worktree switched to another).
+GIT_ON_BRANCH = (
+    "You work in a worktree of it on its branch {own}: KOLONİ commits what you changed there when "
+    "your work ends, and your own commits there go with it. Stay on that branch - KOLONİ commits "
+    "from it - and merge nothing: your work is taken in from its card."
+)
+GIT_IN_COPY = (
+    "You work in a copy of it, which is not a git repository: when your work is over, your changes "
+    "are taken into the project from its card."
+)
+GIT_REPORT = (
+    " If you switch a branch, open a worktree, commit or merge with your own git, call report_git "
+    "right after."
+)
 
 
-def git_prompt(branch: str, in_copy: bool, reports: bool) -> str:
-    """The git section of a CLI's instructions."""
+def git_prompt(
+    branch: str, in_copy: bool, reports: bool, own: str = "", takes_in: bool = False
+) -> str:
+    """The git section of a CLI's instructions: `own`, the branch of the worktree it works in;
+    `takes_in`, offered take_in."""
+    if own:
+        where = GIT_ON_BRANCH.format(own=quoted(own))
+    elif in_copy:
+        where = GIT_IN_COPY
+    else:
+        where = GIT_IN_PROJECT + (GIT_TAKE_IN if takes_in else "")
     return GIT_PROMPT.format(
         branch=f"branch {quoted(branch)}" if branch else "no branch (a detached HEAD)",
-        where=GIT_IN_COPY if in_copy else GIT_IN_PROJECT,
+        where=where,
         report=GIT_REPORT if reports else "",
     )
 
@@ -1260,9 +1293,9 @@ class ContextMixin:
                 .where(ToolCall.message_id.in_(ids[at : at + 900]))
                 .order_by(ToolCall.seq)
             ):
-                # (Not KOLONİ's own end-of-turn test run, put on an answer after the fact: that
-                # answer is sent back as it was given - its thinking too. `ProofMixin`,
-                # `PROOF_CALL`.)
+                # (Not an old chat's KOLONİ test run, put on an answer after the fact - run_checks'
+                # or an end check's, before 0.2.1: that answer is sent back as it was given - its
+                # thinking too. `PROOF_CALL`.)
                 if not call.provider_call_id.startswith(PROOF_CALL):
                     calls.setdefault(call.message_id, []).append(call)
         return calls
@@ -1315,10 +1348,18 @@ class ContextMixin:
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:
             system = self._history_team(session, ctx, turn, system)
+            # (its tiles, not what is offered: a CLI that writes with its own tools is offered none;
+            # not where nobody writes - a chat with no folder, a plan answer)
+            writes = any(tool in ctx.tools for tool in (*WRITE, *DIAGRAM))
+            if not (writes or root is None or (turn is not None and turn.plan_turn)):
+                system += "\n\n" + NO_WRITES_PROMPT
         if any("__" in name for name in has):  # (none of KOLONİ's own tools is named so)
             system += "\n\n" + MCP_PROMPT.format(root=here)
         if (seen := self._git_of(ctx)) is not None:
-            system += "\n\n" + git_prompt(seen["branch"], copy is not None, self._reports_git(ctx))
+            own = (copy.branch or "") if copy is not None else ""
+            reports, takes_in = self._reports_git(ctx), "take_in" in has
+            told = git_prompt(seen["branch"], copy is not None, reports, own, takes_in)
+            system += "\n\n" + told
             # A CLI told of git: one of the turn's, named for what git shows at its end.
             self._git_clis.setdefault(ctx.run_id, {})[ctx.agent_id] = ctx.provider or "A CLI"
         return system, write_in
@@ -1382,6 +1423,8 @@ class ContextMixin:
             system += "\n\n" + kept_work
         if still := self._waiting_told(session, ctx):  # (earlier turns' work for take_in)
             system += "\n\n" + still
+        if noted := self._noted_told(session, ctx, has):  # (decisions of earlier answers, G101)
+            system += "\n\n" + noted
         if woken := self._woken_told(session, ctx):  # (no message woke it: a report)
             system += "\n\n" + woken
         if others:
@@ -1396,7 +1439,7 @@ class ContextMixin:
         if told := self._map_told(ctx):
             system += "\n\n" + told
         if not (ctx.answering or ctx.discussion) and self._checks_told(session, ctx):
-            system += "\n\n" + self._proof_lead(ctx)  # (what the checks are, and whose)
+            system += "\n\n" + TESTS_YOURS + " " + REVIEW_YOURS  # (whose tests, whose review)
         return system
 
     def _project_told(self: "AgentRunner", project: Project | None) -> str:
@@ -1406,9 +1449,9 @@ class ContextMixin:
         return "\n\n" + notes if notes else ""
 
     def _checks_told(self: "AgentRunner", session: Session, ctx: Ctx) -> bool:
-        """Whether the turn's agents are told of the checks: in every project (After a change,
-        gone in 0.2.0, no longer says otherwise) - decided once a turn, so its agents' words stay
-        the same (a chat moved into a folder mid-answer is told from its next answer)."""
+        """Whether the turn's agents are told whose tests are whose (`TESTS_YOURS`, `OWN_TESTS`): in
+        every project - decided once a turn, so its agents' words stay the same (a chat moved into
+        a folder mid-answer is told from its next answer)."""
         said = self._checks_said.get(ctx.run_id)
         if said is None:
             conversation = session.get_one(Conversation, ctx.cid)
@@ -1459,7 +1502,7 @@ class ContextMixin:
             and (ctx.agent_id not in self._reviews)
             and self._checks_told(session, ctx)
         ):
-            # (the whole suite is the Orchestrator's run_checks)
+            # (the whole suite is the Orchestrator's to run)
             system += "\n\n" + OWN_TESTS
         if (
             ctx.agent_id in self._review_commands

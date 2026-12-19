@@ -839,50 +839,9 @@ test.describe('the guide’s videos', () => {
   })
 })
 
-// --- 0.1.6, proven finish: what KOLONİ checks after a change, where it is set, and what it says --------------------------
-// (The backend is shared: what these set and write in the e2e project is put back after each.)
-// (The e2e project's own check.py and slow.py: the Checks node names a command by its script.)
-const PASSING = 'python check.py'
-const SLOW = 'python slow.py'
-const WRITTEN = [
-  'kanit.py',
-  'runby.py',
-  'sayi.py',
-  'count_tests.py',
-  ...['a', 'b', 'c', 'd'].map(one => `rehber_${one}.py`),
-  // (The Checks loop's turn: its three Coders' modules - fake-model.mjs `LOOPED_WORK`.)
-  ...[
-    'runner',
-    'runner_cli',
-    'runner_log',
-    'runner_conf',
-    'runner_util',
-    'auth_check',
-    'auth_rules',
-    'auth_util',
-    'netcheck',
-    'netcheck_cli',
-    'netcheck_util',
-  ].map(one => `${one}.py`),
-]
-const WORKFLOW =
-  'name: ci\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: python -m pytest -q\n'
-
-/** The project's test command `command`, and the page read again (0.2.0: no After a change to turn on). */
-async function checksOn(page: Page, command: string) {
-  await setProject(page, { check_command: command })
-  await page.reload()
-  await page.getByLabel('Message', { exact: true }).waitFor()
-}
-
+// --- 0.1.6 (proven finish, gone with Checked): the level menu and Settings, and the recipe editor ---------------
 test.describe('proven finish (0.1.6)', () => {
-  test.afterEach(async ({ page }) => {
-    for (const name of WRITTEN) rmSync(path.join(PROJECT_DIR, name), { force: true })
-    rmSync(path.join(PROJECT_DIR, '.github'), { recursive: true, force: true })
-    await setProject(page, { check_command: '' })
-  })
-
-  test('Settings: Check by kind of work and the app’s test runs where they are; the level menu', async ({ page }) => {
+  test('the level menu; what The app’s Agents had, where it is', async ({ page }) => {
     await openFreshConversation(page)
     // (Full auto's judge as a project has it, 0.1.9: on - its switch in the menu; a risky command refused, a new
     // KOLONİ's since 0.1.13.)
@@ -902,8 +861,8 @@ test.describe('proven finish (0.1.6)', () => {
     await page.keyboard.press('Escape')
     // What The app's Agents had (0.1.11: each where it belongs): the Judge model beside Full auto's judge, read once
     // shown - the fake model the Fast tier's first, as on a machine set up; Show experimental features, the Advisor
-    // model, New preferences from your words and (0.2.0) Check by kind of work under How agents work's More; KOLONİ's
-    // test runs at once and the test processes each may use under Limits and money's More limits (0.2.0) - the picture.
+    // model and New preferences from your words under How agents work's More (Check by kind of work and the app's
+    // test runs, gone with Checked).
     await withFastJudge(page, async () => {
       const sections = page.getByRole('navigation', { name: 'Settings sections' })
       const asked = await appSettings(page, 'When you’re asked')
@@ -916,98 +875,7 @@ test.describe('proven finish (0.1.6)', () => {
       await expect(agents.getByRole('checkbox', { name: /Show experimental features/ })).toBeEnabled()
       await expect(agents.getByLabel('Advisor model')).toBeVisible()
       await expect(agents.getByLabel('New preferences from your words')).toBeVisible()
-      await expect(agents.getByRole('group', { name: 'Check by kind of work' })).toBeVisible()
-      await sections.getByRole('button', { name: 'Limits and money', exact: true }).click()
-      const checks = page.getByRole('form', { name: 'Limits and money' })
-      const runs = checks.getByLabel('KOLONİ’s test runs at once')
-      await openMore(checks, runs)
-      await runs.scrollIntoViewIfNeeded()
-      await expect(runs).toBeInViewport()
-      await expect(checks.getByLabel('Test processes per run')).toBeInViewport()
-      await picture(page, 'settings-app-test-runs')
     })
-  })
-
-  test('Checked under the answer, and the Checks node with its ⋯ menu', async ({ page }) => {
-    await openFreshConversation(page)
-    await checksOn(page, PASSING)
-    await level(page, 'full_auto') // (the write is applied; the user's own command runs unasked)
-    await say(page, 'write the checked file, k-kanit', 'Wrote kanit.py.')
-    const checked = page.getByRole('region', { name: 'Chat' }).getByRole('region', { name: 'Checked' })
-    await expect(checked).toContainText(`Tests passed: ${PASSING} - 2 passed`, { timeout: 20_000 })
-    await picture(checked, 'checked-section')
-    await settled(page)
-    // (The node's lines: in checks-running with its ⋯ menu.)
-    await page.getByRole('button', { name: 'Checks: more' }).click()
-    await expect(page.getByRole('menu', { name: 'Checks: more' })).toBeVisible()
-  })
-
-  // 0.2.0: the Orchestrator ran the user's tests after its last change - the end takes that run, its count beside who ran it.
-  // shortcut: fixme - on 16 Dec 2026 its Checked read "Not checked: no check ran after this answer's change (run_checks was not
-  // called)", though checked.md and the CHANGELOG still say a run_command test run counts; no page shows checked-run-by.png.
-  // Back on once that is decided.
-  test.fixme('Checked: a test run the Orchestrator made after the last change, its count kept', async ({ page }) => {
-    await openFreshConversation(page)
-    await checksOn(page, PASSING)
-    await level(page, 'full_auto')
-    await say(page, 'write and test it, k-runby', 'Wrote runby.py; its tests pass.')
-    const checked = page.getByRole('region', { name: 'Chat' }).getByRole('region', { name: 'Checked' })
-    await expect(checked).toContainText(`Tests passed: ${PASSING} - 2 passed, run by`, { timeout: 20_000 })
-    await picture(checked, 'checked-run-by')
-  })
-
-  // 16 Dec 2026: a whole suite that passes with fewer tests than at the last passing run stays green and says so - a fact
-  // for the Orchestrator and you to judge, no button; that run is the last passing one from then on.
-  test('Checked: fewer tests than at the last passing run, said as a fact', async ({ page }) => {
-    test.setTimeout(120_000)
-    // (3 tests until kanit.py is written, then 2: the k-kanit answer's drop.)
-    writeFileSync(
-      path.join(PROJECT_DIR, 'count_tests.py'),
-      "import os\nprint(('2' if os.path.exists('kanit.py') else '3') + ' passed')\n",
-    )
-    await openFreshConversation(page)
-    await checksOn(page, 'python count_tests.py')
-    await level(page, 'full_auto')
-    await say(page, 'write the counted file, k-sayi', 'Wrote sayi.py.')
-    const chat = page.getByRole('region', { name: 'Chat' })
-    await expect(chat.getByRole('region', { name: 'Checked' }).last()).toContainText('3 passed', { timeout: 20_000 })
-    await settled(page)
-    await say(page, 'write the checked file, k-kanit', 'Wrote kanit.py.')
-    const checked = chat.getByRole('region', { name: 'Checked' }).last()
-    await expect(checked).toContainText('3 → 2: 1 fewer tests ran than at the last passing run', { timeout: 60_000 })
-    await expect(checked.getByRole('button', { name: /as the count/ })).toHaveCount(0)
-    await expect(checked.locator('[data-state="failed"]')).toHaveCount(0)
-    await picture(checked, 'checked-fewer-tests')
-  })
-
-  test('a check at work: the node runs, its ⋯ menu stops it', async ({ page }) => {
-    await openFreshConversation(page)
-    await checksOn(page, SLOW)
-    await level(page, 'full_auto')
-    await page.getByLabel('Message', { exact: true }).fill('write the checked file, k-kanit')
-    await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(page.locator('.react-flow__node-checks')).toContainText('slow.py', { timeout: 20_000 })
-    await settled(page)
-    await page.getByRole('button', { name: 'Checks: more' }).click()
-    await expect(page.getByRole('menuitem', { name: 'Stop this check' })).toBeVisible()
-    await expect(page.getByPlaceholder('Write to the Orchestrator - it reads it while it answers…')).toBeVisible()
-    await picture(page, 'checks-running')
-    await page.getByRole('menuitem', { name: 'Stop this check' }).click()
-    const checked = page.getByRole('region', { name: 'Chat' }).getByRole('region', { name: 'Checked' })
-    await expect(checked).toContainText('stopped by you at', { timeout: 20_000 })
-    await picture(checked, 'checked-stopped')
-  })
-
-  test('your CI’s lines offered under the answer: Run these', async ({ page }) => {
-    mkdirSync(path.join(PROJECT_DIR, '.github', 'workflows'), { recursive: true })
-    writeFileSync(path.join(PROJECT_DIR, '.github', 'workflows', 'guide.yml'), WORKFLOW)
-    await openFreshConversation(page)
-    await checksOn(page, '')
-    await level(page, 'full_auto')
-    await say(page, 'write the checked file, k-kanit', 'Wrote kanit.py.')
-    const checked = page.getByRole('region', { name: 'Chat' }).getByRole('region', { name: 'Checked' })
-    await expect(checked.getByRole('button', { name: 'Run these' })).toBeVisible({ timeout: 20_000 })
-    await picture(checked, 'checked-ci-offer')
   })
 
   test('the recipe editor: Evolve attached to a step - its comb chosen, its panel open', async ({ page }) => {

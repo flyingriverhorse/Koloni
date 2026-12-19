@@ -95,34 +95,6 @@ def ready_recipe(client, name: str) -> dict:
     return next(r for r in client.get("/api/recipes").json()["recipes"] if r["name"] == name)
 
 
-def named(client, root, command: str, folder: str = ".") -> str:
-    """Slice 3b: `command` the test command the Orchestrator named for `folder` of the project
-    at `root` (made where it is not yet) - kept as its naming keeps it (`FoundMixin._name_one`):
-    never the user's own. The project's id."""
-    from app.checked import test_found
-    from app.db.models import Project, now
-
-    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
-    entry = {"command": command, "from": "orchestrator", "at": now().isoformat()}
-    with client.app.state.session_factory() as session:
-        project = session.get_one(Project, pid)
-        project.tests_found = {**project.tests_found, test_found.folder_key(folder): entry}
-        session.commit()
-    return pid
-
-
-def naming(make_client, root, command: str, folder: str = "."):
-    """`make_client` for a helper that makes its own client: each made with `command` named for
-    the project at `root` (`named`)."""
-
-    def make(*args, **more):
-        made = make_client(*args, **more)
-        named(made[0], root, command, folder)
-        return made
-
-    return make
-
-
 @contextlib.contextmanager
 def _settled_with(sql: str):
     _settled.append(sql)
@@ -223,82 +195,8 @@ def judge_only_where_marked(request, monkeypatch):
 
 
 # In NOTHING_AFTER a project starts on Nothing (its fake executor has no run for a test command a
-# part's test files may have). (0.2.0: no answer runs an end check - run_checks is the one pass.)
+# part's test files may have). (0.2.0: no answer runs an end check; 0.2.1: KOLONİ runs no test of its own.)
 NOTHING_AFTER = {"test_copy_part"}
-# S7: a failing run is run again alone and on the old code, and a pass is held to the last green
-# state - in a test, runs of the scripted executor more. On only where tested.
-BEFORE_ON = {
-    "test_checks_on_asking_before",
-    "test_checks_red_inputs",
-    "test_proof_before_scenarios",
-    "test_before_gates_scenarios",
-    "test_proof_drop_scenarios",
-}
-# S2: a turn's rows about its tests (new ones, one removed) - in a test, rows more in every turn
-# that changes code. On only where tested.
-ASK_ON = {
-    "test_proof_test_ask_scenarios",
-    "test_recipe_cost_scenarios",
-    "test_small_work_scenarios",
-    "test_checks_passes_scenarios",
-}
-# S5a: a turn that wrote documents, diagrams, data or slides gets KOLONİ's file checks - in a test,
-# their rows in every such turn, and a step of the scripted Lead more where one fails. On only
-# where tested.
-KINDS_ON = {
-    "test_proof_kinds_scenarios",
-    "test_checks_red_inputs",
-    "test_proof_pages",
-    "test_proof_config",
-    "test_proof_scripts",
-    "test_proof_style",
-}
-# S5b: a turn that wrote a page or a component is looked at in KOLONİ's own browser - in a test, a
-# browser started (a real one where no stand-in is named) and rows. On only where tested.
-PAGES_ON = {"test_proof_pages"}
-
-
-async def _none(*_args, **_more):
-    return None
-
-
-async def _empty(*_args, **_more):
-    return []
-
-
-async def _as_it_was(self, ctx, held, failed):
-    return failed  # (S7 off: the failures as the run left them)
-
-
-def _no_before(monkeypatch):
-    from app.agent.before_mixin import BeforeMixin
-
-    monkeypatch.setattr(BeforeMixin, "_proof_before", _as_it_was)
-    monkeypatch.setattr(BeforeMixin, "_after_pass", _none)
-
-
-def _no_ask(monkeypatch):
-    from app.agent.test_ask_mixin import TestAskMixin
-
-    monkeypatch.setattr(TestAskMixin, "_test_rows", lambda *_args, **_more: [])
-
-
-def _no_kinds(monkeypatch):
-    from app.agent.kinds_mixin import KindsMixin
-
-    monkeypatch.setattr(KindsMixin, "_proof_kinds", _none)
-    monkeypatch.setattr(KindsMixin, "_kinds_left", lambda *_args, **_more: [])
-
-
-def _no_pages(monkeypatch):
-    from app.agent.kinds_mixin import KindsMixin
-
-    async def no_pages(*_args, **_more):
-        return []
-
-    monkeypatch.setattr(KindsMixin, "_pages", no_pages)
-
-
 # 0.2.0: a project added that is in no git repository is made one, with its first commit. Off but
 # in its own tests: every other test's project folder stays as it made it (and no test's git
 # reads the machine's own settings for it).
@@ -311,14 +209,8 @@ def _no_first_commit(monkeypatch):
     monkeypatch.setattr(projects, "FIRST_ON_ADD", False)
 
 
-# Each switch of the end check: the modules it is on in, and what turns it off elsewhere.
-SWITCHES = (
-    (FIRST_COMMIT_ON, _no_first_commit),
-    (BEFORE_ON, _no_before),
-    (ASK_ON, _no_ask),
-    (KINDS_ON, _no_kinds),
-    (PAGES_ON, _no_pages),
-)
+# Each switch: the modules it is on in, and what turns it off elsewhere.
+SWITCHES = ((FIRST_COMMIT_ON, _no_first_commit),)
 
 
 @pytest.fixture(autouse=True)
@@ -339,12 +231,6 @@ def end_check_where_it_fits(request, monkeypatch):
     for on, off in SWITCHES:
         if module not in on:
             off(monkeypatch)
-    # 0.1.10: Pages are off unless ticked - where they are tested, on as before (their own tests
-    # tick nothing: `test_checked_defaults` says what a project has).
-    if module in PAGES_ON:
-        from app.checked import proof
-
-        monkeypatch.setattr(proof, "OFF_UNLESS_TICKED", ())
     if module not in NOTHING_AFTER:
         yield
         return

@@ -425,7 +425,7 @@ function useChatOpen(conv: ConvState | null, tab: ChatTab) {
   useEffect(() => {
     if (!at) return
     // (Drawn a frame from now, its tab's turn picked first.)
-    // (A place made to take the focus - the Checked section - takes it too: a keyboard's user is there.)
+    // (A place made to take the focus - tabindex -1 - takes it too: a keyboard's user is there.)
     const frame = requestAnimationFrame(() => {
       const place = document.getElementById(at)
       place?.scrollIntoView({ block: 'center' })

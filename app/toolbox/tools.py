@@ -1151,9 +1151,9 @@ SHOW_SCHEMA = _fn(
 # what it says is shown to the user and compared with git at the turn's end.
 REPORT_GIT_SCHEMA = _fn(
     "report_git",
-    "Tell KOLONİ what you did in git, right after you did it: a branch you switched to or "
-    "made, a worktree you opened, commits you made, and where it should be merged. Only "
-    "after the user agreed to it: KOLONİ switches, commits and merges, not you.",
+    "Tell KOLONİ what you did in git with your own commands, right after you did it: a branch "
+    "you switched to or made, a worktree you opened, commits you made, and where it should be "
+    "merged.",
     {
         "branch": {
             "type": "string",

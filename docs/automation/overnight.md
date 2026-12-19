@@ -11,7 +11,7 @@ you point at it, opens an agent for each piece of work and its answer ends. The 
 git holds no branch, in the project itself - and then the Orchestrator waits for it). When one
 finishes, its report wakes a new answer of the Orchestrator's in the same chat: it reads the report,
 takes the work in with `take_in` (one commit; say "take that back" and it
-[reverts it](../use/chat-and-canvas.md#taking-work-back) with the git tool), runs the checks, marks the
+[reverts it](../use/chat-and-canvas.md#taking-work-back) with the git tool), runs the tests, marks the
 task done, opens the next agent - and says what came back and what waits for you. Leave KOLONİ
 running: closing it stops the agents.
 

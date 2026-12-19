@@ -6,7 +6,7 @@ import functools
 import os
 import re
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 from urllib.parse import urlsplit
@@ -391,13 +391,11 @@ def _path_reach(parts: tuple[str, ...]) -> _Reach:
 
 def _reach_of(words: list[str], program: str, cwd: str) -> tuple[_Reach, list[str], bool] | None:
     """Where a line's program comes from (`_Reach`), the names of what a write there is looked up
-    by - and whether it runs tsc (tsc's settings count too - but on Code style's own line, word for
-    word `planted.TSC_WORDS`, whose `--composite false --generateTrace null` win over them:
-    measured, 5.9); None: none of these."""
+    by - and whether it runs tsc (tsc's settings count too); None: none of these."""
     parts = PurePosixPath(program.replace("\\", "/")).parts
     # (a runner first: `.venv/Scripts/python.exe -m x` is named by its path, and reads its folder)
     reach = _runner_places(words, cwd)
-    tsc = words[1:] != planted.TSC_WORDS.split() and (
+    tsc = (
         _program(program).removesuffix(".js") in ("tsc", "_tsc")  # (`node …/lib/tsc.js` too)
         or reach is not None
         and reach.node_settings
@@ -575,7 +573,7 @@ def preview_url(output: str, closed: set[int]) -> str | None:
 
 def longest_seconds(session) -> int | None:
     """The longest a command may take (the app's `longest_command`), in seconds: an agent's, and
-    KOLONİ's own test runs'. None (the default): no limit."""
+    KOLONİ's own runs'. None (the default): no limit."""
     return app_settings(session).longest_command * 60 or None
 
 
@@ -604,8 +602,6 @@ class CommandRunner:
         self._update_run = update_run
         # command id -> future resolved with "once", "always", "disposable" or "reject"
         self._decisions: dict[str, asyncio.Future[str]] = {}
-        # The commands whose own card the user answered "Always run" or Use it (`said_always`).
-        self._always: set[str] = set()
         # command id -> (conversation id, output so far) while the command runs
         self._live: dict[str, tuple[str, str]] = {}
         # command id -> what hides the secrets in its output, while it runs
@@ -667,7 +663,6 @@ class CommandRunner:
         web_off: bool = False,
         judgement: dict | None = None,
         disposable: dict | None = None,
-        env: Mapping[str, str] | None = None,
         seen: Path | None = None,
     ) -> tuple[str, str]:
         """Returns the tool call's final status and the result text for the model. `ask` is False
@@ -681,10 +676,9 @@ class CommandRunner:
         kept as a run where it is asked all the same; one it refused (`_refuses`) goes on record
         ended, "refused", and is neither asked nor run. `disposable`: what of it KOLONİ found
         disposable, {"what", "allowed"}: `allowed` lifts a delete's ask (`_free`), and its
-        card offers "Allow such deletes in every project" where it is asked. `env`: what its
-        environment gets besides (KOLONİ's own test runs: their processes) - never an agent's
-        command. `seen`: with `where`, the tree the judge looked at - the agent's copy, made already
-        (None: not made yet, and a judge's "fine" on a harm opens nothing)."""
+        card offers "Allow such deletes in every project" where it is asked. `seen`: with
+        `where`, the tree the judge looked at - the agent's copy, made already (None: not made
+        yet, and a judge's "fine" on a harm opens nothing)."""
         cap = self.longest(cid)
         planned = plan_command(ws, args, cap)
         searched = await asyncio.to_thread(search_reason, planned.command, ws.root, planned.cwd_rel)
@@ -823,7 +817,6 @@ class CommandRunner:
                     planned.cwd_path,
                     copy=ws.root if in_copy else None,
                     secrets=given,
-                    env=env,
                 )
             )
         except StartError as exc:
@@ -1271,7 +1264,6 @@ class CommandRunner:
             # moment it is said, whether or not this command ever gets to run.
             if word == "always":
                 self._add_rule(cid, rule)
-                self._always.add(command_id)
             elif word == "disposable":
                 allow_such_deletes(self._factory, command_id)
             # A yes is on record the moment it is given - "approved", not the user's to decide a
@@ -1294,13 +1286,6 @@ class CommandRunner:
             # Also when the wait is cut short: the turn no longer waits on this one.
             self._update_run(run_id, cid, status="running")
         return decision
-
-    def said_always(self, command_id: str) -> bool:
-        """Whether the user answered this command's own card "Always run" or Use it (asked once:
-        forgotten as it is read)."""
-        said = command_id in self._always
-        self._always.discard(command_id)
-        return said
 
     def _add_rule(self, cid: str, prefix: str) -> None:
         """Add `prefix` to a chat's "Always run" rules in its folder, once; send the rules out."""

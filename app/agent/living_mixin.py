@@ -1013,8 +1013,7 @@ class LivingMixin:
         self._answered.discard(run_id)
         self._pick_names.pop(run_id, None)
         self._round_scores.pop(run_id, None)
-        self._picked_rows(run_id, drop=True)  # (a pick's Checked rows: gone with the turn)
-        self._proofs.pop(run_id, None)
+        self._picked_rows(run_id, drop=True)  # (what a turn's picks kept: gone with the turn)
         team_requests.ended(self, run_id)
         # (Cancelled here, waited for last: a second Stop skips none of what follows.)
         ended_later = self._cancel_later(run_id)
@@ -1025,6 +1024,7 @@ class LivingMixin:
         self._checks_said.pop(run_id, None)
         self._git_at.pop(run_id, None)
         self._maps.pop(run_id, None)
+        self._noted_said.pop(run_id, None)
         for key in [key for key in self._paid_word if key[0] == run_id]:
             del self._paid_word[key]
         if (making := self._map_tasks.pop(run_id, None)) is not None:

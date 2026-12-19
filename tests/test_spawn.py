@@ -229,7 +229,7 @@ def test_a_step_loads_only_the_tool_calls_of_the_messages_it_sends(
     from sqlalchemy import event, select
 
     from app.agent import AgentRunner
-    from app.agent.proof_mixin import PROOF_CALL
+    from app.checked.proof import PROOF_CALL
     from app.db.models import Run, ToolCall
 
     client, _model = make_client(

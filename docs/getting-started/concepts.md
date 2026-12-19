@@ -84,10 +84,12 @@ how they hang together.
   and the Orchestrator reverts the merge's commit with git. A team's recipe works the same way: its work
   is its lead's branch, on the lead's card. See [Working copies and Take in](../use/workspace.md).
 
-**Checked**
-: Under an answer, what was checked and what came of it, from KOLONİ's record: tests passed, failed or
-  not run. KOLONİ states the facts; the Orchestrator decides what to do with them - in a chat it runs
-  your tests with `run_checks` once the work is together. See [What KOLONİ checked](../use/checked.md).
+**Tests**
+: KOLONİ runs no tests of its own (since 0.2.1; the **Checked** section under an answer is gone). Each
+  agent that changes code runs the tests of its own change and says what ran; the Orchestrator runs the
+  project's tests itself once the work is together and says in its answer what ran and how it ended.
+  Every command shows on its own row with how it ended, from KOLONİ's record. See
+  [The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools).
 
 **Ready for you (cards)**
 : A card is a box that waits for your answer, such as "Run this command?" or a file change. Everything

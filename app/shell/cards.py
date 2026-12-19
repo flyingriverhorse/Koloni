@@ -28,10 +28,6 @@ PLANTED_READ = (
 PLANTED_SAYS = (PLANTED.partition("(")[0], PLANTED_READ.partition("(")[0])
 # Take in's check on a line not the user's, as old cards' reasons say it (none is made now).
 CHECK_ON_CARD = "a test command that is not yours: below Full auto it runs on its card"
-# The card of a test command the Orchestrator named, where it asked "Use it?" in place of
-# Run once · Always run · Reject: Use it made it the user's, no rule (old cards' reason; Auto-edit
-# made them, none is made now).
-USE_IT = "use_it"
 # take_in's `gh pr create` card (k-take-in-mesaj): KOLONİ's one line, then the pull request's title
 # and body as they are sent - the page shows them quoted, apart from it (`CommandApproval`'s
 # `PR_SAYS`): the card's reason in place of "what it sends is not seen", which is not so here.
@@ -51,7 +47,6 @@ REASONS = {
     "server": "Starts a server",
     "rule": "No rule covers it",
     "judge": "Full auto's judge found it risky",
-    USE_IT: "A test command the Orchestrator named",
     "shared_git": "Shared git: your own repository",
     "built": "A place built when it runs",
     "cli": "The CLI asked to leave its sandbox",

@@ -35,8 +35,7 @@ class AppSettings(Base):
     # A delete KOLONİ checked is disposable goes without a card (a watched turn). Off until the
     # user allows it.
     disposable_deletes: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # The longest a command (KOLONİ's own test runs too) may take, 1 to 1440 minutes; 0 (the
-    # default): no limit.
+    # The longest a command may take, 1 to 1440 minutes; 0 (the default): no limit.
     longest_command: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Commands see secret files as denied or empty; a planted test key.
     hide_secrets: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
@@ -52,8 +51,8 @@ class AppSettings(Base):
     # Save each sub-agent's work as a git commit (gone in 0.2.0: taking a branch in is a commit):
     # kept for old databases, never read - no migration; the field left the API.
     git_commit: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    # Which kinds of work KOLONİ checks after a turn wrote them - {kind: on}; a kind left out
-    # is on, but `proof.OFF_UNLESS_TICKED` ("ui"), off.
+    # Which kinds of work KOLONİ checked after a turn wrote them (Check by kind of work, gone in
+    # 0.2.1): kept for old databases, never read - no migration; the field left the API.
     check_kinds: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     # "Finish only when the tests pass" as it was last set (0162's carrier; None: never
     # said): never read since 0.2.0.

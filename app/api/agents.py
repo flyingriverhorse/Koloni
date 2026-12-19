@@ -21,7 +21,6 @@ from app.agent import (
 )
 from app.agent.limits_mixin import CEILING_FLAG, STUCK_FLAG, unattended
 from app.api.deps import get_session, require_origin, require_own_origin
-from app.checked import proof
 from app.db.models import Agent, Conversation, Flag, Run, ToolCall
 from app.llm import raw
 from app.llm.model_client import ModelUnavailable
@@ -35,7 +34,6 @@ from app.shapes.schemas import (
     RawOut,
     SecretIn,
     SummaryIn,
-    TestLoad,
     ToolCallDecision,
     ToolCallOut,
     Unattended,
@@ -301,26 +299,6 @@ def set_unattended(body: Unattended, session: Session = Depends(get_session)):
         session.merge(Flag(name=CEILING_FLAG, value=str(body.turn_hours or "")))
     session.commit()
     return unattended_limits(session)
-
-
-@router.get("/test-load", response_model=TestLoad)
-def read_test_load(session: Session = Depends(get_session)):
-    """How many of KOLONİ's own test runs go at once, and how many test processes each may start."""
-    runs, workers = proof.load_of(session)
-    return {"runs_at_once": runs, "workers": workers}
-
-
-@router.put("/test-load", response_model=TestLoad, dependencies=[Depends(require_own_origin)])
-def set_test_load(body: TestLoad, session: Session = Depends(get_session)):
-    """How many of KOLONİ's own test runs go at once, and how many test
-    processes each may start - the user's to say (the machine's load). A run already going keeps
-    what it had."""
-    if body.runs_at_once is not None:
-        session.merge(Flag(name=proof.TEST_RUNS_FLAG, value=str(body.runs_at_once)))
-    if body.workers is not None:
-        session.merge(Flag(name=proof.TEST_WORKERS_FLAG, value=str(body.workers)))
-    session.commit()
-    return read_test_load(session)
 
 
 @router.get("/experimental-clis", response_model=ExperimentalClis)

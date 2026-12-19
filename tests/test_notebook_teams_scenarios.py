@@ -518,7 +518,11 @@ def test_a_teams_new_lead_is_given_what_the_leads_noted_for_it_and_what_a_room_d
     with db(
         client
     ) as session:  # (a note of the user's on that turn, as `note_from_user` writes one)
-        session.add(BoardPost(run_id=run_id, conversation_id=cid, content="from the user", seq=40))
+        session.add(
+            BoardPost(
+                run_id=run_id, conversation_id=cid, content="zq note of the user's own", seq=40
+            )
+        )
         # (A room between teams decided, before 0.1.10: KOLONİ's note, still handed on.)
         session.add(
             BoardPost(
@@ -536,7 +540,7 @@ def test_a_teams_new_lead_is_given_what_the_leads_noted_for_it_and_what_a_room_d
 
     def given(name):
         brief = brief_of(model, name, -1)
-        assert brief.count(FOR_TEAM) == 1 and "from the user" not in brief
+        assert brief.count(FOR_TEAM) == 1 and "zq note of the user's own" not in brief
         lines = brief.split(FOR_TEAM)[1].strip().split("\n\n")[0].splitlines()
         return [
             (line.split(" UTC: ")[0].rsplit(",", 1)[0], line.split(" UTC: ", 1)[1])

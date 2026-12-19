@@ -28,7 +28,6 @@ nav = [
     { "Decisions" = "use/decisions.md" },
     { "Branches and Take in" = "use/workspace.md" },
     { "Source Control" = "use/source-control.md" },
-    { "Checked" = "use/checked.md" },
     { "Plan first" = "use/plan-first.md" },
     { "Candidates from the chat" = "use/candidates.md" },
     { "Attachments" = "use/attachments.md" },

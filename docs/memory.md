@@ -167,9 +167,9 @@ the journal. A few rules apply:
 - Text that reads like an instruction is refused.
 - A newer note on the same subject replaces the older one.
 
-**KOLONİ notes a flaky test.** A test that failed in a full run and passed alone once is noted in
-the journal as KOLONİ's, under "flaky test: `test`", with how many times it was seen so
-([Not this turn's](use/checked.md#not-this-turns-flaky-tests-and-failures-from-before)).
+**A flaky test noted before 0.2.1.** Until 0.2.1 KOLONİ noted itself, in the journal, a test that failed in its
+own full run and passed alone ("flaky test: `test`"). It runs no tests of its own now, so it notes none; the
+notes it made stay.
 
 **Agents propose facts; you approve them.** An agent can put a note forward for the core. Nothing
 enters the core unless you approve it. Waiting proposals show at once in a honey box at the top of

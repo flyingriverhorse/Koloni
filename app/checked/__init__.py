@@ -1,1 +1,2 @@
-"""The checked finish: file kinds, tests, style, CI, coverage, run_checks, wait_for_ci."""
+"""KOLONİ's record of what agents ran and wrote (`ledger`), and wait_for_ci's read of GitHub's
+checks (`ci_checks`)."""

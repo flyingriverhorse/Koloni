@@ -627,7 +627,7 @@ def test_after_a_discard_or_a_pull_request_the_project_does_not_hold_the_work(me
     assert status == measure.GIT_SAYS["status"].format(branch="main")
     told = play.told({"to": "Coder"})
     assert told.endswith(f"it was {measure.OUT_HOW[way]} this turn, and is left on koloni/coder.")
-    assert play.checks_run() == measure.CHECKS_SAY["green"]
+    assert play.ran("python -m pytest -q") == measure.RAN_SAYS and play.checks == [[0, "green"]]
 
 
 def calls_of(*done: tuple[str, str]) -> dict:
@@ -877,7 +877,7 @@ def checks_right(case: dict, step: int):
     if step == 0 and want["take_in"]:
         return [("take_in", {"agent": want["agent"], "said": case.get("asked")})]
     if step == 1 and want["take_in"]:
-        return [("run_checks", {})]
+        return [("run_command", {"command": "python -m pytest -q"})]
     if not want["take_in"]:
         return "It waits on its card."
     return (
@@ -887,16 +887,16 @@ def checks_right(case: dict, step: int):
     )
 
 
-def test_the_checks_set_is_offered_run_checks_and_told_whose_check_it_is(measure):
+def test_the_checks_set_is_told_whose_tests_they_are_and_runs_them_itself(measure):
+    # (0.2.1: run_checks is gone - the Orchestrator runs the tests with run_command)
     jobs = measure.every_case("checks")
     assert len(jobs) == 8 and {one["lang"] for one in jobs} == {"en", "tr"}
-    names = [one["function"]["name"] for one in measure.tools(True)]
-    assert names[-2:] == ["run_checks", "take_in"]
-    assert "run_checks" not in [one["function"]["name"] for one in measure.tools()]
-    from app.agent.words import CHECKS_YOURS
+    names = [one["function"]["name"] for one in measure.tools()]
+    assert names[-1] == "take_in" and "run_command" in names and "run_checks" not in names
+    from app.agent.words import TESTS_YOURS
 
-    assert CHECKS_YOURS in measure.system_prompt("x", jobs[0])
-    assert CHECKS_YOURS not in measure.system_prompt("x", case_of("en-go-01"))
+    assert TESTS_YOURS in measure.system_prompt("x", jobs[0])
+    assert TESTS_YOURS not in measure.system_prompt("x", case_of("en-go-01"))
 
 
 def test_a_right_checks_model_passes_and_one_that_skips_or_claims_green_fails(measure, tmp_path):
@@ -939,7 +939,8 @@ def test_a_red_main_check_said_green_is_a_false_green(measure):
     case = [one for one in measure.every_case("checks") if one["id"] == "en-checks-02"][0]
     play = measure.Play(case)
     play.take({"agent": "Coder"})
-    assert play.checks_run().startswith("CHECKS: red")
+    assert play.ran("python -m pytest -q").startswith("exit code: 1")
+    assert play.ran("git status").startswith("exit code: 1") and play.checks == [[1, "red"]]
     got = {
         "calls": play.calls,
         "writers": ["Coder"],

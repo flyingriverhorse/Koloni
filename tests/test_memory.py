@@ -26,7 +26,7 @@ from app.agent import (
     shell_note,
 )
 from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
-from app.agent.words import CHECKS_NO_TOOL, CHECKS_YOURS, OWN_TESTS, REVIEW_YOURS, RUN_CHECKS_LEAD
+from app.agent.words import OWN_TESTS, REVIEW_YOURS, TESTS_YOURS
 from app.config import load_settings
 from app.db.models import Memory, Project
 from app.llm.model_native import CodexNativeClient
@@ -158,8 +158,7 @@ def plain(value, root: str):
             " " + ASKED_IN_WORDS,
             # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
             " " + USER_AWAY.replace("{record}", "{roles}"),
-            *("\n\n" + CHECKS_YOURS, "\n\n" + CHECKS_NO_TOOL, " " + REVIEW_YOURS),  # (0.2.0)
-            " " + RUN_CHECKS_LEAD,
+            *("\n\n" + TESTS_YOURS, " " + REVIEW_YOURS),  # (0.2.0; 0.2.1: one text)
             "\n\n" + OWN_TESTS,
         ):
             # (the roles a finding may name, whatever they are, stand where {roles} is; a CLI's
@@ -204,7 +203,7 @@ def without_memory(tools):
         "ask_secret",
         "recall_output",
         *SERVING_TOOLS,
-        *("run_checks", "read_status", *AT_WORK_TOOLS),  # (0.1.9; the turn tools: 0.1.11)
+        *("read_status", *AT_WORK_TOOLS),  # (0.1.9; the turn tools: 0.1.11)
         "take_in",  # (0.2.0)
     )
     if tools and isinstance(tools[0], str):
@@ -771,10 +770,31 @@ def mem(client, project_dir):
 
 def test_a_flaky_test_koloni_noted_is_read_in_the_memory_list(mem):
     # (k-onceki-1, H: KOLONİ's own note names no model - the list answered 500 from then on)
+    # (0.2.1: KOLONİ notes none any more - one noted before, as `_note_flaky` kept it, still reads)
     cid = mem.client.post(f"/api/projects/{mem.pid}/conversations").json()["id"]
-    mem.client.app.state.runner._note_flaky(
-        SimpleNamespace(cid=cid, run_id="r1"), "test_a.py::test_x"
-    )
+    with mem.client.app.state.session_factory() as session:
+        about, key = kept.check_about("flaky test: test_a.py::test_x")
+        asked = kept.Asked(
+            "Failed in a full run and passed alone (1 Dec 2026); seen 1 times",
+            about,
+            key,
+            None,
+            None,
+            None,
+            False,
+        )
+        kept.keep_note(
+            session,
+            mem.pid,
+            asked,
+            agent_id=None,
+            run_id="r1",
+            conversation_id=cid,
+            source=None,
+            checked_how=None,
+            noted_by={"provider_name": "KOLONİ", "model_id": None},
+        )
+        session.commit()
     listed = mem.client.get(f"/api/projects/{mem.pid}/memory")
     assert listed.status_code == 200, listed.text
     (note,) = [one for one in listed.json()["journal"] if one["origin"] == "auto"]

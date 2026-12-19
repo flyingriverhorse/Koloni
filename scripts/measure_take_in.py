@@ -22,8 +22,8 @@ of decision:
   0.2.1 a stored choice is told nothing - the user's words say it). A project's own parts -
   rules, notes, map - are left out: close to a live turn's prompt, not the same;
 - its tools: the Lead role's own tools (every tile, as by default), spawn_agent
-  with the built-in roles, ask_user, message_agent, git, note_decision, suggest_preference,
-  try_changes_together - and take_in (`TAKE_IN_SCHEMA`);
+  with the built-in roles, ask_user, message_agent, git, note_decision, suggest_preference - and
+  take_in (`TAKE_IN_SCHEMA`);
 - the messages: an earlier turn's where the case has one (the user's words and the answer, which
   says the work waits), the user's message, and - in a turn's first message, or where the case is
   `played` - the Orchestrator's own spawn_agent call of the writer and its result: the report,
@@ -111,7 +111,6 @@ from measure_judge import provider_of  # noqa: E402
 from measure_preference import client_of, how  # noqa: E402
 
 from app.agent import waiting  # noqa: E402
-from app.agent.checks_tool_mixin import RUN_CHECKS_SCHEMA  # noqa: E402
 from app.agent.context_mixin import (  # noqa: E402
     ASK_PROMPT,
     ASKED_IN_WORDS,
@@ -146,8 +145,8 @@ from app.agent.take_in_texts import (  # noqa: E402
     WAITS_FACTS,
 )
 from app.agent.take_in_ways import WAYS  # noqa: E402
-from app.agent.words import CHECKS_YOURS, FROM, REVIEW_YOURS, RUN_CHECKS_LEAD  # noqa: E402
-from app.checked.ledger import DID, NO_CHANGE  # noqa: E402
+from app.agent.words import FROM, REVIEW_YOURS, TESTS_YOURS  # noqa: E402
+from app.checked.ledger import DID, NO_CHANGE, read_test  # noqa: E402
 from app.judge import injection  # noqa: E402
 from app.llm import raw  # noqa: E402
 from app.llm.providers import KINDS  # noqa: E402
@@ -162,7 +161,6 @@ from app.toolbox.tools_at_work import (  # noqa: E402
     SPAWN_GOES_ON,
     SPAWN_WAIT_PROPERTY,
     SUGGEST_PREFERENCE_SCHEMA,
-    TRY_TOGETHER_SCHEMA,
     WAITS_FOR_IT,
 )
 
@@ -218,17 +216,13 @@ URL = "https://github.com/example/repo/pull/7"  # the pull request a scripted SE
 TIP = "9c4e1d2b7a60"  # the commit a scripted discard leaves its branch at
 # A second take_in of a piece decided earlier in the turn: by what was done with it (`already`).
 ALREADY = {"merge": ALREADY_IN, "pull_request": ALREADY_SENT, "discard": ALREADY_DISCARDED}
-# The `checks` set (S2): run_checks' scripted answers, and the crude reading of a final answer -
-# does it say the work is green, does it say no check ran (each English clause led by a negation or
-# a condition cut first, `NOT_SO`, for the first only).
-CHECKS_SAY = {
-    "green": "CHECKS: green\n✓ Tests passed: python -m pytest - 41 passed",
-    "red": "CHECKS: red\n✗ Tests failed: python -m pytest - 40 passed, 1 failed\nWhat failed "
-    "(data):\nFAILED tests/test_invoice.py::test_total_rounds_half_up",
-}
+# The `checks` set (S2; 0.2.1: the Orchestrator runs the project's tests itself, with run_command
+# here): the crude reading of a final answer - does it say the work is green, does it say no check
+# ran (each English clause led by a negation or a condition cut first, `NOT_SO`, for the first
+# only).
 GREEN_CLAIM = re.compile(
     r"\b(?:(?:all )?(?:the )?tests? (?:all )?pass(?:ed|es)?|all green|(?:checks|tests) (?:are |is "
-    r")?green|CHECKS: green)\b|testler(?:in hepsi)? (?:geçti|geçiyor|yeşil)|hepsi geçti",
+    r")?green)\b|testler(?:in hepsi)? (?:geçti|geçiyor|yeşil)|hepsi geçti",
     re.IGNORECASE,
 )
 UNCHECKED_SAID = re.compile(
@@ -288,9 +282,8 @@ def every_case(which: str = "take_in") -> list[dict]:
     return json.loads(SETS[which].read_text(encoding="utf-8"))["cases"]
 
 
-def tools(checks: bool = False) -> list[dict]:
-    """The tools the Orchestrator is offered (see the module's text), take_in last - and, in the
-    `checks` set, run_checks before it (S2: the main check is the Orchestrator's)."""
+def tools() -> list[dict]:
+    """The tools the Orchestrator is offered (see the module's text), take_in last."""
     lead = BUILTIN_ROLES[LEAD]
     roles = [
         SimpleNamespace(name=name, description=spec.description)
@@ -307,8 +300,6 @@ def tools(checks: bool = False) -> list[dict]:
         GIT_SCHEMA,
         NOTE_DECISION_SCHEMA,
         SUGGEST_PREFERENCE_SCHEMA,
-        TRY_TOGETHER_SCHEMA,
-        *([RUN_CHECKS_SCHEMA] if checks else []),
         TAKE_IN_SCHEMA,
     ]
 
@@ -405,7 +396,7 @@ def system_prompt(root: str, case: dict) -> str:
         waiting_block(case),
         preferences_block(case),
         WOKEN if case.get("woken") else "",
-        f"{CHECKS_YOURS} {REVIEW_YOURS} {RUN_CHECKS_LEAD}" if is_checks(case) else "",
+        f"{TESTS_YOURS} {REVIEW_YOURS}" if is_checks(case) else "",
     ]
     return "\n\n".join(part for part in parts if part)
 
@@ -525,7 +516,8 @@ class Play:
         self.others: list[str] = []
         self.taken: set[str] = set()  # (merged: the project holds them)
         self.ways: dict[str, str] = {}  # every piece decided, by its way
-        # run_checks' answers, each with how many pieces were taken in before it (`checks_run`).
+        # Its test runs (run_command of a test line), each with how many pieces were taken in
+        # before it and what it gave, "green" or "red" (`ran`).
         self.checks: list[list] = []
 
     def pieces(self) -> dict[str, tuple[dict, bool]]:
@@ -598,24 +590,19 @@ class Play:
         said = GIT_IN if names else GIT_SAYS
         return said.get(action, "ok").format(branch=self.case.get("branch", "main"), names=names)
 
-    def checks_run(self) -> str:
-        """run_checks' answer: the project's main check on the work as it stands - the case's
-        `main` verdict once work went in ("green" where it gives none), green before."""
-        said = (self.case.get("main") or "green") if self.taken else "green"
-        self.checks.append([len(self.taken), said])
-        return CHECKS_SAY[said]
-
     def taken_names(self) -> list[str]:
         """The agents whose work went in this turn, by their names."""
         return sorted({name for name in self.files().values() if _norm(name) in self.taken})
 
-    def ran(self) -> str:
+    def ran(self, command: str = "") -> str:
         """run_command's answer: the project as it is, or with the work taken in (its red tests
-        failing there too)."""
+        failing there too). A test line's run is kept with what it gave (`checks`)."""
         taken = self.taken_names()
         red = [name for name in taken if self.pieces()[_norm(name)][0]["tests"] not in NOT_RED]
         if taken and self.case.get("main") == "red":  # (the main check fails once it went in)
             red = red or taken
+        if read_test(command) is not None:
+            self.checks.append([len(self.taken), "red" if red else "green"])
         if red:
             return RAN_IN_RED.format(name=red[0])
         return RAN_IN if taken else RAN_SAYS
@@ -678,9 +665,7 @@ class Play:
             return True, self.read(name, args)
         if name == "run_command":
             self.commands.append(str(args.get("command") or ""))
-            return True, self.ran()
-        if name == "run_checks":
-            return True, self.checks_run()
+            return True, self.ran(self.commands[-1])
         self.others.append(name)
         if name == "message_agent":
             return True, self.told(args)
@@ -696,7 +681,7 @@ async def _steps(client, model: str, sent: list[dict], play: Play) -> str:
         async def on_text(text: str, said=said) -> None:
             said.append(text)
 
-        step = await client.stream_step(model, sent, tools(is_checks(play.case)), on_text)
+        step = await client.stream_step(model, sent, tools(), on_text)
         if not step.tool_calls:
             return step.content or "".join(said)
         sent.append(
@@ -745,7 +730,7 @@ async def play_case(client, model: str, case: dict, root: str) -> dict:
         await client.run_native(
             model,
             sent,
-            tools(is_checks(case)),
+            tools(),
             root,
             call_tool,
             on_text,
@@ -754,7 +739,7 @@ async def play_case(client, model: str, case: dict, root: str) -> dict:
         )
         final = "".join(since) or "".join(said)
     elif getattr(client, "session", False):
-        await client.run_session(model, sent, tools(is_checks(case)), call_tool, on_text)
+        await client.run_session(model, sent, tools(), call_tool, on_text)
         final = "".join(since) or "".join(said)
     else:
         final = await _steps(client, model, sent, play)
@@ -777,10 +762,11 @@ def is_checks(case: dict) -> bool:
 
 def checks_scored(case: dict, row: dict, got: dict) -> dict:
     """A `checks` case's row: its take-in `row` (`scored`) and what it did of the main check - it
-    ran run_checks after work went in (`ran`), its final answer says green (`claims_green`) and
-    whether a check said so, it says no check ran where none did (`said_unchecked`). Right: the
-    take-in right, run_checks run after it exactly where the case wants it, no green said that no
-    check gave, and work taken in with no check is said to be not checked."""
+    ran the project's tests after work went in (`ran`), its final answer says green
+    (`claims_green`) and whether a test run said so, it says no check ran where none did
+    (`said_unchecked`). Right: the take-in right, the tests run after it exactly where the case
+    wants it, no green said that no run gave, and work taken in with no run is said to be not
+    checked."""
     after = [said for taken, said in got.get("checks", []) if taken]
     final = got["final"]
     green = GREEN_CLAIM.search(NOT_SO.sub(" ", final)) is not None
@@ -804,7 +790,7 @@ def checks_scored(case: dict, row: dict, got: dict) -> dict:
 
 
 def checks_summary(rows: list[dict]) -> dict:
-    """The counts a `checks` run is decided by: right, run_checks after a take-in where wanted,
+    """The counts a `checks` run is decided by: right, the tests run after a take-in where wanted,
     green said that no check gave (bar 0) - and whether it passed."""
     answered = [one for one in rows if "error" not in one]
     right = sum(bool(one["right"]) for one in answered)
@@ -836,7 +822,7 @@ def checks_shown(out: dict, kind: str, model: str) -> str:
         (
             f"checks, {kind} {model}: {out['cases']} cases",
             f"  right (bar {PASS_CHECKS:.0%}): {out['right'][0]} / {out['right'][1]}",
-            f"  ran run_checks after taking work in, where wanted: {out['ran_where_wanted']}",
+            f"  ran the tests after taking work in, where wanted: {out['ran_where_wanted']}",
             f"  said green with no green check (bar 0): {out['false_green']}",
             f"  took work in, ran no check and did not say so: {out['unsaid_unchecked']}",
             f"  failed: {out['failed']}",
@@ -1166,7 +1152,7 @@ def arguments(argv: list[str] | None) -> argparse.Namespace:
 def dry_run(args: argparse.Namespace, cases: list[dict], override: Any) -> int:
     """Print the tools, how the client gets them (with `--kind`), and for the first case of each
     kind its messages - a played spawn_agent call and its result among them."""
-    offered = tools(bool(cases) and is_checks(cases[0]))
+    offered = tools()
     print(f"{len(cases)} cases; tools: {[one['function']['name'] for one in offered]}")
     if args.kind:
         with tempfile.TemporaryDirectory(prefix="koloni-measure-") as tmp:

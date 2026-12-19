@@ -2,14 +2,12 @@ import type { Project } from '../api/types'
 
 /** What the Project page's Save sends (`PATCH /api/projects/{id}`): a project's own settings, each sent only when
  *  changed. (0.1.11: the rest of what This project had - the checks, the limits and the budget, the search and the
- *  notifications - is the app's: `AppSettingsPatch`.) */
+ *  notifications - is the app's: `AppSettingsPatch`. Forget the test command found, gone with Checked.) */
 export interface ProjectSettingsValues {
   /** The secret variables commands are given all the same: sent only when changed. */
   pass_env?: string
   /** K-evrim: the command that scores a candidate's work - the last line of its output, 0–100; empty: none. */
   measure_command?: string
-  /** S1b: forget the test command KOLONİ found and saved, and its look; found again at the next change. */
-  forget_tests_found?: boolean
   /** 22c: the other projects whose memory an agent's recall also looks in (ids): the whole list. */
   memory_links?: string[]
   /** The extra folders a new chat in this folder starts with (slice 86b), to work and to read only in: each whole list. */

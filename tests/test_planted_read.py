@@ -7,7 +7,7 @@ import pytest
 
 from app.shell.cards import PLANTED, PLANTED_READ
 from app.shell.command_runner import _planted
-from tests.test_proof_style import _copy_db
+from tests.test_planted_gate import _copy_db
 
 TSC = "node_modules/typescript/bin/tsc"
 RUFF = ".venv/Scripts/ruff.exe"
@@ -47,4 +47,4 @@ def test_a_card_names_a_setting_an_agent_wrote_as_one_the_line_may_read(
     root = (tmp_path / "copy").resolve()
     (root / cwd).mkdir(parents=True, exist_ok=True)
     assert _planted(factory, "c", root, line, cwd) == said
-    # (its card offers no rule: `test_proof_style`'s `other096/evil096.npmrc`, on the page)
+    # (its card offers no rule)

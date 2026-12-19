@@ -105,8 +105,7 @@ it out): what each ran is in its report, with KOLONİ's record of its commands u
 reads both once the step is done, but has no say in the pick; the Judge, where it is asked, is shown
 KOLONİ's record ([The Judge](#the-judge)).
 
-The pick's line is the lead's to read and is kept in the chat with the step's result; it is no check,
-so it is not in the answer's [Checked](checked.md) section and draws no Checks box on the Canvas. A
+The pick's line is the lead's to read and is kept in the chat with the step's result. A
 pick on the Judge's word is a row of [Decided for you](decisions.md) too.
 
 #### KOLONİ's gate

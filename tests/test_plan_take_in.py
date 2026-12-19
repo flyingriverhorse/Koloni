@@ -8,7 +8,6 @@ import re
 
 import pytest
 
-from app.agent import AgentRunner
 from app.agent.chain import plan_work
 from app.agent.judge_mixin import PUSH_NO_SENTENCE
 from app.agent.risk_judge_mixin import PUSH_NO
@@ -35,20 +34,6 @@ from tests.test_wake_scenarios import settled, woken_one  # noqa: F401  (autouse
 from tests.test_woken_push import PUSH, proposed, told
 
 PLAN = "PLAN: 1. Coder changes line two of lines.txt. 2. say done."
-
-
-@pytest.fixture
-def end_checks(monkeypatch):
-    """The answers in which a pass of KOLONİ's checks ran (`_proof_pass`, run_checks' alone since
-    0.2.0): none where the Orchestrator did not call run_checks."""
-    ran, was = [], AgentRunner._proof_pass
-
-    async def spy(self, ctx):
-        ran.append(ctx.run_id)
-        return await was(self, ctx)
-
-    monkeypatch.setattr(AgentRunner, "_proof_pass", spy)
-    return ran
 
 
 def approve(client, run_id):
@@ -78,9 +63,7 @@ def plans_work(make_client, wait_run, project_dir, lead, coder, plan=PLAN, **con
 
 
 @needs_git
-def test_an_approved_plans_work_waits_on_a_card_for_take_in(
-    make_client, wait_run, project_dir, end_checks
-):
+def test_an_approved_plans_work_waits_on_a_card_for_take_in(make_client, wait_run, project_dir):
     gate = Gate()
     coder = [step(edit("two", "TWO-agent")), gate.step(text("Done: changed line two."))]
     spawn = step(bg("Coder", "change line two", "s"))
@@ -96,8 +79,6 @@ def test_an_approved_plans_work_waits_on_a_card_for_take_in(
     assert lines(project_dir)[1] == "TWO-agent"
     (merge,) = settled(client, cid, 30)["merges"]
     assert merge["status"] == "applied" and merge["taken"]["by"] == "orchestrator"
-    # (no end check, no fix round: the Orchestrator's run_checks is its check)
-    assert work not in end_checks and woken.id not in end_checks
     with client.app.state.session_factory() as session:  # (by the run, its woken answer too)
         assert plan_work(session, work) and plan_work(session, woken.id)
 
@@ -118,7 +99,7 @@ def test_take_in_quoting_the_plans_own_message_is_said_on_the_plan_never_as_your
 
 
 @needs_git
-def test_its_agents_get_branches(make_client, wait_run, project_dir, end_checks):
+def test_its_agents_get_branches(make_client, wait_run, project_dir):
     coder = [step(edit("two", "TWO-agent")), text("Done: changed line two.")]
     lead = [SPAWN, text("Coder is at work"), text("Coder is done"), text("x")]
     client, cid, work = plans_work(make_client, wait_run, project_dir, lead, coder)
@@ -127,7 +108,6 @@ def test_its_agents_get_branches(make_client, wait_run, project_dir, end_checks)
     assert merge["branch"]["name"].startswith("koloni/coder-"), merge["branch"]
     assert merge["taken"]["waits"] is True and lines(project_dir)[1] == "two"
     assert "take_in" in {one["function"]["name"] for one in model_of(client).tool_args[1] or []}
-    assert work not in end_checks
 
 
 @needs_git

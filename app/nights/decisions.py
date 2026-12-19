@@ -832,13 +832,19 @@ def _noted(session: Session, project_id: str, window: Window) -> list[Later]:
         .where(Conversation.project_id == project_id, *window(NotedDecision.created_at))
     ).all()
     return [
-        (utc(one.created_at), one.seen_at is not None, partial(_noted_row, one, cid, title))
+        (utc(one.created_at), _noted_seen(one), partial(_noted_row, one, cid, title))
         for one, cid, title in found
     ]
 
 
+def _noted_seen(one: NotedDecision) -> bool:
+    """Whether a noted decision waits for your OK no more: seen, or replaced by a later one."""
+    return one.seen_at is not None or one.replaced_by is not None
+
+
 def _noted_row(one: NotedDecision, cid: str, title: str) -> Decision:
-    """A row of a decision the Orchestrator noted: Change is always open on it."""
+    """A row of a decision the Orchestrator noted: Change is open on it - not on one a later
+    decision replaced (`REPLACED`)."""
     return Decision(
         id=f"noted:{one.id}",
         at=utc(one.created_at),
@@ -850,10 +856,14 @@ def _noted_row(one: NotedDecision, cid: str, title: str) -> Decision:
         conversation_id=cid,
         chat=said(title),
         link=DecisionLink(kind="noted", id=one.id),
-        undo="change",
-        undo_reason=None,
-        seen=one.seen_at is not None,
+        undo="none" if one.replaced_by else "change",
+        undo_reason=REPLACED if one.replaced_by else None,
+        seen=_noted_seen(one),
     )
+
+
+# A noted decision's row where the Orchestrator noted a later one in its place (the user's word).
+REPLACED = "replaced by a later decision"
 
 
 # What an agent did that the judge let through, as a row's sentence (`_reads`).

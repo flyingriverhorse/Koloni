@@ -34,8 +34,7 @@ const TREE_HINT =
  * The app's whole-number rows (0.1.11: each in the section it belongs to, saved by that section's Save; The app's
  * Agents section before). The ranges: app/agent/limits_mixin.py STUCK_RANGE and CEILING_RANGE, app/toolbox/advisor.py
  * ASKS_RANGE,
- * app/memory/knowledge.py FILES_RANGE and MB_RANGE, app/checked/proof.py TEST_RUNS_RANGE and TEST_WORKERS_RANGE - the
- * source of truth.
+ * app/memory/knowledge.py FILES_RANGE and MB_RANGE - the source of truth.
  */
 const WHOLES = {
   compaction: {
@@ -111,30 +110,6 @@ const WHOLES = {
     short: 'Knowledge reads at most (MB)',
     why: TREE_HINT,
     doc: GUIDE.settingsMemoryWeb,
-  },
-  testRuns: {
-    path: '/test-load',
-    key: 'runs_at_once',
-    low: 1,
-    high: 4,
-    usual: 1,
-    id: 'test-runs',
-    label: 'KOLONİ’s test runs at once',
-    short: 'Test runs at once',
-    why: 'For every project: how many of the test runs KOLONİ makes for run_checks go at the same time; the rest wait. More finishes sooner and loads the machine more. Agents’ own commands are not counted.',
-    doc: GUIDE.settingsTestRuns,
-  },
-  testWorkers: {
-    path: '/test-load',
-    key: 'workers',
-    low: 1,
-    high: 16,
-    usual: 2,
-    id: 'test-workers',
-    label: 'Test processes per run',
-    short: 'Test processes per run',
-    why: 'For every project: how many processes one of KOLONİ’s test runs may start, where its runner reads it (pytest-xdist’s -n auto). Agents’ own commands are not limited.',
-    doc: GUIDE.settingsTestRuns,
   },
 } as const satisfies Record<string, Whole>
 
@@ -232,9 +207,7 @@ export function useAppRows() {
   const ceiling = useWhole(WHOLES.ceiling, setError)
   const treeFiles = useWhole(WHOLES.treeFiles, setError)
   const treeMb = useWhole(WHOLES.treeMb, setError)
-  const testRuns = useWhole(WHOLES.testRuns, setError)
-  const testWorkers = useWhole(WHOLES.testWorkers, setError)
-  return { error, answerIn, compaction, advisorAsks, stuck, ceiling, treeFiles, treeMb, testRuns, testWorkers }
+  return { error, answerIn, compaction, advisorAsks, stuck, ceiling, treeFiles, treeMb }
 }
 
 export type AppRows = ReturnType<typeof useAppRows>

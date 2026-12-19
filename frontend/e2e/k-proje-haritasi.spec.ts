@@ -46,7 +46,7 @@ for (const theme of ['light', 'dark'] as const)
     await expect(core.getByLabel('Test command for map-core/')).toHaveValue('')
     await expect(core.getByLabel('Test command for map-core/')).toHaveAttribute(
       'placeholder',
-      'the Orchestrator names one when it checks',
+      'none: the Orchestrator finds one',
     )
     const web = core.page().getByLabel('Test command for map-web/')
     await expect(web).toHaveValue('')

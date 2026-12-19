@@ -164,8 +164,8 @@ def test_an_answer_that_comes_while_the_turn_waits_for_another_call_is_not_waste
     home.mkdir()
     script = [
         {"koloni": "ask_user", "args": ASKED, "pending": True, "after": str(go)},
-        {"koloni": "run_checks", "args": {}, "pending": True},
-        {"wait_for": taken(monkeypatch, "run_checks", tmp_path / "taken")},
+        {"koloni": "post_note", "args": {"text": "round two next"}, "pending": True},
+        {"wait_for": taken(monkeypatch, "post_note", tmp_path / "taken")},
         {"say": LEFT_OPEN, "phase": "final_answer"},
     ]
     told = {
@@ -195,7 +195,7 @@ def test_an_answer_that_comes_while_the_turn_waits_for_another_call_is_not_waste
         until(client, cid, lambda s: s["questions"], timeout=30)
         go.touch()
         snap = waits_for_the_user(client, cid, runs)
-        assert calls(snap) == [("ask_user", "running"), ("run_checks", "denied")]
+        assert calls(snap) == [("ask_user", "running"), ("post_note", "denied")]
         answer(client, snap["questions"][0], "median")
         # Started again: the run is not over under its work.
         until(client, cid, lambda s: _runs_of(runs) == ["start", "end", "start"], timeout=30)
@@ -437,7 +437,6 @@ def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
             {"wait_for": str(go)},
             {"cancel": True},
             *acts,
-            {"call": "run_checks", "args": {}},
             {"call": "post_note", "args": {"text": "round two next"}},
             {"call": "ask_user", "args": {"question": "Or shall I go on?"}},
             {"call": "read_file", "args": {"path": "seen.txt"}},
@@ -454,8 +453,8 @@ def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
     until(client, cid, lambda s: s["questions"], timeout=30)
     go.touch()
     # All it may do now is read: the rest is refused with why; the question is still the user's.
-    said = [r["content"][0]["text"] for r in results(session_app, 7)]
-    assert said[:6] == [asks_open.STILL_OPEN] * 6 and "there" in said[6]
+    said = [r["content"][0]["text"] for r in results(session_app, 6)]
+    assert said[:5] == [asks_open.STILL_OPEN] * 5 and "there" in said[5]
     snap = now_snap(client, cid)
     assert not (project_dir / "made.txt").exists() and snap["commands"] == []
     assert [a["role_name"] for a in snap["agents"]] == ["Lead"]
@@ -471,7 +470,6 @@ def test_given_up_inside_its_turn_it_only_reads_until_the_answer(
     assert calls(snap) == [
         ("ask_user", "succeeded"),
         *[(name, "denied") for name in ("write_file", "run_command", "spawn_agent")],
-        ("run_checks", "denied"),
         ("post_note", "denied"),
         ("ask_user", "denied"),
         ("read_file", "succeeded"),

@@ -45,7 +45,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/talk-while-agents-work.png" alt="The chat while its Coder works in the background: the line &quot;1 agent at work&quot; over the chat, opened to At work in this chat with the Coder, since when, and its Stop and Message; the Orchestrator's answer to &quot;how is it going?&quot; while the Coder works on; and the message box with your next words"><br><sub><b>Talk while agents work.</b> The Orchestrator's answer ends while its agents work; you go on writing, and each agent's report wakes its next answer.</sub></td>
-<td width="50%"><img src="docs/images/checked-section.png" alt="The Checked section under an answer: Tests passed: python check.py - 2 passed, and under it No review: run_checks runs none"><br><sub><b>Checked.</b> Under each answer, what ran, what passed and what did not, from KOLONİ's own record - never from the model's words.</sub></td>
+<td width="50%"><img src="docs/images/command-stop.png" alt="The chat while the Orchestrator's command python -u slow.py runs at Full auto: its row says working, with Stop at its right, and its output open under it"><br><sub><b>Commands on record.</b> Every command an agent runs is a row of its own: its output, how it ended, and <b>Stop</b> while it runs - from KOLONİ's own record, never from the model's words.</sub></td>
 </tr>
 </table>
 
@@ -63,9 +63,9 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
    Orchestrator's answer can end while it works: you go on writing, and its report wakes the Orchestrator.
    The work waits on a card, **Merge koloni/coder-3f2a91 into main?**, with the diff; the agent's report
    says which tests it ran. The Orchestrator takes it in (`take_in`) when it judges it ready, at every level - unless you said
-   you want to look first - and runs your tests with `run_checks` where it judges them worth running (say
-   "run the tests" to have them run); **Merge** and **Discard** on the card are yours. **Checked** under
-   the answer says what passed, what failed and what did not run.
+   you want to look first - and runs your tests itself where it judges them worth running (say
+   "run the tests" to have them run), saying in its answer what ran and how it ended; **Merge** and
+   **Discard** on the card are yours.
 
 ## What is in the box
 
@@ -92,14 +92,13 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   file's diff wide in the Workspace, stage, commit as yourself, sync, fetch, pull and push, stashes, the
   branch's graph, and a discard KOLONİ keeps to bring back; a secret is never shown and never staged
   without your word, and a push to main asks once more. [Source Control](docs/use/source-control.md)
-- **Proof on record**: KOLONİ does not decide when the work is done - it shows what was checked and what
-  was not. In a chat you start, each agent runs the tests of its own change and the Orchestrator runs your
-  project's main check with `run_checks` once the work is together (it measures; a review is a Reviewer the
-  Orchestrator opens for a big or security-touching change), a recipe's work too, once its lead's branch
-  is in. **Checked** under the answer says what
-  passed, what did not, and "Not checked" where nothing ran. It runs your own test command, your CI's
-  lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
-  needs a count of tests that ran, unless the command is yours or an approved CI line. Fewer tests than at the last passing run is said by KOLONİ as a fact, whatever the agent says. [What KOLONİ checked](docs/use/checked.md)
+- **Proof on record**: KOLONİ does not decide when the work is done, and since 0.2.1 runs no tests of its own -
+  as in a Claude Code session. In a chat you start, each agent runs the tests of its own change and says what
+  ran, and the Orchestrator runs your project's tests itself once the work is together - your test command on
+  the Project page where you set one - and says in its answer what ran, how it ended and what was not run; a
+  review is a Reviewer the Orchestrator opens where it judges one worth it. Every command shows on its own row
+  with how it ended, and under a sub-agent's report KOLONİ says what it did from its own record, whatever the
+  agent says. [The Orchestrator's own tools](docs/tools/built-in.md#the-orchestrators-own-tools)
 - **Control**: cards for changes, commands, web and HTTP; a send off the machine and a delete out of the project
   or of all of it ask at every level (at Full auto a push goes only on your word, with no card: a sentence you typed
   asking for this very push, as your judge model reads it - else it is refused, the agent told why); a delete

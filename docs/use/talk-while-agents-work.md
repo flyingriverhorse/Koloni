@@ -137,7 +137,7 @@ Claude Code session does:
 - When it ends, **its report wakes a new answer** of the Orchestrator's - no message of yours above it,
   "after Coder's report" where your message would stand. That answer reads the report and may do only
   what can be undone: take the work in unless you said you want to look first (`take_in`, with the
-  clause and test facts as for any answer), send the agent on, open the next agent, run the checks, write a note,
+  clause and test facts as for any answer), send the agent on, open the next agent, run the tests, write a note,
   and say plainly what came back. It is never your word: keeping a preference or raising the permission
   level is yours alone. A push or a pull request goes in it only on the words of **your message that
   started it**, read as in your own answer - at Full auto, with a judge model measured for it, a sentence
@@ -203,8 +203,7 @@ Claude Code session does:
   as a session reports nothing of that limit itself, so KOLONİ's reading is only as fresh as its last look
   at the plan's meter; a CLI on a model server of your own gives no reading at all. Set **Settings ›
   Limits** if that matters.
-- While it works, its work is not in yet, and the answer's Checked section says so ("Not checked: agents
-  of this answer are still at work"). Moving, archiving or deleting the chat, cancelling the ended
+- While it works, its work is not in yet. Moving, archiving or deleting the chat, cancelling the ended
   answer, making the folder a git repository, restoring a backup or switching the project's branch
   say who to stop first: "Coder is still at work: stop it first". A reloaded page lists it with its
   **Stop**, however many older answers it shows.
@@ -298,7 +297,7 @@ its node on the canvas and in its window's head:
   **Stop everything** ends it.
 - **Message** opens the agent's window at its Tell box.
 
-KOLONİ's own checks (Stop this check) and the agents of a team's recipe (the team's Stop) are stopped
+The agents of a team's recipe (the team's Stop) are stopped
 their own way, so they have no Stop of their own here - but a recipe's lead or step agent that works on
 past its answer has its own **Stop**: no answer, lead or team at work may be left to stop it through.
 
@@ -409,11 +408,6 @@ what agents, models and other people wrote stays in quotes, with secrets masked.
   or for every project (added to Your preferences at once with **Undo** in the chat, or - with **New
   preferences from your words** at **Ask me first** - on the same card). See
   [Memory](../memory.md#who-writes-what).
-- **try_changes_together** - an API model's, only while the work of two or more of its agents waits
-  on their cards - a branch's Merge card or a kept card - and the project has a test command of its own: their changes tried together in a
-  temporary copy of the project, its tests run there - "TOGETHER: green", "red", "conflict" or "not
-  complete". Nothing of your project or of their copies changes, and their cards wait on. See
-  [Trying several agents' work together](workspace.md#trying-several-agents-work-together).
 - **wait_for_ci** - an API model's, where `gh` is installed and the project's origin is on github.com:
   after a push it waits for GitHub's checks of the pull request - "CI: green", "red" (with the end of
   the failed jobs' logs), "still running" or "none" - at most 30 minutes, KOLONİ asking GitHub itself

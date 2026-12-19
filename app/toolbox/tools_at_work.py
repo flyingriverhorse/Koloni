@@ -149,6 +149,11 @@ NOTE_DECISION_SCHEMA = _fn(
     {
         "what": {"type": "string", "description": "What you decided, in one line."},
         "why": {"type": "string", "description": "Why, in one line."},
+        "replaces": {
+            "type": "string",
+            "description": "The id of a decision you noted earlier in this chat that this one "
+            "replaces, where the user's word decided it otherwise.",
+        },
     },
     ["what", "why"],
 )
@@ -157,6 +162,17 @@ NOTED = (
     "Noted as decision {id} under Decided for you: {what}. The user may say OK or change it; "
     "this changes nothing by itself."
 )
+REPLACES = " It replaces decision {id}, shown so under Decided for you."
+NOT_REPLACED = "replaces: no decision {id} you noted in this chat is there to replace"
+# G101 (live): a decision noted for the user stayed on Decided for you after the user decided
+# otherwise and the code was changed. Told once an answer to the user's later word, where rows of
+# the chat still stand (`LeadToolsMixin._noted_told`).
+STANDING_NOTED = (
+    "You noted these decisions for the user earlier in this chat: {rows}. Where their word now "
+    "decides one of them otherwise, record that with note_decision too (replaces: the id of the "
+    "one it replaces), so the list shows what holds."
+)
+STANDING_MOST = 10  # of the newest rows that still stand
 
 # What the Orchestrator is told where it writes a pull request's words (gate (g) of 0.2.1: no code
 # holds an @name or a closing word - GitHub acts on them at once).
@@ -330,29 +346,6 @@ READS_AS_ORDERS = (
     "pass for another's words): nothing was suggested"
 )
 
-# Before Take in: whether two or more agents' work waiting for it also works together
-# (`TogetherMixin`, `app.agent.together`).
-TRY_TOGETHER_SCHEMA = _fn(
-    "try_changes_together",
-    "Before their work is taken in, try whether the work two or more of your agents of this turn "
-    "left waiting - each on its own branch, not in the project yet - also works together. KOLONİ "
-    "brings their changes, in the order you give, into a temporary copy of the project (a file "
-    "two of them changed is merged with git's own three-way merge), and runs the project's own "
-    "test commands there. The project and the agents' branches are not changed, nothing is taken "
-    "in, and the temporary copy is removed. The first line of the answer is "
-    "`TOGETHER: green`, `TOGETHER: red`, `TOGETHER: conflict` (two of them changed the same lines "
-    "of a file: named, nothing resolved, no test run) or `TOGETHER: not complete`.",
-    {
-        "agents": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Two or more of your agents with work waiting, by name as spawn_agent's "
-            'answer gave it ("Coder 2"), in the order their changes are brought in.',
-        }
-    },
-    ["agents"],
-)
-
 # After a push: GitHub's checks of a pull request, waited for by KOLONİ (`app.checked.ci_checks`).
 WAIT_FOR_CI_SCHEMA = _fn(
     "wait_for_ci",
@@ -385,7 +378,6 @@ LEAD_TOOLS = frozenset(
         "note_decision",
         "git",
         "suggest_preference",
-        "try_changes_together",
         "wait_for_ci",
     }
 )

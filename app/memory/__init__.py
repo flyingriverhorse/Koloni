@@ -4,7 +4,7 @@ is uncertain - a source that cannot be read, a block that may or may not be the 
 was meant, a note nobody approved - is not given to an agent.
 
 Two tiers. The journal holds notes (`tier == "note"`): agents write them with `remember` -
-and KOLONİ notes a flaky test itself; until 0.2.0 a fast model could note what a finished turn
+and until 0.2.1 KOLONİ noted a flaky test itself, until 0.2.0 a fast model what a finished turn
 found, signed as that model's (`origin` "auto") - and they are only ever found with `recall`.
 The core holds facts (`tier == "fact"`): what the user approved or wrote. A fact is given to an
 agent when it starts only if its work names the fact's subject (`briefing`); the rest of the

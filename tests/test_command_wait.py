@@ -19,11 +19,10 @@ from tests.conftest import scaled
 from tests.fakes import Script, ScriptedExecutor
 from tests.test_background_command import later, on, row_id
 from tests.test_background_spawn import tool_result
-from tests.test_chat_flow import start_in_mode, text
+from tests.test_chat_flow import start_in_mode, text, until
 from tests.test_command_output import LOG, SECRET, on_its_id, results
 from tests.test_command_output import call as asks
 from tests.test_keep_running import serve, snap
-from tests.test_proof_background_scenarios import until
 from tests.test_spawn import begin, call, step
 
 

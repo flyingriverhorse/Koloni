@@ -99,13 +99,12 @@ describe('the Judge on the canvas', () => {
     expect((graph.nodes.find(n => n.id === 'agent:c3')!.data as AgentData).picked).toBeUndefined()
   })
 
-  test("since 0.2.0 the card says KOLONİ's why, the pick's own record - no Checks node", () => {
+  test("since 0.2.0 the card says KOLONİ's why, the pick's own record", () => {
     const pick = { agent: 'c4', by: 'koloni' as const, goes_on: 'c4', said: 'because it has the highest score' }
     const graph = deriveGraph(scene({ pick_rounds: [pick] }))
     expect((graph.nodes.find(n => n.id === 'agent:c4')!.data as AgentData).picked).toBe(
       'picked by KOLONİ - because it has the highest score',
     )
-    expect(graph.nodes.filter(n => n.kind === 'checks')).toEqual([])
   })
 
   test('a round that did not beat the work kept: the work kept, of the round before, goes on', () => {

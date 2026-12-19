@@ -14,7 +14,6 @@ import sys
 import pytest
 
 from app import git
-from app.checked import ledger
 from app.git import control
 from tests.test_agent_writes import wait_status
 from tests.test_branch_snapshot_review import junction
@@ -256,8 +255,6 @@ def test_revert_asks_as_commit_does_at_each_level(make_client, wait_run, repo, m
     assert told(model, 2).startswith(f"Reverted {sha[:12]}"), told(model, 2)
     assert not (repo / "c.txt").exists()
     assert run(repo, "log", "-1", "--format=%s") == 'Revert "Add c"'
-    # (it rewrites the project's files: Checked takes it for a command that may have written)
-    assert not ledger.tool_wrote_nothing("git", "koloni", lines[1])
 
 
 def test_a_revert_where_a_filter_is_attached_is_a_card_at_full_auto(make_client, wait_run, repo):  # noqa: F811
@@ -330,24 +327,3 @@ def test_a_revert_refused_before_anyone_is_asked_makes_no_card(make_client, wait
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     assert "is not a commit of this branch's history" in told(model, 1)
     assert commands(client) == []
-
-
-def test_checked_does_not_call_the_git_tools_revert_unrecorded(make_client, wait_run, repo):  # noqa: F811
-    # G22 (seen live): run_checks after the git tool's revert said "A command of this turn may have
-    # changed files KOLONİ did not record: c.txt - git revert --no-edit <sha>". KOLONİ made that
-    # change with its own tool, on record as the revert's commit: no such row; it is still checked.
-    from app.checked import proof
-    from tests.test_chat_flow import text
-    from tests.test_run_checks_scenarios import asked, checked_message
-    from tests.test_spawn import call, step
-
-    sha = made(repo, "c.txt", "c\n", "Add c")
-    revert = step(call("git", {"action": "revert", "sha": sha[:7]}, "g1"))
-    client, _model, cid, run_id = setup(make_client, repo, {"Lead": [revert, asked(), text("d")]})
-    snap = wait_run(client, cid, run_id)
-    assert not (repo / "c.txt").exists()
-    said = checked_message(snap)
-    assert said is not None, [m["role"] for m in snap["messages"]]
-    rows = [one["text"] for one in said["checked"]]
-    unrecorded = proof.UNRECORDED.split(":")[0]
-    assert not any(one.startswith(unrecorded) for one in rows), rows

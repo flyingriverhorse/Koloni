@@ -89,9 +89,9 @@ Orchestrator's next answer. The first message asks you on cards in the chat:
 finished. It lists the files it changed; click a file to see its diff. Nothing is in your folder yet.
 The Orchestrator takes the work in when it judges it ready, unless you said you want to look first ("I'll
 look first"); or press **Merge** to bring the changes into your project, or **Discard** to throw the
-branch away. Once the work is in, the Orchestrator runs your tests with `run_checks` where it judges
-them worth running - say "run the tests" to have them run: **Checked** under the answer says what
-passed, what failed and what was not run. See
+branch away. Once the work is in, the Orchestrator runs your tests itself where it judges
+them worth running - say "run the tests" to have them run: its answer says what ran, how it ended
+and what was not run, and each command's row shows how it ended. See
 [Working copies and Take in](../use/workspace.md).
 
 If you let the Orchestrator change the files itself (Settings › How agents work › **Who

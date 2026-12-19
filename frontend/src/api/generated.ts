@@ -4620,74 +4620,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/runs/{run_id}/check/put-back": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Put Back Check
-         * @description Put back: the files that changed while KOLONİ's own run of this turn went on, as
-         *     they were when it started - each only where it is still as the run left it (the user's
-         *     click; KOLONİ never puts one back by itself). What was put back, and what not with why.
-         */
-        post: operations["put_back_check_api_runs__run_id__check_put_back_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runs/{run_id}/check/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop Check
-         * @description "Stop this check": the turn's test run that runs now - its related
-         *     tests while the answer waits, or its whole suite gone on after the answer - is stopped; what
-         *     finished stays. The user's, from the app's own page, at every level.
-         */
-        post: operations["stop_check_api_runs__run_id__check_stop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/runs/{run_id}/ci/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve Ci
-         * @description "Run these": the CI lines this turn's row showed are approved - exactly
-         *     those, the user's own approval from the app's page; run_checks runs them from then on. The
-         *     offer goes by its name (`ci_commands.offer_id`, the row's `offer`): it must be on this turn's
-         *     row, be the project's offer still, and its workflow files be as they are now -
-         *     else 409, offered again after the next change (another turn may have offered other lines).
-         */
-        post: operations["approve_ci_api_runs__run_id__ci_approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/runs/{run_id}/notes": {
         parameters: {
             query?: never;
@@ -4812,7 +4744,7 @@ export interface paths {
          * Patch Settings
          * @description The follow-up tasks, Full auto's judge, who answers while you are away, when a sub-agent
          *     asks, the deletes that go without a card, the longest command, what of your secrets commands
-         *     see, which kinds of work run_checks checks, the budget and the limits, the search and the
+         *     see, the budget and the limits, the search and the
          *     notifications, what a new chat starts with - in every project and chat: the user's to say from
          *     the app's own page, never a command's that an agent runs against the app's address. Every open
          *     chat is told.
@@ -5058,32 +4990,6 @@ export interface paths {
          *     another.
          */
         patch: operations["change_stage_api_teams__team_id__stages__stage_id__patch"];
-        trace?: never;
-    };
-    "/api/test-load": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Test Load
-         * @description How many of KOLONİ's own test runs go at once, and how many test processes each may start.
-         */
-        get: operations["read_test_load_api_test_load_get"];
-        /**
-         * Set Test Load
-         * @description How many of KOLONİ's own test runs go at once, and how many test
-         *     processes each may start - the user's to say (the machine's load). A run already going keeps
-         *     what it had.
-         */
-        put: operations["set_test_load_api_test_load_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/tiers": {
@@ -5577,13 +5483,6 @@ export interface components {
             canary: boolean;
             /** Candidates Most */
             candidates_most: number;
-            /**
-             * Check Kinds
-             * @default {}
-             */
-            check_kinds: {
-                [key: string]: boolean;
-            };
             /** Discussion Budget */
             discussion_budget: number | null;
             /** Disposable Deletes */
@@ -5660,10 +5559,6 @@ export interface components {
             canary?: boolean | null;
             /** Candidates Most */
             candidates_most?: number | null;
-            /** Check Kinds */
-            check_kinds?: {
-                [key: string]: boolean;
-            } | null;
             /** Discussion Budget */
             discussion_budget?: number | null;
             /** Disposable Deletes */
@@ -6498,93 +6393,6 @@ export interface components {
             /** Why */
             why?: string | null;
         };
-        /** CheckedCounts */
-        CheckedCounts: {
-            /** Failed */
-            failed: number;
-            /** Passed */
-            passed: number;
-            /** Skipped */
-            skipped: number;
-            /** Unit */
-            unit: string;
-        };
-        /**
-         * CheckedLook
-         * @description One look of a pass: KOLONİ's agent, its role and the verdict KOLONİ acted on (None: it did
-         *     not look) - and its report's own word where that differs (a MERGE with a blocking finding; "no
-         *     verdict line", a hold).
-         */
-        CheckedLook: {
-            /** Agent Id */
-            agent_id: string;
-            /** Role */
-            role: string;
-            /** Said */
-            said?: string | null;
-            /** Verdict */
-            verdict: string | null;
-        };
-        /**
-         * CheckedPass
-         * @description One pass of KOLONİ's checks of a turn (`app.checked.proof.new_pass`), as it happened:
-         *     the canvas draws its loop from these, never from the order agents were opened in.
-         */
-        CheckedPass: {
-            /** Fixers */
-            fixers: string[];
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "check" | "asked";
-            /** Looks */
-            looks: components["schemas"]["CheckedLook"][];
-            /** N */
-            n: number;
-            /** Sent */
-            sent: ("fix" | "ask") | null;
-            /** Tests */
-            tests: ("passed" | "failed") | null;
-            /** Why */
-            why: string | null;
-        };
-        /**
-         * CheckedRow
-         * @description One line of a turn's Checked section (`app.checked.proof.Row`).
-         */
-        CheckedRow: {
-            /** Command */
-            command: string | null;
-            counts?: components["schemas"]["CheckedCounts"] | null;
-            /** Kind */
-            kind: string;
-            /** Merge Id */
-            merge_id?: string | null;
-            /** Offer */
-            offer?: string | null;
-            /** Question */
-            question?: string | null;
-            /** Reason */
-            reason?: ("on_hold" | "kinds" | "undone" | "left_alone") | null;
-            /** Started At */
-            started_at: string | null;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "passed" | "failed" | "running" | "not_run" | "timed_out" | "note";
-            /** Text */
-            text: string;
-        };
-        /**
-         * CiApproveIn
-         * @description The user's approval of the offer Run these, named by `offer`: only it is approved.
-         */
-        CiApproveIn: {
-            /** Offer */
-            offer: string;
-        };
         /**
          * ClaimOut
          * @description A file of the project that an agent of a running turn holds until its work is
@@ -6673,11 +6481,6 @@ export interface components {
             timeout_seconds: number;
             /** Tool Call Id */
             tool_call_id: string | null;
-            /**
-             * Use It
-             * @default false
-             */
-            use_it: boolean;
             /** Web Off */
             web_off: boolean;
         };
@@ -9431,8 +9234,6 @@ export interface components {
             board_post_id: string | null;
             /** By Koloni */
             by_koloni?: boolean | null;
-            /** Checked */
-            checked?: components["schemas"]["CheckedRow"][] | null;
             /** Content */
             content: string;
             /** Conversation Id */
@@ -9450,8 +9251,6 @@ export interface components {
             from_agent_id: string | null;
             /** Id */
             id: string;
-            /** Passes */
-            passes?: components["schemas"]["CheckedPass"][] | null;
             question?: components["schemas"]["QuestionNoteOut"] | null;
             /** Record */
             record?: string | null;
@@ -10191,14 +9990,6 @@ export interface components {
             test_commands: {
                 [key: string]: string;
             };
-            /** Test Runs */
-            readonly test_runs: components["schemas"]["RunNow"][];
-            /** Tests Found */
-            tests_found: {
-                [key: string]: {
-                    [key: string]: unknown;
-                };
-            };
         };
         /**
          * ProjectPartOut
@@ -10228,8 +10019,6 @@ export interface components {
         ProjectPatch: {
             /** Also In */
             also_in?: string[] | null;
-            /** Forget Tests Found */
-            forget_tests_found?: boolean | null;
             /** Measure Command */
             measure_command?: string | null;
             /** Memory Links */
@@ -11299,24 +11088,6 @@ export interface components {
             docs: string;
         };
         /**
-         * RunNow
-         * @description One of the project's test runs (`proof.TestRun`): its command, its folder ("." the root),
-         *     and whose it is - the user's own (`yours`; `ci`: a CI line they approved), else kept with the
-         *     project: the Orchestrator's (`named`), or KOLONİ's of before 0.1.11.
-         */
-        RunNow: {
-            /** Ci */
-            ci: boolean;
-            /** Command */
-            command: string;
-            /** Cwd */
-            cwd: string;
-            /** Named */
-            named: boolean;
-            /** Yours */
-            yours: boolean;
-        };
-        /**
          * RunOn
          * @description A provider a role's agents could be given as their own model (the chat's team picker):
          *     the model they would run with there, and whether such an agent could be a recipe's step.
@@ -12038,19 +11809,6 @@ export interface components {
             to_lead: boolean;
             /** Words */
             words: string;
-        };
-        /**
-         * TestLoad
-         * @description How many of KOLONİ's own test runs go at once, and how many test
-         *     processes each may start - settings of the whole app (`proof.load_of`). Their ranges are
-         *     `proof.TEST_RUNS_RANGE` and `TEST_WORKERS_RANGE`, written again here and in Settings.tsx.
-         *     Sent one at a time - the one not sent stays as it is.
-         */
-        TestLoad: {
-            /** Runs At Once */
-            runs_at_once?: number | null;
-            /** Workers */
-            workers?: number | null;
         };
         /**
          * TierModel
@@ -20263,103 +20021,6 @@ export interface operations {
             };
         };
     };
-    put_back_check_api_runs__run_id__check_put_back_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    stop_check_api_runs__run_id__check_stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    approve_ci_api_runs__run_id__ci_approve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CiApproveIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     write_note_api_runs__run_id__notes_post: {
         parameters: {
             query?: never;
@@ -21096,59 +20757,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    read_test_load_api_test_load_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestLoad"];
-                };
-            };
-        };
-    };
-    set_test_load_api_test_load_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TestLoad"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestLoad"];
                 };
             };
             /** @description Validation Error */

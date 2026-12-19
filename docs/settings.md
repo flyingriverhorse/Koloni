@@ -30,9 +30,9 @@ its sections, always in this order (**When the work is done** is gone since 0.2.
 
 | Section | What it holds |
 |---|---|
-| **How agents work** | The language agents answer in; under **More**, when a long context is summarised, the checks by kind of work, the Advisor model and its asks paid per token, new preferences from your words, experimental features and your slash commands. |
+| **How agents work** | The language agents answer in; under **More**, when a long context is summarised, the Advisor model and its asks paid per token, new preferences from your words, experimental features and your slash commands. |
 | **When you're asked** | Full auto's judge and its Judge model, when you're away, opening a sub-agent; under **More**, what the judge does with a command it finds risky, disposable deletes, how long a command may take, secret files and the planted test key. |
-| **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, how many of KOLONİ's test runs go at once, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, and the unattended limits. |
+| **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, and the unattended limits. |
 | **Memory and web** | Where a web search asks; under **More**, how much knowledge reads at most. (**Note what the work found, by itself** is gone since 0.2.0: [Memory](memory.md#who-writes-what).) |
 | **Notifications** | Desktop notifications. |
 | **Voice** | This browser's: how answers are read aloud and dictation. |
@@ -68,10 +68,10 @@ before. What the upgrade kept, and what it changes, is written in the [upgrade n
 | This project › Limits and money, Memory and web, Notifications | the sections of the same names |
 | This project › New chats start with · Runs without asking · This folder | the [Project page](use/project-page.md) (0.1.11) |
 | This project › Limits and money › Continue gives this many more steps | gone in 0.2.0, with the step limit ([What stops an agent](agents/step-limits.md)) |
-| The app › Agents (before 0.1.11) | How agents work (Answer in; under More, Summarise a long context at, Advisor model, New preferences from your words, Show experimental features), When you're asked (Judge model), Limits and money › More limits (the unattended limits, and since 0.2.0 the test runs - When the work is done › More until then; the step limit is gone since 0.2.0), Memory and web › More (what knowledge reads) |
+| The app › Agents (before 0.1.11) | How agents work (Answer in; under More, Summarise a long context at, Advisor model, New preferences from your words, Show experimental features), When you're asked (Judge model), Limits and money › More limits (the unattended limits, and from 0.2.0 until 0.2.1 the test runs; the step limit is gone since 0.2.0), Memory and web › More (what knowledge reads) |
 | This chat (before 0.1.11) | where each is used ([below](#this-chat)) |
-| When the work is done › More › Check by kind of work (0.1.11 to 0.2.0) | How agents work › More |
-| When the work is done › After a change, and a chat's **Test and review changes** | gone in 0.2.0: the Orchestrator judges when to run the project's tests and have a change reviewed ([Checked](use/checked.md#what-run_checks-runs)) |
+| When the work is done › More › Check by kind of work (0.1.11 to 0.2.0) | How agents work › More until 0.2.1; gone with Checked since |
+| When the work is done › After a change, and a chat's **Test and review changes** | gone in 0.2.0: the Orchestrator judges when to run the project's tests and have a change reviewed ([its own tools](tools/built-in.md#the-orchestrators-own-tools)) |
 
 Nothing was deleted: a setting few change is under its section's **More**.
 
@@ -134,8 +134,9 @@ A chat has no settings page of its own (0.1.11): each of its own choices is set 
 "Every chat follows these, the ones made before too - except A new chat starts with, below." Its sentence: the language
 agents answer in, and what a new chat starts with. Whether the Orchestrator changes files is no setting here since
 0.2.1: its role's Tools tiles say it, as for any role ([Roles](agents/roles.md#a-roles-panel)) - as it comes it does
-small jobs itself and hands the rest on; untick its write tiles to have it hand every change on (with **Run
-commands** still on, a command of its own can change files - not on Codex, which then starts read-only). The teams and
+small jobs itself and hands the rest on; untick its write tiles to have it hand every change on (it is told so, and
+not to make the change itself through a command - but with **Run commands** still on, a command of its own can change files - not on
+Codex, which then starts read-only). The teams and
 folders a new chat in a project starts with are on its [Project page](use/project-page.md#new-chats-here-start-with).
 
 | Setting | What it does |
@@ -163,7 +164,6 @@ pick, at once ([Permissions](use/permissions.md)).
 | Setting | What it does |
 |---|---|
 | **Summarise a long context at (%)** | Once an agent's context passes this much of its model's window, the older part is summarised before its next step. 75 unless you change it, a whole number from 50 to 95. It does not apply to a CLI run step by step. Claude Code run **Native** on its own sign-in for KOLONİ compacts its own session. GitHub Copilot run **Native**, and Codex run **Native** on its own sign-in, go on in their session only until it holds this much of 100,000 tokens (Copilot) or 166,000 (Codex), or of the window set on its role where that is smaller; the next answer then starts anew from KOLONİ's summary. Any other CLI starts each answer anew: KOLONİ compacts it, against its role's window or, with none set, the catalogue's for its model. See [Set up a CLI](models/setup-cli.md#going-on-from-the-last-turn). |
-| **Check by kind of work** | **Documents** · **Pages** · **Config** · **Scripts** · **Code style and types**; all on but **Pages**, which is off unless you tick it (since 0.1.10). Here since 0.2.0 (When the work is done › More before). When the Orchestrator calls `run_checks`, KOLONİ checks such files that changed without a model - links and headings (a Word file, a deck, a diagram or a data file is said not checked: since 0.2.0 **Slides**, **Diagrams**, **Data** and **A test for the change** are gone), JSON, YAML and TOML files that parse (a `package.json`, `pyproject.toml`, GitHub workflow or Compose file in its expected shape), shell and PowerShell scripts that parse (read by their own shell, never run), the project's own ruff, eslint, tsc and mypy where it has them (each asks before it runs unasked, a yes for that line); with **Pages**, a changed page (or the running preview, for a component) in its own browser at 375, 768 and 1280 px, for console errors and sideways scrolling - and a sure problem is said in `run_checks`' answer, for the Orchestrator to fix. Untick a kind to leave it unchecked; the answer then says "Not checked: documents switched off in Settings". Each box keeps what you ticked while a box changed elsewhere follows. See [Checked](use/checked.md#documents-config-files-and-scripts) and [Pages](use/checked.md#pages). |
 | **Advisor model** | Saved as you change it: "A model the Orchestrator may ask for advice. It sees the Orchestrator's summary and its recent steps, masked." - for its `ask_advisor`, in every project; its asks are counted only where it is paid per token (the next row). **Another provider's than the Orchestrator's** unless you choose one of the models listed (the Judge model's list: those that answer with no tools): then a model on a provider other than the Orchestrator's, the strongest tier first. A choice that cannot be asked now stays chosen and says so. Each ask is one request of that model, in the answer's spend. See [Talking while agents work](use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work). |
 | **Advisor asks in one answer, where it is paid per token** | 3 by default; empty is **No limit**. How many times in one answer the Orchestrator may ask an advisor whose provider is paid per request - a provider with an API key; not Claude Code, Codex, GitHub Copilot or agy, not a model on this machine, and not a key marked **This key is a plan: count no money** on its Limits tab. One more is refused, and the Orchestrator decides without it. An advisor on a subscription is never counted: where a plan at its limit runs on your account's credits, its asks spend those credits with no count, and a CLI logged in with an API key is taken for a subscription, as the paid-model card takes it. In every project. |
 | **New preferences from your words** | Saved as you change it: what the Orchestrator does when you say in a chat how you want work done from now on, in every project. **Add them, tell me** (the default): a wish typed alone (one short paragraph: no line break, at most 300 characters, in a chat you watch) goes into Your preferences at once in your own words - never the model's - and the chat says so, with **Undo**; anything longer, or said while you are away, waits on a card. A wish added so does not count where KOLONİ decides whether a command may run until you press **Keep as mine** on the Memory page. **Ask me first**: a card in the chat shows your words and the line, with **Every project** and **Not now**. Either way a wish the Orchestrator heard for this project only waits on a card (**This project**, **Every project**, **Not now**), and one for this task alone is not kept. Only one sentence of your own prose, word for word, is added at once; anything else the Orchestrator understood - several sentences, a wish in other words, words you pasted - waits on a card that shows its wording, and nothing is kept without your yes. See [Memory](memory.md#who-writes-what). |
@@ -217,12 +217,12 @@ may see are on the [Project page](use/project-page.md#commands).
 ## When the work is done (gone in 0.2.0) { #when-the-work-is-done }
 
 The section is gone, and Ctrl+K no longer finds it (an old link to it opens Settings at its top). Its rows went or
-moved: **Check by kind of work** is under [How agents work › More](#how-agents-work-more), KOLONİ's test runs under
-[Limits and money › More limits](#test-runs); **After a change** and a chat's **Test and review changes** are gone - when
-to call `run_checks`, and whether a change is worth a review, is the Orchestrator's judgement ([What run_checks
-runs](use/checked.md#what-run_checks-runs)); **Save each sub-agent's work as a git commit** is gone - an agent works on
-a branch, and taking its work in is a commit ([upgrade notes](reference/upgrade-notes.md#020)). **Named by the Orchestrator**
-and **Measure command** are on the [Project page](use/project-page.md#tests-and-git); **How a team's finished branch
+moved: **Check by kind of work** and KOLONİ's test runs moved in 0.2.0 and went in 0.2.1, with Checked; **After a
+change** and a chat's **Test and review changes** are gone - when to run the project's tests, and whether a change is
+worth a review, is the Orchestrator's judgement ([its own tools](tools/built-in.md#the-orchestrators-own-tools)); **Save each sub-agent's work as a git commit**
+is gone - an agent works on a branch, and taking its work in is a commit ([upgrade notes](reference/upgrade-notes.md#020)).
+**Measure command** is on the [Project page](use/project-page.md#tests-and-git) (**Named by the Orchestrator**, there
+too until 0.2.1, is gone); **How a team's finished branch
 reaches yours** is gone since 0.2.0 - the Orchestrator merges, a branch card's **Open pull request** opens one
 ([upgrade notes](reference/upgrade-notes.md#020)).
 
@@ -253,15 +253,10 @@ spend - see [What stops an agent](agents/step-limits.md).
 | **Stuck after this many minutes with no progress** | An agent that works on after the Orchestrator's answer - one it opened in the background, as work you [leave running](automation/overnight.md) - is told once, then stopped, its work kept, once nothing of its own work has moved for this long: no file of it changed, no agent it opened finished, no failing command passed. A card waiting for you, a command or a model step under way keeps the minutes from running out. 30 unless you change it, a whole number from 5 to 1,440. An agent below an answer that is still at work has 10 minutes ([When an agent moves nothing](agents/step-limits.md#when-an-agent-moves-nothing)); an agent on a CLI has no such clock. |
 | **A background agent runs at most (hours)** | A last resort: an agent that works on after the Orchestrator's answer is stopped after this many hours however it goes, its work kept - an agent on a CLI too, for which it is the only clock - but not while a card of it waits for you. 8 unless you change it, a whole number from 1 to 72; empty: no limit, so such an agent runs until it ends, Stop everything or your provider's limit stops it. |
 
-#### KOLONİ's test runs { #test-runs }
+#### KOLONİ's test runs (gone with Checked) { #test-runs }
 
-Under **More limits** since 0.2.0 (When the work is done › More before), beside the agents' limits: they hold the
-machine's load of `run_checks`' own test runs.
-
-| Setting | What it does |
-|---|---|
-| **KOLONİ's test runs at once** | How many of the test runs KOLONİ makes for `run_checks` go at the same time; the rest wait. 1 unless you change it, a whole number from 1 to 4. More finishes sooner and loads the machine more. The agents' own commands are not counted. See [Checked](use/checked.md#how-many-run-at-once). |
-| **Test processes per run** | How many processes one of KOLONİ's test runs may start, where its runner reads it (pytest-xdist's `-n auto`). 2 unless you change it, a whole number from 1 to 16. The agents' own commands are not limited. |
+**KOLONİ's test runs at once** and **Test processes per run** are gone with Checked: KOLONİ makes no test runs of
+its own; the Orchestrator runs the project's tests itself.
 
 ## Memory and web
 
@@ -346,7 +341,7 @@ At the foot of the Project page: [Delete project](use/project-page.md#delete-pro
 ### What else is there
 
 What belongs to one project - **Commands** (where they run, the secret variables they see), **Tests and git** (the
-project map, Named by the Orchestrator, Measure command), **New chats here
+project map, Measure command), **New chats here
 start with**, **Memory** (also look in the memory of), **Runs without
 asking**, the folder's rules and **Delete project** - is on the [Project page](use/project-page.md), with one Save of
 its own.

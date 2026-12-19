@@ -24,7 +24,6 @@ from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sen
 from app.agent.questions_mixin import USER_TOLD
 from app.agent.summary import _size, compact_at
 from app.agent.words import AGENT_TERMINAL, NATIVE_NEEDS_A_FOLDER, STEERED
-from app.checked import ledger
 from app.db.models import (
     Agent,
     Conversation,
@@ -624,33 +623,42 @@ class LoopMixin:
         made beside the turn - a scan may take its seconds (`project_map.scan`), and the turn
         never waits for it (`_map_told`). Nothing in a chat with no folder."""
         if ctx.root is not None and ctx.run_id not in self._map_tasks:
-            self._map_tasks[ctx.run_id] = asyncio.create_task(self._map_made(ctx, ctx.root, True))
+            self._map_tasks[ctx.run_id] = asyncio.create_task(self._map_made(ctx, ctx.root))
 
-    async def _map_made(
-        self: "AgentRunner", ctx: Ctx, root: str, told: bool = False
-    ) -> dict | None:
-        """The map with the user's test commands (`project_map.edited`) - `told`: and the one list
-        (`proof.test_runs`, "own": the user's map commands beside the CI's), as "runs", which the
-        Orchestrator's brief and a part's agent are told (`project_map.brief`); None on failure."""
+    async def _map_made(self: "AgentRunner", ctx: Ctx, root: str) -> dict | None:
+        """The map with the user's test commands (`project_map.edited`), which the Orchestrator's
+        brief and a part's agent are told (`project_map.brief`, `project_map.told`); None on
+        failure."""
         try:
-            with self._factory() as session:
-                tests = (
-                    session.scalar(
-                        select(Project.test_commands)
-                        .join(Conversation, Conversation.project_id == Project.id)
-                        .where(Conversation.id == ctx.cid)
-                    )
-                    or {}
-                )
-            found = project_map.edited(await asyncio.to_thread(project_map.scan, root), tests)
-            if told:
-                runs = await asyncio.to_thread(self._test_runs, ctx, found, None, "own")
-                # (of the CI's lines, a part's test command is a test line - never its lint)
-                found["runs"] = [one for one in runs if not one.ci or ledger.test_line(one.command)]
-            return found
+            tests = self._test_commands(ctx)
+            return project_map.edited(await asyncio.to_thread(project_map.scan, root), tests)
         except Exception as exc:  # (the map only helps: no turn fails for it)
             log.warning("run %s: no project map: %r", ctx.run_id, exc)
             return None
+
+    def _test_commands(self: "AgentRunner", ctx: Ctx) -> dict[str, str]:
+        """The user's test commands of the chat's project, by part (`Project.test_commands`)."""
+        with self._factory() as session:
+            return (
+                session.scalar(
+                    select(Project.test_commands)
+                    .join(Conversation, Conversation.project_id == Project.id)
+                    .where(Conversation.id == ctx.cid)
+                )
+                or {}
+            )
+
+    def _calls_of(self: "AgentRunner", ctx: Ctx) -> int:
+        """How many tool calls the agent has on record."""
+        with self._factory() as session:
+            return (
+                session.scalar(
+                    select(func.count())
+                    .select_from(ToolCall)
+                    .where(ToolCall.agent_id == ctx.agent_id)
+                )
+                or 0
+            )
 
     def _map_now(self: "AgentRunner", ctx: Ctx) -> dict | None:
         """The turn's map if it is made by now; None: not (yet)."""
@@ -658,11 +666,14 @@ class LoopMixin:
         return task.result() if task is not None and task.done() and not task.cancelled() else None
 
     def _map_told(self: "AgentRunner", ctx: Ctx) -> str | None:
-        """The map's brief as the Orchestrator's first step found it - ready then, or not said
-        this turn - and the same at every later step, so the prompt's prefix holds."""
+        """The map's brief as the Orchestrator's first step found it - not ready then, the user's
+        whole-project test command alone (as a one-part project's) - and the same at every later
+        step, so the prompt's prefix holds."""
         if ctx.run_id not in self._maps:
-            found = self._map_now(ctx)
-            self._maps[ctx.run_id] = project_map.brief(found) if found else None
+            found = self._map_now(ctx) or project_map.edited(
+                {"parts": []}, self._test_commands(ctx)
+            )
+            self._maps[ctx.run_id] = project_map.brief(found)
         return self._maps[ctx.run_id]
 
     async def _loop(self: "AgentRunner", ctx: Ctx, info: ModelInfo) -> tuple[str, str | None]:
@@ -732,7 +743,7 @@ class LoopMixin:
                 self._answer_closing.add(ctx.run_id)  # (it waits for none of them any more)
                 return status, error
             # An answer's end runs nothing by itself - no end check, no fix round: the
-            # Orchestrator's run_checks is its check; a recipe's step or a picked team left is
+            # Orchestrator runs the tests itself; a recipe's step or a picked team left is
             # told, at most as often as `_left_to_do` says.
             if not (ctx.depth or ctx.answering or ctx.discussion):
                 left = self._left_to_do(ctx) if status == "completed" else None

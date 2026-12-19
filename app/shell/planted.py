@@ -1,22 +1,16 @@
-"""Which programs and settings an agent planted: the facts the command gate and the Code style kind
-go by (a command that runs a program an agent wrote goes to a card).
+"""Which programs and settings an agent planted: the facts the command gate goes by (a command that
+runs a program an agent wrote goes to a card, `command_runner._planted`).
 Real paths, casefolded; what the turn wrote on record only."""
 
+import json
 import os
+import re
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
 
-from app.workspace import WorkspaceError, sha256_text
-
-if TYPE_CHECKING:
-    from app.checked.proof_style import Run
-
+from app.workspace import sha256_text
 
 MOST_CONFIG = 256 * 1024  # of a pyproject.toml or setup.cfg read
-WROTE_IT = "this turn wrote in {folder}: no install of the project's"
-WROTE_BARE = "this turn wrote {name} in the folder it runs in"
-OUTSIDE = "its program is not in the project ({program})"
 
 
 def _read(path: Path) -> str:
@@ -28,16 +22,6 @@ def _read(path: Path) -> str:
         return ""
 
 
-# tsc writes nothing: its command line wins over any tsconfig - or one it extends - that is
-# composite, incremental with a `tsBuildInfoFile`, or says `generateTrace` (measured, tsc 5.9: a
-# composite base reached by `extends` wrote its build info where `tsBuildInfoFile` said, outside
-# the project too, until `--composite false` came last; then it type-checks, exit 0).
-TSC_WORDS = (
-    "--noEmit --pretty false --incremental false -p tsconfig.json"
-    " --composite false --generateTrace null"
-)
-
-MOST_EXTENDS = 8
 MOST_TSC_READS = 32
 
 
@@ -87,26 +71,44 @@ def tsc_setting(root: Path, rel: str, read: set[str] | None) -> str | None:
 
 def _json_config(path: Path) -> dict | None:
     """A tsconfig as tsc reads it - with comments, trailing commas and a BOM -, None: not one."""
-    # Here, not at the top: proof_kinds imports browser → command_runner → this module.
-    from app.checked.proof_kinds import _json
+    found = _jsonc(_read(path).removeprefix("\ufeff"))
+    return found if isinstance(found, dict) else None
 
+
+# How deep a tsconfig nests, at most, to be read - a parser recurses: a deeper one is no config
+# anyone writes.
+MOST_DEPTH = 100
+_BRACKET = re.compile(r"[\[\]{}]")
+# (Each one unended - a lone backslash before the end too - runs to the end of its line in one
+# match: never read again from each later quote, which takes time squared. Each repeat is
+# possessive: one that may give back keeps ~140 B of the matcher's stack a character.)
+_QUOTED = r'"(?:[^"\\\n]|\\.)*+(?:"|\\?(?:\n|\Z))'
+_JSON_STRING = re.compile(_QUOTED)
+# Its comments left out, then its trailing commas - a comment between one and its bracket too -
+# its lines kept where they were, its strings as they are.
+_JSONC = re.compile(rf"({_QUOTED})|//[^\r\n\u2028\u2029]*|/\*[\s\S]*?(?:\*/|\Z)")
+_TRAILING = re.compile(rf"({_QUOTED})|,(?=\s*[}}\]])")
+
+
+def _jsonc(text: str) -> object:
+    """JSON with comments and trailing commas, as tsc reads it; None: not that, or nested over
+    MOST_DEPTH, or with NaN / Infinity (no JSON)."""
+    depth = 0
+    for found in _BRACKET.finditer(_JSON_STRING.sub("", text)):
+        depth += 1 if found.group() in "[{" else -1
+        if depth > MOST_DEPTH:
+            return None
+    # (A block comment within a line is a space: `1/**/2` is no 12.)
+    text = _JSONC.sub(lambda m: m.group(1) or "\n" * m.group(0).count("\n") or " ", text)
+    text = _TRAILING.sub(lambda m: m.group(1) or "", text)
     try:
-        found, said = _json(_read(path).removeprefix("\ufeff"), "tsconfig.json")
-    except WorkspaceError:
+        return json.loads(text, parse_constant=_no_constant)
+    except (ValueError, RecursionError):  # (a JSONDecodeError is a ValueError)
         return None
-    return found if said is None and isinstance(found, dict) else None
 
 
-def _package(name: object) -> bool:
-    """Whether a tsconfig's `extends` names a package (`@tsconfig/node20`), not a path."""
-    plain = str(name).replace("\\", "/")
-    return (
-        isinstance(name, str)
-        and bool(name)
-        and not plain.startswith(("./", "../", "/"))
-        and plain not in (".", "..")
-        and not Path(name).is_absolute()
-    )
+def _no_constant(name: str) -> object:
+    raise ValueError(name)
 
 
 def _extended(folder: Path, name: object, root: Path) -> Path | None:
@@ -134,38 +136,9 @@ def _within(path: str, folder: str) -> bool:
     return path == folder or path.startswith(folder.rstrip("\\/") + os.sep)
 
 
-def planted(work: Path, project: Path, run: "Run", written: Iterable[str]) -> str | None:
-    """Why `run`'s program is not run; None: it may be.
-    Its real place is in neither the work's folder nor the project (a link leading out: a copy's
-    `node_modules` and `.venv` are links into the project, so both are its places); or a file the
-    turn wrote (`written`, from the root) is that program, or in the folder it is installed in or a
-    `node_modules` above it (`wrote_program`): a program planted by the turn, whatever case its
-    folder was written in (Windows' and macOS's file systems ignore it) and through any link; or the
-    turn wrote a `node.cmd`, a `python.exe` (a name a shim runs bare) in the folder it runs in. By
-    real paths, casefolded on every system. A program on PATH (ruff's) is no file of the project's.
-    shortcut: what the turn wrote on record only - a file a command made unrecorded is not seen;
-    `proof.unrecorded` says a turn had such a command."""
-    written = list(written)
-    here = _real(work / run.cwd)
-    for rel in written:
-        stem, ext = os.path.splitext(PurePosixPath(rel).name.casefold())
-        if stem in _BARE and ext in RUNNABLE and _real((work / rel).parent) == here:
-            return WROTE_BARE.format(name=PurePosixPath(rel).name)
-    program = run.command.split()[0]
-    if "/" not in program:
-        return None
-    if not any(_within(_real(work / run.cwd / program), _real(root)) for root in (work, project)):
-        return OUTSIDE.format(program=program)
-    place = wrote_program(work, run.cwd, program, written)
-    return WROTE_IT.format(folder=place) if place else None
-
-
 # The folders a tool's program is installed in: an agent's write under one is a program planted.
 INSTALLS = ("node_modules", ".venv", "site-packages")
-# The names a program's shim runs bare (npm's `.cmd` runs `node`) - cmd.exe looked for them
-# in the folder it runs in first (`host.no_cwd_search` stops that where KOLONİ starts it) -, and
-# the endings Windows runs a file by (PATHEXT's, and none).
-_BARE = ("node", "python", "python3", "pythonw", "py")
+# The endings Windows runs a file by (PATHEXT's, and none).
 RUNNABLE = (
     *("", ".exe", ".cmd", ".bat", ".com", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh"),
     ".msc",

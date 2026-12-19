@@ -14,13 +14,10 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 from alembic import command
-from sqlalchemy import select
 
 from app import workspace
 from app.agent.risk_judge_mixin import RiskJudgeMixin, _named_file, _Seen
-from app.checked import test_found
 from app.config import REPO_ROOT
-from app.db.models import Project
 from app.llm import model_native
 from app.shell.commands import search_reason, secret_files
 from app.toolbox.tools import ToolError, plan_write
@@ -753,28 +750,6 @@ def test_a_far_folder_approved_on_its_card_is_never_looked_up_nor_kept_as_the_te
         client, cid, native_app, wait_run, [{"write": "c.py", "content": "y = 2\n"}, {"say": "ok"}]
     )
     assert looked == [], looked
-    assert client.get("/api/projects").json()[0]["tests_found"] == {}
-
-
-def test_a_far_test_folder_an_older_save_kept_is_never_looked_up(
-    native_app,  # noqa: F811
-    wait_run,
-    project_dir,  # noqa: F811
-    monkeypatch,
-):
-    looked = far_looks(monkeypatch, "koloni-far-dev")
-    client, provider, _ = native_app([{"say": "ok"}])
-    cid, run_id = codex_start(client, project_dir, provider)
-    wait_run(client, cid, run_id)
-    old = {"command": "python -m pytest -q", "from": "agent", "at": "2026-11-28T00:00:00+00:00"}
-    with client.app.state.session_factory() as session:
-        (one,) = session.scalars(select(Project)).all()
-        one.tests_found = {test_found.folder_key(FAR_HERE): old}  # (as one was kept then)
-        session.commit()
-    again(
-        client, cid, native_app, wait_run, [{"write": "c.py", "content": "y = 2\n"}, {"say": "ok"}]
-    )
-    assert looked == [], looked
 
 
 # A far file a line runs, by its own path (the local device form on Windows; `//host/...` else).
@@ -824,18 +799,6 @@ def test_full_auto_s_judge_never_looks_up_a_far_file_a_line_runs(
     settled(client, cid, run_id)
     assert looked == [], looked
     assert len(judge.calls) == 1 and executor.started == [], judge.calls
-
-
-def test_a_far_folder_the_orchestrator_names_for_its_tests_is_refused_by_its_name(
-    tmp_path, monkeypatch
-):
-    # (slice 3a: `run_checks`' `tests`, or its answer to the app's question - never kept, never
-    # looked at)
-    looked = far_looks(monkeypatch, "koloni-far-dev")
-    for far in (FAR_HERE, FAR_HERE.replace("\\", "/")):
-        taken, left = test_found.named([{"command": "pytest", "folder": far}], tmp_path)
-        assert (taken, left) == ([], [('"pytest"', test_found.NOT_INSIDE)])
-    assert looked == [], looked
 
 
 def test_migration_0060_goes_up_and_down(tmp_path):
