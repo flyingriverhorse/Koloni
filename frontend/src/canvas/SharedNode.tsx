@@ -80,9 +80,7 @@ export function SharedNode({ id, data }: NodeProps<Node<SharedData & Record<stri
       className="shared-block"
       style={{ '--k': data.colour } as CSSProperties}
       aria-label={
-        data.rows[0]?.kind === 'output'
-          ? `${data.who}: what it made`
-          : `${data.who}: shared, noted, remembered`
+        data.rows[0]?.kind === 'output' ? `${data.who}: what it made` : `${data.who}: shared, noted, remembered`
       }
     >
       {data.who && (

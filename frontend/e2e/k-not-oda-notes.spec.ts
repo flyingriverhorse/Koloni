@@ -1,14 +1,13 @@
 import { expect, type Page, test } from './fixtures'
 import { contrasts, openFreshConversation, say } from './helpers'
 
-// K-not-oda, since 0.2.1: a turn has one notebook. An old chat's turn that ran two teams, as an older server still gives
-// it - its rows, and notes of each team - opens with every note in that one notebook, nothing of the teams said; KOLONİ's
-// note stands apart. One real turn gives a real record; the page is then handed it with the old teams' agents and notes
+// K-not-oda, since 0.2.1: a turn has one notebook. An old chat's turn that ran two teams - their agents and notes, the
+// team rows gone - opens with every note in that one notebook; KOLONİ's note stands apart. One real turn gives a real record; the page is then handed it with the old teams' agents and notes
 // put in it (no model plays a turn like that). Nothing leaves the machine.
 
 type Json = Record<string, unknown>
 
-/** The record of `id`'s chat as an older server gave a chat with a Web app and a Docs team, and their notes. */
+/** The record of `id`'s chat with an old Web app and Docs team's agents, and their notes. */
 async function twoTeams(page: Page, id: string): Promise<Json> {
   const snap = (await (await page.request.get(`/api/conversations/${id}`)).json()) as Json & {
     agents: Json[]
@@ -27,13 +26,7 @@ async function twoTeams(page: Page, id: string): Promise<Json> {
     status: 'completed',
     task: null,
   })
-  const note = (
-    seq: number,
-    agentId: string | null,
-    content: string,
-    team: [string, string] | null,
-    everyone = false,
-  ) => ({
+  const note = (seq: number, agentId: string | null, content: string) => ({
     id: `n${seq}`,
     run_id: run.id,
     agent_id: agentId,
@@ -41,28 +34,19 @@ async function twoTeams(page: Page, id: string): Promise<Json> {
     seq,
     created_at: run.started_at,
     read_by: [],
-    team_id: team?.[0] ?? null,
-    team: team?.[1] ?? null,
-    everyone,
     koloni: false,
   })
-  const row = (team_id: string) => ({ team_id, recipe_id: null, picked_by: 'user', why: null, state: null })
-  const [web, docs]: [string, string][] = [
-    ['web', 'Web app'],
-    ['docs', 'Docs'],
-  ]
   const L = lead.id as string
   return {
     ...snap,
-    conversation: { ...snap.conversation, teams_mode: 'manual', teams: [row('web'), row('docs')] },
     agents: [lead, agent('wl', 'Web app lead', L), agent('wc', 'Coder', 'wl'), agent('dl', 'Docs lead', L)],
     board_posts: [
-      note(1, 'wc', 'web/app.js is mine.', web),
-      note(2, 'wl', 'The API is /v2 from now on.', web, true),
-      note(3, 'dl', 'b.md waits for the API.', docs),
-      note(4, null, 'Keep the words short.', null),
+      note(1, 'wc', 'web/app.js is mine.'),
+      note(2, 'wl', 'The API is /v2 from now on.'),
+      note(3, 'dl', 'b.md waits for the API.'),
+      note(4, null, 'Keep the words short.'),
       {
-        ...note(5, null, 'This turn is done. Done: Web app lead, Coder, Docs lead.', null),
+        ...note(5, null, 'This turn is done. Done: Web app lead, Coder, Docs lead.'),
         koloni: true,
         created_at: run.ended_at,
       },

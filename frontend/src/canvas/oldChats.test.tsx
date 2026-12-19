@@ -169,8 +169,22 @@ test('an old chat’s write to the shared folder is a plain tool call: no card, 
       agent_id: 'coder',
       result: 'written: .koloni/shared/web-app/spec.md',
     })
-    const g = deriveGraph(turn({ toolCalls: [toolCall('s1', 'r', 'spawn_agent', 'running'), wrote] }))
-    expect(g.nodes.some(n => n.kind === 'shared')).toBe(false)
+    const state = turn({
+      messages: [userMessage('r', 'build the items page'), assistantMessage('m', 'r', 'On it.')],
+      toolCalls: [toolCall('s1', 'r', 'spawn_agent', 'running'), wrote],
+    })
+    expect(deriveGraph(state).nodes.some(n => n.kind === 'shared')).toBe(false)
+    // In the chat: a plain row of its tool, by its name.
+    const { container } = render(
+      <MessageList
+        state={state}
+        onRemoveQueued={() => {}}
+        onOpenChange={() => {}}
+        onDecide={vi.fn()}
+        onDecideCommand={vi.fn()}
+      />,
+    )
+    expect(container.textContent).toContain('write_shared')
     expect(get).not.toHaveBeenCalled()
   } finally {
     get.mockRestore()

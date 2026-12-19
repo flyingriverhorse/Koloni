@@ -360,10 +360,7 @@ function summaryOf(tools: number, commands: number, files: number, subAgents = 0
 /** How much of the last thing said a talk line shows. */
 const LAST_CHARS = 32
 
-export function deriveGraph(
-  state: ConvState,
-  outputs: View[] = [],
-): { nodes: GraphNode[]; edges: GraphEdge[] } {
+export function deriveGraph(state: ConvState, outputs: View[] = []): { nodes: GraphNode[]; edges: GraphEdge[] } {
   const nodes: GraphNode[] = []
   const edges: GraphEdge[] = []
   const link = (source: string, target: string, active: boolean, spawn = false) =>

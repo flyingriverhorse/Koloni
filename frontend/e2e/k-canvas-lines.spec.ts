@@ -3,13 +3,12 @@ import { openFreshConversation, say, settled, shot } from './helpers'
 
 // K-canvas-dili (mockup W): lines on the canvas. One real turn gives a real record; the page is then handed that record
 // with agents and their talk put in it (as the server gives them - no model plays a turn like that). `twoTeams` is an
-// old chat's, of two teams and a recipe, as an older server gave it: since 0.2.1 its agents are a tree like any. Nothing
-// leaves the machine.
+// old chat's agents of two teams (their team rows gone in 0.2.1): a tree like any. Nothing leaves the machine.
 
 type Json = Record<string, unknown>
 const at = '2026-10-26T14:26:00Z'
 
-/** The record of `id`'s chat with the two teams in its turn. */
+/** The record of `id`'s chat with the two old teams' agents in its turn. */
 async function twoTeams(page: Page, id: string): Promise<Json> {
   const snap = (await (await page.request.get(`/api/conversations/${id}`)).json()) as Json & {
     agents: Json[]
@@ -38,52 +37,10 @@ async function twoTeams(page: Page, id: string): Promise<Json> {
     content,
     created_at: at,
   })
-  const step = (sid: string, name: string, state: string, group = false) => ({
-    id: sid,
-    name,
-    state,
-    round: sid === 'build' ? 1 : 0,
-    own_check: false,
-    left_out: [],
-    group,
-  })
-  const row = (team_id: string, team: string, recipe: string, agents: string[], steps: Json[], passes: Json[]) => ({
-    team_id,
-    recipe_id: null,
-    picked_by: 'user',
-    why: null,
-    state: { run_id: run.id, team, recipe, status: 'running', why: null, steps, agents, ended_ready: false, passes },
-  })
   const L = lead.id as string
   return {
     ...snap,
     runs: [run],
-    conversation: {
-      ...snap.conversation,
-      teams_mode: 'manual',
-      teams: [
-        row(
-          'web',
-          'Web app',
-          'Feature',
-          ['wl', 'ui', 'wc', 'sec', 'uir', 'cr', 'wc2', 'cr2', 'wc3'],
-          [
-            step('spec', 'Spec', 'done'),
-            step('build', 'Build', 'now'),
-            step('reviews', 'Reviews', 'done', true),
-            step('end', 'You', 'next'),
-          ],
-          [
-            { part: 'build', agents: ['ui', 'wc'] },
-            { part: 'reviews', agents: ['sec', 'uir', 'cr'] },
-            { part: 'build', agents: ['wc2'] },
-            { part: 'reviews', agents: ['cr2'] },
-            { part: 'build', agents: ['wc3'] },
-          ],
-        ),
-        row('api', 'Backend / API', '', ['bl', 'bc', 'bt'], [], []),
-      ],
-    },
     agents: [
       { ...lead, status: 'running' },
       agent('wl', 'Web lead', L, 'waiting'),

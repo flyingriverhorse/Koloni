@@ -394,14 +394,12 @@ test('a note’s row opens the Notes tab at that note, on its own turn’s noteb
 
 // --- one notebook a turn, and KOLONİ's note (K-not-oda) ----------------------------------
 
-test('an old chat’s turn whose notes were by team is one notebook; KOLONİ’s note stands apart', () => {
-  // (An older server still sends a note's team: the page reads none of it.)
-  const old = { team_id: 'web', team: 'Web app' } as never
+test('a turn’s notes are one notebook; KOLONİ’s note stands apart', () => {
   const teamed = convState({
     runs: [{ ...run('r', 'completed'), ended_at: '2026-10-05T10:09:00Z' }],
     agents: state.agents,
     boardPosts: [
-      note('n1', 'r', { agent_id: 'coder', content: 'web/app.js is mine', ...(old as object) }),
+      note('n1', 'r', { agent_id: 'coder', content: 'web/app.js is mine' }),
       note('n3', 'r', { agent_id: 'lead', content: 'Docs: wait for the API' }),
       note('n5', 'r', {
         agent_id: null,
@@ -420,6 +418,6 @@ test('an old chat’s turn whose notes were by team is one notebook; KOLONİ’s
   expect(koloni).toHaveTextContent('KOLONİ')
   expect(koloni).toHaveTextContent('written as this work ended, for the next answer')
   expect(screen.getByText('Docs: wait for the API').closest('.channel-message')).not.toHaveClass('note-koloni')
-  // An old team's note is for every agent of its turn, as any note is.
+  // A note is for every agent of its turn.
   expect(readLine(teamed, teamed.boardPosts[0])).toBe('handed to 0 of 2 · not yet to Orchestrator, Tester')
 })

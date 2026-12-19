@@ -320,10 +320,7 @@ export function CanvasView({
   const topic = state?.topics.find(one => one.id === topicId && one.trigger_id === null) ?? null
   // K-ortak-klasor: the shared folder - what of it an old chat's turn wrote is on the cards (K-shared-bagli).
   const outputs = useOutputs(state)
-  const whole = useMemo(
-    () => (state ? deriveGraph(state, outputs) : { nodes: [], edges: [] }),
-    [state, outputs],
-  )
+  const whole = useMemo(() => (state ? deriveGraph(state, outputs) : { nodes: [], edges: [] }), [state, outputs])
   const own = useMemo(() => oneTurn(whole, current), [whole, current])
   // Groups the user opened or closed by hand; the rest open and close by what they are doing.
   const [folds, setFolds] = useState<Folds>(() => (conversationId ? readFolds(conversationId) : {}))

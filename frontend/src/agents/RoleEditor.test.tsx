@@ -705,7 +705,6 @@ const history = {
   lead_turns: 0,
   jobs_limit: 200,
   roles: [{ name: 'Reviewer', done: 1, failed: 0, running: 0 }],
-  recipes: [],
   jobs: [],
 }
 /** 0.1.0-ui: a role's record is on the page's History tab, under its jobs, once the list is of that role. */
