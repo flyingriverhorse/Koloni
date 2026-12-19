@@ -260,17 +260,6 @@ messages.
 - A command row that names an agent's own tree by its full path may still say "Names .koloni…" on
   the page, though it ran with no card: the page reads the line again without knowing whose tree it
   is.
-- A push that waits for the tests ("push it when the tests pass") waits for your card where tests
-  went away in what it sends ([The last passing run](../use/checked.md#the-last-passing-run)). What
-  it sends is read from this repository's own record of the remote (its `origin/…` branches), not
-  from the remote itself: a command that rewrites that record can hide what went away. The push
-  itself still asks the remote.
-- After a rebase onto a newer commit of the remote, a fall in the count of tests that was noted
-  before that commit is no longer said to the push. Test files removed are still said: they are
-  read from the commits themselves.
-- Tests deleted inside a file, before any passing run KOLONİ recorded, leave no count that fell:
-  only a removed test file says so. Answers from before this release recorded no numbers for a
-  fall in the count, so a push reads nothing from them.
 
 ### An agent's branch that is yours alone { #an-agents-branch-that-is-yours-alone }
 
@@ -537,11 +526,9 @@ messages.
   known by how it is spelt there (a short name is not). A link inside a free folder is written through
   as it is spelt: KOLONİ does not resolve it when it reads the line.
 - Commands cannot be given input while they run.
-- KOLONİ does not guess a project's test command from its files (since 0.1.11). A project with no
-  command of yours on the map, no approved CI line and none the Orchestrator named yet runs no
-  tests: its Checked section says "No test command" and its checks are "not complete" until the
-  Orchestrator names one (through `run_checks`) or you write one on the project map. A
-  command the Orchestrator named is what it read in the project, and may be wrong.
+- KOLONİ does not guess a project's test command from its files (since 0.1.11), nor keeps one the
+  Orchestrator named (since 0.2.1). With no command of yours on the project map, the Orchestrator runs
+  the tests as it reads the project's own files run them, and may be wrong: write yours on the map.
 - A command can write git's hooks and config of the project (`.git/hooks`, `.git/config`). Nothing puts them back since
   0.2.0, such a change shows in no record and not in `git status`, and git on this machine runs a
   planted hook at the next commit in the project: the Orchestrator's git tool's, or your own **Commit**
@@ -564,9 +551,6 @@ opened, or the network), or never ends, for being slow or silent - a command at 
   and money › More limits) does. With that emptied, nothing but your Stop ends it.
 - **A sub-agent** whose command hangs is not stopped as idle; the limits above apply to one that works on
   after its answer.
-- **KOLONİ's own test run for `run_checks`** runs until it ends, you press **Stop this check**, or **Stop
-  everything**. Meanwhile it holds one of **KOLONİ's test runs at once** (Settings › Limits and money ›
-  More limits, 1 by default): another waits for the machine until it is free.
 - **Codex run Native**: one of its own commands that hangs holds its answer (above).
 - With Copilot as a session, how long Copilot waits for one of KOLONİ's tools is not measured: it may give up on a
   long command.

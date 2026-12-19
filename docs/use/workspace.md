@@ -232,8 +232,8 @@ that agent and its `read_status` say where the work is, how many files, and what
   decides. A file that cannot be written says why, and the rest go in. What Take in wrote is in your
   folder, not committed: commit it with git ([Committing](#committing)).
 - **Test**: no test runs before the card (0.2.0) - the agent's own report says what it ran, and the
-  Orchestrator runs your project's tests with `run_checks` once the work is in. A card from 0.1.13 that
-  stored the check KOLONİ ran then still shows it, as it was. See [Checked](checked.md#what-run_checks-runs).
+  Orchestrator runs your project's tests itself once the work is in. A card from 0.1.13 that
+  stored the check KOLONİ ran then still shows it, as it was.
 - **Discard** deletes the card's folder. What Take in took before stays in your project.
 - **Held back for a secret**: a file of the copy that holds a secret you gave on a card in that work - in its
   content (UTF-8 or UTF-16 little-endian) or its name - or that could not be read to look for one, is not taken
@@ -251,19 +251,6 @@ A team's recipe keeps its work on its lead's branch, on that lead's card, until 
 
 *A team's work waits under **Ready to take in** until it is taken in. (The picture is older than 0.2.0: it
 shows the **Teams' work is ready** card, which is gone; a recipe's work now waits on its lead's branch card.)*
-
-### Trying several agents' work together
-
-Two agents' work can break each other once both are in.
-While the work of two or more of its agents waits on their cards - a branch's Merge card or a kept
-card - and the project has a test command of its own, the Orchestrator of an API model can try them
-together first (**try_changes_together**): KOLONİ brings their changes, in the order it names them,
-into a temporary copy of the project - a file two of them changed merged line by line, by git - and
-runs the project's tests there. It answers "green", "red" (with the end of what failed),
-"conflict" (which file, and whose lines clash - nothing is resolved and no test runs) or "not
-complete". Your project, the agents' branches and copies and their cards stay as they were: taking the
-work in is still card by card, and the temporary copy is removed every time. See
-[Built-in tools](../tools/built-in.md).
 
 ### Two agents and one file
 
@@ -287,7 +274,7 @@ request lets KOLONİ push the branch; it never merges one. **Merge** is always o
 say - after a restart, or with your project changed since, too: git decides, and where it does not merge the card says
 why (**Copy by hand** is a [kept card's](#taking-work-in) alone). **Keep this branch after merging** keeps the branch. No test of KOLONİ's runs
 before the card asks (0.2.0): the agent's report says which tests it ran, and the Orchestrator runs your
-project's tests with `run_checks` once the work is in ([Checked](checked.md#what-run_checks-runs)).
+project's tests itself once the work is in ([The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools)).
 In every answer but a plan's a finished branch always waits on its card and holds nothing open
 ([below](#a-finished-branch-waits-on-its-card-0114)) - also in one KOLONİ starts on your click (a noted
 decision's Change applied later, Not done's Allow) and in an older version's To-do task's: KOLONİ merges no
@@ -352,7 +339,7 @@ folder - a worktree holding files git does not have keeps its folder on disk, an
 title and description - are the Orchestrator's: ask for your own ("merge it with the message: …") and it uses them,
 but for invisible signs and a secret KOLONİ masks; left to it, KOLONİ titles the merge "Merge koloni/…: " and the task's first line, cut at a word
 ([the words it goes in with](../tools/built-in.md#take-in)). Your own **Discard** is unchanged. No test runs before
-it goes in: the Orchestrator judges by the agent's report and runs `run_checks` once it is in. Where the branch does not merge cleanly, `take_in` says so and what to do: the
+it goes in: the Orchestrator judges by the agent's report and runs the project's tests itself once it is in. Where the branch does not merge cleanly, `take_in` says so and what to do: the
 Orchestrator tells the agent to go on, KOLONİ merges your branch into the agent's branch first, the agent
 puts the files that clash together, and its next card merges. Told to go on, an agent goes on in its own worktree,
 nothing in it touched - its card is withdrawn until it is done.

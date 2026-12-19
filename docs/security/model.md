@@ -55,12 +55,6 @@ way, and where that ends.
   team lead's worktree; the Orchestrator decides what of it goes into the project. With Plan first on, a
   `/candidates` answer writes a plan: its candidates may only read, and its Orchestrator only read and
   open, watch and stop them.
-- A drop in tests is said by KOLONİ, never by the agent: a whole suite that passes with fewer tests,
-  or more skipped, than at the last passing run says so in its own line, whatever the agent's answer
-  says. It is a fact, not a failure - the Orchestrator and you judge it. A push that waits for the
-  tests gets its card where tests went away in what it sends: test files its commits remove, or a
-  count that fell on record since what they start from, whichever answer or command did it
-  ([The last passing run](../use/checked.md#the-last-passing-run)).
 - KOLONİ has no sandbox of its own: an agent's commands run on this machine, as you (since 0.2.1 they
   cannot be run in Docker). What stands in front of them is the command gate, the judge and the
   permission level. KOLONİ has no wall at Full auto: a command reaches whatever the account KOLONİ runs as
@@ -133,14 +127,12 @@ run** covers only a plain command. A rule never covers:
   runner's `--with` or `--package`, `bash -c`): the line is asked as if no rule matched
   ([the full list](../use/permissions.md#what-a-rule-never-covers)).
 
-KOLONİ's own test line is a command too. The one you wrote on the project map is yours, and runs with
-no card. One the Orchestrator named (since 0.1.11) is not - and KOLONİ guesses none: it is read as
-data (one plain line, a folder inside the project), and it goes to [Full auto's judge](../use/permissions.md#full-autos-judge) as an agent's command does. What still waits for any line is in
-[Checked › Asking](../use/checked.md#asking) - one that asks at every level (a delete, a send, a
-shell), one that reaches the internet while web is off. Be clear about what that is worth: a test run executes the
-project's test code, and an agent may have written that code - a `conftest.py`, a test
-file, a script the line calls. The judge reads the line and what the agent did, not every file the
-run loads; it is a model, not a wall ([Checked › Asking](../use/checked.md#asking)).
+A test line is a command too. The one you wrote on the project map is yours, and runs in its part's folder with
+no card; any other test line an agent runs - the Orchestrator's too - is its own command, held as any command is
+(a plain test runner is ordinary work; the rest goes to [Full auto's judge](../use/permissions.md#full-autos-judge)).
+KOLONİ guesses none, and since 0.2.1 runs none of its own. Be clear about what that is worth: a test run executes the project's test code, and an agent may
+have written that code - a `conftest.py`, a test file, a script the line calls. The judge reads the line and what the
+agent did, not every file the run loads; it is a model, not a wall.
 
 [Disposable deletes](../use/permissions.md#disposable-deletes), off until you allow them, are no rule:
 KOLONİ checks each one as it is asked, and fails closed - git that does not answer, a link, a folder
@@ -402,7 +394,7 @@ What is not framed:
   commands, a skill's script, Web requests and any MCP server's tool (Remember and the To-do's tools
   stay: they wait for your OK). **Stop** on one agent is yours from the app's
   own page; the Orchestrator's `stop_agent` stops only an agent at work in its own chat - one of this
-  message's work, or one still working on after an earlier answer -, never KOLONİ's own checks. A background agent's desktop notice says only its name and how it ended
+  message's work, or one still working on after an earlier answer -, never a step of a team's recipe. A background agent's desktop notice says only its name and how it ended
   ([Talking while agents work](../use/talk-while-agents-work.md)).
 - **The Orchestrator's own tools beside its agents** (0.1.11). `agents_at_work` reads only its chat's
   agents at work; their last words come back quoted, cut and masked. `ask_advisor` sends the Orchestrator's

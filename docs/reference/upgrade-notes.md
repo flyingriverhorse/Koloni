@@ -114,7 +114,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   commands on it, or run it on another provider - every ready recipe's Review step on agy needs that.
   On agy in either mode it is looked at as any agy agent that may change the project, so a file
   someone else changes in the project while it runs can be put down to it
-  ([The review](../use/checked.md#the-review)).
+  ([Roles](../agents/roles.md#a-roles-panel)).
 - **KOLONİ runs no test of a candidate's.** A step of Candidates or Evolve, and `/candidates` or `/evolve` in a
   chat, no longer run the project's tests in each candidate's copy: a candidate whose change breaks a test is no
   longer out of the pick for it, and "tests passed" no longer ranks one above another. The pick goes by the score,
@@ -321,7 +321,7 @@ style checks passed - and opens no Reviewer: the Orchestrator opens one for a bi
 change, and you can ask for a review in words. Where no check ran after a change, **Checked** says "Not
 checked: no check ran after this answer's change (run_checks was not called)": say "run the tests".
 This holds for every answer - a To-do task you ask about, a decision's Change applied later, Not done's
-**Allow**, a recipe's work too ([What KOLONİ checked](../use/checked.md)).
+**Allow**, a recipe's work too ([What KOLONİ checked](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md)).
 
 **Plan first's work goes the same way.** The work of a plan you approve, and the answer **Change and redo**
 starts, run as a message you write does: agents on branches of their own, in the background where they
@@ -461,7 +461,7 @@ run" - in **Checked** and in `run_checks`' answer; a test file the work deleted 
 file removed: …". In 0.1.13 such a drop failed unless the agent's answer named the tests; now nothing fails
 and nothing is sent back - the Orchestrator and you judge it - and that run is the last passing one from then
 on. A push that waits for the tests ("push it when the tests pass") waits for your card where tests went away
-in what it sends ([The last passing run](../use/checked.md#the-last-passing-run)).
+in what it sends ([The last passing run](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#the-last-passing-run)).
 
 **A knowledge card has no Not known yet tab.** A learning you click no longer ends by asking its guide
 questions made from its own headings: it ends with its guide, and spends nothing more. What a guide listed
@@ -474,16 +474,16 @@ does not have, and nobody misses there):
   0.2.0) and a recipe's Checks step, and the check that a Word file opens: such a file is said
   "not checked: only Markdown and plain text are read" with the documents, never sent back. Have
   your project's own check read them - its test command, or a CI line under **Run these**
-  ([Documents, config files and scripts](../use/checked.md#documents-config-files-and-scripts)).
+  ([Documents, config files and scripts](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#documents-config-files-and-scripts)).
 - **Pages' accessibility read** - alt text, names, contrast, aria-hidden: **Pages** still opens a
   changed page at three widths for console errors and sideways scrolling. Ask the **Accessibility
-  reviewer** where a page's accessibility matters ([Pages](../use/checked.md#pages)).
+  reviewer** where a page's accessibility matters ([Pages](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#pages)).
 - **The live try** - a changed tool's `--help`, the Tester KOLONİ opened by itself on a big change of
   screens, the dev server it started for it. The Orchestrator opens the **Tester** as any sub-agent
   when a change should be tried like a user would.
 - **A test for the change** (off unless ticked): no turn is asked for a test at its end. An agent that
   writes and runs code is told to add or update a test for its change, or say why none fits
-  ([New and removed tests](../use/checked.md#new-and-removed-tests)).
+  ([New and removed tests](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#new-and-removed-tests)).
 
 A setting or a recipe saved with one of these boxes reads as before, the box left out; a turn on
 record from before still shows its rows.
@@ -495,7 +495,7 @@ Models page by itself. If you had it
 on, nothing runs it any more, and since 0.2.0 no fix round runs at all (below).
 The Orchestrator may open a stronger agent itself (`spawn_agent` with `tier: strongest`), and you can ask
 it to. Your saved choice stays in the database and is not read; a turn on record from before still shows
-its rows, a ladder row as its text ([Checked](../use/checked.md)).
+its rows, a ladder row as its text ([Checked](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md)).
 
 **KOLONİ's end check, its Fix rounds and Fix it are gone.** Before 0.2.0 some answers - a To-do or story
 task's, a decision's Change applied later, Not done's **Allow**, **Fix it** itself, a **Change and redo**
@@ -512,7 +512,7 @@ Settings. `POST
 plain answer, and that work stays on its own card. An older chat opens as before: its Checked rows of the
 end check ("Sent back to fix: …", "Still failing after 2 fix rounds …", "Not taken in: …") read as
 history with no button, and work held in a copy waits on its own card under **Ready to take in**, with
-**Take in** and **Discard** ([Checked](../use/checked.md)).
+**Take in** and **Discard** ([Checked](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md)).
 
 **After a change and a chat's Test and review changes are gone.** Settings › When the work is done › **After a
 change** (Test and review, Tests only, Nothing), the **Test and review changes** switch in a chat's permission level
@@ -537,7 +537,7 @@ but only where it sends that field - choosing After a change, the level menu's *
 Checks node's **Off for this chat**; its other saves go through. Reload it. **Check by kind of work** moved to
 Settings › How agents work › **More**, and **KOLONİ's test runs at once** and **Test processes per run** to Settings ›
 Limits and money › **More limits**; what you saved in them is kept ([What run_checks
-runs](../use/checked.md#what-run_checks-runs)).
+runs](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#what-run_checks-runs)).
 
 **When the work is done is gone, with Save each sub-agent's work as a git commit.** The section's last row, **Save
 each sub-agent's work as a git commit**, and its note on what runs before a sub-agent's work is added are removed, and
@@ -564,7 +564,7 @@ every **Take in** and **Merge**, and the server refuses each (`choices` or `file
 
 **No bug-fix check by your words.** A turn whose request said fix, bug, broken or error no longer runs its
 new test alone on the old code: ask for a test that fails first, or use the ready **Bugfix** recipe, whose
-**Reproduce it** step checks it ([A bug fix](../use/checked.md#a-bug-fix)).
+**Reproduce it** step checks it ([A bug fix](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#a-bug-fix)).
 
 **No "Add to Project notes?" card at the end of an answer.** The lines you added from it stay in the
 Project notes box, and the Orchestrator is given them as before; an offer that still waited when you
@@ -683,7 +683,7 @@ work waits on its lead's branch card - see [0.2.0](#020).)
 **A test run that timed out is not run again while you watch.** Of a turn's wait for its tests, a run now
 loses only the time it waited for another of KOLONİ's test runs or for work that holds its copy, so one that
 had its whole wait and ran past it is not waited for again in the next turn you watch
-([How long it waits](../use/checked.md#how-long-it-waits)).
+([How long it waits](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#how-long-it-waits)).
 
 **A question Codex left open as its turn ended** while a card of its waited is no longer lost: it is asked
 once the card is done, and Codex starts again with your answer. A second question behind it is refused on
@@ -700,7 +700,7 @@ below): look at Your preferences once and keep what is yours ([Memory](../memory
 **A Reviewer's or Tester's look needs its verdict line.** Its verdict is read from one exact line,
 `Verdict: MERGE` or `Verdict: HOLD`; "LGTM", "APPROVE" or a verdict in its prose no longer count. A look with
 no such line and no blocking finding is no pass: the change is held for you ("Review gave no verdict line
-(…)"); KOLONİ asks the Reviewer and the Tester for the line ([The review](../use/checked.md#the-review)).
+(…)"); KOLONİ asks the Reviewer and the Tester for the line ([The review](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#the-review)).
 
 At its first start the database is upgraded by its migrations after KOLONİ copies it to `runtime/data/backups/`.
 
@@ -1010,7 +1010,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   on, and **A test for the change** is a new box, off. A turn that wrote a page says "Not checked:
   pages switched off for this project", and one that changed code and no test says "Not checked: a
   test for the change switched off for this project". Tick them to have them as before (see
-  [What KOLONİ checked](../use/checked.md#new-and-removed-tests)). Nothing in the database changes.
+  [What KOLONİ checked](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#new-and-removed-tests)). Nothing in the database changes.
 - **Project notes are Memory's.** At the first start the database is upgraded (migration 0196), after
   KOLONİ copies it to `runtime/data/backups/`: where the Orchestrator had a project's **Project notes** on
   (Agents › **Lead** › **Knowledge**), their lines, as the folder's
@@ -1066,7 +1066,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   each sub-agent's report** and the observations kept on agents are deleted, and an agent's window no
   longer shows one. What the Orchestrator was told then stays in its chat. A role of your own named
   "Observer" stays as it is. What a sub-agent's record shows is in **Checked** and **No file changed**
-  (see [What KOLONİ checked](../use/checked.md)). To go back to 0.1.9, stop KOLONİ, return to 0.1.9 and
+  (see [What KOLONİ checked](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md)). To go back to 0.1.9, stop KOLONİ, return to 0.1.9 and
   put that copy back in place of `runtime/data/koloni.db`.
 - **Triggers are gone.** At the first start the database is upgraded (migration 0189), after KOLONİ
   copies it to `runtime/data/backups/`: your triggers, their runs, their record and the triggers agents
@@ -1152,7 +1152,7 @@ meaning's vectors, the eight ready teams - comes back only with such a copy, put
   trigger's turn it is not run. See [What a rule never covers](../use/permissions.md#what-a-rule-never-covers).
 - **Work in a copy whose check by kind of work still fails** (a page, a document, a config file, a script)
   is no longer taken in, at any level: press **Take in anyway** or **Fix it**. See
-  [What KOLONİ checked](../use/checked.md#what-each-line-means).
+  [What KOLONİ checked](https://github.com/flyingriverhorse/Koloni/blob/v0.2.0/docs/use/checked.md#what-each-line-means).
 - **Kept working copies** are now listed in Settings › The app › [Your data](../settings.md#your-data). A
   trigger over its budget kept one at each run: discard what you no longer need.
 - **Longest command**: every project keeps 10 minutes. Raise it in Settings › The app ›

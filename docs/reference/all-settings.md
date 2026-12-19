@@ -15,8 +15,7 @@ This project and The app are gone). See [Settings](../settings.md).
 | **Memory and web** | Search address (SearXNG) · Otherwise search with · Let agy search too · Knowledge reads at most (files) · Knowledge reads at most (MB) |
 | **Notifications** | Show a desktop notification |
 
-Under **More**, closed until you open it: in How agents work, **Summarise a long context at (%)**, **Check by kind of
-work**, the **Advisor model**, **New preferences from your words**, **Show experimental features** and your slash commands (**Name** and the
+Under **More**, closed until you open it: in How agents work, **Summarise a long context at (%)**, the **Advisor model**, **New preferences from your words**, **Show experimental features** and your slash commands (**Name** and the
 rest; where the open chat has a folder); in When you're asked, **When the judge finds a command risky**, **Agents may
 delete what is disposable without asking**,
 **Longest command (minutes)**, **Hide secret files from commands** and **Planted test key (canary)**; in Limits and money
@@ -38,10 +37,10 @@ Where the sections were before (Ctrl+K finds them by either name):
 | Runs without asking | the Project page (0.1.11; When you're asked in 0.1.10) |
 | Checks and git | When the work is done - gone in 0.2.0 |
 | This folder | the Project page (0.1.11) |
-| The app › Agents (before 0.1.11) | How agents work, When you're asked (Judge model), Limits and money › More limits (test runs since 0.2.0, unattended limits; steps gone in 0.2.0), Memory and web › More (knowledge) |
-| When the work is done (gone in 0.2.0) › More | Check by kind of work: How agents work › More; the test runs: Limits and money › More limits |
+| The app › Agents (before 0.1.11) | How agents work, When you're asked (Judge model), Limits and money › More limits (unattended limits; test runs from 0.2.0, gone in 0.2.1; steps gone in 0.2.0), Memory and web › More (knowledge) |
+| When the work is done (gone in 0.2.0) › More | Check by kind of work: How agents work › More; the test runs: Limits and money › More limits - both gone in 0.2.1, with Checked |
 | When the work is done › Save each sub-agent's work as a git commit | gone in 0.2.0: taking a branch's work in is a commit ([upgrade notes](upgrade-notes.md#020)) |
-| When the work is done › After a change · Test and review changes (the level menu's) | gone in 0.2.0: the Orchestrator judges when to run the checks ([Checked](../use/checked.md#what-run_checks-runs)) |
+| When the work is done › After a change · Test and review changes (the level menu's) | gone in 0.2.0: the Orchestrator judges when to run the tests ([its own tools](../tools/built-in.md#the-orchestrators-own-tools)) |
 | This chat (before 0.1.11) | where each is used: under the message box, Teams for this chat, the folder button, a page's preview, the Project page ([a chat's own settings](../settings.md#this-chat)) |
 
 ## The Project page

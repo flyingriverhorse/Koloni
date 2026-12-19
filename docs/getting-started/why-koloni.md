@@ -12,8 +12,8 @@ use, and the models you choose, in one place on your own machine, and shows you 
   key, or a model server on your own machine, side by side. Each agent shows the provider and model it
   really ran on.
 - **Evidence, not a story.** The canvas draws every answer from the record: the agents, their tools,
-  commands and the files they changed, with real diffs. Under an answer, **Checked** says which tests
-  passed, failed or did not run; the Orchestrator decides what to do about it. A value KOLONİ does not know
+  commands and the files they changed, with real diffs. Each command an agent ran has its own row with how
+  it ended, and under a sub-agent's report KOLONİ says what it did from its record. A value KOLONİ does not know
   is shown as unknown.
 - **You decide.** Before anything risky, an agent asks you on a card. The permission level sets how much
   runs without asking.

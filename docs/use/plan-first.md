@@ -41,11 +41,11 @@ Your click starts the work, and it runs as a message you write does (0.2.0):
 - An agent's finished work waits on its card. The Orchestrator takes it in with `take_in` when it
   judges it ready, unless it reads that you want to look first or that it should not go in yet:
   it reads the chat - your request, and the plan you approved as the work's message - and
-  KOLONİ does not check which. It runs the project's main check with `run_checks` once the work is
+  KOLONİ does not check which. It runs the project's tests itself once the work is
   together. Or use the card's buttons ([Sub-agents](permissions.md#sub-agents)).
 - Nothing runs by itself at the end of an answer: no end check, no fix rounds, no stronger model
   taking over (before 0.2.0 the plan's work was checked at its end and failing work sent back in
-  rounds). Say "run the tests" and it does. See [Checked](checked.md).
+  rounds). Say "run the tests" and it does. See [The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools).
 - Whose words count: the request you typed - the message the plan answers - is your word in the
   work, as a message is in a plain chat: "Add a CSV export and push it to origin." lets the push go
   at Full auto as it would there (Full auto's judge and the push question, both). The plan's words

@@ -93,7 +93,7 @@ KOLONİ's own words, as they appear on screen.
 : Before 0.2.0, the locked last step 🔒 of every recipe: what KOLONİ checked at the recipe's end, and its
   Fix rounds. Gone since 0.2.0: the editor draws none, and a recipe saved with one keeps its `checks` as it
   was, read by nothing ([Formats](formats.md#recipes)). The steps' agents run their tests, and the
-  Orchestrator runs the main check, `run_checks`, once it takes the work in.
+  Orchestrator runs the project's tests itself once it takes the work in.
 
 **Compare**
 : Gone since 0.1.12 (one message to two models side by side). Old comparisons still show in their chats;
@@ -273,11 +273,9 @@ KOLONİ's own words, as they appear on screen.
   is one line where it was; what was said in it is kept in KOLONİ's record.
 
 **run_checks**
-: The Orchestrator's tool that runs the project's main check - your test command and the checks by kind of
-  work that are on - on the work as it is, and answers green, red or not complete. It only measures: it
-  holds nothing back, sends nothing back, takes nothing in and opens no Reviewer. The Orchestrator calls it
-  once the work is together; its lines are the answer's **Checked** section. See
-  [What run_checks runs](../use/checked.md#what-run_checks-runs).
+: Until 0.2.1, the Orchestrator's tool that ran KOLONİ's own checks of the work - the tests and the checks by kind
+  of work - and wrote the answer's **Checked** section. Gone with them: the Orchestrator runs the project's tests
+  itself and says what ran ([its own tools](../tools/built-in.md#the-orchestrators-own-tools)).
 
 **Scout**
 : The built-in role that keeps watch on the To-do list: it splits vague tasks, asks what is
@@ -322,7 +320,7 @@ KOLONİ's own words, as they appear on screen.
   and a steering file (but an instruction file or one under `.github/`) always wait for your click; a root lockfile goes
   in, its fact told. `take_in` can also send the work as a pull request or discard it (0.2.1: its `way`) - a discard
   keeps the branch in git and removes only its worktree folder. No test of KOLONİ's runs before it: the agent's
-  report says which tests it ran, and the Orchestrator runs `run_checks` once the work is in. To take it back
+  report says which tests it ran, and the Orchestrator runs the project's tests once the work is in. To take it back
   out, say so: the Orchestrator's git tool reverts the commit (`revert`). See
   [Sub-agents](../use/permissions.md#sub-agents).
 

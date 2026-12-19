@@ -5,7 +5,7 @@ The permission level decides what agents may do without asking you first. Since 
 ([upgrade notes](../reference/upgrade-notes.md#021)). It stands in the message box's row as two comb cells and its
 name; a click opens its menu - the level, with its line, "Changes and commands run; harmful ones ask, risky ones as
 Settings says", [Full auto's judge](#full-autos-judge) and **Plan first**. (Its **Test and review changes** switch is
-gone since 0.2.0: when to run the checks is the Orchestrator's - [Checked](checked.md#what-run_checks-runs).) Every
+gone since 0.2.0: when to run the tests is the Orchestrator's - [its own tools](../tools/built-in.md#the-orchestrators-own-tools).) Every
 chat is at Full auto: one you start, one KOLONİ opens itself (**Plan it in a chat**), and one asked for by a request
 that does not come from KOLONİ's own page. KOLONİ takes a message only from its own page: one sent from anywhere else -
 a program on your machine, an agent's command - is refused
@@ -459,8 +459,8 @@ nothing waits on a card.
 
 - No test runs before the card (0.2.0): KOLONİ no longer runs the tests a sub-agent wrote before its
   work goes in, and no card asks to run one. The sub-agent runs the tests near its change itself and
-  its report says how they went; the Orchestrator runs your project's tests with `run_checks` once the
-  work is in ([Checked](checked.md#what-run_checks-runs)).
+  its report says how they went; the Orchestrator runs your project's tests itself once the
+  work is in ([its own tools](../tools/built-in.md#the-orchestrators-own-tools)).
 - **In every answer** - the one to your message, the work of a plan you approved, and the answer your
   Change, Allow or Change and redo click starts -, whatever model is the Orchestrator, no sub-agent's
   work goes in by itself, at any level: the sub-agent's work is kept on its card
@@ -474,9 +474,9 @@ nothing waits on a card.
 - **A test that failed is a fact, not a lock** (0.2.0: no test of KOLONİ's runs before take-in). The
   agent's report says which tests it ran and how they went; red work is no easier and no harder to
   take in than green - the Orchestrator judges, as you would: send it back to its agent, tell you, or
-  take it in and run `run_checks`. Where you asked for the work only if the tests pass, it leaves work
-  whose report says they failed or did not run; else it takes it in, calls `run_checks`, and where
-  that is red takes it out again with the git tool's revert of its commit, and says so. A branch that
+  take it in and run the project's tests. Where you asked for the work only if the tests pass, it leaves work
+  whose report says they failed or did not run; else it takes it in, runs the tests, and where
+  they fail takes it out again with the git tool's revert of its commit, and says so. A branch that
   moved since its card is refused once, naming what it holds that the card did not show ("+ new.py
   (1 new commit)"); the next `take_in` merges what it holds then. A push you tied to passing tests is
   a plain yes since 0.2.1: the Orchestrator runs the tests first, as its own step
@@ -535,9 +535,6 @@ a new project), unlike its `commit`
 run, give it a card or refuse it; a filter of yours it would run is a card at every level; see
 [Source Control](source-control.md#the-orchestrators-git-tool) and
 [Talking while agents work](talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
-Its `try_changes_together` changes nothing in the project either, but runs the project's own test
-commands in a temporary copy that holds the agents' work, as KOLONİ's checks run them - each held as any
-command there would be.
 
 Whether opening a sub-agent asks first is set, for every chat, under Settings › When you're asked ›
 **Opening a sub-agent**: **Ask when it matters** (the default: a card before a sub-agent runs on a
@@ -559,11 +556,7 @@ section's **More**, **When the judge finds a command risky** says what it does w
 0.1.11 that was Ask me unless you chose otherwise) or **Ask me** (its card) - see **What it says** below.
 
 It looks at Full auto's commands in every answer of a chat at Full auto - the answer to your message, an agent that works
-on after it and an answer its report wakes, you there or not (a To-do task done in a chat too). Since 0.1.11 it looks
-at
-KOLONİ's own test line the same way where that line is not yours - one the Orchestrator named
-([Checked › Asking](checked.md#asking)): its risky one is its card (or refused, where you chose
-Refuse and go on), as an agent's.
+on after it and an answer its report wakes, you there or not (a To-do task done in a chat too).
 It is not asked about:
 
 - a command that only reads (git's at the project's root);
@@ -1450,8 +1443,8 @@ project, read as before.
   the agent's, and is not shown.
 - Test runners and build tools load the project's test and settings code by design - a `conftest.py`,
   test files, an eslint or mypy plugin a setting names, `build.rs`, a cargo runner - and an ordinary line
-  (`pytest -q`, `cargo build`) runs what an agent wrote there with no judge. KOLONİ's own test run is
-  such a line too: whoever named it, it runs the tests the agents may have written.
+  (`pytest -q`, `cargo build`) runs what an agent wrote there with no judge. The Orchestrator's own
+  test run is such a line too: it runs the tests the agents may have written.
 - For a CLI run **Native**, KOLONİ - and so the judge - sees only the command the CLI reports.
 - KOLONİ looks at the disk on the way to what a delete names (a link or a junction there is the
   list's card), not inside a folder it deletes: a link you made deep in one is not looked at (no
@@ -1519,11 +1512,6 @@ the answers their reports wake - is held by the same level, the same command gat
 a timeout, no judge model - gives the card; where every judge's provider has no room, the command goes as
 with the judge switched off, and the chat says so. With the judge switched off, Full auto runs whatever the
 list does not hold, you there or not (the table above).
-
-KOLONİ's own check of [code style and types](checked.md#documents-config-files-and-scripts) runs
-the project's ruff, eslint, tsc or mypy as it runs the test command - held as any command of KOLONİ's own is. A
-program an agent wrote - this answer, or an earlier answer in an
-install folder, while the file still holds it - is never run.
 
 ## The one level { #choosing-a-level }
 

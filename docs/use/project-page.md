@@ -66,11 +66,14 @@ the same on your click ([Source Control](source-control.md)).
 
 | Setting | What it does |
 |---|---|
-| **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator is asked for it again; **Refresh** looks again. A command you write there runs in its part's folder without a card, at every level; saved empty, the part has no test. A part with none of yours reads "the Orchestrator names one when it checks", or shows the command kept for it (marked **named**, the Orchestrator's - **turned down** where you said Not this on its card -, or **kept**, KOLONİ's own of before 0.1.11): KOLONİ never guesses one from the files (since 0.1.11). Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands ([Which tests](checked.md#which-tests)). Each row is saved on its own, not by the page's Save. |
+| **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator finds how that part's tests run; **Refresh** looks again. A command you write there runs in its part's folder without a card, at every level; saved empty, the part has no test. A part with none of yours reads "none: the Orchestrator finds one": KOLONİ never guesses one from the files, and since 0.2.1 keeps no command the Orchestrator named. Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands. Each row is saved on its own, not by the page's Save. |
 | **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. Recipes use it to pick the best of several candidates ([Recipes](../agents/recipes.md)). Empty: an Evolve runs one round, the built-in Judge picking once - a small model's reading ([Candidates](candidates.md#with-no-measure-command-one-round)). |
 
-What KOLONİ checks is the Orchestrator's `run_checks`, when it judges it worth running
-([Checked](checked.md#what-run_checks-runs)); Settings' When the work is done is gone since 0.2.0.
+Your test commands here are what the Orchestrator is told to run the project's tests with - from the first step of
+an answer, in a project of one part too. It runs them itself, with **Run commands**, when the work is together and it
+judges them worth running, and says in its answer what ran and how it ended: KOLONİ runs, counts and reports no tests
+of its own since 0.2.1 ([The Orchestrator's own tools](../tools/built-in.md#the-orchestrators-own-tools)). Settings'
+When the work is done is gone since 0.2.0.
 
 ## New chats here start with
 

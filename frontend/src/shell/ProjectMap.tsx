@@ -79,7 +79,7 @@ export function ProjectMap({ project }: { project: Project }) {
       return saved
     }, 'Saved')
 
-  // Yours taken away: the Orchestrator names the part's command again.
+  // Yours taken away: the Orchestrator finds how the part's tests run.
   const reset = (path: string) =>
     act(async () => {
       await api.delete(`/projects/${project.id}/map/test?path=${encodeURIComponent(path)}`)

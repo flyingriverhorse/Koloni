@@ -130,27 +130,13 @@ what the agent may read: a secret, hidden in the output, is never found.
 
 ### The Orchestrator's own tools { #the-orchestrators-own-tools }
 
-The Orchestrator, at its own work in a project, also has **run_checks**: KOLONİ's checks of the work
-as it stands in the project now - the tests and the type and style checks -, waited for. It only
-measures: no Reviewer runs inside it - a review is an agent the Orchestrator opens where it judges one
-worth it. Its answer starts with `CHECKS: green`, `CHECKS: red` or `CHECKS: not complete`; green means
-the tests and the checks passed, nothing more. Say "if the tests pass, commit it" and the Orchestrator
-commits only on green. A red answer says which tests failed, where and on what assertion (pytest,
-Playwright), and when the failure looks like the environment rather than the code; in a chat it is a
-fact for the Orchestrator to judge ("What failed (data):"), and nothing is sent back by itself. A test
-file the work deleted, and a whole suite that ran fewer tests than at the last passing run, are said
-as facts ("Test file removed: …", "196 → 184: 12 fewer tests ran than at the last passing run"):
-the answer stays green. Nothing else checks the work at the end of an
-answer, so **Checked** under the answer shows what `run_checks` found, and says
-so where it did not run: "Not checked: no check ran after this answer's change (run_checks was not
-called)", or "Tests not run on the last change: run_checks was not called after it". Its review line
-reads "No review: run_checks runs none" - or, where an agent of a Check role the Orchestrator opened
-(a Reviewer, a Tester...) has finished since the last change, "Looked at by Security reviewer, opened
-by the Orchestrator - run_checks itself runs none". Say "run the tests" and it calls it. No answer runs a check of its own
-at its end (since 0.2.0). See [Checked](../use/checked.md). Its `tests` argument tells KOLONİ which
-commands run the project's tests, as the Orchestrator read them in the project - `[{"command":
-"...", "folder": "."}]`, at most 5, `[]` for none -, kept with the project and run from then on
-([Named by the Orchestrator](../use/checked.md#named-by-the-orchestrator)).
+The Orchestrator runs the project's tests itself (since 0.2.1, KOLONİ runs, counts and reports no tests of its
+own): with **Run commands**, when the work is together and it judges them worth running - your test command on the
+[project map](../use/project-page.md#tests-and-git) where you set one, which it is told from the answer's first step,
+else as the project's own files run them. It says in its answer what ran, how it ended and what was not run, and
+each command shows on its own row with how it ended. Say "run the tests" and it runs them; say "if the tests pass,
+commit it" and it commits only if every test command it ran passed. Until 0.2.1 it had **run_checks** for this and
+an answer had a **Checked** section; an old chat's Checked rows stay on record, not shown.
 
 It also has **read_status**, which only reads: KOLONİ's records of this project, now - what waits for
 you (cards - a kept card of yours too, with its agent, its files and its folder -, To-do proposals, tasks
@@ -191,27 +177,6 @@ pr_comments - one pull request's reviews, comments and failing checks, read only
 installed and the origin is on GitHub; see [Source Control](../use/source-control.md#the-orchestrators-git-tool)).
 None is a sub-agent's. See
 [Talking while agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work).
-
-The Orchestrator of an API model also has **try_changes_together**, only while the work of two or
-more of its agents waits on their cards - a branch's **Merge** card or a kept card - and the project has
-a test command of its own - the one you set on the project map, or one the Orchestrator named. Before you
-take the work in, it answers "do these agents' changes also work together?": KOLONİ makes a
-temporary copy of the project, as it makes a working copy, brings each named agent's work into it in
-the order given - file by file, a file two of them changed merged line by line by git;
-what Take in leaves out or refuses (a file holding a secret given in the work on this message - as UTF-8 or UTF-16,
-whatever its size, or in its name -, a link out of the copy) is not brought, and named - and runs the project's
-test commands there, as `run_checks` runs them. Its answer starts with `TOGETHER: green`, `TOGETHER: red` (with
-the end of the failing output), `TOGETHER: conflict` (the file and the agents whose lines clash:
-nothing is resolved, no test runs) or `TOGETHER: not complete` (an agent none of whose work could be
-brought, a file that could not be read, a command not run, a command that is not
-[your own](../use/checked.md#what-a-pass-counts) - the one you wrote on the project map - passing with no count of tests that ran that KOLONİ could read from its output, a test run
-that timed out). It never writes
-to your project or to an agent's copy, takes nothing in, and removes the temporary copy every time -
-after an error, and after **Stop** too (**Stop this check** stops its run and starts no further test
-command). Its runs are KOLONİ's runs aside: `run_checks` never takes one for a run of your
-project's work, nor do the answer's records of its tests. An agent's branch is brought from its worktree, file by
-file, as a kept card's files are. See
-[Working copies and Take in](../use/workspace.md#trying-several-agents-work-together).
 
 ### Taking work in { #take-in }
 
@@ -295,11 +260,11 @@ to tell the agent to bring its branch up to date first
 ([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card)).
 
 **Tests** (0.2.0). KOLONİ runs no test before work goes in: the agent's own report, above its facts,
-says which tests it ran and how they went, and `run_checks` runs your project's tests on the project as
+says which tests it ran and how they went, and the Orchestrator runs your project's tests on the project as
 it stands - on this work only once it is in. Red work is no harder to take in than green: it is the
 Orchestrator's judgement, as in your own Claude Code session. Where you asked for it to go in only if
 the tests pass, the Orchestrator leaves work whose report says they failed or did not run - it sends it
-back to its agent or tells you; otherwise it takes it in, calls `run_checks`, and where that is red takes
+back to its agent or tells you; otherwise it takes it in, runs the project's tests, and where they fail takes
 it out again with the git tool's revert of the `MERGED` commit, and says so. Where you stopped the agent
 or its team, its facts say "the user stopped it before it finished".
 
@@ -313,7 +278,7 @@ commit a `MERGED` answer named - one new commit that takes the work out again, F
 The Orchestrator of an API model also has **wait_for_ci**, where `gh` (GitHub's CLI) is installed and
 the project's origin is on github.com - not in an answer that
 works in a copy, not to a sub-agent, and not to a CLI Orchestrator (how long a CLI lets one tool call
-run is not measured yet). KOLONİ's own checks run your tests here; GitHub's checks run what it cannot:
+run is not measured yet). The Orchestrator runs your tests here; GitHub's checks run what it cannot here:
 end-to-end tests, other systems and Python versions, steps with secrets. After a push it waits for the
 checks of a pull request - the number it gives, else the open one whose head is the branch the project
 is on - with your own `gh`: KOLONİ asks GitHub itself every 30 seconds, the Orchestrator takes no step

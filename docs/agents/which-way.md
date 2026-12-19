@@ -22,7 +22,7 @@ smallest that fits: every extra agent is more model calls, so more tokens, money
 **"Fix the failing date test."**
 Just ask. One bug in one place is a job for the Orchestrator, or one Coder it opens. Under
 **Orchestrator decides** too, a change of a few lines in one or two files gets no team: it says why
-in one line, and runs your tests with `run_checks` once the work is in. With **Teams for this chat** →
+in one line, and runs your tests itself once the work is in. With **Teams for this chat** →
 **No teams**, it never brings in a team.
 
 **"Add a password reset page, with review and tests."**
@@ -37,7 +37,7 @@ press **Merge** on the card yourself. See [A web app with a team](../examples/te
 The **Bugfix** recipe: in **Teams for this chat** choose **Manual**, then a team - the **Web app** team,
 say - and **Bugfix** as its recipe. A Debugger reproduces the crash with a test that fails, a Coder fixes
 it and runs that test, and the work waits on the lead's card; once the Orchestrator takes it in, it runs
-your tests with `run_checks`. Cheaper than Feature: two agents, no spec and no review step.
+your tests itself. Cheaper than Feature: two agents, no spec and no review step.
 
 **"The backend and frontend teams must agree the API first."**
 Two teams. Ask the Orchestrator for both: each team's lead - or any agent of the team with

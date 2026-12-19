@@ -68,10 +68,10 @@ before. What the upgrade kept, and what it changes, is written in the [upgrade n
 | This project › Limits and money, Memory and web, Notifications | the sections of the same names |
 | This project › New chats start with · Runs without asking · This folder | the [Project page](use/project-page.md) (0.1.11) |
 | This project › Limits and money › Continue gives this many more steps | gone in 0.2.0, with the step limit ([What stops an agent](agents/step-limits.md)) |
-| The app › Agents (before 0.1.11) | How agents work (Answer in; under More, Summarise a long context at, Advisor model, New preferences from your words, Show experimental features), When you're asked (Judge model), Limits and money › More limits (the unattended limits, and since 0.2.0 the test runs - When the work is done › More until then; the step limit is gone since 0.2.0), Memory and web › More (what knowledge reads) |
+| The app › Agents (before 0.1.11) | How agents work (Answer in; under More, Summarise a long context at, Advisor model, New preferences from your words, Show experimental features), When you're asked (Judge model), Limits and money › More limits (the unattended limits, and from 0.2.0 until 0.2.1 the test runs; the step limit is gone since 0.2.0), Memory and web › More (what knowledge reads) |
 | This chat (before 0.1.11) | where each is used ([below](#this-chat)) |
-| When the work is done › More › Check by kind of work (0.1.11 to 0.2.0) | How agents work › More |
-| When the work is done › After a change, and a chat's **Test and review changes** | gone in 0.2.0: the Orchestrator judges when to run the project's tests and have a change reviewed ([Checked](use/checked.md#what-run_checks-runs)) |
+| When the work is done › More › Check by kind of work (0.1.11 to 0.2.0) | How agents work › More until 0.2.1; gone with Checked since |
+| When the work is done › After a change, and a chat's **Test and review changes** | gone in 0.2.0: the Orchestrator judges when to run the project's tests and have a change reviewed ([its own tools](tools/built-in.md#the-orchestrators-own-tools)) |
 
 Nothing was deleted: a setting few change is under its section's **More**.
 
@@ -216,12 +216,12 @@ may see are on the [Project page](use/project-page.md#commands).
 ## When the work is done (gone in 0.2.0) { #when-the-work-is-done }
 
 The section is gone, and Ctrl+K no longer finds it (an old link to it opens Settings at its top). Its rows went or
-moved: **Check by kind of work** is under [How agents work › More](#how-agents-work-more), KOLONİ's test runs under
-[Limits and money › More limits](#test-runs); **After a change** and a chat's **Test and review changes** are gone - when
-to call `run_checks`, and whether a change is worth a review, is the Orchestrator's judgement ([What run_checks
-runs](use/checked.md#what-run_checks-runs)); **Save each sub-agent's work as a git commit** is gone - an agent works on
-a branch, and taking its work in is a commit ([upgrade notes](reference/upgrade-notes.md#020)). **Named by the Orchestrator**
-and **Measure command** are on the [Project page](use/project-page.md#tests-and-git); **How a team's finished branch
+moved: **Check by kind of work** and KOLONİ's test runs moved in 0.2.0 and went in 0.2.1, with Checked; **After a
+change** and a chat's **Test and review changes** are gone - when to run the project's tests, and whether a change is
+worth a review, is the Orchestrator's judgement ([its own tools](tools/built-in.md#the-orchestrators-own-tools)); **Save each sub-agent's work as a git commit**
+is gone - an agent works on a branch, and taking its work in is a commit ([upgrade notes](reference/upgrade-notes.md#020)).
+**Measure command** is on the [Project page](use/project-page.md#tests-and-git) (**Named by the Orchestrator**, there
+too until 0.2.1, is gone); **How a team's finished branch
 reaches yours** is gone since 0.2.0 - the Orchestrator merges, a branch card's **Open pull request** opens one
 ([upgrade notes](reference/upgrade-notes.md#020)).
 
@@ -340,7 +340,7 @@ At the foot of the Project page: [Delete project](use/project-page.md#delete-pro
 ### What else is there
 
 What belongs to one project - **Commands** (where they run, the secret variables they see), **Tests and git** (the
-project map, Named by the Orchestrator, Measure command), **New chats here
+project map, Measure command), **New chats here
 start with**, **Memory** (also look in the memory of), **Runs without
 asking**, the folder's rules and **Delete project** - is on the [Project page](use/project-page.md), with one Save of
 its own.

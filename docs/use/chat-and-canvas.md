@@ -7,7 +7,7 @@ recorded: the agents, their tools, commands and the files they changed. Nothing 
 
 *An answer on the canvas, with the chat beside it.*
 
-[![The work on a message: your message, an optional plan to approve first, the Orchestrator's answer and the agents it opens, each on a git branch of its own (a recipe on its lead's branch), the answer ending while they work on, a report that wakes a new answer, the finished work waiting on its branch's card, take_in or your Merge into your folder, and run_checks](../diagrams/turn.svg)](../diagrams/turn.svg)
+[![The work on a message: your message, an optional plan to approve first, the Orchestrator's answer and the agents it opens, each on a git branch of its own (a recipe on its lead's branch), the answer ending while they work on, a report that wakes a new answer, the finished work waiting on its branch's card, take_in or your Merge into your folder, and the Orchestrator running the project's tests](../diagrams/turn.svg)](../diagrams/turn.svg)
 
 *The work on a message, from your message (and its plan, with [Plan first](plan-first.md)) to the work in your folder: each agent works on a branch of its own, and its finished work waits on its card until the Orchestrator takes it in or you press Merge ([Talking while agents work](talk-while-agents-work.md#agents-in-the-background)).*
 
@@ -124,8 +124,7 @@ unread and how many things wait for you.
   by itself while its output comes or when it failed, its output 6 lines tall, then scrolling.
   A command that is running has **Stop** on its row: it ends that command alone, with what it started - its
   agent is told you stopped it, with what it printed, and goes on (a server's Stop ends the server; a CLI's
-  own command's ends that CLI's current answer; one of KOLONİ's own test runs is "Tests not finished: stopped"
-  under Checked). **Stop** on the answer ends that answer; agents it opened in the background work on
+  own command's ends that CLI's current answer). **Stop** on the answer ends that answer; agents it opened in the background work on
   ([Stop and Message on one agent](talk-while-agents-work.md#stop-and-message-on-one-agent)).
 
     ![The chat while the Orchestrator's command python -u slow.py runs at Full auto: its row says working, with Stop at its right, and its output open under it, its ticks so far; the message box below with the command's name, Local and the answer's own stop](../images/command-stop.png)
@@ -294,8 +293,7 @@ on th…" (a screen reader reads it whole).
 In a step of candidates, where KOLONİ asked the **Judge** at the pick, a small **Judge** node stands
 under the candidates it read - centred under them where they stand side by side -, a line from each
 into it: its model, each one's score and "one reading". The picked candidate's card says whose word it
-was ("picked by KOLONİ", or "by KOLONİ, on the Judge's word"). The pick is KOLONİ's, with no card, and
-no check: it draws no Checks node of its own - the team's lead is told it. See
+was ("picked by KOLONİ", or "by KOLONİ, on the Judge's word"). The pick is KOLONİ's, with no card - the team's lead is told it. See
 [Candidates](candidates.md#in-a-recipes-step).
 
 The controls: **Collapse all** / **Expand all**, **Follow running**, and the **Recent** button, which lists

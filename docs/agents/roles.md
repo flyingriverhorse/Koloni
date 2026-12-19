@@ -72,7 +72,7 @@ Click a role to open its panel. It has four tabs:
   (it could run none). A role can do what its tiles say, and no more: the Reviewer and Security
   reviewer come with **Run commands** ticked, yours to untick, and their commands are asked about as any agent's. Each looks
   at the work where it is, with no copy or branch of its own; give the role a tool that writes a
-  file and it works as any agent that writes, on a branch of its own ([The review](../use/checked.md#the-review)). The Orchestrator's
+  file and it works as any agent that writes, on a branch of its own. The Orchestrator's
   tiles are its own too (since 0.2.1): as it comes it has every tile, so it does small jobs itself and decides
   what to hand on; untick **Write files**, **Edit files** and **Diagram pictures** and it hands every change
   on. Without them it still runs commands where **Run commands** is ticked, reads the web and opens agents;
