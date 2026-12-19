@@ -19,6 +19,7 @@ from app.agent.take_in_texts import (
     COMMITTED_UNSEEN,
     MERGED_OVER,
     STAGED_NOT_YOURS,
+    TAKE_BACK_FIRST,
 )
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text, until
@@ -538,3 +539,56 @@ def test_only_the_git_tools_own_output_is_read_back_for_kolonis_line(
     line = COMMIT_NOT_YOURS.format(sha=sha, subject="Add lib", files="lib.txt")
     assert until(lambda: koloni(client, cid)), koloni(client, cid)
     assert koloni(client, cid) == [line]
+
+
+def test_a_hold_take_in_lets_go_still_reads_on_the_card_where_another_hold_keeps_it(
+    make_client, wait_run, project_dir
+):
+    # (re-check of the review: take_in's look without the hold it let go also wrote the card's
+    # note - refused for another reason, the card no longer said "look at what Merge brings")
+    from app.agent import BRANCH_OVER_YOURS
+
+    async def users_staged_file_then_take(_on_delta):
+        (project_dir / "notes.txt").write_text("mine\n")
+        run(project_dir, "add", "notes.txt")  # (the user's staged file: git merges nothing over it)
+        return step(call("take_in", {"agent": "Coder"}, "t2"))
+
+    spawn = {"role": "Coder", "task": "five", "on_branch": "five", "background": False}
+    lead = [
+        step(edit("five", "FIVE-lead", "e5")),
+        step(call("spawn_agent", spawn, "s")),
+        step(call("git", {"action": "stage", "paths": ["lines.txt"]}, "g1")),
+        step(call("git", {"action": "commit", "message": "Five"}, "g2")),
+        users_staged_file_then_take,
+        text("done"),
+    ]
+    coder = [step(edit("FIVE-lead", "FIVE-agent")), text("ok")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead, repo=True)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    told = result_of(client.app.state.runner.providers.override, "t2")
+    card_words = BRANCH_OVER_YOURS.format(files="lines.txt")
+    assert told.startswith("WAITS: ") and "notes.txt" in told and card_words not in told, told
+    (merge,) = snap["merges"]
+    assert card_words in (merge["branch"]["note"] or ""), merge["branch"]
+
+
+def test_a_repositorys_first_commit_is_taken_back_the_way_that_exists(tmp_path, monkeypatch):
+    # (`git reset --soft <sha>~1` has no `~1` to go to for the first commit)
+    folder = tmp_path / "first"
+    folder.mkdir()
+    for args in (
+        ("init", "-q", "-b", "main"),
+        ("config", "user.email", "u@example.invalid"),
+        ("config", "user.name", "U"),
+        ("config", "commit.gpgsign", "false"),
+    ):
+        run(folder, *args)
+    (folder / "a.txt").write_bytes(b"a\n")
+    run(folder, "add", "-A")
+    run(folder, "commit", "-qm", "First")
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
+    monkeypatch.setattr(waiting, "whose", lambda *_args: "mixed")
+    said = waiting.commits_not_yours(None, "c", folder, None, set())
+    assert said is not None and said.endswith(TAKE_BACK_FIRST), said
+    assert "~1" not in said

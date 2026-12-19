@@ -39,6 +39,8 @@ from app.agent.take_in_texts import (
     ON_CARD,
     STEERS_FACT,
     STORED_WORD,
+    TAKE_BACK,
+    TAKE_BACK_FIRST,
     USERS_CARD,
     USERS_DISCARDS,
     USERS_TAKES,
@@ -275,9 +277,11 @@ def lead_look(factory, cid: str, copy: copies.Copy, look: dict) -> tuple[dict, s
     snapshot): what that snapshot held uncommitted in a file its agent changed ("yours": still not
     committed, "over": committed since) - where that was wholly the chat Orchestrator's own writes
     (`whose`, from the snapshot's parent to it), nobody's uncommitted work is under it: an "over"
-    one holds nothing, the merge goes as any other's. And what take_in is told in its own terms
-    where its note would be the card's (`BRANCH_ON_YOURS`, `BRANCH_OVER_YOURS`); None where not.
-    The card keeps its own words. Blocking: it reads git."""
+    one holds nothing (its "own_over": `_merge_asks` asks nothing for it), the merge goes as any
+    other's. And what take_in is told in its own terms where the card's note is about those files
+    (`BRANCH_ON_YOURS`, `BRANCH_OVER_YOURS`): its words, "" where the holds were all let go (the
+    card's note is then nothing for take_in), None where its note is not theirs. "over" itself
+    stays: the card keeps its own words. Blocking: it reads git."""
     snapshot, root = copy.snapshot_sha, copy.project
     paths = [*(look.get("yours") or []), *(look.get("over") or [])]
     if not paths or not snapshot:
@@ -296,15 +300,15 @@ def lead_look(factory, cid: str, copy: copies.Copy, look: dict) -> tuple[dict, s
         == "yours"
     }
     over = look.get("over") or []
-    # ("own_over": the holds let go, said under the answer once it merged - `merged_over`)
-    look = {**look, "over": [one for one in over if one not in own]}
-    look["own_over"] = [one for one in over if one in own]
+    # ("own_over": the holds let go, said above the answer once it merged - `merged_over`)
+    look = {**look, "own_over": [one for one in over if one in own]}
+    held = [one for one in over if one not in own]
     if yours := look.get("yours") or []:
         said = BRANCH_YOURS_LEAD if set(yours) <= own else BRANCH_USERS_LEAD
         return look, said.format(files=paths_said(yours))
-    if look["over"] and not look.get("drift") and not look.get("special"):
-        return look, BRANCH_OVER_USERS_LEAD.format(files=paths_said(look["over"]))
-    return look, None
+    if not over or look.get("drift") or look.get("special"):
+        return look, None
+    return look, BRANCH_OVER_USERS_LEAD.format(files=paths_said(held)) if held else ""
 
 
 def merged_over(name: str, files: list[str], sha: str) -> str:
@@ -371,12 +375,14 @@ def commits_not_yours(
     kept = set(out.decode("ascii", "replace").split()) if code == 0 else set()
     # (oldest first; still in HEAD's history - not one taken back since)
     made = {sha: says.partition(": ")[2] for sha, says in reversed(since) if _a_commit(says)}
+    first = {sha for sha, says in since if says.startswith("commit (initial):")}
     writes = own_writes(factory, cid)
     lines = []
     for sha in [one for one in made if one in kept and one not in koloni][:MOST_COMMITS]:
         subject = cleaned(made[sha], 72)
         if files_said := (unseen or {}).get(sha[:12]):
-            lines.append(COMMIT_UNSEEN.format(sha=sha[:12], subject=subject, files=files_said))
+            said = COMMIT_UNSEEN.format(sha=sha[:12], subject=subject, files=files_said)
+            lines.append(taken_back(said, sha, sha in first))
         files = [
             path
             for path in (git._reverted(root, exe, sha) or [])[:MOST_COMMITS]
@@ -385,10 +391,15 @@ def commits_not_yours(
             and whose(root, path, writes.get(path_key(path)), f"{sha}^", now) == "mixed"
         ]
         if files:
-            lines.append(
-                COMMIT_NOT_YOURS.format(sha=sha[:12], subject=subject, files=paths_said(files))
-            )
+            said = COMMIT_NOT_YOURS.format(sha=sha[:12], subject=subject, files=paths_said(files))
+            lines.append(taken_back(said, sha, sha in first))
     return "\n".join(lines) or None
+
+
+def taken_back(said: str, sha: str, first: bool) -> str:
+    """`said` with its way back for a repository's first commit, which has no `~1`
+    (`TAKE_BACK_FIRST`); as it is for any other."""
+    return said.replace(TAKE_BACK.format(sha=sha[:12]), TAKE_BACK_FIRST) if first else said
 
 
 def _a_commit(says: str) -> bool:
@@ -405,7 +416,7 @@ def held_as(root: Path, at: str, path: str) -> set[str | None] | None:
     refuses, or it is there and was not read (over 2 MiB) - never "yours" then."""
     try:  # (over a write's 1 MiB: never equal)
         blobs = [git.blob_at(root, at, path, 2**21, filters=way) for way in (True, False)]
-        if blobs == [None, None]:  # (not there - or there, not read: over 2 MiB, git did not say)
+        if None in blobs:  # (not there - or there, not read: over 2 MiB in a form, git did not say)
             exe, _folder = git.repository(root)
             if git._in(root, exe, *git.UNASKED, "cat-file", "-e", f"{at}:{path}")[0] == 0:
                 return None

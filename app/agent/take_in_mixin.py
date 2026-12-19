@@ -643,8 +643,7 @@ class TakeInMixin(TakeInWaysMixin):
         raise git.Refused(
             told
             or why
-            or lead
-            or noted
+            or (noted if lead is None else lead or None)  # ("": a card's note not take_in's)
             or clash
             or dirty
             or waiting.held_why(list(files.values()))

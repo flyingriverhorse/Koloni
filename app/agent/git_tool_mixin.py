@@ -669,6 +669,7 @@ class GitToolMixin:
                 *([COMMITTED_UNSEEN.format(files=waiting.paths_said(unseen))] if unseen else []),
             ]
             back = COMMIT_BACK.format(sha=made[:12]) if said else ""
+            back = waiting.taken_back(back, made, not now_staged["born"])
             return f"Committed {made[:12]}: {_subject(message)}" + "".join(said) + back
 
         words = ["git", "commit", *(["--signoff"] if signoff else []), "-m", _subject(message)]

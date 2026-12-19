@@ -284,22 +284,26 @@ COMMITTED_UNSEEN = (
     "\nThis commit holds changes in {files} that were staged only in part - KOLONİ cannot tell "
     "whose lines went in: they may be the user's. Say so in your answer."
 )
-# ...after either, once: how to take it back.
-COMMIT_BACK = (
-    " git reset --soft {sha}~1 takes this commit and any after it back, with no change lost."
+# ...after either, once: how to take it back - of a repository's first commit, which has no `~1`,
+# `TAKE_BACK_FIRST` in its place (`waiting.taken_back`).
+TAKE_BACK = "git reset --soft {sha}~1 takes this commit and any after it back, with no change lost."
+TAKE_BACK_FIRST = (
+    "git update-ref -d HEAD takes this first commit and any after it back, with every change left "
+    "staged."
 )
+COMMIT_BACK = " " + TAKE_BACK
 # ...and KOLONİ's own line at the answer's end, one sentence a commit (`waiting.commits_not_yours`):
 # a record, not a verdict - also where the user asked to commit everything. Plain text: the page
 # draws it as written, and keeps it in sight beside a finished answer's fold (`UNFOLDED`).
 COMMIT_UNSEEN = (
     "The commit {sha} ({subject}) holds changes in {files} that were staged only in part - KOLONİ "
-    "cannot tell whose lines went in: they may be yours. If they were yours and not ready, git "
-    "reset --soft {sha}~1 takes this commit and any after it back, with no change lost."
+    "cannot tell whose lines went in: they may be yours. If they were yours and not ready, "
+    + TAKE_BACK
 )
 COMMIT_NOT_YOURS = (
     "The commit {sha} ({subject}) also holds uncommitted changes that were in {files} and that "
     "KOLONİ has no record of the Orchestrator making - if they were yours and not ready, "
-    "git reset --soft {sha}~1 takes this commit and any after it back, with no change lost."
+    + TAKE_BACK
 )
 # G108 (live): a branch begun from the folder with the Orchestrator's own uncommitted edits in it
 # was told to take_in in the card's words ("where you had changes ...: commit yours, then Merge") -
