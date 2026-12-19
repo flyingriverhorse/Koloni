@@ -367,6 +367,29 @@ def test_an_unread_push_is_taken_as_sent_by_another_branchs_push_that_went():
     assert push_ask.not_pushed([(held, False), (GOES, True)]) is None
 
 
+def test_a_later_refusal_told_how_to_send_it_never_stands_in_for_the_judges_no():
+    # (re-check nit: the judge's no on x, then another upstream on x ("any"), then y went - the line
+    # was empty, though the user's x never went; a later "same" hold on x took the judge's reason
+    # and its "Ask for it in a new message" away)
+    refuse = risk_judge_mixin.RiskJudgeMixin._push_refused
+    x = {"branch": "x", "to": "x"}
+    no = refuse(push_ask.NO_SENTENCE, "m", no=True, push=x)[1]
+    said = push_ask.not_pushed([(no, False)])
+    assert said == (
+        "Not pushed: x → origin - your messages here did not ask for it. Ask for it in a new "
+        "message to push it."
+    )
+    upstream = refuse(push_judge.OTHER_UPSTREAM, push=x)[1]
+    y = {"verdict": "fine", "push": {"branch": "y", "to": "y", "remote": "origin"}}
+    assert push_ask.not_pushed([(no, False), (upstream, False), (y, True)]) == said
+    ahead = refuse(push_judge.ORIGIN_AHEAD.format(name="x", remote="origin"), push=x)[1]
+    assert push_ask.not_pushed([(no, False), (ahead, False)]) == said
+    # (the other way round, the judge's no is the newer word: it stands)
+    assert push_ask.not_pushed([(upstream, False), (no, False), (y, True)]) == said
+    # (x's own push that went drops it all the same)
+    assert push_ask.not_pushed([(no, False), (ahead, False), (GOES, True)]) is None
+
+
 def test_a_hold_after_the_branch_was_read_names_it(judging, wait_run, pushed):
     # (R1: a hold of a line KOLONİ read - git's config gives the branch another upstream - is no
     # "push whose branch KOLONİ did not read")

@@ -702,8 +702,9 @@ def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
     request that went sent its branch's push too), once; one told how to send it with no push read
     (`SOME_PUSH`: a line not read, a CLI's own) or held for another upstream (`again` "any") is
     taken as sent by any later push or pull request that went; the way out only for the judge's no
-    (`ASK_AGAIN`, `ASK_NAMED`). None where none is left."""
-    left: dict[tuple, tuple[dict, str, bool]] = {}
+    (`ASK_AGAIN`, `ASK_NAMED`). A later refusal of the same push told how to send it never stands
+    in for an earlier one that was not (the judge's no, a real hold). None where none is left."""
+    left: dict[tuple, tuple[dict, str, object]] = {}
     for judged, ended in records:
         record = judged if isinstance(judged, dict) else {}
         refused, push, pr = record.get("refused_push"), record.get("push"), record.get("pr")
@@ -711,7 +712,9 @@ def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
         if record.get("verdict") == "refuse" and record.get("not_pushed"):
             one = refused if isinstance(refused, dict) else {}
             key = (one.get("remote"), one.get("to"), bool(one.get("pr"))) if one else ("", why, 0)
-            left[key] = (one, why, record.get("again") == "any")
+            again = record.get("again")
+            if not (again and key in left and not left[key][2]):
+                left[key] = (one, why, again)
             continue
         if not went or not isinstance(pr, dict) and not isinstance(push, dict):
             continue
@@ -719,7 +722,7 @@ def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
         # upstream's fix is a new branch), so ANY later push that went is taken as the one it was
         # told to send - an unread push of x, then a push of y, says nothing of x; read such a
         # line's branch where it can be, if that bites
-        left = {key: one for key, one in left.items() if not one[2]}
+        left = {key: one for key, one in left.items() if one[2] != "any"}
         if isinstance(pr, dict):  # (a pull request pushed its branch: both went)
             left.pop(("origin", pr.get("branch"), True), None)
             left.pop(("origin", pr.get("branch"), False), None)
