@@ -40,7 +40,7 @@ def chat(client, project_dir, mode="full_auto") -> str:
     """A chat of the project at `mode`, its Lead writing itself."""
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    level = {"permission_mode": mode, "lead_hands_code": False}
+    level = {"permission_mode": mode}
     assert client.patch(f"/api/conversations/{cid}", json=level, headers=OWN).status_code == 200
     return cid
 

@@ -1,5 +1,6 @@
 """K-uzman, part 1's review round, an agent and its expert: an agent that makes no web request
-of its own gets no expert that does, and one with an address is shown on its card; an expert
+of its own makes no expert that does, and one with an address is shown on its card; an expert
+reads its address wherever web requests are on on the Tools page, whatever its opener makes; an expert
 learns as often as it is asked - once an answer on a model paid per token -, with its own model
 where it has one; an unattended turn learns only where
 its trigger lets it write; a project with no network learns from no address.
@@ -58,9 +59,11 @@ def test_an_agent_that_makes_no_web_request_makes_no_expert_that_does(
     assert made["status"] == "failed" and "makes none" in made["result"]
 
 
-def test_an_expert_reads_an_address_only_under_one_that_makes_web_requests(
-    make_client, wait_run, project_dir
+@pytest.mark.parametrize("http_off", [False, True])
+def test_an_expert_reads_an_address_where_web_requests_are_on_whatever_its_opener_makes(
+    make_client, wait_run, project_dir, http_off
 ):
+    # (Until 0.2.1 an opener without http_request, the Orchestrator's tiles, kept learn from it.)
     client, model = make_client(
         {
             "Lead": [spawn("Pay expert", "what is pay()?", "e"), text("done")],
@@ -68,12 +71,15 @@ def test_an_expert_reads_an_address_only_under_one_that_makes_web_requests(
         }
     )
     without_http(client)
+    if http_off:
+        off = client.put("/api/builtin-tools/http_request", json={"on": False}, headers=OWN)
+        assert off.status_code == 200
     expert(client, project_dir, URL_EXPERT)
     cid, run_id = begin(
         client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
     )
     wait_run(client, cid, run_id)
-    assert "learn" not in offered_to(model, "Pay expert")
+    assert ("learn" in offered_to(model, "Pay expert")) is not http_off
 
 
 @pytest.mark.parametrize("paid", [False, True])

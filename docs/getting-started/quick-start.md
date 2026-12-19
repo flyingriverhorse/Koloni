@@ -69,8 +69,9 @@ answer: each agent as a box with its tools, commands and files.
 
 ## 5. Answer the cards
 
-In a new project the Orchestrator plans, asks and checks, and hands every change to files to a
-sub-agent (for code, a Coder). The sub-agent works on a git branch of its own, not in your folder. The
+In a new project the Orchestrator plans, asks and checks, does a small job itself and hands bigger work to
+a sub-agent (for code, a Coder); untick its write tiles on the Agents page and it hands every change on. A
+sub-agent works on a git branch of its own, not in your folder. The
 Orchestrator's answer may end while it works: you can write on, and the sub-agent's report wakes the
 Orchestrator's next answer. The first message asks you on cards in the chat:
 

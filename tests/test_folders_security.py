@@ -350,7 +350,7 @@ def test_a_file_named_in_a_folder_to_read_in_does_not_make_it_writable(
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "lead_hands_code": False},
+        json={"permission_mode": "full_auto"},
         headers=ORIGIN,
     )
     client.post(
@@ -422,7 +422,6 @@ def test_a_claude_code_command_that_names_a_folder_to_read_in_is_asked_for_at_fu
         json={
             "permission_mode": "full_auto",
             "provider_id": provider["id"],
-            "lead_hands_code": False,
         },
     )
     client.post(f"/api/conversations/{cid}/messages", json={"content": "read the notes"})

@@ -176,9 +176,7 @@ def test_run_checks_scope_is_the_files_of_the_work_that_went_in_not_the_whole_ol
     from tests.test_agent_writes import write as lead_write
 
     lead = [lead_write("unrelated.py", "u = 1\n"), SPAWN, text("it waits")]
-    client, cid, _snap = run(
-        make_client, project_dir, wait_run, lead, coder=GREEN, lead_hands_code=False
-    )
+    client, cid, _snap = run(make_client, project_dir, wait_run, lead, coder=GREEN)
     model = model_of(client)
     model.by_agent["Lead"] += [take(id="t2"), text("in")]
     snap = again(client, cid, "take it in", wait_run)

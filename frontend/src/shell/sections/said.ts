@@ -12,19 +12,13 @@ type AppNow<K extends keyof AppSettings> = Pick<AppSettings, K>
 
 export const times = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
-const LEAD: Record<AppSettings['lead_work'], string> = {
-  delegates: 'The Orchestrator plans, asks and checks; sub-agents change the files.',
-  decides: 'The Orchestrator makes a small change itself; bigger work goes to a sub-agent.',
-  itself: 'The Orchestrator changes the files itself.',
-}
 /** Settings › How agents work (0.1.11). (What a new chat starts with is said after it: `NewChatStart.newChatSaid`; its
- *  teams and folders are the Project page's.) `answer_in`: the language agents write in, '' Auto - left out until read. */
-export function agentsSaid(now: AppNow<'lead_work'> & { answer_in?: string }) {
-  const language =
-    now.answer_in === undefined
-      ? ''
-      : ` Agents answer in ${now.answer_in ? now.answer_in : 'the language you write in'}.`
-  return `${LEAD[now.lead_work] ?? ''}${language}`
+ *  teams and folders are the Project page's; whether the Orchestrator writes, its Tools tiles - 0.2.1.) `answer_in`: the
+ *  language agents write in, '' Auto - left out until read. */
+export function agentsSaid(now: { answer_in?: string }) {
+  return now.answer_in === undefined
+    ? ''
+    : `Agents answer in ${now.answer_in ? now.answer_in : 'the language you write in'}.`
 }
 
 const SPAWN: Record<AppSettings['spawn_approval'], string> = {

@@ -1702,7 +1702,6 @@ def chat(make_client, folder, scripts, executor):
             json={
                 "permission_mode": "full_auto",
                 "spawn_approval": "never",
-                "lead_hands_code": False,
             },
         ).status_code
         == 200

@@ -125,7 +125,7 @@ def test_a_chat_takes_these_from_anybody(client, plain, tmp_path):
 def test_what_a_chat_follows_is_never_its_own(client, plain, chat, pid, name):
     # (0.1.10: one PATCH moving a plain chat into a project wrote its own limit on its row - read by
     # nothing then: a silent second value. 0.1.11: no chat has these - refused, never dropped.)
-    value = {"lead_work": "itself", "spawn_approval": "never", "when_away": "lead"}.get(name, 3)
+    value = {"spawn_approval": "never", "when_away": "lead"}.get(name, 3)
     for url, body in ((chat, {}), (plain, {}), (plain, {"project_id": pid})):
         assert not_own(answer(client, url, {**body, name: value}), name)
     assert client.get(plain).json()["conversation"]["project_id"] is None

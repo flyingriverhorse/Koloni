@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import os from 'node:os'
 import path from 'node:path'
 import { expect, test } from './fixtures'
-import { contrasts, LINK, OWN, putAppBack } from './helpers'
+import { contrasts, leadWritesTiles, LINK, OWN, putAppBack } from './helpers'
 import { APP_PORT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: it opens no fresh chat, so it starts from the defaults too, not from
@@ -794,7 +794,7 @@ test('the Orchestrator’s git tool: a stage and a commit go at Full auto; a pus
   const pid = (await made.json()).id
   const chatMade = await page.request.post('/api/conversations', { data: { project_id: pid }, headers: OWN })
   const cid = (await chatMade.json()).id
-  expect((await page.request.patch('/api/settings', { data: { lead_work: 'itself' }, headers: OWN })).ok()).toBe(true)
+  await leadWritesTiles(page.request, true)
   expect(
     (await page.request.patch(`/api/conversations/${cid}`, { data: { plan_first: false }, headers: OWN })).ok(),
   ).toBe(true)

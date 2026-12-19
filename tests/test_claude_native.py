@@ -11,6 +11,7 @@ from app.config import load_settings
 from app.llm.model_native import ClaudeNativeClient
 from app.llm.model_session import ClaudeSessionClient
 from app.main import create_app
+from app.teams.roles import ALL_TOOLS
 from tests.fakes import ScriptedModel
 from tests.keyed import TestClient
 from tests.test_agent_writes import wait_status
@@ -79,16 +80,14 @@ def claude_app(settings_env, tmp_path, project_dir):
         client.__exit__(None, None, None)
 
 
-def start(client, project_dir, provider, mode, hands_code=False):
+def start(client, project_dir, provider, mode, asks_agents=False):
+    if asks_agents:
+        client.patch("/api/settings", json={"spawn_approval": "always"}, headers={"Origin": ORIGIN})
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={  # (a scripted Lead writes: 48 off)
-            "permission_mode": mode,
-            "provider_id": provider["id"] if provider else None,
-            "lead_hands_code": hands_code,
-        },
+        json={"permission_mode": mode, "provider_id": provider["id"] if provider else None},
         headers={"Origin": "http://127.0.0.1:8790"},
     )  # a level is raised from the app's own page
     run = client.post(
@@ -316,8 +315,8 @@ def test_a_tool_koloni_cannot_show_as_a_diff_is_asked_about_in_words(
     client, provider, _ = claude_app(
         [
             {
-                # (a tool of an MCP server of the user's: a card at Full auto for an Orchestrator
-                # that hands code on - it may write; its own WebFetch would not be)
+                # (a tool of an MCP server of the user's: a card at Full auto - it may send
+                # anything out)
                 "tool": "mcp__fetch__fetch",
                 "input": {"url": f"https://example.com/{turned}txt.exe"},
                 "result": "<html>",
@@ -325,7 +324,7 @@ def test_a_tool_koloni_cannot_show_as_a_diff_is_asked_about_in_words(
             {"say": "Fetched."},
         ]
     )
-    cid, run_id = start(client, project_dir, provider, "full_auto", hands_code=True)
+    cid, run_id = start(client, project_dir, provider, "full_auto")
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     assert "mcp__fetch__fetch" in question["question"] and "example.com" in question["question"]
     # KOLONİ's own question, and said to be: not one the agent put to the user
@@ -711,16 +710,21 @@ def test_a_request_without_an_id_or_for_kolonis_own_tool_is_answered_safely(
         ]
     )
     cid, run_id = start(client, project_dir, provider, "full_auto")
+    # The hook lets through only KOLONİ's tools it offered; a write it cannot tie to a tool use is
+    # refused. (No approve is offered: under KOLONİ's name, a server of the user's - a card.)
+    card = wait_status(client, cid, "waiting_approval")["questions"][0]
+    assert "mcp__koloni__approve" in card["question"]
+    client.post(
+        f"/api/questions/{card['id']}/answer", json={"answer": "Deny"}, headers={"Origin": ORIGIN}
+    )
     snap = wait_run(client, cid, run_id)
-    # The hook lets through only the tools of KOLONİ's it offered; a write it cannot tie to
-    # a tool use is refused. (No approve is offered: its tool server refuses that call.)
     seen = claude_app.record()
     assert [h["hookSpecificOutput"]["permissionDecision"] for h in seen["hooks"]] == [
         "ask",
         "ask",
         "allow",
     ]
-    assert [v["behavior"] for v in seen["asked"]] == ["deny", "allow"]
+    assert [v["behavior"] for v in seen["asked"]] == ["deny", "deny"]
     assert hello(project_dir) == "print('hi')\n"
     assert snap["file_changes"] == [] and snap["commands"] == []
 
@@ -887,9 +891,9 @@ def test_what_a_sub_agent_asks_leave_for_is_recorded_under_it(claude_app, wait_r
             {"say": "Done."},
         ]
     )
-    # (at Full auto its sub-agent is asked about for an Orchestrator that hands code on, and its
+    # (at Full auto its sub-agent is asked about where Opening a sub-agent is Always ask, and its
     # command for a delete)
-    cid, run_id = start(client, project_dir, provider, "full_auto", hands_code=True)
+    cid, run_id = start(client, project_dir, provider, "full_auto", asks_agents=True)
     # leave for the sub-agent itself is asked in words; nothing runs before the answer
     snap = wait_status(client, cid, "waiting_approval")
     question = snap["questions"][0]
@@ -960,8 +964,8 @@ def test_a_sub_agent_never_reported_done_is_not_called_done_when_the_run_ends(
 
 def test_a_sub_agent_that_was_refused_is_no_sub_agent(claude_app, wait_run, project_dir):
     client, provider, _ = claude_app([{**AGENT}, {"say": "Done."}])
-    # (asked about at Full auto for an Orchestrator that hands code on)
-    cid, run_id = start(client, project_dir, provider, "full_auto", hands_code=True)
+    # (asked about at Full auto where Opening a sub-agent is Always ask)
+    cid, run_id = start(client, project_dir, provider, "full_auto", asks_agents=True)
     question = wait_status(client, cid, "waiting_approval")["questions"][0]
     client.post(
         f"/api/questions/{question['id']}/answer",
@@ -1289,9 +1293,6 @@ def test_native_claude_code_starts_without_the_users_own_setup_unless_the_provid
     assert isolated[isolated.index("--setting-sources") + 1] == "project,local"
     assert isolated.count("--strict-mcp-config") == 1
     assert "--mcp-config" in isolated  # KOLONİ's own server is still given
-    # a turn nobody is watching asks for the same thing: it is said once
-    unasked = ClaudeNativeClient(launcher=["x"])._native_arguments(tmp_path, bridge, ("unasked",))
-    assert unasked.count("--strict-mcp-config") == 1 and "--setting-sources" in unasked
     # with the user's own setup: as it was started before there was a choice
     own = ClaudeNativeClient(launcher=["x"], own_setup=True)
     argv = own._native_arguments(tmp_path, bridge)
@@ -1309,8 +1310,6 @@ def test_native_claude_code_starts_without_the_users_own_setup_unless_the_provid
             '{"disableAllHooks": true}',
         )
     ]
-    unasked = own._native_arguments(tmp_path, bridge, ("unasked",))
-    assert unasked.count("--strict-mcp-config") == 1 and "--setting-sources" not in unasked
 
 
 def test_own_setup_is_a_setting_of_claude_code_only_and_reaches_its_native_client(settings):
@@ -1444,7 +1443,6 @@ def turn(client, project_dir, provider, wait_run, cid=None, **conversation):
             json={
                 "permission_mode": "full_auto",
                 "provider_id": provider["id"],
-                "lead_hands_code": False,
                 **conversation,
             },
             headers={"Origin": ORIGIN},
@@ -1559,7 +1557,7 @@ def test_no_role_is_offered_inside_past_the_depth_limit(claude_app, wait_run, pr
         assert offered(claude_app) == given
 
 
-def test_a_lead_that_hands_code_on_offers_no_role_inside_that_would_change_things(
+def test_a_lead_without_its_write_tiles_offers_no_role_inside_that_would_change_things(
     claude_app, wait_run, project_dir
 ):
     client, provider, _ = claude_app([{"say": "Done."}], version=MEASURED)
@@ -1569,10 +1567,14 @@ def test_a_lead_that_hands_code_on_offers_no_role_inside_that_would_change_thing
         json={**CHECKER, "name": "Fixer", "tools": ["read_file", "run_command"]},
         headers={"Origin": ORIGIN},
     )
-    cid = turn(client, project_dir, provider, wait_run, lead_hands_code=True)
-    # its commands would write in the Lead's folder, past any diff
+    lead = f"/api/roles/{role_id(client, 'Lead')}"
+    no_writes = [*CHECKER["tools"], "run_command", "spawn_agent"]
+    client.patch(lead, json={"tools": no_writes}, headers={"Origin": ORIGIN})
+    cid = turn(client, project_dir, provider, wait_run)
+    # its commands would write in the Lead's folder, past any diff (opened as KOLONİ's instead)
     assert offered(claude_app) == ["koloni-checker"]
-    turn(client, project_dir, provider, wait_run, cid, lead_hands_code=False)
+    client.patch(lead, json={"tools": list(ALL_TOOLS)}, headers={"Origin": ORIGIN})
+    turn(client, project_dir, provider, wait_run, cid)
     assert offered(claude_app) == ["koloni-checker", "koloni-fixer"]
 
 

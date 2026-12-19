@@ -242,8 +242,8 @@ class RoomsMixin:
         """Add a role an agent proposes to the user's list, at once: ("succeeded", words). `args`:
         its name, description, instructions and tools - and, for an expert, what it knows and its
         sources. ToolError where the arguments are wrong, the name or the expert's folder is taken,
-        or an expert's sources need web tools the creating agent's role does not make. The new role
-        is in no team."""
+        a tool is one the creating agent's role lacks, or an expert's sources need web tools the
+        creating agent's role does not make. The new role is in no team."""
         description, instructions = args.get("description", ""), args.get("instructions", "")
         if not isinstance(description, str) or not isinstance(instructions, str):
             raise ToolError("description and instructions must be strings")
@@ -257,6 +257,17 @@ class RoomsMixin:
                 "give the expert files of the project, or none"
             )
         with self._factory() as session:
+            # A role a model makes gets no tool the user did not give its maker: its own role's
+            # tiles (an agent opened in it later is bounded by its role's tiles alone, `_caps`).
+            maker = find_role(session, ctx.role)
+            given = maker.tools if maker else ctx.tools
+            if more := [tool for tool in tools if tool not in given]:
+                raise ToolError(
+                    f"your own role, {ctx.role}, has no {', '.join(more)}, and a role you make has "
+                    "at most your own role's tools: leave those out; open an existing role that "
+                    f"already has them with spawn_agent; or ask the user to tick them for the "
+                    f"{ctx.role} role on the Agents page"
+                )
             project_id = session.get_one(Conversation, ctx.cid).project_id
             if existing := name_taken(session, name):
                 raise ToolError(_taken(session, existing))

@@ -8,9 +8,10 @@ Contract:
   read from that page - only on its own site and under its own path, along its links, robots.txt
   obeyed, within the page limit and the tries.
 - A found page is said as found: the user can take it off the list, and it is never read again.
-- Searching is a network action: under the same leave as an address (an agent's expert needs an
-  opener that searches; unwatched, the trigger has to allow searching, and only a site it names is
-  read; a project with no network learns nothing from the web).
+- Searching is a network action: under the same leave as an address (an agent's expert learns
+  where search and web requests are on on the Tools page, whatever its opener has; unwatched, the
+  trigger has to allow searching, and only a site it names is read; a project with no network
+  learns nothing from the web).
 
 No test touches the network: the search and the pages are stood in for.
 """
@@ -157,9 +158,11 @@ def test_a_topic_is_kept_as_its_words_are_evened_out():
 RESEARCHER = {**EXPERT, "knowledge": {"topic": "Pay", "sources": [RESEARCH]}}
 
 
-def test_only_an_opener_that_searches_gets_a_researcher_that_learns(
-    make_client, wait_run, project_dir
+@pytest.mark.parametrize("off", [None, "web_search", "http_request"])
+def test_a_researcher_learns_where_search_and_web_requests_are_on_whatever_its_opener_has(
+    make_client, wait_run, project_dir, off
 ):
+    # (Until 0.2.1 an opener without web_search, the Orchestrator's tiles, kept learn from it.)
     client, model = make_client(
         {
             "Lead": [spawn("Pay expert", "learn", "e"), text("done")],
@@ -175,12 +178,15 @@ def test_only_an_opener_that_searches_gets_a_researcher_that_learns(
         ).status_code
         == 200
     )
+    if off:
+        switched = client.put(f"/api/builtin-tools/{off}", json={"on": False}, headers=OWN)
+        assert switched.status_code == 200
     expert(client, project_dir, RESEARCHER)
     cid, run_id = begin(
         client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
     )
     wait_run(client, cid, run_id)
-    assert "learn" not in offered_to(model, "Pay expert")
+    assert ("learn" in offered_to(model, "Pay expert")) is (off is None)
 
 
 def test_an_agent_that_does_not_search_makes_no_researcher(make_client, wait_run, project_dir):

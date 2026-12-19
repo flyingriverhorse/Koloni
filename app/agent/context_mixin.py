@@ -128,18 +128,6 @@ KEPT_ENGLISH = (
     f"`{stories.TASK_NOTE}`, `Say:`, and the keys of JSON and StructuredOutput; for nothing "
     "found write exactly `Findings: none`"
 )
-# Told to the Orchestrator only, while its conversation has it hand code to sub-agents:
-# it is not given the tools that write files, and "Do small jobs yourself" is not for those.
-HANDS_CODE_PROMPT = (
-    "Hand every change to files to a sub-agent (a Coder for code; a Reviewer to review): "
-    "you are not given the tools that write files, and do not write them through commands "
-    "either. Read, plan, ask and check yourself."
-)
-# Told to the Orchestrator only, while its conversation has it decide: it keeps its write tools.
-DECIDES_PROMPT = (
-    "Make a small change to files yourself (one or two files, a few lines). "
-    "Hand bigger work to a sub-agent (a Coder for code; a Reviewer to review)."
-)
 # Told to the Orchestrator only, in a turn whose message asked for it: the user listens.
 SAY_PROMPT = (
     "The user listens to your answer. End your final answer with one line of its own that "
@@ -1384,11 +1372,6 @@ class ContextMixin:
             system += "\n\n" + still
         if woken := self._woken_told(session, ctx):  # (no message woke it: a report)
             system += "\n\n" + woken
-        work = self._lead_work(ctx)
-        if work == "delegates":
-            system += "\n\n" + HANDS_CODE_PROMPT
-        elif work == "decides":
-            system += "\n\n" + DECIDES_PROMPT
         if others:
             system += "\n\n" + others
         project_id = session.get_one(Conversation, cid).project_id

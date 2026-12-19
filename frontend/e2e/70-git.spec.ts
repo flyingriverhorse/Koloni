@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { contrasts, LINK, OWN, putAppBack } from './helpers'
+import { contrasts, leadWritesTiles, LINK, OWN, putAppBack } from './helpers'
 import { APP_PORT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: it opens no fresh chat, so it starts from the defaults too, not from
@@ -67,15 +67,11 @@ test('the project’s git in the top bar, its branch picker, where the work is i
   const pid = (await made.json()).id
   const conversation = await page.request.post('/api/conversations', { data: { project_id: pid }, headers: OWN })
   const cid = (await conversation.json()).id
-  // (The Lead writes itself: the project's, every chat's - tek-ev. A touch makes this chat the one opened.)
-  expect(
-    (
-      await page.request.patch('/api/settings', {
-        data: { lead_work: 'itself', spawn_approval: 'always' },
-        headers: OWN,
-      })
-    ).ok(),
-  ).toBe(true)
+  // (The Lead writes itself: its write tiles on, as it comes. A touch makes this chat the one opened.)
+  await leadWritesTiles(page.request, true)
+  expect((await page.request.patch('/api/settings', { data: { spawn_approval: 'always' }, headers: OWN })).ok()).toBe(
+    true,
+  )
   expect(
     (await page.request.patch(`/api/conversations/${cid}`, { data: { plan_first: false }, headers: OWN })).ok(),
   ).toBe(true)

@@ -83,7 +83,7 @@ def test_the_files_it_changed_go_back_in_as_they_are_now(windowed, wait_run, pro
         ]
     )
     # (A Lead that writes itself: no working copy of a sub-agent's in between.)
-    cid, run_id = begin(client, project_dir, mode="full_auto", lead_hands_code=False)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     after = next(m["content"] for m in model.calls[3] if SUMMARISED in str(m["content"]))
     assert "notes.txt:\n```\nchanged on disk since\n```" in after  # as it is now

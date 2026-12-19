@@ -325,7 +325,6 @@ def start(client, cid, **settings):
         "permission_mode": "full_auto",
         "spawn_approval": "never",
         "spawn_max_parallel": 2,
-        "lead_hands_code": False,
         **settings,
     }
     assert (
@@ -373,11 +372,6 @@ def two_conversations(make_client, project_dir, scripts, other_dir=None):
     )
     first = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     second = client.post(f"/api/projects/{there}/conversations").json()["id"]
-    for cid in (first, second):  # (the leads write themselves: slice 48's default is off)
-        assert (
-            client.patch(f"/api/conversations/{cid}", json={"lead_hands_code": False}).status_code
-            == 200
-        )
     return client, model, first, second
 
 
@@ -921,13 +915,11 @@ def test_who_holds_what_is_told_as_it_changes(make_client, wait_run, project_dir
 def _other_conversation(client, project_dir, provider):
     pid = client.get("/api/projects").json()[0]["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    # (Claude Code is the Lead that writes here: K-48 refuses one that hands code on)
     client.patch(
         f"/api/conversations/{cid}",
         json={
             "permission_mode": "full_auto",
             "provider_id": provider["id"],
-            "lead_hands_code": False,
         },
         headers={"Origin": ORIGIN},
     )

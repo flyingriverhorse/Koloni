@@ -190,13 +190,12 @@ Claude Code session does:
   KOLONİ's). Codex run **Native** on your own sign-in runs the commands your own `~/.codex` rules allow
   without asking - in a woken answer too, as in any answer. In a woken answer a native Claude Code's tools
   of your own MCP servers (with **Use my own Claude Code setup**: a pull request, a chat post) are asked
-  exactly as in an answer you typed for - where that answer would ask, a card the woken answer waits on. Its
+  exactly as in an answer you typed for - a card the woken answer waits on, Full auto too. Its
   built-in tools go as in an answer you typed for, at the chat's level: its web fetch and web search
-  run at Full auto - with the Orchestrator delegating the work, the default, too, as they write
-  nothing - and are a card below it. KOLONİ's own tools go as always. That holds for
+  run at Full auto. KOLONİ's own tools go as always. That holds for
   the woken answer's own Orchestrator only: a sub-agent of it, and an agent that lives past the answer,
   use their own tools as in any answer - on Claude Code run **Native** with **Use my own Claude Code setup**
-  at Full auto they run. agy does not wake yet: an agy Orchestrator
+  at Full auto they run, but for a tool of your own MCP servers, which waits on a card. agy does not wake yet: an agy Orchestrator
   waits for its agents and reads their reports in its answer.
 - **What a wake costs.** Each report wakes one full run of the CLI on your plan. With no token limit set
   for one message (the default) nothing but your plan's own limit bounds a chain of reports. Copilot run

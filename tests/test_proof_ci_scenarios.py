@@ -225,7 +225,7 @@ def test_run_these_approves_only_what_its_row_showed(make_client, wait_run, proj
     cid_b = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid_b}",
-        json={"permission_mode": "full_auto", "lead_hands_code": False},
+        json={"permission_mode": "full_auto"},
         headers=OWN,
     )
     run_b, snap_b = again(client, wait_run, cid_b)

@@ -30,7 +30,7 @@ its sections, always in this order (**When the work is done** is gone since 0.2.
 
 | Section | What it holds |
 |---|---|
-| **How agents work** | Who changes the files, the language agents answer in; under **More**, when a long context is summarised, the checks by kind of work, the Advisor model and its asks paid per token, new preferences from your words, experimental features and your slash commands. |
+| **How agents work** | The language agents answer in; under **More**, when a long context is summarised, the checks by kind of work, the Advisor model and its asks paid per token, new preferences from your words, experimental features and your slash commands. |
 | **When you're asked** | Full auto's judge and its Judge model, when you're away, opening a sub-agent; under **More**, what the judge does with a command it finds risky, disposable deletes, how long a command may take, secret files and the planted test key. |
 | **Limits and money** | The monthly budget and a job's budget; under **More limits**, the agents' limits, how many of KOLONİ's test runs go at once, a discussion's tokens, how many Candidates a chat may open and a new Evolve's rounds, and the unattended limits. |
 | **Memory and web** | Where a web search asks; under **More**, how much knowledge reads at most. (**Note what the work found, by itself** is gone since 0.2.0: [Memory](memory.md#who-writes-what).) |
@@ -131,13 +131,15 @@ A chat has no settings page of its own (0.1.11): each of its own choices is set 
 
 ## How agents work
 
-"Every chat follows these, the ones made before too - except A new chat starts with, below." Its sentence: who changes
-the files, the language agents answer in, and what a new chat starts with. The teams and
+"Every chat follows these, the ones made before too - except A new chat starts with, below." Its sentence: the language
+agents answer in, and what a new chat starts with. Whether the Orchestrator changes files is no setting here since
+0.2.1: its role's Tools tiles say it, as for any role ([Roles](agents/roles.md#a-roles-panel)) - as it comes it does
+small jobs itself and hands the rest on; untick its write tiles to have it hand every change on (with **Run
+commands** still on, a command of its own can change files - not on Codex, which then starts read-only). The teams and
 folders a new chat in a project starts with are on its [Project page](use/project-page.md#new-chats-here-start-with).
 
 | Setting | What it does |
 |---|---|
-| **Who changes the files** | **Orchestrator delegates the work**: it plans, asks and checks; sub-agents change the files. **Orchestrator decides**: a small change (one or two files, a few lines) it makes itself, bigger work goes to a sub-agent. **Orchestrator does it itself**: it changes the files itself, and may still hand a part to a sub-agent. |
 | **Answer in** | The language the agents write in, in every project. **Auto** means the language you write in. Pick one from the list (English, Türkçe, Deutsch, Español, Français, Italiano, Português) or type another. KOLONİ's own screens stay in English. |
 
 ### A new chat starts with

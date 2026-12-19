@@ -826,12 +826,10 @@ def start(
     provider,
     mode="full_auto",
     content="what does it print?",
-    lead_work="itself",
 ):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    # (B-310: a Lead on agy that delegates is refused its own writes, as on Codex: "itself" here)
-    json = {"permission_mode": mode, "lead_work": lead_work}
+    json = {"permission_mode": mode}
     json["provider_id"] = provider and provider["id"]
     client.patch(
         f"/api/conversations/{cid}", json=json, headers={"Origin": "http://localhost:8790"}
@@ -1351,26 +1349,6 @@ def test_a_second_connection_with_its_bridges_key_stops_the_run(
     assert run["status"] == "failed" and "a second connection" in run["error"], run
 
 
-def test_a_native_agy_lead_that_delegates_is_refused_its_own_write(agy_app, wait_run, project_dir):
-    # (R101: it wrote unrefused while it could open no sub-agent; now it can, as on Codex)
-    client, provider, _ = agy_app(
-        [
-            {
-                "tool": "write_to_file",
-                "parameters": {"TargetFile": "hello.py", "CodeContent": "x"},
-                "touches": {"hello.py": "x"},
-            },
-            {"say": "I will hand it on."},
-        ],
-        mode="native",
-    )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto", lead_work="delegates")
-    snap = wait_run(client, cid, run_id)
-    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
-    assert [(t["name"], t["status"]) for t in snap["tool_calls"]] == [("edit_file", "denied")]
-    assert (project_dir / "hello.py").read_bytes() == b"print('hi')\n"
-
-
 def test_its_home_names_kolonis_bridge_and_allows_each_offered_tool_alone(
     agy_app, wait_run, project_dir
 ):
@@ -1454,8 +1432,8 @@ def short_bridge_wait(monkeypatch):
 def test_a_native_lead_whose_bridge_never_comes_runs_the_old_way_and_writes_itself(
     agy_app, wait_run, project_dir, short_bridge_wait
 ):
-    # (Its config not taken, say: the default Lead that hands code on could neither hand it on
-    # nor write. It is given its task only once the bridge is in, or told it has none.)
+    # (Its config not taken, say: it could hand nothing on. It is given its task only once the
+    # bridge is in, or told it has none.)
     from app.llm.model_agy import BRIDGE_NOT_STARTED
 
     client, provider, _ = agy_app(
@@ -1470,7 +1448,7 @@ def test_a_native_lead_whose_bridge_never_comes_runs_the_old_way_and_writes_itse
         mode="native",
         no_bridge=True,
     )
-    cid, run_id = start(client, project_dir, provider, mode="full_auto", lead_work="delegates")
+    cid, run_id = start(client, project_dir, provider, mode="full_auto")
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     assert [(t["name"], t["status"], t["result"]) for t in snap["tool_calls"]][0] == (

@@ -20,7 +20,7 @@ from app.toolbox import browser, diagram
 from app.workspace import Workspace, WorkspaceError, views
 from tests.test_browser import FAKE, _calls
 from tests.test_chat_flow import start_in_mode, text
-from tests.test_spawn import begin, call, step
+from tests.test_spawn import call, step
 
 FLOW = (
     '<mxfile><diagram id="a" name="P"><mxGraphModel><root><mxCell id="0"/>'
@@ -153,21 +153,6 @@ def test_no_chrome_or_edge_is_said_with_what_the_user_can_do(
     cid, run_id = start_in_mode(client, project_dir, "full_auto")
     wait_run(client, cid, run_id)
     assert _calls(client, cid)["diagram_image"]["result"] == f"error: {diagram.NO_BROWSER}"
-
-
-def test_an_orchestrator_that_hands_code_on_is_not_given_it(
-    monkeypatch, make_client, wait_run, project_dir
-):
-    monkeypatch.setenv("KOLONI_BROWSER_FAKE", FAKE)
-    _project(project_dir)
-    draw = step(call("diagram_image", {"path": "docs/flow.drawio"}, "d1"))
-    # (slice 48: a new conversation's Lead hands every change to files on)
-    client, model = make_client([draw, text("done")])
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    wait_run(client, cid, run_id)
-    assert "diagram_image" not in [t["function"]["name"] for t in model.tool_args[0]]
-    assert _calls(client, cid)["diagram_image"]["status"] == "failed"
-    assert not (project_dir / "docs" / "flow.png").exists()
 
 
 def test_the_users_save_writes_beside_the_diagram_from_the_apps_own_page_only(client, project_dir):
