@@ -972,7 +972,9 @@ def watched(server, tool: dict, room: int) -> str:
     left = room - len(head)
     while (over := len(json.dumps(said, ensure_ascii=False)) - left) > 0 and said != "…":
         said = said[: -(over + 1)] + "…"
-    return head + json.dumps(said, ensure_ascii=False)
+    # (written out whole here, an emoji's joiners too: the card's question keeps those inside an
+    # emoji - `visible_lines` - but the server's words stay as `visible` shows them)
+    return head + visible(json.dumps(said, ensure_ascii=False))
 
 
 def usable(servers: Iterable) -> dict[str, tuple]:

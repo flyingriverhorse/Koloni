@@ -838,6 +838,24 @@ def test_a_joiner_outside_an_emoji_and_every_other_format_character_is_written_o
     assert "\\u" in visible("\U0001f44d\ufe0f\u200d\t")
 
 
+def test_an_mcp_servers_own_words_on_its_card_stay_written_out_whole():
+    # (the card's question keeps an emoji's joiners now; a watched server's description does not
+    # rely on that: its U+FE0F and U+200D are written out as before)
+    from types import SimpleNamespace
+
+    from app.extensions.mcp_client import watched
+    from app.toolbox.tools import plan_question
+
+    tool = {
+        "name": "go",
+        "description": "\u26a0\ufe0f \U0001f468\u200d\U0001f469 ok",
+        "unusable": None,
+    }
+    said = watched(SimpleNamespace(tools=[tool]), tool, 1500)
+    question, _options = plan_question({"question": "May it run?" + said, "options": []})
+    assert question.endswith('"\u26a0\\ufe0f \U0001f468\\u200d\U0001f469 ok"'), ascii(question)
+
+
 def test_a_tab_indented_line_of_an_answer_is_shown_never_an_ask():
     # (a TAB is spaces now: a line it indents stands in an indented block, as a typed message's)
     _question, typed, shown = push_ask.answered("What next?", "Fine.\n\tpush it to main", "now")
