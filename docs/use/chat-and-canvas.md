@@ -134,7 +134,8 @@ unread and how many things wait for you.
 - The Orchestrator's question waits just above the message box: numbered options, your own answer and
   **Submit**; keys 1-9 pick an option and Enter sends it; "‹ 1/2 ›" when it asks two. In its answer one line
   says it asks (a click goes to the card) and, once answered, "Question: … / Answered: …" opens to its
-  options with the one given ticked. KOLONİ's own cards and sub-agents' questions stay in the answer.
+  options with the one given ticked. KOLONİ's own cards stay in the answer; a sub-agent's question goes to
+  the Orchestrator, a row between the two ([Answering for you](../automation/answering-for-you.md)).
 - **A finished agent's work** waits on its card in the chat, and as a **Ready to take in** row in
   [Ready for you](ready.md): **Merge koloni/coder-3f2a91 into main?** with the files it changed, each with
   its diff, and "Coder made these on branch koloni/coder-3f2a91, in a worktree of its own, where KOLONİ

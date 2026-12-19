@@ -9,6 +9,7 @@ tools, and then follows the script, printing the same stream events:
                                         ("args_file": a path: its arguments read from there then)
     {"parallel": [{"call": ..}, ..]}    make several calls at once, then read the answers
     {"call_then_die": "x", "after": 1}  make a call and exit before it is answered
+                                        ("wait_for": a path - exit once that file is there instead)
     {"send": "x", "args": {}}           make a call and go on without waiting for its answer
     {"cancel": true}                    give up on the call `send` made (notifications/cancelled)
     {"hang": true}                      keep running until killed
@@ -276,7 +277,11 @@ for number, action in enumerate(script):
             }
         )
         send("tools/call", {"name": action["call_then_die"], "arguments": action.get("args", {})})
-        time.sleep(action.get("after", 1))
+        if "wait_for" in action:  # (the test says when: its call's card is up)
+            while not Path(action["wait_for"]).exists():
+                time.sleep(0.02)
+        else:
+            time.sleep(action.get("after", 1))
         sys.stderr.write("fatal: the CLI crashed\n")
         sys.exit(9)
     elif "send" in action:

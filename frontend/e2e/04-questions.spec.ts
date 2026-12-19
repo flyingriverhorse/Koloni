@@ -40,21 +40,17 @@ test('a question can be answered in your own words', async ({ page }) => {
   await expect(chat.getByText('Going with good morning.')).toBeVisible()
 })
 
-test('a sub-agent’s question reaches you in the chat and its answer goes back to it', async ({ page }) => {
+test('a sub-agent’s question goes to the Orchestrator, which answers it: no card for you', async ({ page }) => {
   await openFreshConversation(page)
   const chat = page.getByRole('region', { name: 'Chat' })
 
   await ask(page, 'be careful with the greeting')
-  await expect(page.locator('[data-run="waiting_approval"]')).toBeVisible()
-  // (said once, on its card)
-  await expect(chat.getByText('Reviewer asks')).toBeVisible()
-  await expect(chat.getByText('Strict or lenient?')).toBeVisible()
-
-  await chat.getByRole('button', { name: 'strict', exact: true }).click()
   await expect(chat.getByText('The reviewer found no problems.')).toBeVisible()
-  await expect(chat.getByText('Reviewer asks')).toHaveCount(0)
+  // (k-soru, 0.2.1: only the Orchestrator's own question is a card)
+  await expect(chat.getByRole('form', { name: /asks/ })).toHaveCount(0)
+  await expect(chat.getByRole('button', { name: 'strict', exact: true })).toHaveCount(0)
 
-  // The answer went to the Reviewer: its report says so.
+  // The Orchestrator's answer went to the Reviewer: its report says so.
   await chat.getByRole('tab', { name: /Talk/ }).click()
-  await expect(chat.getByText('Reviewed in strict mode.')).toBeVisible()
+  await expect(chat.getByText('Reviewed in strict mode.').first()).toBeVisible()
 })

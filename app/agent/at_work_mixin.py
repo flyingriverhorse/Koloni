@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import literal_column, or_, select, update
 
-from app.agent import candidates_plans, chat_candidates
+from app.agent import candidates_plans, chat_candidates, lead_questions
 from app.agent.chain import chain_of
 from app.agent.ctx import TERMINAL, Ctx
 from app.agent.living_mixin import USERS_STOP, _opened_by
@@ -599,23 +599,19 @@ class AtWorkMixin:
 
     def _background(self: "AgentRunner", ctx: Ctx, request: ToolCallRequest) -> bool | None:
         """Whether this call is a spawn_agent that goes on, by one it is offered to
-        (`_background_offered`): asked for (`background: true`: True), or by default where it
-        goes on (`_goes_on`; None: unless the agent may not outlive the answer, `_cli_call`) -
-        else (False) it waits as ever, whoever asks; `background: false` waits too - and in a plan
-        turn, whose answer is its plan (`candidates_plans`)."""
+        (`_background_offered`): asked for (`background: true`: True); else None - `_cli_call`,
+        whose wait a word or a question ends where it may not outlive the answer, and a question
+        alone where it is waited for (`background: false`, a plan turn's: `lead_questions.held`).
+        False: no such call, it runs as any other."""
         if request.name != "spawn_agent" or not self._background_offered(ctx):
             return False
         if candidates_plans.of(self, ctx.run_id):
-            return False
+            return None
         try:
             asked = parse_arguments(request.arguments)
         except ToolError:
             return False  # (its call refuses it with the reason)
-        if asked.get("background") is False:
-            return False
-        if asked.get("background") is True:
-            return True
-        return None if self._goes_on(ctx) else False
+        return True if asked.get("background") is True else None
 
     async def _call_or_later(
         self: "AgentRunner", ctx: Ctx, call_id: str, request: ToolCallRequest
@@ -774,9 +770,11 @@ class AtWorkMixin:
 
     def _word_in(self: "AgentRunner", ctx: Ctx) -> bool:
         """Whether a word of the user's waits in this Orchestrator's turn, unread: one sent
-        into it, or one about an agent that hears nothing (`_told_lead_word`)."""
+        into it, one about an agent that hears nothing (`_told_lead_word`) - or a question."""
         return not (ctx.depth or ctx.answering or ctx.discussion) and bool(
-            self._unheard.get(ctx.run_id) or self._told_lead_unread(ctx.run_id)
+            self._unheard.get(ctx.run_id)
+            or self._told_lead_unread(ctx.run_id)
+            or lead_questions.unread(self, ctx)
         )
 
     def _word_comes(self: "AgentRunner", ctx: Ctx) -> "asyncio.Future[bool]":
@@ -1098,30 +1096,33 @@ class AtWorkMixin:
             if self._background_offered(ctx)
             else self._run_call(ctx, call_id, request)
         )
-        try:
-            await asyncio.wait((work, told), return_when=asyncio.FIRST_COMPLETED)
-        except asyncio.CancelledError:
-            work.cancel()
-            raise
-        finally:
-            self._opening.pop(call_id, None)
-        if work.done() or not told.done():
-            return await work
-        with self._factory() as session:
-            child_id, name = session.execute(
-                select(Agent.id, Agent.name).where(Agent.tool_call_id == call_id)
-            ).one()
-        # `unless`: waited for where it may not outlive the answer, as a plain spawn ever was - its
-        # place free meanwhile, for its card and its work (`_see_through` took the way of one that
-        # goes on: it steps aside nowhere). A word of the user's ends the wait, as
-        # `_held_for_work`'s: the call is answered as a background one's and the answer waits for
-        # the agent at its end (no git, 16 Dec).
-        if (
-            unless
-            and not self._outlives(ctx, self._ctxs.get(child_id))
-            and not await self._word_first(ctx, child_id, work)
-        ):
-            return await work
+        # `unless`: waited for where it may not outlive the answer, its place free (no git, 16 Dec),
+        # till a word comes. `held` (waited for): a question alone; "waiting" from the start.
+        held = unless and lead_questions.held(self, ctx, request)
+        async with contextlib.AsyncExitStack() as stack:
+            if held:  # (a Stop as its wait's place is given back too: `_back_to_listen`)
+                stack.push_async_exit(lead_questions.stopped_with(work))
+                await stack.enter_async_context(self._handing_over(ctx))
+            try:
+                await asyncio.wait((work, told), return_when=asyncio.FIRST_COMPLETED)
+            except asyncio.CancelledError:
+                if not await lead_questions.stop_held(work, held):
+                    work.cancel()
+                raise
+            finally:
+                self._opening.pop(call_id, None)
+            if work.done() or not told.done():
+                return await work
+            with self._factory() as session:
+                child_id, name = session.execute(
+                    select(Agent.id, Agent.name).where(Agent.tool_call_id == call_id)
+                ).one()
+            if (
+                unless
+                and (held or not self._outlives(ctx, self._ctxs.get(child_id)))
+                and not await self._word_first(ctx, child_id, work, held)
+            ):
+                return await work
         later = asyncio.ensure_future(self._comes_later(ctx, child_id, name, work))
 
         def settled(done: asyncio.Future) -> None:
@@ -1142,22 +1143,24 @@ class AtWorkMixin:
             self._answers_out.setdefault(ctx.agent_id, []).append(later)
         self._later_work.setdefault(ctx.run_id, []).append((ctx.agent_id, child_id, ctx.cid, work))
         self._lend_slot(ctx)
+        said = lead_questions.told_now(self, ctx, child_id, name, told.result())  # (wait's end)
         if self._background_offered(ctx):  # (its next step reads its history from the record)
             self._went_on_calls.add(call_id)
-            self._set_call(ctx.cid, call_id, status="succeeded", result=told.result())
-        return "succeeded", told.result()
+            self._set_call(ctx.cid, call_id, status="succeeded", result=said)
+        return "succeeded", said
 
     async def _word_first(
-        self: "AgentRunner", ctx: Ctx, child_id: str, work: asyncio.Future
+        self: "AgentRunner", ctx: Ctx, child_id: str, work: asyncio.Future, held: bool = False
     ) -> bool:
         """Wait, its place free, for `work` - the agent `child_id`'s - till it ends or a word of
-        the user's comes into the turn (looked at and armed with nothing awaited between): whether
+        the user's (`held`: a question alone) comes in (armed with nothing awaited between): whether
         the word came first and `work` still goes on; the Orchestrator then answers it at its next
         step. Stopped meanwhile, `work` unfinished is left where its loop's end stops it and waits
-        for it (`_cancel_later`), as a background spawn's is."""
+        for it (`_cancel_later`), as a background spawn's is - `held`, stopped with it and waited
+        for, as one in its own call was (`lead_questions.stop_held`)."""
         try:
             async with self._handing_over(ctx):
-                while not work.done() and not self._word_in(ctx):
+                while not work.done() and not lead_questions.heard(self, ctx, held):
                     word = self._word_comes(ctx)
                     try:
                         await asyncio.wait((work, word), return_when=asyncio.FIRST_COMPLETED)
@@ -1166,7 +1169,7 @@ class AtWorkMixin:
                 if not work.done():  # (before its wait ends: it takes no place)
                     self._listening.add(ctx.agent_id)
         except asyncio.CancelledError:
-            if not work.done():
+            if not work.done() and not await lead_questions.stop_held(work, held):
                 later = (ctx.agent_id, child_id, ctx.cid, work)
                 self._later_work.setdefault(ctx.run_id, []).append(later)
             raise
@@ -1345,9 +1348,8 @@ class AtWorkMixin:
 
     def _close_cards(self: "AgentRunner", run_id: str, agents: list[str], word: str) -> None:
         """The recipe cards these agents' calls wait on, answered `word` by KOLONİ - not the
-        user's answer (`_who_answered`)."""
-        if not agents:
-            return
+        user's answer (`_who_answered`); and their questions with the Orchestrator closed."""
+        lead_questions.stopped(self, agents)
         with self._factory() as session:
             asked = session.scalars(
                 select(Question.id)
@@ -1463,7 +1465,7 @@ class AtWorkMixin:
                     at=since.replace(tzinfo=UTC).astimezone().strftime("%H:%M"),
                     minutes=max(0, int((at - since).total_seconds() // 60)),
                     later=", in the background" if one.id in later else "",
-                    waits=waits[one.id] or "unknown",
+                    waits=lead_questions.waits(self, one.id) or waits[one.id] or "unknown",
                     said=_last_said(last.get(one.id)),
                 )
                 + marks[one.id]

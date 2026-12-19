@@ -40,8 +40,9 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
 - A **push or a pull request** goes only where your own message asked for it by name, through the
   same measured check as when you are there; otherwise it waits on its card
   ([Permissions](../use/permissions.md)).
-- An agent's **question** is answered by the Orchestrator once it has waited your minutes, if you
-  let it ([Answering for you](answering-for-you.md)); what it decided is under **Decided for you**.
+- An agent's **question** goes to the Orchestrator, which answers it or asks you - never a card of
+  its own; where nobody answers it (none can be woken for it, or it is left unanswered), the agent
+  goes on without an answer and the chat says so ([Answering for you](answering-for-you.md)).
 
 The answer a report wakes is told that nobody wrote to it: decide itself what can be taken back and
 note each such decision (`note_decision`), ask you nothing it can decide, and not do another way what

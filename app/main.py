@@ -42,6 +42,7 @@ from app import backup as backups
 from app.agent import (
     AgentRunner,
     asks_open,
+    lead_questions,
     recover_copies,
     recover_interrupted,
 )
@@ -417,6 +418,7 @@ def create_app(
     # and how each provider last looked (`app.llm.providers.looked_down`), one for every session.
     factory.configure(info={"runtime_root": settings.runtime_root, "looked_down": {}})
     asks_open.said_on_restart(factory)  # (before they are closed: their chat says so)
+    lead_questions.closed_on_restart(factory)  # (no asker waits for its note now)
     recover_interrupted(factory)
     # No turn outlives the process: a working copy that is still there is deleted -
     # unless it holds changes that never reached the project. (Each project's own

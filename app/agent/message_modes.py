@@ -168,8 +168,6 @@ async def _replied(
     runner: AgentRunner, ctx: Ctx, call_id: str, target: Ctx, status: str, result: str
 ) -> tuple[str, str, str]:
     """Its turn's reply, as `_message_turn` hands one back - the sender's note, from it."""
-    if status == "succeeded":
-        await runner._add_to_guide(ctx, target, call_id, result)
     if not runner._is_above(target.agent_id, ctx):
         status, result = runner._reply_read(ctx, call_id, status, result)
     sender = runner._ctxs.get(ctx.agent_id, ctx)

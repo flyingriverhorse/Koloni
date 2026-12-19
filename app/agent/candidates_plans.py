@@ -3,12 +3,13 @@ first is a plan turn (`Run.plan_turn`) whose Orchestrator may open agents (`open
 candidates, each answering with a plan (`chat_candidates`). Nothing of the project, its git or
 `.koloni/` changes in that turn: every agent of it may call only an allow-list (`allowed`) - a
 candidate the plan turn's tools and its own reads, the Orchestrator those and the tools that open,
-see and stop agents; every other tool is refused before it runs (`refuses`, in `_refuse_call`) and
-never offered (`offered`), a tool added later too; a candidate may read the web too
-(`WEB_READS`). No MCP server of KOLONİ's. A CLI at work with tools of its own is held to reading as
-a read-only role is on it - its own tools asked of KOLONİ (`_approve`), not through `refuses` -,
-and one KOLONİ cannot hold so is no candidate (`held`). The Orchestrator's own answer is the
-turn's plan, which waits for the user's approval as any plan's does (`_take_plan`)."""
+see, answer and stop agents (never one of an earlier message: `_message_unknown`); every other
+tool is refused before it runs (`refuses`, in `_refuse_call`) and never offered (`offered`), a
+tool added later too; a candidate may read the web too (`WEB_READS`). No MCP server of KOLONİ's.
+A CLI at work with tools of its own is held to reading as a read-only role is on it - its own
+tools asked of KOLONİ (`_approve`), not through `refuses` -, and one KOLONİ cannot hold so is no
+candidate (`held`). The Orchestrator's own answer is the turn's plan, which waits for the user's
+approval as any plan's does (`_take_plan`)."""
 
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -35,11 +36,17 @@ NOT_FOR_PLAN = "{tool} is not available: a candidate that writes a plan only rea
 NOT_IN_PLANS = (
     "{tool} is not available: this turn plans - nothing changes before the user approves its plan"
 )
+# ...message_agent to an agent of an earlier message, at work or gone on with: its run is not this
+# turn's, so the allow-list does not hold it (`_message`, `_message_unknown`).
+EARLIER_AGENT = (
+    "message_agent to {name} is not available: {name} is an agent of an earlier message, and a "
+    "turn that plans changes nothing before the user approves its plan - tell it after the plan"
+)
 # The turn's allow-list (`allowed`). Every agent's own reads, no role's: what a call of its own
 # printed (show, recall_output) and the files the user's message brought (read_attachment).
 OWN_READS = ("show", "recall_output", "read_attachment")
-# Besides, for the Orchestrator: opening its candidates, seeing and stopping them.
-OPENS = ("spawn_agent", "stop_agent", "agents_at_work")
+# Besides, for the Orchestrator: opening its candidates, seeing, answering and stopping them.
+OPENS = ("spawn_agent", "stop_agent", "agents_at_work", "message_agent")
 # And for a candidate whose role has them: the web tools that only read (never http_request: it
 # can POST). Each keeps its own cards and rules, as for any agent.
 WEB_READS = ("web_search", "read_page")
@@ -48,7 +55,8 @@ WEB_READS = ("web_search", "read_page")
 def lead_tools(runner: "AgentRunner", run_id: str, tools: list[str]) -> list[str]:
     """A plan turn's Orchestrator's tools (`_lead_tools`, as the turn begins): the plan turn's
     (`PLAN_TOOLS`) - and spawn_agent where its message asked for candidates (`chat_candidates`),
-    the one way a plan turn opens agents: such a turn is kept (`of`). Its web reads too
+    the one way a plan turn opens agents: such a turn is kept (`of`), with message_agent to answer
+    a candidate's question (`lead_questions`). Its web reads too
     (`WEB_READS`), never offered it nor called (`allowed`): a candidate's tools are capped by its
     opener's (`_caps`), so it may read the web where its role has them."""
     from app.agent import PLAN_TOOLS, chat_candidates  # (it imports this module)
@@ -56,7 +64,8 @@ def lead_tools(runner: "AgentRunner", run_id: str, tools: list[str]) -> list[str
     opens = chat_candidates.of_run(runner, run_id) is not None and "spawn_agent" in tools
     if opens:
         runner.__dict__.setdefault("_plans_turns", set()).add(run_id)
-    kept = ("spawn_agent", *WEB_READS) if opens else ()
+    # (message_agent: a candidate's question - its ask_user - is the Orchestrator's to answer)
+    kept = ("spawn_agent", "message_agent", *WEB_READS) if opens else ()
     return [tool for tool in tools if tool in PLAN_TOOLS or tool in kept]
 
 

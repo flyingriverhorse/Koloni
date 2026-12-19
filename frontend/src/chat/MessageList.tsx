@@ -126,9 +126,15 @@ function sideName(state: ConvState, runId: string): string {
 type Notice = { title: string; text?: string; alert: boolean; step?: string | null; console?: string | null }
 
 const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
-// KOLONİ's line that a chosen recipe was passed by (`chat_rows_mixin.RECIPE_UNUSED`): news about the answer, so it stays
-// in sight - the agents' reports wake a second answer and fold the first one's steps, this line with them.
-const RECIPE_UNUSED = /^.+'s .+ recipe was not used in this answer: /
+// KOLONİ's lines that stay in sight beside a turn's fold: news the user may act on - a chosen recipe passed by
+// (`chat_rows_mixin.RECIPE_UNUSED`: the agents' reports wake a second answer and fold the first one's steps, this line
+// with them), a sub-agent's question nobody answered, or that it was told to ask in its reply, both said mid-turn
+// (`lead_questions.NO_ANSWER_LINE`, `IN_REPLY_LINE`).
+const UNFOLDED = [
+  /^.+'s .+ recipe was not used in this answer: /,
+  /^.+'s question got no answer from the Orchestrator: /,
+  /^.+ asked while the Orchestrator waited for its reply: /,
+]
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */
 function RunNotice({ notice }: { notice: Notice }) {
@@ -1280,7 +1286,7 @@ export function MessageList({
     }
     if (KOLONI_LINES.has(message.role))
       return {
-        folds: !RECIPE_UNUSED.test(message.content),
+        folds: !UNFOLDED.some(line => line.test(message.content)),
         node: <KoloniLine message={message} onShowGit={onShowGit} />,
       }
     if (!message.content || compare) return null

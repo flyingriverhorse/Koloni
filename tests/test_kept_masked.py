@@ -13,10 +13,9 @@ from app.db.models import Question
 from app.judge import risk_judge
 from app.judge.masking import masked
 from app.llm import raw
-from tests.test_agent_writes import wait_status
+from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
-from tests.test_lead_decides import CODER, ask, fire, held, lead_timers, says, until_answered
-from tests.test_spawn import begin
+from tests.test_lead_decides import asked_me, fire, lead_timers, says, until_answered
 from tests.test_team import SECRET
 
 ZWSP = "​"
@@ -64,16 +63,15 @@ def test_masked_before_the_cut():
 
 
 def test_a_cards_reason_is_kept_masked_on_its_row(make_client, wait_run, project_dir):
-    # (the record itself, read back: a sub-agent's card the Orchestrator answered at Full auto)
-    client, _model = make_client(
-        [CODER, ask(), says("By date", why=SAID), text("Sorted by date."), text("done")]
+    # (the record itself, read back: a recipe's Ask me the Orchestrator answered at Full auto)
+    client, _model, clock, cid, run_id = asked_me(
+        make_client, project_dir, [says("go on", why=SAID), text("its lead reports")]
     )
-    clock = held(client)
-    cid, run_id = begin(client, project_dir, mode="full_auto")
-    wait_status(client, cid, "waiting_approval")
-    fire(client, lead_timers(clock, 0.0)[0])
+    fire(client, until(lambda: lead_timers(clock, 0.0))[0])
     until_answered(client, cid)
     wait_run(client, cid, run_id)
     with client.app.state.session_factory() as session:
-        (kept,) = session.scalars(select(Question.lead_why)).all()
+        (kept,) = session.scalars(
+            select(Question.lead_why).where(Question.lead_why.is_not(None))
+        ).all()
     assert not plain(kept) and raw.HIDDEN in kept, kept

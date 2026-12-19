@@ -70,10 +70,11 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(panel).toBeFocused()
     await expect(panel.getByRole('heading', { name: 'This chat · 1' })).toBeVisible()
 
-    // A question, said by whom, and answered here.
+    // A question, said by whom, and answered here. (k-soru, 0.2.1: the Coder's question went to the Orchestrator,
+    // which asks you itself - a sub-agent's question is never a card of its own.)
     // (A question and a yes or no are both under Needs your answer: sample A.)
     const questions = panel.getByRole('region', { name: 'Needs your answer' })
-    await expect(questions).toContainText('Coder asks')
+    await expect(questions).toContainText('Orchestrator asks')
     await expect(questions).toContainText('Which name for it?')
     mkdirSync(SHOTS, { recursive: true })
     await panel.screenshot({ path: path.join(SHOTS, `question-${theme}.png`) })

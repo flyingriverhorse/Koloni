@@ -38,6 +38,7 @@ made on auto (or fusion), "picked" is the model it picks, said with "picked_why"
     {"koloni": "read_notes", "args": {}}              a call to KOLONİ's MCP server, for real
     {"request": "userInput.request", "params": {}}    a JSON-RPC request of its own
     {"pause": s} / {"error": "message"} / {"exit": 3, "stderr": ".."}
+    {"wait_for": "path"}                              go on only once that file is there
     {"event": "assistant.usage", "data": {...}}       any event of its session, as it is ("agent":
                                                       with that agentId, never said to start)
     {"task": "koloni-checker", "mode": "sync", "steps": [...], "result": "its report"}
@@ -643,6 +644,10 @@ for number, action in enumerate(flat(plan.get("script", []))):
         action = json.loads(said.replace("{cwd}", json.dumps(str(cwd))[1:-1]))
     if skipped is not None:
         skipped = None if action.get("task_end") is skipped else skipped
+        continue
+    if "wait_for" in action:  # (held there until the test lets it go on)
+        while not Path(action["wait_for"]).exists():
+            time.sleep(0.02)
         continue
     event("model.call_start", {"turnId": str(number), "model": plan.get("model", "auto")})
     if "say" in action:
