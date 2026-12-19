@@ -5,16 +5,19 @@ unticked keeps those ticks, and instructions the user wrote are not touched. Wha
 lacked of commands and web was off for every agent (a sub-agent's tools were within the
 Orchestrator's): it is taken off every other role, so nothing any agent can do changes at the upgrade
 - write and browser tiles are never carried; a role left with none keeps a tool that does no work,
-so it is refused at spawn as before. Going back adds the column as a new install had it, and
-ticks nothing again."""
+so it is refused at spawn as before. Its web search and web requests are switched off on the Tools
+page too, so an expert's own web reads (no tiles) stay off as well. Going back adds the column as
+a new install had it, and ticks and switches nothing on again."""
 
 import json
 import sqlite3
 
 import pytest
 from alembic import command
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
-from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES, LEAD
+from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES, LEAD, OFF, tools_off
 from tests.test_migration_0002 import _config
 
 MINE = "Mine: hand every change on, and ask me before a big one."
@@ -139,3 +142,56 @@ def test_0231_reads_a_role_row_with_no_list_of_tools_and_leaves_it(tmp_path):
         found = dict(conn.execute("SELECT name, tools FROM roles"))
     assert json.loads(found["Porter"]) == ["read_file"]
     assert found["Nothing"] == "null"
+
+
+def _off(db) -> frozenset[str]:
+    """The tools the app reads as switched off on the Tools page (`tools_off`)."""
+    engine = create_engine(f"sqlite:///{db}")
+    try:
+        with Session(engine) as session:
+            return tools_off(session)
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "lacks, before, after",
+    [
+        # (no Search the web on the Orchestrator: an expert's search while answering and its
+        # research stay off, as they were under it)
+        (("web_search",), set(), {"web_search"}),
+        # (no Web requests: its address reading too - and a page read, off with it)
+        (("http_request",), set(), {"http_request", "read_page"}),
+        (("web_search", "http_request"), set(), {"web_search", "http_request", "read_page"}),
+        # (both tiles on: the user's switches are left as they were)
+        ((), set(), set()),
+        ((), {"http_request"}, {"http_request", "read_page"}),
+        # (one the user had off already stays off once)
+        (("web_search",), {"web_search"}, {"web_search"}),
+    ],
+)
+def test_0231_switches_off_on_the_tools_page_the_web_the_orchestrator_lacked(
+    tmp_path, lacks, before, after
+):
+    db = tmp_path / "old.db"
+    cfg = _config(db)
+    command.upgrade(cfg, "0230")
+    with sqlite3.connect(db) as conn:
+        _role(conn, "l", LEAD, [t for t in ALL_TOOLS if t not in lacks])
+        for tool in before:
+            conn.execute("INSERT INTO flags (name, value) VALUES (?, '1')", (OFF + tool,))
+    command.upgrade(cfg, "0231")
+    assert _off(db) == after
+    command.downgrade(cfg, "0230")
+    assert _off(db) == after  # (turns nothing on again)
+
+
+def test_0231_with_no_lead_row_switches_nothing(tmp_path):
+    db = tmp_path / "old.db"
+    cfg = _config(db)
+    command.upgrade(cfg, "0230")
+    with sqlite3.connect(db) as conn:
+        _role(conn, "t", "Tester", TESTER)
+    command.upgrade(cfg, "0231")
+    assert _off(db) == frozenset()
+    assert _tools(db)["Tester"] == TESTER

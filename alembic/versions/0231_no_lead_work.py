@@ -14,9 +14,13 @@ the user had it off for everyone. Not the write tiles (unticked on the Orchestra
 how it hands every change on) nor the browser's (one missing may be an old gap, not the user's).
 A role left with none of its tools keeps `IDLE`, a tool that does no work: it is refused at
 spawn as before ("would have no tools here"), and a role always has a tool.
+An expert's own web reads (learning from its addresses or topic, searching while answering) are no
+tiles: where the Lead's row lacks `web_search` or `http_request`, the Tools page's switch of it is
+turned off as well (`SWITCHED`), so an expert reaches the web no more than before either.
 
-Going back adds the column as a new install had it: "delegates". What was chosen is not kept, and
-the tiles taken off the roles are not ticked again: which were the user's is not known then.
+Going back adds the column as a new install had it: "delegates". What was chosen is not kept, the
+tiles taken off the roles are not ticked again, and the Tools page's switches are not turned on
+again: which were the user's is not known then.
 
 Revision ID: 0231
 Revises: 0230
@@ -37,6 +41,10 @@ depends_on = None
 LEAD = "Lead"
 CARRIED = ("run_command", "web_search", "http_request", "read_page")
 IDLE = "read_notes"
+# The Tools page's switches among them (a `flags` row named `OFF` + the tool while it is off);
+# read_page has none of its own: it is off with http_request.
+SWITCHED = {"web_search", "http_request"}
+OFF = "tool_off:"
 
 
 def _tools(held) -> list:
@@ -54,6 +62,13 @@ def _carry_the_leads_lack() -> None:
     off = {tool for tool in CARRIED if tool not in lead}
     if not off:
         return
+    # An expert's web reads are no tiles (they follow its knowledge): what was off for everyone
+    # is switched off on the Tools page too, where a switch of its own exists.
+    for tool in sorted(off & SWITCHED):
+        name = OFF + tool
+        if bind.execute(sa.text("SELECT 1 FROM flags WHERE name = :n"), {"n": name}).first():
+            continue  # (the user's own switch, already off)
+        bind.execute(sa.text("INSERT INTO flags (name, value) VALUES (:n, '1')"), {"n": name})
     for role_id, tools in bind.execute(
         sa.text("SELECT id, tools FROM roles WHERE name != :n"), {"n": LEAD}
     ).all():

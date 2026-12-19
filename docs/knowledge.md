@@ -217,7 +217,8 @@ guide (**Add** / **Not now**); it is added the next time the knowledge learns.
 
 Whatever agent opens it (since 0.2.1), an expert learns from a web address only while **Web requests** is on on the
 [Tools page](tools/built-in.md) (a topic to research needs **Search the web** too), and searches while answering only
-while **Search the web** is on there.
+while **Search the web** is on there. An install whose Orchestrator lacked one of those tiles has it switched off
+there after the upgrade to 0.2.1.
 
 ## Project notes
 
