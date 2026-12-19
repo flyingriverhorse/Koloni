@@ -78,16 +78,6 @@ def test_one_not_heard_out_is_on_record_as_unknown(make_client, wait_run, projec
         assert (asked.cut_short, asked.project_id, asked.agent_id) == (True, pid, None)
 
 
-def test_a_recipes_draft_is_koloni_itself_in_no_project(make_client):
-    client, _model = make_client([text('{"name": "x", "graph": {}}', 7, 2)])
-    client.post(
-        "/api/recipes/draft", json={"text": "a coder"}, headers={"Origin": "http://127.0.0.1:8790"}
-    )
-    mine = itself(usage(client))
-    assert (mine["input_tokens"], mine["output_tokens"]) == (7, 2)
-    assert usage(client)["by_conversation"] == []
-
-
 def test_migration_0096_and_back(tmp_path):
     db = tmp_path / "old.db"
     cfg = _config(db)

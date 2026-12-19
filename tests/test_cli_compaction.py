@@ -357,9 +357,6 @@ def test_only_a_lead_working_alone_is_started_again(cli_chat):
     runner = turn.client.app.state.runner
     ctx = SimpleNamespace(run_id=lead["run_id"], agent_id=lead["id"])
     assert runner._alone(ctx) is True
-    runner._recipe_turns.add(ctx.run_id)  # (a recipe's row)
-    assert runner._alone(ctx) is False
-    runner._recipe_turns.discard(ctx.run_id)
     # (Any other agent of the turn: a sub-agent, at work or back.)
     assert runner._alone(SimpleNamespace(run_id=ctx.run_id, agent_id="another")) is False
 
