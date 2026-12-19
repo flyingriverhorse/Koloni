@@ -23,8 +23,21 @@ Only what needs your attention after an update; everything else is in the [Chang
 #### Before you upgrade
 
 Back up `runtime/data/koloni.db` first, with KOLONİ stopped (the update script does it too): this release
-upgrades the database with migrations 0227 to 0232 ([the table](#021-migrations)), and going back to 0.2.0 does not
-bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files.
+upgrades the database with migrations 0227 to 0233 ([the table](#021-migrations)), and going back to 0.2.0 does not
+bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
+teams and team leads.
+
+**Recipes, teams and team leads are gone, and the upgrade deletes them.** Your saved recipes and teams, the ready
+teams' leads and the built-in Judge role are deleted by migration 0233; a project folder's `.koloni/recipes/*.json`
+files are yours and stay on disk, read no more. Write down a recipe you want to keep before you upgrade. What stays:
+your roles, one flat list, each with its on / off switch - the Orchestrator opens the roles that are on as the work
+needs them (an off one only where your message names it), each agent on a branch and card of its own; `/candidates`
+and `/evolve` in a chat; one shared notebook a turn. To have work done in an order - a spec first, then the build,
+then a review - say so in your message, or keep it as a preference or in the project's AGENTS.md. Gone with them:
+the chat's **Teams for this chat** picker, a recipe's Candidates / Evolve step and its Judge, the shared
+`contracts/` folder and work requests between teams, **Finish now** and a team's **Stop**, and History's teams and
+recipes boxes. An old chat shows its agents without team frames or a step strip. A page left open from before that
+changes a chat's or a project's teams is refused by name: reload it.
 
 **A chat at Auto-edit is at Full auto now: it no longer asks before a command.** Auto-edit files is gone; Full
 auto is the one level, and every chat is at it after the upgrade - Settings' level for a new chat too, and a chat
@@ -204,6 +217,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 | 0230 | A team's lead whose description is still the one KOLONİ gave it ("Runs its team's stages when the team works beside another team.") says instead that it is the one to give its team's work to in a chat that chose the team - it runs the team's recipe, or its stages where there is none; a description you wrote is kept. Going back gives the old words back where the new ones stand. |
 | 0231 | Settings' **Who changes the files** (`lead_work`) is dropped. The Orchestrator's row is not changed (it was never taken off by the setting): one as it came has its write tiles on, one whose tiles you unticked keeps them. Each of **Run commands**, **Search the web**, **Web requests** and **Read pages** the Orchestrator's row lacks is taken off every other role (a role left with none keeps **Read notes**, which does no work, so it still cannot be opened): what it lacked was off for every agent, and stays so. Where it lacks **Search the web** or **Web requests**, that tool is switched off on the Tools page too (**Read pages** goes off with **Web requests**), so an expert's own web reads, which are no tiles, stay off as well. Going back adds the setting as a new install had it, **Orchestrator delegates the work**, ticks nothing again and switches nothing on again. |
 | 0232 | A decision the Orchestrator noted for you can say which earlier one it replaces (`noted_decisions.replaced_by`); every row there is now stands. Going back drops it: which rows were replaced is not kept. |
+| 0233 | Recipes, teams and team leads go. The roles the teams named as their leads are deleted (by the team, never by a kind a role of yours may also read), then the built-in Judge role (by its built-in flag: a role of yours named Judge stays); the tables `recipes`, `teams`, `team_stages`, `role_teams` and `conversation_teams` are dropped, with the columns that held only teams: a project's and a chat's `teams_mode`, a project's and a run's `teams`, and a note's `team_id`, `team` and `everyone`. An away night's old jobs keep their `team` and `recipe` words. Going back makes the tables and columns again, empty: the recipes, teams, team leads and the Judge do not come back. |
 
 ### 0.2.0
 
