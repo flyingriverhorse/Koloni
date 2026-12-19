@@ -442,6 +442,21 @@ def test_a_push_to_another_remote_names_that_remote_when_it_is_ahead():
     assert said.startswith("mirror's main ") and push_judge.tells_a_way(said)
 
 
+def test_a_remote_that_does_not_answer_is_named_by_its_name(pushed):
+    # (the writer's left-over: "origin did not say what it holds" of a push to mirror)
+    from app.git import remote_held
+
+    exe, _folder = push_judge.git.repository(pushed)
+    gone = str(pushed.parent / "no-such.git")
+    with pytest.raises(push_judge.git.Refused, match="^mirror did not say what it holds: "):
+        push_judge._origin(pushed, exe, gone, "mirror")
+    with pytest.raises(push_judge.git.Refused, match="^origin did not say what it holds: "):
+        push_judge._origin(pushed, exe, gone)
+    git(pushed, "remote", "add", "mirror", gone)
+    with pytest.raises(push_judge.git.Refused, match="^mirror did not say what it holds: "):
+        remote_held(pushed, "mirror")
+
+
 def test_the_not_pushed_line_shows_no_character_the_page_would_not():
     # (a remote's words come in a hold's why: a control or a format character written out)
     x = push_ask.refused_push({"branch": "x\u202e", "to": "x\u202e"})

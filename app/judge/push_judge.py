@@ -554,7 +554,7 @@ def _deleted(root: Path, exe: str, url: str, push: Push, sent: dict) -> str:
     fetched (`NOT_FETCHED`: another's work lost unseen) - held where this repository's own ref of
     it is that commit, or a branch here holds it. Where none, `sent` gets that tip as the delete's
     expected old value (`pinned`)."""
-    listed, _here, head = _origin(root, exe, url)
+    listed, _here, head = _origin(root, exe, url, push.remote)
     tip = listed.get(push.word)
     if tip is None:
         return "the remote holds no branch of that name"
@@ -1094,12 +1094,14 @@ def _inside(root: Path, path: str) -> bool:
     return here == top or here.startswith(top.rstrip(os.sep) + os.sep)
 
 
-def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], str]:
+def _origin(
+    root: Path, exe: str, url: str, remote: str = "origin"
+) -> tuple[dict[str, str], set[str], str]:
     """What origin itself says, asked once as a push asks it (`git.PUSH_OWN`), at an address git
     does not rewrite (`git._not_rewritten`) - never a remote-tracking ref of the repository's, which
     anything may write: its branches' commits by name, those of them this repository has, and the
     branch its HEAD names ("" where it names none). Refused where git would rewrite the address,
-    or origin or git does not answer."""
+    or the remote (`remote`, named so: one pushed to may be another) or git does not answer."""
     git._not_rewritten(root, exe, url)
     code, out, said = git._in(
         root,
@@ -1116,7 +1118,9 @@ def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], s
         **{**git.UNASKED_ENV, **git._QUIET},
     )
     if code != 0:
-        raise git.Refused(f"origin did not say what it holds: {git._text(out, said)[-git.TAIL :]}")
+        raise git.Refused(
+            f"{remote} did not say what it holds: {git._text(out, said)[-git.TAIL :]}"
+        )
     listed, head = {}, ""
     for line in out.decode("utf-8", "replace").split("\n"):  # (a ref's name may hold U+2028)
         left, _tab, ref = line.partition("\t")
@@ -1232,7 +1236,7 @@ def _sends(
     MOST_COMMITS, or one holding a secret (`needles`) in its message or a file it writes
     (`git.held_since`, as a branch's commits are looked at before KOLONİ keeps one). Where none,
     `sent` gets their subjects (`_subjects`)."""
-    listed, here, head = _origin(root, exe, url)
+    listed, here, head = _origin(root, exe, url, remote)
     held = {*PROTECTED, default.casefold()}
     if not head or head.casefold() == branch.casefold() and branch.casefold() not in held:
         return f"{remote} does not say its default branch, or it is this one"
