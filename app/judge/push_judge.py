@@ -1114,27 +1114,42 @@ def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], s
 
 
 # Why `_sends` finds no commit to count from (k-push-2 G105: "origin holds none of ... here" was
-# read as "origin has no main" where origin's main was a commit ahead, never fetched).
+# read as "origin has no main" where origin's main was a commit ahead, never fetched): the branch
+# pushed (`ORIGIN_AHEAD`), or - a branch not on origin yet - the one it would be counted from.
 ORIGIN_AHEAD = (
     "origin's {name} has commits this project does not have - fetch first, then merge or rebase, "
     "and push again"
 )
+ORIGIN_AHEAD_BASE = (
+    "origin's {name} has commits this project does not have, so what this push sends cannot be "
+    "counted - fetch first, and push again"
+)
 ORIGIN_HOLDS_NONE = "origin holds none of the branch, main, master or its default branch"
 # The holds of this module whose why says how to send the push (`tells_a_way`, `PUSH_AGAIN`).
 _WAYS = (OTHER_UPSTREAM, CONFIG_MOVED, MOVED_PUSH)
+_AHEAD = re.compile(
+    "|".join(
+        re.escape(one.split("{name}")[0]) + r"\S+" + re.escape(one.split("{name}")[1])
+        for one in (ORIGIN_AHEAD, ORIGIN_AHEAD_BASE)
+    )
+)
 
 
 def tells_a_way(why: str) -> bool:
-    """Whether a hold's why says how to send the push (`refusal`'s `again`)."""
-    return why in _WAYS or why.startswith(ORIGIN_AHEAD.split("{", 1)[0])
+    """Whether a hold's why says how to send the push (`refusal`'s `again`): one of `_WAYS`, or
+    origin ahead (`_AHEAD`, the whole sentence - "origin's branch has commits this branch never
+    held" is a hold)."""
+    return why in _WAYS or _AHEAD.fullmatch(why) is not None
 
 
 def _not_here(listed: dict[str, str], names: tuple[str, ...]) -> str:
-    """Why no branch of origin's `names` is a commit to count a push from (`_sends`): the first
-    origin holds at a commit this repository does not have (`ORIGIN_AHEAD`) - else none of them
-    is on origin at all."""
+    """Why no branch of origin's `names` (the branch pushed first) is a commit to count a push from
+    (`_sends`): the first origin holds at a commit this repository does not have - the branch
+    itself (`ORIGIN_AHEAD`) or another (`ORIGIN_AHEAD_BASE`) - else none of them is on origin."""
     ahead = next((one for one in names if one in listed), None)
-    return ORIGIN_AHEAD.format(name=ahead) if ahead else ORIGIN_HOLDS_NONE
+    if ahead is None:
+        return ORIGIN_HOLDS_NONE
+    return (ORIGIN_AHEAD if ahead == names[0] else ORIGIN_AHEAD_BASE).format(name=ahead)
 
 
 def _held_once(root: Path, exe: str, branch: str, commit: str) -> bool:

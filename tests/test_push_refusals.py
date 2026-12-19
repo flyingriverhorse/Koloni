@@ -13,8 +13,16 @@ from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
+from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_push_judge import BRANCH, commit, day, git, pushed  # noqa: F401  (a fixture)
+from tests.test_push_judge import (  # noqa: F401  (a fixture)
+    BRANCH,
+    commit,
+    day,
+    git,
+    pushed,
+    sent_on_word,
+)
 from tests.test_take_in_scenarios import needs_git
 
 pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
@@ -43,11 +51,12 @@ def test_an_origin_ahead_on_main_is_said_as_it_is_for_a_push_of_main(pushed):
 
 
 def test_a_new_branch_where_origins_main_is_ahead_says_so(pushed):
-    # (the branch is not on origin: nothing it holds is here to count from but main, ahead)
+    # (the branch is not on origin: nothing it holds is here to count from but main, ahead - a
+    # fetch is all it needs, no merge)
     start = at_start(pushed)
     origin_ahead(pushed)
     said = refused(pushed, "", start, [])
-    assert said == push_judge.ORIGIN_AHEAD.format(name="main"), said
+    assert said == push_judge.ORIGIN_AHEAD_BASE.format(name="main"), said
 
 
 def test_an_origin_diverged_but_fetched_is_counted_and_git_refuses_the_push_itself(pushed):
@@ -68,6 +77,8 @@ def test_an_origin_diverged_but_fetched_is_counted_and_git_refuses_the_push_itse
 @pytest.mark.parametrize(
     ("line", "word", "remote"),
     [
+        ("git push", "", "origin"),
+        ("git push origin", "", "origin"),
         ("git push origin feat", "feat", "origin"),
         ("git push -u origin feat", "feat", "origin"),
         ("git push origin main", "main", "origin"),
@@ -100,6 +111,7 @@ def test_the_forms_the_unread_refusal_names_are_read(line, word, remote):
         "git push --force-with-lease=other:0123abcd origin feat",  # (a lease of another ref)
         "git push --force-with-lease=feat:0123abcd --force-with-lease=feat origin feat",
         "git push --force-with-lease=feat:0123abcd origin feat; rm -rf x",
+        "git push -u origin",  # (NOT_READ_PUSH names `git push [-u] origin <branch>` alone)
         "git push --force-with-lease=feat:zz origin feat",  # (no sha)
     ],
 )
@@ -117,11 +129,16 @@ def test_a_line_not_read_is_told_how_to_send_it_and_a_hold_not_to_push_another_w
         push_judge.OTHER_UPSTREAM,
         push_judge.CONFIG_MOVED,
         push_judge.ORIGIN_AHEAD.format(name="main"),
+        push_judge.ORIGIN_AHEAD_BASE.format(name="feature/x"),
     ):
         told = refused(why)[1]["told"]
         assert told == push_judge.PUSH_AGAIN.format(why=why.rstrip(". ")), told
         assert "another way" not in told, told
-    for why in ("a commit it sends holds a secret", risk_judge_mixin.COPY_NO_GIT):
+    for why in (
+        "a commit it sends holds a secret",
+        risk_judge_mixin.COPY_NO_GIT,
+        "origin's branch has commits this branch never held: a force push would drop them",
+    ):
         assert refused(why)[1]["told"] == push_judge.PUSH_HELD.format(why=why), why
     # (the judge's no stays the judge's: never "send it as said")
     no = refused(push_ask.NO_SENTENCE, "m", no=True)[1]["told"]
@@ -129,6 +146,30 @@ def test_a_line_not_read_is_told_how_to_send_it_and_a_hold_not_to_push_another_w
     assert refused(risk_judge_mixin.WORDS_MOVED_PUSH, pr=True)[1]["told"].startswith(
         push_judge.PR_AGAIN.split("{why}")[0]
     )
+
+
+def test_a_force_push_with_a_leases_value_goes_as_kolonis_own_pinned_push(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (the value given is dropped: KOLONİ leases on what origin held as it looked - here the same
+    # commit the line names)
+    from tests.test_full_auto_judge_classes import looked, your_push_it
+
+    git(pushed, "push", "-q", "origin", BRANCH)
+    held = git(pushed, "rev-parse", "HEAD")
+    git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
+    line = f"git push --force-with-lease=refs/heads/{BRANCH}:{held} origin {BRANCH}"
+    client, _lead, _judged, executor = measured(
+        [cmd(line), text("pushed")], [your_push_it()], [Script([])]
+    )
+    _, cid, run_id = go(client, pushed, "Force push it.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and executor.started == [] and sent_on_word(pushed), ran
+    record = looked(client, ran["id"])
+    assert record["push"]["force"] is True, record
+    assert f"--force-with-lease=refs/heads/{BRANCH}:{held} origin " in record["ran_as"], record
 
 
 # --- G104: the answer's end says what was not pushed -------------------------------------------

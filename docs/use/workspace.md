@@ -315,7 +315,7 @@ yours alone: the Orchestrator cannot take it in, and your **Merge** (or **Open p
 once that work is over KOLONİ does not look for that secret elsewhere on the branch (a secret's value lives only
 while the work it was given in goes on, as before 0.2.0). A file named as a secret (`.env`, `.env.test`,
 `id_rsa`, a `.pem`, `token.json` - the names a branch's start leaves out) that the agent wrote goes on its branch as
-any file does - KOLONİ's own commit takes it too since k-push-2 (before, it held it back in the worktree and the card
+any file does - KOLONİ's own commit takes it too since 0.2.1 (before, it held it back in the worktree and the card
 became yours alone, so the Orchestrator was told "take_in cannot put it in this turn" even after you asked). The
 card says so before your **Merge** ("This branch's commits hold .env, named as a secret: Merge brings them into
 your branch's history") - first, whatever else it says -, the agent's report tells the Orchestrator the names

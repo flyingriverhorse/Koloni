@@ -275,7 +275,7 @@ messages.
 ### An agent's branch that is yours alone { #an-agents-branch-that-is-yours-alone }
 
 - What KOLONİ holds: a file named as a secret (`.env`, `id_rsa`, `token.json` …) on an agent's
-  branch - committed by the agent or, since k-push-2, by KOLONİ's own commit of what the agent left -
+  branch - committed by the agent or, since 0.2.1, by KOLONİ's own commit of what the agent left -
   is the Orchestrator's to decide (since 21 Dec 2026): `take_in`'s first call tells it the names and
   takes nothing in, its next takes the work in as it is - a merge, or a pull request whose push shows the names to the push question's judge;
   nothing in code keeps such work on its card. Your **Merge** says so first, and your **Open pull
