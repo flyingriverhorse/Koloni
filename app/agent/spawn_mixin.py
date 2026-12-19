@@ -17,12 +17,7 @@ from sqlalchemy import func, or_, select
 from app import git
 from app import memory as kept
 from app.agent import asks_open, chat_candidates, lead_questions
-from app.agent.cards import (
-    _in_its_chat,
-    _needs_its_tools,
-    _then,
-    _unasked,
-)
+from app.agent.cards import _in_its_chat, _needs_its_tools, _then, _unasked
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx, _through_stops
 from app.agent.model_gate import carried, for_agent, listed_as, on_list
@@ -57,6 +52,7 @@ from app.db.models import (
     now,
 )
 from app.db.settings_models import app_settings
+from app.judge import push_ask
 from app.llm.limits import another_account
 from app.llm.model_client import EFFORTS, ModelClient, ModelUnavailable, ToolCallRequest
 from app.llm.providers import (
@@ -388,17 +384,18 @@ class SpawnMixin:
     @staticmethod
     def _named(session, run_id: str) -> frozenset[str]:
         """The roles the user's own message of a turn names, which are opened though they are off:
-        only where it came from the app's own page (`Run.by_user`) - not a
-        plan's or a task's, nor an agent's; a role an agent made after it is not one it names. A
-        woken answer reads the message of its chain (`chain_of`): it has none of its own."""
+        only from the app's own page (`Run.by_user`), in what they typed, the lines they pasted cut
+        as the push question cuts them (`push_ask.cut`); not a plan's, a task's nor an agent's, nor
+        a role an agent made after it. A woken answer reads its chain's message (`chain_of`)."""
         head = chain_of(session, run_id)[0]
-        said, at = session.execute(
-            select(Message.content, Message.created_at)
+        said, at, typed, pasted = session.execute(
+            select(Message.content, Message.created_at, Message.typed, Message.pasted)
             .where(Message.run_id == head, Message.role == "user")
             .order_by(Message.created_at)
-        ).first() or (None, None)
+        ).first() or (None, None, None, None)
         if at is None or not session.get_one(Run, head).by_user:  # (no message: none named)
             return frozenset()
+        said = said if typed is None or pasted is None else push_ask.cut(typed, pasted)[0]
         made = Role.created_by_agent.is_(False) | (Role.created_at < at)  # (a tie: not named)
         return names_said(session.scalars(select(Role.name).where(made)), said)
 

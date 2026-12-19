@@ -7,6 +7,7 @@ Send again sends it as a plain message. Most run on Plan first's path: no reposi
 
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import select
 
 from app.agent import chat_candidates
@@ -107,6 +108,35 @@ def test_a_role_of_the_users_switched_off_and_named_in_the_message_still_opens(
     run_id = sent(client, cid, "write a parser for the logs")
     snap = wait_run(client, cid, run_id, timeout=60)
     assert opened(snap, run_id) == ["parser"]
+
+
+MAIL = "Fix the typo in the page.\nDear team, the translator is away this week."
+
+
+@pytest.mark.parametrize(
+    ("content", "pasted", "opens"),
+    [
+        (MAIL, [[26, len(MAIL)]], False),  # (the role named only in a pasted mail)
+        ("Ask the translator.\n" + MAIL, [[46, len(MAIL) + 20]], True),  # (typed, then a paste)
+        (MAIL, None, True),  # (no paste marks - an older page, an API caller: the whole message)
+    ],
+)
+def test_an_off_role_named_only_in_what_they_pasted_is_not_opened(
+    make_client, wait_run, project_dir, content, pasted, opens
+):
+    client, _model = make_client(
+        {
+            "Lead": [step(call("spawn_agent", {"role": "Translator", "task": "go"}, "open"))],
+            "Translator": [text("done")],
+        }
+    )
+    with client.app.state.runner._factory() as session:
+        session.scalars(select(Role).where(Role.name == "Translator")).one().enabled = False
+        session.commit()
+    cid = chat(client, project_dir)
+    run_id = sent(client, cid, content, **({} if pasted is None else {"pasted": pasted}))
+    snap = wait_run(client, cid, run_id, timeout=60)
+    assert opened(snap, run_id) == (["Translator"] if opens else []), snap["agents"]
 
 
 # --- the number against Settings as the turn begins ------------------------------------------
