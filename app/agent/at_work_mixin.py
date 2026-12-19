@@ -1111,6 +1111,7 @@ class AtWorkMixin:
                 raise
             finally:
                 self._opening.pop(call_id, None)
+                one = lead_questions.one_place(self, call_id)  # (a question alone lets it go)
             if work.done() or not told.done():
                 return await work
             with self._factory() as session:
@@ -1118,9 +1119,9 @@ class AtWorkMixin:
                     select(Agent.id, Agent.name).where(Agent.tool_call_id == call_id)
                 ).one()
             if (
-                unless
-                and (held or not self._outlives(ctx, self._ctxs.get(child_id)))
-                and not await self._word_first(ctx, child_id, work, held)
+                (unless or one)
+                and (held or one or not self._outlives(ctx, self._ctxs.get(child_id)))
+                and not await self._word_first(ctx, child_id, work, held or one)
             ):
                 return await work
         later = asyncio.ensure_future(self._comes_later(ctx, child_id, name, work))

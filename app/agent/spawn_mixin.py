@@ -2035,7 +2035,8 @@ class SpawnMixin:
         card waits, "started" once it may start - and its opener goes on: it keeps its place
         and is not `waiting`. Not where both are CLIs working with tools of their own in one
         place (`_native_place`: its copy is made now, and one that could not be made is the
-        chat's): one such agent works at a time there, so its opener waits for the result.
+        chat's): one such agent works at a time there, so its opener waits for the result - the
+        Orchestrator till a question of its line comes (`lead_questions.one_place`).
         shortcut: a native sub-agent of such a sub-agent that is in the chat's place waits
         for the native opener that went on to step away, and that opener's next KOLONİ call
         then for it; answer the opener at once only where nothing under it can need its place.
@@ -2172,17 +2173,23 @@ class SpawnMixin:
         told = None
         if self._opening:
             with self._factory() as session:
-                told = self._opening.get(
+                call = (
                     session.scalar(select(Agent.tool_call_id).where(Agent.id == child.agent_id))
                     or ""
                 )
+            told = self._opening.get(call)
             if (
                 told is not None
                 and getattr(ctx.model, "native", False)
                 and getattr(child.model, "native", False)
                 and (await self._native_place(child) == await self._native_place(ctx))
             ):
-                told = None
+                # One such CLI works there at a time (`_native_loop`'s lock): its opener waits -
+                # the Orchestrator's wait let go by a question too (`lead_questions.one_place`).
+                if ctx.depth:
+                    told = None
+                else:
+                    self._one_place.add(call)
         return told
 
     async def _see_through_no(

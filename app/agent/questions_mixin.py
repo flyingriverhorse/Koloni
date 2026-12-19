@@ -65,6 +65,9 @@ AWAY_LEFT = (
 )
 RECORDED = "with note_decision"
 RECORDED_IN_ANSWER = "in your answer (you have no note_decision here)"
+# The repeat guard's mark of a question that went on (`_asked_again`): the same question asked
+# again gets the same words at once, no card - seen: six asks, six cards and six waits.
+WENT_ON_KEPT = "\0went on\0"
 # ...and KOLONİ's line in the chat (kept out of the answer's fold: MessageList's `UNFOLDED`).
 WENT_ON_LINE = (
     "You did not answer the Orchestrator's question in {minutes}: {question} - it went on "
@@ -93,8 +96,9 @@ class QuestionsMixin:
         """An agent's own ask_user. The Orchestrator's waits for the user; a sub-agent's is the
         Orchestrator's to answer or ask the user (`lead_questions`) - never a card. The same words
         and options, answered twice in the turn (a sub-agent's: asked twice), are not asked a third
-        time: the agent is told the answer stands (`ASKED_AGAIN`). Asked `signs.STOP_AT` times, the
-        agent stops (`ASKED_STOPPED`), watched or not."""
+        time: the agent is told the answer stands (`ASKED_AGAIN`); the Orchestrator's that went on
+        unanswered (`AWAY_LEFT`) is not asked again at all - it reads the same words at once, no
+        card. Asked `signs.STOP_AT` times, the agent stops (`ASKED_STOPPED`), watched or not."""
         text, options = plan_question(args)
         if text.casefold().startswith(READY_FOR_YOU.casefold()):
             # (The page would draw it as KOLONİ's own card where a recipe ends, with its Take in.)
@@ -105,6 +109,12 @@ class QuestionsMixin:
         key = (ctx.agent_id, text, tuple(one for one in options if one != "Stop"))
         asked = self._asked_again.setdefault(ctx.run_id, {})
         count, answer = asked.get(key, (0, None))
+        if answer is not None and answer.startswith(WENT_ON_KEPT):  # (no card again: `AWAY_LEFT`)
+            asked[key] = (count := count + 1, answer)
+            if count >= signs.STOP_AT:
+                self._stuck[ctx.agent_id] = ASKED_STOPPED_UNANSWERED.format(count=count)
+                self._stopped_by_koloni(ctx)
+            return "succeeded", answer.removeprefix(WENT_ON_KEPT)
         if (answer is not None or ctx.depth) and count + 1 >= ASKED_AGAIN_AT:
             never = not answer or answer == lead_questions.UNANSWERED
             answer = answer or lead_questions.UNANSWERED  # (a sub-agent's never answered)
@@ -119,15 +129,20 @@ class QuestionsMixin:
                 self._stopped_by_koloni(ctx)
             return "failed", ASKED_AGAIN.format(count=count, answer=quoted(answer[:300]))
         if ctx.depth:  # (the Orchestrator's: it answers, asks the user, or nobody does)
-            status, said, given = await lead_questions.ask(self, ctx, text, options)
+            self._asked_at_step(ctx, True)  # (a recipe's step it asks approval of: on its row)
+            try:
+                status, said, given = await lead_questions.ask(self, ctx, text, options)
+            finally:
+                self._asked_at_step(ctx, False)
             asked[key] = (count + 1, given or answer or "")
             return status, said
         ids: list[str] = []
         status, output = await self._ask_user(ctx, call_id, args, ids=ids, away=True)
         with self._factory() as session:
-            given = session.get_one(Question, ids[0]).answer
-        if given is not None:
-            asked[key] = (count + 1, given)
+            question = session.get_one(Question, ids[0])
+            given, went = question.answer, question.status == "went_on"
+        if given is not None or went:
+            asked[key] = (count + 1, WENT_ON_KEPT + output if went else given or "")
         return status, output
 
     async def _ask_user(
@@ -168,12 +183,18 @@ class QuestionsMixin:
         self._update_run(ctx.run_id, ctx.cid, status="waiting_approval")
 
         went: list[int] = []  # (its minutes, once they went with no answer: `_away_clock`)
-        stand_down = self._away_clock(future, went) if away else (lambda: None)
+        stand_down = (
+            self._away_clock(
+                future, went, lambda m: self._question_went_on(ctx, question_id, text, m)
+            )
+            if away
+            else (lambda: None)
+        )
 
         def heard(answer: str, _waits: bool) -> None:
             # On record the moment it is given, however long the agent then stands in
             # line for a place: an answer is not asked for twice. (None where the minutes went:
-            # no answer is the user's - `_went_unanswered`.)
+            # no answer is the user's - `_question_went_on`.)
             if went:
                 return
             with self._factory() as session:
@@ -190,16 +211,22 @@ class QuestionsMixin:
             self._answers.pop(question_id, None)
             # Also when it is cut short: the turn no longer waits on this question.
             self._update_run(ctx.run_id, ctx.cid, status="running")
-        if went:
-            return "succeeded", self._went_unanswered(ctx, question_id, text, went[0])
+        if went:  # (its card and the chat's line said so as the minutes ended: `_question_went_on`)
+            said = f"{went[0]} minute" + ("" if went[0] == 1 else "s")
+            return "succeeded", AWAY_LEFT.format(minutes=said, record=self._record_where(ctx))
         return "succeeded", ANSWER_PREFIX + answer
 
     def _away_clock(
-        self: "AgentRunner", asked: asyncio.Future[str], went: list[int]
+        self: "AgentRunner",
+        asked: asyncio.Future[str],
+        went: list[int],
+        gone_now: Callable[[int], None],
     ) -> Callable[[], None]:
         """The Orchestrator's own question, at Settings' `when_away` "lead": after `away_minutes`
-        unanswered, it is let go (its minutes put in `went`) - the Orchestrator goes on and decides
-        what can be undone (`AWAY_LEFT`); "waits": it waits for the user. Returns its stand-down.
+        unanswered, it is let go (its minutes put in `went`, `gone_now` called with them at once -
+        its card closed then, not once the Orchestrator has a place again) - the Orchestrator goes
+        on and decides what can be undone (`AWAY_LEFT`); "waits": it waits for the user. Returns
+        its stand-down.
         shortcut: the minutes are read as it is asked - a change in Settings counts for the next
         question; read them again at their end if one is seen to wait on."""
         with self._factory() as session:
@@ -209,19 +236,23 @@ class QuestionsMixin:
             minutes = own.away_minutes
 
         def gone() -> None:
-            if not asked.done():
-                went.append(minutes)
+            if asked.done():
+                return
+            went.append(minutes)
+            try:
+                gone_now(minutes)
+            finally:  # (whatever the record does, the Orchestrator goes on)
                 asked.set_result("")
 
         later = self.call_later or asyncio.get_running_loop().call_later
         return later(minutes * 60.0, gone).cancel
 
-    def _went_unanswered(
+    def _question_went_on(
         self: "AgentRunner", ctx: Ctx, question_id: str, text: str, minutes: int
-    ) -> str:
-        """The Orchestrator's question its minutes went by unanswered: its card closed as not
-        answered ("went_on"), KOLONİ's line in the chat (`WENT_ON_LINE`), and what its ask_user
-        returns (`AWAY_LEFT`). Its decisions are its own records (note_decision), none here."""
+    ) -> None:
+        """The Orchestrator's question its minutes went by unanswered, as they end: its card closed
+        as not answered ("went_on" - an answer sent now is refused) and KOLONİ's line in the chat
+        (`WENT_ON_LINE`). Its decisions are its own records (note_decision), none here."""
         with self._factory() as session:
             question = session.get_one(Question, question_id)
             question.status = "went_on"
@@ -231,8 +262,14 @@ class QuestionsMixin:
         said = f"{minutes} minute" + ("" if minutes == 1 else "s")
         shown = lead_questions.shown(self, ctx, text)
         self._koloni_line(ctx.cid, ctx.run_id, WENT_ON_LINE.format(minutes=said, question=shown))
-        record = RECORDED if self._at_work_open(ctx) else RECORDED_IN_ANSWER
-        return AWAY_LEFT.format(minutes=said, record=record)
+
+    def _record_where(self: "AgentRunner", ctx: Ctx, offered: bool | None = None) -> str:
+        """How the Orchestrator records what it decided for the user (`AWAY_LEFT`, `USER_AWAY`):
+        with note_decision where it is offered it (`offered`, else `_at_work_open`) and its rows are
+        shown - Decided for you is a project's: a chat with no folder lists them nowhere -, else in
+        its answer."""
+        offered = self._at_work_open(ctx) if offered is None else offered
+        return RECORDED if offered and ctx.root is not None else RECORDED_IN_ANSWER
 
     def answer_question(self: "AgentRunner", question_id: str, answer: str) -> bool:
         """Deliver the user's answer to the waiting agent; False if nothing waits."""

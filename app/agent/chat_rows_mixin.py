@@ -375,9 +375,13 @@ class ChatRowsMixin:
                 )
             elif state["status"] in (recipe_run.IN, recipe_run.DONE):
                 # Its recipe has ended in this turn - a small follow-up (seen live: a finding
-                # it left) is opened outside it, by the chat's teams as without one.
+                # it left) is opened outside it, by the chat's teams as without one; its last
+                # step marked Ask the Orchestrator can be done again till its lead ends (`let_go`).
                 # shortcut: a Take in that left something out ends "stopped" and stays shut;
                 # lift that too if a follow-up is wanted there.
+                if asked := recipe_moves.asked_roles(state):
+                    allowed, narrowed = allowed | asked, True
+                    said.append(self._where(team.name, state, _cli(ctx)))
                 continue
             narrowed = True
             # (And the roles of the steps it moved past: the row's agents in no step since.)
@@ -492,8 +496,11 @@ class ChatRowsMixin:
                     s.id in state.get("own", ()) for s in recipe_run.steps_of(graph, part)
                 ),
                 "left_out": recipe_run.left_out_of(state, part),
-                # (its Ask the Orchestrator: its runner asks it before the next part opens)
-                "asks": part == state.get("asks") and state["status"] == recipe_run.RUNNING,
+                # (its Ask the Orchestrator: from its end till its runner's question to it is over
+                # or the next part opens - a last step's on a row done by then: `recipe_run.asked`)
+                "asks": part == state.get("asks")
+                and state.get("asked") != "over"
+                and state["status"] in (recipe_run.RUNNING, recipe_run.DONE),
                 "group": recipe_run.is_group(graph, part),
                 "unmet": unmet.get(part),
                 "draws": {
@@ -559,6 +566,18 @@ class ChatRowsMixin:
                     changed = True
             if changed:
                 self._rows_changed(session, cid)
+
+    def _asked_at_step(self: "AgentRunner", ctx: Ctx, begun: bool) -> None:
+        """A team's lead's ask_user to the Orchestrator, `begun` or over, on its row's record while
+        a step of it waits for the Orchestrator's approval (`recipe_run.asked`)."""
+        if ctx.agent_id in self._leads:
+            self._change_rows(
+                ctx.cid,
+                ctx.run_id,
+                lambda _r, _t, _l, state: (
+                    ctx.agent_id in state["agents"] and recipe_run.asked(state, begun)
+                ),
+            )
 
     def _rows_changed(self: "AgentRunner", session, cid: str) -> None:
         """The rows saved in `session`, committed, and the chat's page told."""

@@ -63,7 +63,9 @@ def test_a_lead_that_left_a_step_out_and_reported_ends_the_row_done(
     cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], feature(client)))
     snap = wait_run(client, cid, run_id)
     state = row(snap)
-    assert (state["status"], state["why"]) == ("done", "UI review was not run as a step"), state
+    # (k-soru-2: its spec step is marked Ask the Orchestrator - the lead went past it unasked)
+    why = "Write the spec: the Orchestrator was not asked; UI review was not run as a step"
+    assert (state["status"], state["why"]) == ("done", why), state
     assert strip(state) == [
         ("spec", "done", 0),
         ("build", "done", 0),
@@ -75,7 +77,7 @@ def test_a_lead_that_left_a_step_out_and_reported_ends_the_row_done(
     assert passes(snap) == [("spec", ["Spec writer"]), ("build", ["Coder"])]
     # What the Orchestrator hears beside the lead's report: it finished, with the step left out.
     (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
-    said = ROW_DONE.format(why=quoted("UI review was not run as a step"))
+    said = ROW_DONE.format(why=quoted(why))
     assert said in opened["result"], opened["result"]
     assert "ended before its end" not in opened["result"]
 

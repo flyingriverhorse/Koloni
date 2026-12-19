@@ -167,11 +167,12 @@ ASKED_IN_WORDS = (
 )
 # The user's word that they are away is the Orchestrator's reading, as a Claude Code session's
 # main session reads "I'm off to bed": no detector, no setting, no state of KOLONİ's (k-soru-2).
-# Its own question left unanswered in Settings' minutes comes back the same way (`AWAY_LEFT`).
+# Its own question left unanswered in Settings' minutes comes back the same way (`AWAY_LEFT`);
+# {record} as there (`_record_where`: note_decision only where it is offered and shown).
 USER_AWAY = (
     'If the user said they are away, or not to be asked ("I\'m going to bed", "don\'t ask me, '
-    'just decide"), do not ask and wait: decide what can be undone yourself and record it with '
-    "note_decision, leave what is outward or cannot be undone for them, and say so in your "
+    'just decide"), do not ask and wait: decide what can be undone yourself and record it '
+    "{record}, leave what is outward or cannot be undone for them, and say so in your "
     "answer. Their later word that they are back undoes that."
 )
 SUB_AGENT_PROMPT = (
@@ -1319,7 +1320,8 @@ class ContextMixin:
                     system += " " + SAY_STYLE.format(style=quoted(turn.spoken["style"]))
         if "ask_user" in ctx.tools:
             system += "\n\n" + ASK_PROMPT
-            system += f" {ASKED_IN_WORDS} {USER_AWAY}" if ctx.depth == 0 else ""
+            away = USER_AWAY.format(record=self._record_where(ctx, "note_decision" in has))
+            system += f" {ASKED_IN_WORDS} {away}" if ctx.depth == 0 else ""
         if "suggest_preference" in has:
             system += "\n\n" + KEEP_PROMPT
         if "message_agent" in ctx.tools:

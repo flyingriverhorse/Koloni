@@ -123,6 +123,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         TEAM_PROMPT,
     )
     from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
+    from app.agent.questions_mixin import RECORDED
     from app.agent.words import CHECKS_YOURS, REVIEW_YOURS, RUN_CHECKS_LEAD
     from app.executors.host import SHELL_WRITES
     from app.teams.roles import WHO_SPLITS
@@ -141,7 +142,7 @@ def test_old_tool_output_is_trimmed_when_history_exceeds_the_budget(
         + len(WHO_SPLITS)
         + 1
         + len(" " + ASKED_IN_WORDS)
-        + len(" " + USER_AWAY)
+        + len(" " + USER_AWAY.format(record=RECORDED))  # (a project's chat: note_decision)
         + sum(
             len(told) + 2
             for told in (

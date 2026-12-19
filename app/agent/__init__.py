@@ -1304,6 +1304,9 @@ class AgentRunner(
         # A CLI's spawn_agent over MCP -> what it is answered at once (`_run_from_cli`); a
         # turn -> its openers and the work of each such call, stopped with them (`_end_later`).
         self._opening: dict[str, asyncio.Future[str]] = {}
+        # ...one of them whose agent works in the Orchestrator's own place, both CLIs with tools
+        # of their own: waited for till a question comes (`lead_questions.one_place`).
+        self._one_place: set[str] = set()
         self._slot_lent: set[str] = set()  # (`_lend_slot`)
         # (project as it resolves, path) -> the digest of what KOLONİ wrote there for an agent
         # (None: removed), until it is seen to hold anything else (`_seen_by_watchers`) or no
@@ -5086,7 +5089,7 @@ class AgentRunner(
             name = recipe_run.name_of(graph, part)
             said = self._part_over(child, state)
             if asks:
-                state["asks"] = part
+                recipe_run.asking(state, part)
                 told = ASK_ME_STEP if state["status"] == recipe_run.RUNNING else ASK_ME_LAST
                 said = f"{told.format(step=name)} {said}".rstrip()
         return said, ask
@@ -5443,7 +5446,12 @@ class AgentRunner(
                 return False
             late = self._leads_gone.pop(lead_ctx.agent_id, None) is not None
             if state["status"] != recipe_run.RUNNING:
-                return False
+                # (Its last step's approval, asked or not: said where it was not - `let_go`.)
+                had = "asks" in state
+                if (unasked := recipe_run.let_go(state)) is not None:
+                    state["why"] = "; ".join(filter(None, [state.get("why"), unasked]))
+                return had
+            recipe_run.let_go(state)  # (said by `reported` and `skip`, below)
             # (Measured, not read in its words: a step's agent was opened - one that opened nobody
             # did not run the recipe.)
             if (

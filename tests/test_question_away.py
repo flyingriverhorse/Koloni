@@ -10,11 +10,13 @@ import asyncio
 from app.agent.context_mixin import USER_AWAY
 from app.agent.lead_questions import LEAD_ANSWER
 from app.agent.push_words import timeline
-from app.agent.questions_mixin import AWAY_LEFT, RECORDED, WENT_ON_LINE
+from app.agent.questions_mixin import AWAY_LEFT, RECORDED, RECORDED_IN_ANSWER, WENT_ON_LINE
 from app.teams.team import quoted
+from tests.conftest import Gate
 from tests.test_agent_writes import wait_status
 from tests.test_background_spawn import bg
 from tests.test_chat_flow import text
+from tests.test_plain_chat_scenarios import plain
 from tests.test_question_to_orchestrator import (
     ask,
     asked,
@@ -28,7 +30,7 @@ from tests.test_question_to_orchestrator import (
     when,
 )
 from tests.test_questions import OWN, answer
-from tests.test_spawn import begin, step
+from tests.test_spawn import begin, role_id, step
 from tests.turn_helpers import NOT_SLOW, HeldClock, fire, lead_timers
 
 # (Settings' `away_minutes` here: not a new KOLONİ's 5 - a watched Orchestrator's slow-model clock
@@ -168,5 +170,87 @@ def test_the_orchestrator_is_told_a_users_word_that_they_are_away_is_its_to_read
     )
     cid, _run_id = begin(client, project_dir, mode="full_auto")
     settled(client, cid)
-    assert USER_AWAY in model.calls_of["Lead"][0][0]["content"]
-    assert USER_AWAY not in model.calls_of["Coder"][0][0]["content"]
+    assert AWAY.format(record=RECORDED) in model.calls_of["Lead"][0][0]["content"]
+    assert AWAY.split("{record}")[0] not in model.calls_of["Coder"][0][0]["content"]
+
+
+AWAY = USER_AWAY
+
+
+def told_away(model) -> str:
+    """How the Orchestrator's first instructions tell it to record what it decides, its user away."""
+    sent = model.calls_of["Lead"][0][0]["content"]
+    for record in (RECORDED, RECORDED_IN_ANSWER):
+        if AWAY.format(record=record) in sent:
+            return record
+    raise AssertionError(sent)
+
+
+def test_where_note_decision_is_not_offered_or_shown_the_away_word_says_in_your_answer(
+    make_client, wait_run, project_dir
+):
+    # A plan turn (no note_decision offered), an Orchestrator role with no spawn_agent (none
+    # either), and a chat with no folder (Decided for you lists a project's rows: none there).
+    client, model = make_client({"Lead": [text("my plan")]})
+    cid, run_id = begin(client, project_dir, mode="full_auto", plan_first=True)
+    assert wait_run(client, cid, run_id)["runs"][0]["plan_turn"]
+    assert told_away(model) == RECORDED_IN_ANSWER
+
+    client, model = make_client({"Lead": [text("done")]})
+    tools = [t for t in client.get("/api/roles").json() if t["name"] == "Lead"][0]["tools"]
+    lead = f"/api/roles/{role_id(client, 'Lead')}"
+    left = [one for one in tools if one != "spawn_agent"]
+    assert client.patch(lead, json={"tools": left}, headers=OWN).status_code == 200
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_run(client, cid, run_id)
+    assert told_away(model) == RECORDED_IN_ANSWER
+
+    client, model = make_client({"Lead": [text("hello")]})
+    cid = plain(client)
+    run = client.post(f"/api/conversations/{cid}/messages", json={"content": "hi"}, headers=OWN)
+    wait_run(client, cid, run.json()["run"]["id"])
+    assert told_away(model) == RECORDED_IN_ANSWER
+
+
+def test_the_same_question_asked_again_after_it_went_on_is_answered_at_once_with_no_card(
+    make_client, wait_run, project_dir
+):
+    client, _model = make_client(
+        {"Lead": [ask(), ask(id="q2"), text("Strict for now: it can be undone.")]}
+    )
+    clock = held_at(client)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_status(client, cid, "waiting_approval")
+    minutes_up(client, clock)
+    snap = wait_run(client, cid, run_id)
+    assert result_of(snap, "q2")["result"] == LEFT, snap["tool_calls"]
+    assert [q["status"] for q in snap["questions"]] == ["went_on"], snap["questions"]
+    assert [t.delay for t in clock.set].count(SEVEN) == 1, clock.set  # (one card, one clock)
+
+
+def test_its_card_closes_as_the_minutes_end_though_every_place_is_taken(
+    make_client, wait_run, project_dir
+):
+    # (One place: a Coder holds it as the minutes end - the card and the line say so then, and an
+    # answer is refused; not a card with live buttons that 409s while the Orchestrator queues.)
+    gate = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [step(bg("Coder", "review", "s1")), ask(), text("Strict, my call.")],
+            "Coder": [gate.step(text("Reviewed."))],
+        }
+    )
+    clock = held_at(client)
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_max_parallel=1)
+    (question,) = wait_status(client, cid, "waiting_approval")["questions"]
+    gate.wait_partial()  # (the Coder has the one place)
+    minutes_up(client, clock)
+    line = WENT_ON_LINE.format(minutes="7 minutes", question=quoted("Strict or lenient?"))
+    snap = until(lambda: next((now for now in [snap_of(client, cid)] if line in lines(now)), None))
+    lead = next(a for a in snap["agents"] if a["name"] == "Lead")
+    assert snap["questions"][0]["status"] == "went_on", (snap["questions"], lead["status"])
+    assert snap["runs"][0]["status"] not in ("completed", "failed"), snap["runs"]
+    assert answer(client, question["id"], "strict").status_code == 409
+    gate.release()
+    snap = wait_run(client, cid, run_id)
+    assert result_of(snap, "q1")["result"] == LEFT, snap["tool_calls"]

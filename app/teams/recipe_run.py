@@ -57,6 +57,8 @@ ON_BRANCH = (
     "sends it back."
 )
 BY_YOU = "Stopped by you"  # (the user reads it so; a model is told `told(why)`)
+# A step marked Ask the Orchestrator whose runner went past it without asking (`let_go`).
+NOT_ASKED = "{step}: the Orchestrator was not asked"
 FINISHED_BY_YOU = "finished by you at its {at} step: what was found so far is left to you"
 # Why a step that runs only if a problem was found (`when`) is passed: the strip's word - or,
 # where the user skipped the check before it (Skip, on its failure card), that none was made.
@@ -854,7 +856,7 @@ def opened(state: dict, agent_id: str, role: str) -> dict:
     )
     if moving := state.pop("moving", None):  # (`_move`: undone if the user declines it)
         entry["moved"] = moving
-    state.pop("asks", None)  # (a step's Ask me: its approval asked before this - `ASK_ME_STEP`)
+    let_go(state)  # (a step's Ask the Orchestrator: its approval asked before this - `ASK_ME_STEP`)
     # The canvas draws its work line by these: each time the run came to a part, who it opened -
     # a round of a loop to itself (a step of candidates) a pass of its own, to fold.
     # shortcut: a part run again right after itself (Ask for changes) adds to its last pass - but
@@ -866,6 +868,35 @@ def opened(state: dict, agent_id: str, role: str) -> dict:
         passes.append({"part": state["at"], "agents": [], "round": round_})
     passes[-1]["agents"].append(agent_id)
     return entry
+
+
+def asking(state: dict, part: str) -> None:
+    """`part`, a step marked Ask the Orchestrator, is done: its runner asks the Orchestrator to
+    approve its work (`AgentRunner._row_on`, `ASK_ME_STEP`) - till the next part's roles open, or
+    the runner's end (`let_go`)."""
+    let_go(state)
+    state["asks"] = part
+
+
+def asked(state: dict, begun: bool) -> bool:
+    """Its runner's ask_user to the Orchestrator while a step's approval is asked (`asks`), on
+    record: `begun`, then over - the strip shows the step "asking the Orchestrator" from the step's
+    end till that question is over (`AgentRunner._save_row`). Whether the state changed."""
+    if not state.get("asks"):
+        return False
+    state["asked"] = "open" if begun else "over"
+    return True
+
+
+def let_go(state: dict) -> str | None:
+    """A step's approval no longer asked (`asks` dropped: the next part's agent opened, its runner
+    ended). Where its runner never asked (`asked`), its part is kept as one not asked - said in the
+    row's why (`not_run`) - and so returned (`NOT_ASKED`); None otherwise."""
+    part, asked_it = state.pop("asks", None), state.pop("asked", None)
+    if not part or asked_it:
+        return None
+    state.setdefault("unasked", []).append(part)
+    return NOT_ASKED.format(step=name_of(graph_of(state), part))
 
 
 def feeds(state: dict, agent_id: str) -> bool:
@@ -1191,7 +1222,8 @@ def not_run(state: dict) -> str:
     """What is said of its parts skipped (`skip`, `_move`), in the strip's order: not run as steps
     - the recipe is its runner's instructions; its report says why. Its own part, where it was
     worked (`worked`), was not finished as a step; an agent of the row in no step in a part's role
-    worked outside it (`outside`). "" for none."""
+    worked outside it (`outside`). First, a step marked Ask the Orchestrator that ran and its
+    runner went past without asking (`let_go`). "" for none."""
     graph = graph_of(state)
     skipped = state.get("skipped", ())
     begun = state["at"] if worked(state) and state["at"] in skipped else None
@@ -1210,8 +1242,10 @@ def not_run(state: dict) -> str:
 
     names = [said(part) for part in strip(graph) if part in skipped and part != begun]
     verb = "was not run as a step" if len(names) == 1 else "were not run as steps"
+    unasked = state.get("unasked", ())  # (run as steps, approval not asked: `let_go`)
     return "; ".join(
         [
+            *(NOT_ASKED.format(step=name_of(graph, part)) for part in dict.fromkeys(unasked)),
             *([f"{said(begun)} was not finished as a step"] if begun else []),
             *([f"{' and '.join(names)} {verb}"] if names else []),
         ]
