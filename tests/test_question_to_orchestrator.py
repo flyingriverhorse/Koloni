@@ -466,9 +466,7 @@ def test_stopping_the_asker_drops_its_question(make_client, wait_run, project_di
     assert next(a for a in snap["agents"] if a["name"] == "Coder")["status"] == "cancelled"
 
 
-def test_a_team_stop_ends_its_agents_question_with_the_orchestrator(
-    make_client, wait_run, project_dir
-):
+def test_a_halted_agents_question_with_the_orchestrator_ends(make_client, wait_run, project_dir):
     holder: dict = {}
     client, _model = made(
         make_client,
@@ -476,7 +474,7 @@ def test_a_team_stop_ends_its_agents_question_with_the_orchestrator(
             "Lead": [
                 step(bg("Coder", "review", "s1")),
                 text("Coder is at work."),
-                when(lambda: not holder["runner"]._to_lead, text("Its team was stopped.")),
+                when(lambda: not holder["runner"]._to_lead, text("The Coder was stopped.")),
                 text("ok"),
             ],
             "Coder": [when(lead_waits(holder), ask()), text("stopped"), text("stopped")],
@@ -487,7 +485,8 @@ def test_a_team_stop_ends_its_agents_question_with_the_orchestrator(
     until(asked(holder))
     runner = holder["runner"]
     coder = next(c for c in runner._ctxs.values() if c.name == "Coder")
-    # (as a team's Stop halts its agents: `stop_team` -> `_halt` -> `_close_cards`)
+    # (as the user's Stop of one agent halts it and its helpers: `stop_agent` -> `_halt` ->
+    # `_close_cards`; till 0.2.1 a team's Stop too)
     client.portal.call(runner._halt, run_id, [coder.agent_id], "the user stopped it")
     snap = wait_run(client, cid, run_id)
     assert result_of(snap, "q1")["result"] == lead_questions.STOPPED, result_of(snap, "q1")
@@ -1287,62 +1286,6 @@ def test_a_stop_as_a_held_spawns_wait_gives_its_place_back_stops_the_spawn(
     )
     assert coder["status"] == "cancelled", coder
     assert snap["runs"][0]["status"] == "cancelled", snap["runs"][0]
-
-
-@pytest.mark.parametrize("opened", [True, False])
-def test_a_team_lead_that_stops_for_want_of_an_answer_and_reports_ends_its_row(
-    make_client, wait_run, project_dir, opened
-):
-    # (k-tarif-3 meets k-soru: a lead that reported ends its row done, the steps it left skipped -
-    # also one that stopped because nobody answered it; one that opened no step's agent did not run
-    # the recipe: its row stopped, "ended before its end")
-    from tests.test_chat_teams_scenarios import teams_of
-    from tests.test_claim_scenarios import write
-    from tests.test_recipe_row_follows import LEAD, feature
-    from tests.test_recipe_run_scenarios import manual, row, strip
-
-    need = "I stop here: I need to know how strict the checks should be."
-    holder: dict = {}
-    client, _model = made(
-        make_client,
-        {
-            "Lead": [step(call("spawn_agent", {"role": LEAD, "task": "the user's message"}, "l1"))]
-            + [text("done")] * 3,
-            LEAD: [
-                *(
-                    [step(call("spawn_agent", {"role": "Coder", "task": "build it"}, "c1"))]
-                    if opened
-                    else []
-                ),
-                ask(),
-                *[text(need)] * 3,
-            ],
-            "Coder": [step(write("a.py", "a\n")), text("built")],
-        },
-        holder,
-    )
-    holder["runner"]._lead_for = lambda ctx: None  # (no Orchestrator takes it: no answer)
-    cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], feature(client)))
-    snap = wait_run(client, cid, run_id)
-    assert result_of(snap, "q1")["result"] == lead_questions.NO_ANSWER
-    state = row(snap)
-    if opened:
-        assert (state["status"], state["why"]) == (
-            "done",
-            "Write the spec (the Orchestrator was not asked) and UI review were not run as steps",
-        ), state
-        assert strip(state) == [
-            ("spec", "skipped", 0),
-            ("build", "done", 0),
-            ("ui", "skipped", 0),
-            ("end", "done", 0),
-        ]
-    else:
-        assert state["status"] == "stopped", state
-        assert state["why"].startswith(f"{LEAD} ended before its end"), state["why"]
-    said = lead_questions.NO_ANSWER_LINE.format(name=LEAD, question=quoted("Strict or lenient?"))
-    assert said in lines(snap), lines(snap)
-    no_card(client, cid)
 
 
 def test_a_sub_agent_asking_again_where_nobody_answers_is_stopped_in_true_words(

@@ -18,7 +18,7 @@ from app.teams import roles
 if "Spec writer" not in roles.BUILTIN_ROLES:  # written before the code: skipped until it exists
     pytest.skip("slice 43 is not built yet", allow_module_level=True)
 
-from app.db.models import Role, Team  # noqa: E402
+from app.db.models import Role  # noqa: E402
 from app.db.session import make_engine, make_session_factory, upgrade_db  # noqa: E402
 
 TIERS = {
@@ -123,7 +123,8 @@ def test_a_role_of_the_users_own_with_a_new_built_in_name_is_left_as_it_is(tmp_p
 SITE = ("SEO specialist", "Copywriter", "Accessibility reviewer")
 
 
-def test_the_site_roles_join_the_ready_web_app_team_in_their_stages(tmp_path):
+def test_the_site_roles_are_given_as_the_app_starts_and_a_users_own_name_is_kept(tmp_path):
+    # (Till 0.2.1 they joined the ready Web app team's stages too.)
     factory = seeded(tmp_path)  # (migrated only: as an install was before they were added)
     with factory() as session:
         assert not session.scalars(select(Role).where(Role.name.in_(SITE))).all()
@@ -138,33 +139,8 @@ def test_the_site_roles_join_the_ready_web_app_team_in_their_stages(tmp_path):
         )
         session.commit()
         roles.seed_builtin_roles(session)
-        web = session.scalar(select(Team).where(Team.name == "Web app"))
-        stages = dict(roles.stage_roles(session, web))
-        assert "SEO specialist" in stages["Build"] and "Accessibility reviewer" in stages["Check"]
-        # the user's own copywriter keeps the name: no built-in is made, nor put in the team
-        assert not any("Copywriter" in held for held in stages.values())
+        made = session.scalars(select(Role).where(Role.name.in_(SITE), Role.builtin)).all()
+        assert sorted(r.name for r in made) == ["Accessibility reviewer", "SEO specialist"]
+        # the user's own copywriter keeps the name: no built-in is made
         mine = session.scalars(select(Role).where(Role.name.ilike("copywriter"))).all()
         assert [(r.name, r.builtin, r.description) for r in mine] == [("copywriter", False, "mine")]
-
-
-def test_the_site_roles_join_no_web_app_team_the_user_renamed(tmp_path):
-    factory = seeded(tmp_path)
-    with factory() as session:
-        session.scalar(select(Team).where(Team.name == "Web app")).name = "Shop"
-        session.commit()
-        roles.seed_builtin_roles(session)
-        made = session.scalars(select(Role).where(Role.name.in_(SITE))).all()
-        assert sorted(r.name for r in made) == sorted(SITE)
-        assert all(r.builtin and r.teams == [] for r in made)
-        stages = dict(
-            roles.stage_roles(session, session.scalar(select(Team).where(Team.name == "Shop")))
-        )
-        assert not {"SEO specialist", "Copywriter"} & set(stages["Build"])
-
-
-def test_on_a_new_database_the_copywriter_writes_in_the_web_app_teams_build_stage(tmp_path):
-    factory = seeded(tmp_path)
-    with factory() as session:
-        roles.seed_builtin_roles(session)
-        web = session.scalar(select(Team).where(Team.name == "Web app"))
-        assert "Copywriter" in dict(roles.stage_roles(session, web))["Build"]

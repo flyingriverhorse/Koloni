@@ -11,15 +11,11 @@ from tests.test_agent_commands import approve, cmd
 from tests.test_agent_talk import message
 from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN, teams_of
 from tests.test_claim_scenarios import git_project, write
 from tests.test_native_agent import _roles_on, native_app, start  # noqa: F401  (a fixture)
-from tests.test_recipe_run_scenarios import manual, one_step
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_take_in_scenarios import LONG
 from tests.test_take_in_tool import take
-
-LEAD = "Web app lead"
 
 
 def test_a_command_approved_in_a_continued_turn_runs(make_client, wait_run, project_dir):
@@ -207,42 +203,33 @@ def test_codexs_commands_keep_their_temporary_files_in_the_scratch(
     assert snap["tool_calls"] == []  # (KOLONİ's own making: nothing the CLI changed)
 
 
-def test_an_agent_of_a_stopped_team_is_not_reachable_by_a_note(
-    make_client, wait_run, project_dir, gate
-):
-    # R143: "handed at its next step" to an agent that takes none.
+def test_a_halted_agent_is_not_reachable_by_a_note(make_client, wait_run, project_dir, gate):
+    # R143: "handed at its next step" to an agent that takes none. (Till 0.2.1 through a team's
+    # Stop; the user's Stop of one agent halts it the same way: `stop_agent` -> `_halt`.)
     client, _model = make_client(
         {
             "Lead": [
                 step(
-                    call("spawn_agent", {"role": "Web app lead", "task": "the page"}, "l1"),
-                    call("spawn_agent", {"role": "Docs lead", "task": "the words"}, "l2"),
+                    call("spawn_agent", {"role": "Coder", "task": "build a.py"}, "c"),
+                    call("spawn_agent", {"role": "Docs writer", "task": "write b.md"}, "d"),
                 ),
                 text("one stopped"),
             ],
-            "Web app lead": [spawn("Coder", "build a.py", "c"), text("never said")],
-            "Docs lead": [spawn("Docs writer", "write b.md", "d"), text("docs done")],
             "Coder": [gate.step(step(write("a.py", "a\n"))), text("never said")],
             "Docs writer": [step(write("b.md", "b\n", id="w2")), text("written")],
         }
     )
-    teams = teams_of(client)
-    cid, run_id = manual(
-        client,
-        project_dir,
-        (teams["Web app"], one_step(client, "Just build", "Coder")),
-        (teams["Docs"], one_step(client, "Just write", "Docs writer")),
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     gate.wait_partial()
     runner = client.app.state.runner
-    web_lead = next(c for c in runner._ctxs.values() if c.name == "Web app lead")
+    lead = next(c for c in runner._ctxs.values() if c.name == "Lead")
+    coder = next(c for c in runner._ctxs.values() if c.name == "Coder")
 
     def reached() -> list[tuple[str, str]]:
-        return [(other.name, kind) for other, kind in runner._reachable(web_lead)]
+        return [(other.name, kind) for other, kind in runner._reachable(lead)]
 
     assert ("Coder", "note") in reached()
-    stop = f"/api/conversations/{cid}/teams/{teams['Web app']['id']}/stop"
-    assert client.post(stop, headers=OWN).status_code == 200
+    client.portal.call(runner._halt, run_id, [coder.agent_id], "the user stopped it")
     assert "Coder" not in [name for name, _kind in reached()]
     gate.release()
     wait_run(client, cid, run_id)
