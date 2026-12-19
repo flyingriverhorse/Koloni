@@ -12,7 +12,6 @@ must be asked again (a role or team renamed or deleted since is not seen before)
 
 import json
 import re
-import unicodedata
 from collections.abc import Callable, Iterable
 from copy import deepcopy
 from pathlib import Path
@@ -25,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.db.models import Provider, Recipe, Team
 from app.db.settings_models import app_settings
 from app.llm.providers import Providers, list_providers
+from app.memory.knowledge import file_name as file_name
 from app.shapes.schemas import (
     RecipeEnd,
     RecipeGraph,
@@ -471,13 +471,6 @@ def _beside_ways(
             say(at, f"{names[at]}: its ways have one step of candidates at most")
     for at, msg in [*own_checks(graph), *conditions(graph)]:
         say(at, msg)
-
-
-def file_name(name: str) -> str:
-    """A recipe's file in the folder, from its name: letters and digits only (`ship-it`), so
-    no name of the user's leads anywhere else."""
-    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:60].strip("-")
 
 
 def folder_recipes(root: str) -> tuple[list[tuple[str, RecipeIn]], list[str]]:

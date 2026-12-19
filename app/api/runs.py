@@ -6,7 +6,6 @@ from sqlalchemy import literal_column, select
 from sqlalchemy.orm import Session
 
 from app.agent import TERMINAL
-from app.agent.candidates_judged import typed_of
 from app.agent.chain import outlived
 from app.agent.merge import _recover_agents
 from app.agent.words import APPROVED  # (the work turn's message: `chain.plan_work` reads it)
@@ -139,6 +138,24 @@ async def write_note(
     if isinstance(note, str):
         raise HTTPException(409, note)
     return note
+
+
+def typed_of(session, run_id: str) -> str:
+    """What the user typed for a turn - the one source of "the request" an approved plan's work
+    reads: where KOLONİ or the page wrote the turn's message around the user's words, those words
+    alone (`Message.typed`, set by the path that built it); else the message itself where it is the
+    user's own from the app's page (`Run.by_user`); else nothing - a trigger's, a task's, a night's,
+    an agent's words are never taken for the user's."""
+    first = session.scalar(
+        select(Message)
+        .where(Message.run_id == run_id, Message.role == "user")
+        .order_by(Message.created_at, literal_column("messages.rowid"))
+        .limit(1)
+    )
+    if first is None or first.typed is not None:
+        return first.typed if first is not None else ""
+    run = session.get(Run, run_id)
+    return first.content if run is not None and run.by_user else ""
 
 
 def later_turn(session: Session, run: Run) -> bool:

@@ -437,7 +437,7 @@ def test_a_typed_request_is_the_user_s_and_said_so():
 def test_with_no_request_typed_the_judge_is_shown_the_step_s_task_said_so(
     make, wait_run, project_dir, monkeypatch
 ):
-    monkeypatch.setattr(candidates_judged, "typed_of", lambda *_a: "")  # (a turn not the user's)
+    monkeypatch.setattr("app.api.runs.typed_of", lambda *_a: "")  # (a turn not the user's)
     judge = Judge(by("xs[0:1]"))
     client = make(two(), judge)
     cid, run_id = go(client, project_dir, "full_auto")

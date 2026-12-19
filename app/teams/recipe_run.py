@@ -33,6 +33,10 @@ from app.shapes.schemas import (
     WhoLead,
     WhoRole,
 )
+from app.teams.candidates import JUDGE as JUDGE
+from app.teams.evolve import BY_JUDGE as BY_JUDGE
+from app.teams.evolve import NO_MEASURE as NO_MEASURE
+from app.teams.evolve import number as number
 from app.teams.recipes import START
 
 RUNNING = "running"  # its step's roles are opened, or are to be
@@ -67,24 +71,10 @@ NOT_CHECKED = "nothing was checked"
 # Why a candidate has no score where the project has no measure command: an Evolve step then
 # runs one round, as Candidates does - the Judge reads its candidates once, at the pick
 # (`candidates_pick`); nothing reaches a target, and no later round beats a pick with no score.
-NO_MEASURE = "no measure command"
 ONE_ROUND = (
     "No measure command: one round only - set a measure command on the Project page, under Tests "
     "and git, to let the candidates try again until the target."
 )
-# Whose word a pick was where it was the Judge's (`ChatTeamState.pick_rounds`); a score's source
-# on a row kept before 0.2.0, said after its number (`number`).
-JUDGE = "judge"
-BY_JUDGE = " by the Judge"
-
-
-def number(score: float | None, by: str | None = None) -> str:
-    """A score as KOLONİ says it: "62", "62 by the Judge" (`by`: `JUDGE`), or "no score"."""
-    if score is None:
-        return "no score"
-    return f"{score:g}{BY_JUDGE if by == JUDGE else ''}"
-
-
 # Why the team's experts' step is passed, nobody there to fill it (`_ahead`): by which it takes.
 NO_EXPERT = {
     "learned": "no expert has learned yet",

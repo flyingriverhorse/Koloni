@@ -40,6 +40,7 @@ import sys
 import tempfile
 import time
 import tomllib
+import unicodedata
 from collections.abc import Awaitable, Callable, Collection
 from datetime import UTC, datetime
 from html import unescape
@@ -55,11 +56,18 @@ from app.config import REPO_ROOT
 from app.db.models import Flag, Price, Provider
 from app.llm import models_dev
 from app.llm.providers import mode_of
-from app.teams.recipes import file_name
 from app.toolbox import web
 from app.workspace import SKIP_DIRS, attachments, koloni, project_files, views
 from app.workspace.project_view import UNREAD_FOLDERS
 from app.workspace.views import Refused
+
+
+def file_name(name: str) -> str:
+    """A topic's folder, from its name: letters and digits only (`ship-it`), so no name of the
+    user's leads anywhere else."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:60].strip("-")
+
 
 FOLDER = "knowledge"  # in `.koloni/`
 GUIDE, LEARNED, PAGES = "guide.md", "learned.json", "pages"

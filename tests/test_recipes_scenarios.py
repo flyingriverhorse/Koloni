@@ -827,7 +827,7 @@ def test_or_write_it_asks_the_model_of_the_chat_it_is_opened_from(team, project_
     drawn = client.post("/api/recipes/draft", json={"text": "Coder, then Reviewer"}, headers=OWN)
     assert drawn.status_code == 409 and drawn.json()["detail"] == why, drawn.text
     # (a chat of another project, or none such: as with no chat)
-    from app.api.recipes import chat_of
+    from app.api.asking import chat_of
 
     with client.app.state.session_factory() as session:
         assert chat_of(session, cid, "another") is None and chat_of(session, "gone") is None
@@ -893,7 +893,7 @@ def test_a_projects_draft_asks_only_its_own_chats_newest_model(team, project_dir
             )
         )
         session.commit()
-        from app.api.recipes import _newest_chats
+        from app.api.asking import _newest_chats
 
         assert _newest_chats(session, pid)[1] == "deep"
         assert _newest_chats(session) is not None  # (no project: the Agents page's own)
@@ -920,7 +920,7 @@ def test_or_write_it_never_asks_a_model_that_may_not_run(team, project_dir):  # 
             )
         )
         session.commit()
-        from app.api.recipes import _newest_chats, askers
+        from app.api.asking import _newest_chats, askers
 
         assert _newest_chats(session)[0].name == "Qoder"  # (it is the newest chat's)
         asked = askers(session, client.app.state.providers, "balanced")

@@ -90,8 +90,11 @@ from typing import NamedTuple, TypedDict
 
 from app.checked.proof import NO_TESTS, is_test, kind_of
 from app.judge import injection
-from app.teams.recipe_run import JUDGE
 from app.workspace import copies, secret_in_project, unified_diff
+
+# Whose word a pick was where it was the Judge's; a score's source on a row kept before 0.2.0
+# (`evolve.number`).
+JUDGE = "judge"
 
 # The flags, in KOLONİ's own words: facts of the change, said beside the candidate.
 DELETED_TEST = "deleted a test"

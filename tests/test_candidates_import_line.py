@@ -522,7 +522,7 @@ def test_the_reviews_scale_case_with_real_pytest(tmp_path):
 
 
 def test_the_conftests_over_a_changed_test_file_are_read_from_the_copy_and_its_seed(tmp_path):
-    from app.agent.candidates_judged import _asked
+    from app.agent.candidates_mixin import _asked
 
     class Copy:
         def here(self, path):
@@ -589,7 +589,7 @@ def test_an_added_name_is_never_one_of_pytests_own_fixtures(name):
     ],
 )
 def test_a_runner_config_that_names_a_plugin_refuses_every_added_name(tmp_path, name, text, named):
-    from app.agent.candidates_judged import _asked
+    from app.agent.candidates_mixin import _asked
 
     class Copy:
         def here(self, path):

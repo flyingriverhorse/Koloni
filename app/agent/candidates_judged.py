@@ -32,15 +32,12 @@ import re
 import secrets
 from typing import TYPE_CHECKING
 
-from sqlalchemy import literal_column, select
-
 from app.agent.risk_judge_mixin import FAILED, OVER_LIMIT, UNREAD
 from app.checked import ledger
 from app.checked.did_grades import AGAIN
-from app.checked.proof import is_test
 from app.db.judge_models import PICK, JudgedRead
-from app.db.models import Agent, Conversation, Message, Project, Run
-from app.teams import candidates, candidates_judge, evolve, handoff, recipe_run
+from app.db.models import Agent, Conversation, Project
+from app.teams import candidates_judge, handoff, recipe_run
 from app.teams.candidates import Change
 from app.teams.candidates_judge import Judged
 from app.teams.roles import LEAD, find_role, judge_role
@@ -50,24 +47,6 @@ from app.workspace import copies, secret_in_project, unified_diff
 if TYPE_CHECKING:
     from app.agent import AgentRunner
     from app.agent.ctx import Ctx
-
-
-def typed_of(session, run_id: str) -> str:
-    """What the user typed for a turn - the one source of "the request" the candidates' judges and
-    an approved plan's work read: where KOLONİ or the page wrote the turn's message
-    around the user's words, those words alone (`Message.typed`, set by the path that built it);
-    else the message itself where it is the user's own from the app's page (`Run.by_user`); else
-    nothing - a trigger's, a task's, a night's, an agent's words are never taken for the user's."""
-    first = session.scalar(
-        select(Message)
-        .where(Message.run_id == run_id, Message.role == "user")
-        .order_by(Message.created_at, literal_column("messages.rowid"))
-        .limit(1)
-    )
-    if first is None or first.typed is not None:
-        return first.typed if first is not None else ""
-    run = session.get(Run, run_id)
-    return first.content if run is not None and run.by_user else ""
 
 
 log = logging.getLogger(__name__)
@@ -304,97 +283,6 @@ def _texts(runner: "AgentRunner", run_id: str, seed: dict, agent: str) -> dict[s
     return texts
 
 
-def changes_of(
-    runner: "AgentRunner", child: "Ctx", copy: copies.Copy, seeded: dict, moved: list[str]
-) -> tuple[list[Change], tuple[str, ...], list[Change] | None, frozenset[str] | None]:
-    """What `CandidatesMixin._evidence` reads of a candidate: its change
-    since its seed (`seeded`, `moved`), the changed files its project's measure command names, and
-    - in an Evolve round after work was kept - its change since the step's start (`remember`),
-    the start its test files are old against (`candidates._test_changed`). None for that: one
-    round, the first, the step started again (Ask for changes) or its start not known (a restart
-    lets it go; a row from before it): every test file there at the round's start is old. And what
-    the conftest.py files over its changed test files ask for (`_asked`). Blocking: in a thread."""
-    changes = runner._changes_of(child.run_id, child.agent_id, copy, seeded, moved)
-    asked = _asked(copy, changes)
-    with runner._factory() as session:
-        measure = runner._project(session, child.cid)
-        command = measure.measure_command if measure else None
-    measured = tuple(p for p in moved if command and evolve.names_one(command, [p]))
-    held = runner._candidates_round(child)
-    state = held[0] if held else {"at": None}
-    base = runner.__dict__.get("_evolve_base", {}).get(child.run_id, {}).get(base_key(state))
-    if base is None or not state.get("kept_best", {}).get(state["at"]):
-        return changes, measured, None, asked
-    seed = base["seed"]
-    since = runner._changes_of(
-        child.run_id, child.agent_id, copy, seed, copy.moved_since(seed), base["texts"]
-    )
-    # (A test file the step began with that is gone - deleted, moved, renamed - since: its tests
-    # may live on under another name, which would read as the candidates' own: the round's start.)
-    if any(one.existed and one.gone and is_test(one.path) for one in since):
-        return changes, measured, None, asked
-    return changes, measured, since, asked
-
-
-def _asked(copy: copies.Copy, changes: list[Change]) -> frozenset[str] | None:
-    """`candidates.conftest_names` of the conftest.py files from each changed Python test file's
-    folder up to the project's root - each as the candidate's copy holds it and as it was at its
-    seed (`changes`' text then, where it changed). None: one not read (too big, not text, its
-    text then not known) - every name an added import binds is refused. Blocking."""
-    from app.agent.candidates_mixin import TEXT_READ  # (it imports this module)
-
-    then = {one.path: one for one in changes}
-    over = {
-        "/".join((*parts[:at], "conftest.py"))
-        for one in changes
-        if is_test(one.path) and one.path.casefold().endswith(".py")
-        for parts in [one.path.replace("\\", "/").split("/")[:-1]]
-        for at in range(len(parts) + 1)
-    }
-    if not over:  # (no Python test file changed: nothing an added import could bind)
-        return frozenset()
-    texts: list[str | None] = []
-    for path in sorted(over):
-        place = copy.here(path)
-        now = None
-        with contextlib.suppress(OSError, UnicodeDecodeError):
-            if place is not None and place.is_file() and place.stat().st_size <= TEXT_READ:
-                now = place.read_bytes().decode("utf-8")
-        changed = then.get(path)
-        if changed is None and place is not None and place.exists():
-            texts.append(now)  # (as it was at the seed: not changed since)
-        elif changed is not None:
-            texts += [now] if not changed.gone else []
-            texts += [changed.before] if changed.existed else []
-    return None if _plugin_named(copy, then) else candidates.conftest_names(texts)
-
-
-# A runner's config at the project's root that may load a plugin (`-p`) for every test.
-CONFIGS = ("pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pyproject.toml")
-CONFIGS += ("setup.cfg", "tox.ini")
-PLUGIN_OPTION = re.compile(r"(?:^|[\s\"'\[,=])-p(?:[\s=\"']|$)|(?:^|[\s\"'=])-p\w", re.M)
-
-
-def _plugin_named(copy: copies.Copy, then: dict[str, Change]) -> bool:
-    """Whether a runner config at the project's root names a plugin with -p (its fixtures reach
-    every test: `addopts = -p fix.parcels_fixtures`) - as the copy holds it, or as it was at the
-    seed; one not read (too big, not text, its text then not known) counts as naming one."""
-    from app.agent.candidates_mixin import TEXT_READ  # (it imports this module)
-
-    for name in CONFIGS:
-        place, changed = copy.here(name), then.get(name)
-        texts: list[str | None] = []
-        with contextlib.suppress(OSError, UnicodeDecodeError):
-            if place is not None and place.is_file():
-                big = place.stat().st_size > TEXT_READ
-                texts.append(None if big else place.read_bytes().decode("utf-8"))
-        if changed is not None and changed.existed:
-            texts.append(changed.before)
-        if any(one is None or PLUGIN_OPTION.search(one) for one in texts):
-            return True
-    return False
-
-
 def forget(runner: "AgentRunner", run_id: str) -> None:
     """The turn's bases let go with it (`_forget_turn`)."""
     runner.__dict__.get("_evolve_base", {}).pop(run_id, None)
@@ -420,6 +308,8 @@ async def _verdict(runner: "AgentRunner", ctx: "Ctx", shown: list[tuple[str, str
         if picked is None or why:
             return _record(agents, NOT_ASKED.format(why=why))
         asking, mode = runner._on(session, ctx, *picked)
+        from app.api.runs import typed_of  # (the api imports the agent)
+
         typed = typed_of(session, ctx.run_id)
         request = typed or getattr(session.get(Agent, agents[0]), "task", None) or ""
         # (KOLONİ's record of what each ran - read here: the last one's `_did` is set after this -

@@ -27,7 +27,7 @@ from sqlalchemy import select
 
 from app.db.models import Conversation, Merge, Project
 from app.db.settings_models import app_settings
-from app.teams import candidates, evolve, recipe_run
+from app.teams import candidates, evolve
 from app.teams.candidates import Candidate, evidence_of
 from app.teams.roles import can_change_things
 from app.toolbox.tools import ToolError
@@ -91,7 +91,7 @@ NOT_MEASURED = "the measure did not run"
 STOPPED = "{name} ended before its work was done: it is not measured."
 # The why of no score that is said as it is: KOLONİ's own words (any other: `NOT_MEASURED`).
 SAID_WHY = (
-    recipe_run.NO_MEASURE,
+    evolve.NO_MEASURE,
     "no number",
     "the measure command was declined",
     "it has no copy of its own",
@@ -284,7 +284,7 @@ def _said(runner: "AgentRunner", agent: str) -> str:
     scored = runner._scored.get(agent) or {}
     why = scored.get("why") or NOT_MEASURED
     score = (
-        SCORE.format(score=recipe_run.number(scored["score"]))
+        SCORE.format(score=evolve.number(scored["score"]))
         if scored.get("score") is not None
         else NO_SCORE.format(why=why if why in SAID_WHY or EXIT.fullmatch(why) else NOT_MEASURED)
     )
@@ -418,8 +418,8 @@ def _round(runner: "AgentRunner", wish: Wish, run_id: str, cands: list) -> tuple
     note = ROUND.format(
         n=wish.round,
         rounds=wish.rounds,
-        best="none" if best is None else recipe_run.number(best),
-        target=recipe_run.number(wish.target or TARGET),
+        best="none" if best is None else evolve.number(best),
+        target=evolve.number(wish.target or TARGET),
         then=then,
     )
     with contextlib.suppress(ToolError):  # (a full notebook: the wish goes on)

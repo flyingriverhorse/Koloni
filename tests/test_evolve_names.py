@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agent import candidates_judged
+from app.agent import candidates_mixin
 from app.teams.evolve import names_one
 
 FLAG = [
@@ -180,7 +180,7 @@ def _flagged_measured(command: str, path: str) -> bool:
         _candidates_round=lambda _c: None,
     )
     child = SimpleNamespace(run_id="r", cid="c", agent_id="a1")
-    _changes, measured, _since, _asked = candidates_judged.changes_of(
+    _changes, measured, _since, _asked = candidates_mixin.changes_of(
         runner, child, None, {}, [path]
     )
     return measured == (path,)

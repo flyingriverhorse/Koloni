@@ -8,7 +8,7 @@ import re
 from pathlib import PurePosixPath
 
 from app.judge import injection
-from app.teams import candidates, recipe_run
+from app.teams import candidates
 from app.teams.board import as_data
 
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
@@ -29,8 +29,17 @@ def score_of(output: str) -> float | None:
     return score if score <= 100 else None
 
 
-# A score of the Judge's on a row kept before 0.2.0, said after it (`table`, `recipe_run.number`).
-BY_JUDGE = recipe_run.BY_JUDGE
+NO_MEASURE = "no measure command"
+# A score of the Judge's on a row kept before 0.2.0, said after it (`table`, `number`).
+BY_JUDGE = " by the Judge"
+
+
+def number(score: float | None, by: str | None = None) -> str:
+    """A score as KOLONİ says it: "62", "62 by the Judge" (`by`: `candidates.JUDGE`), or "no
+    score"."""
+    if score is None:
+        return "no score"
+    return f"{score:g}{BY_JUDGE if by == candidates.JUDGE else ''}"
 
 
 def table(
@@ -45,7 +54,7 @@ def table(
     candidate has no score. With `models`, each name is followed by its model: "Coder 2
     (gpt-luna): 85". With `evidence`, each by KOLONİ's own words on it (`candidates.said`): "Coder
     2: 85 - 1 file, +3 −0". `by`: a score's source where it is the Judge's
-    (`recipe_run.JUDGE`), said after it: "Coder 2: 85 by the Judge"."""
+    (`candidates.JUDGE`), said after it: "Coder 2: 85 by the Judge"."""
 
     def shown(name: str) -> str:
         return f"{name} ({model})" if models and (model := models.get(name)) else name
@@ -55,7 +64,7 @@ def table(
         return f" - {words}" if words else ""
 
     def whose(name: str) -> str:
-        return BY_JUDGE if (by or {}).get(name) == recipe_run.JUDGE else ""
+        return BY_JUDGE if (by or {}).get(name) == candidates.JUDGE else ""
 
     return " · ".join(
         f"{shown(name)}: {score:g}{whose(name)}{told(name)}"
@@ -87,7 +96,7 @@ def measured(held: dict[str, dict], part: str, round_no: int) -> str | None:
 
 
 def best_said(state: dict, part: str, best: float | None) -> str | None:
-    """The strip's best as KOLONİ says a number (`recipe_run.number`): "71 by the Judge" where it
+    """The strip's best as KOLONİ says a number (`number`): "71 by the Judge" where it
     is the Judge's - the work kept's, else the best scored row's; None: no best."""
     if best is None:
         return None
@@ -96,7 +105,7 @@ def best_said(state: dict, part: str, best: float | None) -> str | None:
     top = kept or max(
         rows, key=lambda one: -1 if one["score"] is None else one["score"], default={}
     )
-    return recipe_run.number(best, top.get("by"))
+    return number(best, top.get("by"))
 
 
 def lessons(
@@ -133,7 +142,7 @@ def lessons(
         score = scores.get(name)
         if score is None:
             return f"no score: {why.get(name) or 'none'}"
-        return recipe_run.number(score)
+        return number(score)
 
     def told(name: str, how: str) -> str:
         words = candidates.said((evidence or {}).get(name))
@@ -155,7 +164,7 @@ def lessons(
         return f"(a candidate's line held back: {', '.join(hits)})" if hits else as_data(line)
 
     if kept is not None:
-        held = recipe_run.number(kept["score"], kept.get("by"))
+        held = number(kept["score"], kept.get("by"))
         head = (
             f"{ROUND_RESULT}{round_no} of {recipe}: no one beat {held}; {kept['name']}'s "
             "work stays - "
