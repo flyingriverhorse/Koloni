@@ -92,6 +92,8 @@ test('Decided for you: what was asked, what the Lead chose and why, with its cou
   expect(within(section).getByText('Spec writer asked: sort the list by date or by name?')).toBeInTheDocument()
   expect(within(section).getAllByText('by date')[0].closest('div')).toHaveTextContent('Orchestrator chose by date')
   expect(within(section).getAllByText('“The spec says newest first; by date matches it.”')).toHaveLength(3)
+  // (an old row - before 0.2.1 - has OK only, and says why in one line)
+  expect(within(section).getAllByText(/^can't be changed here: answered for you before 0\.2\.1/)).toHaveLength(3)
   expect(screen.queryByText('Nothing waits for you.')).toBeNull()
 })
 

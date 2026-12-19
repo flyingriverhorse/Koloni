@@ -87,6 +87,9 @@ function Decided({ question, state }: { question: Question; state: ConvState }) 
         >
           OK
         </button>
+        <span className="muted decided-note">
+          can't be changed here: answered for you before 0.2.1, its work went on - tell the Orchestrator in a message
+        </span>
       </div>
       {error && (
         <div role="alert" className="alert">
