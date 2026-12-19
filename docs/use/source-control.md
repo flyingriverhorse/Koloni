@@ -324,8 +324,8 @@ yours beside its own lines -, it still does what was asked, and its answer says 
 committing; to commit only its own lines, unstage the file and stage a patch of them with a command (`git apply
 --cached`, which you are asked about), or ask you. Under the answer KOLONİ writes it down for each commit made in it - by the tool or by a
 `git commit` command -: "The commit 3f2a91c… (Add lastWord) also holds uncommitted changes that were in lib/text.js
-and that KOLONİ has no record of the Orchestrator making - if they were yours and not ready, `git reset --soft
-3f2a91c…~1` takes the commit back with nothing lost." A record, not a verdict: it is written also where you asked to
+and that KOLONİ has no record of the Orchestrator making - if they were yours and not ready, git reset --soft
+3f2a91c…~1 takes the commit back with nothing lost." It stays in sight beside the answer's folded steps. A record, not a verdict: it is written also where you asked to
 commit everything, and where the Orchestrator changed the file again after the tool's commit. A file committed only in
 part, or changed again after a commit made by a command, is not looked at; nor is a merge, a revert, a pull or KOLONİ's own merge of an agent's branch. Your own commit made while the answer
 runs is looked at as one of the answer's.

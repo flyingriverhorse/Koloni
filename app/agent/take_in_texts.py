@@ -283,11 +283,12 @@ COMMITTED_NOT_YOURS = (
     "the commit back with nothing lost."
 )
 # ...and KOLONİ's own line at the answer's end, one sentence a commit (`waiting.commits_not_yours`):
-# a record, not a verdict - also where the user asked to commit everything.
+# a record, not a verdict - also where the user asked to commit everything. Plain text: the page
+# draws it as written, and keeps it in sight beside a finished answer's fold (`UNFOLDED`).
 COMMIT_NOT_YOURS = (
     "The commit {sha} ({subject}) also holds uncommitted changes that were in {files} and that "
     "KOLONİ has no record of the Orchestrator making - if they were yours and not ready, "
-    "`git reset --soft {sha}~1` takes the commit back with nothing lost."
+    "git reset --soft {sha}~1 takes the commit back with nothing lost."
 )
 # G108 (live): a branch begun from the folder with the Orchestrator's own uncommitted edits in it
 # was told to take_in in the card's words ("where you had changes ...: commit yours, then Merge") -
