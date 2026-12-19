@@ -445,13 +445,12 @@ class AtWorkMixin:
         changed in a copy of its own is not taken in - kept for the user's Take in, as where it
         stops unfinished by itself, or left unmerged on its branch (`_take_in`) - while what it
         wrote with no copy of its own stays where it wrote it; its opener hears it ended, the rest
-        of the turn goes on. Not KOLONİ's own look, nor a step of a team's recipe: their Stop is
-        theirs (a team's lead is one to stop: its recipe stops with it, `_end_runs`). Returns None
-        once stopped, else why not: STOP_NONE (no such agent), STOP_NOT_YOURS (not one `by`
+        of the turn goes on - any agent opened with spawn_agent, at any depth (the page's
+        `canStop`). Not KOLONİ's own look of an old chat's Checked. Returns None once stopped, else why not: STOP_NONE (no such agent), STOP_NOT_YOURS (not one `by`
         opened with spawn_agent in this turn), STOP_FINISHED (it ended, or a stop of it is under
         way: the first stop stands - the user's Stop and KOLONİ's at one moment),
-        STOP_NOT_SPAWNED (with no `by`: one KOLONİ's look or a recipe step opened, or one not
-        opened with spawn_agent - gone on with by message), or STOP_ASKED (no work of its own under
+        STOP_NOT_SPAWNED (with no `by`: KOLONİ's look, or one not opened with spawn_agent -
+        gone on with by message: the turn's Stop stops it), or STOP_ASKED (no work of its own under
         way, `_own_work`: its card waits for the user, or it works on a message).
         `failed` (`_agent_due`): KOLONİ's own stop - it
         ends failed with that why, which only its opener hears (its report), not cancelled; of an
