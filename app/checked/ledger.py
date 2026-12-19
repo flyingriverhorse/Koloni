@@ -4,13 +4,11 @@ Every agent that reads that turn again gets it (`AgentRunner._history`); `gist` 
 tool result is cut down to when the history is over its budget. No model writes either, and neither
 changes once its turn is over: a prompt cache keeps what stands before it."""
 
-import ast
 import json
 import os
 import posixpath
 import re
 import shlex
-import sys
 from collections.abc import Collection, Iterator
 from typing import NamedTuple
 
@@ -19,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.checked.finish_tests import did_not_start
 from app.db.models import Agent, Command, FileChange, Merge, ShownFile, ToolCall
-from app.shell.commands import RECALL_HINT, OutputMask, only_reads, plain, recallable, secret_values
+from app.shell.commands import RECALL_HINT, OutputMask, plain, recallable, secret_values
 from app.workspace import in_scratch, unified_diff
 
 HEAD = (
@@ -959,101 +957,8 @@ def covered(one: Command, before: list[str], never: Collection[str] = ()) -> boo
     )
 
 
-# What counts as a check that ran - a command that started (asked and not run,
-# blocked, failed to start: not), is no mere read (`commands.only_reads`: `ls`, `cat`) and checks
-# something (`_checks_nothing`).
+# The statuses of a command that started (asked and not run, blocked, failed to start: not).
 STARTED = ("exited", "running", "timed_out", "killed")
-# What checks nothing - a part that prints, waits, does nothing, says who or changes folder;
-# inline code that only passes, imports the standard library or prints a literal; a version or
-# help.
-_IDLE = frozenset(
-    {
-        "echo",
-        "printf",
-        "write-host",
-        "write-output",
-        "true",
-        ":",
-        "exit",
-        "rem",
-        "sleep",
-        "start-sleep",
-        "whoami",
-        *_CDS,
-    }
-)
-_ABOUT = frozenset({"--version", "-V", "--help"})
-
-
-def _idle(words: list[str], ran_none: bool = False) -> bool:
-    """Whether a part of a line (its words from its program) checks nothing, as R3 counts a check
-    that ran: a test run by its words, or where it ran none (`ran_none`, by its output)."""
-    if not words or _name(words[0]) in _IDLE or only_reads(" ".join(words)):
-        return True
-    if (line := _handed_on(words)) is not None:
-        return _checks_nothing(line, ran_none)
-    if (tool := _tool(words)) is not None:
-        return ran_none or _runs_none(*tool)
-    return words[1:] == ["-v"] or bool(_ABOUT & set(words[1:])) or _idle_code(words)
-
-
-def _idle_code(words: list[str]) -> bool:
-    """Whether a `-c` / `-e` line's inline code checks nothing: node's empty `-e ""`; Python's `-c`
-    of `pass`, literals and sums of them, `print` of those, imports of the standard library."""
-    if len(words) != 3 or words[1] not in ("-c", "-e", "--eval"):
-        return False
-    quoted = len(words[2]) > 1 and words[2][0] == words[2][-1] and words[2][0] in "'\""
-    code, name = words[2][1:-1] if quoted else words[2], _name(words[0])
-    if name == "node":
-        return not code.strip()
-    try:  # (read, never run)
-        tree = ast.parse(code) if _PYTHON.fullmatch(name) and words[1] == "-c" else None
-        return tree is not None and all(_idle_statement(one) for one in tree.body)
-    except (SyntaxError, ValueError, MemoryError, RecursionError):
-        return False
-
-
-def _idle_statement(node: ast.stmt) -> bool:
-    """Whether a statement of `-c` code checks nothing: a standard-library import, `pass`, a
-    literal, or `print` of literals."""
-    if isinstance(node, ast.Import | ast.ImportFrom):
-        names = (
-            [one.name for one in node.names]
-            if isinstance(node, ast.Import)
-            else [node.module or ""]
-        )
-        return all(name.split(".")[0] in sys.stdlib_module_names for name in names)
-    if not isinstance(node, ast.Expr):
-        return isinstance(node, ast.Pass)
-    value = node.value
-    if (
-        isinstance(value, ast.Call)
-        and isinstance(value.func, ast.Name)
-        and (value.func.id == "print")
-        and not value.keywords
-    ):
-        return all(map(_literal, value.args))
-    return _literal(value)
-
-
-def _literal(node: ast.expr) -> bool:
-    """Whether a node is a literal, or sums and signs of them (`1+1`, `-2`)."""
-    if isinstance(node, ast.BinOp):
-        return _literal(node.left) and _literal(node.right)
-    if isinstance(node, ast.UnaryOp):
-        return _literal(node.operand)
-    try:
-        ast.literal_eval(node)
-    except (ValueError, TypeError, SyntaxError):
-        return False
-    return True
-
-
-def _checks_nothing(command: str, ran_none: bool = False) -> bool:
-    """Whether every part of a line only reads or checks nothing (`_idle`), as R3 counts it:
-    `echo ok`, `true`, `:`, `cd .`, `python -c "pass"`, `python --version`, `pytest --collect-only`,
-    `git status`, `cmd /c rem`; a test run that ran none (`ran_none`)."""
-    return all(_idle(_past_leads(words), ran_none) for words, _after in _split(command))
 
 
 def declined(session: Session, agent_id: str) -> str | None:
