@@ -700,7 +700,9 @@ BRANCH_ON_YOURS = (
     "commit yours, then Merge - nothing is merged or sent over them"
 )
 # ... and where its work changes what the user had not committed when it began - committed since:
-# never merged unasked (an agent that took the snapshot off its branch would take that back).
+# never merged unasked (an agent that took the snapshot off its branch would take that back) - but
+# where KOLONİ's record says it was the chat Orchestrator's own: take_in lets that go, and says so
+# (`waiting.lead_look`, `MERGED_OVER`).
 BRANCH_OVER_YOURS = (
     "{files}: the agent changed what you had not committed when it began - look "
     "at what Merge brings into them before you merge"

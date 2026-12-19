@@ -130,14 +130,17 @@ const KOLONI_LINES = new Set<Message['role']>(['git', 'landed', 'koloni'])
 // KOLONİ's lines that stay in sight beside a turn's fold: news the user may act on - a chosen recipe passed by
 // (`chat_rows_mixin.RECIPE_UNUSED`: the agents' reports wake a second answer and fold the first one's steps, this line
 // with them), a sub-agent's question nobody answered, or that it was told to ask in its reply, both said mid-turn
-// (`lead_questions.NO_ANSWER_LINE`, `IN_REPLY_LINE`) - and a push or pull request refused in the answer, never sent after
-// (`push_ask.NOT_PUSHED`).
+// (`lead_questions.NO_ANSWER_LINE`, `IN_REPLY_LINE`), that a commit or a merge went over uncommitted changes KOLONİ has
+// no record of the Orchestrator making (`take_in_texts.COMMIT_NOT_YOURS`, `MERGED_OVER`) - and a push or pull request
+// refused in the answer, never sent after (`push_ask.NOT_PUSHED`).
 const UNFOLDED = [
   /^.+'s .+ recipe was not used in this answer: /,
   /^Not pushed: /,
   /^.+'s question got no answer from the Orchestrator: /,
   /^.+ asked while the Orchestrator waited for its reply: /,
   /^You did not answer the Orchestrator's question in /,
+  /^The commit [0-9a-f]{12} \(/,
+  /^Merged .+'s work over changes in /,
 ]
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */

@@ -259,7 +259,9 @@ in, and its next takes the work in as it is. A lockfile at the project root is n
 no screen showed that choice: say "open a pull request" in your message. Nothing is merged while the agent is at work again, while
 uncommitted changes are in the way, or where the branch does not merge cleanly. Uncommitted changes are said by whose
 they are: a file whose every uncommitted change is the Orchestrator's own writes of this chat is its own to commit (the
-git tool) before it calls `take_in` again; any other is yours to commit first. Where the branch does not merge
+git tool) before it calls `take_in` again; a file holding both its own changes and others' is said so, with how to
+commit only its own lines or to ask you; any other is yours to commit first. The last commit counts as git checks it
+out or as stored, so line ends alone (`core.autocrlf` on Windows) never make the Orchestrator's own file yours. Where the branch does not merge
 cleanly, the answer says to tell the agent to bring its branch up to date first
 ([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card)).
 

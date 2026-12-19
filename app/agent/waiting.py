@@ -19,20 +19,29 @@ from app.agent.merge import _as_branch, _few, closed_gone
 from app.agent.not_applied import GONE_WHOLE as GONE_WHOLE
 from app.agent.not_applied import MEANWHILE
 from app.agent.take_in_texts import (
+    BRANCH_OVER_USERS_LEAD,
+    BRANCH_USERS_LEAD,
+    BRANCH_YOURS_LEAD,
     CLICK_ONLY,
+    COMMIT_NOT_YOURS,
+    COMMIT_UNSEEN,
     FILES_MANY,
     FILES_ONE,
     IN_THE_WAY,
     IN_THE_WAY_BOTH,
+    IN_THE_WAY_MIXED,
     IN_THE_WAY_YOURS,
     LOCK_FACT,
     MAY,
+    MERGED_OVER,
     NAMED_FACT,
     NOTHING_WAITS,
     ON_BRANCH,
     ON_CARD,
     STEERS_FACT,
     STORED_WORD,
+    TAKE_BACK,
+    TAKE_BACK_FIRST,
     USERS_CARD,
     USERS_DISCARDS,
     USERS_TAKES,
@@ -206,65 +215,265 @@ def nothing_named(
 def paths_said(paths: list[str]) -> str:
     """Paths as a model is told them in KOLONİ's own sentence: each on one line, masked, no
     control character, cut at `NAME_MOST` - the first of them (`_few`)."""
-    shown = []
-    for path in paths:
-        one = "".join(ch for ch in masking.masked(" ".join(path.split())) if ch.isprintable())
-        shown.append(one if len(one) <= NAME_MOST else one[: NAME_MOST - 1] + "…")
-    return _few(shown)
+    return _few([cleaned(path, NAME_MOST) for path in paths])
+
+
+def cleaned(said: str, most: int) -> str:
+    """Words of anyone's (a path, a commit's subject) in KOLONİ's own sentence: on one line,
+    masked, nothing that does not print (a control, a bidi mark), cut at `most`."""
+    one = "".join(ch for ch in masking.masked(" ".join(said.split())) if ch.isprintable())
+    return one if len(one) <= most else one[: most - 1] + "…"
+
+
+Writes = dict[str, list[tuple[str, str | None, str | None]]]
+
+
+def own_writes(factory, cid: str | None) -> Writes:
+    """The chat Orchestrator's own writes in the project, by `path_key`: (kind, before, after
+    digests), oldest first - none for None (the user's own click)."""
+    writes: Writes = {}
+    if cid is None:
+        return writes
+    with factory() as session:
+        for path, kind, before, after in session.execute(
+            select(FileChange.path, FileChange.kind, FileChange.before_sha, FileChange.after_sha)
+            .join(Run, Run.id == FileChange.run_id)
+            .join(Agent, Agent.id == FileChange.agent_id)
+            .where(
+                Run.conversation_id == cid,
+                FileChange.status == "applied",
+                Agent.depth == 0,  # (in the project itself: a sub-agent's are on its branch)
+                FileChange.after_from.is_(None),  # (not an attachment saved: the user's)
+            )
+            .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+        ).tuples():
+            writes.setdefault(path_key(path), []).append((kind, before, after))
+    return writes
 
 
 def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
     """Why a merge waits for uncommitted files (`dirty`, in project `root`): told to take_in of chat
-    `cid`, a file whose every uncommitted change is the chat Orchestrator's own (`_all_its_own`) is
+    `cid`, a file whose every uncommitted change is the chat Orchestrator's own (`whose`) is
     its own to commit, the rest the user's; None (the user's own click) - all the user's. Reads
     git: called off the event loop."""
-    writes: dict[str, list[tuple[str, str | None, str]]] = {}
-    if cid is not None:
-        with factory() as session:
-            for path, kind, before, after in session.execute(
-                select(
-                    FileChange.path, FileChange.kind, FileChange.before_sha, FileChange.after_sha
-                )
-                .join(Run, Run.id == FileChange.run_id)
-                .join(Agent, Agent.id == FileChange.agent_id)
-                .where(
-                    Run.conversation_id == cid,
-                    FileChange.status == "applied",
-                    Agent.depth == 0,  # (in the project itself: a sub-agent's are on its branch)
-                    FileChange.after_from.is_(None),  # (not an attachment saved: the user's)
-                )
-                .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-            ).tuples():
-                writes.setdefault(path_key(path), []).append((kind, before, after))
-    yours = [path for path in dirty if _all_its_own(root, path, writes.get(path_key(path)))]
-    theirs = [path for path in dirty if path not in yours]
-    if not yours:
-        return IN_THE_WAY.format(files=paths_said(theirs))
-    if not theirs:
-        return IN_THE_WAY_YOURS.format(files=paths_said(yours))
-    return IN_THE_WAY_BOTH.format(yours=paths_said(yours), theirs=paths_said(theirs))
+    writes = own_writes(factory, cid)
+    by = {path: whose(root, path, writes.get(path_key(path))) for path in dirty}
+    yours, mixed, theirs = ([path for path in dirty if by[path] == one] for one in WHOSE)
+    holds = "holds" if len(mixed) == 1 else "hold"
+    said = [IN_THE_WAY_MIXED.format(files=paths_said(mixed), holds=holds)] if mixed else []
+    if yours and theirs:
+        said.insert(0, IN_THE_WAY_BOTH.format(yours=paths_said(yours), theirs=paths_said(theirs)))
+    elif yours or theirs:
+        said.insert(
+            0, (IN_THE_WAY_YOURS if yours else IN_THE_WAY).format(files=paths_said(yours or theirs))
+        )
+    return "; ".join(said)
 
 
-def _all_its_own(root: Path, path: str, writes: list[tuple[str, str | None, str]] | None) -> bool:
-    """Whether `path` differs from its last commit by the Orchestrator's `writes` (kind, before,
-    after, oldest first) alone: the first began from what HEAD holds (or made a file HEAD has not),
-    each next from what the one before left, and the file holds what the last left - no change of
-    the user's before, between or after them.
+WHOSE = ("yours", "mixed", "theirs")
+
+
+def lead_look(factory, cid: str, copy: copies.Copy, look: dict) -> tuple[dict, str | None]:
+    """G108: take_in's look (`look`) of a branch begun from the folder as it was (`copy`'s
+    snapshot): what that snapshot held uncommitted in a file its agent changed ("yours": still not
+    committed, "over": committed since) - where that was wholly the chat Orchestrator's own writes
+    (`whose`, from the snapshot's parent to it), nobody's uncommitted work is under it: an "over"
+    one holds nothing (its "own_over": `_merge_asks` asks nothing for it), the merge goes as any
+    other's. And what take_in is told in its own terms where the card's note is about those files
+    (`BRANCH_ON_YOURS`, `BRANCH_OVER_YOURS`): its words, "" where the holds were all let go (the
+    card's note is then nothing for take_in), None where its note is not theirs. "over" itself
+    stays: the card keeps its own words. Blocking: it reads git."""
+    snapshot, root = copy.snapshot_sha, copy.project
+    paths = [*(look.get("yours") or []), *(look.get("over") or [])]
+    if not paths or not snapshot:
+        return look, None
+    writes = own_writes(factory, cid)
+    own = {
+        path
+        for path in paths
+        if whose(
+            root,
+            path,
+            writes.get(path_key(path)),
+            f"{snapshot}^",
+            held_as(root, snapshot, path) or set(),
+        )
+        == "yours"
+    }
+    over = look.get("over") or []
+    # ("own_over": the holds let go, said above the answer once it merged - `merged_over`)
+    look = {**look, "own_over": [one for one in over if one in own]}
+    held = [one for one in over if one not in own]
+    if yours := look.get("yours") or []:
+        said = BRANCH_YOURS_LEAD if set(yours) <= own else BRANCH_USERS_LEAD
+        return look, said.format(files=paths_said(yours))
+    if not over or look.get("drift") or look.get("special"):
+        return look, None
+    return look, BRANCH_OVER_USERS_LEAD.format(files=paths_said(held)) if held else ""
+
+
+def merged_over(name: str, files: list[str], sha: str) -> str:
+    """`MERGED_OVER`: KOLONİ's line where take_in merged a branch over uncommitted changes it took,
+    by its record, for the chat Orchestrator's own (`lead_look`'s "own_over")."""
+    return MERGED_OVER.format(name=name, files=paths_said(files), sha=sha[:12])
+
+
+def not_yours(factory, cid: str | None, root: Path, paths: list[str]) -> list[str]:
+    """G109: of `paths`, those staged whole now (all of their change staged: of one staged in part
+    KOLONİ cannot tell whose lines are staged) whose change is not wholly the chat Orchestrator's
+    own writes (`whose`) - a file it never wrote too. Blocking: it reads git."""
+    seen = git.state(root)
+    if seen is None:
+        return []
+    staged = {path_key(one["path"]) for one in seen["staged"]}
+    staged -= {path_key(one["path"]) for one in seen["changed"]}
+    writes = own_writes(factory, cid)
+    return [
+        path
+        for path in paths
+        if path_key(path) in staged and whose(root, path, writes.get(path_key(path))) != "yours"
+    ]
+
+
+MOST_COMMITS = 20  # (an answer's commits looked at, and files of each)
+
+
+def commits_not_yours(
+    factory,
+    cid: str,
+    root: Path,
+    head: str | None,
+    koloni: set[str],
+    told: Collection[str] = (),
+    unseen: dict[str, str] | None = None,
+) -> str | None:
+    """G109 (b): KOLONİ's line at an answer's end (`COMMIT_NOT_YOURS`) for each commit made in the
+    project since it began at `head` - a commit as HEAD's reflog says it ("commit: ..."; never a
+    merge, a revert, a cherry-pick, a pull, nor KOLONİ's own merge of a branch, `koloni`) - that
+    holds a file whose change in it is both the chat Orchestrator's own writes and others'
+    ("mixed", `whose` from the commit's parent: the live case), or one the chat never wrote
+    ("theirs") beside a file it did ("yours" or "mixed") in the same commit - a sweep (`git commit
+    -am`, `git add -A`) of others' work with its own; a commit of files the chat never wrote alone
+    (a plain "commit my changes") is said nothing - and that is on disk as
+    committed - or of one the git tool's commit
+    already said so of (`told`, its first 12: looked at as it was made, staged whole) - and, for
+    a commit the tool said held staged changes it did not see staged (`unseen`: its first 12 ->
+    the files as it said them), `COMMIT_UNSEEN`. None where none.
+    shortcut: a file changed again after a commit made otherwise is not looked at (whose lines
+    went in cannot be told), nor one staged and then changed before the tool's commit, nor a
+    commit with no reflog (`core.logAllRefUpdates` off), nor past a commit's first
+    `MOST_COMMITS` files - and another chat's or the user's own commit meanwhile is taken as this
+    answer's, as `_git_after`'s line takes them; tell them apart (by the commands' times) if
+    users are misled."""
+    try:
+        exe, folder = git.repository(root)
+        logged = git._reflog(folder / "logs" / "HEAD")
+        since = [*itertools.takewhile(lambda one: one[0] != head, reversed(logged))]
+        if head is not None and len(since) == len(logged):
+            return None  # (where the answer began is not in the reflog: nothing to tell from)
+        span = f"{head}..HEAD" if head else "HEAD"
+        code, out, _said = git._in(root, exe, "rev-list", "--no-merges", "-n", "200", span)
+        # (a commit with no parent - by git, not the reflog's word: an amended first one is "amend")
+        roots = git._in(root, exe, "rev-list", "--max-parents=0", "-n", "200", span)
+        detached = git._in(root, exe, "symbolic-ref", "-q", "HEAD")[0] != 0
+    except git.Refused:
+        return None
+    kept = set(out.decode("ascii", "replace").split()) if code == 0 else set()
+    # (oldest first; still in HEAD's history - not one taken back since)
+    made = {sha: says.partition(": ")[2] for sha, says in reversed(since) if _a_commit(says)}
+    first = set(roots[1].decode("ascii", "replace").split()) if roots[0] == 0 else set()
+    writes = own_writes(factory, cid)
+    lines = []
+    for sha in [one for one in made if one in kept and one not in koloni][:MOST_COMMITS]:
+        subject = cleaned(made[sha], 72)
+        if files_said := (unseen or {}).get(sha[:12]):
+            said = COMMIT_UNSEEN.format(sha=sha[:12], subject=subject, files=files_said)
+            lines.append(taken_back(said, sha, sha in first, detached))
+        by = {
+            path: (now, whose(root, path, writes.get(path_key(path)), f"{sha}^", now))
+            for path in (git._reverted(root, exe, sha) or [])[:MOST_COMMITS]
+            if (now := held_as(root, sha, path))
+        }
+        # (a file the chat never wrote is said where the commit holds one it did: swept in beside)
+        beside = any(one != "theirs" for _now, one in by.values())
+        files = [
+            path
+            for path, (now, one) in by.items()
+            if (one == "mixed" or (beside and one == "theirs"))
+            and (sha[:12] in told or copies.digest(root / path) in now)
+        ]
+        if files:
+            said = COMMIT_NOT_YOURS.format(sha=sha[:12], subject=subject, files=paths_said(files))
+            lines.append(taken_back(said, sha, sha in first, detached))
+    return "\n".join(lines) or None
+
+
+def taken_back(said: str, sha: str, first: bool, detached: bool = False) -> str:
+    """`said` with its way back for a repository's first commit, which has no `~1`
+    (`TAKE_BACK_FIRST`) - none where HEAD is `detached`: `update-ref -d HEAD` deletes HEAD itself
+    there, and git sees no repository after it; as it is for any other."""
+    back = TAKE_BACK.format(sha=sha[:12])
+    if not first:
+        return said
+    if not detached:
+        return said.replace(back, TAKE_BACK_FIRST)
+    kept = re.sub(r"\s*(- i|I)f they were yours and not ready, $", "", said.replace(back, ""))
+    return kept.rstrip(" .") + "." if kept.strip() else ""
+
+
+def _a_commit(says: str) -> bool:
+    """Whether a reflog entry is a commit of what was staged: "commit: ...", an amend, a first
+    one - not a merge's own commit."""
+    return says.startswith(("commit:", "commit (amend):", "commit (initial):"))
+
+
+def held_as(root: Path, at: str, path: str) -> set[str | None] | None:
+    """The digests of `path` as commit `at` holds it - as checked out and as stored ({None}: not
+    there). G107: a write's `before_sha` is of the bytes on disk, where an agent or an editor may
+    have left LF while git checks the file out CRLF (`core.autocrlf`): either is what the commit
+    holds, and two exact digests never make two contents alike. None where it is not known: git
+    refuses, or it is there and was not read (over 2 MiB) - never "yours" then."""
+    try:  # (over a write's 1 MiB: never equal)
+        blobs = [git.blob_at(root, at, path, 2**21, filters=way) for way in (True, False)]
+        if None in blobs:  # (not there - or there, not read: over 2 MiB in a form, git did not say)
+            exe, _folder = git.repository(root)
+            if git._in(root, exe, *git.UNASKED, "cat-file", "-e", f"{at}:{path}")[0] == 0:
+                return None
+    except git.Refused:
+        return None
+    return {hashlib.sha256(blob).hexdigest() if blob is not None else None for blob in blobs}
+
+
+def whose(
+    root: Path,
+    path: str,
+    writes: list[tuple[str, str | None, str | None]] | None,
+    at: str = "HEAD",
+    now: set[str | None] | None = None,
+) -> str:
+    """Whose `path`'s change since commit `at` is, by the Orchestrator's `writes` (kind, before,
+    after, oldest first): "yours" where the file now (`now`: its digests; else as on disk) is
+    what an unbroken chain of them left - its first began from what `at` holds (or made a file it
+    has not), each next from what the one before left: no change of anyone else's before,
+    between or after them; writes before that chain are in `at` already. "mixed" where the chat
+    wrote to it since `at`, or it is as a write of the chat's left it, but not so; "theirs" else.
     shortcut: a CLI's writes are what the watcher saw change while it worked (`observe_mixin`),
     which can be the user's own save in their editor - the texts ask the model to look at the
     diff; upgrade when the CLIs' own write events name their files."""
-    if not writes:
-        return False
-    try:
-        held = git.blob_at(root, "HEAD", path, 2**21)  # (over a write's 1 MiB: never equal)
-    except git.Refused:
-        return False
-    was = hashlib.sha256(held).hexdigest() if held is not None else None
+    start = held_as(root, at, path) if writes else None
+    if start is None or writes is None:
+        return "theirs"
+    now = {copies.digest(root / path)} if now is None else now
+    reached: set[str | None] = set()
+    was, live = None, False
     for kind, before, after in writes:
-        if before != was:
-            return False
+        live = before in start or (live and before == was)
         was = None if kind == "delete" else after
-    return copies.digest(root / path) == was
+        if live:
+            reached.add(was)
+    if now & reached:
+        return "yours"
+    return "mixed" if reached or now & {after for _kind, _before, after in writes} else "theirs"
 
 
 def path_key(path: str) -> str:

@@ -122,7 +122,7 @@ def test_a_commit_is_a_card_with_the_line_koloni_wrote(make_client, wait_run, re
     assert card["command"] == "git commit -m 'Add a file; rm -rf / ?whoami? ?(id)'"
     client.post(f"/api/commands/{card['id']}/approve", json={})
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert told(model, 1) == "Staged 1: new file.txt"
+    assert told(model, 1).startswith("Staged 1: new file.txt\nIn new file.txt there are")  # (G109)
     assert told(model, 2).startswith("Committed ")
     # the whole message is the commit's, as given
     assert run(repo, "log", "-1", "--format=%B").strip() == (
@@ -150,7 +150,7 @@ def test_a_commit_line_keeps_a_curly_apostrophe_and_a_non_latin_word(make_client
     assert card["command"] == f"git commit -m '{shown}'"
     client.post(f"/api/commands/{card['id']}/approve", json={})
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert told(model, 2).endswith(f": {shown}")
+    assert told(model, 2).split("\n")[0].endswith(f": {shown}")
     # (read as bytes: `run` reads git's answer in the locale's code page)
     kept = subprocess.run(
         ["git", "log", "-1", "--format=%B"], cwd=repo, capture_output=True, check=True
@@ -799,7 +799,8 @@ def test_staging_by_the_tool_runs_no_hook_of_the_repository(make_client, wait_ru
         permission_mode="full_auto",
     )
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert told(model, 1) == "Staged 1: new.txt" and told(model, 2) == "Unstaged 1: new.txt"
+    assert told(model, 1).startswith("Staged 1: new.txt\n"), told(model, 1)
+    assert told(model, 2) == "Unstaged 1: new.txt"
     assert not (repo / "hook-ran.txt").exists()
     assert [(status, code) for _line, status, code, _by in commands(client)] == [
         ("exited", 0),
@@ -889,7 +890,7 @@ def test_an_unasked_stage_runs_no_filter_on_another_file_git_reads_again(
         permission_mode="full_auto",
     )
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
-    assert told(model, 1) == "Staged 1: fresh.txt"
+    assert told(model, 1).split("\n")[0] == "Staged 1: fresh.txt"
     assert not (repo / "filter-ran.txt").exists()
     assert run(repo, "ls-files", "-s", "late.txt") == entry
     assert "fresh.txt" in run(repo, "diff", "--cached", "--name-only").split()
@@ -1236,7 +1237,7 @@ def test_a_cli_orchestrator_is_given_the_tool_in_a_repository_and_uses_it_over_t
     assert "git" in seen["tools"]
     said = [one["content"][0]["text"] for one in seen["results"]]
     assert said[0].startswith("On main") and "new.txt" in said[0]
-    assert said[1] == "Staged 1: new.txt" and said[2].startswith("Committed ")
+    assert said[1].split("\n")[0] == "Staged 1: new.txt" and said[2].startswith("Committed ")
     assert run(repo, "log", "-1", "--format=%s") == "Add new"
 
 

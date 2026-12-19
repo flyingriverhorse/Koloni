@@ -2070,7 +2070,7 @@ test('KOLONİ’s line that a recipe was not used stays in sight beside the fold
 test('KOLONİ’s line of a push not sent stays in sight beside the fold', () => {
   const state = twoSteps('completed')
   const line =
-    'Not pushed: feature/login → origin - your messages here did not ask for it. Ask for it in a new message to push it.'
+    "Not pushed: feature/login → origin - KOLONİ's judge read no ask for it in your messages. Ask for it in a new message to push it."
   const notPushed: Message = { ...assistantMessage('k1', 'r', line), role: 'koloni', agent_id: null }
   const { container } = render(
     <MessageList {...handlers} state={{ ...state, messages: [...state.messages, notPushed] }} />,
@@ -2096,6 +2096,27 @@ test('KOLONİ’s lines of a question nobody answered, or told to ask in its rep
   const fold = container.querySelector('details.turn-steps') as HTMLElement
   expect(fold).not.toContainElement(screen.getByText(unanswered))
   expect(fold).not.toContainElement(screen.getByText(inReply))
+  expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
+})
+
+test('KOLONİ’s lines that a commit or a merge went over changes it has no record of the Orchestrator making stay in sight beside the fold (G109)', () => {
+  const said = (id: string, content: string): Message => ({
+    ...assistantMessage(id, 'r', content),
+    role: 'koloni',
+    agent_id: null,
+  })
+  const state = twoSteps('completed')
+  const commit =
+    'The commit 3f2a91c0d1e2 (Add lastWord) also holds uncommitted changes that were in lib/text.js and that KOLONİ has no record of the Orchestrator making - if they were yours and not ready, git reset --soft 3f2a91c0d1e2~1 takes this commit and any after it back, with no change lost.'
+  const merged =
+    "Merged Coder's work over changes in lib/text.js that were not committed when it began - by KOLONİ's record they were the Orchestrator's own of this chat. If one was yours, git revert 3f2a91c0d1e2 takes the merge back."
+  const lines = [said('k1', commit), said('k2', merged), said('k3', 'Tester was not opened.')]
+  const { container } = render(
+    <MessageList {...handlers} state={{ ...state, messages: [...state.messages, ...lines] }} />,
+  )
+  const fold = container.querySelector('details.turn-steps') as HTMLElement
+  expect(fold).not.toContainElement(screen.getByText(commit))
+  expect(fold).not.toContainElement(screen.getByText(merged))
   expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
 })
 
