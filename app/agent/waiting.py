@@ -345,8 +345,10 @@ def commits_not_yours(
     """G109 (b): KOLONİ's line at an answer's end (`COMMIT_NOT_YOURS`) for each commit made in the
     project since it began at `head` - a commit as HEAD's reflog says it ("commit: ..."; never a
     merge, a revert, a cherry-pick, a pull, nor KOLONİ's own merge of a branch, `koloni`) - that
-    holds a file whose change in it is not wholly the chat Orchestrator's own writes (`whose`, from
-    the commit's parent) and that is on disk as committed - or of one the git tool's commit
+    holds a file whose change in it is both the chat Orchestrator's own writes and others'
+    ("mixed", `whose` from the commit's parent: the live case - a file the chat never wrote, staged
+    whole on purpose, the model is told of at its commit, not the user) and that is on disk as
+    committed - or of one the git tool's commit
     already said so of (`told`, its first 12: looked at as it was made, staged whole) - and, for
     a commit the tool said held staged changes it did not see staged (`unseen`: its first 12 ->
     the files as it said them), `COMMIT_UNSEEN`. None where none.
@@ -380,7 +382,7 @@ def commits_not_yours(
             for path in (git._reverted(root, exe, sha) or [])[:MOST_COMMITS]
             if (now := held_as(root, sha, path))
             and (sha[:12] in told or copies.digest(root / path) in now)
-            and whose(root, path, writes.get(path_key(path)), f"{sha}^", now) != "yours"
+            and whose(root, path, writes.get(path_key(path)), f"{sha}^", now) == "mixed"
         ]
         if files:
             lines.append(

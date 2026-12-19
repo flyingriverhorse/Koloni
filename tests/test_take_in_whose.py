@@ -182,7 +182,9 @@ def test_its_stage_and_commit_of_others_changes_say_so_and_koloni_writes_it_down
     assert told["g5"] == f"Committed {shas[0][:12]}: Part" + unseen, told["g5"]
     assert run(repo, "show", "HEAD:part.txt").count("SEVEN-user") == 0  # (its lines alone)
 
-    line = COMMIT_NOT_YOURS.format(sha=shas[1][:12], subject="Add lib", files=others)
+    # (the user's line: lib.txt alone, which holds its lines and theirs - theirs.txt, which the
+    # chat never wrote, was staged whole on purpose: the model was told, the user is not)
+    line = COMMIT_NOT_YOURS.format(sha=shas[1][:12], subject="Add lib", files="lib.txt")
     part = COMMIT_UNSEEN.format(sha=shas[0][:12], subject="Part", files="part.txt")
     assert until(lambda: koloni(client, cid)), koloni(client, cid)
     assert koloni(client, cid) == [f"{line}\n{part}"]  # (not its own commit)
@@ -329,6 +331,8 @@ def test_a_commit_subject_with_a_line_separator_forges_no_reflog_entry(repo, mon
     from app import git
 
     monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
+    # (the reflog's walk is what is looked at: each commit's file taken as holding both)
+    monkeypatch.setattr(waiting, "whose", lambda *_args: "mixed")
     (repo / "b.txt").write_bytes(b"b\n")
     (repo / "c.txt").write_bytes(b"c\n")
     run(repo, "add", "-A")

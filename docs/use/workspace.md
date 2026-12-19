@@ -445,7 +445,7 @@ Where the agent's work changes a file you had not committed when it began, the c
 for your **Merge**, at Full auto too. Where those uncommitted changes were the Orchestrator's own edits of this chat
 (by KOLONİ's record) - it edited the file, then opened the agent -, nobody's work is under them: `take_in` tells the
 Orchestrator to look at their diff and commit its own edits, then takes the work in as any other, and KOLONİ says
-under the answer which files it merged over ("Merged Coder's work over changes in lib/text.js that were not committed
+above the answer which files it merged over ("Merged Coder's work over changes in lib/text.js that were not committed
 when it began - by KOLONİ's record they were the Orchestrator's own of this chat. If one was yours, git revert … takes
 the merge back."). With a CLI Orchestrator (Claude Code, Codex) KOLONİ's record of its edits is what it saw change while
 the CLI worked, so a save of your own in that time counts as its. Where KOLONİ has no record of the Orchestrator
