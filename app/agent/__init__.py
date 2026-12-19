@@ -323,7 +323,6 @@ from app.workspace import (
     listed_folder,
     project_map,
     project_view,
-    secret_in_branch,
     secret_named,
     sha256_text,
     standing_asks,
@@ -424,8 +423,6 @@ FILE_WHERE = {
     # (what a server printed holds what any request to it carried)
     "command_output": "a running command's output",
 }
-# A file KOLONİ's commit on an agent's branch leaves out for its name alone (`_commit_line`).
-NAMED_HELD = "named as a secret: written in its worktree only, not committed"
 
 
 # A plan turn's Lead may only read and look things up: a list of what it may
@@ -614,7 +611,9 @@ BRANCH_ON_YOURS = (
     "commit yours, then Merge - nothing is merged or sent over them"
 )
 # ... and where its work changes what the user had not committed when it began - committed since:
-# never merged unasked (an agent that took the snapshot off its branch would take that back).
+# never merged unasked (an agent that took the snapshot off its branch would take that back) - but
+# where KOLONİ's record says it was the chat Orchestrator's own: take_in lets that go, and says so
+# (`waiting.lead_look`, `MERGED_OVER`).
 BRANCH_OVER_YOURS = (
     "{files}: the agent changed what you had not committed when it began - look "
     "at what Merge brings into them before you merge"
@@ -1486,6 +1485,8 @@ class AgentRunner(
         self, run_id: str, cid: str, t: _LeadTurn, ctx: Ctx, status: str, error: str | None
     ) -> None:
         """The end of `execute`'s turn: put on record, then what is done after it."""
+        with contextlib.suppress(Exception):  # (a push refused in it and not sent after)
+            self._not_pushed_said(ctx)
         # Before the turn is on record as over: nothing of it holds a file after.
         await self._keep_given_back(run_id)
         self._release_run(run_id)
@@ -2352,10 +2353,10 @@ class AgentRunner(
         copy leaves out or refuses) or committed since it began (not under `copies.LINKED` or
         `NOT_COPIED`), as the worktree has them now: its tip is what they left, which the squash
         brings in (`git.merge_branch`). Of those, left out and returned by path with why: a file
-        holding a secret KOLONİ knows, a new file where the project has its own (`BRANCH_THEIRS`),
-        a file named as a secret (`workspace.secret_in_branch`: .env, id_rsa, .env.sample,
-        api_keys.json - the second review of 0.2.0: its merge put a new .env into `git log -p
-        main`; its deletion goes in, and one the agent committed itself is its branch's).
+        holding a secret KOLONİ knows, a new file where the project has its own (`BRANCH_THEIRS`).
+        A file named as a secret (.env, id_rsa) is committed as any other: take_in's first call
+        names it to the Orchestrator, whose judgement it then is (the owner, 21 Dec 2026:
+        `NAMED_TOLD`), and its card names it before the user's Merge (`NAMED_CARD`).
         `git.Refused` as `git.commit_branch`."""
         found = await asyncio.to_thread(copy.changes)
         # (Since the snapshot it began from: the user's own uncommitted work is not theirs.)
@@ -2374,7 +2375,7 @@ class AgentRunner(
                 if not copies.under(path.split("/"), copies.LINKED | copies.NOT_COPIED)
             }
         )
-        # Not committed: a secret KOLONİ checks, BRANCH_THEIRS's new file, a secret's name.
+        # Not committed: a secret KOLONİ checks, BRANCH_THEIRS's new file.
         held = {
             path: SECRET_IN_COPY
             for path in changed
@@ -2384,11 +2385,6 @@ class AgentRunner(
             for path, kind, state in found
             if kind == "new" and state == "conflict"
         }
-        held = {
-            path: NAMED_HELD
-            for path in changed
-            if secret_in_branch(path) and (place := copy.here(path)) and place.is_file()
-        } | held
         await asyncio.to_thread(
             git.commit_branch,
             copy.root,

@@ -286,15 +286,17 @@ your own file there) is never merged or sent from that card, even once it is on 
 went on. Such a card - and one whose agent was given a secret while it worked, though nothing was held back - is
 yours alone: the Orchestrator cannot take it in, and your **Merge** (or **Open pull request**) first says so once -
 once that work is over KOLONİ does not look for that secret elsewhere on the branch (a secret's value lives only
-while the work it was given in goes on, as before 0.2.0). KOLONİ's own commit never takes a file named as a secret (`.env`, `.env.test`,
-`id_rsa`, a `.pem`, `token.json` - the names a branch's start leaves out): it stays in the worktree,
-uncommitted, the worktree stays behind the card, and the card - naming the files held back - is yours alone.
-Where the agent committed such a file itself, the card says so before your **Merge** ("The agent's own commits
-on this branch hold .env, named as a secret: Merge brings them into your branch's history") - first, whatever
-else it says -, and it is the Orchestrator's to decide as well (since 21 Dec 2026): `take_in`'s first call of such a
-card tells it the names and how to leave such a file out (tell the agent, or add it to `.gitignore` and take it out
-of the commits) and takes nothing in; its next call takes the work in as it is. Nothing rewrites the agent's commits
-by itself.
+while the work it was given in goes on, as before 0.2.0). A file named as a secret (`.env`, `.env.test`,
+`id_rsa`, a `.pem`, `token.json` - the names a branch's start leaves out) that the agent wrote goes on its branch as
+any file does - KOLONİ's own commit takes it too since 0.2.1 (before, it held it back in the worktree and the card
+became yours alone, so the Orchestrator was told "take_in cannot put it in this turn" even after you asked). The
+card says so before your **Merge** ("This branch's commits hold .env, named as a secret: Merge brings them into
+your branch's history") - first, whatever else it says -, the agent's report tells the Orchestrator the names
+("It holds files named like secrets: lib/.env - take_in names them to you once before it takes the work in"), and
+it is the Orchestrator's to decide (since 21 Dec 2026): `take_in`'s first call of such a card tells it the names
+and how to leave such a file out (tell the agent, or add it to `.gitignore` and take it out of the commits) and
+takes nothing in; its next call takes the work in as it is. "Not in the project yet" under the answer counts such a
+file with the rest. Nothing rewrites the agent's commits by itself.
 KOLONİ does not stop a model's own git command on such a branch: a `git merge koloni/…` puts the file on your
 local branch, and a `git log -p` of it shows it to the model - you see the command in the chat
 ([what is held, and what is not](../reference/known-limits.md#an-agents-branch-that-is-yours-alone)). After a merge the
@@ -428,7 +430,15 @@ your uncommitted files. A merge waits for your commit:
   agent's Take in: commit it with git, then **Merge**.
 
 Where the agent's work changes a file you had not committed when it began, the card says so and waits
-for your **Merge**, at Full auto too.
+for your **Merge**, at Full auto too. Where those uncommitted changes were the Orchestrator's own edits of this chat
+(by KOLONİ's record) - it edited the file, then opened the agent -, nobody's work is under them: `take_in` tells the
+Orchestrator to look at their diff and commit its own edits, then takes the work in as any other, and KOLONİ says
+above the answer which files it merged over ("Merged Coder's work over changes in lib/text.js that were not committed
+when it began - by KOLONİ's record they were the Orchestrator's own of this chat. If one was yours, git revert … takes
+the merge back."). With a CLI Orchestrator (Claude Code, Codex) KOLONİ's record of its edits is what it saw change while
+the CLI worked, so a save of your own in that time counts as its. Where KOLONİ has no record of the Orchestrator
+making them - yours, yours beside its own, or a command of its own such as a formatter -, `take_in` tells it the work
+waits for your **Merge** and to say so in its answer.
 
 If your folder had more new or changed files than a copy takes, your git is older than 2.40, or git
 could not take your folder as it is (a file another program holds open, a path too long for git, a

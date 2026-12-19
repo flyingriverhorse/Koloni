@@ -19,6 +19,7 @@ from app.agent.take_in_texts import (
     DISCARDED,
     IN_THE_WAY,
     IN_THE_WAY_BOTH,
+    IN_THE_WAY_MIXED,
     IN_THE_WAY_YOURS,
     LEFT_BOTH,
     LEFT_IN_FOLDER,
@@ -200,8 +201,8 @@ def test_uncommitted_files_in_the_way_are_said_as_whose_they_are(
     # G98 (live): the Orchestrator's own edit of this chat was told as "the user's uncommitted
     # changes", and it asked the user for leave to commit its own change. KOLONİ's record says
     # whose: a file whose every uncommitted change is the Orchestrator's own writes of this chat is
-    # its own to commit; the rest - one the user changed again since, or had changed before its
-    # first write (review: else it commits the user's work in progress) - the user's. A
+    # its own to commit; one the user changed again since, or had changed before its first write
+    # (review: else it commits the user's work in progress), holds both (G109); the rest the user's. A
     # sub-agent's write of the same file in its worktree stands in for nothing.
     from tests.test_take_in_scenarios import edit, meanwhile
 
@@ -236,8 +237,9 @@ def test_uncommitted_files_in_the_way_are_said_as_whose_they_are(
         "yours": IN_THE_WAY_YOURS.format(files="lines.txt"),
         "theirs": IN_THE_WAY.format(files="notes.txt"),
         "both": IN_THE_WAY_BOTH.format(yours="lines.txt", theirs="notes.txt"),
-        "changed_again": IN_THE_WAY.format(files="lines.txt"),
-        "users_before": IN_THE_WAY.format(files="lines.txt"),
+        # (G109: its own lines and the user's in one file - said as they are, not "the user's")
+        "changed_again": IN_THE_WAY_MIXED.format(files="lines.txt", holds="holds"),
+        "users_before": IN_THE_WAY_MIXED.format(files="lines.txt", holds="holds"),
         "sub_agent_later": IN_THE_WAY_YOURS.format(files="lines.txt"),
     }[shape]
     assert answer.startswith("WAITS: ") and said in answer, answer
@@ -280,7 +282,12 @@ def test_an_attachment_saved_to_the_project_is_the_users_in_the_way(
     assert IN_THE_WAY.format(files=saved["path"]) in answer, answer
 
 
-def test_a_secret_on_the_branch_is_still_refused(make_client, wait_run, project_dir):
+def test_a_secret_named_file_on_the_branch_is_told_once_then_the_orchestrators_to_decide(
+    make_client, wait_run, project_dir
+):
+    # (the owner, 21 Dec 2026; k-push-2 (6): KOLONİ's commit takes id_rsa as any file - take_in's
+    # first call names it and takes nothing in, the next is the Orchestrator's own: here a discard)
+    from app.agent.take_in_texts import NAMED_TOLD
     from tests.test_claim_scenarios import write
 
     coder = [
@@ -290,13 +297,14 @@ def test_a_secret_on_the_branch_is_still_refused(make_client, wait_run, project_
     client, cid, snap = finished(
         make_client, wait_run, project_dir, [text("it waits")], coder=coder
     )
-    lead = [take("merge"), take("pull_request", id="p"), take("discard", id="d"), text("no")]
+    lead = [take("merge"), take("discard", id="d"), text("no")]
     model_of(client).by_agent["Lead"] += lead
     snap = wait_run(client, cid, said_later(client, cid, "take it in"), timeout=LONG)
-    for one in ("t", "p", "d"):  # (the user's alone: no way of the model's decides it)
-        assert result_of(model_of(client), one).startswith("WAITS: ")
+    first = result_of(model_of(client), "t")
+    assert NAMED_TOLD.split("{files}")[0] + "id_rsa" in first, first
+    assert result_of(model_of(client), "d").startswith("DISCARDED"), snap
     assert not (project_dir / "id_rsa").exists() and line(project_dir) == "two"
-    assert card(snap)["status"] == "kept" and snap["commands"] == []
+    assert snap["commands"] == []
 
 
 # --- pull request ----------------------------------------------------------------------------
@@ -623,22 +631,26 @@ def test_a_push_of_a_workflow_file_is_named_to_the_push_question(
     assert result_of(model_of(client), "t").startswith("PULL REQUEST ")
 
 
+# (credentials.py: only a push's own check names it; id_rsa and token.json: names KOLONİ's own
+# commit on the branch held back before k-push-2's (6) - committed now, told the same way, S5)
+@pytest.mark.parametrize("name", ["credentials.py", "id_rsa", "token.json"])
 def test_a_file_named_like_a_secret_for_a_push_is_told_once_then_shown_to_the_judge(
     make_client,
     wait_run,
     repo,
     github,  # noqa: F811
     push_said,
+    name,
 ):
-    """The owner, 21 Dec 2026: a file only a push's own check names a secret (`credentials.py`)
-    is the Orchestrator's to decide - take_in's first pull request call tells it the names and
-    asks nothing (`take_in_mixin._told_once`); its next goes to the push question, which is shown
-    the names as a typed push's (`"secrets"`)."""
+    """The owner, 21 Dec 2026: a file named as a secret on the branch is the Orchestrator's to
+    decide - take_in's first pull request call tells it the names and asks nothing
+    (`take_in_mixin._told_once`); its next goes to the push question, which is shown the names as
+    a typed push's (`"secrets"`)."""
     from app.agent.take_in_texts import NAMED_TOLD
     from tests.test_claim_scenarios import write
     from tests.test_dal_takim import pushed_main
 
-    coder = [step(write("credentials.py", "KEY = 'x'\n", "w"), edit("two", "TWO-x")), text("A")]
+    coder = [step(write(name, "KEY = 'x'\n", "w"), edit("two", "TWO-x")), text("A")]
     client, cid, run_id = on_branch(make_client, repo, coder)
     wait_run(client, cid, run_id, timeout=LONG)
     pushed_main(repo)
@@ -647,9 +659,9 @@ def test_a_file_named_like_a_secret_for_a_push_is_told_once_then_shown_to_the_ju
     run_id = said_later(client, cid, "a pull request")
     wait_run(client, cid, run_id, timeout=LONG)
     first = result_of(model_of(client), "t")
-    assert NAMED_TOLD.split("{files}")[0] + "credentials.py" in first, first
+    assert NAMED_TOLD.split("{files}")[0] + name in first, first
     (asked,) = push_said["asked"]
-    assert asked["secrets"] == ["credentials.py"], asked
+    assert asked["secrets"] == [name], asked
     assert result_of(model_of(client), "t2").startswith("PULL REQUEST ")
 
 

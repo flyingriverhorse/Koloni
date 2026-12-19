@@ -96,10 +96,15 @@ COPY_NO_GIT = (
     "this agent's working copy is a copy of the files, not a git worktree of the project: there "
     "is no branch of its work to push from it - its work goes out by take_in"
 )
+# ...said with the forms `push_judge.read` reads, exactly (k-push-2 G106).
 NOT_READ_PUSH = (
-    "KOLONİ sends only a push it can read, one a line, run at the project's top folder - the "
-    "branch checked out, a force push of it, main, a tag, a delete or another remote by its name: "
-    "use the git tool's push"
+    "KOLONİ reads only one plain push line, alone, run at the project's top folder: `git push`, "
+    "`git push origin`, `git push [-u] origin <branch>` (main or master by name too), "
+    "`git push --force-with-lease[=<branch>[:<sha>]] origin <branch>` (or -f; not main or "
+    "master), `git push [-u] [--force-with-lease] <remote> <branch>`, "
+    "`git push <remote> --delete <branch>`, `git push <remote> tag <tag>` - or the git tool's "
+    "push, which never forces. A force push of main or master is read in no form: the user pushes "
+    "it themselves - where no form fits, say in your answer what was not pushed"
 )
 # The git tool's own push of a branch whose upstream has another name (`feature:develop`): a line
 # `push_judge.read` does not read - KOLONİ sends a branch under its own name alone.
@@ -718,11 +723,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     @staticmethod
     def _push_refused(
-        why: str, model: str = "", no: bool = False, pr: bool = False
+        why: str, model: str = "", no: bool = False, pr: bool = False, push: dict | None = None
     ) -> tuple[str, dict]:
         """A push refused (0.2.1: never a card): `push_judge.refusal` - the push question's no
-        (`no`, `model` answered it) or KOLONİ's hold; `pr`: a pull request's."""
-        return "", push_judge.refusal(why, model, no, pr)
+        (`no`, `model` answered it) or KOLONİ's hold, told as one that says how to send it where
+        its why does (`push_judge.tells_a_way`, a line not read, a CLI's own); `pr`: a pull
+        request's; `push`: what was looked at, for the answer's end line (`_not_pushed_said`)."""
+        again = why in (NOT_READ_PUSH, CLI_PUSH, WORDS_MOVED_PUSH)
+        return "", push_judge.refusal(why, model, no, pr, again, push)
 
     async def _push_takes(
         self: "AgentRunner",
@@ -734,6 +742,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         known: bool,
         remote: bool = False,
         tool: bool = False,
+        held: dict | None = None,
     ) -> dict | str:
         """What a push line is, as the push question names it and KOLONİ pins it
         (`push_judge.read`: a plain push of the branch checked out, a force push of it, main by
@@ -745,7 +754,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         them as it runs). Else why it is refused, in KOLONİ's words: a line it cannot read
         (`NOT_READ_PUSH`; the git tool's own, `NOT_READ_TOOL_PUSH`), a hold of `refused`'s.
         `remote`: origin itself asked too (`push_judge.refused`'s) - only once the question said
-        yes, or could not look (`_push_goes`): before, nothing reaches origin."""
+        yes, or could not look (`_push_goes`): before, nothing reaches origin. `held` gets, of a
+        push refused after its ref was read, that ref (its refusal's line names it)."""
         read = push_judge.read(command)
         copy = self._copies.get(self._works_in(ctx) or "")
         top = str(copy.root) if copy is not None else ctx.root
@@ -770,13 +780,24 @@ class RiskJudgeMixin(JudgeRoomMixin):
             )
         else:
             why = await asyncio.to_thread(
-                push_judge.refused, root, read.word, start, needles, seen, read.force, True, remote
+                push_judge.refused,
+                root,
+                read.word,
+                start,
+                needles,
+                seen,
+                read.force,
+                True,
+                remote,
+                read.lease,
             )
         if not why and copy is not None:  # (and the project's git as the answer began)
             at = (self._git_at.get(ctx.run_id) or {}).get("push")
             why = await asyncio.to_thread(push_judge.project_moved, copy.project, at)
         if why:
             log.info("run %s: a push is refused: %s", ctx.run_id, why)
+            if held is not None and seen.get("to"):
+                held.update(seen)
             return why
         if copy is not None and seen.get("branch") == copy.branch:  # (its own, by making)
             seen["in_hand"] = True
@@ -815,21 +836,22 @@ class RiskJudgeMixin(JudgeRoomMixin):
         decision log's row of it
         (`decisions._pushed_row`). `place`: where it runs, and whether that is a fact."""
         root, known = place
-        pushed = await self._push_takes(ctx, command, cwd, root, found, known, tool=tool)
+        held: dict = {}
+        pushed = await self._push_takes(ctx, command, cwd, root, found, known, tool=tool, held=held)
         if isinstance(pushed, str):
-            return self._push_refused(pushed)
+            return self._push_refused(pushed, push=held or None)
         asked = await self._push_leave(ctx, pushed)
         if asked.no:
             log.info("run %s: a push is refused: %s", ctx.run_id, asked.no)
-            return self._push_refused(asked.no, asked.model, no=not asked.held)
+            return self._push_refused(asked.no, asked.model, no=not asked.held, push=pushed)
         again = await self._push_takes(
             ctx, command, cwd, root, found, known, remote=True, tool=tool
         )
         if isinstance(again, str):
-            return self._push_refused(again)
+            return self._push_refused(again, push=pushed)
         sent = ("branch", "tip", "force", "main", "remote", "address", "to", "tag", "delete")
         if any(again.get(one) != pushed.get(one) for one in (*sent, "sends")):
-            return self._push_refused(MOVED_PUSH)
+            return self._push_refused(MOVED_PUSH, push=pushed)
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": again}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
         record |= {"by": ctx.name or ctx.role} if ctx.depth else {}
@@ -841,7 +863,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # start there is a moment no look covers - a word typed then, or a ref moved, is not
             # seen
             if not self._push_words_still(ctx, asked.digest):
-                return self._push_refused(WORDS_MOVED_PUSH)
+                return self._push_refused(WORDS_MOVED_PUSH, push=pushed)
             record |= self._judges_yes(ctx, leave)
         pin = push_judge.pinned(record) or ()  # (what KOLONİ runs: what was looked at, by its sha)
         return "", {**record, "ran_as": " ".join(("git", "push", *pin)) if pin else None}
@@ -876,14 +898,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return self._push_refused(held, pr=True)
         asked = await self._push_leave(ctx, push)
         if asked.no:
-            return self._push_refused(asked.no, asked.model, no=not asked.held, pr=True)
+            return self._push_refused(asked.no, asked.model, no=not asked.held, pr=True, push=push)
         pr = {"branch": push["branch"], "into": push["pr"]}
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "pr": pr}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
         if (leave := asked.leave) is None:
             record |= {"why": "", "looked": False, "unjudged": asked.not_looked}
         elif not self._push_words_still(ctx, asked.digest):
-            return self._push_refused(WORDS_MOVED_PUSH, pr=True)
+            return self._push_refused(WORDS_MOVED_PUSH, pr=True, push=push)
         else:
             record |= self._judges_yes(ctx, leave)
         return "", record

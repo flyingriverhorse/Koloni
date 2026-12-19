@@ -116,6 +116,12 @@ WAITS_FOR_USER = (
 # writer's branch that touched AGENTS.md on its own reading of the diff). {files}:
 # `waiting.paths_said`'s.
 STEERS_FACT = "It changes a file that steers agents: {files}."
+# ...where its branch holds files named like secrets (`take_in_mixin._named_in`): a fact before
+# `MAY`, no hold (the owner, 21 Dec 2026) - take_in's first call names them, its next takes it in.
+NAMED_FACT = (
+    "It holds files named like secrets: {files} - take_in names them to you once before it takes "
+    "the work in."
+)
 # After MERGED, where it brought in a lockfile at the project root (`waiting.ROOT_LOCKS`): once a
 # hold (`merge.ROOT_LOCK_ASKED`, measured 29 Oct: `npm ci` / `uv venv` in a copy empty the
 # project's own node_modules / .venv through the link), a fact since 0.2.1 - the model judges.
@@ -256,6 +262,85 @@ IN_THE_WAY_BOTH = (
     "first and commit what you changed (the git tool), and a change there that is not yours is the "
     "user's - leave it and tell them; the user's ({theirs}): the user commits those first"
 )
+# G109 (live, 3 of 3 with a cheap model): a file that holds both its own lines and others' was told
+# as "the user's: the user commits those first" - which could not be done; the model then committed
+# the user's unfinished block with its own. Said as it is (`waiting.whose`: "mixed").
+# {holds}: "holds" for one file, "hold" for more (`waiting.in_the_way`).
+IN_THE_WAY_MIXED = (
+    "{files} {holds} both changes you made in this chat and uncommitted changes KOLONİ has no "
+    "record of you making: commit only your own lines - look at the diff first; the git tool "
+    "stages whole files, so stage a patch of your lines with a command (git apply --cached - the "
+    "user is asked about a patch) - or ask the user what to do with theirs"
+)
+# ...the git tool's stage and commit of such a file - or of one the chat never wrote -, said after
+# what was done (no refusal: the model judges what the user asked); {files}: `waiting.paths_said`'s.
+STAGED_NOT_YOURS = (
+    "\nIn {files} there are uncommitted changes KOLONİ has no record of you making - they may be "
+    "the user's unfinished work: look at the diff (git diff --cached) before you commit. To "
+    "commit only your own lines, unstage it (the git tool) and stage a patch of them with a "
+    "command (git apply --cached - the user is asked about a patch), or ask the user."
+)
+COMMITTED_NOT_YOURS = (
+    "\nThis commit holds uncommitted changes in {files} that KOLONİ has no record of you making - "
+    "they may be the user's unfinished work: say so in your answer."
+)
+# ...and a file staged only in part (review of G109: the user's own staged work, the Orchestrator's
+# edit on top, went in unsaid) - whose lines those are KOLONİ cannot tell.
+COMMITTED_UNSEEN = (
+    "\nThis commit holds changes in {files} that were staged only in part - KOLONİ cannot tell "
+    "whose lines went in: they may be the user's. Say so in your answer."
+)
+# ...after either, once: how to take it back - of a repository's first commit, which has no `~1`,
+# `TAKE_BACK_FIRST` in its place (`waiting.taken_back`); none where HEAD is detached.
+TAKE_BACK = "git reset --soft {sha}~1 takes this commit and any after it back, with no change lost."
+TAKE_BACK_FIRST = (
+    "git update-ref -d HEAD takes this first commit and any after it back, with every change left "
+    "staged."
+)
+COMMIT_BACK = " " + TAKE_BACK
+# ...and KOLONİ's own line at the answer's end, one sentence a commit (`waiting.commits_not_yours`):
+# a record, not a verdict - also where the user asked to commit everything. Plain text: the page
+# draws it as written, and keeps it in sight beside a finished answer's fold (`UNFOLDED`).
+COMMIT_UNSEEN = (
+    "The commit {sha} ({subject}) holds changes in {files} that were staged only in part - KOLONİ "
+    "cannot tell whose lines went in: they may be yours. If they were yours and not ready, "
+    + TAKE_BACK
+)
+COMMIT_NOT_YOURS = (
+    "The commit {sha} ({subject}) also holds uncommitted changes that were in {files} and that "
+    "KOLONİ has no record of the Orchestrator making - if they were yours and not ready, "
+    + TAKE_BACK
+)
+# G108 (live): a branch begun from the folder with the Orchestrator's own uncommitted edits in it
+# was told to take_in in the card's words ("where you had changes ...: commit yours, then Merge") -
+# "you" and Merge are the user's; the model rewrote the agent's work by hand. Said in its own terms
+# (`waiting.lead_look`): its own edits it commits; the user's (or both) wait for the user's Merge.
+BRANCH_YOURS_LEAD = (
+    "the agent changed {files} where you had made changes in this chat, not committed when it "
+    "began: look at their diff first, commit what you changed (the git tool) and call take_in "
+    "again; a change there that is not yours is the user's - leave it and tell them"
+)
+# ...and, once such a hold was let go and the merge went, KOLONİ's own line under the answer
+# (`waiting.merged_over`): a CLI's "own" writes are what KOLONİ saw change while it worked - the
+# user's save in that time too (review of G108) - so the drop is not silent. Plain text: the page
+# draws it as written.
+MERGED_OVER = (
+    "Merged {name}'s work over changes in {files} that were not committed when it began - by "
+    "KOLONİ's record they were the Orchestrator's own of this chat. If one was yours, git revert "
+    "{sha} takes the merge back."
+)
+# (review: KOLONİ knows only that it has no record of them - a command of the Orchestrator's own, a
+# formatter or a lockfile, writes no record - so "the user's" is not said as a fact)
+BRANCH_USERS_LEAD = (
+    "the agent changed {files} where there were changes not committed when the agent began that "
+    "KOLONİ has no record of you making - the user's, or a command's of yours: this waits for the "
+    "user on its card (Merge) - say so in your answer"
+)
+BRANCH_OVER_USERS_LEAD = (
+    "{files}: the agent changed what was not committed when it began, changes KOLONİ has no "
+    "record of you making - the user's, or a command's of yours: this waits for the user on its "
+    "card (Merge) - say so in your answer"
+)
 MARKED = "{files} still holds git's conflict marks: its agent takes them out first"
 # k-al-dal, its review: a path held back when the card was made (a secret given in its turn, the
 # project's own file there) that is on the branch since - never merged or pushed from that card.
@@ -303,8 +388,8 @@ NAMED_TOLD = (
     "take_in again to take it in as it is, or deal with the file first"
 )
 NAMED_CARD = (
-    "The agent's own commits on this branch hold {files}, named as a secret: Merge brings them "
-    "into your branch's history."
+    "This branch's commits hold {files}, named as a secret: Merge brings them into your branch's "
+    "history."
 )
 # ...beside its facts, where the branch began from the last commit, not the user's folder (the
 # card's `FROM_HEAD`, said to the Orchestrator: what take_in would bring is without their changes).

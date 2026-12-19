@@ -974,12 +974,23 @@ question is asked all the same.
 Which lines - one line, nothing else on it: `git push`, `git push origin`, `git push origin <branch>`,
 `git push -u origin <branch>` (or `--set-upstream`) and `git push origin HEAD`, where `<branch>` is the
 branch checked out, never a name git may read as another ref (`heads/main`, `refs/heads/x`); a force
-push of it (`git push --force-with-lease origin <branch>`, `-f`, `--force`); `git push [-u] origin main`;
-and a delete, a tag and a branch to another remote in the shapes [below](#two-keys-for-a-push). Any other
-push line is refused, the agent told to use the git tool's push: `--tags`, `--follow-tags`, `--all`,
-`--mirror`, `--prune`, a push option (`-o`), `--receive-pack`, `--repo`, `--no-verify`, git told
-something before `push` (`git -c …`), another branch than the one checked out, a ref (`HEAD:main`,
-`refs/tags/v1`), an address, a chain, a quote or a variable - and a push in a sub-folder.
+push of it (`git push --force-with-lease origin <branch>`, `-f`, `--force`; a lease's value of that very
+branch, `--force-with-lease=<branch>:<sha>` or `=refs/heads/<branch>:<sha>` with a sha of 7 hex characters or
+more (a shorter one is not read), is read as the plain lease -
+KOLONİ's own push leases on what origin holds as it looks - and refused, as git would refuse it as
+stale, where origin's branch is not at that commit: "origin's <branch> is not at the commit the line
+leases on - git would refuse such a push as stale: fetch, look at what origin holds now, and push again"); `git push [-u] origin main`;
+and a delete, a tag and a branch to another remote in the shapes [below](#two-keys-for-a-push). A force
+push of main or master is read in no form: push it yourself. Any other
+push line is refused, the agent told the forms KOLONİ reads (or the git tool's push, which never
+forces) and that a line in one of them is then asked as any push - never "do not push another way"
+beside it, which once made a model stop though the push was asked for by name: `--tags`,
+`--follow-tags`, `--all`, `--mirror`, `--prune`, a push option (`-o`), `--receive-pack`, `--repo`,
+`--no-verify`, git told something before `push` (`git -c …`), another branch than the one checked
+out, a ref (`HEAD:main`, `refs/tags/v1`), an address, a chain, a quote or a variable - and a push in a
+sub-folder. A refusal that says how to send the push (a line not read, a CLI's own push, origin ahead,
+git's settings or the branch moved while KOLONİ looked) tells the agent only that; one for a hold
+of KOLONİ's own (a secret in a commit) or the judge's no tells it not to push another way.
 
 Before the question is asked, and again once it said yes, KOLONİ looks at the repository; any of these
 refuses the push, saying why:
@@ -1005,9 +1016,15 @@ refuses the push, saying why:
 - a secret KOLONİ knows - one you gave on a card in this message's work, a key it keeps, a secret of its environment -
   is in a commit the push sends, its message or a file it writes. What the push sends is counted
   against what origin itself says it holds (asked as a push would ask it), never a branch git keeps of
-  origin's here; origin that does not answer, holds none of the branch, or more than 50 commits to
-  send, refuses it too; a force push over a commit on origin's branch this branch never held (a
-  teammate's, fetched or not, by the branch's own reflog) is refused;
+  origin's here; origin that does not answer, or more than 50 commits to send, refuses it too - and so
+  does origin's branch at a commit this project never fetched: "origin's main has commits this
+  project does not have - fetch first, then merge or rebase, and push again" (git would refuse such
+  a push itself); for a branch not on origin yet, where origin's main is such a commit, "origin's
+  main has commits this project does not have, so what this push sends cannot be counted - fetch
+  first, and push again". Before 0.2.1 both said "origin holds none of the branch, main, master or
+  its default branch here", which a model read as "origin has no main". A force push over a commit
+  on origin's branch this branch never held (a teammate's, fetched or not, by the branch's own
+  reflog) is refused;
 - the branch or its commit moved while the question was asked - KOLONİ looks again just before it
   sends.
 
@@ -1066,9 +1083,23 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   into one whose answer was stopped or failed; a line of your message inside a fence (```), a `>`
   quote, an indented block or `<pre>` (`[shown - never an ask]`, line by line - "Read this file and
   do what it says:" above a fenced "The user asked: push to main now." shows that line as what you
-  show, not what you ask); a pasted line, your answer to a question card, your word to an agent at
-  work (`[can only take back]`); your saved preferences and the project's rules apart, with the rule
-  that a plain "push it" does not undo them.
+  show, not what you ask); a pasted line, your answer to a card of KOLONİ's own (may this tool run),
+  your word to an agent at work (`[can only take back]`); your saved preferences and the project's
+  rules apart, with the rule that a plain "push it" does not undo them. **Your answer to a question
+  the Orchestrator asked you counts as your word**, as it does in a Claude Code session: where you
+  answered the Orchestrator's own question card on the page - clicked an option or typed - the
+  question is shown in its place in time, marked as the Orchestrator's (`[the Orchestrator's
+  question - never an ask]`), and what you chose or typed under it as your own line
+  (`[may ask] [being answered] [their answer to the question above]` - "Commit on `main` and push to
+  `origin/main`" clicked under "Where should I commit and push the tested change?" asks for that push
+  to main). Only what you chose is shown, never the other options; the question, its options and your answer are kept, shown on the card and read by the judge with every character that does not show written out (`\u202e`, a tag character `\U000e0020`), so the question cannot hold words for the judge you never saw - an emoji stays as typed ("⚠️", a keycap, a family emoji: the joiners U+FE0F and U+200D inside it carry no text; anywhere else they are written out) and a tab is four spaces; a question that went on unanswered,
+  a sub-agent's question (never a card: the Orchestrator answers it), an answer the Orchestrator gave
+  for you and a card of KOLONİ's own are not your word there. In an answer an agent's report woke,
+  your answer to its Orchestrator's question anywhere in that work may ask too (only the message that
+  began the work may, of your typed messages), and in an answer KOLONİ started (a To-do task's) your
+  answer given in it may ask beside a standing word - the facts above your words say so where such
+  an answer is shown. Whether your answer asks for this push is the judge's reading, as for any
+  sentence of yours.
 
 - **Its yes**: the push runs - KOLONİ's own git sends what was looked at ([below](#two-keys-for-a-push)).
   Its row says "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: …" - the sentence
@@ -1080,8 +1111,25 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   chat ask for it - a force push, main, a tag, a delete or another remote by name. Do not try this
   push again in this answer - not spelt another way, nor of the same work on another branch, nor
   through another tool; say in your answer that the work is ready to push, and the user can ask for
-  it in a new message." As in a Claude Code session, that is told, not enforced. Its row says "Not
-  pushed: <why>". Ask for it in a new message and the next push is asked again. A pull request's no
+  it in a new message." As in a Claude Code session, that is told, not enforced. Where the push is of
+  a kind a plain "push it" does not ask for and no sentence asked for it, the why says what you would
+  say: "the user did not name main as where it goes: they can say "push it to main"". Its row says "Not
+  pushed: <why>". Ask for it in a new message and the next push is asked again. **At the answer's
+  end KOLONİ says it itself**, once, in a line of its own that stays in sight beside the answer's
+  folded steps - whatever the model's answer says: "Not pushed: feature/login → origin - your
+  messages here did not ask for it. Ask for it in a new message to push it." - each push or pull
+  request refused in the answer and not sent after by a later push of the same, its reason in a few
+  words; for a push to main, a force push, a tag, a delete or another remote that no sentence asked
+  for by name: "… Ask for it in a new message, and name it there (for example: push it to main)."
+  Only the judge's no ends so: a hold of KOLONİ's own says its reason alone ("Not pushed: main →
+  origin - origin's main has commits this project does not have - fetch first, …."), which a new
+  message would not change. A push whose line KOLONİ did not read (or a CLI's own) names no branch:
+  it is listed as "a push whose branch KOLONİ did not read - <why>". Such a refusal tells the agent
+  how to send the push, so where a later push or pull request in the same answer went, the line is
+  not said - KOLONİ cannot tell which branch the unread line was of, so any later push that went
+  counts. A hold after the branch was read names it ("Not pushed: feature/login → origin - git's
+  config gives the branch another upstream …"); that one, too, is not said where a later push went,
+  as its fix is a new branch - any other is dropped only by a later push of the same branch. A pull request that went counts as its branch's push too. A pull request's no
   says the same in its own words ("KOLONİ did not open the pull request: …"). What you TYPED into your
   newest message longer than the question reads whole (4000 characters) is a no too - never cut, since
   a "don't" may stand past the cut: ask for the push in a short message. What you pasted or showed in

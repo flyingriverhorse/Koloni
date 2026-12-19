@@ -290,10 +290,12 @@ class StoryBranchMixin:
         yours, said_too = self._branch_notes(copy, look, project_id)
         # (What the share changes of what the user had not committed when it began.)
         over = look.get("over") and BRANCH_OVER_YOURS.format(files=paths_said(look["over"]))
+        # (but those take_in found the chat Orchestrator's own: `waiting.lead_look`'s "own_over")
+        let_go = set(look.get("own_over") or ())
         asks = bool(
             look["drift"]
             or special
-            or over
+            or set(look.get("over") or ()) - let_go
             or any(one["note"] for one in files.values() if one["state"] == "ready")
         )
         return blocked, yours or look["drift"] or special or over or None, asks, said_too
