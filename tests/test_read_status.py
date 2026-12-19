@@ -9,9 +9,8 @@ from app.judge import injection
 from app.llm import raw
 from app.llm.model_client import StepResult, ToolCallRequest
 from app.toolbox import status_now
-from tests.test_chat_flow import text
+from tests.test_chat_flow import begin, text
 from tests.test_decisions import ORDERS, chat
-from tests.test_proof_end_scenarios import begin
 from tests.test_run_checks_scenarios import tools_of
 from tests.test_spawn import call, step
 from tests.test_team import SECRET

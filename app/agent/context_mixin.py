@@ -17,7 +17,6 @@ from sqlalchemy.orm import Session
 from app import memory as kept
 from app.agent.cards import _answer, _hands_back, _unasked, folders_of
 from app.agent.ctx import Ctx, announce_memory
-from app.agent.proof_mixin import PROOF_CALL
 from app.agent.summary import (
     _compacted,
     _in_words,
@@ -43,6 +42,7 @@ from app.agent.words import (
     UNFINISHED,
 )
 from app.checked import ledger
+from app.checked.proof import PROOF_CALL
 from app.db.models import (
     Agent,
     BoardPost,

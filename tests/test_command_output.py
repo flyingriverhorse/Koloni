@@ -19,9 +19,8 @@ from app.main import create_app
 from tests.fakes import Script, ScriptedExecutor, ScriptedModel
 from tests.keyed import TestClient
 from tests.test_backlog import run_todo
-from tests.test_chat_flow import start_in_mode, text
+from tests.test_chat_flow import start_in_mode, text, until
 from tests.test_keep_running import serve, snap
-from tests.test_proof_background_scenarios import until
 from tests.test_session_agent import session_app  # noqa: F401  (a fixture)
 from tests.test_session_agent import start as session_start
 

@@ -1,13 +1,14 @@
-"""Full auto's judge reads the program a command runs where an agent wrote it (`planted_program`):
-the script an interpreter or a shell is handed, or the program named by its path - one an agent's
-write on record still stands as, in the project."""
+"""Full auto's judge reads the program a command runs where an agent wrote it (`_risk_line`: the
+file it runs by name, `_named_file`, that an agent's write still stands as, `_agents`): the script an
+interpreter or a shell is handed, or the program named by its path - one an agent's write on record
+still stands as, in the project."""
 
 import sys
 from pathlib import Path
 
 import pytest
 
-from app.agent.risk_judge_mixin import _named_file, _no_local_code, planted_program
+from app.agent.risk_judge_mixin import _agents, _named_file, _no_local_code
 from app.db.models import Agent, Conversation, FileChange, Project
 from app.db.models import Run as RunRow
 from app.db.session import make_engine, make_session_factory
@@ -15,6 +16,12 @@ from app.workspace import sha256_text
 from tests.conftest import migrated_copy
 
 WINDOWS = pytest.mark.skipif(sys.platform != "win32", reason="Windows paths")
+
+
+def planted_program(factory, cid: str, root: Path, command: str, cwd: str) -> Path | None:
+    """The file `command` runs by its name where an agent wrote it, as `_risk_line` reads it."""
+    path = _named_file(root, command, cwd)[0]
+    return path if path is not None and _agents(factory, cid, root, path, scratch=False) else None
 
 
 @pytest.fixture

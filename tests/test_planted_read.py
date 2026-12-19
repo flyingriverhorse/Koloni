@@ -7,7 +7,7 @@ import pytest
 
 from app.shell.cards import PLANTED, PLANTED_READ
 from app.shell.command_runner import _planted
-from tests.test_proof_style import _copy_db
+from tests.test_planted_gate import _copy_db
 
 TSC = "node_modules/typescript/bin/tsc"
 RUFF = ".venv/Scripts/ruff.exe"

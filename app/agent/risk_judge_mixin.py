@@ -205,7 +205,7 @@ class _Files(NamedTuple):
     found is all the line runs *by name* (`exact`: no option that loads more, no shell's code
     around it, no settings of the folder's its runner loads first). What that program imports in
     turn - even a file of the folder's beside it shadowing a standard module (`json.py` beside
-    `x.py`) - is not hashed (a known limit of the judge's: `planted_program`'s shortcut)."""
+    `x.py`) - is not hashed (a known limit of the judge's)."""
 
     names: list[str]
     exact: bool
@@ -294,7 +294,7 @@ def _plain_tool(words: list[str]) -> _Files:
     other option or form - another folder or project (`-C`, `--prefix`, `-w`, another context),
     `npx`, `npm exec`, `yarn node` - is _NONE: its file is not the one it runs.
     shortcut: what a makefile's recipe, a package script or a Dockerfile runs besides is not
-    hashed, as what a program imports is not (`planted_program`'s shortcut)."""
+    hashed, as what a program imports is not."""
     program, rest = _program(words[0]), words[1:]
     if program == "make":
         named = rest[1:2] if rest[:1] == ["-f"] else []
@@ -449,16 +449,6 @@ def _agents(factory, cid: str, root: Path, path: Path, scratch: bool = True) -> 
             .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
         ).all()
     return bool(planted.still_written(root, found))
-
-
-def planted_program(factory, cid: str, root: Path, command: str, cwd: str) -> Path | None:
-    """The file `command` runs by its name (`_named_file`) where an agent wrote it (`_agents`):
-    its full path. None: no such file, one out of `root`, or the user's own (none on record, or
-    changed since). Blocking: off the event loop.
-    shortcut: by the line's first file alone - one it imports, or a tool an agent changed but
-    did not write, is not seen (the judge's known limits)."""
-    path = _named_file(root, command, cwd)[0]
-    return path if path is not None and _agents(factory, cid, root, path) else None
 
 
 def _digest(path: Path) -> str:

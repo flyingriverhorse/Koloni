@@ -18,7 +18,7 @@ from tests.fakes import Script, ScriptedExecutor
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_agent_writes import write
-from tests.test_chat_flow import text
+from tests.test_chat_flow import PASS, text
 from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
     REFUSED,
     STOPPED,
@@ -32,7 +32,6 @@ from tests.test_full_auto_judge import (  # noqa: F401  (an autouse fixture)
 )
 from tests.test_judge_measured import written_meanwhile
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_proof_end_scenarios import PASS
 from tests.test_proof_end_scenarios import asked as checks  # (run_checks: 0.2.0, no end check)
 
 pytestmark = [pytest.mark.judge, pytest.mark.no_po]

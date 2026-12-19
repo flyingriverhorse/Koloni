@@ -2,12 +2,14 @@
 go by (a command that runs a program an agent wrote goes to a card).
 Real paths, casefolded; what the turn wrote on record only."""
 
+import json
 import os
+import re
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-from app.workspace import WorkspaceError, sha256_text
+from app.workspace import sha256_text
 
 if TYPE_CHECKING:
     from app.checked.proof_style import Run
@@ -87,14 +89,44 @@ def tsc_setting(root: Path, rel: str, read: set[str] | None) -> str | None:
 
 def _json_config(path: Path) -> dict | None:
     """A tsconfig as tsc reads it - with comments, trailing commas and a BOM -, None: not one."""
-    # Here, not at the top: proof_kinds imports browser → command_runner → this module.
-    from app.checked.proof_kinds import _json
+    found = _jsonc(_read(path).removeprefix("\ufeff"))
+    return found if isinstance(found, dict) else None
 
+
+# How deep a tsconfig nests, at most, to be read - a parser recurses: a deeper one is no config
+# anyone writes.
+MOST_DEPTH = 100
+_BRACKET = re.compile(r"[\[\]{}]")
+# (Each one unended - a lone backslash before the end too - runs to the end of its line in one
+# match: never read again from each later quote, which takes time squared. Each repeat is
+# possessive: one that may give back keeps ~140 B of the matcher's stack a character.)
+_QUOTED = r'"(?:[^"\\\n]|\\.)*+(?:"|\\?(?:\n|\Z))'
+_JSON_STRING = re.compile(_QUOTED)
+# Its comments left out, then its trailing commas - a comment between one and its bracket too -
+# its lines kept where they were, its strings as they are.
+_JSONC = re.compile(rf"({_QUOTED})|//[^\r\n\u2028\u2029]*|/\*[\s\S]*?(?:\*/|\Z)")
+_TRAILING = re.compile(rf"({_QUOTED})|,(?=\s*[}}\]])")
+
+
+def _jsonc(text: str) -> object:
+    """JSON with comments and trailing commas, as tsc reads it; None: not that, or nested over
+    MOST_DEPTH, or with NaN / Infinity (no JSON)."""
+    depth = 0
+    for found in _BRACKET.finditer(_JSON_STRING.sub("", text)):
+        depth += 1 if found.group() in "[{" else -1
+        if depth > MOST_DEPTH:
+            return None
+    # (A block comment within a line is a space: `1/**/2` is no 12.)
+    text = _JSONC.sub(lambda m: m.group(1) or "\n" * m.group(0).count("\n") or " ", text)
+    text = _TRAILING.sub(lambda m: m.group(1) or "", text)
     try:
-        found, said = _json(_read(path).removeprefix("\ufeff"), "tsconfig.json")
-    except WorkspaceError:
+        return json.loads(text, parse_constant=_no_constant)
+    except (ValueError, RecursionError):  # (a JSONDecodeError is a ValueError)
         return None
-    return found if said is None and isinstance(found, dict) else None
+
+
+def _no_constant(name: str) -> object:
+    raise ValueError(name)
 
 
 def _package(name: object) -> bool:

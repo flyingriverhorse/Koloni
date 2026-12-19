@@ -1,13 +1,57 @@
 import json
+import time
 
 from sqlalchemy import select
 
 from app.db.models import Agent
-from app.llm.model_client import ModelUnavailable, StepResult
+from app.llm.model_client import ModelUnavailable, StepResult, ToolCallRequest
+from tests.conftest import scaled, set_settings
+from tests.fakes import Script
+from tests.keyed import OWN
+
+# A test command's run that passed, as the scripted executor gives it.
+PASS = Script(["....\n===== 4 passed in 0.1s =====\n"])
 
 
 def text(content, i=5, o=3):
     return StepResult(content, [], i, o)
+
+
+def run(command, id="r1"):
+    """The agent's run_command of `command`."""
+    return StepResult(
+        "", [ToolCallRequest(id, "run_command", json.dumps({"command": command}))], 1, 1
+    )
+
+
+def until(read, seconds=10.0):
+    deadline = time.monotonic() + scaled(seconds)
+    while not (found := read()):
+        assert time.monotonic() < deadline, "never came"
+        time.sleep(0.02)
+    return found
+
+
+def held(gate, *chunks, code=0):
+    """A command's run that holds until `gate` opens."""
+    return Script(list(chunks) or ["....\n"], exit_code=code, hold=gate)
+
+
+def begin(client, root, mode="full_auto", content="fix the greeting", parts=None, **project):
+    """A chat in a project whose Lead writes itself, at `mode`, its first message sent; `parts`:
+    the user's test commands by part; `project`: settings of the app or the project."""
+    pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
+    if project:
+        set_settings(client, pid, **project)
+    for path, command in (parts or {}).items():
+        done = client.put(
+            f"/api/projects/{pid}/map/test", json={"path": path, "command": command}, headers=OWN
+        )
+        assert done.status_code == 200, done.text
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"permission_mode": mode}, headers=OWN)
+    posted = client.post(f"/api/conversations/{cid}/messages", json={"content": content}).json()
+    return cid, posted["run"]["id"]
 
 
 def start(client, project_dir, content="hello"):

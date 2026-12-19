@@ -7,7 +7,7 @@ import pytest
 
 from app.checked import proof_style
 from app.shell import planted
-from tests.test_proof_style import NODE, eslint_in
+from tests.test_planted_gate import NODE, eslint_in
 
 
 def an_eslint(folder: str) -> proof_style.Run:
