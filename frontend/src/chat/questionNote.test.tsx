@@ -109,4 +109,9 @@ test('an answer woken by a question says so', () => {
     messages: [{ ...note('n', {}), run_id: 'w' }],
   })
   expect(wokeBy(woken, woken.runs[1])).toBe('after Coder’s question')
+  // (what it read first woke it: the Coder's report it read later does not make it "after Coder's report")
+  const report: Message = { ...assistantMessage('rep', 'w', 'Done.'), role: 'agent', from_agent_id: 'coder' }
+  const later = { ...woken, messages: [...woken.messages, report] }
+  expect(wokeBy(later, later.runs[1])).toBe('after Coder’s question')
+  expect(wokeBy({ ...woken, messages: [report, ...woken.messages] }, woken.runs[1])).toBe('after Coder’s report')
 })

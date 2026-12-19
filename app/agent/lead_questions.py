@@ -268,9 +268,8 @@ async def ask(runner: AgentRunner, ctx: Ctx, text: str, options: list[str]) -> t
     why = NO_ANSWER if lead is None or ctx.agent_id in runner._to_lead else hears(runner, ctx)
     offered = tuple(one for one in options if one != "Stop")
     if why or lead is None:
-        # (Talk has it too, with how it ended: on KOLONİ's line - `_said_unanswered`)
-        row = runner._channel(ctx, ctx.agent_id, lead.agent_id, "note", text) if lead else None
-        _said_unanswered(runner, ctx, name, text, why == IN_REPLY, row, offered)
+        to = lead.agent_id if lead else None
+        _said_unanswered(runner, ctx, name, text, why == IN_REPLY, to, offered)
         return "succeeded", why or NO_ANSWER, ""
     asked = _Asked(ctx, name, text, asyncio.get_running_loop().create_future(), options=offered)
     runner._to_lead[ctx.agent_id] = asked
@@ -364,20 +363,35 @@ def _said_unanswered(
     name: str,
     text: str,
     in_reply: bool = False,
-    row: str | None = None,
+    to: str | None = None,
     options: tuple[str, ...] = (),
 ) -> None:
     """KOLONİ's line in the chat for a question that got no answer (`in_reply`: told to ask in its
-    reply) - the user may answer it in a message. `row`: its Talk row, where it was never put to
-    the Orchestrator: the line says Talk how it ended (`_mark`).
-    shortcut: a line of the same words already in the turn is not written again (`_koloni_line`),
-    so a second such row of one question says nothing of its end; mark that row too if seen."""
-    line = IN_REPLY_LINE if in_reply else NO_ANSWER_LINE
-    ended = "in_reply" if in_reply else "unanswered"
-    blocks = _mark("line", ctx, text, options, row, outcome=ended) if row else None
-    runner._koloni_line(
-        ctx.cid, ctx.run_id, line.format(name=name, question=shown(runner, ctx, text)), blocks
+    reply) - the user may answer it in a message. `to`: the Orchestrator it was never put to -
+    Talk gets its row, and the line says Talk how it ended (`_mark`); not again where the turn
+    has that line already (`_koloni_line` writes it once)."""
+    said = (IN_REPLY_LINE if in_reply else NO_ANSWER_LINE).format(
+        name=name, question=shown(runner, ctx, text)
     )
+    blocks = None
+    if to and not _has_line(runner, ctx.run_id, said):
+        row = runner._channel(ctx, ctx.agent_id, to, "note", text)
+        ended = "in_reply" if in_reply else "unanswered"
+        blocks = _mark("line", ctx, text, options, row, outcome=ended)
+    runner._koloni_line(ctx.cid, ctx.run_id, said, blocks)
+
+
+def _has_line(runner: AgentRunner, run_id: str, said: str) -> bool:
+    """Whether the turn has KOLONİ's chat line `said` already."""
+    with runner._factory() as session:
+        return (
+            session.scalar(
+                select(Message.id)
+                .where(Message.run_id == run_id, Message.role == "koloni", Message.content == said)
+                .limit(1)
+            )
+            is not None
+        )
 
 
 def _mark(

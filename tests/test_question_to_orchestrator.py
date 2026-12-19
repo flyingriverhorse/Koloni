@@ -241,6 +241,12 @@ def test_an_answer_over_is_woken_for_the_question_and_answers_it(make_client, pr
     ]
     assert any(r["woken"] for r in snap["runs"]), snap["runs"]  # (an answer woken for it)
     assert snap["questions"] == []
+    # (KOLONİ's note of it is in the answer it woke, its first: the page heads that answer "after
+    # Coder's question" - `woken.ts`)
+    (note,) = [m for m in snap["messages"] if (m["question"] or {}).get("part") == "asked"]
+    woke = next(r for r in snap["runs"] if r["id"] == note["run_id"])
+    read = [m for m in snap["messages"] if m["run_id"] == woke["id"] and m["role"] == "agent"]
+    assert woke["woken"] and read[0]["id"] == note["id"], (snap["runs"], read)
 
 
 def test_the_orchestrator_asks_the_user_and_passes_the_answer_on(
