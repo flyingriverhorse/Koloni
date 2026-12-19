@@ -37,37 +37,36 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
     spawn_approval: 'auto',
   } as const
   expect(askedSaid(now)).toBe(
-    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. The Orchestrator answers its agents’ questions at once, on a CLI too; once a sub-agent to open has waited 5 minutes, it picks. Opening a sub-agent asks you when it matters.',
+    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. Its agents’ questions go to the Orchestrator, which answers them or asks you; a recipe’s Ask me it answers at once, on a CLI too; a sub-agent to open waits for you. Opening a sub-agent asks you when it matters.',
   )
   expect(askedSaid({ ...now, judge_risky: 'ask' })).toMatch(
-    /^At Full auto a small model .*; one it finds risky waits for you on a card\. The Orchestrator answers/,
+    /^At Full auto a small model .*; one it finds risky waits for you on a card\. Its agents’ questions go/,
   )
   // Off: no judge.
   expect(askedSaid({ ...now, full_auto_judge: false, when_away: 'waits', spawn_approval: 'never' })).toBe(
-    'At Full auto no judge looks at commands: what the list does not stop runs. The Orchestrator answers its agents’ questions at once (on a CLI it leaves them to you). Sub-agents open without asking.',
+    'At Full auto no judge looks at commands: what the list does not stop runs. Its agents’ questions go to the Orchestrator, which answers them or asks you; a recipe’s Ask me it answers at once (on a CLI it leaves it to you). Sub-agents open without asking.',
   )
   expect(askedSaid({ ...now, when_away: 'waits' })).toContain(
-    'The Orchestrator answers its agents’ questions at once (on a CLI it leaves them to you); a sub-agent to open waits for you.',
+    'a recipe’s Ask me it answers at once (on a CLI it leaves it to you); a sub-agent to open waits for you.',
   )
   // No model to ask: every such command waits for you, whatever Refuse and go on says.
   expect(askedSaid({ ...now, judge: { ...judge, now: null } })).toMatch(
-    /^At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card\. The Orchestrator answers/,
+    /^At Full auto no model can be asked for the judge now: each command the list does not stop waits for you on a card\. Its agents’ questions go/,
   )
   // The Judge model beside the judge (0.1.11; The app's Agents before): whom it asks, once read - while it is on.
   expect(askedSaid({ ...now, judge })).toContain(
-    'stop trying. KOLONİ’s judges ask quick, the Fast tier’s first. The Orchestrator answers',
+    'stop trying. KOLONİ’s judges ask quick, the Fast tier’s first. Its agents’ questions go',
   )
   expect(askedSaid({ ...now, judge: { ...judge, provider_id: 'p1', model_id: 'quick' } })).toContain(
-    'KOLONİ’s judges ask quick. The Orchestrator answers',
+    'KOLONİ’s judges ask quick. Its agents’ questions go',
   )
   expect(askedSaid({ ...now, full_auto_judge: false, judge })).not.toContain('judges ask')
-  expect(askedSaid({ ...now, away_minutes: 1 })).toContain('once a sub-agent to open has waited 1 minute, it picks.')
-  expect(askedSaid({ ...now, away_minutes: 0 })).toContain(
-    'The Orchestrator answers its agents’ questions at once, on a CLI too, and picks for a sub-agent to open at once.',
-  )
+  // (0.2.1: the minutes open no sub-agent in your place any more - nothing of them is said)
+  expect(askedSaid({ ...now, away_minutes: 1 })).toBe(askedSaid(now))
+  expect(askedSaid({ ...now, away_minutes: 0 })).toBe(askedSaid(now))
   // No sub-agent ever waits to open: only the questions are said.
   expect(askedSaid({ ...now, spawn_approval: 'never' })).toContain(
-    'The Orchestrator answers its agents’ questions at once, on a CLI too. Sub-agents open without asking.',
+    'a recipe’s Ask me it answers at once, on a CLI too. Sub-agents open without asking.',
   )
 })
 

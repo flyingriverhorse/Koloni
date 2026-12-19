@@ -72,9 +72,9 @@ test('who answers while you are away is every chat’s, said in sight to use you
   await choose(/^When you’re asked/)
   const away = screen.getByLabelText('When you’re away')
   expect(away).toHaveValue('waits')
-  // (its why: the minutes - 0.2.0: no ☾ Away answers at once)
+  // (its why: who answers its agents' questions - 0.2.1: the Orchestrator, or it asks you)
   expect(document.body).toHaveTextContent(
-    /once a sub-agent to open has waited this many minutes the Orchestrator picks/,
+    /Its agents’ questions go to the Orchestrator, which answers them or asks you/,
   )
   expect(screen.queryByText('An Orchestrator on a CLI uses one request of your plan for each answer.')).toBeNull()
   await userEvent.selectOptions(away, 'The Orchestrator answers what it safely can')
@@ -366,7 +366,7 @@ test('a section first reads itself in a sentence, made from its values as they s
   expect(
     screen.getByText('2 changes not saved: When the judge finds a command risky, When you’re away'),
   ).toBeInTheDocument()
-  expect(said()).toContain('once a sub-agent to open has waited 10 minutes, it picks')
+  expect(said()).toContain('a recipe’s Ask me it answers at once, on a CLI too; a sub-agent to open waits for you.')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledWith({ judge_risky: 'ask', when_away: 'lead' })
   // Saved: the bar goes, what was saved stays said; the cells say yours.

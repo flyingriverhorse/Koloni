@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import literal_column, select
 from sqlalchemy.orm import object_session
 
+from app.agent import lead_questions
 from app.agent.cards import _answer, lead_pick
 from app.agent.ctx import Ctx
 from app.agent.words import (
@@ -125,6 +126,11 @@ ASKED_STOPPED = (
     "stopped: it asked the same question {count} times, though it was answered: "
     "{answer}. KOLONİ ends its work here."
 )
+# ...a sub-agent's that nobody answered (`lead_questions.UNANSWERED`).
+ASKED_STOPPED_UNANSWERED = (
+    "stopped: it asked the same question {count} times, and nobody answered it. KOLONİ ends its "
+    "work here."
+)
 
 # The user's Change at "Decided for you", to the agent that asked while it is at work.
 USER_CHANGED = (
@@ -151,11 +157,11 @@ class QuestionsMixin:
         call_id: str,
         args: dict,
     ) -> tuple[str, str]:
-        """An agent's own ask_user. The Orchestrator's waits for the user; the Orchestrator may
-        answer its sub-agents'. The same words and options, answered twice in
-        the turn, are not asked a third time: the agent is told the answer stands
-        (`ASKED_AGAIN`). Asked `signs.STOP_AT` times, the agent stops (`ASKED_STOPPED`), watched
-        or not."""
+        """An agent's own ask_user. The Orchestrator's waits for the user; a sub-agent's is the
+        Orchestrator's to answer or ask the user (`lead_questions`) - never a card. The same words
+        and options, answered twice in the turn (a sub-agent's: asked twice), are not asked a third
+        time: the agent is told the answer stands (`ASKED_AGAIN`). Asked `signs.STOP_AT` times, the
+        agent stops (`ASKED_STOPPED`), watched or not."""
         text, options = plan_question(args)
         if text.casefold().startswith(READY_FOR_YOU.casefold()):
             # (The page would draw it as KOLONİ's own card where a recipe ends, with its Take in.)
@@ -166,23 +172,29 @@ class QuestionsMixin:
         key = (ctx.agent_id, text, tuple(one for one in options if one != "Stop"))
         asked = self._asked_again.setdefault(ctx.run_id, {})
         count, answer = asked.get(key, (0, None))
-        if answer is not None and count + 1 >= ASKED_AGAIN_AT:
+        if (answer is not None or ctx.depth) and count + 1 >= ASKED_AGAIN_AT:
             # (the user's Change of the Orchestrator's answer, where they made one, is what
             # stands; its answer kept there may be older than the user's own to a later ask)
             said = self._lead_said.get(ctx.run_id, {}).get(key)
             answer = said[0] if said is not None and said[1] is None else answer
+            never = not answer or answer == lead_questions.UNANSWERED
+            answer = answer or lead_questions.UNANSWERED  # (a sub-agent's never answered)
             count += 1
             asked[key] = (count, answer)
             if count >= signs.STOP_AT:
-                self._stuck[ctx.agent_id] = ASKED_STOPPED.format(
-                    count=count, answer=quoted(answer[:300])
+                self._stuck[ctx.agent_id] = (
+                    ASKED_STOPPED_UNANSWERED.format(count=count)
+                    if never
+                    else ASKED_STOPPED.format(count=count, answer=quoted(answer[:300]))
                 )
                 self._stopped_by_koloni(ctx)
             return "failed", ASKED_AGAIN.format(count=count, answer=quoted(answer[:300]))
+        if ctx.depth:  # (the Orchestrator's: it answers, asks the user, or nobody does)
+            status, said, given = await lead_questions.ask(self, ctx, text, options)
+            asked[key] = (count + 1, given or answer or "")
+            return status, said
         ids: list[str] = []
-        status, output = await self._ask_user(
-            ctx, call_id, args, ids=ids, kind="ask_user" if ctx.depth else None
-        )
+        status, output = await self._ask_user(ctx, call_id, args, ids=ids)
         with self._factory() as session:
             given = session.get_one(Question, ids[0]).answer
         if given is not None:

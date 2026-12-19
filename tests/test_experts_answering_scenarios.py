@@ -23,8 +23,6 @@ from tests.test_experts_scenarios import EXPERT, asker, known
 from tests.test_experts_scenarios import learn as learned_from
 from tests.test_experts_work_scenarios import docs, offered_to
 from tests.test_knowledge_page import expert
-from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import begin, call, spawn, step
 
 FOUND = "https://a.test/hooks/retry"
@@ -76,20 +74,18 @@ def test_an_expert_searches_while_answering_only_where_the_user_switched_it_on(
     assert "web_search" not in offered_to(model, "Pay expert")
 
 
-def test_at_full_auto_the_search_is_not_asked_and_the_lead_answers_add_this_to_the_guide(
+def test_at_full_auto_the_search_is_not_asked_and_add_this_to_the_guide_is_its_callers(
     make_client, wait_run, project_dir, monkeypatch
 ):
-    """K-fullauto-sorma 2: no money in it (`paid=False`), so no card at Full auto; the "Add this
-    to the guide?" card is the Lead's there, its word said to the Coder and the Lead as such."""
-    from tests.test_lead_decides import says
-
+    """K-fullauto-sorma 2: no money in it (`paid=False`), so no card at Full auto. Its "Add this
+    to the guide?" is the end of its answer, its caller's to judge or to ask about (k-soru: no card
+    of KOLONİ's for it any more - a Claude Code subagent's caller has no such card either)."""
     searched = fake_search(monkeypatch, FOUND)
     docs(project_dir)
     script = asked_by_the_coder([SEARCH, ANSWER])
     script["Lead"] = [
         spawn("Pay expert", "be ready", "e1"),
         spawn("Coder", "build it", "c1"),
-        says("Add", "A fact worth keeping."),
         text("done"),
     ]
     client, model = make_client(script)
@@ -109,21 +105,10 @@ def test_at_full_auto_the_search_is_not_asked_and_the_lead_answers_add_this_to_t
     by_id = {t["provider_call_id"]: t for t in snap["tool_calls"]}
     assert by_id["w1"]["status"] == "succeeded", by_id["w1"]["result"]
     assert FOUND in by_id["w1"]["result"]
-    assert "Add this to the guide?" in by_id["m1"]["result"]
+    assert "Add this to the guide?" in by_id["m1"]["result"]  # (its caller reads it)
     told = model.calls_of["Pay expert"][0][0]["content"]
     assert "each search costs" in told and "end your answer with: Add this to the guide?" in told
-    # B-134 (live): its "Add this to the guide?" never reached the user - the Lead said "you did
-    # not ask, so it was not added". KOLONİ asks, and the word is its opener's and the Lead's.
-    (card,) = snap["questions"]
-    assert card["question"].startswith("Pay expert found it on the web: Add this to the guide?")
-    assert card["options"] == ["Add", "Not now"]
-    assert (card["answer"], card["lead_why"]) == ("Add", "A fact worth keeping.")
-    word = {
-        "role": "user",
-        "content": "The Orchestrator, for the user at Full auto, by their rule, answered KOLONİ's "
-        "card (Pay expert: Add this to the guide?): Add",
-    }
-    assert word in model.calls_of["Coder"][1] and word in model.calls_of["Lead"][-1]
+    assert snap["questions"] == []  # (no card of KOLONİ's: the caller decides or asks)
 
 
 @pytest.mark.parametrize("search_off", [False, True])
@@ -172,9 +157,17 @@ def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_
             "q1",
         )
     )
+    from app.agent.lead_questions import LEAD_ANSWER
+    from tests.test_question_to_orchestrator import tell
+
+    # (k-soru: its question goes to the Orchestrator, which answers it - never a card)
     client, model = make_client(
         {
-            "Lead": [spawn("Pay expert", "when was 3.0 out?", "e"), text("done")],
+            "Lead": [
+                spawn("Pay expert", "when was 3.0 out?", "e"),
+                tell("Pay expert", "No."),
+                *[text("done")] * 3,
+            ],
             "Pay expert": [ask, text("Not in my documents: I do not know.")],
         }
     )
@@ -183,8 +176,9 @@ def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_
     cid, run_id = begin(
         client, project_dir, mode="full_auto", spawn_approval="never", content="ask the Pay expert"
     )
-    snap = until(client, cid, lambda s: asked(s) is not None)
-    assert asked(snap)["question"].startswith("Not in my documents - allow a web search?")
+    snap = wait_run(client, cid, run_id)
+    (said,) = [t["result"] for t in snap["tool_calls"] if t["provider_call_id"] == "q1"]
+    assert said == LEAD_ANSWER.format(answer='"No."') and snap["questions"] == []
     assert "ask_user" in offered_to(model, "Pay expert")
     told = next(
         str(sent[0]["content"])
@@ -192,8 +186,6 @@ def test_not_searching_an_expert_made_without_ask_user_asks_the_user_to_allow_a_
         if "Your name here is Pay expert." in str(sent[0]["content"])
     )
     assert "allow a web search?" in told and "never answer it from memory" not in told
-    answer(client, asked(snap), "No")
-    wait_run(client, cid, run_id)
 
 
 # --- kept in the guide ------------------------------------------------------------------------

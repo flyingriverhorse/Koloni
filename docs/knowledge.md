@@ -212,8 +212,9 @@ The Orchestrator, or a team's lead, opens it when a job needs it.
 
 **When its guide has no answer**, an expert with **Agents may search the web when it has no answer**
 on may search the web. Without that option,
-it asks you whether to search. After it finds something on the web, a card asks whether to add it to the
-guide (**Add** / **Not now**); it is added the next time the knowledge learns.
+it asks whether to search - its question goes to the Orchestrator, which answers it or asks you. After it finds
+something on the web, its answer ends with what to add to the guide; whoever opened or messaged it decides, or asks
+you. Nothing is added by a card any more (0.2.1).
 
 Whatever agent opens it (since 0.2.1), an expert learns from a web address only while **Web requests** is on on the
 [Tools page](tools/built-in.md) (a topic to research needs **Search the web** too), and searches while answering only

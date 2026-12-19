@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, literal_column, or_, select, update
 
 from app import git
-from app.agent import candidates_plans, message_modes
+from app.agent import candidates_plans, lead_questions, message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.chat_rows_mixin import ASK_ME_SAID, SAID_PROPERTY
 from app.agent.ctx import Ctx, announce
@@ -127,8 +127,9 @@ RECIPE_RULES = (
     "roles, step by step to its end. Where the work needs another way - a role the step does "
     "not name, a step left out or done another way - you may take it: say what and why in "
     "that agent's task and in your report; the strip shows the steps as they ran. An Ask me "
-    "step is the user's own approval: where you leave the order past one, ask the user "
-    "yourself with ask_user first. Its work "
+    "step is the user's own approval: where you leave the order past one, ask with ask_user "
+    "first (a sub-agent's goes to the Orchestrator, which answers from the user's words or asks "
+    "them). Its work "
     "waits on its lead's branch card, for the Orchestrator's take_in or the user's Merge - "
     "never offer to copy it in another way. With findings left it goes back along its loop by "
     "itself: open the step it names; your report says them and the Orchestrator decides. When "
@@ -372,6 +373,7 @@ class TalkMixin:
         )
         schemas = [capped(s, cap) if s["function"]["name"] == "run_command" else s for s in schemas]
         schemas = knows.one_look_up(schemas)  # (one look-up tool)
+        schemas = lead_questions.offered(ctx, schemas)  # (a sub-agent's ask_user)
         # (with the To-do list's tools: the jobs go onto it)
         at = next(
             (i + 1 for i, s in enumerate(schemas) if s["function"]["name"] == "assess_task"),
@@ -609,6 +611,8 @@ class TalkMixin:
         if to.casefold() == ctx.name.casefold():
             raise ToolError("you cannot message yourself")
         handed_files = self._named_files(ctx, args.get("attachments"))
+        if (given := lead_questions.answered(self, ctx, to, body, handed_files)) is not None:
+            return "succeeded", given  # (its answer to a question it read, which waits for it)
         reachable = self._reachable(ctx)
         match = next((m for m in reachable if m[0].name.casefold() == to.casefold()), None)
         how, told = message_modes.how_of(self, ctx, args.get("how"))
@@ -619,6 +623,9 @@ class TalkMixin:
             earlier = message_modes.EARLIER.format(how=how) if how != "reply" else ""
             return status, told + earlier + result
         target, kind = match
+        # (one at work past its earlier answer: the plan turn's allow-list does not hold it)
+        if target.run_id != ctx.run_id and candidates_plans.of(self, ctx.run_id):
+            raise ToolError(candidates_plans.EARLIER_AGENT.format(name=target.name))
         with self._factory() as session:  # (before `how`: leave and now are refused too)
             rows = self._rows_of_turn(session, ctx.cid, ctx.run_id)
             states = [self._live_state(row, ctx.run_id) or {} for row, _team, _lead in rows]
@@ -678,6 +685,8 @@ class TalkMixin:
         # nothing an agent writes here names an agent of another topic.
         before = [] if known is not None else self._earlier(ctx)
         earlier = next((e for e in before if e.name.casefold() == to.casefold()), None)
+        if earlier is not None and candidates_plans.of(self, ctx.run_id):  # (it opens one again)
+            raise ToolError(candidates_plans.EARLIER_AGENT.format(name=earlier.name))
         if earlier is not None:  # (one gone on with is below it: its reply is looked at)
             return self._reply_read(ctx, call_id, *await self._go_on(ctx, call_id, earlier, body))
         listed = ", ".join([other.name for other, _kind in reachable] + [e.name for e in before])
@@ -749,9 +758,9 @@ class TalkMixin:
             elif now_kind is None:
                 raise ToolError(f"{target.name} can no longer be messaged by you")
             else:
-                status, result = await self._reply_turn(ctx, target, now_kind, body)
-                if status == "succeeded":
-                    await self._add_to_guide(ctx, target, call_id, result)
+                status, result = await lead_questions.reply_turn(
+                    self, ctx, call_id, target, now_kind, body
+                )
                 if not self._is_above(target.agent_id, ctx):
                     return self._reply_read(ctx, call_id, status, result)
         return status, result

@@ -270,6 +270,42 @@ const wakeAsked = messages => messages.findLastIndex(m => m.role === 'user' && W
 const woke92 = messages => wakeAsked(messages) >= 0 && /^Message from Coder \(/.test(String(messages.at(-1)?.content))
 const wokeHeld92 = messages => woke92(messages) && /hold it$/.test(String(messages[wakeAsked(messages)].content))
 
+// k-soru (0.2.1): a Reviewer told to ask how strict - its question comes to the Orchestrator, never as a card of its
+// own. "be careful": the Orchestrator answers it itself with message_agent; "review the greeting carefully": it asks
+// the user with its own ask_user, then passes their answer on. Its report, once it comes, is said.
+function careful(messages) {
+  const told = messages.find(m => m.role === 'user' && /careful/i.test(String(m.content)))
+  if (!told) return null
+  const relays = /carefully/i.test(String(told.content))
+  const said = messages.map(m => String(m.content))
+  const called = name => messages.some(m => m.tool_calls?.some(c => c.function?.name === name))
+  if (said.some(c => c.includes('Reviewer finished'))) return say('The reviewer found no problems.')
+  const asked = said.some(c => c.includes('KOLONİ: a question for you - Reviewer asks'))
+  const answer = said.findLast(c => c.startsWith('The user answered: '))
+  if (asked && relays && !called('ask_user'))
+    return toolCall('c24', 'ask_user', { question: 'Strict or lenient?', options: ['strict', 'lenient'] })
+  if (asked && !called('message_agent') && (!relays || answer))
+    return toolCall('c23', 'message_agent', { to: 'Reviewer', message: relays ? answer.slice(19) : 'strict' })
+  if (said.some(c => c.startsWith('started: Reviewer') || c.startsWith('answered: Reviewer')))
+    return say('The reviewer is at work.')
+  return null
+}
+
+// K-bekleyenler (k-soru, 0.2.1): the Coder's question comes to the Orchestrator, which asks the user with its own
+// ask_user and passes their answer on - Ready for you holds the Orchestrator's question.
+function relayKb(messages) {
+  if (!messages.some(m => m.role === 'user' && /make it by the recipe, kb/i.test(String(m.content)))) return null
+  const said = messages.map(m => String(m.content))
+  if (!said.some(c => c.includes('KOLONİ: a question for you - Coder asks'))) return null
+  const called = name => messages.some(m => m.tool_calls?.some(c => c.function?.name === name))
+  const answer = said.findLast(c => c.startsWith('The user answered: '))
+  if (!called('ask_user'))
+    return toolCall('ckb5', 'ask_user', { question: 'Which name for it?', options: ['plain', 'fancy'] })
+  if (answer && !called('message_agent'))
+    return toolCall('ckb6', 'message_agent', { to: 'Coder', message: answer.slice(19) })
+  return null
+}
+
 function wake92(messages) {
   if (messages.some(m => String(m.content) === TASK_92B)) return say('Counted: 3 words.')
   const asked = wakeAsked(messages)
@@ -424,6 +460,9 @@ function nextStep(all, tools = [], model = '') {
       }),
     )
   }
+  // (k-soru: before the recipe's own way below - the Coder's question waits on it)
+  const relayed = relayKb(messages)
+  if (relayed) return relayed
   const left = leave(messages)
   if (left) return left
   const led = toItsLead(messages, last, tools)
@@ -803,6 +842,9 @@ function nextStep(all, tools = [], model = '') {
     if (String(last.content).startsWith('The user answered: ')) {
       return say('Reviewed in ' + String(last.content).slice(19) + ' mode.')
     }
+    // k-soru: its question went to the Orchestrator, whose answer is its own words, quoted.
+    const given = /^The Orchestrator answers \(its own words, not the user's\): "(.*)"$/.exec(String(last.content))
+    if (given) return say('Reviewed in ' + given[1] + ' mode.')
     // Sent a message after it finished, it takes another turn and answers.
     if (last.role === 'user' && String(last.content).startsWith('Message from Lead')) {
       return say('There are no tests to check.')
@@ -812,7 +854,7 @@ function nextStep(all, tools = [], model = '') {
     if (last.role === 'user') return toolCall('c5', 'read_file', { path: 'hello.py' })
     return say('Looks fine.')
   }
-  const talk = talk92(messages) ?? wake92(messages)
+  const talk = talk92(messages) ?? wake92(messages) ?? careful(messages)
   if (talk) return talk
   // The Coder writes a file and reports. Gone on with in a later turn of the topic, it is
   // sent what it did then and the lead's new message: it changes what it wrote, and says

@@ -249,8 +249,9 @@ class SlotsMixin:
         return sum(self._ctxs[agent].root == root for agent in self._placed if agent in self._ctxs)
 
     def asking(self: "AgentRunner", agent_id: str) -> bool:
-        """Whether this agent waits for the user's word on something now."""
-        return bool(self._asks.get(agent_id))
+        """Whether this agent waits for the user's word on something now - not where its wait is
+        for the Orchestrator's answer to its question (`lead_questions`)."""
+        return self._asks.get(agent_id, 0) - (agent_id in self._to_lead) > 0
 
     def copy_folder(self: "AgentRunner", agent_id: str) -> Path | None:
         """The folder of the working copy this agent made, while its work goes on; None

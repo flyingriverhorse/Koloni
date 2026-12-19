@@ -307,8 +307,8 @@ def test_a_chat_or_a_project_cannot_set_them(client, project_dir, name, value):
 
 
 def test_a_chat_with_no_folder_follows_the_app(make_client):
-    """Q4 (the user's yes): a plain chat follows the app - a sub-agent asks as the app says, and
-    the Orchestrator answers for the user after the app's minutes (it always waited before)."""
+    """Q4 (the user's yes): a plain chat follows the app - a sub-agent asks as the app says. (Since
+    k-soru the card is the user's alone: the Orchestrator no longer answers it after the minutes.)"""
     from tests.test_agent_writes import wait_status
     from tests.test_chat_flow import text
     from tests.test_lead_decides import CODER, held, lead_timers
@@ -323,8 +323,8 @@ def test_a_chat_with_no_folder_follows_the_app(make_client):
     client.post(f"/api/conversations/{cid}/messages", json={"content": "sort it"}, headers=OWN)
     # (Always ask: opening the Coder waits for the user - at Auto-edit "Ask when it matters" would not)
     wait_status(client, cid, "waiting_approval")
-    # (the Orchestrator may answer it once it waited the app's 10 minutes)
-    assert len(lead_timers(client.app.state.runner.call_later, 600.0)) == 1, clock.set
+    # (nothing is armed for the Orchestrator to answer it: the minutes open nothing any more)
+    assert lead_timers(client.app.state.runner.call_later, 600.0) == [], clock.set
 
 
 @pytest.mark.parametrize("body", [{"candidates_most": 2}, {"evolve_rounds": 6}])

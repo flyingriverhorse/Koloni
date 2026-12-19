@@ -249,13 +249,15 @@ class TakeInMixin(TakeInWaysMixin):
         if target.agent_id not in self._copies and self._gets_branch(target):
             self._branch_unasked(target, self._on_branch.get(target.agent_id))
 
-    def _no_place_told(self: "AgentRunner", ctx: Ctx, owner: Ctx | None) -> str:
+    def _no_place_told(self: "AgentRunner", ctx: Ctx, owner: Ctx | None, keep: bool = False) -> str:
         """What its opener is told besides its report of an agent the Orchestrator opened that
         worked in the project itself, git holding no branch for it, or went on on a new branch
-        (`_branch_refused`); "" for any other."""
+        (`_branch_refused`); "" for any other. `keep`: said again with its report (a spawn its
+        opener waits for is answered with the report, not with what it was told at its start)."""
         if owner is None or owner.agent_id != ctx.agent_id:
             return ""
-        if moved := self._new_branch.pop(owner.agent_id, None):
+        moved = (self._new_branch.get if keep else self._new_branch.pop)(owner.agent_id, None)
+        if moved:
             return moved
         if owner.agent_id not in self._branch_only:
             return ""

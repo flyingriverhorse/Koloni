@@ -69,7 +69,10 @@ for (const theme of ['light', 'dark'] as const)
     } finally {
       // (answered: nothing is left waiting for the specs after this one)
       await rail(page, 'Canvas').click()
-      await chat.getByRole('button', { name: 'strict', exact: true }).click()
+      // (k-soru: the Reviewer's question is asked by the Orchestrator - its card's options, then Submit)
+      const card = chat.getByRole('form', { name: 'Orchestrator asks' })
+      await card.getByRole('radio', { name: 'strict' }).check()
+      await card.getByRole('button', { name: 'Submit' }).click()
       await expect(page.getByText('DONE', { exact: true })).toBeVisible()
     }
   })

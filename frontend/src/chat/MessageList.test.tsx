@@ -2066,6 +2066,26 @@ test('KOLONİ’s line that a recipe was not used stays in sight beside the fold
   expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
 })
 
+test('KOLONİ’s lines of a question nobody answered, or told to ask in its reply, stay in sight beside the fold', () => {
+  const said = (id: string, content: string): Message => ({
+    ...assistantMessage(id, 'r', content),
+    role: 'koloni',
+    agent_id: null,
+  })
+  const state = twoSteps('completed')
+  const unanswered = `Coder's question got no answer from the Orchestrator: "Strict or lenient?" - it went on without one.`
+  const inReply =
+    'Coder asked while the Orchestrator waited for its reply: "Strict or lenient?" - it was told to ask in its reply.'
+  const lines = [said('k1', unanswered), said('k2', inReply), said('k3', 'Tester was not opened.')]
+  const { container } = render(
+    <MessageList {...handlers} state={{ ...state, messages: [...state.messages, ...lines] }} />,
+  )
+  const fold = container.querySelector('details.turn-steps') as HTMLElement
+  expect(fold).not.toContainElement(screen.getByText(unanswered))
+  expect(fold).not.toContainElement(screen.getByText(inReply))
+  expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
+})
+
 test('under two steps before the answer nothing folds', () => {
   const state = twoSteps('completed')
   const { container } = render(<MessageList {...handlers} state={{ ...state, toolCalls: [] }} />)

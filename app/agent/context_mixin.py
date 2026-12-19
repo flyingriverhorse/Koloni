@@ -159,8 +159,8 @@ SUB_AGENT_PROMPT = (
 )
 # Seen live: a Codex Coder asked in its report and ended; after it, to one that has ask_user.
 ASK_NOT_REPORT = (
-    "A question for the user goes in ask_user, never in your report: once you "
-    "report, your work is over and nobody answers it."
+    "A question goes in ask_user, never in your report: the Orchestrator answers it or asks "
+    "the user. Once you report, your work is over and nobody answers it."
 )
 # After it, to one that has post_note (once, in a three-team run, nobody wrote on the notebook).
 NOTE_PROMPT = (
