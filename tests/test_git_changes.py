@@ -198,13 +198,27 @@ def test_a_folder_named_to_a_diff_brings_none_of_its_files_a_secret_least(client
 
 def test_what_a_cli_left_in_koloni_is_no_change_listed_but_kolonis_own_files_are(repo):
     # R125: a Chrome profile in .koloni/browser-smoke/ filled the tab; the rules are the user's.
-    # (A folder's recipes, read no more since 0.2.1, are no file of KOLONİ's either.)
     (repo / ".koloni" / "browser-smoke" / "Default").mkdir(parents=True)
     (repo / ".koloni" / "browser-smoke" / "Default" / "Cookies").write_text("x")
     (repo / ".koloni" / "rules.md").write_text("Answer briefly.\n")
     (repo / ".koloni" / "recipes").mkdir()
     (repo / ".koloni" / "recipes" / "fix.json").write_text("{}")
-    assert [one["path"] for one in git.changes(repo)] == [".koloni/rules.md"]
+    assert [one["path"] for one in git.changes(repo)] == [
+        ".koloni/recipes/fix.json",
+        ".koloni/rules.md",
+    ]
+
+
+def test_a_tracked_recipe_deleted_since_0_2_1_shows_and_stages(repo):
+    # (0.2.1 reads no recipe file: a project's own is the user's to delete and commit so.)
+    (repo / ".koloni" / "recipes").mkdir(parents=True)
+    (repo / ".koloni" / "recipes" / "fix.json").write_text("{}")
+    run(repo, "add", ".koloni/recipes/fix.json")
+    run(repo, "commit", "-q", "-m", "a recipe")
+    (repo / ".koloni" / "recipes" / "fix.json").unlink()
+    assert git.changes(repo) == [{"path": ".koloni/recipes/fix.json", "status": "D"}]
+    assert git.stage(repo, [".koloni/recipes/fix.json"]) == []
+    assert "D  .koloni/recipes/fix.json" in run(repo, "status", "--porcelain")
 
 
 def test_kolonis_own_files_are_listed_whatever_their_case(repo):
