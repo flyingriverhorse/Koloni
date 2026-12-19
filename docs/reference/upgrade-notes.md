@@ -116,8 +116,11 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
 - **A sub-agent has its own role's tiles, no longer capped by the Orchestrator's.** What you had switched off on
   the Orchestrator for everyone - commands, web - stays off: KOLONİ unticked it on each role; tick it back per role
   on the Agents page. Browser tiles are not carried so: a browser tile unticked on the Orchestrator no longer keeps
-  the browser from roles that hold it - untick it on those roles. A role an agent makes gets no tool its maker's
-  role lacks.
+  the browser from roles that hold it - untick it on those roles. Nor an expert's own web reads, which are no
+  tiles: an expert learns from its knowledge's addresses or topic, and searches while answering where its knowledge
+  says **Agents may search the web when it has no answer**, whatever the Orchestrator lacked - to keep them off,
+  switch **Web requests** or **Search the web** off on the Tools page, or untick that option on the knowledge. A
+  role an agent makes gets no tool its maker's role lacks.
 - **A Claude Code Orchestrator's own tools other than reads, web and your MCP servers' go at Full auto without a
   card**, as any agent's (before, an Orchestrator that handed code on was asked on a card). A tool of your own MCP
   servers (a pull request, a chat post) still waits on a card, for every agent.

@@ -218,11 +218,12 @@ def test_the_dry_run_gives_one_case_of_each_kind_and_asks_nothing(measure, capsy
         measure.main(["--dry-run", "--ids", "no-such"])
 
 
-def test_the_tools_are_the_orchestrator_s_without_writes_and_take_in_last(measure):
+def test_the_tools_are_the_orchestrator_s_own_tiles_and_take_in_last(measure):
     names = [one["function"]["name"] for one in measure.tools()]
     assert names[-1] == "take_in" and measure.tools()[-1] is TAKE_IN_SCHEMA
     assert "spawn_agent" in names and "git" in names
-    assert not {"write_file", "edit_file"} & set(names)
+    # (its writes too since 0.2.1: "Who changes the files" is gone, its tiles decide)
+    assert {"write_file", "edit_file"} <= set(names)
 
 
 # --- scoring -------------------------------------------------------------------------------------

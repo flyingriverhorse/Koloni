@@ -266,8 +266,9 @@ class LoopMixin:
                 )
             ):
                 tools = [*tools, LEARN]
-            # Its web search while answering, where the user switched it on - and its opener
-            # searches too: through `_web`, asked as any search is.
+            # Its web search while answering, where the user switched it on, whatever its opener
+            # has (one switched off on the Tools page is taken off as offered, `_offered`):
+            # through `_web`, asked as any search is.
             if (
                 known is not None
                 and known.get("search_answering")
@@ -277,8 +278,8 @@ class LoopMixin:
                 tools = [*tools, "web_search"]
             # Seen live: with none, its "Not in my documents - allow a web search?"
             # (`knowledge.brief`) is asked with ask_user, which an expert made on the Agents page
-            # was not given: it said "not in its sources" and asked nothing. Under an opener that
-            # may ask, as any agent's question.
+            # was not given: it said "not in its sources" and asked nothing. Where the turn's
+            # sub-agents may ask (`_caps`), as any agent's question.
             if (
                 known is not None
                 and not {"web_search", "ask_user"} & set(tools)

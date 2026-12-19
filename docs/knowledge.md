@@ -215,6 +215,10 @@ on may search the web. Without that option,
 it asks you whether to search. After it finds something on the web, a card asks whether to add it to the
 guide (**Add** / **Not now**); it is added the next time the knowledge learns.
 
+Whatever agent opens it (since 0.2.1), an expert learns from a web address only while **Web requests** is on on the
+[Tools page](tools/built-in.md) (a topic to research needs **Search the web** too), and searches while answering only
+while **Search the web** is on there.
+
 ## Project notes
 
 Since 0.1.10 the Project notes are part of the project's [Memory](memory.md#project-notes): the lines
