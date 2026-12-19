@@ -218,10 +218,10 @@ def test_a_push_refused_then_sent_after_is_not_said(judging, wait_run, pushed):
 
 
 def test_the_line_lists_each_refused_push_once_and_none_sent_after():
-    no = {"verdict": "refuse", "why": push_ask.NO_SENTENCE}
+    no = {"verdict": "refuse", "why": push_ask.NO_SENTENCE, "not_pushed": True}
     feat = {**no, "refused_push": push_ask.refused_push({"branch": "feat", "to": "feat"})}
     tag = push_ask.refused_push({"branch": "feat", "tag": "v1", "remote": "mirror"})
-    held = {"verdict": "refuse", "why": "x" * 300, "refused_push": tag}
+    held = {"verdict": "refuse", "why": "x" * 300, "refused_push": tag, "not_pushed": True}
     went = {"verdict": "fine", "push": {"branch": "feat", "to": "feat", "remote": "origin"}}
     pr = push_ask.refused_push({"branch": "feat", "to": "feat", "pr": "main"})
     assert push_ask.not_pushed([(feat, False), (went, True)]) is None  # (sent after)
@@ -231,15 +231,34 @@ def test_the_line_lists_each_refused_push_once_and_none_sent_after():
         [(feat, False), (feat, False), (held, False), ({**no, "refused_push": pr}, False)]
     )
     assert said is not None and said.count("feat → origin") == 1, said
-    assert "the tag v1 → mirror - " + "x" * 119 + "…" in said, said
+    assert "the tag v1 → mirror - " + "x" * 199 + "…" in said, said
     assert "a pull request of feat into main - your messages" in said, said
     # (the tag's hold is no judge's no: no "name it" for it)
     assert said.endswith("Ask for it in a new message to push it."), said
-    # (no record of the push - a line KOLONİ did not read -, or a refusal of any other kind: none)
-    assert push_ask.not_pushed([(no, False), ("x", False), (None, True)]) is None
+    # (a refusal of another kind - no `not_pushed` - is none)
+    assert push_ask.not_pushed([({"verdict": "refuse", "why": "x"}, False), ("x", False)]) is None
+
+
+def test_a_hold_s_line_gives_no_way_out_a_new_message_would_not_give():
+    # (origin ahead, a secret in a commit, a line not read: a new message changes none of them)
+    from app.agent.risk_judge_mixin import NOT_READ_PUSH
+
+    ahead = push_judge.ORIGIN_AHEAD.format(name="main")
+    seen = push_ask.refused_push({"branch": "main", "to": "main", "main": True})
+    held = {"verdict": "refuse", "why": ahead, "not_pushed": True, "refused_push": seen}
+    said = push_ask.not_pushed([(held, False)])
+    assert said == f"Not pushed: main → origin - {ahead}.", said
+    # (a push no line read names no branch: said all the same, dropped where a later push went)
+    unread = {"verdict": "refuse", "why": NOT_READ_PUSH, "not_pushed": True}
+    said = push_ask.not_pushed([(unread, False)])
+    assert said is not None and said.startswith("Not pushed: a push - KOLONİ reads only "), said
+    assert "new message" not in said and said.endswith("….")
+    went = {"verdict": "fine", "push": {"branch": "feat", "to": "feat"}}
+    assert push_ask.not_pushed([(unread, False), (went, True)]) is None
 
 
 def test_a_line_shows_no_control_character_of_a_name():
     bad = push_ask.refused_push({"branch": "a\u2028b", "to": "a\u2028b"})
-    said = push_ask.not_pushed([({"verdict": "refuse", "why": "y\nz", "refused_push": bad}, False)])
+    record = {"verdict": "refuse", "why": "y\nz", "refused_push": bad, "not_pushed": True}
+    said = push_ask.not_pushed([(record, False)])
     assert said is not None and "\u2028" not in said and "\n" not in said, said
