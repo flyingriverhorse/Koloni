@@ -143,9 +143,11 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   Commands come back per role on the Agents page. Browser tiles are not carried so: a browser tile unticked on the
   Orchestrator no longer keeps the browser from roles that hold it - untick it on those roles. A role an agent
   makes gets no tool its maker's role lacks.
-- **A Claude Code Orchestrator's own tools other than reads, web and your MCP servers' go at Full auto without a
-  card**, as any agent's (before, an Orchestrator that handed code on was asked on a card). A tool of your own MCP
-  servers (a pull request, a chat post) still waits on a card, for every agent.
+- **A Claude Code Orchestrator's own tools go at Full auto without a card**, as any agent's (before, an
+  Orchestrator that handed code on was asked on a card). So does a tool of your own MCP servers with **Use my
+  own Claude Code setup** (a pull request, a chat post), for every agent that may both write and run commands,
+  as in a Claude Code session: where an Orchestrator that handed code on used to ask, it now goes unasked, on the
+  agent's record. An agent without those tiles is still refused it in words.
 - **A push at Full auto goes on one key, with no card.** Until 0.2.0 a push went with no
   card only on two keys - Full auto's judge's **fine** and a sentence you typed asking for it -, and only with a
   judge model measured for that second question (Codex's `gpt-6.2-astra`, Claude Code's `sonnet`); with any other,

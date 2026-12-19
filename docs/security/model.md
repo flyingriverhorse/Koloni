@@ -388,8 +388,13 @@ What is not framed:
   outside KOLONİ's cards. An agent that may not both write and run commands - a plan's candidate, a Reviewer or Security
   reviewer, any such role - on Claude Code run **Native** with **Use my own
   Claude Code setup** is refused your own MCP servers' tools at every level, Full auto too, never asked on
-  a card; any other agent is asked on a card before one, Full auto too (0.2.1); KOLONİ's own tools go as
-  always.
+  a card; any other agent uses them unasked at Full auto, as in a Claude Code session - ticking that box
+  is your choice, and KOLONİ neither shows nor approves your own setup - each call on the agent's record
+  from the moment it is let go (succeeded, failed, or interrupted where no result came).
+  Nothing looks at what such a tool is handed for secrets KOLONİ knows - only the planted test key is
+  looked for, where Settings' canary is on and the chat has a project - so an agent that has read a
+  secret can hand it to a tool of your own MCP servers unasked; values you give on a secret card never
+  reach the model. KOLONİ's own tools go as always.
 - **A word sent into an answer at work** (Send now) is taken only from the app's own page: from anywhere
   else it is refused, and an agent's message is never read as yours. It enters only the answer at work in
   the chat it was written in; it does not make an answer yours that was not.

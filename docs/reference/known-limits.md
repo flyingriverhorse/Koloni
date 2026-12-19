@@ -611,9 +611,9 @@ running each case, in `tests/test_unattended_rules.py`:
   to the judge like any other and runs on its "fine" - one that writes outside the worktree without naming
   a path (`cd ~ && …`) included.
   A CLI's own tool that is not a read (an edit of its own, say) runs at Full auto without a card,
-  recorded as it reports it - the Orchestrator's too (since 0.2.1); not a tool of your own MCP servers,
-  which waits on a card. One whose role has no write tile is refused its own writes, as any role
-  without them.
+  recorded as it reports it - the Orchestrator's too (since 0.2.1), and a tool of your own MCP servers
+  with **Use my own Claude Code setup**, as in a Claude Code session. One whose role has no write tile
+  is refused its own writes, as any role without them.
 - **A CLI's own web tools follow the Tools page, not the role's web tiles**: Claude Code's web fetch and
   web search, and Codex's search, go where **Web requests** / **Search the web** are on on the Tools page,
   whatever the role's own tiles say.
@@ -621,13 +621,19 @@ running each case, in `tests/test_unattended_rules.py`:
   without asking" asks at every level, Full auto too, and its card holds only its agent; the
   Orchestrator never answers it for you.
 - **Your own MCP servers in an answer a report wakes** (Claude Code run Native with **Use my own
-  Claude Code setup**): their tools (`mcp__<server>__…`) and the reads of their resources are asked
-  exactly as in an answer you typed for: a card, Full auto too, that the answer waits on (before
-  14 Dec 2026 they were refused at once);
-  Claude Code's built-in tools, web fetch and web search among them, go at the chat's level as in any
-  answer. A server of yours named exactly `koloni`, or `koloni__` and more, is told apart from
-  KOLONİ's own by the tools the run offered (0.2.1): a tool under that name KOLONİ did not offer waits
-  on a card as any server's of yours; which of the two servers Claude Code keeps is not measured.
+  Claude Code setup**): their tools (`mcp__<server>__…`) and the reads of their resources go exactly
+  as in an answer you typed for: at Full auto unasked, as in a Claude Code session - ticking the box is
+  your choice, and KOLONİ neither shows nor approves that setup - each on the agent's record
+  (`claude__mcp__<server>__…`) from the moment it is let go - succeeded, failed, or interrupted where
+  no result came - so you see afterwards what went out (before 14 Dec 2026 they were refused at once).
+  Nothing looks at what such a tool is handed for secrets KOLONİ knows (only the planted test key, where
+  the canary is on and the chat has a project): an agent that has read a secret can hand it to one
+  unasked; values given on a secret card never reach the model. An agent that may not both write and run commands is refused
+  them in words ([Security](../security/model.md)). Claude Code's built-in tools, web fetch and web
+  search among them, go at the chat's level as in any answer. A server of yours named exactly
+  `koloni`, or `koloni__` and more, is told apart from KOLONİ's own by the tools the run offered
+  (0.2.1): a tool under that name KOLONİ did not offer goes as any server's of yours, on the record as
+  such; which of the two servers Claude Code keeps is not measured.
 - **A disposable delete** (`rm -rf build`): in an agent's own worktree a card at Full auto too; in the
   project itself - the answer a report wakes - it goes to the judge, as when you are there.
 - **The time limits** (Settings › Limits and money: the stuck minutes, a background agent's hours) reach only an agent

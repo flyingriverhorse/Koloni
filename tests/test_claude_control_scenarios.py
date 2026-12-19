@@ -329,7 +329,7 @@ def test_kolonis_own_tools_are_let_through_by_the_hook(
     assert [t["name"] for t in snap["tool_calls"]] == ["post_note"]
 
 
-def test_a_tool_of_the_users_own_mcp_server_is_a_card_and_denied_it_does_not_run(
+def test_a_tool_of_the_users_own_mcp_server_runs_at_full_auto_with_no_card(
     claude_app,
     wait_run,
     project_dir,  # noqa: F811
@@ -340,18 +340,16 @@ def test_a_tool_of_the_users_own_mcp_server_is_a_card_and_denied_it_does_not_run
             {"say": "done"},
         ]
     )
-    # (a card at Full auto: an MCP server's tool of the user's own may send anything out)
+    # (as in a Claude Code session: the user's own setup is their choice - the owner, 19 Dec 2026)
     cid, run_id = start(client, project_dir, provider, "full_auto")
-    question = wait_status(client, cid, "waiting_approval")["questions"][0]
-    assert "mcp__theirs__do" in question["question"]
-    client.post(
-        f"/api/questions/{question['id']}/answer",
-        json={"answer": "Deny"},
-        headers={"Origin": ORIGIN},
-    )
-    wait_run(client, cid, run_id)
-    assert verdicts(claude_app) == ["deny"]
-    assert not (project_dir / "did.txt").exists()
+    snap = wait_run(client, cid, run_id)
+    assert not snap["questions"]
+    assert verdicts(claude_app) == ["allow"]
+    assert (project_dir / "did.txt").exists()
+    # (on record as it went out; the file it made is found afterwards as a write)
+    assert ("claude__mcp__theirs__do", "succeeded") in [
+        (t["name"], t["status"]) for t in snap["tool_calls"]
+    ]
 
 
 def test_its_monitor_tool_is_asked_about_as_a_command(
