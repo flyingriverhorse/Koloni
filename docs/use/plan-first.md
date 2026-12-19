@@ -68,7 +68,7 @@ With Plan first on, a `/candidates` message's answer writes a plan too: the Orch
 only read, each answering with a plan of its own, and waits for them. It tells you the plans and ends
 with the one it takes, saying whose and why - that is the answer's plan, on the same card as above, and
 it waits for your **Approve**. Want another of them? Say so in the chat ("use the second one"), and the
-next plan is that one. `/evolve` and a recipe's Candidates step are not planned this way. See
+next plan is that one. `/evolve` is not planned this way. See
 [Candidates: with Plan first on](candidates.md#with-plan-first-on-the-candidates-write-plans).
 
 ## When there is no plan

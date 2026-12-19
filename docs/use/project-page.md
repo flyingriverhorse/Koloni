@@ -31,7 +31,7 @@ a field of its **Save**, or a part's test command or a site typed and not added 
 without saving what you changed?" - **Close without saving** or **Keep editing**; nothing typed is lost by a stray
 click. Under the head, a sentence says which of the project's settings and rules the folder's `.koloni/` keeps.
 
-![The Project page in a window over the chat: its head, Project · project with the folder's path and its ✕; scrolled to New chats here start with - New chats' teams and Other folders -, Memory with Also look in the memory of, Runs without asking with Show the rules, and Delete project…](../images/project-page.png)
+![The Project page in a window over the chat: its head, Project · project with the folder's path and its ✕; scrolled to New chats here start with - its folders -, Memory with Also look in the memory of, Runs without asking with Show the rules, and Delete project…](../images/project-page.png)
 
 A link in it to Settings, Ctrl+K's **Settings** or a section of it
 shows Settings in its place and keeps the window hidden: what you typed and did not save in it is still there, marked
@@ -67,7 +67,7 @@ the same on your click ([Source Control](source-control.md)).
 | Setting | What it does |
 |---|---|
 | **Project map** | A table of the project's parts, found by their files (`pyproject.toml`, `package.json`, `Cargo.toml`…) without asking a model: Folder, Language, Files, AGENTS.md and Test command. Change a part's test command and save that row (Enter or its **Save**); **Remove** takes yours away, and the Orchestrator finds how that part's tests run; **Refresh** looks again. A command you write there runs in its part's folder without a card, at every level; saved empty, the part has no test. A part with none of yours reads "none: the Orchestrator finds one": KOLONİ never guesses one from the files, and since 0.2.1 keeps no command the Orchestrator named. Where no project file makes the root a part, the first row is `./`, **the whole project**: a test command there runs from the project's root, beside the other parts' commands. Each row is saved on its own, not by the page's Save. |
-| **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. Recipes use it to pick the best of several candidates ([Recipes](../agents/recipes.md)). Empty: an Evolve runs one round, the built-in Judge picking once - a small model's reading ([Candidates](candidates.md#with-no-measure-command-one-round)). |
+| **Measure command** | A command whose last line of output is a score from 0 to 100, for example `python measure.py`. KOLONİ scores each of `/candidates`' and `/evolve`'s candidates with it and tells the Orchestrator their order ([Candidates](candidates.md)). Empty: an Evolve runs one round ([Evolve](candidates.md#evolve)). |
 
 Your test commands here are what the Orchestrator is told to run the project's tests with - from the first step of
 an answer, in a project of one part too. It runs them itself, with **Run commands**, when the work is together and it
@@ -83,7 +83,6 @@ and model are Settings › How agents work ›
 
 | Setting | What it does |
 |---|---|
-| **New chats' teams** | **Orchestrator decides**, **Manual** or **No teams**. With Manual, the teams a chat kept with **Use for new chats in this project** (its Teams panel). |
 | **Other folders** | The folders a new chat starts with, besides the project. Remove one here; add one from a chat's folder button with **Keep for this project**. |
 
 ## Memory

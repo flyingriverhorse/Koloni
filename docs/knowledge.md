@@ -208,7 +208,7 @@ An expert is a role that knows one topic and only advises. To make one: Agents â
 sources once, writes a short guide in the project, and answers from it: it advises and reads only."
 
 The role is named "*topic* expert". An expert changes nothing: it reads, and answers from its guide.
-The Orchestrator, or a team's lead, opens it when a job needs it.
+The Orchestrator, or another agent, opens it when a job needs it.
 
 **When its guide has no answer**, an expert with **Agents may search the web when it has no answer**
 on may search the web. Without that option,

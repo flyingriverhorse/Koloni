@@ -13,14 +13,12 @@ the code it was drawn from and the day it was checked against it.
 | `memory.drawio` | [Memory](../memory.md) |
 | `topics.drawio` | [Memory › Topics](../memory.md#topics) |
 | `models.drawio` | [Providers](../models/providers.md) |
-| `teams.drawio` | [Recipes and candidates](../agents/recipes.md) |
 | `security.drawio` | [Security model](../security/model.md) |
 | `message-flow.drawio` | [Architecture](../developer/architecture.md) |
 | `data-model.drawio` | [Architecture](../developer/architecture.md) |
 | `runner.drawio` | [Architecture](../developer/architecture.md) |
 | `cli-modes.drawio` | [Set up a CLI](../models/setup-cli.md) |
 | `working-copy.drawio` | [Working copies and Take in](../use/workspace.md) |
-| `recipe-engine.drawio` | [Recipes and candidates](../agents/recipes.md) |
 | `install-update.drawio` | [Backup and update](../backup-and-update.md) |
 
 ## Opening and editing

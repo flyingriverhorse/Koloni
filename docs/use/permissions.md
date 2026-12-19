@@ -120,7 +120,7 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
 |---|---|
 | `tmp/` - the agents' scratch | Judged as any path: no card of `.koloni`'s, at every level |
 | `worktrees/`, `copies/` - KOLONİ's worktrees and copies ([where](workspace.md#where-copies-and-worktrees-are)) | A look - `ls`, `cat`, a search, the Files window - is judged as any; a write, a delete or a program run there is a card at every level |
-| Everything else: `rules.md`, `recipes/`, `knowledge/`, the teams' `shared/` folder | Card at every level, Full auto too |
+| Everything else: `rules.md`, `knowledge/`, and an older KOLONİ's `recipes/` and `shared/` | Card at every level, Full auto too |
 
 - Each worktree and copy is one agent's work. That agent works in it as its own folder - by its full
   path too (`cd C:/…/.koloni/worktrees/<id>/<agent>/tree`, Git Bash's `/c/…`) - with no card of
@@ -156,10 +156,6 @@ cover, agy's reads): see [Known limits](../reference/known-limits.md#secrets).
   that ends in a backslash right before its closing quote (`grep -rn foo --exclude-dir=.koloni "C:\my
   src\" | head`): sh reads `\"` as a quote kept in the word, PowerShell as the path's end. Drop the
   trailing backslash.
-- The teams' `shared/` folder is not free: who writes where there is the teams' own rule (`write_shared`
-  writes the agent's own team's folder and `contracts/` - any agent of a team with the tool, its lead
-  or not, since 0.2.1 - and each file says who wrote it); agents read and write it with their
-  `read_shared` and `write_shared` tools.
 
 ## The cards
 
@@ -466,7 +462,7 @@ nothing waits on a card.
   work goes in by itself, at any level: the sub-agent's work is kept on its card
   at once and the Orchestrator is told the facts under its report, each piece named by its card
   (`Coder #3f2a91`): its files, where they wait, clashes - and "the user stopped it before it
-  finished" where you stopped its agent or its team. The Orchestrator takes it in with `take_in`, which presses the
+  finished" where you stopped its agent. The Orchestrator takes it in with `take_in`, which presses the
   card's own Take in when it judges the work ready - at every level, in that answer or a later one.
   Say "I'll look first" or "not yet" and it waits. Not taken in, it waits on its card, and the Orchestrator is told in each
   later answer that it still waits. An agent told to go on goes on on its branch and the card is withdrawn until it is
@@ -507,22 +503,22 @@ nothing waits on a card.
   the words it quoted as yours, which KOLONİ does not check - and in
   [Decided for you](../automation/answering-for-you.md#decided-for-you), each with the files it
   brought in (where one cannot be written, the Orchestrator is told which went in and which
-  waits). A team's branch waits the same way, on its card, and holds nothing open: `take_in`
+  waits). A branch holds nothing open while it waits: `take_in`
   merges it at its tip as it is then ([Branches](workspace.md#a-finished-branch-waits-on-its-card));
   a pull request is only ever your click. Work merged is one commit: the git tool's `revert` of that
   commit takes it out (ask the Orchestrator to take it back); work still waiting is discarded from its
   card. Every agent's finished work waits on a card, whoever
-  opened it - the Orchestrator, a team's lead, an agent that only reads, or KOLONİ itself: an agent
+  opened it - the Orchestrator, an agent that only reads, or KOLONİ itself: an agent
   another agent opened works on its opener's branch and waits on that card, or on a card of its own
   where its opener has no branch to lend; the Orchestrator sees each in its list and takes it in by
   the agent's name. `take_in` is there too in the work of a plan
   you approved and in the answer **Change and redo** starts - your click started them; the plan's words
-  are the model's, never yours for a push, a role or a preference. A recipe's answers keep the way above.
+  are the model's, never yours for a push, a role or a preference.
 
 Files that steer agents are held for your card at every level - but an instruction file or a file
 under `.github/`, which the Orchestrator may take in on its own judgement (above). A role an agent proposes
 (`create_role`) is made at once - its **Create this role?** card went with Auto-edit files in 0.2.1 - and kept on the
-Agents page, in no team.
+Agents page.
 
 The Orchestrator's own tools beside its agents - `agents_at_work`, `update_plan`, `stop_agent`,
 `ask_advisor`, `note_decision` - ask no card at any level: they change nothing in
@@ -1391,7 +1387,7 @@ commands decides it as before:
   opened there) - whose it is, KOLONİ cannot tell;
 - anything in another user's home folder (one beside yours: `C:\Users\bob`, `/home/bob`);
 - a place KOLONİ keeps: another project's `.koloni/` (its working copies, worktrees, scratch, rules),
-  and the working copies KOLONİ makes in your user-data folder (a candidate's sibling's, say);
+  and the working copies KOLONİ makes in your user-data folder;
 - a file `read_file` would show a key in, whatever its name (**not read at Full auto**), and these names outside the project: a
   host's SSH key (`ssh_host_*_key`), `token`, `*.ovpn`, `*.psafe3`, `keys.txt`, `hosts.yml`, Outlook's
   `*.pst` / `*.ost`, `pip.ini` - a search passes such a file by; a list of its folder names it (a name

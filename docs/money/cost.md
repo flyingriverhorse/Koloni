@@ -10,7 +10,7 @@ Some settings make one more model request each time. Each says so where you swit
 | **Try a real run** (Models page, a CLI) | One short run, on your plan. |
 | **Read now** for Claude Code (a provider's card) | One short request. |
 | Learning a knowledge topic (Memory › Sources to look things up in) | Model requests, up to the limit you set. |
-| Candidates in a recipe | Each candidate is its own agent. |
+| Candidates and Evolve (`/candidates`, `/evolve`) | Each candidate is its own agent; Evolve opens a new set each round. |
 | Agents on a CLI working at the same time | They spend your subscription at the same time. |
 
 ## Ways to keep a job cheap
