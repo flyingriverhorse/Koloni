@@ -89,6 +89,28 @@ def test_a_single_project_is_one_part_at_its_root_and_no_brief(tmp_path):
     mine = project_map.edited(project_map.scan(str(root)), {"./": "pytest -q"})
     assert project_map.brief(mine) == 'The user\'s test command for this project: "pytest -q"'
     assert project_map.brief(project_map.edited(project_map.scan(str(root)), {"./": ""})) is None
+    # (it names no parts: spawn_agent's folder is not offered for it)
+    assert not project_map.parts_told(project_map.brief(mine))
+    whole = monorepo(tmp_path / "repo")
+    assert project_map.parts_told(
+        project_map.brief(project_map.edited(project_map.scan(str(whole)), {}))
+    )
+
+
+def test_a_one_part_projects_orchestrator_is_told_the_users_test_command_and_no_folder(
+    make_client, wait_run, project_dir
+):
+    # (0.2.1: run_checks carried it before - now the brief, from the first step; no parts to name)
+    from tests.test_chat_flow import begin
+
+    (project_dir / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    client, model = make_client([text("ok")])
+    cid, run_id = begin(client, project_dir, parts={"./": "python -m pytest -q"})
+    wait_run(client, cid, run_id)
+    said = model.calls[0][0]["content"]
+    assert 'The user\'s test command for this project: "python -m pytest -q"' in said
+    (spawn,) = [t for t in model.tool_args[0] if t["function"]["name"] == "spawn_agent"]
+    assert "folder" not in spawn["function"]["parameters"]["properties"]
 
 
 def test_the_brief_holds_the_map_quoted_and_capped(tmp_path, monkeypatch):
@@ -109,39 +131,21 @@ def test_the_brief_holds_the_map_quoted_and_capped(tmp_path, monkeypatch):
     assert capped is not None and len(capped) < 340 and capped.endswith("more lines")
 
 
-def test_the_page_says_what_runs_by_the_one_list(client, tmp_path):
-    # (slice 3b: the page's After a change built a list of its own - a named root line the user's
-    # "no test" stops, a part whose folder is gone, never the CI's; the server's list now)
-    from app.checked import ci_commands
+def test_the_page_is_served_the_users_test_commands_alone(client, tmp_path):
+    # (0.2.1: the one list of test runs - with the CI's and the Orchestrator's named lines - went
+    # with KOLONİ's own runs: the page shows the user's map commands)
     from app.db.models import Project
 
     root = monorepo(tmp_path / "repo")
     pid = client.post("/api/projects", json={"root_path": str(root)}).json()["id"]
-    named = {"command": "pytest -q", "from": "orchestrator", "at": "x"}
     with client.app.state.session_factory() as session:
         project = session.get_one(Project, pid)
-        project.test_commands = {"./": "", "site/": "npm test", "gone/": "make check"}
-        project.tests_found = {
-            ".": named,
-            "site": {**named, "command": "npm run all"},
-            "core": named,
-        }
+        project.test_commands = {"./": "", "site/": "npm test"}
+        project.tests_found = {"core": {"command": "pytest -q", "from": "orchestrator", "at": "x"}}
         session.commit()
     got = client.get(f"/api/projects/{pid}").json()
-    assert got["test_runs"] == [
-        {"command": "npm test", "cwd": "site", "yours": True, "ci": False, "named": False},
-        {"command": "pytest -q", "cwd": "core", "yours": False, "ci": False, "named": True},
-    ]
-    assert "ci_commands" not in got and got["test_commands"]["site/"] == "npm test"
-    (root / ".github" / "workflows").mkdir(parents=True)
-    (root / ".github" / "workflows" / "ci.yml").write_text("on: push\n", encoding="utf-8")
-    line = {"command": "ruff check .", "cwd": "."}
-    with client.app.state.session_factory() as session:
-        approved = {"hash": ci_commands.fingerprint(root), "commands": [line]}
-        session.get_one(Project, pid).ci_commands = {"approved": approved}
-        session.commit()
-    (listed,) = [one for one in client.get("/api/projects").json() if one["id"] == pid]
-    assert listed["test_runs"] == [{**line, "yours": True, "ci": True, "named": False}]
+    assert got["test_commands"] == {"./": "", "site/": "npm test"}
+    assert not {"test_runs", "tests_found", "ci_commands"} & set(got), got
 
 
 def test_the_brief_and_a_parts_agent_are_told_the_users_own_commands(client, tmp_path):

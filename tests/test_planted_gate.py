@@ -774,3 +774,56 @@ def test_a_setting_named_with_an_end_windows_drops_is_never_written(  # noqa: PL
     snap = wait_run(client, cid, second["run"]["id"])
     (ran_,) = [one for one in snap["commands"] if one["command"] == line]
     assert ran_["status"] == "exited", snap["commands"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        '{\n  "strict": true, /* x */\n}\n',
+        '{\n  "strict": true, // x\n}\n',
+        '{\n  "a": 1,\n  // "b": 2,\n}\n',
+        '{"a": [1, 2, /* three */ ]}',
+        '{"a": 1, /* one\n  two */ }',
+    ],
+)
+def test_a_tsconfig_reads_a_comment_after_a_trailing_comma(body):
+    # (Q1 of 0.1.7, moved with the reader from Check by kind of work: the comma was read with the
+    # comment still after it)
+    assert isinstance(planted._jsonc(body), dict)
+
+
+def test_a_tsconfig_keeps_its_strings_and_a_block_comment_is_a_space():
+    rule = '{\n  "a": "x,}",\n  "b": "// not a comment, ]",\n  "c": "/* nor this */",\n}\n'
+    assert planted._jsonc(rule) == {"a": "x,}", "b": "// not a comment, ]", "c": "/* nor this */"}
+    assert planted._jsonc('{"a": 1/**/}') == {"a": 1}
+    assert planted._jsonc('{"a": 1/**/2}') is None  # (two values, not 12)
+
+
+BOMB = """
+import json, sys, time
+from app.shell import planted
+n = 8 * 1024 - 8
+said = {}
+for name, text in {
+    "lone": '{"a": "' + '\\\\"' * n + '\\\\',
+    "comments": "{" + "/*a" * (16 * 1024 // 3 - 1),
+}.items():
+    start = time.perf_counter()
+    planted._jsonc(text)
+    said[name] = time.perf_counter() - start
+print(json.dumps(said))
+"""
+
+
+def test_unended_strings_and_comments_are_read_in_one_pass():
+    # (the review of Config, moved with the reader: each unended one read again from every later
+    # quote took time squared - 20 KB took 0.95 s, `re` holding the GIL. 16 KB, in a child process.)
+    done = subprocess.run(
+        [sys.executable, "-c", BOMB],
+        cwd=Path(__file__).resolve().parent.parent,
+        capture_output=True,
+        text=True,
+        timeout=scaled(30),
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert all(seconds < scaled(1) for seconds in json.loads(done.stdout).values()), done.stdout

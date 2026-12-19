@@ -202,6 +202,17 @@ def test_an_old_chat_with_checked_rows_and_check_calls_opens_and_answers_on(
                 timeout_seconds=0,
             )
         )
+        session.add(  # (the "Use it?" card of a test line the Orchestrator named, declined)
+            Command(
+                run_id=run_id,
+                agent_id=lead.id,
+                command="make test",
+                location="host",
+                status="rejected",
+                timeout_seconds=0,
+                asked_reason="use_it",
+            )
+        )
         session.add(
             Message(
                 conversation_id=cid,
@@ -228,6 +239,8 @@ def test_an_old_chat_with_checked_rows_and_check_calls_opens_and_answers_on(
     (checked,) = [m for m in snap.json()["messages"] if m["role"] == "checked"]
     assert "checked" not in checked and "passes" not in checked  # (its rows are not served)
     assert fix.id in [one["id"] for one in snap.json()["runs"]]
+    (card,) = [one for one in snap.json()["commands"] if one["command"] == "make test"]
+    assert card["status"] == "rejected" and "use_it" not in card
     assert client.post(f"/api/runs/{run_id}/held/fix", json={}, headers=OWN).status_code in (
         404,
         405,

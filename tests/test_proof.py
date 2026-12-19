@@ -190,3 +190,17 @@ def test_a_stream_nowhere_or_a_plain_test_run_writes_nothing(line):
 )
 def test_is_test(path, test):
     assert proof.is_test(path) is test
+
+
+def test_a_line_that_may_write_is_judged_by_each_of_its_parts():
+    # (Review of D: `black . && pytest -q` names a test run, yet black rewrites the files.)
+    for line in [
+        "black . && pytest -q",
+        "sed -i s/a/b/ a.py && python -m pytest",
+        "ruff format . ; pytest",
+        "python main.py",
+        "mkdir build",
+    ]:
+        assert proof.may_write(line), line
+    for line in ["git status && pytest -q", "ls", "python -m pytest -q", "cat a.py | grep x"]:
+        assert not proof.may_write(line), line

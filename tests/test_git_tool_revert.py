@@ -14,7 +14,6 @@ import sys
 import pytest
 
 from app import git
-from app.checked import ledger
 from app.git import control
 from tests.test_agent_writes import wait_status
 from tests.test_branch_snapshot_review import junction
@@ -256,8 +255,6 @@ def test_revert_asks_as_commit_does_at_each_level(make_client, wait_run, repo, m
     assert told(model, 2).startswith(f"Reverted {sha[:12]}"), told(model, 2)
     assert not (repo / "c.txt").exists()
     assert run(repo, "log", "-1", "--format=%s") == 'Revert "Add c"'
-    # (it rewrites the project's files: Checked takes it for a command that may have written)
-    assert not ledger.tool_wrote_nothing("git", "koloni", lines[1])
 
 
 def test_a_revert_where_a_filter_is_attached_is_a_card_at_full_auto(make_client, wait_run, repo):  # noqa: F811

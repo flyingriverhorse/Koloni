@@ -770,10 +770,31 @@ def mem(client, project_dir):
 
 def test_a_flaky_test_koloni_noted_is_read_in_the_memory_list(mem):
     # (k-onceki-1, H: KOLONİ's own note names no model - the list answered 500 from then on)
+    # (0.2.1: KOLONİ notes none any more - one noted before, as `_note_flaky` kept it, still reads)
     cid = mem.client.post(f"/api/projects/{mem.pid}/conversations").json()["id"]
-    mem.client.app.state.runner._note_flaky(
-        SimpleNamespace(cid=cid, run_id="r1"), "test_a.py::test_x"
-    )
+    with mem.client.app.state.session_factory() as session:
+        about, key = kept.check_about("flaky test: test_a.py::test_x")
+        asked = kept.Asked(
+            "Failed in a full run and passed alone (1 Dec 2026); seen 1 times",
+            about,
+            key,
+            None,
+            None,
+            None,
+            False,
+        )
+        kept.keep_note(
+            session,
+            mem.pid,
+            asked,
+            agent_id=None,
+            run_id="r1",
+            conversation_id=cid,
+            source=None,
+            checked_how=None,
+            noted_by={"provider_name": "KOLONİ", "model_id": None},
+        )
+        session.commit()
     listed = mem.client.get(f"/api/projects/{mem.pid}/memory")
     assert listed.status_code == 200, listed.text
     (note,) = [one for one in listed.json()["journal"] if one["origin"] == "auto"]

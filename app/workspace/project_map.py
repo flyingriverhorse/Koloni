@@ -242,8 +242,15 @@ def own_test(tests: dict | None, command: str, cwd: str | None) -> bool:
     return bool(wanted) and is_exactly(command, wanted)
 
 
-# A one-part project's map says nothing to its Orchestrator but the user's test command, where set.
-ONE_PART_TEST = "The user's test command for this project: {command}"
+# A one-part project's map says nothing to its Orchestrator but the user's test command, where set
+# (no parts to name: `parts_told` reads it so).
+ONE_PART_HEAD = "The user's test command for this project:"
+ONE_PART_TEST = ONE_PART_HEAD + " {command}"
+
+
+def parts_told(told: str | None) -> bool:
+    """Whether a brief (`brief`) names the project's parts - not a one-part project's sentence."""
+    return bool(told) and not str(told).startswith(ONE_PART_HEAD)
 
 
 def brief(found: dict) -> str | None:
