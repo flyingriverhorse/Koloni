@@ -13,7 +13,7 @@ import { askedMore, askedSaid } from './said'
 import { USUAL } from './usual'
 
 const AWAY_WHY =
-  'Its agents’ questions go to the Orchestrator, which answers them or asks you; only its own question to you is your card. A recipe’s Ask me it answers at once at either choice (on a CLI only with the second). A sub-agent to open waits for you at either choice: since 0.2.1 the minutes open nothing in your place.'
+  'When the Orchestrator asks you something and you do not answer in these minutes, it decides what can be undone itself, records it under Decided for you, and leaves the rest - a push, a send, a delete, spending - for you; its answer says which. Or its question waits for you as long as it takes. Its agents’ questions go to the Orchestrator, never to you as a card: only its own question is yours. A sub-agent to open waits for you at either choice.'
 const OPENING_WHY =
   'Ask when it matters: before a sub-agent runs on a provider paid per token you have not said yes to in this answer, or on a model other than its role’s. Always: before every sub-agent. Never: sub-agents open on their own.'
 
@@ -36,8 +36,8 @@ export type AskedFor = { what: 'more'; n: number }
 
 /**
  * Settings › When you’re asked (0.1.11: every project's and chat's; This project's in 0.1.10): Full auto’s judge and the
- * model it asks (kept as it is chosen; The app's Agents before); who answers while you are away and when a sub-agent
- * asks; under More, what the judge does with a command it finds risky, the deletes KOLONİ checks, how long a command
+ * model it asks (kept as it is chosen; The app's Agents before); what the Orchestrator's question does while you are
+ * away and when a sub-agent asks; under More, what the judge does with a command it finds risky, the deletes KOLONİ checks, how long a command
  * may take and what of your secret files commands see.
  * Its Save sends what changed. (What runs without asking, where commands run and the secret variables they may see are
  * the Project page's.)
@@ -85,7 +85,8 @@ export function useAsking(settings: AppSettings, more?: number) {
   )
 }
 
-/** `useAsking`'s row for while you are away: who answers a card that waits, and after how long. */
+/** `useAsking`'s row for while you are away: whether the Orchestrator's question waits for you, or after how long it
+ *  goes on and decides what can be undone itself (k-soru-2). */
 function useAway(settings: AppSettings) {
   const savedAway = settings.when_away
   const savedMinutes = settings.away_minutes
@@ -111,16 +112,7 @@ function useAway(settings: AppSettings) {
         doc={GUIDE.answeringForYou}
         why={AWAY_WHY}
         from={awayFrom}
-        warn={
-          <>
-            {awayMinutes === undefined && <span className="choice-note">0 (at once) to 1440 minutes.</span>}
-            {whenAway === 'lead' && (
-              <span className="choice-note">
-                An Orchestrator on a CLI uses one request of your plan for each answer.
-              </span>
-            )}
-          </>
-        }
+        warn={awayMinutes === undefined && <span className="choice-note">0 (at once) to 1440 minutes.</span>}
       >
         <select
           id="when-away"
@@ -140,7 +132,7 @@ function useAway(settings: AppSettings) {
             id="away-minutes"
             className="input mono set-short"
             inputMode="numeric"
-            aria-label="Minutes before the Orchestrator answers"
+            aria-label="Minutes before the Orchestrator goes on"
             value={minutesText}
             aria-invalid={awayMinutes === undefined || undefined}
             onChange={e => setMinutesText(e.target.value)}

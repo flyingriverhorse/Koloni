@@ -9,11 +9,11 @@ import { useNewChatStart } from './NewChatStart'
 import { Legend, More, noSubmit, part, Said } from './part'
 import { agentsSaid, times } from './said'
 
-/** While you're away (K-vekil-karar): whether a sub-agent to open waits for you, or the Orchestrator may answer it
- *  (an agent's question it answers at once either way, an Orchestrator on a CLI only with the second). */
+/** While you're away (k-soru-2): the Orchestrator's own question waits for you, or - its minutes gone with no answer -
+ *  it goes on and decides what can be undone itself. (Its agents' questions go to it either way.) */
 export const WHEN_AWAY: [value: AppSettings['when_away'], label: string][] = [
-  ['waits', 'A sub-agent to open waits for you'],
-  ['lead', 'The Orchestrator answers what it safely can'],
+  ['waits', 'Its question waits for you'],
+  ['lead', 'The Orchestrator decides what can be undone'],
 ]
 
 export const OPENING: [value: AppSettings['spawn_approval'], label: string][] = [

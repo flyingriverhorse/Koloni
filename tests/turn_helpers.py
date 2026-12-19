@@ -134,6 +134,22 @@ class HeldClock:
 NOT_SLOW = (WATCHED_SLOW_MINUTES * 60.0,)  # (`HeldClock`'s `but`)
 
 
+def held(client):
+    """The client's runner on a `HeldClock`: its timers kept, fired by the test (`fire`)."""
+    clock = client.app.state.runner.call_later = HeldClock()
+    return clock
+
+
+def lead_timers(clock, delay):
+    """The timers of `clock` set for `delay` seconds and not cancelled."""
+    return [t for t in clock.set if t.delay == delay and not t.cancelled]
+
+
+def fire(client, timer):
+    """A held timer goes off, in the app's own loop."""
+    client.portal.call(timer.fire)
+
+
 FAKES = {
     "session": HERE / "fake_session_cli.py",
     "step": HERE / "fake_cli.py",

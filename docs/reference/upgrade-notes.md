@@ -34,8 +34,7 @@ before: a secret file or a command that names one, a file that steers agents (`A
 a send off the machine, a delete out of the project, a change outside the project, a read
 outside it with the judge off (with the judge on, the judge decides), a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or
 payment in the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid
-model and Plan first's plan. A recipe's Ask me step is answered by the Orchestrator at once (an Orchestrator on a
-CLI only where **When you're away** is **The Orchestrator answers what it safely can**), and a sub-agent's question
+model and Plan first's plan. A recipe step's Ask me is now **Ask the Orchestrator**, and a sub-agent's question
 goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **A sub-agent
 to open waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
 outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
@@ -46,9 +45,23 @@ card - or, for a read, the judge lets it through; a command's line is read as te
 - no wall against a command written to hide, nor a sandbox: if you kept a chat at Auto-edit for its command cards,
 look at the [security model](../security/model.md#the-short-version) before you work in it again.
 
-- **Settings › When you're asked › When you're away** stays: it decides whether an Orchestrator on a CLI may
-  answer a recipe's Ask me for you. Its minutes open nothing any more: a sub-agent to open waits for you at either
-  choice.
+- **Settings › When you're asked › When you're away** stays, with a new meaning: when you do not answer the
+  Orchestrator's own question in its minutes (a new KOLONİ: 5), its question comes back to it - it decides what can
+  be undone itself, notes it under **Decided for you**, leaves what goes out or cannot be undone (a push, a send, a
+  delete, spending) for you and says so in its answer; its card closes as not answered. With **Its question waits
+  for you** (before: "A sub-agent to open waits for you") it waits as long as it takes. Your choice and minutes are
+  kept. **Minutes set to 0 now mean its question goes on at once**: set more, or choose **Its question waits for
+  you**, if you want to answer it. Its minutes open nothing else: KOLONİ's own cards, a sub-agent to open among
+  them, wait for you at either choice
+  ([When you are not at the screen](../automation/answering-for-you.md#when-you-are-not-at-the-screen)).
+- **A recipe step's Ask me is now Ask the Orchestrator - no card.** Its lead asks the Orchestrator whether the
+  step's work is approved; the Orchestrator answers from your words and instructions, or asks you with its own
+  question. The **Go on** / **Ask for changes** buttons, the "not asked: you said …" line and its row are gone, and
+  so is your **Ask for changes** words kept for the next message and as a memory fact. A saved recipe keeps its
+  mark ([A recipe's Ask the Orchestrator](../automation/answering-for-you.md#a-recipes-ask-the-orchestrator)).
+- **No model answers anything "for you" any more**, and the **Change →** button of such an answer under **Decided
+  for you** is gone: an earlier version's row keeps **OK**, and **Change and redo →** once its agent has finished.
+  An old chat's card that a version before answered for you still shows, as text.
 - **A sub-agent's question goes to the Orchestrator, in its own session.** It answers in its own words - never
   taken as yours: no card, no row under **Decided for you** - or asks you itself and passes your answer on. Before,
   a one-off call of its model, with no tools and not this chat's words, answered for you at once. An agent's

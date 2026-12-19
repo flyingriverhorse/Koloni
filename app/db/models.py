@@ -369,6 +369,13 @@ class Message(Base):
         other message, and for one written before they were kept."""
         return (self.blocks or {}).get("passes") if self.role == "checked" else None
 
+    @property
+    def question(self) -> dict | None:
+        """KOLONİ's note or line of a sub-agent's question to the Orchestrator - its part, the
+        question, its Talk row and how it ended (`lead_questions._mark`) -, for the page alone:
+        an agent's or KOLONİ's line's blocks are never sent to a model. None for every other."""
+        return (self.blocks or {}).get("question") if self.role in ("agent", "koloni") else None
+
 
 class Attachment(Base):
     """A file the user added to a message: kept as

@@ -131,10 +131,10 @@ class RoomsMixin:
         kind: str,
         content: str,
         record: str | None = None,
-    ) -> None:
+    ) -> str:
         """Put a message on the channel between agents (from `sender` to `receiver`, of `kind`) and
-        tell the chat. `record`: `ledger.did`'s line, where KOLONİ appended it to `content` - its
-        own word, drawn as its record (`ChannelMessage.record`); never an agent's."""
+        tell the chat; its id. `record`: `ledger.did`'s line, where KOLONİ appended it to `content`
+        - its own word, drawn as its record (`ChannelMessage.record`); never an agent's."""
         with self._factory() as session:
             message = ChannelMessage(
                 run_id=ctx.run_id,
@@ -148,6 +148,7 @@ class RoomsMixin:
             session.commit()
             payload = channel_message_out(message)
         self.bus.emit(ctx.cid, ctx.run_id, "channel.created", payload)
+        return payload["id"]
 
     @staticmethod
     def last_answer(session, run_id: str, agent_id: str) -> Message | None:

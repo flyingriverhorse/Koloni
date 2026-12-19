@@ -394,10 +394,12 @@ class RecordMixin:
             if shown_name(role).casefold() not in opened:
                 self._koloni_line(cid, run_id, text)
 
-    def _koloni_line(self: "AgentRunner", cid: str, run_id: str, text: str) -> None:
+    def _koloni_line(
+        self: "AgentRunner", cid: str, run_id: str, text: str, blocks: dict | None = None
+    ) -> None:
         """A line of KOLONİ's own in the chat - a "koloni" message, which no agent is given -
         once a turn for the same words (an agent refused on a model closed to agents, a role not
-        opened)."""
+        opened). `blocks`: what the page alone reads of it (`Message.question`)."""
         with self._factory() as session:
             if session.scalar(
                 select(Message.id)
@@ -405,7 +407,9 @@ class RecordMixin:
                 .limit(1)
             ):
                 return
-            note = Message(conversation_id=cid, run_id=run_id, role="koloni", content=text)
+            note = Message(
+                conversation_id=cid, run_id=run_id, role="koloni", content=text, blocks=blocks
+            )
             session.add(note)
             session.commit()
             payload = message_out(note)

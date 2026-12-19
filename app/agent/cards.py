@@ -1,6 +1,6 @@
 """Card and permission helpers: what an agent on a model may do where (`sandbox_denied`,
 `_changes_nothing`), which folders a card covers (`folders_of`, `within`), and the words of a few
-cards (`_cant_card`, `lead_pick`).
+cards (`_cant_card`).
 """
 
 import contextlib
@@ -16,9 +16,6 @@ from typing import Any
 from app.agent.ctx import Ctx
 from app.agent.words import GO_ON_AT, RECONNECT, RUN_THERE
 from app.db.models import Conversation, Project, Provider
-from app.judge import whole
-from app.judge.masking import masked
-from app.judge.strict import whole_object
 from app.llm.model_client import ToolCallRequest
 from app.llm.model_native import ClaudeNativeClient
 from app.shell.commands import holds_a_key, secret_files
@@ -32,32 +29,12 @@ from app.workspace.claims import place
 # commands, once; Copilot's own tools; Claude Code: a tool past its hook): its turn goes on,
 # and the record says so (`_unasked_note`). (Native agy's run is stopped there: `AgyClient._heard`.)
 UNASKED_BY_CLI = "ran without KOLONİ being asked ({who}'s own rules)"
-LEAD_WHY_CHARS, LEAD_ANSWER_CHARS = 300, 300
 
 
 def _answer(said: str) -> str:
     """What a model answered to a request of KOLONİ's own, without what a local reasoning
     model thinks first: that comes in its answer, and is not the answer."""
     return re.sub(r"^\s*<think>.*?</think>", "", said, flags=re.IGNORECASE | re.DOTALL)
-
-
-def lead_pick(said: str, options: list[str]) -> tuple[str, str] | None:
-    """The Orchestrator's answer for the user and its reason, from its JSON line (`LEAD_ASKED`) -
-    the whole answer (`strict.whole_object`):
-    one of `options` as written there, or - with none - one short line; None for anything else,
-    or with no reason: the question waits for the user. The reason is kept masked (`masked`), as
-    the judge's sentence is: Decided for you shows it."""
-    got = whole_object(said)  # (the object alone: one its question quotes is not its answer)
-    answer, why = (got.get("answer"), got.get("why")) if got is not None else (None, None)
-    if not isinstance(answer, str) or not isinstance(why, str) or not why.strip():
-        return None
-    # (masked before the cut: a secret cut in half would no longer be known to hide)
-    answer, why = whole(answer.strip()), masked(why)[:LEAD_WHY_CHARS]
-    if options:
-        answer = next((one for one in options if one.casefold() == answer.casefold()), "")
-    elif len(answer) > LEAD_ANSWER_CHARS or "\n" in answer:
-        return None
-    return (answer, why) if answer else None
 
 
 def folders_of(project: Project | None, conversation: Conversation, access: str) -> list[str]:

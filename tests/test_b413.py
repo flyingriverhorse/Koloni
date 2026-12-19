@@ -31,12 +31,11 @@ from tests.test_backlog_auto import until as task_until
 from tests.test_chat_flow import start_in_mode, text
 from tests.test_chat_teams_scenarios import former
 from tests.test_claim_scenarios import write
-from tests.test_lead_decides import fire, lead_timers
 from tests.test_parallel import SPAWN_BOTH, until
 from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_team_requests_scenarios import agent
-from tests.turn_helpers import HeldClock
+from tests.turn_helpers import HeldClock, fire, lead_timers
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 THREE = ("Backend / API", "Web app", "Docs")

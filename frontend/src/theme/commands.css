@@ -3882,6 +3882,12 @@ button.recipe-attached {
   line-height: 1.5;
 }
 
+/* An agent's question to the Orchestrator and its answer, in Talk and the chat: its words as data, its line breaks kept. */
+.said-plain {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .channel-said-folded {
   max-height: calc(12 * 1.5em);
   overflow: hidden;

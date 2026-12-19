@@ -28,7 +28,7 @@ test('How agents work: the language agents write in once it is read (who changes
   expect(agentsSaid({ answer_in: 'Türkçe' })).toBe('Agents answer in Türkçe.')
 })
 
-test('When you’re asked: the judge as it is set, who answers a card that waits, and when a sub-agent asks', () => {
+test('When you’re asked: the judge as it is set, what the Orchestrator’s question does while you are away, and when a sub-agent asks', () => {
   const now = {
     full_auto_judge: true,
     judge_risky: 'refuse',
@@ -37,17 +37,17 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
     spawn_approval: 'auto',
   } as const
   expect(askedSaid(now)).toBe(
-    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. Its agents’ questions go to the Orchestrator, which answers them or asks you; a recipe’s Ask me it answers at once, on a CLI too; a sub-agent to open waits for you. Opening a sub-agent asks you when it matters.',
+    'At Full auto a small model looks at each command the list does not stop; one it finds risky is refused and its agent goes another way - after 3 refusals in a row it is told to stop trying. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question to you goes on after 5 minutes with no answer: it decides what can be undone, records it and leaves the rest for you; a sub-agent to open waits for you. Opening a sub-agent asks you when it matters.',
   )
   expect(askedSaid({ ...now, judge_risky: 'ask' })).toMatch(
     /^At Full auto a small model .*; one it finds risky waits for you on a card\. Its agents’ questions go/,
   )
   // Off: no judge.
   expect(askedSaid({ ...now, full_auto_judge: false, when_away: 'waits', spawn_approval: 'never' })).toBe(
-    'At Full auto no judge looks at commands: what the list does not stop runs. Its agents’ questions go to the Orchestrator, which answers them or asks you; a recipe’s Ask me it answers at once (on a CLI it leaves it to you). Sub-agents open without asking.',
+    'At Full auto no judge looks at commands: what the list does not stop runs. Its agents’ questions go to the Orchestrator, which answers them or asks you; its own question waits for you. Sub-agents open without asking.',
   )
   expect(askedSaid({ ...now, when_away: 'waits' })).toContain(
-    'a recipe’s Ask me it answers at once (on a CLI it leaves it to you); a sub-agent to open waits for you.',
+    'its own question waits for you; a sub-agent to open waits for you.',
   )
   // No model to ask: every such command waits for you, whatever Refuse and go on says.
   expect(askedSaid({ ...now, judge: { ...judge, now: null } })).toMatch(
@@ -61,12 +61,12 @@ test('When you’re asked: the judge as it is set, who answers a card that waits
     'KOLONİ’s judges ask quick. Its agents’ questions go',
   )
   expect(askedSaid({ ...now, full_auto_judge: false, judge })).not.toContain('judges ask')
-  // (0.2.1: the minutes open no sub-agent in your place any more - nothing of them is said)
-  expect(askedSaid({ ...now, away_minutes: 1 })).toBe(askedSaid(now))
-  expect(askedSaid({ ...now, away_minutes: 0 })).toBe(askedSaid(now))
+  // (k-soru-2: the minutes are the Orchestrator's question's, said as they are set)
+  expect(askedSaid({ ...now, away_minutes: 1 })).toContain('goes on after 1 minute with no answer')
+  expect(askedSaid({ ...now, away_minutes: 0 })).toContain('goes on after 0 minutes with no answer')
   // No sub-agent ever waits to open: only the questions are said.
   expect(askedSaid({ ...now, spawn_approval: 'never' })).toContain(
-    'a recipe’s Ask me it answers at once, on a CLI too. Sub-agents open without asking.',
+    'it decides what can be undone, records it and leaves the rest for you. Sub-agents open without asking.',
   )
 })
 

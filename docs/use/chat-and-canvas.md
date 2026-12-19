@@ -43,7 +43,10 @@ message is drawn "from KOLONİ", with its part handed on as data folded under it
 it (a request or an answer between teams that did not reach the one it was for): an agent's message written in
 those words is its own. Each **Talk** message is drawn as the chat draws an agent's -
 numbered steps, code and fenced blocks -, and a long one shows its first 12 lines, with **Show all** and
-**Show less**.
+**Show less**. A sub-agent's question to the Orchestrator and the Orchestrator's answer are the exception: their words
+are shown as they were written, with no markdown, and the question's row says **delivered** once the Orchestrator has
+read it, then **answered**, **got no answer** or **told to ask in its reply**
+([Answering for you](../automation/answering-for-you.md#your-agents-questions)).
 
 **Hide chat** (or Esc) folds it to one line at the canvas's bottom left that says how many messages are
 unread and how many things wait for you.

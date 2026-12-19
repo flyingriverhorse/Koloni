@@ -1,6 +1,5 @@
 """k-tarif-3, the review's cases: where the row's record was still false after the row began to
-follow its lead - a step that ran and was asked for changes passed over, a declined agent that
-moved the row, a step it moved past refused at the door, a done row that lost what a stopped one
+follow its lead - a declined agent that moved the row, a step it moved past refused at the door, a done row that lost what a stopped one
 kept, a lead that opened nobody, two steps' roles in one reply, a step named twice after a loop."""
 
 from app.db.models import BoardPost, ConversationTeam
@@ -15,8 +14,6 @@ from tests.test_recipe_row_follows import REPORT, feature, passes
 from tests.test_recipe_run_scenarios import (
     LEAD,
     NONE,
-    answer,
-    asked,
     by_call,
     let_lead,
     made,
@@ -86,45 +83,6 @@ def spec_build_ui(client):
             [("start", "spec"), ("spec", "build"), ("build", "ui"), ("ui", "end")],
         ),
     )
-
-
-# --- 1. a step that was worked is not passed over --------------------------------------------
-
-
-def test_a_step_asked_for_changes_is_not_passed_over_and_keeps_the_users_words(
-    make_client, wait_run, project_dir
-):
-    # (Review: the Spec writer ran, its Ask me was asked and answered "Ask for changes", which
-    # empties the step's agents; the lead then opened the Coder and the row moved to Build it,
-    # its why "Write the spec (its Ask me not asked) ... were not run as steps", the words lost.)
-    client, _model = make_client(
-        {
-            "Lead": [spawn(LEAD, "the user's message", "l1"), text("done")],
-            LEAD: [
-                spawn("Spec writer", "write the spec", "s1"),
-                spawn("Coder", "build it, the title blue", "c1"),
-                *[text(REPORT)] * 3,
-            ],
-            "Spec writer": [text("the spec")],
-            "Coder": [step(write("a.py", "a\n")), text("built")],
-        }
-    )
-    cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], feature(client)))
-    snap = until(client, cid, lambda s: asked(s) is not None)
-    answer(client, asked(snap), "Ask for changes: make the title blue")  # (the user's own)
-    snap = wait_run(client, cid, run_id)
-    state, kept = row(snap), saved_state(client)
-    assert passes(snap) == [("spec", ["Spec writer"])], state  # (the Coder: in no step)
-    # (The user's words wait: the row stops, to carry them to the next turn - not "done".)
-    assert kept["words"] == "make the title blue", kept
-    assert state["status"] == "stopped", state
-    assert state["why"] == (
-        f"{LEAD} ended before its end: Write the spec was not finished as a step; Build it "
-        "(Coder worked outside it) and UI review were not run as steps"
-    ), state["why"]
-    graph_ = recipe_run.graph_of(kept)
-    carried = recipe_run.carried(kept, (kept["recipe"], graph_))
-    assert carried == {"carried": ["spec", "make the title blue", "Write the spec"]}, carried
 
 
 # --- 2. a declined agent does not move the row -------------------------------------------------

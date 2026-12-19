@@ -38,6 +38,7 @@ const steps = (now: string): ChatTeamState['steps'] =>
       round: name === 'Build it' ? 1 : 0,
       own_check: false,
       left_out: [],
+      asks: false,
       group: false,
     }
   })
@@ -475,6 +476,16 @@ test('B-83: a step its runner ended before is marked skipped on the strip', () =
   const strip = screen.getByRole('list', { name: 'Feature: its steps' })
   expect(within(strip).getAllByRole('listitem')[2]).toHaveTextContent('Reviews · skipped')
   expect(within(strip).getAllByRole('listitem')[2]).toHaveClass('team-step-skipped')
+})
+
+test('k-soru-2: a step marked Ask the Orchestrator, done, says its lead asks the Orchestrator till the next opens', () => {
+  const state = team('running', 'Build it')
+  state.conversation.teams[0].state!.steps[0].asks = true
+  const data = deriveGraph(state).nodes.find(n => n.id === 'team:r:web')!.data as TeamData
+  draw(<TeamNode {...props('team:r:web', data)} />)
+  const strip = screen.getByRole('list', { name: 'Feature: its steps' })
+  expect(within(strip).getAllByRole('listitem')[0]).toHaveTextContent('Write the spec ✓ · asking the Orchestrator')
+  expect(within(strip).getAllByRole('listitem')[1]).not.toHaveTextContent('asking')
 })
 
 test('k-tarif-3: a team its lead finished with a step left out is done, the step skipped and its why said', () => {

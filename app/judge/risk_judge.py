@@ -53,7 +53,7 @@ PROGRAM_BYTES = 4096
 # first EARLIER_READ characters are read (masked, looked at for orders, then cut).
 EARLIER, EARLIER_CHARS, EARLIER_READ = 8, 300, 1000
 # How long its one request may take: a model by its API, and a CLI's one-shot start.
-# shortcut: a CLI's start is not measured (`_lead_answers`' 90 s) - set it from the measurement.
+# shortcut: a CLI's start is not measured (90 s, a guess) - set it from the measurement.
 API_SECONDS, CLI_SECONDS = 20.0, 90.0
 WHY_CHARS = 300
 # The card's line (the chat's once a turn where the judge cannot be asked: `NOT_ASKED_LINE`).
@@ -66,7 +66,7 @@ NO_REASON = "it gave no reason"  # (a "risky" with no sentence)
 REFUSED = (
     "KOLONİ's judge refused this as risky (it may send data off this machine, run code it "
     "fetched, destroy work in the project, change things outside the project, weaken security or "
-    "hide what it does). Do it another way, or ask the user."
+    "hide what it does). Do it another way, or ask with ask_user."
 )
 # The judge's refusals a turn, by all its agents, in a row - a command that started ends one - and
 # in all: once either is reached, the agent is told once (`STOP_TRYING`, after `REFUSED`) to stop -

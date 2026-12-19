@@ -66,7 +66,7 @@ test('who changes the files is no setting since 0.2.1: How agents work says the 
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
 })
 
-test('who answers while you are away is every chat’s, said in sight to use your plan on a CLI; sent only when changed (K-cli-vekil, tek-ev)', async () => {
+test('what the Orchestrator’s question does while you are away is every chat’s; sent only when changed (K-cli-vekil, tek-ev, k-soru-2)', async () => {
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave, { when_away: 'waits', away_minutes: 10 })
   await choose(/^When you’re asked/)
@@ -76,16 +76,15 @@ test('who answers while you are away is every chat’s, said in sight to use you
   expect(document.body).toHaveTextContent(
     /Its agents’ questions go to the Orchestrator, which answers them or asks you/,
   )
-  expect(screen.queryByText('An Orchestrator on a CLI uses one request of your plan for each answer.')).toBeNull()
-  await userEvent.selectOptions(away, 'The Orchestrator answers what it safely can')
-  const plan = screen.getByText('An Orchestrator on a CLI uses one request of your plan for each answer.')
-  expect(plan).toBeVisible()
-  expect(plan.closest('.hint')).toBeNull()
-  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator answers'))
-  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator answers'), '5000')
+  expect(document.body).toHaveTextContent(/it decides what can be undone itself, records it under Decided for you/)
+  await userEvent.selectOptions(away, 'The Orchestrator decides what can be undone')
+  // (no other model answers any more: nothing of a CLI's plan is said)
+  expect(screen.queryByText(/one request of your plan/)).toBeNull()
+  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator goes on'))
+  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator goes on'), '5000')
   expect(screen.getByText('0 (at once) to 1440 minutes.')).toBeInTheDocument()
-  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator answers'))
-  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator answers'), '30')
+  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator goes on'))
+  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator goes on'), '30')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledWith({ when_away: 'lead', away_minutes: 30 })
 })
@@ -366,7 +365,7 @@ test('a section first reads itself in a sentence, made from its values as they s
   expect(
     screen.getByText('2 changes not saved: When the judge finds a command risky, When you’re away'),
   ).toBeInTheDocument()
-  expect(said()).toContain('a recipe’s Ask me it answers at once, on a CLI too; a sub-agent to open waits for you.')
+  expect(said()).toContain('its own question to you goes on after 10 minutes with no answer')
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(onSave).toHaveBeenCalledWith({ judge_risky: 'ask', when_away: 'lead' })
   // Saved: the bar goes, what was saved stays said; the cells say yours.
@@ -377,8 +376,8 @@ test('a section first reads itself in a sentence, made from its values as they s
   expect(cellOf('When you’re away')).toBe('yours')
   expect(cellOf(/^Full auto’s judge/)).toBe('the default')
   // A value that cannot be saved: the bar says so, its Save off.
-  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator answers'))
-  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator answers'), 'soon')
+  await userEvent.clear(screen.getByLabelText('Minutes before the Orchestrator goes on'))
+  await userEvent.type(screen.getByLabelText('Minutes before the Orchestrator goes on'), 'soon')
   expect(screen.getByText('A value here cannot be saved yet: see the field that says why.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
 })
@@ -456,7 +455,7 @@ test('after Save the focus is on what says so, not lost with the bar; Enter with
   expect(screen.getByRole('status')).toHaveTextContent('Saved')
   expect(screen.getByRole('status')).toHaveFocus()
   // (an Enter in a field now: nothing to send)
-  screen.getByLabelText('Minutes before the Orchestrator answers').focus()
+  screen.getByLabelText('Minutes before the Orchestrator goes on').focus()
   await userEvent.keyboard('{Enter}')
   expect(onSave).toHaveBeenCalledTimes(1)
 })

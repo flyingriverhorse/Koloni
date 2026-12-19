@@ -155,8 +155,6 @@ CANT_RUN_ON = {
 
 SPAWN_WORDS = {"Approve": "approve", "Reject": "reject"}
 
-CHANGES_ASKED = "The user's words at the card, asking for changes to this work:"
-
 # An earlier turn's recipe work, kept: the user's to finish or leave, not the Orchestrator's.
 KEPT_RECIPES = (
     "An earlier turn's recipe work waits for the user as a kept copy, on its card: {rows}. "
@@ -982,9 +980,8 @@ class SpawnMixin:
         asked.update(name.casefold() for name in others)
         # Being opened: refused to anyone else from now on (a CLI Orchestrator's MCP call too).
         beside.update({name.casefold(): (None, None) for name in others})
-        # (A lead put on a branch puts those opened beside it on one each; the user's sentence
-        # not to be asked - `_ask_me_said` - is of the same message.)
-        on_branch, said = args.get("on_branch"), args.get("said")
+        # (A lead put on a branch puts those opened beside it on one each.)
+        on_branch = args.get("on_branch")
         return [
             {
                 "role": name,
@@ -994,7 +991,6 @@ class SpawnMixin:
                     if isinstance(on_branch, str) and on_branch.strip()
                     else {}
                 ),
-                **({"said": said} if isinstance(said, str) else {}),
             }
             for name in others
         ]
@@ -1275,13 +1271,8 @@ class SpawnMixin:
             # refused, with no fit why or by the role's rule (0083: a team's lead's is the
             # chat's model): its start is on record at once, and the refused lead would leave its
             # team's recipe started and skipped (the why check comes after the role's rules).
-            # (The user's sentence not to be asked at its Ask me steps, kept on the row it starts;
-            # one that does nothing is said with its result - `_ask_me_said`.)
-            not_asked, set_aside = self._ask_me_said(session, ctx, role, args.get("said"))
-            aside += set_aside
             if not (tier is not None and (len(why or "") > MAX_WHY or untiered)):
                 self._start_runs(session, ctx, role)
-                self._ask_me_said_kept(session, ctx, role, not_asked)
             known = ", ".join(self._open_roles(session, ctx, now=True))
             # A team's lead is told its row's recipe.
             led = next(
@@ -1588,23 +1579,6 @@ class SpawnMixin:
             task += await self._diff_for_review(copy)
         task += self._step_says(ctx, role)
         if self._gives_slots(ctx):
-            with self._factory() as session:
-                words = next(
-                    (
-                        said
-                        for row, _t in self._runs(session, ctx)
-                        if (
-                            state := recipe_moves.toward(
-                                self._live_state(row, ctx.run_id), role.name
-                            )
-                        )
-                        and (said := recipe_run.words(state))
-                        and role.name.casefold() in recipe_run.allowed(state)
-                    ),
-                    None,
-                )
-            if words:  # (theirs, as they gave them - on the row till its part is done)
-                task += f"\n\n{CHANGES_ASKED} {quoted(words)}"
             # A later round's candidate, told what the measure gave the work it starts
             # from - its output the candidates' own code printed: data, noted where it reads
             # like orders.
@@ -2061,7 +2035,8 @@ class SpawnMixin:
         card waits, "started" once it may start - and its opener goes on: it keeps its place
         and is not `waiting`. Not where both are CLIs working with tools of their own in one
         place (`_native_place`: its copy is made now, and one that could not be made is the
-        chat's): one such agent works at a time there, so its opener waits for the result.
+        chat's): one such agent works at a time there, so its opener waits for the result - the
+        Orchestrator till a question of its line comes (`lead_questions.one_place`).
         shortcut: a native sub-agent of such a sub-agent that is in the chat's place waits
         for the native opener that went on to step away, and that opener's next KOLONİ call
         then for it; answer the opener at once only where nothing under it can need its place.
@@ -2198,17 +2173,23 @@ class SpawnMixin:
         told = None
         if self._opening:
             with self._factory() as session:
-                told = self._opening.get(
+                call = (
                     session.scalar(select(Agent.tool_call_id).where(Agent.id == child.agent_id))
                     or ""
                 )
+            told = self._opening.get(call)
             if (
                 told is not None
                 and getattr(ctx.model, "native", False)
                 and getattr(child.model, "native", False)
                 and (await self._native_place(child) == await self._native_place(ctx))
             ):
-                told = None
+                # One such CLI works there at a time (`_native_loop`'s lock): its opener waits -
+                # the Orchestrator's own call let go by a question too (`lead_questions.one_place`).
+                if ctx.depth or call not in self._one_place:
+                    told = None
+                else:
+                    self._one_place[call] = True
         return told
 
     async def _see_through_no(

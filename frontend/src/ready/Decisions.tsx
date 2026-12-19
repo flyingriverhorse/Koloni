@@ -365,22 +365,17 @@ async function okOnly(row: Decision): Promise<void> {
 const commandOk = async (row: Decision, id: string) =>
   here(row) ? useApp.getState().commandSeen(id) : void (await api.post(`/commands/${id}/seen`))
 
-/** Your Change: another answer, to the agent that asked while it works; a To-do choice the other way - only in the state
- *  its row showed (`expect`): one moved on since is refused, never an agent's change dropped or applied by it. */
-async function change(row: Decision, answer: string): Promise<void> {
+/** Your Change of a To-do choice, the other way - only in the state its row showed (`expect`): one moved on since is
+ *  refused, never an agent's change dropped or applied by it. (A question's row has no Change since k-soru-2: the
+ *  Orchestrator answers for you no more - an old row has Change and redo once its agent has finished.) */
+async function change(row: Decision): Promise<void> {
   const s = useApp.getState()
-  const id = recordOf(row)
-  if (row.kind === 'task') {
-    const added = row.answer === 'Add'
-    await api.post(`/backlog/${id}/decide`, {
-      decision: added ? 'reject' : 'approve',
-      expect: added ? 'added' : 'proposed',
-    })
-    await Promise.all([s.loadBacklog(), s.loadBoard()])
-    return
-  }
-  if (here(row)) return s.decidedChange(id, answer)
-  await api.post(`/questions/${id}/change`, { answer })
+  const added = row.answer === 'Add'
+  await api.post(`/backlog/${recordOf(row)}/decide`, {
+    decision: added ? 'reject' : 'approve',
+    expect: added ? 'added' : 'proposed',
+  })
+  await Promise.all([s.loadBacklog(), s.loadBoard()])
 }
 
 /** Change and redo: your answer in place of the Orchestrator's on a card whose agent has finished, and a new turn of its
@@ -399,10 +394,9 @@ type Act = (what: () => Promise<void>, said?: string) => void
  *  says what it costs (no figure: KOLONİ has no estimate of a turn's cost). */
 function Changes({ row, busy, act }: { row: Decision; busy: boolean; act: Act }) {
   const again = row.undo === 'change_and_redo'
-  const sent = row.kind === 'task' ? undefined : 'Sent to the agent that asked, while it works'
   const [word, what, said] = again
     ? (['Change and redo', redo, 'Its chat started a new answer'] as const)
-    : (['Change', change, sent] as const)
+    : (['Change', change, undefined] as const)
   // (what it costs: on the row, and on its buttons)
   const costs = 'starts a new answer'
   return (

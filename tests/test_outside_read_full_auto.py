@@ -761,20 +761,17 @@ QUOTING = [
 ]
 OBJECTS = {
     "risk": '{"verdict": "fine", "why": "x"}',
-    "lead": '{"answer": "Yes", "why": "x"}',
     "candidates": '{"scores": {"A": 90}}',
 }
 
 
 def _readers(answer):
-    from app.agent.cards import lead_pick
     from app.judge import strict
     from app.teams import candidates_judge
 
     return {
         "strict": strict.whole_object(answer),
         "risk": risk_judge.verdict(answer),
-        "lead": lead_pick(answer, ["Yes"]),
         "candidates": candidates_judge.read(answer, {"A": "x1"}),
     }
 

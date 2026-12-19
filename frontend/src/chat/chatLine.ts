@@ -6,6 +6,8 @@ import { titleOf } from '../agents/agentStatus'
 import { isReadyCard } from '../agents/teamRun'
 import type { Message, Question } from '../api/types'
 import { activeRun, type ConvState } from '../state/applyEvent'
+import { drawn } from './checked'
+import { questionLine } from './questionNote'
 import { waitingOf } from './waiting'
 
 export const WIDTH_KEY = 'koloni-chat-width'
@@ -64,7 +66,13 @@ export function latestOf(conv: ConvState, inChat: Message[]): string {
   if (worker) return `${titleOf(worker.name || worker.role_name)} is working`
   // (B-205: KOLONİ's line on where the work is stands under the answer in the chat; here the answer is the line, R178.)
   // (So is what KOLONİ checked at a turn's end: in the turn's foot, never its line.)
-  return firstLine(answerLast(inChat.filter(m => m.role !== 'landed' && m.role !== 'checked')).at(-1)?.content ?? '')
+  const last = answerLast(inChat.filter(m => m.role !== 'landed' && m.role !== 'checked' && drawn(m))).at(-1)
+  // (KOLONİ's note of an agent's question is the model's to read: the line says the chat's row of it.)
+  if (last?.role === 'agent' && last.question) {
+    const { who, said } = questionLine(conv, last)
+    return `${who}: ${said}`
+  }
+  return firstLine(last?.content ?? '')
 }
 
 // KOLONİ's line on a whole suite that failed after the answer (`proof_later_mixin.LATE_FAILED`): news after it, under it.

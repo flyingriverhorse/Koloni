@@ -25,6 +25,7 @@ import { notebookRun } from '../notes/notesText'
 import { unseenOn } from './attachments'
 import { ChannelPanel } from './ChannelPanel'
 import { HEIGHT, NARROWEST, WIDEST, WIDTH_KEY, latestOf, storedWidth, unreadOf, waitingCards } from './chatLine'
+import { drawn } from './checked'
 import { ofChat } from '../ready/ready'
 import { useReady } from '../ready/useReady'
 import { nextTopic, titleOf } from '../topics/topics'
@@ -457,9 +458,11 @@ function useChatOpen(conv: ConvState | null, tab: ChatTab) {
 /** What the chat holds, counted for its top and its closed line: its messages, those unread, Talk's and Notes', the latest. */
 function useCounts(conv: ConvState | null, open: boolean) {
   const subAgents = new Set(conv?.agents.filter(a => a.depth > 0).map(a => a.id))
-  // A note the lead was handed from the notebook is counted with the notes, not here.
+  // A note the lead was handed from the notebook is counted with the notes, not here; nor what the chat does not draw.
   const inChat =
-    conv?.messages.filter(m => m.content && !m.board_post_id && !(m.agent_id && subAgents.has(m.agent_id))) ?? []
+    conv?.messages.filter(
+      m => m.content && !m.board_post_id && !(m.agent_id && subAgents.has(m.agent_id)) && drawn(m),
+    ) ?? []
   // What the chat held when it was last open, per conversation; one first met closed counts as read.
   // shortcut: kept while the panel is on screen, so a reload or another page starts with nothing unread,
   // and open on another tab counts as read; upgrade to a read mark on the server if the user misses one.
