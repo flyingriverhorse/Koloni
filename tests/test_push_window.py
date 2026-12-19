@@ -55,9 +55,47 @@ def test_a_take_back_answered_on_a_card_never_falls_out_while_the_standing_word_
             )
         session.commit()
         said = push_words.timeline(session, cid)
-    # (one window: the newest `MOST_MESSAGES` of all their words - the standing word is older)
-    assert len(said) == judge.MOST_MESSAGES and not any(one.asks for one in said), said
+    # (one window: the newest `MOST_MESSAGES` of all their words - the standing word is older. An
+    # answer to the Orchestrator's own question is one of them, its question shown beside it -
+    # k-push-2 G103 - and counted nothing: six answers, six questions)
+    answers = [one for one in said if not one.asked]
+    assert len(answers) == judge.MOST_MESSAGES and all(one.answer for one in answers), said
+    assert [one.text for one in said if one.asked] == ["?"] * judge.MOST_MESSAGES, said
     assert "Stop pushing" not in " ".join(one.text for one in said)
+
+
+def test_answered_questions_never_push_a_typed_take_back_or_the_standing_word_out(
+    make_client, project_dir
+):
+    # (k-push-2 G103: each answered question of the Orchestrator's adds its question's lines - a
+    # model's words, counted nothing: four long ones after "Stop pushing" leave it and the
+    # standing word in, where counted they would cut the window by characters)
+    client, _model = make_client([text("ok"), text("ok")])
+    cid = chat_at(client, project_dir)
+    _sent(client, cid, STANDING)
+    stop = "Stop pushing for now."
+    run_id = _sent(client, cid, stop)
+    long = "\n".join(["Which of these? " + "q" * 300] * 20)
+    with client.app.state.session_factory() as session:
+        agent = session.scalar(select(Agent.id).where(Agent.run_id == run_id))
+        at = now()
+        for n in range(4):
+            session.add(
+                Question(
+                    run_id=run_id,
+                    agent_id=agent,
+                    question=long,
+                    options=[],
+                    status="answered",
+                    answer=f"Option {n}",
+                    answered_at=at + timedelta(seconds=n + 1),
+                )
+            )
+        session.commit()
+        said = push_words.timeline(session, cid)
+    typed = [one.text for one in said if one.asks and not one.answer]
+    assert typed == [STANDING, stop], said
+    assert [one.text for one in said if one.answer] == [f"Option {n}" for n in range(4)], said
 
 
 def test_the_window_is_cut_by_characters_too_and_an_ask_older_than_it_is_gone(
