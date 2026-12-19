@@ -382,7 +382,7 @@ class JudgeMixin:
         push, pr = record.get("push"), record.get("pr")
         # (a push of what the remote held already - "Everything up-to-date" - sent nothing)
         sent = (push.get("sends") or push.get("tip")) if isinstance(push, dict) else None
-        if sent and sent == push.get("at_remote"):
+        if sent and isinstance(push, dict) and sent == push.get("at_remote"):
             return
         if isinstance(pr, dict):
             branch = str(pr.get("branch") or "")
