@@ -93,7 +93,7 @@ def read(session, cid: str, run_id: str, woken: bool = False) -> tuple[list[push
         ]
     )
     items += [
-        (at, id_, [push_ask.Said(False, text or "")], None)
+        (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))], None)
         for at, id_, text in _others(session, cid)
     ]
     kept, size, short = [], 0, False
@@ -192,8 +192,9 @@ def digest(said: list[push_ask.Said], also: str) -> str:
 
 
 def _typed_chars(parts: list[push_ask.Said]) -> int:
-    """How long a message is as they typed it (`read`): none of what they pasted or showed."""
-    return sum(len(one.text) for one in parts if one.text.strip() and not (one.pasted or one.shown))
+    """How long a message is as what may ask (`read`): its typed lines - none of what they pasted
+    or showed, nor any word that can only take back (shown cut: `push_ask.cut_words`)."""
+    return sum(len(one.text) for one in parts if one.asks and one.text.strip())
 
 
 def _when(status: str, now: bool) -> str:
@@ -212,13 +213,23 @@ def _parts_of(
     quote or an indented block, and the lines that hold what they pasted, in the order they stand
     (`push_ask.parts`)."""
     if typed is None:
-        return [push_ask.Said(False, content)]
+        return [push_ask.Said(False, push_ask.cut_words(content))]
     if not typed:
         return []
-    parts = [push_ask.Said(False, typed)] if pasted is None else push_ask.parts(typed, pasted, when)
+    if pasted is None:
+        parts = [push_ask.Said(False, push_ask.cut_words(typed))]
+    else:
+        parts = push_ask.parts(typed, pasted, when)
     # (a shown run of a message that may not ask: words that can only take back, never typed)
     return (
         parts
         if may
-        else [push_ask.Said(False, one.text, pasted=one.pasted or one.shown) for one in parts]
+        else [
+            push_ask.Said(
+                False,
+                push_ask.cut_words(one.text) if one.asks else one.text,
+                pasted=one.pasted or one.shown,
+            )
+            for one in parts
+        ]
     )

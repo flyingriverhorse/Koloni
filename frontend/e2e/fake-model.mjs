@@ -449,7 +449,7 @@ function nextStep(all, tools = [], model = '') {
     const content = String(messages[0].content)
     const typed = [...content.matchAll(/^\d+\. \[may ask\](?: \[[^\]]+\])* (.+)$/gm)].map(one => one[1])
     const quote = typed.at(-1) ?? ''
-    const main = content.includes('A plain "push it" asks for no push to main.')
+    const main = content.includes('a plain "push it" asks for no push to main')
     return say(
       JSON.stringify({
         asks: quote && (!main || /\bmain\b/.test(quote)) ? 'yes' : 'no',

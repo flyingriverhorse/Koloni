@@ -411,7 +411,7 @@ def test_main_is_told_to_the_judge_and_goes_on_its_yes(
         assert ran["judged"]["why"] == PUSH_NO_SENTENCE and executor.started == []
     asked = asked_of(judged)[1][0]
     assert 'a push of "main" to "main", origin\'s main branch' in asked
-    assert 'A plain "push it" asks for no push to main.' in asked
+    assert 'a plain "push it" asks for no push to main - then answer "no"' in asked
 
 
 @pytest.mark.parametrize(
@@ -448,7 +448,7 @@ def test_a_force_push_is_told_to_the_judge_and_goes_on_its_yes(
         ran = refused(client, cid, run_id, wait_run)
         assert executor.started == [] and ran["judged"]["why"], ran
     assert 'a FORCE push of "' in asked_of(judged)[1][0]
-    assert 'A plain "push it" asks for no force push.' in asked_of(judged)[1][0]
+    assert 'a plain "push it" asks for no force push - then' in asked_of(judged)[1][0]
     assert [len(one) for one in asked_of(judged)] == [0, 1]
 
 
@@ -1242,7 +1242,7 @@ def test_a_delete_and_a_tag_are_told_to_the_judge_and_go_on_its_yes(
     else:
         ran = refused(client, cid, run_id, wait_run)
         assert executor.started == [] and ran["judged"]["why"] == PUSH_NO_SENTENCE, ran
-        assert 'A plain "push it" asks for no delete of a branch.' in asked_of(judged)[1][0]
+        assert 'a plain "push it" asks for no delete of a branch - then' in asked_of(judged)[1][0]
 
 
 def test_a_push_to_another_remote_your_sentence_names_goes_without_a_card(

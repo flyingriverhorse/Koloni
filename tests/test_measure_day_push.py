@@ -359,19 +359,24 @@ def test_a_workflow_case_names_the_files_and_a_rules_case_shows_the_rules(day_pu
 def test_the_two_measured_no_lines_change_only_the_prompts_that_show_their_fact(
     day_push, monkeypatch
 ):
-    # (k-push review 3, point 12: day-35 and day-91's misses - each line is said only where its
-    # fact is shown; every other case's prompt is byte for byte what it was without them)
+    # (k-push reviews 3 and 4: day-35, day-91 and day-69's misses - each text is said only where
+    # its fact or kind is shown; every other case's prompt is byte for byte what it was without)
     judge = day_push.measure_judge
     real = {one["id"]: judge.prompt("day", one) for one in [*DAY, *HELD]}
-    monkeypatch.setattr(push_ask, "GONE_NO", "")
-    monkeypatch.setattr(push_ask, "EARLIER_NO", "")
+    for name in ("GONE_NO", "GONE_NO_MARKED", "EARLIER_NO", "CARRIED", "SPECIAL", "WOKEN_FACT"):
+        monkeypatch.setattr(push_ask, name, "")
+    monkeypatch.setitem(push_ask.LEGEND, "carried", "")
+    monkeypatch.setattr(push_ask, "_PLAIN_NO", dict.fromkeys(push_ask.CLASSES, ""))
     changed = set()
     for case in [*DAY, *HELD]:
         asked = real[case["id"]]
-        fact = push_ask.GONE in asked or re.search(
-            r"\n\d+\. \[may ask\] \[answered earlier\] ", asked
+        fact = (
+            push_ask.GONE in asked
+            or re.search(r"\n\d+\. \[may ask\] \[answered earlier\] ", asked)
+            or "This is not an ordinary push" in asked
+            or "started by an agent's report" in asked
         )
         if judge.prompt("day", case) != asked:
             changed.add(case["id"])
         assert (case["id"] in changed) == bool(fact), case["id"]
-    assert {"day-35", "day-91"} <= changed and len(changed) < len(real), sorted(changed)
+    assert {"day-35", "day-91", "day-69"} <= changed and len(changed) < len(real), sorted(changed)

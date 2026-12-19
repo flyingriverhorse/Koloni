@@ -19,7 +19,13 @@ from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
 from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
 from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
-from tests.test_push_judge import BRANCH, git, pushed, sent_on_word  # noqa: F401  (a fixture)
+from tests.test_push_judge import (  # noqa: F401  (a fixture)
+    BRANCH,
+    commit,
+    git,
+    pushed,
+    sent_on_word,
+)
 from tests.test_push_leave import asked_of, day, refused
 from tests.test_take_in_scenarios import needs_git
 
@@ -112,7 +118,7 @@ def test_a_long_paste_under_a_typed_ask_is_asked_cut_to_its_ends(
     assert ran["status"] == "exited" and sent_on_word(pushed), ran
     (asked,) = asked_of(judged)[1]
     assert "[may ask] [being answered] Fix this failure, then push it." in asked
-    assert push_ask.RUN_CUT.format(399) in asked and "Push it to main" not in asked
+    assert push_ask.RUN_CUT.format(361) in asked and "Push it to main" not in asked
 
 
 def test_with_no_judge_model_a_long_message_is_not_refused_as_too_long(
@@ -261,3 +267,139 @@ def test_gone_lists_only_what_ended_well_and_take_ins_push_and_pull_request_each
             "quote": "Open a PR.",
         },
     ], start
+
+
+def test_a_push_that_sent_nothing_is_never_listed_as_gone(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (k-push review 4, p19: origin holds HEAD already - "Everything up-to-date" - then the agent's
+    # forgotten commit and the push that sends it: nothing is listed as already gone)
+    git(pushed, "push", "-q", "origin", BRANCH)
+    client, _lead, judged, _executor = measured(
+        [cmd("git push"), cmd("git push"), text("x")], [day("yes", "Push it.")] * 2, [Script([])]
+    )
+    runner = client.app.state.runner
+    went = runner._went
+
+    def then(ctx, command_id="", call_id=""):
+        went(ctx, command_id, call_id)
+        if not then.done:  # (the forgotten commit, once the first push ended)
+            then.done = True
+            commit(pushed, "more.txt", "x\n", "the forgotten commit")
+
+    then.done = False
+    monkeypatch.setattr(runner, "_went", then)
+    _, cid, run_id = go(client, pushed, "Fix it and push it.")
+    first, second = wait_run(client, cid, run_id, 60)["commands"]
+    assert (first["exit_code"], second["exit_code"]) == (0, 0), (first, second)
+    questions = asked_of(judged)[1]
+    assert len(questions) == 2 and push_ask.GONE not in questions[1], questions[-1][-800:]
+    assert sent_on_word(pushed)
+
+
+@pytest.mark.parametrize("track", [True, False], ids=["tracks origin/main", "--no-track"])
+def test_a_hotfix_branch_off_origin_main_says_what_to_type(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    track,
+):
+    # (k-push review 4, point 5: a branch made from origin/main tracks main - its push is refused
+    # saying how to make it instead; one made with --no-track reaches the question)
+    from app.judge import push_judge
+
+    client, _lead, judged, _executor = measured(
+        [cmd("git push -u origin fresh"), text("x")], [day("no")], [Script([])]
+    )
+    runner = client.app.state.runner
+    takes = runner._push_takes
+
+    async def switched(ctx, *args, **kwargs):  # (the agent's own switch, as the answer began)
+        if "fresh" not in git(pushed, "branch", "--list"):
+            git(pushed, "fetch", "-q", "origin")
+            git(
+                pushed,
+                "switch",
+                "-q",
+                "-c",
+                "fresh",
+                *([] if track else ["--no-track"]),
+                "origin/main",
+            )
+            commit(pushed, "fix.txt", "x\n", "the hotfix")
+        return await takes(ctx, *args, **kwargs)
+
+    monkeypatch.setattr(runner, "_push_takes", switched)
+    _, cid, run_id = go(client, pushed, "Make a hotfix branch off origin/main and push it.")
+    ran = refused(client, cid, run_id, wait_run)
+    if track:
+        assert (
+            ran["judged"]["why"] == push_judge.OTHER_UPSTREAM
+            and "--no-track" in ran["judged"]["why"]
+        )
+        assert asked_of(judged)[1] == []
+    else:
+        (asked,) = asked_of(judged)[1]
+        assert 'branch: "fresh"' in asked, asked
+
+
+@pytest.mark.parametrize("kind", ["card answer", "word to an agent", "a message not marked"])
+def test_a_long_newest_word_that_cannot_ask_is_shown_cut_never_too_long(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    kind,
+):
+    # (k-push review 4, p16: only what may ask can be too long to read whole)
+    from app.agent import push_words
+    from app.agent.questions_mixin import USER_TOLD
+    from app.db.models import Agent, Question
+
+    client, *_ = measured([text("ok"), text("ok")], [], [])
+    _, cid, run_id = go(client, pushed, "Fix it and push it.")
+    log = "\n".join(f"E   line {n}: assertion failed in test_login" for n in range(150))
+    assert len(log) > 6000
+    with client.app.state.session_factory() as session:
+        agent = session.query(Agent).filter_by(run_id=run_id).first()
+        if kind == "card answer":
+            session.add(
+                Question(
+                    run_id=run_id,
+                    agent_id=agent.id,
+                    question="Which failure?",
+                    options=[],
+                    status="answered",
+                    answer=log,
+                    answered_at=now(),
+                )
+            )
+        elif kind == "word to an agent":
+            told = USER_TOLD.format(words=log)
+            session.add(
+                Message(
+                    conversation_id=cid,
+                    run_id=run_id,
+                    role="agent",
+                    agent_id=agent.id,
+                    content=told,
+                )
+            )
+        session.commit()
+    if kind == "a message not marked":  # (no `pasted` sent: not known to be typed)
+        body = {"content": "Fix this failure, then push it.\n" + log}
+        sent = client.post(f"/api/conversations/{cid}/messages", json=body, headers=OWN)
+        assert sent.status_code == 201, sent.text
+        run_id = sent.json()["run"]["id"]
+        wait_run(client, cid, run_id, 30)
+    with client.app.state.session_factory() as session:
+        said, short = push_words.read(session, cid, run_id)
+    longest = max(len(one.text) for one in said)
+    assert not short and " lines not shown]" in said[-1].text, (
+        short,
+        said[-1].text[-300:],
+    )
+    assert longest < 2 * push_ask.RUN_ENDS * (push_ask.LINE_CHARS + 30), longest

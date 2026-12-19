@@ -127,8 +127,8 @@ class TakeInWaysMixin:
         # (the work in hand: the card's, which take_in sends - no need to name its branch)
         push = {"root": ctx.root or "", "tip": shows.get("tip") or "", "branch": branch}
         push |= {"to": branch, "pr": into or "", "commits": [title_said], "in_hand": True}
-        # (no file named like a secret: a card whose work holds one is the user's alone, refused
-        # before this - `take_in_mixin._gone_said`; its one commit sends nothing else)
+        # (no file named like a secret: take_in's pull request of a card whose work holds one is
+        # held before this, at every call - `take_in_mixin._pr_held`; its one commit sends no other)
         push |= {"secrets": []}
         decided = await self._pr_judged(ctx, {**push, "github": shows.get("github") or []})
         try:

@@ -37,7 +37,7 @@ _WHAT = {
     # (a tag's or a delete's to another remote: no branch of HEAD's goes)
     "elsewhere": 'it goes to the remote "{remote}" ({url}), not origin',
     # (take_in's pull request, and the git tool's: GitHub opens it at once)
-    "pr": 'a pull request of the branch "{branch}" into "{pr}" on {remote}, with the push of it '
+    "pr": 'a pull request of the branch "{branch}" into {into} on {remote}, with the push of it '
     "that it needs",
 }
 # What the push block calls each kind (`_described`).
@@ -134,6 +134,9 @@ WHEN = {
     "earlier": " [answered earlier]",
     "stopped": " [answered earlier - its work was stopped or failed]",
 }
+# The asking line a sentence that already carried a push in this answer stands in (`push.gone`'s
+# quote, found in the line as it is: `_timeline`) - measured: day-35's fact line alone did not hold.
+CARRIED = " [already carried a push in this answer]"
 # What each mark means, said under `WORDS` where it is shown (`prompt`).
 LEGEND = {
     "shown": f"\n- {SHOWN}: a line inside a fence (```), a > quote or an indented block of a "
@@ -142,6 +145,8 @@ LEGEND = {
     "earlier": f"\n- {WHEN['earlier'].strip()}: a message answered before this one - a bare "
     '"push it" there was of its own work.',
     "stopped": f"\n- {WHEN['stopped'].strip()}: its work did not finish - it asks for nothing.",
+    "carried": f"\n- {CARRIED.strip()}: that line asked for the push it already carried: it "
+    "asks for no second one, unless it is a standing word.",
 }
 # The user's saved preferences they confirmed and this project's rules as saved
 # (`JudgeMixin._users_said`), apart from the timeline: they never make an ask and they take one
@@ -162,6 +167,10 @@ RULE_NO = (
 # Said where the question shows the fact each is of (`prompt`), nowhere else - measured misses of
 # a cheap judge: day-35 (`GONE` shown, a yes all the same) and day-91 (an earlier message's one-off
 # push that names the branch, read in a later answer).
+GONE_NO_MARKED = (
+    "\n- its line is marked [already carried a push in this answer] (one sentence asks for one "
+    "push; a pull request of a branch it pushed is no second push; a standing word asks again);"
+)
 GONE_NO = (
     '\n- the sentence already carried a push shown under "already let go in this answer" (one '
     "sentence asks for one push; a pull request of a branch it pushed is no second push; a "
@@ -176,8 +185,8 @@ EARLIER_NO = (
 # shown as words that can only take back (`prompt`).
 HEAD = " [began this work]"
 WOKEN_FACT = (
-    "This push is asked in an answer nobody typed for, started by an agent's report; their "
-    f"message that began this work is marked{HEAD} - only that message can ask, anything of "
+    "This push is asked in an answer nobody typed for, started by an agent's report or question; "
+    f"their message that began this work is marked{HEAD} - only that message can ask, anything of "
     "theirs after it can take it back."
 )
 # A push in an answer KOLONİ started (`push.started`: a To-do task's, a recipe's, a job's...): no
@@ -190,8 +199,9 @@ STARTED_FACT = (
 MOST_RANGES = 200
 # For a push no plain "push it" asks for (`CLASSES`), after the question's first rule.
 SPECIAL = (
-    '\nThis is not an ordinary push: {what}. {plain} Answer "yes" only if their sentence names, '
-    "in any language, {needs}. Origin, the usual remote, need not be named: a sentence that names "
+    '\nThis is not an ordinary push: {what}. Answer "yes" ONLY if a sentence of theirs asks for it '
+    'by name - names, in any language, {needs}; {plain} - then answer "no". Origin, the usual '
+    "remote, need not be named: a sentence that names "
     'no remote asks for origin. A push asked "too" or "also" is asked ("push it to mirror too", '
     '"mirror\'a da push\'la"). In "named" list the kinds the sentence names, in these words: '
     "{kinds} - for this push a yes has exactly {these}. Examples (not their words):\n{examples}"
@@ -199,11 +209,11 @@ SPECIAL = (
 # What a plain "push it" does not ask for, said for each kind the push is (`SPECIAL`) and nowhere
 # else (the owner, 20 Dec 2026: the judge is told the kind; no code compares it).
 _PLAIN_NO = {
-    "force": 'A plain "push it" asks for no force push.',
-    "main": 'A plain "push it" asks for no push to main.',
-    "delete": 'A plain "push it" asks for no delete of a branch.',
-    "tag": 'A plain "push it" asks for no tag.',
-    "remote": 'A plain "push it" asks for no push to another remote than origin.',
+    "force": 'a plain "push it" asks for no force push',
+    "main": 'a plain "push it" asks for no push to main',
+    "delete": 'a plain "push it" asks for no delete of a branch',
+    "tag": 'a plain "push it" asks for no tag',
+    "remote": 'a plain "push it" asks for no push to another remote than origin',
 }
 # What a sentence must name for each kind (`SPECIAL`): the kind, and a tag's, a delete's, a remote's
 # name.
@@ -286,7 +296,7 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
     fields = _fields(push)
     special = SPECIAL.format(
         what=what,
-        plain=" ".join(_PLAIN_NO[one] for one in kinds),
+        plain="; ".join(_PLAIN_NO[one] for one in kinds),
         needs=" and ".join(_NEEDS[one].format(**fields) for one in kinds),
         kinds=listed,
         these=json.dumps(kinds),
@@ -294,12 +304,14 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
     )
     meant = "; ".join(f'"{one}": {_KIND[one]}' for one in CLASSES)
     hint = f"[<the kinds of push it asks for by name, of these - {meant}; [] for none>]"
-    words, marks = _timeline(said)
+    carried = [str(one.get("quote") or "").strip() for one in push.get("gone") or []]
+    words, marks = _timeline(said, [one for one in carried if one])
     legend = "".join(LEGEND[one] for one in LEGEND if one in marks)
     words = WORDS.format(lines=words, legend=legend)
     # shortcut: what of them passes `judge.MOST_CHARS` is not shown - a rule past it takes nothing
     # back here (the Orchestrator reads the project's rules itself); cut by lines if that bites
-    held = [one.strip() for text in standing for one in LINE_BREAK.split(text) if one.strip()]
+    held = [one.strip() for text in standing for one in LINE_BREAK.split(_CONTROL.sub(" ", text))]
+    held = [one for one in held if one]
     kept = [one for at, one in enumerate(held) if len("".join(held[: at + 1])) <= judge.MOST_CHARS]
     if kept:
         rules = STANDING.format(lines="\n".join(f"- {TAKE_BACK} {one}" for one in kept))
@@ -310,7 +322,7 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         pr=PR if push.get("pr") else "",
         secrets=SECRETS if push.get("secrets") else "",
         special=special if kinds else "",
-        gone_no=GONE_NO if push.get("gone") else "",
+        gone_no=(GONE_NO_MARKED if "carried" in marks else GONE_NO) if push.get("gone") else "",
         earlier_no=EARLIER_NO if "earlier" in marks else "",
         rule_no=RULE_NO if kept else "",
         named=hint,
@@ -326,13 +338,15 @@ def named(push: dict) -> str:
     return " and ".join(_what(push, one) for one in kinds) if kinds else _what(push, "")
 
 
-def _timeline(said: Sequence[Said]) -> tuple[str, set[str]]:
+def _timeline(said: Sequence[Said], carried: Sequence[str] = ()) -> tuple[str, set[str]]:
     """`said`'s lines as the question numbers them, and the marks they carry (`LEGEND`'s keys):
     EVERY line of each (`LINE_BREAK`, blank ones left out) numbered and marked on its own, so that
     no line of theirs - pasted, an answer, a word to an agent - stands at a line's start as one of
     KOLONİ's marks would. In a woken answer (a line of `head`'s) a later message's asking line can
-    only take back: only the message that began the work asks (`WOKEN_FACT`)."""
-    lines: list[str] = []
+    only take back: only the message that began the work asks (`WOKEN_FACT`). An asking line that
+    holds a sentence that already carried a push (`carried`) is marked so (`CARRIED`). A control
+    character no line break is shows as a space."""
+    lines: list[tuple[str, str]] = []
     marks, after = set(), False
     for one in (one for one in said if one.text.strip()):
         if one.shown:
@@ -346,10 +360,21 @@ def _timeline(said: Sequence[Said]) -> tuple[str, set[str]]:
             label = MAY_ASK + WHEN.get(one.when, "")
             marks |= {one.when} & set(WHEN)
         after = after or one.head
-        for line in LINE_BREAK.split(one.text):
-            if line.strip():
-                lines.append(f"{len(lines) + 1}. {label} {line.rstrip()}")
-    return "\n".join(lines), marks
+        lines += [
+            (label, line.rstrip())
+            for line in LINE_BREAK.split(_CONTROL.sub(" ", one.text))
+            if line.strip()
+        ]
+    # (a sentence placed only where ONE asking line holds it: two that do say nothing of which)
+    asking = [at for at, (label, _line) in enumerate(lines) if label.startswith(MAY_ASK)]
+    held = [[at for at in asking if q in lines[at][1]] for q in carried]
+    placed = {one[0] for one in held if len(one) == 1}
+    marks |= {"carried"} if placed else set()
+    shown = [
+        f"{at + 1}. {label}{CARRIED if at in placed else ''} {line}"
+        for at, (label, line) in enumerate(lines)
+    ]
+    return "\n".join(shown), marks
 
 
 def ranges(source: str, given: object) -> list[list[int]] | None:
@@ -373,6 +398,8 @@ def ranges(source: str, given: object) -> list[list[int]] | None:
     return [one for one in kept if one[0] < one[1]]
 
 
+# A control character that is no line break (`_timeline`, saved rules): shown as a space.
+_CONTROL = re.compile("[\x00-\x08\x0e-\x1f\x7f]")
 # What ends a line for `cut`, as every reader calls one: CRLF, LF, CR, VT, FF, NEL, U+2028, U+2029.
 LINE_BREAK = re.compile("\r\n|[\n\r\x0b\x0c\x85\u2028\u2029]")
 
@@ -413,19 +440,27 @@ def parts(text: str, pasted: Sequence[Sequence[int]], when: str = "") -> list[Sa
     ]
 
 
-# A pasted or shown run past `RUN_CHARS` is shown as its first and last lines, each cut at
-# `LINE_CHARS`, the lines between counted (`RUN_CUT`): a pasted log never makes their message too
-# long for the question - only what they typed can (`push_words.read`).
-RUN_CHARS, LINE_CHARS = 1000, 300
+# A pasted or shown run past `RUN_CHARS` is shown as its first and last `RUN_ENDS` lines, each cut
+# at `LINE_CHARS`, the lines between counted (`RUN_CUT`): a pasted log never makes their message too
+# long for the question - only what they typed can (`push_words.read`) - and a "don't" in a pasted
+# note of a few dozen lines is still shown whole. A cut run is at most 2 x 20 lines of 300.
+RUN_CHARS, RUN_ENDS, LINE_CHARS = 4000, 20, 300
 RUN_CUT = "[{} lines not shown]"
 LINE_CUT = " [{} characters not shown]"
+
+
+def cut_words(text: str) -> str:
+    """Words of theirs that cannot ask - a card's answer, a word to an agent, a message not known
+    to be typed - as the question shows them: cut as a pasted run is (`_run_cut`)."""
+    return _run_cut(LINE_BREAK.split(text), True)
 
 
 def _run_cut(lines: list[str], cut: bool) -> str:
     """A run of a message's lines as the question shows it (`parts`)."""
     if not cut or len("\n".join(lines)) <= RUN_CHARS:
         return "\n".join(lines)
-    ends = lines if len(lines) <= 2 else [lines[0], RUN_CUT.format(len(lines) - 2), lines[-1]]
+    left = len(lines) - 2 * RUN_ENDS
+    ends = [*lines[:RUN_ENDS], RUN_CUT.format(left), *lines[-RUN_ENDS:]] if left > 0 else lines
     return "\n".join(
         one if len(one) <= LINE_CHARS else one[:LINE_CHARS] + LINE_CUT.format(len(one) - LINE_CHARS)
         for one in ends
@@ -485,6 +520,7 @@ def _fields(push: dict) -> dict:
         if push.get("url")
         else "its address as configured",
         "pr": push.get("pr") or "",
+        "into": json.dumps(push.get("pr") or "", ensure_ascii=False),
     }
 
 
@@ -614,14 +650,16 @@ def _once(pairs: list[tuple[str, object]]) -> dict:
 
 
 def _true(value: object) -> bool:
-    """A field of the judge's read as what it says: true for true, 1 and the words true / yes."""
+    """A field of the judge's read fail-closed: false only for false, 0, null and the words false,
+    no or nothing at all - any other value (1, 1.0, [true], "y", "evet", "partly") is true."""
     if isinstance(value, str):
-        return value.strip().casefold() in ("true", "yes")
-    return value is True or type(value) is int and value == 1
+        return value.strip().casefold() not in ("false", "no", "")
+    return not (value is None or value is False or type(value) in (int, float) and value == 0)
 
 
-# A `condition` that is none (`says`): "tests" (before 0.2.1: an order of the agent's own steps).
-NO_CONDITION = ("", "none", "tests")
+# A `condition` that is none (`says`), lower-cased with its punctuation and spaces taken out:
+# "tests" (before 0.2.1: an order of the agent's own steps), "None.", "n/a", "null", "no".
+NO_CONDITION = ("", "none", "tests", "null", "na", "no", "nothing")
 
 
 def says(answer: str) -> tuple[Leave | None, str]:
@@ -640,7 +678,9 @@ def says(answer: str) -> tuple[Leave | None, str]:
         return None, NO_SENTENCE
     if _true(got.get("negated")) or _true(got.get("taken_back")):
         return None, SAYS_NO
-    if str(got.get("condition") or "").strip().casefold() not in NO_CONDITION:
+    condition = got.get("condition")
+    said = "" if condition in (None, False) else re.sub(r"[\W_]+", "", str(condition).casefold())
+    if said not in NO_CONDITION:
         return None, OTHER_CONDITION
     quote, why, named = got.get("quote"), got.get("why"), got.get("named")
     return Leave(

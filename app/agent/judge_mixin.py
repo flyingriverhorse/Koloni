@@ -380,6 +380,10 @@ class JudgeMixin:
             judged, line = row.judged, row.command
         record = judged if isinstance(judged, dict) and judged.get("verdict") == "fine" else {}
         push, pr = record.get("push"), record.get("pr")
+        # (a push of what the remote held already - "Everything up-to-date" - sent nothing)
+        sent = (push.get("sends") or push.get("tip")) if isinstance(push, dict) else None
+        if sent and sent == push.get("at_remote"):
+            return
         if isinstance(pr, dict):
             branch = str(pr.get("branch") or "")
             push = {"branch": branch, "to": branch}

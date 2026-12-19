@@ -255,17 +255,22 @@ def _tips(root: Path, exe: str, merged: str = "") -> dict[str, str]:
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
     )
-    rows = out.decode("utf-8", "replace").splitlines() if code == 0 else []
+    # (by LF alone: a name may hold U+2028 or U+0085, which `splitlines` would part)
+    rows = out.decode("utf-8", "replace").split("\n") if code == 0 else []
     return {name: sha for sha, _s, name in (row.partition(" ") for row in rows) if name}
 
 
-def made_from(root: Path, tip: str, tips: dict[str, str]) -> list[str]:
+def made_from(root: Path, tip: str, tips: dict[str, str]) -> list[str] | None:
     """The branches a branch made in this answer was made from (`JudgeMixin._push_described`):
     of the branches as the answer began (`tips`, `at_start`'s: never one named or moved since),
     those at a commit `tip` holds that no other of them holds (`merge-base --independent`) - by
-    git's refs as they were, no reflog of the branch's. [] where none, or git does not say."""
+    git's refs as they were, no reflog of the branch's. [] where none; None - no such fact -
+    where git does not say, or a branch there as the answer began is gone (renamed: the branch
+    pushed may be it, not one made in this answer)."""
     try:
         exe, _folder = git.repository(root)
+        if set(tips) - set(_tips(root, exe)):
+            return None
         held = {
             name: sha
             for name, sha in _tips(root, exe, tip).items()
@@ -284,15 +289,26 @@ def made_from(root: Path, tip: str, tips: dict[str, str]) -> list[str]:
             **git.UNASKED_ENV,
         )
     except git.Refused:
-        return []
-    nearest = set(out.decode("ascii", "replace").split()) if code == 0 else set()
+        return None
+    if code != 0:
+        return None
+    nearest = set(out.decode("ascii", "replace").split())
     return sorted(name for name, sha in held.items() if sha in nearest)
 
 
 # Why a push is refused where what it goes by is not what it was as the answer began (`refused`,
 # `project_moved`) - KOLONİ's words, which the record and the Orchestrator read.
 NOT_READ_AT_START = "what a push goes by was not read as the answer began"
-CONFIG_MOVED = "origin's address or git's config changed in this answer"
+CONFIG_MOVED = (
+    "origin's address or git's config changed in this answer (a branch made to track a remote's - "
+    "`git switch -c <name> origin/main` - writes it too: make it with `--no-track`)"
+)
+# A branch that tracks another (`_redirects`): what to type instead - a pinned push sends what the
+# line names, but a bare `git push` of it would go where the config says, so it is never let by.
+OTHER_UPSTREAM = (
+    "git's config gives the branch another upstream (one made from origin/main tracks main): make "
+    "such a branch with `git switch -c <name> --no-track origin/main`, then push it"
+)
 
 
 def project_moved(project: Path, start: dict | None) -> str:
@@ -957,7 +973,7 @@ def _redirects(said: dict[str, list[str]], branch: str) -> str:
         return "git's config does not name origin's address"
     at = f"branch.{branch}."
     if set(said.get(at + "merge", [])) - {f"refs/heads/{branch}"}:
-        return "git's config gives the branch another upstream"
+        return OTHER_UPSTREAM
     remotes = [*said.get(at + "remote", []), *said.get(at + "pushremote", [])]
     if set(remotes + said.get("remote.pushdefault", [])) - {"origin"}:
         return "git's config pushes the branch to another remote"
@@ -1012,7 +1028,7 @@ def _origin(root: Path, exe: str, url: str) -> tuple[dict[str, str], set[str], s
     if code != 0:
         raise git.Refused(f"origin did not say what it holds: {git._text(out, said)[-git.TAIL :]}")
     listed, head = {}, ""
-    for line in out.decode("utf-8", "replace").splitlines():
+    for line in out.decode("utf-8", "replace").split("\n"):  # (a ref's name may hold U+2028)
         left, _tab, ref = line.partition("\t")
         if left.startswith("ref: refs/heads/") and ref == "HEAD":
             head = left.removeprefix("ref: refs/heads/")
@@ -1147,7 +1163,7 @@ def subjects_here(root: Path, tip: str, remote: str = "origin") -> list[str]:
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
     )
-    return out.decode("utf-8", "replace").splitlines() if code == 0 else []
+    return out.decode("utf-8", "replace").split("\n")[:-1] if code == 0 else []  # (LF alone)
 
 
 # The most files under .github a push's question names (`sent_github`).
@@ -1225,4 +1241,4 @@ def _subjects(root: Path, exe: str, base: str, tip: str) -> list[str]:
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
     )
-    return out.decode("utf-8", "replace").splitlines() if code == 0 else []
+    return out.decode("utf-8", "replace").split("\n")[:-1] if code == 0 else []  # (LF alone)

@@ -734,7 +734,7 @@ def test_your_push_it_on_main_is_told_to_the_judge_as_main(judging, wait_run, pu
     assert ran["status"] == "refused" and executor.started == [], ran
     assert ran["judged"]["why"] == PUSH_NO_SENTENCE, ran
     (asked,) = [one[0]["content"] for one in judge.calls]
-    assert 'A plain "push it" asks for no push to main.' in asked
+    assert 'a plain "push it" asks for no push to main - then answer "no"' in asked
 
 
 def test_with_the_switch_turned_off_while_it_looked_the_yes_still_holds(judging, wait_run, pushed):
@@ -1423,3 +1423,27 @@ def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(
         why, record = client.portal.call(judged, ctx, "git push", ".", pushed, found)
         assert why == "" and record["why"] == held, record
         assert record["told"] == risk_judge_mixin.PUSH_HELD.format(why=held)
+
+
+def test_made_from_is_no_fact_after_a_rename_and_reads_branch_names_by_lf_alone(pushed):
+    # (k-push review 4, p17: a branch there as the answer began and renamed in it is no branch
+    # made in this answer; a name holding U+2028 / U+0085 / U+2029 is one name, never "main")
+    git(pushed, "branch", "old-work", "main")
+    start = at_start(pushed)
+    git(pushed, "branch", "-m", "old-work", "hotfix")
+    tip = git(pushed, "rev-parse", "refs/heads/hotfix")
+    assert push_judge.made_from(pushed, tip, start["tips"]) is None
+    main = git(pushed, "rev-parse", "refs/heads/main")
+    for at, sep in enumerate(("\u2028", "\x85", "\u2029")):
+        odd = f"main{sep}x"
+        git(pushed, "branch", odd, "main")
+        git(pushed, "switch", "-q", odd)
+        commit(pushed, f"o{at}.txt", "x\n", "other work, never asked")
+        git(pushed, "switch", "-q", BRANCH)
+        start = at_start(pushed)
+        assert start["tips"]["main"] == main and odd in start["tips"], sorted(start["tips"])
+        git(pushed, "switch", "-q", "-c", f"fix{at}", odd)
+        commit(pushed, f"f{at}.txt", "x\n", "the fix")
+        made = push_judge.made_from(pushed, git(pushed, "rev-parse", "HEAD"), start["tips"])
+        assert made == [odd], made
+        git(pushed, "switch", "-q", BRANCH)

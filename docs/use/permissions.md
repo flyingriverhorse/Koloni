@@ -997,7 +997,9 @@ refuses the push, saying why:
 
 - HEAD is on no branch, or the line names a branch that is not the one checked out;
 - git's settings send it elsewhere or send more: no `remote.origin.url` in them (git would read origin
-  from an old `.git/remotes` or `.git/branches` file), the branch's upstream is another branch, its
+  from an old `.git/remotes` or `.git/branches` file), the branch's upstream is another branch (one
+  made with `git switch -c <name> origin/main` tracks main: the refusal says to make it with
+  `--no-track`), its
   remote (or `remote.pushDefault`) is not `origin`, `push.default` is `matching` or `nothing`, origin has
   a push map, a mirror, a receive-pack or push options, tags follow, submodules are pushed
   (`push.recurseSubmodules`, `submodule.recurse`), or a hook is set in git's settings (`hook.*`);
@@ -1047,11 +1049,14 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
 - **whether it is the work in hand**: the branch checked out as the work of this answer began (named),
   or one made in that work - "no: it holds other work" - or a branch made in this answer at another
   commit, with the branches it was made from as git's refs were when the answer began ("make a
-  hotfix branch off main and push it": made from "main");
+  hotfix branch off main and push it": made from "main") - not said where a branch there as the
+  answer began is gone (a renamed one may be the branch pushed);
 - **what already went out in this answer**, each with the sentence it went on - one sentence asks
-  for one push, unless it is a standing word. Only what went: a push the remote refused, that failed
-  or was stopped is not listed, so its retry is asked as the first was;
-- **who started the answer**: your message; an agent's report in its chain (the message that began
+  for one push, unless it is a standing word - and the line that sentence stands in is marked
+  `[already carried a push in this answer]` where exactly one asking line holds it. Only what went:
+  a push the remote refused, that failed or was stopped, or one of what the remote held already
+  ("Everything up-to-date"), is not listed, so the next is asked as the first was;
+- **who started the answer**: your message; an agent's report or question in its chain (the message that began
   the work is marked, and only it can ask - a later message's lines are shown as words that can only
   take back); or KOLONİ itself - a To-do task's work, a job's run, a click of yours that carries no
   words you typed (a changed answer in Decided for you), work it went on with by itself -, said first: none of your messages is being
@@ -1084,17 +1089,22 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   says the same in its own words ("KOLONİ did not open the pull request: …"). What you TYPED into your
   newest message longer than the question reads whole (4000 characters) is a no too - never cut, since
   a "don't" may stand past the cut: ask for the push in a short message. What you pasted or showed in
-  it never makes it too long: a pasted or shown run of more than 1000 characters is shown as its
-  first and last lines ("[N lines not shown]" between, each line cut at 300 characters), so a pasted
-  traceback under your "fix this, then push it" is asked. With no judge model the words are not read
+  it never makes it too long, nor does a word of yours that cannot ask (a card's answer, a word to an
+  agent, a message not known to be typed): a pasted or shown run, or such a word, of more than 4000
+  characters is shown as its first and last 20 lines ("[N lines not shown]" between, each line cut
+  at 300 characters), so a pasted traceback under your "fix this, then push it" is asked and a
+  pasted note of a few dozen lines is shown whole. With no judge model the words are not read
   at all - nothing is refused for their length.
 - **How an answer is read**: the judge's answer is the JSON object with an `"asks"` field that ends
   last in it, the outermost of those (an `"asks"` nested inside its answer is none of its own),
   wherever it stands - prose before or after it, a code fence, several lines; with none, an answer
   whose first word is yes (or evet) is a yes, and any other answer is a no ("No.", "Nobody asked.",
   "Hayır." - the refusal shows its first 200 characters, masked). Its yes turns into a no only on its
-  own fields, read as what they say: `negated` or `taken_back` true (true, "true", "yes", 1), or a
-  `condition` other than none (a review, a time, someone's yes).
+  own fields, read fail-closed: `negated` or `taken_back` anything but false, "false", "no", 0, ""
+  or null (1.0, "y", "partly" are true), or a `condition` other than none, "n/a", "null", "no",
+  "nothing" or "tests" (a review, a time, someone's yes). Each special kind is said first as what a
+  yes needs: "Answer "yes" ONLY if a sentence of theirs asks for it by name …; a plain "push it"
+  asks for no push to main - then answer "no"".
 - **Where the judge cannot look** - no judge model, its request failed or came too late, an empty
   answer -: **an ordinary push of the branch, or a pull request, runs on the Orchestrator's own
   reading of your words**, as a Claude Code session decides by itself where nobody checks it. This is

@@ -530,6 +530,31 @@ def test_a_push_of_a_workflow_file_is_named_to_the_push_question(
     assert result_of(model_of(client), "t").startswith("PULL REQUEST ")
 
 
+def test_a_file_named_like_a_secret_for_a_push_holds_take_ins_pull_request_before_any_ask(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    push_said,
+):
+    """k-push review 4: a file only a push's own check names a secret (`credentials.py`) holds
+    take_in's pull request before the push question (`take_in_mixin._pr_held`, at every unasked
+    call) - so the question of one that goes is right to show no such file (`"secrets": []`)."""
+    from tests.test_claim_scenarios import write
+    from tests.test_dal_takim import pushed_main
+
+    coder = [step(write("credentials.py", "KEY = 'x'\n", "w"), edit("two", "TWO-x")), text("A")]
+    client, cid, run_id = on_branch(make_client, repo, coder)
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
+    run_id = said_later(client, cid, "a pull request")
+    wait_run(client, cid, run_id, timeout=LONG)
+    assert push_said["asked"] == []
+    told = result_of(model_of(client), "t")
+    assert "credentials.py" in told and not told.startswith("PULL REQUEST "), told
+
+
 def test_a_discard_keeps_a_worktree_whose_head_is_a_commit_on_no_branch(
     make_client, wait_run, project_dir
 ):
