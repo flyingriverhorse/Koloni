@@ -212,7 +212,7 @@ class CandidatesMixin:
             changes, measured, asked = await asyncio.to_thread(
                 changes_of, self, child, copy, seeded[0], moved
             )
-            return await asyncio.to_thread(evidence_of, changes, False, measured, None, asked)
+            return await asyncio.to_thread(evidence_of, changes, False, measured, asked)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # (no evidence is no reason to lose the candidate's work)

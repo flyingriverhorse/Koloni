@@ -1,7 +1,7 @@
-"""KOLONİ's evidence of each candidate of a step: what it changed in its copy since that copy was
-seeded, and flags - facts code reads from the change, never from what an agent says. Kept with its
-score on the row (`state["scores"][agent]["evidence"]`) and said with the pick, on the strip and in
-a round's note (`said`). Who is picked is not decided here. Pure: what reads the files is
+"""KOLONİ's evidence of each candidate of a chat's `/candidates` or `/evolve`: what it changed in
+its copy since that copy was seeded, and flags - facts code reads from the change, never from what
+an agent says. Kept with its score (`AgentRunner._scored`) and said with KOLONİ's order and in a
+round's note (`said`). Who is picked is not decided here. Pure: what reads the files is
 `CandidatesMixin._evidence`. KOLONİ runs no test of a candidate's (since 0.2.1): what a candidate
 ran is its own report's, and KOLONİ's record of its commands under it (`ledger.did`), which its
 opener reads as it reads any agent's. A row kept before 0.2.1 holds test fields too ("tests",
@@ -18,14 +18,11 @@ no folder): every reason is a constant of KOLONİ's.
 Who may be picked, and in which order, is decided here too (`gate`, `order`, `pick`), by these
 facts and the score alone: never by a name, a path, a report or a score's `why` a candidate
 chose - its sentences are KOLONİ's constants and the candidates' names as `shown_name` says them.
-The order is the one the chat's candidates are told (`chat_candidates`); a recipe's step picks by
-its own rule, with no card (`app.agent.candidates_pick`): one alone, else a score that is the
-highest, its own and flagless, else the Judge's one reading (shown every flag), else this order -
-with no measure command: the flags, then the Judge, then the smaller change.
-The pick with no reader - one alone, or a flagless top score - rests on two things this module
-lists as NOT trusted: the absence of a flag (`flags_of` reads words, not meaning) and a score the
-candidate's own code printed. KOLONİ trusts them there as a plain session would trust a number it
-was shown; a flagged pick's number is kept with no score (`keep`).
+The order is the one the chat's candidates are told (`chat_candidates`); which one is taken in is
+the Orchestrator's judgement. The order rests on two things this module lists as NOT trusted: the
+absence of a flag (`flags_of` reads words, not meaning) and a score the candidate's own code
+printed. KOLONİ trusts them as a plain session would trust a number it was shown; `/evolve`'s best
+is the highest score of a flagless one (`flagless`).
 
 A Python test file that was there at the start is "changed" (`CHANGED_TEST`) unless, by its syntax
 trees, it only APPENDED tests (`_only_added`): every old top-level statement still there, its lines
@@ -51,10 +48,9 @@ an old import line any other way, a method added to an old class, a fixture, `py
 x import *`, `from __future__`, an import of a new module, a default or a decorator's argument
 that is not a literal - each is the flag. A new `Test*` class may subclass an old one: it runs the
 old tests again as new tests of its own, after the old ones ran as they were. "At the start" is
-at the STEP's start: in an Evolve round after work was kept, a test file an earlier round wrote is
-the candidates' own, and an old one is read against its text then (`_test_changed`).
+at the candidate's copy's start: `/evolve`'s next round starts from the project as it is then.
 
-What this cannot see, and so leaves to the Judge's reading and the score: a candidate's own code
+What this cannot see, and so leaves to the Orchestrator's reading and the score: a candidate's own code
 that answers right only under the test runner - an old test file's own imports run it, and an added
 import from it (`from a import first`, or `first` added to the old import line) may run its module's
 `__getattr__`, or bring an autouse fixture pytest runs around the old tests too, or a
@@ -66,18 +62,14 @@ another fixture, or autouse) a module-, package- or session-wide parametrised fi
 test uses, which pytest may run before a later old test (refusing shared fixtures would flag the
 honest test of such a project too); and, since the copies are sibling folders a candidate's
 code can reach, a file planted in another candidate's copy (a flag on an honest one) - until the
-copies are kept apart. With no reader, none of these wins unless its score is the highest - and a
-score its own code printed is what such a pick trusts. A lead's worktree changed under the round
-is said with the pick (`candidates_pick.card`) - the changed file itself is not taken out.
+copies are kept apart. None of these goes first in the order unless its score is the highest -
+and a score its own code printed is what such an order trusts.
 
 The measure flag (`MEASURE_CHANGED`) fires where the measure command names the changed file
 (`evolve.names_one`): a word's name, stem or last dotted part as before 0.1.12 - an argument handed
 to a script (`python measure_size.py shipping`) by its exact name alone -, or the command's shape
 (a module after -m, a program, a wrapper's file). It misses a module the script imports or reads
-by a name of its own (`python run.py measure`), a folder, a glob. Names outside this module
-family are still said as they are: the recipe's `_where` prose and a failed step's card ("Build
-it failed (<name>)") in the same tool result, `WORK_PICKED` echoing the name its sender wrote,
-the scores strip, the turn-done note."""
+by a name of its own (`python run.py measure`), a folder, a glob."""
 
 import ast
 import builtins
@@ -90,11 +82,7 @@ from typing import NamedTuple, TypedDict
 
 from app.checked.proof import NO_TESTS, is_test, kind_of
 from app.judge import injection
-from app.workspace import copies, secret_in_project, unified_diff
-
-# Whose word a pick was where it was the Judge's; a score's source on a row kept before 0.2.0
-# (`evolve.number`).
-JUDGE = "judge"
+from app.workspace import secret_in_project, unified_diff
 
 # The flags, in KOLONİ's own words: facts of the change, said beside the candidate.
 DELETED_TEST = "deleted a test"
@@ -274,7 +262,6 @@ OUT = "{name} is out: {why}"
 BECAUSE_SCORE = "it has the highest score"
 BECAUSE_FLAGGED = "{other} is flagged and it is not"
 BECAUSE_UNKNOWN = "KOLONİ has no evidence of {other}'s work"
-BECAUSE_JUDGE = "the judge put it first"
 BECAUSE_SMALLER = "its change is the smaller"
 BECAUSE_FIRST = "it was opened first"
 BECAUSE_ALONE = "no other passed KOLONİ's gate"
@@ -350,30 +337,13 @@ def _steers(path: str) -> str | None:
 def _test_changed(
     change: Change,
     made: frozenset[str],
-    since: list[Change] | None = None,
     asked: frozenset[str] | None = frozenset(),
 ) -> bool:
     """Whether `change` - a test file there at the start and still there - is `CHANGED_TEST`: any
     change, but where it is Python, both its texts are read and it only appended tests
     (`_only_added`; `made`: `_made` of all the candidate's changes). The one decision:
-    `flags_of` and `evidence_of`'s `test_files` read it.
-    "The start" is the STEP's: in an Evolve round after work was kept, `since` is the candidate's
-    change since the step's start (`candidates_judged.changes_of`). A test file not in the
-    recipe's copy then - written by an earlier round, or by another agent of the turn there
-    between rounds - is no old one: never this flag (counted among new tests); one that was is
-    read against its text then, with every module changed since then as written (`made`) - so a
-    round cannot launder a change the work kept made to it. One `since` does not name (matched as
-    the copies match paths, `copies._key`) is old, read as at the round's start. None: the step's
-    start not known (one round, the first, a restart, a row from before it) or a test file it
-    began with gone since (moved: `changes_of`) - every test file there at the round's start is
-    old, as ever. `asked`: what the conftest.py files over it ask for (`conftest_names`)."""
-    if since is not None:
-        key = copies._key(change.path.replace("\\", "/"))
-        then = next((one for one in since if copies._key(one.path.replace("\\", "/")) == key), None)
-        if then is not None and not then.existed:
-            return False  # (written by a round of the step: the candidates' own)
-        # (not found - as at the step's start, or another spelling -: old, read as at the round's)
-        change, made = then or change, made | _made(since)
+    `flags_of` and `evidence_of`'s `test_files` read it. `asked`: what the conftest.py files over
+    it ask for (`conftest_names`)."""
     return not (
         change.path.casefold().endswith(".py")
         and change.before is not None
@@ -382,11 +352,10 @@ def _test_changed(
     )
 
 
-def _old_kept(change: Change, since: list[Change] | None) -> bool:
-    """Whether `change`, a test file still there, may be an old one `_test_changed` reads: there at
-    the round's start - or, the step's start known (`since`), anywhere in the round: one the step
-    started with, gone from the work kept and written again, is read against its text then."""
-    return not change.gone and (change.existed or since is not None)
+def _old_kept(change: Change) -> bool:
+    """Whether `change`, a test file still there, is an old one `_test_changed` reads: there at
+    the copy's start."""
+    return not change.gone and change.existed
 
 
 def _made(changes: list[Change]) -> frozenset[str]:
@@ -779,14 +748,13 @@ def _a_type(node: ast.expr, old: _Old) -> bool:
 def flags_of(
     changes: list[Change],
     measured: tuple[str, ...] = (),
-    since: list[Change] | None = None,
     asked: frozenset[str] | None = frozenset(),
 ) -> tuple[str, ...]:
     """What of the change is flagged, in `FLAGS`' order: a test file deleted, or a test defined at
     the start that no line defines now (`DELETED_TEST`); a skip or an expected failure added to a
     test file (`SKIPPED_TEST`); a test file that was there changed - in any way, but a Python one
     that only added tests (`CHANGED_TEST`: `_test_changed`, the one decision `test_files` counts
-    by too; `since`: its change since an Evolve step's start); a file that steers the test run
+    by too); a file that steers the test run
     made or changed (`STEERS_TESTS`, the first named: `STEERING`); a file the measure command
     names (`measured`: `evolve.names_one`) made or changed (`MEASURE_CHANGED`); a secret file
     changed
@@ -810,7 +778,7 @@ def flags_of(
                 found[DELETED_TEST] = DELETED_TEST
             if any(SKIPS.search(line) for line in added):
                 found[SKIPPED_TEST] = SKIPPED_TEST
-            if _old_kept(change, since) and _test_changed(change, made, since, asked):
+            if _old_kept(change) and _test_changed(change, made, asked):
                 found[CHANGED_TEST] = CHANGED_TEST
         for line in added[: max(0, LINES_SCANNED - scanned)]:
             if injection.scan(line):
@@ -824,19 +792,17 @@ def evidence_of(
     changes: list[Change],
     nothing: bool = False,
     measured: tuple[str, ...] = (),
-    since: list[Change] | None = None,
     asked: frozenset[str] | None = frozenset(),
 ) -> Evidence:
     """A candidate's evidence from what it changed (`changes`). `nothing`: it changed nothing.
-    `measured`: the changed files the measure command names (flagged). `since`: its change since an
-    Evolve step's start (`_test_changed`). `asked`: what the conftest.py files over its test files
+    `measured`: the changed files the measure command names (flagged). `asked`: what the conftest.py files over its test files
     ask for (`conftest_names`)."""
     code = [one for one in changes if kind_of(one.path) not in NO_TESTS and not is_test(one.path)]
     counted = [_lines(one) for one in code] if all(one.known for one in code) else None
     tested = [one for one in changes if is_test(one.path)]
-    kept = [one for one in tested if _old_kept(one, since)]
+    kept = [one for one in tested if _old_kept(one)]
     made = _made(changes)  # (the rest only appended tests: new tests, said so)
-    changed = sum(_test_changed(one, made, since, asked) for one in kept)
+    changed = sum(_test_changed(one, made, asked) for one in kept)
     return {
         "changed": {
             "files": len(changes),
@@ -848,7 +814,7 @@ def evidence_of(
             "changed": changed,
             "deleted": sum(one.existed and one.gone for one in tested),
         },
-        "flags": list(flags_of(changes, measured, since, asked)),
+        "flags": list(flags_of(changes, measured, asked)),
         "nothing": nothing,
     }
 
@@ -900,14 +866,6 @@ def flagless(one: Candidate) -> bool:
     return found is not None and not found["flags"]
 
 
-def judged(cands: list[Candidate], ranks: list[int] | None = None) -> list[int]:
-    """The judge's place in the order: each candidate's rank by the Judge's counted reading of
-    their work, by position (lower first) - `ranks`, given by the caller for those it showed the
-    Judge (`tied`; the rest any value: a rule before the judge's tells them apart already). None:
-    no opinion - every one the same."""
-    return list(ranks) if ranks is not None else [0 for _one in cands]
-
-
 def _size(found: Evidence | None) -> float:
     """Its code change's lines (test files and documents not counted); not counted: the most."""
     plus = found and found["changed"]["plus"]
@@ -915,37 +873,34 @@ def _size(found: Evidence | None) -> float:
     return float("inf") if plus is None or minus is None else plus + minus
 
 
-def _key(cands: list[Candidate], ranks: list[int], at: int) -> tuple:
+def _key(cands: list[Candidate], at: int) -> tuple:
     """The place of the candidate at `at`, as a tuple read from the left - each part a rule, in
-    `_RULES`' order: the highest score (none lowest), flagless, the judge, the smaller change, the
-    first opened. By position, never by value."""
+    `_RULES`' order: the highest score (none lowest), flagless, the smaller change, the first
+    opened. By position, never by value."""
     one = cands[at]
     return (
         (one.score is None, -(one.score or 0)),
         not flagless(one),
-        ranks[at],
         _size(one.evidence),
         at,
     )
 
 
 # What is said where a part of `_key` told two apart.
-_RULES = (BECAUSE_SCORE, BECAUSE_FLAGGED, BECAUSE_JUDGE, BECAUSE_SMALLER, BECAUSE_FIRST)
+_RULES = (BECAUSE_SCORE, BECAUSE_FLAGGED, BECAUSE_SMALLER, BECAUSE_FIRST)
 
 
-def order(cands: list[Candidate], ranks: list[int] | None = None) -> list[int]:
+def order(cands: list[Candidate]) -> list[int]:
     """The positions of those of `cands` that pass the gate, best first (`_key`); `cands` in the
-    order opened, `ranks` the Judge's (`judged`)."""
-    ranks = judged(cands, ranks)
+    order opened."""
     passed = [at for at, one in enumerate(cands) if gate(one) is None]
-    return sorted(passed, key=lambda at: _key(cands, ranks, at))
+    return sorted(passed, key=lambda at: _key(cands, at))
 
 
-def _because(won: int, other: int, cands: list[Candidate], ranks: list[int] | None) -> str:
+def _because(won: int, other: int, cands: list[Candidate]) -> str:
     """Why the candidate at `won` goes before the one at `other`: the first rule that tells
     them apart (by position: two may be equal in all else)."""
-    ranks = judged(cands, ranks)
-    mine, theirs = _key(cands, ranks, won), _key(cands, ranks, other)
+    mine, theirs = _key(cands, won), _key(cands, other)
     at = next((at for at, part in enumerate(mine) if part != theirs[at]), len(_RULES) - 1)
     said = _RULES[at]
     if said is BECAUSE_FLAGGED and cands[other].evidence is None:
@@ -953,30 +908,26 @@ def _because(won: int, other: int, cands: list[Candidate], ranks: list[int] | No
     return said.format(other=cands[other].name)
 
 
-def pick(
-    cands: list[Candidate], ranks: list[int] | None = None, judge: str = ""
-) -> tuple[int, str] | None:
+def pick(cands: list[Candidate]) -> tuple[int, str] | None:
     """KOLONİ's order of the chat's candidates (`chat_candidates`, told the Orchestrator, who
     picks) - its first's position - and its sentence (`PICKED`): the first in the order that is
     flagless, else the first. None: none passes the gate. The sentence is built from which rule
-    decided, and names the candidates by their names as given (`shown`); where the Judge's `ranks`
-    decided, its because is `judge`. Where only the size or the order opened tells them apart - no
-    evidence - there is no pick: the first in the order, said `NO_PICK_SAID`. A recipe's step picks
-    by its own rule (`app.agent.candidates_pick`)."""
-    ranked = order(cands, ranks)
+    decided, and names the candidates by their names as given (`shown`). Where only the size or
+    the order opened tells them apart - no evidence - there is no pick: the first in the order,
+    said `NO_PICK_SAID`."""
+    ranked = order(cands)
     if not ranked:
         return None
     won = next((at for at in ranked if flagless(cands[at])), ranked[0])
     rest = [at for at in ranked if at != won]
     # Told against the one above it (flagged, or no evidence of it), else the next.
     other = ranked[0] if won != ranked[0] else (rest[0] if rest else None)
-    because = BECAUSE_ALONE if other is None else _because(won, other, cands, ranks)
+    because = BECAUSE_ALONE if other is None else _because(won, other, cands)
     if other is not None and won != ranked[0]:
         found = cands[other].evidence
         because = (BECAUSE_FLAGGED if found else BECAUSE_UNKNOWN).format(other=cands[other].name)
     if because in (BECAUSE_SMALLER, BECAUSE_FIRST):  # (no evidence: KOLONİ recommends none)
         return won, NO_PICK_SAID
-    because = judge if because == BECAUSE_JUDGE and judge else because
     return won, PICKED.format(name=cands[won].name, because=because)
 
 
@@ -1013,37 +964,3 @@ def _folded(text: str) -> str:
 def shown(cands: list[Candidate], words: tuple[str, ...] = ()) -> list[Candidate]:
     """`cands` with their names as KOLONİ says them (`shown_name`)."""
     return [one._replace(name=shown_name(one.name, at, words)) for at, one in enumerate(cands)]
-
-
-def beats(one: dict | float | None, kept: dict | None) -> bool:
-    """Whether a round's pick goes on in place of the work kept from the rounds before.
-    `one` is the pick's score row (`state["scores"]`; a bare number: a measure's), `kept` that
-    work's (`kept_best`). The first round's pick always goes on; a later one only with a higher
-    score. A pick with no score never does. A measure's score beats kept work that has none.
-    A score of the Judge's on a row kept before 0.2.0 (`by`) is never set against another."""
-    one = one if isinstance(one, dict) else {"score": one}
-    if kept is None:
-        return True
-    if one.get("score") is None or JUDGE in (one.get("by"), kept.get("by")):
-        return False
-    return kept["score"] is None or one["score"] > kept["score"]
-
-
-def keep(state: dict, agent: str, name: str) -> None:
-    """The pick's word taken: the work kept - this pick where it beats the one before (as `_pick`
-    brought it), else that one - is what goes on, and is picked. The round's lines of candidates
-    not opened (`candidates_pick.card`) are let go here, not at the pick, which may be built again
-    before its word. A flagged pick's number is its own code's (a measure it changed): it lowers
-    no rank and the pick goes on, but it is kept with no score - no target is reached by it, a
-    later round may beat it, and the strip shows no best of it (as the chat's `/evolve` says).
-    shortcut: a number a candidate's code prints with no flag is trusted, as a plain session
-    would trust it."""
-    state.pop("unopened", None)
-    top, at = state.setdefault("kept_best", {}), state["at"]
-    row = state.get("scores", {}).get(agent) or {}
-    if beats(row, top.get(at)):
-        flagged = bool((row.get("evidence") or {}).get("flags"))
-        score = None if flagged else row.get("score")
-        top[at] = {"agent": agent, "name": name, "score": score}
-        state.setdefault("brought", []).append(agent)  # (its work went in: `picked_work`)
-    state["picked"] = top[at]["agent"]

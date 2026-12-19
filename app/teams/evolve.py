@@ -1,18 +1,14 @@
-"""Score candidates with the project's measure command and pick the best.
-Several candidates (agents working on the same part) are each scored by a command the project
-names; this module reads a score from the command's output and says which candidate is best.
-Pure: what runs the command and what is done with the winner live in `app.agent`."""
+"""Score the chat's candidates with the project's measure command (`/candidates`, `/evolve`):
+this module reads a score from the command's output (`score_of`), says it (`number`) and tells
+whether the command names a file a candidate changed (`names_one`). Pure: what runs the command
+and what is done with its score live in `app.agent`."""
 
 import posixpath
 import re
 from pathlib import PurePosixPath
 
-from app.teams import candidates
-
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
-_SENTENCE = re.compile(r"(?<=[.!?])\s")
-# What KOLONİ's note of a round of candidates starts with: the next round's lead is given it
-# (`AgentRunner._noted_for_team`), and what notes stored before 0.1.12 start with.
+# What KOLONİ's note of a round of `/evolve` starts with (`chat_candidates.ROUND`).
 ROUND_RESULT = "Evolve round "
 
 
@@ -27,78 +23,13 @@ def score_of(output: str) -> float | None:
 
 
 NO_MEASURE = "no measure command"
-# A score of the Judge's on a row kept before 0.2.0, said after it (`table`, `number`).
-BY_JUDGE = " by the Judge"
 
 
-def number(score: float | None, by: str | None = None) -> str:
-    """A score as KOLONİ says it: "62", "62 by the Judge" (`by`: `candidates.JUDGE`), or "no
-    score"."""
-    if score is None:
-        return "no score"
-    return f"{score:g}{BY_JUDGE if by == candidates.JUDGE else ''}"
+def number(score: float | None) -> str:
+    """A score as KOLONİ says it: "62", or "no score"."""
+    return "no score" if score is None else f"{score:g}"
 
 
-def table(
-    scores: dict[str, float | None],
-    why: dict[str, str | None],
-    models: dict[str, str | None] | None = None,
-    evidence: dict[str, candidates.Evidence | None] | None = None,
-    by: dict[str, str | None] | None = None,
-) -> str:
-    """The candidates' scores as KOLONİ says them, best first.
-    For example "Coder 2: 85 · Coder: 70 · Coder 3: no score (no number)". `why` gives the reason a
-    candidate has no score. With `models`, each name is followed by its model: "Coder 2
-    (gpt-luna): 85". With `evidence`, each by KOLONİ's own words on it (`candidates.said`): "Coder
-    2: 85 - 1 file, +3 −0". `by`: a score's source where it is the Judge's
-    (`candidates.JUDGE`), said after it: "Coder 2: 85 by the Judge"."""
-
-    def shown(name: str) -> str:
-        return f"{name} ({model})" if models and (model := models.get(name)) else name
-
-    def told(name: str) -> str:
-        words = candidates.said((evidence or {}).get(name))
-        return f" - {words}" if words else ""
-
-    def whose(name: str) -> str:
-        return BY_JUDGE if (by or {}).get(name) == candidates.JUDGE else ""
-
-    return " · ".join(
-        f"{shown(name)}: {score:g}{whose(name)}{told(name)}"
-        if (score := scores[name]) is not None
-        else f"{shown(name)}: no score ({why.get(name) or 'none'}){told(name)}"
-        for name in best(scores)
-    )
-
-
-def measured(held: dict[str, dict], part: str, round_no: int) -> str | None:
-    """The candidates of a part's round that were measured so far, as the strip shows them.
-    The text is `table` with the models, made from what each row of `held` keeps. None when no
-    candidate of that `part` and `round_no` has been measured yet."""
-    mine = [
-        one
-        for one in held.values()
-        if one["part"] == part and one.get("round") == round_no and one.get("name")
-    ]
-    return (
-        table(
-            {one["name"]: one["score"] for one in mine},
-            {one["name"]: one.get("why") for one in mine},
-            {one["name"]: one.get("model") for one in mine},
-            {one["name"]: one.get("evidence") for one in mine},
-            {one["name"]: one.get("by") for one in mine},
-        )
-        or None
-    )
-
-
-def best(scores: dict[str, float | None]) -> list[str]:
-    """The candidates, best first: the highest score first, those with none last; of equal
-    ones, the first opened (`scores` is in the order they were opened)."""
-    return sorted(scores, key=lambda name: (scores[name] is None, -(scores[name] or 0)))
-
-
-# A command's words, and its parts a shell runs one after another (`_named`).
 _WORD = re.compile(r"[^\s\"'`;&|()<>$]+")
 _PARTS = re.compile(r"[;&|\n]+")
 # Words that run the next word as a program or script; `import`, `from`: code given with -c.

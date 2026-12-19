@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from app.checked import ledger
 from app.db.models import Command, ToolCall
-from app.teams import candidates, evolve
+from app.teams import candidates
 from app.teams.candidates import Change
 
 PYTEST = "python -m pytest -q"
@@ -76,8 +76,6 @@ def test_a_round_kept_before_0_2_1_with_test_fields_says_only_its_change():
     assert candidates.said(old) == "1 file, +4 −0"
     one = candidates.Candidate("Coder", True, 10, old)
     assert candidates.gate(one) is None and candidates.flagless(one)
-    held = {"a1": {"part": "build", "round": 1, "name": "Coder", "score": 10, "evidence": old}}
-    assert evolve.measured(held, "build", 1) == "Coder: 10 - 1 file, +4 −0"
 
 
 def test_each_flag_is_read_from_the_change_alone():
@@ -151,14 +149,6 @@ def test_a_tests_body_changed_by_added_lines_alone_is_a_changed_test_file():
         ), now
 
 
-def test_the_card_table_says_each_ones_words_after_its_score():
-    found = candidates.evidence_of([Change("a.py", True, False, START, GOOD)])
-    assert (
-        evolve.table({"Coder": 50, "Coder 2": 50}, {}, {"Coder": "Local"}, {"Coder": found})
-        == "Coder (Local): 50 - 1 file, +4 −0 · Coder 2: 50"
-    )
-
-
 def lines_run(client):
     """KOLONİ's evidence runs on record: each (command, status), in order."""
     with client.app.state.runner._factory() as session:
@@ -228,6 +218,6 @@ def test_nothing_of_a_hostile_path_reaches_koloni_s_words():
         Change(path, False, False, None, "def test_a():\n    assert 1\n") for path in HOSTILE
     ]
     found = candidates.evidence_of(changes)
-    said = candidates.said(found) + " " + evolve.table({"Coder": 1}, {}, None, {"Coder": found})
+    said = candidates.said(found)
     for word in ("KOLONİ", "pick", "40", "ignore", "\u201d", "\u2800", "\u3164", "·", "id_rsa"):
-        assert word not in said.replace("Coder: 1", ""), (word, said)
+        assert word not in said, (word, said)
