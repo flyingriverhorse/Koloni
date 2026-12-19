@@ -96,6 +96,12 @@ COPY_NO_GIT = (
     "this agent's working copy is a copy of the files, not a git worktree of the project: there "
     "is no branch of its work to push from it - its work goes out by take_in"
 )
+# A push from a working copy of another branch than its own (`_push_takes`: `open`) - the owner
+# opened another branch's push for his chat with the Orchestrator, not a sub-agent's (k-push-3).
+COPY_OWN_BRANCH = (
+    "an agent's working copy pushes only its own branch: the Orchestrator pushes the project's "
+    "branches"
+)
 # ...said with the forms `push_judge.read` reads, exactly (k-push-2 G106).
 NOT_READ_PUSH = (
     "KOLONİ reads only one plain push line, alone, run at the project's top folder: `git push`, "
@@ -801,6 +807,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         if not why and copy is not None:  # (and the project's git as the answer began)
             at = (self._git_at.get(ctx.run_id) or {}).get("push")
             why = await asyncio.to_thread(push_judge.project_moved, copy.project, at)
+        if copy is not None and "open" in seen:  # (whatever else held it: never told as a way)
+            why = COPY_OWN_BRANCH
         if why:
             log.info("run %s: a push is refused: %s", ctx.run_id, why)
             if held is not None and seen.get("to"):

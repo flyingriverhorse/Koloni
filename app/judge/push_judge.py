@@ -383,11 +383,13 @@ MAIN_HELD = "it pushes main, master or origin's default branch"
 
 def _pushed(
     root: Path, exe: str, word: str, start: dict, main: bool, seen: dict | None
-) -> tuple[str, str, str, set[str]]:
-    """`refused`'s branch: the one HEAD is on, the one pushed (HEAD's for no word or HEAD, else the
-    one named), its commit, and main, master and origin's default as it is now and as it was when
+) -> tuple[str, str, set[str]]:
+    """`refused`'s branch: the one pushed (HEAD's for no word or HEAD, else the one named), its
+    commit, and main, master and origin's default as it is now and as it was when
     the answer began (`start`: `refs/remotes/origin/HEAD` is a file anything may write) - `seen`
-    named the branch pushed once it is read (a hold then names it: `push_ask.not_pushed`).
+    named the branch pushed once it is read (a hold then names it: `push_ask.not_pushed`), and the
+    branch HEAD is on where it is another (`open`, "" detached: a working copy's push of a branch
+    not its own is held for it - `RiskJudgeMixin._push_takes`).
     git.Refused saying why: HEAD on no branch for a bare push (`DETACHED`), main by any of its names
     where it is not asked for (`main`, `MAIN_HELD`), no such branch with a commit (`NO_BRANCH`)."""
     head = _ref(root, exe, "HEAD", "refs/heads/")
@@ -397,12 +399,13 @@ def _pushed(
     held = {*PROTECTED, start["default"].casefold(), _default(root, exe).casefold()}
     if not main and branch.casefold() in held:
         raise git.Refused(MAIN_HELD)
-    if seen is not None:
+    if seen is not None:  # (and the branch open, where it pushes another: on a hold too)
         seen.update(branch=branch, remote="origin", to=branch)
+        seen.update({"open": head} if head != branch else {})
     _plain_name(root, exe, f"refs/heads/{branch}")
     if not (tip := _tip(root, exe, branch)):
         raise git.Refused(NO_BRANCH.format(name=branch))
-    return head, branch, tip, held
+    return branch, tip, held
 
 
 def project_moved(project: Path, start: dict | None) -> str:
@@ -452,7 +455,7 @@ def refused(
         return f"KOLONİ's environment sets {named}: the push would read another repository"
     try:
         exe, folder = git.repository(root)
-        head, branch, tip, held = _pushed(root, exe, word, start, main, seen)
+        branch, tip, held = _pushed(root, exe, word, start, main, seen)
         if _symbolic(root, exe, f"refs/heads/{branch}"):
             return SYMBOLIC.format(ref=f"refs/heads/{branch}")
         if why := _redirects(_config(root, exe, folder), branch):
@@ -477,10 +480,9 @@ def refused(
         seen.update(root=str(root), branch=branch, tip=tip, remote="origin", to=branch)
         seen.update(url=_shown(url), at_remote=sent.get("at_remote", ""), address=address_id(url))
         seen.update(force=force, main=branch.casefold() in held)
-        # (another branch than the one open: the question says so, `moved` reads HEAD by it)
-        seen.update({"open": head} if head != branch else {})
-        # (what origin itself says it lacks, once asked; before, none - the question reads the
-        # subjects this repository's refs of origin lack: `JudgeMixin._push_described`)
+        # (`open` is `_pushed`'s: the question says so, `moved` reads HEAD by it. What origin
+        # itself says it lacks, once asked; before, none - the question reads the subjects this
+        # repository's refs of origin lack: `JudgeMixin._push_described`)
         seen.update({"commits": sent["commits"]} if "commits" in sent else {})
     return why
 

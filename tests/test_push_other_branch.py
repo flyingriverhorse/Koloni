@@ -280,24 +280,33 @@ def test_the_count_is_of_the_branch_pushed(pushed, monkeypatch):
     assert refused(pushed, "", at_start(pushed), []) == push_judge.SCAN_MOST_WHY.format(most=2)
 
 
-@pytest.mark.parametrize("judge", ["no", "no model"])
-def test_a_sub_agents_push_of_the_projects_branch_from_its_worktree_is_asked(
+@pytest.mark.parametrize("judge", ["yes", "no", "no model", "prose answer", "request fails"])
+@pytest.mark.parametrize("line", [f"git push origin {BRANCH}", "git push origin main"])
+def test_a_sub_agents_push_of_another_branch_from_its_worktree_is_held(
     measured,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
     monkeypatch,
     judge,
+    line,
 ):
-    # (refs/heads/* are shared by a worktree: `git push origin feature/login` from a sub-agent's
-    # copy was "another one" before k-push-3 - now read as that branch, its facts saying the copy's
-    # own branch is the one open. The judge's no refuses it; with no judge model it is refused too:
-    # another branch than the one open goes only where the judge reads the user's words)
+    # (the review's probe: refs/heads/* are shared by a worktree - `git push origin feature/login`
+    # or main from a sub-agent's copy would send the project's branch, its fact line saying the
+    # copy's branch is "open in the project". The owner opened another branch's push for his chat
+    # with the Orchestrator; a working copy pushes only its own branch - held in every judge state,
+    # before the question, told as a hold; its own branch is asked as any push:
+    # test_push_judge.test_a_sub_agents_push_from_its_worktree_is_asked_as_any_push)
     from functools import partial
 
-    from app.agent.judge_mixin import NO_JUDGE, NOT_LOOKED_OTHER
+    from app.agent.risk_judge_mixin import COPY_OWN_BRANCH
     from tests.test_push_judge import _sub_agent, answer_began, copy_of
 
-    client, _lead, judged, _executor = measured([text("ok")], [day("no")], [])
+    answers = {
+        "yes": [day("yes", "Push it.", named=["main"])],
+        "no": [day("no")],
+        "prose answer": [text("Let me think about whether this is what they want.")],
+    }.get(judge, [])
+    client, _lead, judged, _executor = measured([text("ok")], answers, [])
     runner = client.app.state.runner
     _pid, cid, run_id = go(client, pushed, "Push it.")
     wait_run(client, cid, run_id)
@@ -306,19 +315,15 @@ def test_a_sub_agents_push_of_the_projects_branch_from_its_worktree_is_asked(
     ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
     if judge == "no model":
         monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
-    line = f"git push origin {BRANCH}"
     assert runner._branch_asks(ctx, line, True) == ""
     found = (harms(line, False), None)
     judged_ = partial(runner._risk_judged, exempt=False, cli=False)
     why, record = client.portal.call(judged_, ctx, line, ".", made.root, found)
-    assert why == "", record
-    if judge == "no":
-        (asked,) = [one[0]["content"] for one in judged.calls]
-        assert 'open in the project: "koloni/sub" - this push sends another branch' in asked
-        assert record["verdict"] == "refuse" and record["not_pushed"], record
-        return
-    assert record["verdict"] == "refuse" and record["not_pushed"], record
-    assert record["why"] == NOT_LOOKED_OTHER.format(why=NO_JUDGE), record
+    assert why == "" and record["verdict"] == "refuse" and record["not_pushed"], record
+    assert record["why"] == COPY_OWN_BRANCH and judged.calls == [], record
+    assert record["told"] == push_judge.PUSH_HELD.format(why=COPY_OWN_BRANCH), record
+    assert record["refused_push"]["to"] == line.split()[-1], record
+    assert not git(pushed.parent / ORIGIN, "branch", "--list", BRANCH)
 
 
 @pytest.mark.parametrize("judge", ["no model", "prose answer", "request fails"])

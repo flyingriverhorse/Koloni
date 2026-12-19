@@ -946,7 +946,7 @@ The same table holds whether you are there or not: work you leave running meets 
 |---|---|---|
 | A secret or a token, `.koloni/`, a file that steers agents (but an append by redirection, `echo … >> AGENTS.md`: the last row), git's settings, the filter driver, a send off this machine (but a push), a delete out of the project, a stop by name past the plain one in the project, a line KOLONİ cannot read | Card | Card |
 | A push KOLONİ reads - of your branch or another by its name, a force push (of main too), to main, a tag, a delete, another remote ([which](#a-push-of-your-feature-branch)) - and a pull request | [One key](#two-keys-for-a-push): the push question's yes runs it, its no refuses it and tells the agent why; where the judge cannot look, an ordinary push of the branch runs on the Orchestrator's own reading, said on its record (a force push, main, a tag, a delete or another remote is refused) | Card |
-| A push KOLONİ cannot read (`--mirror`, `--all`, `HEAD:main`, `refs/heads/main`, a chain), one in a sub-folder, a CLI's own push, one from an agent's working copy | Refused, the agent told why (use the git tool's push; an agent's work goes out by `take_in`) | Card |
+| A push KOLONİ cannot read (`--mirror`, `--all`, `HEAD:main`, `refs/heads/main`, a chain), one in a sub-folder, a CLI's own push, one from an agent's working copy where git holds none of its work, or one from an agent's working copy of another branch than its own (`git push origin main`, or your branch, from its worktree: "an agent's working copy pushes only its own branch: the Orchestrator pushes the project's branches") | Refused, the agent told why (use the git tool's push; an agent's work goes out by `take_in`) | Card |
 | Reading, ordinary work | Runs | Runs |
 | A plain delete or throw-away in the folder ([above](#what-the-judge-decides-in-place-of-the-list)) | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me) | Card |
 | Anything else | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me); every judge refused for want of room: runs, as with the judge off ([above](#full-autos-judge)) | Runs - a hidden program (`bash -c`, `python -c`, `npx`), an install into the project, an edit of `AGENTS.md` too ([known limits](../reference/known-limits.md#work-while-youre-away)) |
@@ -1208,7 +1208,11 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
 
 Everything else is the judge model's reading of your words and of the facts shown to it. A push a
 sub-agent makes from its own branch worktree is asked the same question as the Orchestrator's, its
-look, pin and what it sends read in that worktree.
+look, pin and what it sends read in that worktree. Only its own branch: a push of another branch from
+its worktree - your branch, or main, which a worktree shares with the project - is refused before
+any question, whatever the judge would say ("an agent's working copy pushes only its own branch: the
+Orchestrator pushes the project's branches"); the Orchestrator's own push of another branch in the
+project is asked.
 
 **A pull request** goes on the same question: `take_in`'s way `pull_request` - a push of the work's
 branch to origin as one commit, and `gh pr create` - and the git tool's `pull_request`. The question is
