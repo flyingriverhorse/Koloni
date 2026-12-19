@@ -172,6 +172,50 @@ def test_a_force_push_with_a_leases_value_goes_as_kolonis_own_pinned_push(
     assert f"--force-with-lease=refs/heads/{BRANCH}:{held} origin " in record["ran_as"], record
 
 
+def test_a_lease_on_a_commit_origin_is_not_at_is_refused_as_git_would(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (security review S3: origin moved to B, B in the branch's reflog - pulled, then reset away;
+    # git refuses the typed lease on A as stale, KOLONİ's own push would lease on B and overwrite it)
+    from tests.test_full_auto_judge_classes import your_push_it
+
+    git(pushed, "push", "-q", "origin", BRANCH)
+    a = git(pushed, "rev-parse", "HEAD")
+    commit(pushed, "b.py", "b = 1\n", "b")
+    git(pushed, "push", "-q", "origin", BRANCH)
+    git(pushed, "reset", "-q", "--hard", a)
+    git(pushed, "commit", "-q", "--amend", "-m", "login, reworded")
+    line = f"git push --force-with-lease=refs/heads/{BRANCH}:{a} origin {BRANCH}"
+    assert push_judge.read(line).lease == a
+    client, lead, _judged, executor = measured([cmd(line), text("left")], [your_push_it()], [])
+    _, cid, run_id = go(client, pushed, "Force push it.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    stale = push_judge.LEASE_STALE.format(name=BRANCH)
+    assert (ran["status"], ran["judged"]["why"]) == ("refused", stale), ran
+    assert executor.started == [] and not sent_on_word(pushed)
+    assert lead.calls[1][-1]["content"] == push_judge.PUSH_AGAIN.format(why=stale)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "git push\t--force-with-lease=x:abc\torigin\tx",
+        "git push\n--force-with-lease=x origin x",
+        "git push --force-with-lease=x origin\nx",
+        "git push\u2028--force-with-lease=x origin x",
+        "git push\u00a0--force-with-lease=x origin x",
+    ],
+)
+def test_a_lease_s_value_changes_nothing_else_of_how_a_line_is_read(line):
+    # (security review S3: `_leased` split and rejoined the line - a tab or a line break the plain
+    # reading refuses came out as spaces; the same line with a plain lease is not read either)
+    assert push_judge.read(line) is None, line
+    plain = push_judge._LEASE.sub("--force-with-lease", line)
+    assert push_judge.read(plain) is None, plain
+
+
 # --- G104: the answer's end says what was not pushed -------------------------------------------
 
 

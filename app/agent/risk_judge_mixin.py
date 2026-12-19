@@ -816,7 +816,16 @@ class RiskJudgeMixin(JudgeRoomMixin):
             )
         else:
             why = await asyncio.to_thread(
-                push_judge.refused, root, read.word, start, needles, seen, read.force, True, remote
+                push_judge.refused,
+                root,
+                read.word,
+                start,
+                needles,
+                seen,
+                read.force,
+                True,
+                remote,
+                read.lease,
             )
         if not why and copy is not None:  # (and the project's git as the answer began)
             at = (self._git_at.get(ctx.run_id) or {}).get("push")

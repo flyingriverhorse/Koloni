@@ -987,7 +987,9 @@ Which lines - one line, nothing else on it: `git push`, `git push origin`, `git 
 branch checked out, never a name git may read as another ref (`heads/main`, `refs/heads/x`); a force
 push of it (`git push --force-with-lease origin <branch>`, `-f`, `--force`; a lease's value of that very
 branch, `--force-with-lease=<branch>:<sha>` or `=refs/heads/<branch>:<sha>`, is read as the plain lease -
-KOLONİ's own push leases on what origin holds as it looks); `git push [-u] origin main`;
+KOLONİ's own push leases on what origin holds as it looks - and refused, as git would refuse it as
+stale, where origin's branch is not at that commit: "origin's <branch> is not at the commit the line
+leases on - git would refuse such a push as stale: fetch, look at what origin holds now, and push again"); `git push [-u] origin main`;
 and a delete, a tag and a branch to another remote in the shapes [below](#two-keys-for-a-push). A force
 push of main or master is read in no form: push it yourself. Any other
 push line is refused, the agent told the forms KOLONİ reads (or the git tool's push, which never

@@ -143,27 +143,29 @@ class Push(NamedTuple):
     remote: str = "origin"
     tag: str = ""
     delete: bool = False
+    lease: str = ""  # (the commit a lease's value names, `_leased`: origin's branch must be at it)
 
 
 # A lease's value a force push names (`--force-with-lease=<branch>[:<sha>]`, `refs/heads/` before
-# the branch or not): read as the plain `--force-with-lease` (`_leased`).
+# the branch or not), standing as a word of its own: read as the plain `--force-with-lease`, its
+# sha kept (`_leased`).
 _LEASE = re.compile(
-    r"--force-with-lease=(?:refs/heads/)?([A-Za-z0-9][A-Za-z0-9._/-]*)(?::[0-9a-f]+)?"
+    r"(?<!\S)--force-with-lease=(?:refs/heads/)?([A-Za-z0-9][A-Za-z0-9._/-]*)(?::([0-9a-f]+))?(?!\S)"
 )
 
 
-def _leased(line: str) -> str:
+def _leased(line: str) -> tuple[str, str]:
     """`line` with a lease's value taken out (`_LEASE`), where the lease is of the very branch the
-    line ends with (k-push-2 G106): KOLONİ's own push leases on what the remote held as it looked
-    (`pinned`), never on the value given - harmless to drop, and the line is then read as any. Any
-    other line as it is."""
+    line ends with (k-push-2 G106), and the commit it names ("" none): KOLONİ's own push leases on
+    what the remote held as it looked (`pinned`), and that must be the commit named
+    (`LEASE_STALE`, `refused`). Only that word of the line changes - the rest is read as it
+    stands (a line break or a tab in it is no plain line). Any other line as it is."""
     words = line.split()
-    found = [
-        at for at, one in enumerate(words) if (m := _LEASE.fullmatch(one)) and m[1] == words[-1]
-    ]
+    found = [one for one in _LEASE.finditer(line) if words and one[1] == words[-1]]
     if len(found) != 1:
-        return line
-    return " ".join("--force-with-lease" if at == found[0] else one for at, one in enumerate(words))
+        return line, ""
+    one = found[0]
+    return line[: one.start()] + "--force-with-lease" + line[one.end() :], one[2] or ""
 
 
 def read(line: str) -> Push | None:
@@ -171,7 +173,10 @@ def read(line: str) -> Push | None:
     branch (`forced`), or a plain one of main or master by name (`git push [-u] origin main`) -
     None for any other line, a card. Whether a bare push sends main is the repository's to say
     (`refused`). A lease's value is read as the plain option (`_leased`)."""
-    line = _leased(line)
+    line, lease = _leased(line)
+    if lease:  # (a lease's commit stays with the force push it is of)
+        read_ = read(line)
+        return read_._replace(lease=lease) if read_ is not None and read_.force else None
     if (word := forced(line)) is not None:
         return Push(word, True, False)
     if (word := shape(line)) is not None:
@@ -375,6 +380,7 @@ def refused(
     force: bool = False,
     main: bool = False,
     remote: bool = True,
+    lease: str = "",
 ) -> str:
     """Why a plain push (`shape`'s `word`) run at the project's top `root` stays the list's card; ""
     for none: its branch (`_branch`) and its commit, git's config (`_redirects`), what changed
@@ -419,6 +425,7 @@ def refused(
             if remote
             else ""
         )
+        why = why or (_stale(lease, sent, branch) if remote else "")
         held = {*PROTECTED, start["default"].casefold(), _default(root, exe).casefold()}
     except git.Refused as exc:
         return str(exc) or "git did not answer"
@@ -478,6 +485,7 @@ def refused_special(
             if remote and push.delete
             else ""
         )
+        why = why or (_stale(push.lease, sent, push.word) if remote and sends else "")
         tip = _tip(root, exe, head)
     except git.Refused as exc:
         return str(exc) or "git did not answer"
@@ -1125,12 +1133,19 @@ ORIGIN_AHEAD_BASE = (
     "counted - fetch first, and push again"
 )
 ORIGIN_HOLDS_NONE = "origin holds none of the branch, main, master or its default branch"
+# A force push whose lease names a commit origin's branch is not at, as KOLONİ looked (`_stale`):
+# git would refuse the line as typed - KOLONİ's own push would lease on what origin holds now
+# (k-push-2 review S3: a commit pulled, then reset away, is in the branch's reflog).
+LEASE_STALE = (
+    "origin's {name} is not at the commit the line leases on - git would refuse such a push as "
+    "stale: fetch, look at what origin holds now, and push again"
+)
 # The holds of this module whose why says how to send the push (`tells_a_way`, `PUSH_AGAIN`).
 _WAYS = (OTHER_UPSTREAM, CONFIG_MOVED, MOVED_PUSH)
 _AHEAD = re.compile(
     "|".join(
         re.escape(one.split("{name}")[0]) + r"\S+" + re.escape(one.split("{name}")[1])
-        for one in (ORIGIN_AHEAD, ORIGIN_AHEAD_BASE)
+        for one in (ORIGIN_AHEAD, ORIGIN_AHEAD_BASE, LEASE_STALE)
     )
 )
 
@@ -1140,6 +1155,14 @@ def tells_a_way(why: str) -> bool:
     origin ahead (`_AHEAD`, the whole sentence - "origin's branch has commits this branch never
     held" is a hold)."""
     return why in _WAYS or _AHEAD.fullmatch(why) is not None
+
+
+def _stale(lease: str, sent: dict, branch: str) -> str:
+    """Why a force push's lease (`Push.lease`: a commit, or the start of one) does not hold on what
+    origin itself said its branch is at (`sent["at_remote"]`, `_sends`'s) - "" where it holds or
+    names none."""
+    at = str(sent.get("at_remote") or "")
+    return LEASE_STALE.format(name=branch) if lease and not (at and at.startswith(lease)) else ""
 
 
 def _not_here(listed: dict[str, str], names: tuple[str, ...]) -> str:
