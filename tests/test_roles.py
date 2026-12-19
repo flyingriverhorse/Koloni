@@ -72,10 +72,7 @@ def test_built_in_roles_match_the_design():
         "SEO specialist",
         "Copywriter",
         "Accessibility reviewer",
-        # the candidates' Judge: asked in one request, it opens and reads nothing
-        "Judge",
     ]
-    assert tools["Judge"] == []
     assert tools["Lead"] == list(ALL_TOOLS)
     assert tools["Planner"] == READ + [
         "spawn_agent",
@@ -219,7 +216,6 @@ def test_built_in_roles_match_the_design():
         "SEO specialist": "build",
         "Copywriter": "build",
         "Accessibility reviewer": "check",
-        "Judge": "plan",  # (never "check": it is no one who checks at "Who checks?")
     }
 
 
@@ -231,8 +227,8 @@ def test_built_in_roles_exist_after_startup(client):
     listed = client.get("/api/roles").json()
     # (Then migration 0103's two experts: the user's own roles.)
     assert [r["name"] for r in listed] == [*BUILTIN_ROLES, "MLflow expert", "Databricks expert"]
-    assert len(BUILTIN_ROLES) == 32
-    assert all(r["builtin"] and not r["created_by_agent"] for r in listed[:32])
+    assert len(BUILTIN_ROLES) == 31
+    assert all(r["builtin"] and not r["created_by_agent"] for r in listed[:31])
     assert roles(client)["Reviewer"]["tools"] == [
         *READ,
         "run_command",
@@ -483,127 +479,25 @@ def test_a_users_role_and_any_other_built_in_one_are_the_users(client):
     )
 
 
-def test_a_ready_recipe_whose_role_is_off_is_refused_with_why_as_it_starts(
-    make_client, wait_run, project_dir
-):
-    """With the Debugger off, the ready Bugfix cannot open its first step: the spawn call that
-    would start it fails and says why, and where the user changes it - no new check, the recipe's
-    own (`AgentRunner._start_runs`)."""
-    from tests.conftest import ready_recipe
-    from tests.test_chat_flow import text
-    from tests.test_chat_teams_scenarios import OWN, teams_of
-    from tests.test_recipe_run_scenarios import LEAD, by_call, manual
-    from tests.test_spawn import opens
+def test_a_role_that_is_off_opens_only_where_the_users_message_names_it():
+    """The user, 26 Nov (0.2.1: no teams): any role that is on opens; one that is off only where
+    the turn's own message names it; the Lead and the Planner always."""
+    from app.db.models import Role
+    from app.teams.roles import closed
 
-    client, _model = make_client({"Lead": opens(LEAD), LEAD: [text("could not")]})
-    bugfix = ready_recipe(client, "Bugfix")
-    debugger = roles(client)["Debugger"]
-    assert (
-        client.patch(
-            f"/api/roles/{debugger['id']}", json={"enabled": False}, headers=OWN
-        ).status_code
-        == 200
-    )
-    cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], bugfix))
-    snap = wait_run(client, cid, run_id)
-    ((status, said),) = by_call(snap)
-    assert status == "failed", said
-    assert "the Bugfix recipe of Web app cannot run" in said, said
-    assert "no role that is on to open" in said and "Agents page" in said, said
-    # (Its row never started: no step strip, only the Orchestrator's failed call and its answer.)
-    assert snap["conversation"]["teams"][0]["state"] is None
+    def role(name, enabled=True, builtin=True):
+        return Role(name=name, builtin=builtin, enabled=enabled)
+
+    off = "the Scribe role is off: it is opened only when the user names it in their message"
+    assert closed(role("Coder"), frozenset()) is None
+    assert closed(role("Scribe", False, False), frozenset()) == off
+    assert closed(role("Scribe", False, False), frozenset({"scribe"})) is None
+    assert closed(role("Planner", False), frozenset()) is None
+    assert closed(role("Lead", False), frozenset()) is None
 
 
-def test_where_the_lead_decides_its_picks_are_no_fence_for_a_built_in_role():
-    """The user, 26 Nov: in a chat the Orchestrator picks the teams of, any built-in role opens
-    beside them; a role of the user's own keeps to them, none opens only in teams it may not
-    pick, and Manual keeps to the teams as before."""
-    from app.db.models import Role, Team
-    from app.teams.roles import Door, closed
-
-    web, quality = (
-        Team(name="Web app", lead_may_pick=True),
-        Team(name="Quality", lead_may_pick=True),
-    )
-    docs = Team(name="Docs", lead_may_pick=False)
-
-    def role(name, builtin, *teams):
-        return Role(name=name, builtin=builtin, enabled=True, teams=list(teams))
-
-    def why(one, door):
-        said = closed(one, door, frozenset())
-        return said and said.split(" (")[0].split(" role ")[1]
-
-    picked, unpicked, manual = Door([web], lead=True), Door([], lead=True), Door([web])
-    only = "is only in teams the Orchestrator may not pick"
-    outside = "is neither in nor the lead of any of this chat's teams"
-    cases = [  # (picked, before the pick, Manual)
-        (role("Coder", True, web, quality), [None, None, None]),
-        (role("Architect", True), [None, None, outside]),
-        (role("Security reviewer", True, quality), [None, None, outside]),
-        (role("Translator", True, docs), [only, only, outside]),
-        (role("Forager", False, quality), [outside, None, outside]),
-        (role("Helper", False), [outside, None, outside]),
-        (role("Scribe", False, docs), [only, only, outside]),
-        (role("Pair", False, web), [None, None, None]),
-    ]
-    for one, wanted in cases:
-        assert [why(one, door) for door in (picked, unpicked, manual)] == wanted, one.name
-    # Named in the user's message, any role opens - whatever its teams.
-    assert closed(role("Scribe", False, docs), picked, frozenset({"scribe"})) is None
-    # A team's lead is no member of its team, but its own (G27, live: "the Backend / API lead role
-    # is in none of this chat's teams (Web app, Backend / API)").
-    lead = Role(id="r-web-lead", name="Web app lead", builtin=False, enabled=True, teams=[])
-    web.lead_role_id = lead.id
-    assert [why(lead, door) for door in (picked, manual)] == [None, None]
-
-
-def test_title_of_names_the_lead_and_a_teams_lead_for_people_only():
-    # K-isimler: the role's own name stays "Lead"; a team's lead reads by its team.
+def test_title_of_names_the_lead_for_people_only():
+    # K-isimler: the role's own name stays "Lead".
     assert title_of("Lead") == "Orchestrator"
-    assert title_of("Docs lead", "Docs") == "Docs lead"
     assert title_of("Docs lead") == "Docs lead"
     assert title_of("Coder 2") == "Coder 2"
-    assert title_of("Lead", "Web app") == "Web app lead"
-
-
-def test_a_tester_without_run_commands_at_a_ready_recipes_test_step_checks_by_reading(
-    make_client, wait_run, project_dir
-):
-    """Its tile is the user's: unticked, the Tester checks by reading, and its lead is told no
-    "no test run of its own" of it (`_ran_nothing`: it could run none); nothing else marks it
-    either, and the row ends done (the guide says so: docs/agents/roles.md, Tools)."""
-    from tests.fakes import ScriptedExecutor
-    from tests.kept_helpers import OWN
-    from tests.test_chat_flow import text
-    from tests.test_recipe_proof_scenarios import (
-        BACKEND,
-        NONE,
-        REPRO,
-        WEB,
-        agent,
-        bugfix_run,
-        no_test_run,
-        opened,
-        scripts,
-        told,
-    )
-    from tests.test_recipe_run_scenarios import by_call
-    from tests.test_spawn import led_by
-
-    client, _model = led_by(make_client, BACKEND, WEB)(
-        scripts([text(NONE)]), executor=ScriptedExecutor([REPRO])
-    )
-    tester = roles(client)["Tester"]
-    without = [one for one in tester["tools"] if one != "run_command"]
-    assert (
-        client.patch(f"/api/roles/{tester['id']}", json={"tools": without}, headers=OWN).status_code
-        == 200
-    )
-    cid, run_id = bugfix_run(client, project_dir)
-    snap = wait_run(client, cid, run_id)
-    assert opened(snap) == ["Debugger", "Coder", "Tester", "Reviewer"], by_call(snap)
-    assert "run_command" not in agent(snap, "Tester")["tools"]
-    assert no_test_run("Tester") not in told(snap, "Tester")
-    assert agent(snap, "Tester")["findings"] == []
-    assert snap["conversation"]["teams"][0]["state"]["status"] == "done"
