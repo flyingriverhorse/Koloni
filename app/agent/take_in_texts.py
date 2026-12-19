@@ -295,7 +295,17 @@ COMMIT_NOT_YOURS = (
 # (`waiting.lead_look`): its own edits it commits; the user's (or both) wait for the user's Merge.
 BRANCH_YOURS_LEAD = (
     "the agent changed {files} where you had made changes in this chat, not committed when it "
-    "began: commit yours (the git tool), then call take_in again"
+    "began: look at their diff first, commit what you changed (the git tool) and call take_in "
+    "again; a change there that is not yours is the user's - leave it and tell them"
+)
+# ...and, once such a hold was let go and the merge went, KOLONİ's own line under the answer
+# (`waiting.merged_over`): a CLI's "own" writes are what KOLONİ saw change while it worked - the
+# user's save in that time too (review of G108) - so the drop is not silent. Plain text: the page
+# draws it as written.
+MERGED_OVER = (
+    "Merged {name}'s work over changes in {files} that were not committed when it began - by "
+    "KOLONİ's record they were the Orchestrator's own of this chat. If one was yours, git revert "
+    "{sha} takes the merge back."
 )
 BRANCH_USERS_LEAD = (
     "the agent changed {files} where the user had changes not committed when the agent began: "

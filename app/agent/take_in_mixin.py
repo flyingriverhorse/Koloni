@@ -602,7 +602,7 @@ class TakeInMixin(TakeInWaysMixin):
         # (the names told to take_in are the Orchestrator's words: the card says them its own way)
         fact = state.get("named_told") != before
         state.update(
-            {key: look[key] for key in ("conflicts", "dirty", "tip")},
+            {key: look.get(key) for key in ("conflicts", "dirty", "tip", "own_over")},
             note=noted if fact else why or noted,
             # (How it began is the card's: a copy loaded from disk knows neither - F11, F13.)
             **{
@@ -1223,6 +1223,8 @@ class TakeInMixin(TakeInWaysMixin):
         sha, into = commit.get("sha") or "", branch.get("into")
         merged = MERGED if sha else MERGED_NOTHING
         told = merged.format(sha=sha[:12], branch=branch.get("name"), into=into)
+        if sha and (over := branch.get("own_over")):  # (a hold let go on KOLONİ's record: said)
+            self._koloni_line(ctx.cid, ctx.run_id, waiting.merged_over(name, over, sha))
         return " ".join(filter(None, [told, waiting.merged_facts(ours, ctx.root)]))
 
     # --- each turn's list -------------------------------------------------------------

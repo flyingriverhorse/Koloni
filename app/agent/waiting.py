@@ -32,6 +32,7 @@ from app.agent.take_in_texts import (
     IN_THE_WAY_YOURS,
     LOCK_FACT,
     MAY,
+    MERGED_OVER,
     NOTHING_WAITS,
     ON_BRANCH,
     ON_CARD,
@@ -289,13 +290,22 @@ def lead_look(factory, cid: str, copy: copies.Copy, look: dict) -> tuple[dict, s
         )
         == "yours"
     }
-    look = {**look, "over": [path for path in look.get("over") or [] if path not in own]}
+    over = look.get("over") or []
+    # ("own_over": the holds let go, said under the answer once it merged - `merged_over`)
+    look = {**look, "over": [one for one in over if one not in own]}
+    look["own_over"] = [one for one in over if one in own]
     if yours := look.get("yours") or []:
         said = BRANCH_YOURS_LEAD if set(yours) <= own else BRANCH_USERS_LEAD
         return look, said.format(files=paths_said(yours))
     if look["over"] and not look.get("drift") and not look.get("special"):
         return look, BRANCH_OVER_USERS_LEAD.format(files=paths_said(look["over"]))
     return look, None
+
+
+def merged_over(name: str, files: list[str], sha: str) -> str:
+    """`MERGED_OVER`: KOLONİ's line where take_in merged a branch over uncommitted changes it took,
+    by its record, for the chat Orchestrator's own (`lead_look`'s "own_over")."""
+    return MERGED_OVER.format(name=name, files=paths_said(files), sha=sha[:12])
 
 
 def not_yours(factory, cid: str | None, root: Path, paths: list[str]) -> list[str]:

@@ -14,6 +14,7 @@ from app.agent.take_in_texts import (
     BRANCH_YOURS_LEAD,
     COMMIT_NOT_YOURS,
     COMMITTED_NOT_YOURS,
+    MERGED_OVER,
     STAGED_NOT_YOURS,
 )
 from tests.test_background_spawn import tool_result
@@ -248,3 +249,67 @@ def test_a_branch_over_uncommitted_edits_is_told_to_take_in_in_its_own_terms(
     assert second_take.startswith("WAITS: ") and over in second_take, second_take
     (merge,) = snap["merges"]  # (the card keeps its own words)
     assert merge["status"] == "kept" and "Merge" in (merge["branch"]["note"] or ""), merge
+
+
+def test_a_users_save_the_watcher_took_for_a_cli_s_write_is_merged_over_not_silently(
+    make_client, wait_run, project_dir
+):
+    # (review of G108: a CLI Orchestrator's writes are what the watcher saw change while it worked
+    # - `observe_mixin._record_found` - so the user's own save in that time is on record as its:
+    # the hold over it is let go. Not refused - said: the first take_in tells it to look at the diff
+    # and leave what is not its, and KOLONİ's line under the answer names what was merged over)
+    from sqlalchemy import select
+
+    from app.db.models import Agent, FileChange, now
+    from app.workspace import sha256_text
+    from tests.test_take_in_scenarios import LINES as PLAIN
+
+    held = {}
+
+    async def first(_on_delta):
+        meanwhile(project_dir, "five", "FIVE-user")  # (the user's save, mid-answer)
+        after = PLAIN.replace("five", "FIVE-user")
+        with held["client"].app.state.runner._factory() as session:
+            lead = session.scalars(select(Agent).where(Agent.depth == 0)).all()[-1]
+            session.add(
+                FileChange(  # (as `_record_found` writes it for a CLI in the project)
+                    run_id=lead.run_id,
+                    agent_id=lead.id,
+                    tool_call_id=None,
+                    path="lines.txt",
+                    kind="modify",
+                    before_content=PLAIN,
+                    after_content=after,
+                    before_sha=sha256_text(PLAIN),
+                    after_sha=sha256_text(after),
+                    status="applied",
+                    decided_at=now(),
+                    origin="cli",
+                )
+            )
+            session.commit()
+        return step(call("git", {"action": "status"}, "g0"))
+
+    spawn = {"role": "Coder", "task": "five", "on_branch": "five", "background": False}
+    lead = [
+        first,
+        step(call("spawn_agent", spawn, "s")),
+        step(call("take_in", {"agent": "Coder"}, "t1")),
+        step(call("git", {"action": "stage", "paths": ["lines.txt"]}, "g1")),
+        step(call("git", {"action": "commit", "message": "Five"}, "g2")),
+        step(call("take_in", {"agent": "Coder"}, "t2")),
+        text("done"),
+    ]
+    coder = [step(edit("FIVE-user", "FIVE-agent")), text("ok")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead, repo=True)
+    held["client"] = client
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    model = client.app.state.runner.providers.override
+    first_take, second_take = (result_of(model, one) for one in ("t1", "t2"))
+    assert BRANCH_YOURS_LEAD.format(files="lines.txt") in first_take, first_take
+    assert "leave it and tell them" in first_take
+    assert second_take.startswith("MERGED "), second_take
+    sha = run(project_dir, "rev-parse", "HEAD")
+    line = MERGED_OVER.format(name="Coder", files="lines.txt", sha=sha[:12])
+    assert until(lambda: line in koloni(client, cid)), koloni(client, cid)
