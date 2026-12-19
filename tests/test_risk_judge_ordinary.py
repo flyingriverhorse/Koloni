@@ -3,7 +3,7 @@ Full auto's judge is not asked of it (`risk_judge.own_python`: the interpreter's
 `Scripts` / `bin` of the project's own `.venv` / `venv`, in a working copy the base project's, and
 no write of an agent's file tool under the venv still stands: `_planted`). And a file counts as an
 agent's where it holds any version an agent wrote of it, not only the newest
-(`proof_style.still_written`)."""
+(`planted.still_written`)."""
 
 import functools
 import os

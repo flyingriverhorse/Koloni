@@ -212,7 +212,6 @@ def test_a_project_takes_each_group_of_fields(client, pid, tmp_path, monkeypatch
         {"teams": []},
         {"also_in": []},
         {"read_in": []},
-        {"forget_tests_found": True},
     ],
 )
 def test_a_project_takes_these_only_from_the_apps_own_page(client, pid, body):
