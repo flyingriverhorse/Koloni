@@ -227,7 +227,7 @@ class JudgeMixin:
             picked = self._judge_model(session, ctx, conversation)
             if picked is None:  # (before any look at their words: nobody would read them)
                 return Asked(not_looked=NO_JUDGE)
-            words, said, digest, short, standing = self._push_words(session, ctx, project, turn)
+            said, digest, short, standing = self._push_words(session, ctx, project, turn)
             if short:  # (what they typed of their newest message past what it reads: never cut)
                 return Asked(no=DAY_TOO_LONG)
             own = turn is not None and self._own_message(session, turn)
@@ -417,7 +417,7 @@ class JudgeMixin:
 
     def _push_words(
         self: "AgentRunner", session, ctx: Ctx, project: Project, turn: str | None = None
-    ) -> tuple[list[push_ask.Word], list[push_ask.Said], str, bool, list[str]]:
+    ) -> tuple[list[push_ask.Said], str, bool, list[str]]:
         """What the push question reads (`push_words`: what the user typed, and all their words in
         one timeline - what they typed, which may ask, marked by which message is being answered,
         and what can only take an ask back), one digest of it all with the preferences and rules a
@@ -428,9 +428,9 @@ class JudgeMixin:
         being answered."""
         texts, also, _leave = self._words_read(session, ctx, project)
         woken = turn is not None and turn != ctx.run_id
-        words, said, short = push_words.read(session, ctx.cid, turn or ctx.run_id, woken)
+        said, short = push_words.read(session, ctx.cid, turn or ctx.run_id, woken)
         standing = [*texts["preferences"], *texts["rules"]]
-        return words, said, push_words.digest(words, said, also), short, standing
+        return said, push_words.digest(said, also), short, standing
 
     def _push_words_still(self: "AgentRunner", ctx: Ctx, digest: str) -> bool:
         """Whether what the push question read is still what it was (`_push_words`): a "don't"
@@ -439,7 +439,7 @@ class JudgeMixin:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             turn = self._push_turn(session, ctx)
             return (
-                project is not None and self._push_words(session, ctx, project, turn)[2] == digest
+                project is not None and self._push_words(session, ctx, project, turn)[1] == digest
             )
 
     async def _judge_said(

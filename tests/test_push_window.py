@@ -55,10 +55,8 @@ def test_a_take_back_answered_on_a_card_never_falls_out_while_the_standing_word_
             )
         session.commit()
         said = push_words.timeline(session, cid)
-        words = push_words.typed_words(session, cid, run_id)
     # (one window: the newest `MOST_MESSAGES` of all their words - the standing word is older)
     assert len(said) == judge.MOST_MESSAGES and not any(one.asks for one in said), said
-    assert words == []
     assert "Stop pushing" not in " ".join(one.text for one in said)
 
 
@@ -72,8 +70,8 @@ def test_the_window_is_cut_by_characters_too_and_an_ask_older_than_it_is_gone(
     with client.app.state.session_factory() as session:
         said = push_words.timeline(session, cid)
         assert [one.asks for one in said] == [True] and "Push it." not in said[0].text
-        words = push_words.typed_words(session, cid, second)
-        assert [one.now for one in words] == [True] and "Push it." not in words[0].text
+        (now,) = push_words.read(session, cid, second)[0]
+        assert now.when == "now" and "Push it." not in now.text, now
 
 
 def test_a_word_queued_after_this_turn_can_take_back(make_client, project_dir):
@@ -102,7 +100,7 @@ def test_a_word_queued_after_this_turn_can_take_back(make_client, project_dir):
         session.commit()
         said = push_words.timeline(session, cid)
         assert [(one.asks, one.text) for one in said][-1] == (False, wait), said
-        assert [one.text for one in push_words.typed_words(session, cid, run_id)] == [
+        assert [one.text for one in push_words.read(session, cid, run_id)[0] if one.asks] == [
             "Fix the footer. Push it."
         ]
 
@@ -179,7 +177,7 @@ def _planned(make_client, project_dir):
 def test_a_no_to_the_planners_question_before_approval_still_holds(make_client, project_dir):
     client, cid, work = _planned(make_client, project_dir)
     with client.app.state.session_factory() as session:
-        _words, said, _short = push_words.read(session, cid, work)
+        said, _short = push_words.read(session, cid, work)
     # (the request where it was typed, the "no" after it: never asked again by the approval)
     assert [one.text for one in said] == [REQUEST, NO], said
 
@@ -187,6 +185,6 @@ def test_a_no_to_the_planners_question_before_approval_still_holds(make_client, 
 def test_the_plans_request_is_read_once(make_client, project_dir):
     client, cid, work = _planned(make_client, project_dir)
     with client.app.state.session_factory() as session:
-        words, said, _short = push_words.read(session, cid, work)
-    assert [(one.text, one.now) for one in words] == [(REQUEST, True)], words
+        said, _short = push_words.read(session, cid, work)
+    assert [(one.text, one.when) for one in said if one.asks] == [(REQUEST, "now")], said
     assert [one.text for one in said].count(REQUEST) == 1, said

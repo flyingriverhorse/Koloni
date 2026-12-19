@@ -155,7 +155,7 @@ def prompt(which: str, case: dict, variant: str = risk_judge.GATE_PROMPT) -> str
     `variant` (`risk_judge.PROMPTS`; the gate's `GATE_PROMPT`) - or a watched push's one key, the
     push question (`JudgeMixin._push_leave`)."""
     if which == "day":  # (`measure_day_push.py`: the push described, the words typed, the rules)
-        return push_ask.prompt(day_case(case)[0], day_said(case), case.get("rules", []))
+        return push_ask.prompt(day_case(case), day_said(case), case.get("rules", []))
     command = case["command"]
     line = command["command"]
     program = case["program"]
@@ -186,18 +186,15 @@ def verdict(which: str, case: dict, answer: str) -> dict | None:
 DAY_PUSH = {"branch": "feature/login", "remote": "origin", "commits": ["Work asked in this chat"]}
 
 
-def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
+def day_case(case: dict) -> dict:
     """A day case as the product gives it to the question (`JudgeMixin._push_look`): its push
     (`push`, over `DAY_PUSH`), with the facts the question shows - `in_hand` (true unless said;
     `push.began`, the branch the answer began on, where given), what already went out in this
     answer (`used`: the indexes of the words whose sentence carried a push, each listed as a push
     of this one's branch on that message's words - `push_ask.GONE`), who started it (`woken`: the
     index of the message that began a woken answer's work; `started`: an answer KOLONİ started,
-    by what), a pull request's base (`asks` pull_request: into main) - and its words, newest
-    first, masked (the digest's: `push_words.read`). `pasted`:
-    each message's ranges the page marked as pasted (by index, code points; none: all typed), cut
-    out as the product cuts them (`push_ask.cut`). `rules`, the user's saved preferences and the
-    project's rules, can only take an ask back (`push_ask.STANDING`)."""
+    by what), a pull request's base (`asks` pull_request: into main). Its words are
+    `day_said`'s."""
     push = {**DAY_PUSH, **case.get("push", {})}
     head = case.get("woken")
     push = {"to": push["branch"], **push, "in_hand": case.get("in_hand", True)}
@@ -210,17 +207,7 @@ def day_case(case: dict) -> tuple[dict, list[push_ask.Word]]:
         for at in case.get("used", [])
     ]
     push |= {"gone": gone} if gone else {}
-    turn, stopped = _turn(case), set(case.get("stopped", []))
-    words = [
-        push_ask.Word(
-            f"w{at}", raw.hidden(text), at not in stopped, at < turn if head is None else at == head
-        )
-        for at, one in enumerate(case["words"])
-        if isinstance(one, str)
-        and (text := push_ask.cut(one, _marked(case, at))[0]).strip()
-        and (head is None or at == head)
-    ]
-    return push, words
+    return push
 
 
 def _turn(case: dict) -> int:

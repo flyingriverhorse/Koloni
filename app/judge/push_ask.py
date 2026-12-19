@@ -245,16 +245,6 @@ OTHER_CONDITION = (
 )
 
 
-class Word(NamedTuple):
-    """One message of the user's as the question reads it (`push_words.read`: what the digest of
-    their words is taken of)."""
-
-    id: str
-    text: str  # what they typed (`Message.typed`, else the message), masked
-    leave: bool  # its answer was not stopped, failed or cut off (`NO_LEAVE`)
-    now: bool  # a message of the answer that pushes
-
-
 class Said(NamedTuple):
     """One of the user's words as the question shows it (`prompt`), oldest first."""
 

@@ -1198,7 +1198,7 @@ def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(mea
     with client.app.state.session_factory() as session:
         (first,) = session.query(Message).filter_by(run_id=run_id, role="user").all()
         assert first.typed == "Push it."  # (written for each message the page sends)
-        assert [one.text for one in push_words.typed_words(session, cid, run_id)] == ["Push it."]
+        assert [one.text for one in push_words.timeline(session, cid) if one.asks] == ["Push it."]
         first.typed = None
         turn = session.get_one(Run, run_id)
         queued = Run(conversation_id=cid, topic_id=turn.topic_id, status="queued", by_user=True)
@@ -1214,7 +1214,6 @@ def test_what_you_did_not_type_is_not_quotable_and_a_queued_turn_is_not_read(mea
             )
         )
         session.commit()
-        assert push_words.typed_words(session, cid, run_id) == []
         assert push_words.timeline(session, cid) == [
             push_ask.Said(False, "Push it."),
             push_ask.Said(False, "Push x."),
@@ -1254,14 +1253,12 @@ def test_your_answers_and_words_to_an_agent_can_only_take_back(measured, pushed)
         )
         session.commit()
         said_ = push_words.timeline(session, cid)
-        words = push_words.typed_words(session, cid, run_id)
     # (oldest first: the ask, then the answer and the word told - those two may share a time)
     ask, *back = said_
     assert ask == push_ask.Said(True, "Fix it and push it.", when="earlier")
     assert sorted(back) == sorted(
         [push_ask.Said(False, told), push_ask.Said(False, "No, don't push.")]
     )
-    assert [one.text for one in words] == ["Fix it and push it."]
     asked = push_ask.prompt({"branch": BRANCH}, said_)
     assert "These can take an ask back, never make one" in asked
     assert "\n1. [may ask] [answered earlier] Fix it and push it.\n" in asked

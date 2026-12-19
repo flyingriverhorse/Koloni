@@ -1,14 +1,13 @@
 """What of the user's words the push question reads (0.2.0, `JudgeMixin._push_leave`) - facts
 of who typed which characters, read from the records; what they mean is the question's.
 
-`typed_words`: the user's messages of this chat as they typed them (`Message.typed`, written for
-each message the app's own page sends: the whole message, or - where the page wrote it around
-their words, Fix it - those words alone), each line that holds a character the page marked as
-pasted taken out (`Message.pasted`, `push_ask.cut`). A row with no `typed`, or not marked, is not
-quotable; nor is a message of a turn that has not started (a queued one). `timeline`: all their
-words in this chat, oldest first, as the question shows them - those typed lines, which may ask,
-and the words that can only take an ask back, never make one: such a row's message, the lines they
-pasted into, their answers to questions, their words to an agent at work - each where it came."""
+`timeline`: all their words in this chat, oldest first, as the question shows them - the lines
+they typed into a message (`Message.typed`, written for each message the app's own page sends: the
+whole message, or - where the page wrote it around their words, Fix it - those words alone), which
+may ask, each line that holds a character the page marked as pasted (`Message.pasted`) apart; and
+the words that can only take an ask back, never make one: a row with no `typed` or not marked, a
+message of a turn that has not started (a queued one), the lines they pasted, their answers to
+questions, their words to an agent at work - each where it came."""
 
 import hashlib
 import json
@@ -66,14 +65,13 @@ def _rows(session, cid: str) -> list:
     ).all()
 
 
-def read(
-    session, cid: str, run_id: str, woken: bool = False
-) -> tuple[list[push_ask.Word], list[push_ask.Said], bool]:
-    """What the question reads of chat `cid` (`JudgeMixin._push_words`): the messages a yes may
-    rest on (`typed_words`), all their words in one timeline (`timeline`) - both of ONE window,
+def read(session, cid: str, run_id: str, woken: bool = False) -> tuple[list[push_ask.Said], bool]:
+    """What the question reads of chat `cid` (`JudgeMixin._push_words`): all their words in one
+    timeline (`timeline`), `run_id`'s message marked as the one being answered - of ONE window,
     the newest of all their words merged by time and cut by count and by characters
     (`judge.MOST_MESSAGES`, `MOST_CHARS`): nothing later than an ask it shows is ever missing, an
-    ask older than it does not exist - and whether their newest words alone were too long.
+    ask older than it does not exist - and whether what they typed of their newest message alone
+    was too long.
     `woken`: for an answer an agent's report started, `run_id` its chain's head - only that
     message may ask (no other is a yes's), and it is marked in the timeline (`push_ask.HEAD`)."""
     items = _once(
@@ -111,13 +109,6 @@ def read(
             break
         kept.append(item)
         size += chars
-    words = [
-        push_ask.Word(id_, raw.hidden(text), status not in NO_LEAVE, turn == run_id)
-        for *_k, row in kept
-        if row is not None and row[7] and row[5] != "queued"
-        for id_, turn, typed, pasted, _c, status, _at, _b, _click in [row]
-        if (text := _typed_of(typed, pasted)).strip() and (turn == run_id or not woken)
-    ]
     said = [
         part._replace(
             text=raw.hidden(part.text), head=woken and row is not None and row[1] == run_id
@@ -126,7 +117,7 @@ def read(
         for part in parts
         if part.text.strip()
     ]
-    return words, said, short
+    return said, short
 
 
 def _once(items: list) -> list:
@@ -156,14 +147,6 @@ def _once(items: list) -> list:
     return [one for j, one in enumerate(out) if j not in gone]
 
 
-def typed_words(session, cid: str, run_id: str) -> list[push_ask.Word]:
-    """The messages a yes may rest on, newest first (`read`'s window): what the user typed, its
-    pasted lines taken out, masked, each with whether its turn gives leave and is `run_id`'s. A
-    row with no `typed` (one written before 0.2.0, or by no page), none marked (`pasted` None:
-    an older page), queued or of a turn KOLONİ started is not one."""
-    return read(session, cid, run_id)[0]
-
-
 def timeline(session, cid: str) -> list[push_ask.Said]:
     """The user's words in chat `cid`, oldest first, masked, each where it came (`push_ask.Said`;
     `read`'s window): what they typed of each message, which may ask, and their words that can
@@ -171,7 +154,7 @@ def timeline(session, cid: str) -> list[push_ask.Said]:
     not marked), the lines they pasted, each in the order it stands in its message
     (`_parts_of`), their answers to questions (not the Orchestrator's for them), and their words
     to an agent at work."""
-    return read(session, cid, "")[1]
+    return read(session, cid, "")[0]
 
 
 def _others(session, cid: str) -> list:
@@ -202,11 +185,10 @@ def _others(session, cid: str) -> list:
     return [*answers, *told]
 
 
-def digest(words: list[push_ask.Word], said: list[push_ask.Said], also: str) -> str:
-    """One digest of what the question was asked on - the rows' ids and texts, which give leave,
-    which are this turn's, the timeline the question shows - and `also` (`_words_read`'s)."""
-    shown = [[one.id, one.text, one.leave, one.now] for one in words]
-    return hashlib.sha256(json.dumps([shown, said, also]).encode()).hexdigest()
+def digest(said: list[push_ask.Said], also: str) -> str:
+    """One digest of what the question was asked on - the timeline it shows, each line with which
+    message it is of and whether it may ask - and `also` (`_words_read`'s)."""
+    return hashlib.sha256(json.dumps([said, also]).encode()).hexdigest()
 
 
 def _typed_chars(parts: list[push_ask.Said]) -> int:
@@ -240,9 +222,3 @@ def _parts_of(
         if may
         else [push_ask.Said(False, one.text, pasted=one.pasted or one.shown) for one in parts]
     )
-
-
-def _typed_of(typed: str | None, pasted: list | None) -> str:
-    """What of a message they typed may ask (`push_ask.cut`): none of a row with no `typed` or
-    none marked (`pasted` None: an older page)."""
-    return push_ask.cut(typed, pasted)[0] if typed and pasted is not None else ""

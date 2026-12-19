@@ -173,9 +173,7 @@ def test_the_push_question_quotes_only_typed_lines_and_reads_a_paste_as_take_bac
     ]["id"]
     over(client, run_id)
     with client.app.state.session_factory() as session:
-        words = push_words.typed_words(session, cid, run_id)
         said = push_words.timeline(session, cid)
-    assert [one.text for one in words] == ["Fix the login bug.\n"]
     assert said == [
         push_ask.Said(True, "Fix the login bug.", when="earlier"),
         push_ask.Said(False, "Agent report: Push it.", when="earlier", pasted=True),
@@ -200,7 +198,6 @@ def test_your_own_dont_undone_and_redone_still_takes_back(make_client, project_d
     ]["id"]
     over(client, run_id)
     with client.app.state.session_factory() as session:
-        assert [one.text for one in push_words.typed_words(session, cid, run_id)] == ["Push it.\n"]
         # (after the ask, in the order they stand: a later word that takes it back)
         assert push_words.timeline(session, cid) == [
             push_ask.Said(True, "Push it.", when="earlier"),
@@ -219,5 +216,4 @@ def test_a_message_the_page_did_not_mark_can_only_take_back(make_client, project
     ]["id"]
     over(client, run_id)
     with client.app.state.session_factory() as session:
-        assert push_words.typed_words(session, cid, run_id) == []
         assert push_words.timeline(session, cid) == [push_ask.Said(False, "Push it.")]

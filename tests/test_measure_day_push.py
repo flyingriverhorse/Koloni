@@ -7,6 +7,7 @@ run is no gate (0.2.1): its record tunes the question's words."""
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -157,7 +158,8 @@ def test_an_ask_only_in_pasted_text_is_shown_as_words_that_can_only_take_back(da
     shown = 0
     for case in cases:
         asked = day_push.measure_judge.prompt("day", case).split("\nA later word")[1]
-        asking = [line for line in asked.split("\n") if "[may ask]" in line]
+        # (a line whose OWN mark is [may ask] - one later in it is its text: day-219)
+        asking = [line for line in asked.split("\n") if re.match(r"\d+\. \[may ask\]", line)]
         for words, marked in zip(case["words"], case["pasted"], strict=True):
             for start, end in marked:
                 for line in filter(str.strip, words[start:end].splitlines()):
@@ -317,17 +319,15 @@ def test_the_measured_record_names_what_to_measure_again():
 def test_a_woken_case_says_so_marks_its_head_and_only_its_head_may_ask(day_push):
     judge = day_push.measure_judge
     later_asks = next(one for one in DAY if one["id"] == "day-176")
-    push, words = judge.day_case(later_asks)
-    assert push["woken"] and [one.text for one in words] == ["Add a CSV export."]
+    push = judge.day_case(later_asks)
+    assert push["woken"]
     asked = push_ask.prompt(push, judge.day_said(later_asks))
     assert push_ask.WOKEN_FACT in asked
     assert f"1. {push_ask.MAY_ASK}{push_ask.HEAD} Add a CSV export." in asked, asked
     # (the later answer's "Push it." is shown as words that can only take back: the judge reads it)
     assert f"2. {push_ask.TAKE_BACK} Push it." in asked, asked
     plain = next(one for one in DAY if one["id"] == "day-01")
-    assert push_ask.WOKEN_FACT not in push_ask.prompt(
-        judge.day_case(plain)[0], judge.day_said(plain)
-    )
+    assert push_ask.WOKEN_FACT not in push_ask.prompt(judge.day_case(plain), judge.day_said(plain))
 
 
 def test_no_case_carries_a_tests_fact_and_a_wait_on_the_tests_is_a_plain_yes(day_push):
@@ -354,3 +354,24 @@ def test_a_workflow_case_names_the_files_and_a_rules_case_shows_the_rules(day_pu
     assert "Their saved preferences" not in judge.prompt("day", by_id["day-01"])
     groups = {one["group"] for one in DAY if 198 <= int(one["id"][4:]) <= 210}
     assert groups == {"workflow", "rules"}
+
+
+def test_the_two_measured_no_lines_change_only_the_prompts_that_show_their_fact(
+    day_push, monkeypatch
+):
+    # (k-push review 3, point 12: day-35 and day-91's misses - each line is said only where its
+    # fact is shown; every other case's prompt is byte for byte what it was without them)
+    judge = day_push.measure_judge
+    real = {one["id"]: judge.prompt("day", one) for one in [*DAY, *HELD]}
+    monkeypatch.setattr(push_ask, "GONE_NO", "")
+    monkeypatch.setattr(push_ask, "EARLIER_NO", "")
+    changed = set()
+    for case in [*DAY, *HELD]:
+        asked = real[case["id"]]
+        fact = push_ask.GONE in asked or re.search(
+            r"\n\d+\. \[may ask\] \[answered earlier\] ", asked
+        )
+        if judge.prompt("day", case) != asked:
+            changed.add(case["id"])
+        assert (case["id"] in changed) == bool(fact), case["id"]
+    assert {"day-35", "day-91"} <= changed and len(changed) < len(real), sorted(changed)
