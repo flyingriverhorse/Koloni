@@ -642,7 +642,9 @@ def refusal(
     )
     record: dict = {"kind": "risk", "verdict": "refuse", "why": said, "model": model}
     record |= {"refused_push": push_ask.refused_push(push)} if push else {}
-    record |= {"again": True} if again else {}
+    # (`not_pushed`: a push whose branch was not read, or held for another upstream - its fix is a
+    # new branch, `OTHER_UPSTREAM` - is taken as sent by any later push; any other by its own)
+    record |= {"again": "any" if not push or why == OTHER_UPSTREAM else "same"} if again else {}
     return {**record, "looked": False, "not_pushed": True, "told": told}
 
 

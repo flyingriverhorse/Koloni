@@ -699,10 +699,10 @@ def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
     """KOLONİ's line of an answer's refused pushes (`NOT_PUSHED`), from its commands' records in
     order - each (`Command.judged`, whether it ended well): each push or pull request refused and
     not sent after by a later one of the same (its remote, ref and whether a pull request - a pull
-    request that went sent its branch's push too), once; one refused with no push read
-    (`SOME_PUSH`) and told how to send it (`again`: a line not read, a CLI's own) is taken as sent
-    by any later push or pull request that went, any other such one never; the way out only for the
-    judge's no (`ASK_AGAIN`, `ASK_NAMED`). None where none is left."""
+    request that went sent its branch's push too), once; one told how to send it with no push read
+    (`SOME_PUSH`: a line not read, a CLI's own) or held for another upstream (`again` "any") is
+    taken as sent by any later push or pull request that went; the way out only for the judge's no
+    (`ASK_AGAIN`, `ASK_NAMED`). None where none is left."""
     left: dict[tuple, tuple[dict, str, bool]] = {}
     for judged, ended in records:
         record = judged if isinstance(judged, dict) else {}
@@ -711,13 +711,14 @@ def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
         if record.get("verdict") == "refuse" and record.get("not_pushed"):
             one = refused if isinstance(refused, dict) else {}
             key = (one.get("remote"), one.get("to"), bool(one.get("pr"))) if one else ("", why, 0)
-            left[key] = (one, why, not one and bool(record.get("again")))
+            left[key] = (one, why, record.get("again") == "any")
             continue
         if not went or not isinstance(pr, dict) and not isinstance(push, dict):
             continue
-        # shortcut: no branch is known of a push refused unread or a CLI's own, so ANY later push
-        # that went is taken as the one it was told to send - an unread push of x, then a push of
-        # y, says nothing of x; read such a line's branch where it can be, if that bites
+        # shortcut: no branch is known of a push refused unread or a CLI's own (and another
+        # upstream's fix is a new branch), so ANY later push that went is taken as the one it was
+        # told to send - an unread push of x, then a push of y, says nothing of x; read such a
+        # line's branch where it can be, if that bites
         left = {key: one for key, one in left.items() if not one[2]}
         if isinstance(pr, dict):  # (a pull request pushed its branch: both went)
             left.pop(("origin", pr.get("branch"), True), None)

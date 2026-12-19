@@ -1139,7 +1139,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   how to send the push, so where a later push or pull request in the same answer went, the line is
   not said - KOLONİ cannot tell which branch the unread line was of, so any later push that went
   counts. A hold after the branch was read names it ("Not pushed: feature/login → origin - git's
-  config gives the branch another upstream …"). A pull request that went counts as its branch's push too. A pull request's no
+  config gives the branch another upstream …"); that one, too, is not said where a later push went,
+  as its fix is a new branch - any other is dropped only by a later push of the same branch. A pull request that went counts as its branch's push too. A pull request's no
   says the same in its own words ("KOLONİ did not open the pull request: …"). What you TYPED into your
   newest message longer than the question reads whole (4000 characters) is a no too - never cut, since
   a "don't" may stand past the cut: ask for the push in a short message. What you pasted or showed in

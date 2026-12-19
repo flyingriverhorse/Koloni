@@ -331,8 +331,12 @@ def test_a_retry_koloni_invited_that_went_ends_with_no_not_pushed_line(why, push
     # (security re-check R1: told "send it as said here", the model sends it - and it went; the
     # answer ended "Not pushed: a push whose branch KOLONİ did not read ...", which was not so)
     refused_ = risk_judge_mixin.RiskJudgeMixin._push_refused(why, push=push)[1]
-    assert refused_.get("again") is True, refused_
+    assert refused_.get("again") == "any", refused_
     assert push_ask.not_pushed([(refused_, False), (GOES, True)]) is None
+    # (another upstream's fix is a new branch - `git switch -c y --no-track origin/main` - and
+    # the old one cannot be fixed in the answer: its config change is a hold of its own)
+    y = {"verdict": "fine", "push": {"branch": "y", "to": "y", "remote": "origin"}}
+    assert push_ask.not_pushed([(refused_, False), (y, True)]) is None
     pr = {"verdict": "fine", "pr": {"branch": "x", "into": "main"}}
     assert push_ask.not_pushed([(refused_, False), (pr, True)]) is None  # (a pull request too)
     # (nothing went after - or it went before, or did not end well: the line stays)
@@ -358,6 +362,7 @@ def test_an_unread_push_is_taken_as_sent_by_another_branchs_push_that_went():
     # (one told how to send x, x named: only x's own push drops it - "x" stays when y went)
     ahead = push_judge.ORIGIN_AHEAD.format(name="x", remote="origin")
     held = risk_judge_mixin.RiskJudgeMixin._push_refused(ahead, push={"branch": "x", "to": "x"})[1]
+    assert held.get("again") == "same", held
     assert push_ask.not_pushed([(held, False), (y, True)]) == f"Not pushed: x → origin - {ahead}."
     assert push_ask.not_pushed([(held, False), (GOES, True)]) is None
 
@@ -373,6 +378,21 @@ def test_a_hold_after_the_branch_was_read_names_it(judging, wait_run, pushed):
     assert koloni_lines(client, cid) == [
         f"Not pushed: {BRANCH} → origin - {push_judge.OTHER_UPSTREAM}."
     ]
+
+
+def test_a_line_not_read_then_sent_as_told_ends_with_no_not_pushed_line(judging, wait_run, pushed):
+    # (R1 through the runner: "git push --tags" is not read, the agent told the forms KOLONİ reads;
+    # it sends "git push", the judge says yes, it goes - no "Not pushed" line at the answer's end)
+    client, _lead, _judge, _executor = judging(
+        [cmd("git push --tags", id="k1"), cmd("git push", id="k2"), text("done")],
+        [day("yes", "Push it.")],
+        [Script([])],
+    )
+    _, cid, run_id = go(client, pushed, "Push it.")
+    first, second = wait_run(client, cid, run_id)["commands"]
+    assert (first["status"], second["status"]) == ("refused", "exited"), (first, second)
+    assert first["judged"]["why"] == risk_judge_mixin.NOT_READ_PUSH, first
+    assert koloni_lines(client, cid) == []
 
 
 def test_a_pull_request_that_went_sent_its_branchs_push_too():
