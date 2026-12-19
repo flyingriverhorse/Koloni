@@ -36,8 +36,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/team-canvas.png" alt="A team on the canvas: the Orchestrator and a Web app team frame with its recipe's steps, its lead and its Coder"><br><sub><b>The canvas.</b> Every agent is a box with its model, state and what it did; a team is a frame with its steps and tokens.</sub></td>
-<td width="50%"><img src="docs/images/take-in.png" alt="An older version's Ready for you panel asks: take the work into the project?"><br><sub><b>The card.</b> Work waits on a card until it is taken in - by the Orchestrator with <code>take_in</code>, or by you. (The picture shows an older card, <b>Teams' work is ready</b>; today an agent's branch waits on <b>Merge koloni/… into main?</b>, with <b>Merge</b> and <b>Discard</b>.)</sub></td>
+<td width="50%"><img src="docs/images/main-screen.png" alt="The main screen: the chat at the left, and on the canvas the answer drawn as You, the Orchestrator and the Reviewer it opened"><br><sub><b>The canvas.</b> Every agent is a box with its model, state and what it did, drawn from KOLONİ's record.</sub></td>
+<td width="50%"><img src="docs/images/agent-window.png" alt="The Reviewer's agent window: who asked it what, its report and numbers, what it did in plain steps"><br><sub><b>The agent's window.</b> Who asked it what, its report, and what it did in plain steps - from KOLONİ's record, never from the model's words. Its work waits on a card, <b>Merge koloni/… into main?</b>, until the Orchestrator's <code>take_in</code> or your <b>Merge</b>.</sub></td>
 </tr>
 <tr>
 <td width="50%"><img src="docs/images/ready-decided.png" alt="Work, on its Ready for you tab beside To-do: what waits for your word, and Decided for you - one decision of the Orchestrator&#39;s with its reason, OK and Change"><br><sub><b>Ready for you.</b> What waits for your word in one list, and what was decided for you while you were not looking - each with why, OK and Change; your To-do on the tab beside it.</sub></td>
@@ -49,7 +49,7 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 </tr>
 </table>
 
-<sub>The recording above is a real run of an older version (Claude Code, haiku), sped up five times: today's card is a branch's <b>Merge</b>, and the rail has no Ready, Board or Triggers. The screenshots are from the app with a scripted test model, so their model names read "fake-qwen".</sub>
+<sub>The recording above is a real run of an older version (Claude Code, haiku), sped up five times: its teams are gone since 0.2.1 - the Orchestrator opens the roles itself -, today's card is a branch's <b>Merge</b>, and the rail has no Ready, Board or Triggers. The screenshots are from the app with a scripted test model, so their model names read "fake-qwen".</sub>
 
 ## How it works
 
@@ -57,8 +57,10 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
    API key. Each role can run on a different one; a role on Copilot can take `fusion`.
 2. **Open a folder** and write what you want. Agents work at **Full auto** (since 0.2.1 the one level):
    **Plan first** adds a plan to approve before anything moves.
-3. **The Orchestrator works or delegates.** 32 built-in roles (Coder, Reviewer, Tester, Researcher,
-   UI designer, Security reviewer, …) and your own; teams with stages; recipes you draw.
+3. **The Orchestrator works or delegates.** 31 built-in roles (Coder, Reviewer, Tester, Researcher,
+   UI designer, Security reviewer, …) and your own, in one list: it opens the ones it judges the work
+   needs, and one you switch off only when you name it. Want an order - a spec, then the build, then a
+   review? Say so, or keep it in the project's AGENTS.md.
 4. **Agents work on; the work waits on its card.** Each agent works on a git branch of its own, and the
    Orchestrator's answer can end while it works: you go on writing, and its report wakes the Orchestrator.
    The work waits on a card, **Merge koloni/coder-3f2a91 into main?**, with the diff; the agent's report
@@ -69,14 +71,14 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 
 ## What is in the box
 
-- **Agents and teams**: roles, teams with stages (Plan → Build → Check → Write & keep up) - three ready
-  ones, Web app, Quality and Docs, and the Orchestrator opens any built-in role the work needs beside
-  them -, recipes (draw, copy, or describe in a sentence; a team's lead runs one on its own git branch, and
-  its work waits on the lead's card for the Orchestrator's `take_in` or your **Merge**), discussions, Candidates from the chat
-  (`/candidates`: the Orchestrator has a role try your message several ways, each on a branch of its own;
-  KOLONİ measures each and tells their order, and the Orchestrator takes in the one it judges best and says
-  why; with Plan first on, each writes a plan and the Orchestrator proposes one for you to approve); a sub-agent that goes round in circles, or moves nothing for 10 minutes under
-  an answer still at work, is told, then stopped. [Roles](docs/agents/roles.md) · [Teams](docs/agents/teams.md) · [Recipes](docs/agents/recipes.md) · [What stops an agent](docs/agents/step-limits.md)
+- **Agents**: roles in one list, each with its on / off switch - the Orchestrator opens the ones it judges
+  the work needs, each agent on a git branch and card of its own, in the order you ask for where you ask
+  for one; discussions; Candidates from the chat (`/candidates`: the Orchestrator has a role try your
+  message several ways, each on a branch of its own; KOLONİ measures each and tells their order, and the
+  Orchestrator takes in the one it judges best and says why; `/evolve` does it round after round; with Plan
+  first on, each writes a plan and the Orchestrator proposes one for you to approve); a sub-agent that goes
+  round in circles, or moves nothing for 10 minutes under an answer still at work, is told, then stopped.
+  [Which way to work](docs/agents/which-way.md) · [Roles](docs/agents/roles.md) · [Candidates](docs/use/candidates.md) · [What stops an agent](docs/agents/step-limits.md)
 - **Talk while agents work**: the Orchestrator's answer ends while its agents work, and each agent's
   report wakes its next answer; **Send now** puts your message into the answer at work and the
   Orchestrator answers it there; it can stop an agent; **Stop** on one agent stops it alone, its work
