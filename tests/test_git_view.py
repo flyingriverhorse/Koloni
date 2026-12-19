@@ -244,7 +244,7 @@ def test_the_git_section_of_a_clis_instructions():
     said = git_prompt("main", in_copy=True, reports=True)
     assert "on branch “main”" in said or 'on branch "main"' in said
     assert "Don't switch branches, open worktrees, commit or merge - KOLONİ does that" in said
-    assert "ask the user first, and say why and which branch it should be merged into" in said
+    assert "ask first with ask_user, and say why and which branch it should be merged into" in said
     assert "a copy of it, which is not a git repository" in said
     assert "report_git" in said
     assert "report_git" not in git_prompt("", in_copy=False, reports=False)
