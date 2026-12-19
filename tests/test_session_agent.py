@@ -756,19 +756,23 @@ def test_migration_0006_and_back(tmp_path):
 
 
 def test_a_cli_that_dies_while_a_change_waits_leaves_nothing_open(
-    session_app, wait_run, project_dir
+    session_app, wait_run, project_dir, tmp_path
 ):
+    # (it dies once its card is up - not a fixed second after its call: on a busy CI runner the
+    # card came after that second, and the run failed before it ever waited)
+    die = tmp_path / "die"
     client, provider, _ = session_app(
         [
             {
                 "call_then_die": "write_file",
                 "args": {"path": ".github/AGENTS.md", "content": "x"},
-                "after": 1,
+                "wait_for": str(die),
             }
         ]
     )
     cid, run_id = start(client, project_dir, provider, mode="full_auto")
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
+    die.touch()
     snap = wait_run(client, cid, run_id, timeout=20)
     assert snap["runs"][0]["status"] == "failed" and "crashed" in snap["runs"][0]["error"]
     # nothing is left asking for a decision that can no longer be given
@@ -1013,17 +1017,24 @@ def test_a_note_reaches_a_session_with_its_next_result(session_app, wait_run, pr
     holder["runner"] = client.app.state.runner
     client.patch(f"/api/roles/{role_id(client, 'Reviewer')}", json={"provider_id": provider["id"]})
     cid, run_id = start(client, project_dir, None, mode="full_auto")
-    for _ in range(400):
+    # (its question is on record a moment before it shows "waiting" - and a snapshot read before
+    # the question came is older still: wait for all three, read once, it failed 2 runs in 20 here)
+    seen: list = []
+
+    def ready():
         snap = client.get(f"/api/conversations/{cid}").json()
-        done = [x for x in snap["agents"] if x["name"] == "Tester" and x["status"] == "completed"]
-        if done and asked(holder)():
-            break
+        status = {x["name"]: x["status"] for x in snap["agents"]}
+        seen.append((status.get("Tester"), status.get("Reviewer"), asked(holder)()))
+        return seen[-1] == ("completed", "waiting", True) and snap
+
+    deadline = time.monotonic() + scaled(20)
+    while not (snap := ready()):
+        assert time.monotonic() < deadline, seen[-5:]
         time.sleep(0.02)
     left = next(t for t in snap["tool_calls"] if t["name"] == "message_agent")
-    assert left["result"].startswith("noted: Reviewer is at work"), left
     # K-lead-bekliyor: one that asks the user is shown "waiting", yet for a message it is at
     # work as before - not an answer turn, which would leave a CLI out of reach (`_reachable`)
-    assert next(x["status"] for x in snap["agents"] if x["name"] == "Reviewer") == "waiting"
+    assert left["result"].startswith("noted: Reviewer is at work"), left
     go.append(1)  # (the Orchestrator answers it now)
     snap = wait_run(client, cid, run_id)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
