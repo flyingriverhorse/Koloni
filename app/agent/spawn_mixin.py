@@ -52,7 +52,6 @@ from app.db.models import (
     now,
 )
 from app.db.settings_models import app_settings
-from app.judge import push_ask
 from app.llm.limits import another_account
 from app.llm.model_client import EFFORTS, ModelClient, ModelUnavailable, ToolCallRequest
 from app.llm.providers import (
@@ -74,6 +73,7 @@ from app.teams.roles import (
     names_said,
     shown_name,
     title_of,
+    typed_said,
     was_named,
 )
 from app.teams.team import (
@@ -384,8 +384,8 @@ class SpawnMixin:
     @staticmethod
     def _named(session, run_id: str) -> frozenset[str]:
         """The roles the user's own message of a turn names, which are opened though they are off:
-        only from the app's own page (`Run.by_user`), in what they typed, the lines they pasted cut
-        as the push question cuts them (`push_ask.cut`); not a plan's, a task's nor an agent's, nor
+        only from the app's own page (`Run.by_user`), in what they typed, what they pasted cut out
+        (`typed_said`; no paste marks: all of it); not a plan's, a task's nor an agent's, nor
         a role an agent made after it. A woken answer reads its chain's message (`chain_of`)."""
         head = chain_of(session, run_id)[0]
         said, at, typed, pasted = session.execute(
@@ -395,7 +395,7 @@ class SpawnMixin:
         ).first() or (None, None, None, None)
         if at is None or not session.get_one(Run, head).by_user:  # (no message: none named)
             return frozenset()
-        said = said if typed is None or pasted is None else push_ask.cut(typed, pasted)[0]
+        said = said if typed is None or pasted is None else typed_said(typed, pasted)
         made = Role.created_by_agent.is_(False) | (Role.created_at < at)  # (a tie: not named)
         return names_said(session.scalars(select(Role.name).where(made)), said)
 

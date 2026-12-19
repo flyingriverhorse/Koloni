@@ -119,6 +119,10 @@ MAIL = "Fix the typo in the page.\nDear team, the translator is away this week."
         (MAIL, [[26, len(MAIL)]], False),  # (the role named only in a pasted mail)
         ("Ask the translator.\n" + MAIL, [[46, len(MAIL) + 20]], True),  # (typed, then a paste)
         (MAIL, None, True),  # (no paste marks - an older page, an API caller: the whole message)
+        # (typed on the pasted text's own line, or with the paste beginning on a line break)
+        ("Ask the translator: Dear team, hi.", [[20, 34]], True),
+        ("Ask the translator.\nDear team, hi.", [[19, 34]], True),
+        ("Fix it.Dear translator", [[7, 22]], False),  # (a paste glued to a typed word)
     ],
 )
 def test_an_off_role_named_only_in_what_they_pasted_is_not_opened(

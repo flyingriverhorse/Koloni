@@ -712,6 +712,15 @@ def can_change_things(tools: Iterable[str]) -> bool:
     return any(tool in tools for tool in CHANGES)
 
 
+def typed_said(typed: str, pasted: list) -> str:
+    """What the user typed of a message (`Message.typed`) with each range they pasted
+    (`Message.pasted`) cut out, a line break in its place: a typed piece never joins a pasted one,
+    and a name they typed on a pasted line's own line still counts (`names_said`)."""
+    ends = [0, *(end for _start, end in pasted)]
+    starts = [*(start for start, _end in pasted), len(typed)]
+    return "\n".join(typed[a:b] for a, b in zip(ends, starts, strict=True))
+
+
 def names_said(names: Iterable[str], said: str | None) -> frozenset[str]:
     """The roles (of `names`) the user's message names, casefolded.
     Each counts as a word, whatever its case ("Translator", "Translator'ı", what `/Translator`
