@@ -459,9 +459,10 @@ def test_a_remote_tracking_ref_written_over_hides_no_secret(pushed):
 
 
 def test_more_commits_than_it_looks_at_is_a_card(pushed, monkeypatch):
-    monkeypatch.setattr(push_judge, "MOST_COMMITS", 1)
+    monkeypatch.setattr(push_judge, "SCAN_MOST", 1)
     commit(pushed, "c.py", "y = 2\n")
-    assert "more than 1 commits" in refused(pushed, "", at_start(pushed), [])
+    said = refused(pushed, "", at_start(pushed), [])
+    assert said == push_judge.SCAN_MOST_WHY.format(most=1), said
 
 
 def test_an_origin_that_holds_nothing_to_count_from_is_a_card(pushed):

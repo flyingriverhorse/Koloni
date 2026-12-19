@@ -800,6 +800,9 @@ MADE_IN_HAND = (
 # A branch pushed by its name that is not the one open in the project (`_described`: `push.open`,
 # `push_judge.refused`'s - k-push-3, G113).
 OPEN = "open in the project: {open} - this push sends another branch, {branch}"
+# How many commits it sends, where more than the subjects shown (`_described`: `push.count` -
+# k-push-3, the owner: "this block goes" - no hold for a long push, its count a fact).
+COUNT = "it sends {count} commits in all - the newest {shown} are listed above"
 # The files named like secrets it sends (`_described`: `push.secrets`, KOLONİ's look by their
 # names: `git_tool_mixin._secret_in_push`) - a fact the judge reads, no hold (20 Dec 2026).
 SECRET_FILES = "files it sends whose names look like secrets (data): "
@@ -816,6 +819,7 @@ def _described(push: dict, answered: bool = False) -> str:
     fields = _fields(push)
     kinds = classes(push)
     commits = [one[:SUBJECT_CHARS] for one in (push.get("commits") or [])[:MOST_COMMITS]]
+    count = push.get("count") if isinstance(push.get("count"), int) else 0
     github = [one[:PATH_CHARS] for one in (push.get("github") or [])[:MOST_FILES]]
     secrets = [one[:PATH_CHARS] for one in (push.get("secrets") or [])[:MOST_FILES]]
     pr = f"a pull request into {_json(fields['pr'])} - GitHub opens it"
@@ -841,6 +845,7 @@ def _described(push: dict, answered: bool = False) -> str:
             *((_in_hand(push, began),) if hand is not None and not ref else ()),
             *((_open(push),) if "open" in push and not ref else ()),
             "commits it sends, newest first: " + _json(commits),
+            *((COUNT.format(count=count, shown=len(commits)),) if count > len(commits) else ()),
             *((GITHUB + _json(github),) if github else ()),
             *((SECRET_FILES + _json(secrets) + _more(push["secrets"]),) if secrets else ()),
             *((GONE + _json(gone),) if gone else ()),

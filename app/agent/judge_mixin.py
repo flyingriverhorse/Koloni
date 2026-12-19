@@ -21,6 +21,7 @@ from app.agent.push_words import NO_LEAVE
 from app.db.models import Command, Conversation, Message, Project, Run, project_of
 from app.judge import push_ask, push_judge, risk_judge
 from app.judge.masking import masked
+from app.judge.push_judge import count_here
 from app.llm import raw
 from app.llm.providers import ask_once
 from app.memory import one_line, preference_words
@@ -373,6 +374,9 @@ class JudgeMixin:
                 else []
             )
             commits = [raw.hidden(one) for one in subjects]
+            # (how many it sends in all: a fact beside the newest subjects shown - k-push-3)
+            if sends and len(commits) >= push_ask.MOST_COMMITS:
+                push = {**push, "count": await asyncio.to_thread(count_here, root, sends, remote)}
         github = push.get("github")
         if github is None:
             github = (

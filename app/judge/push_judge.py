@@ -33,10 +33,13 @@ from app.workspace import standing_names
 # Pushed only on a card, whatever origin's default is - casefolded: on a disk that folds case
 # `Main` is main.
 PROTECTED = frozenset({"main", "master"})
-# The most commits a push may send that are looked at for a secret: past it, its card.
-# shortcut: each commit's files are read one by one (`git.held_since`); read them in one batch if
-# longer pushes are met often.
-MOST_COMMITS = 50
+# The most commits a push may send: each is looked at for a secret, and past it the push is refused
+# - KOLONİ cannot scan them all (k-push-3, the owner: the count is the judge's fact, no hold of its
+# own; before, 50 was a hold). Far above an ordinary push: each commit is read one by one
+# (`git.held_since`), ~60 ms a commit on Windows under load (measured, 200 commits: 11.5 s), so
+# 500 is some 30 s in the answer's thread.
+# shortcut: read the commits' files in one batch if longer pushes are met.
+SCAN_MOST = 500
 # git's `push.default`s that send the branch to its own name (with `branch.<b>.merge` its own):
 # `matching` sends main too.
 _DEFAULTS = frozenset({"simple", "current", "upstream", "tracking"})
@@ -1272,9 +1275,9 @@ def _sends(
     is a commit this branch never held (`_held_once`: another's work it would throw away unseen);
     and the commits it sends - counted from a commit origin holds and this repository has:
     origin's own branch of that name, else its main, master or default - none such, more than
-    MOST_COMMITS, or one holding a secret (`needles`) in its message or a file it writes
-    (`git.held_since`, as a branch's commits are looked at before KOLONİ keeps one). Where none,
-    `sent` gets their subjects (`_subjects`)."""
+    SCAN_MOST (`SCAN_MOST_WHY`), or one holding a secret (`needles`) in its message or a file it
+    writes (`git.held_since`, as a branch's commits are looked at before KOLONİ keeps one). Where
+    none, `sent` gets their subjects (`_subjects`)."""
     listed, here, head = _origin(root, exe, url, remote)
     held = {*PROTECTED, default.casefold()}
     if not head:
@@ -1304,8 +1307,10 @@ def _sends(
         seconds=git.SHORT_SECONDS,
         **git.UNASKED_ENV,
     )
-    if code != 0 or not out.strip().isdigit() or int(out) > MOST_COMMITS:
-        return f"it sends more than {MOST_COMMITS} commits, or they could not be counted"
+    if code != 0 or not out.strip().isdigit():
+        return "what it sends could not be counted"
+    if int(out) > SCAN_MOST:
+        return SCAN_MOST_WHY.format(most=SCAN_MOST)
     # shortcut: the secrets looked for are those given in this turn and the standing set
     # (`needles`) - one known only to another turn or chat is not; widen it if one is missed
     if git.held_since(root, base, tip, needles):
@@ -1331,6 +1336,32 @@ def _elsewhere() -> str:
     own and the secrets not passed - never a `GIT_` one; a line that sets one of its own is no
     push `read` takes)."""
     return ", ".join(sorted(key for key in host.command_env() if key.upper() in _ELSEWHERE))
+
+
+SCAN_MOST_WHY = "it sends more than {most} commits: KOLONİ cannot scan them all for secrets"
+
+
+def count_here(root: Path, tip: str, remote: str = "origin") -> int | None:
+    """How many commits to `tip` no ref of `remote` this repository keeps holds - the push
+    question's fact of how many it sends, beside the newest subjects (`subjects_here`); read with
+    nothing reaching the remote. None where git does not answer."""
+    try:
+        exe, _folder = git.repository(root)
+    except git.Refused:
+        return None
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "rev-list",
+        "--count",
+        tip,
+        "--not",
+        f"--remotes={remote}",
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    return int(out) if code == 0 and out.strip().isdigit() else None
 
 
 def subjects_here(root: Path, tip: str, remote: str = "origin") -> list[str]:
