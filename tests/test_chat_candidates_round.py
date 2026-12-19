@@ -9,6 +9,7 @@ import pytest
 from app.agent import chat_candidates
 from app.db.models import Role
 from tests.conftest import Gate, set_settings
+from tests.kept_helpers import SCRIPT
 from tests.test_candidates_chat import offered
 from tests.test_candidates_chat_safety import docs_only, writers
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
@@ -16,7 +17,6 @@ from tests.test_chat_candidates import OWN, back, chat, coder, lead_saw, opened,
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_outlive_scenarios import until_true
-from tests.test_recipe_evolve_scenarios import SCRIPT
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git, repository
 

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from alembic import command
+from app.teams.recipes import KEPT, READY
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
@@ -23,7 +24,6 @@ from app.db.models import (
     Team,
 )
 from app.shapes.schemas import RecipeGraph
-from app.teams.recipes import KEPT, READY
 from tests.conftest import scaled
 from tests.test_migration_0002 import _config
 

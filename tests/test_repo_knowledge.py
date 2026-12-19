@@ -24,7 +24,7 @@ from app.agent import _kept_framed
 from app.memory import knowledge, knows
 from app.shapes import schemas
 from app.workspace import Workspace, copies, project_files, project_view, stray_in_koloni
-from tests.test_chat_teams_scenarios import OWN
+from tests.kept_helpers import OWN
 from tests.test_experts_scenarios import asker
 from tests.test_knowledge_page import _pid
 

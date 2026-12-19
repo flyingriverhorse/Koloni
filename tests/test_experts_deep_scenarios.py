@@ -13,8 +13,8 @@ from types import SimpleNamespace
 
 from app.memory import knowledge
 from app.toolbox import web
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_experts_scenarios import (
     EXPERT,
     MD,

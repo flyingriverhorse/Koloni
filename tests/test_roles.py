@@ -395,7 +395,7 @@ CORE_ROLES = ("Coder", "Tester", "Reviewer", "Debugger", "Security reviewer")
 def test_every_tool_of_a_built_in_role_is_the_users(client):
     # (0.2.1, the user: what a role can do is its tiles alone - the five roles KOLONİ's ready
     # recipes use, locked till then (Karar 5), are no exception.)
-    from tests.test_chat_teams_scenarios import OWN
+    from tests.kept_helpers import OWN
 
     tester = roles(client)["Tester"]
     assert "locked_tools" not in tester
@@ -415,7 +415,7 @@ def test_every_tool_of_a_built_in_role_is_the_users(client):
 
 
 def test_each_built_in_role_but_the_lead_and_the_planner_can_be_switched_off(client):
-    from tests.test_chat_teams_scenarios import OWN
+    from tests.kept_helpers import OWN
 
     # (On, as it is: no change, no refusal - the page's form sends it unchanged.)
     reviewer = roles(client)["Reviewer"]
@@ -440,7 +440,7 @@ def test_each_built_in_role_but_the_lead_and_the_planner_can_be_switched_off(cli
 
 
 def test_reset_of_a_built_in_role_gives_its_tools_back(client):
-    from tests.test_chat_teams_scenarios import OWN
+    from tests.kept_helpers import OWN
 
     debugger = roles(client)["Debugger"]
     client.patch(
@@ -452,7 +452,7 @@ def test_reset_of_a_built_in_role_gives_its_tools_back(client):
 
 
 def test_a_users_role_and_any_other_built_in_one_are_the_users(client):
-    from tests.test_chat_teams_scenarios import OWN
+    from tests.kept_helpers import OWN
 
     mine = client.post(
         "/api/roles",
@@ -574,8 +574,8 @@ def test_a_tester_without_run_commands_at_a_ready_recipes_test_step_checks_by_re
     "no test run of its own" of it (`_ran_nothing`: it could run none); nothing else marks it
     either, and the row ends done (the guide says so: docs/agents/roles.md, Tools)."""
     from tests.fakes import ScriptedExecutor
+    from tests.kept_helpers import OWN
     from tests.test_chat_flow import text
-    from tests.test_chat_teams_scenarios import OWN
     from tests.test_recipe_proof_scenarios import (
         BACKEND,
         NONE,

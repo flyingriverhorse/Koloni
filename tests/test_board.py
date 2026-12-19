@@ -16,8 +16,8 @@ from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.teams.board import MORE, PUSHED, PUSHED_CHARS
 from app.teams.roles import ALL_TOOLS, BUILTIN_ROLES, check_tools
 from tests.conftest import Gate
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_migration_0002 import _config
 from tests.test_parallel import SPAWN_BOTH, statuses, until
 from tests.test_spawn import begin, call, names, step

@@ -23,6 +23,7 @@ from app.main import create_app
 from app.toolbox import signs
 from tests.conftest import answer_question, asks_user, scaled
 from tests.fakes import ScriptedModel
+from tests.kept_helpers import agent
 from tests.keyed import TestClient
 from tests.test_backlog import night_task
 from tests.test_backlog import setup as backlog_setup
@@ -34,7 +35,6 @@ from tests.test_claim_scenarios import write
 from tests.test_parallel import SPAWN_BOTH, until
 from tests.test_recipe_run_scenarios import answer, asked
 from tests.test_spawn import begin, call, spawn, step
-from tests.test_team_requests_scenarios import agent
 from tests.turn_helpers import HeldClock, fire, lead_timers
 
 OWN = {"Origin": "http://127.0.0.1:8790"}

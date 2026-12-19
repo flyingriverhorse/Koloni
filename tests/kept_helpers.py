@@ -1,0 +1,37 @@
+"""Helpers many tests share, moved here from the team and recipe tests when those went (0.2.1)."""
+
+from tests.test_chat_flow import text
+from tests.test_spawn import call, role_id
+from tests.test_tier_scenarios import ORIGIN
+
+# What the app's own page sends (`require_own_origin`).
+OWN = {"Origin": ORIGIN}
+# A reason one sentence long, for a tier or a pick.
+WHY = "a two-line fix, the test already exists"
+# A candidates' measure command, and the script it runs: the longer a.py, the better; a file
+# saying "bad" is a measure that fails.
+MEASURE = "python measure.py"
+SCRIPT = (
+    "import sys\nsaid = open('a.py', encoding='utf-8').read()\n"
+    "sys.exit(1) if 'bad' in said else print('measuring', '\\n', len(said))\n"
+)
+# Steps enough for an agent that only answers.
+FILL = [text("ok")] * 8
+
+
+def agent(snap, name):
+    """The agent of a snapshot by its name."""
+    return next(a for a in snap["agents"] if a["name"] == name)
+
+
+def spawn(role, tier=None, why=None, id="s1"):
+    """The Orchestrator's spawn_agent of `role`, with a tier and why where given."""
+    more = {key: value for key, value in (("tier", tier), ("why", why)) if value is not None}
+    return call("spawn_agent", {"role": role, "task": "do the thing", **more}, id)
+
+
+def patch_role(client, name, **body):
+    """A role changed from the app's own page."""
+    return client.patch(
+        f"/api/roles/{role_id(client, name)}", json=body, headers={"Origin": ORIGIN}
+    )

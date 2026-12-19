@@ -7,8 +7,8 @@ import time
 
 import pytest
 
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 
 READS = ["list_dir", "read_file", "search", "message_agent", "post_note", "read_notes", "recall"]
 PAY = {"topic": "Pay", "sources": ["docs/api.md"]}

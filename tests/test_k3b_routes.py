@@ -9,9 +9,9 @@ import os
 from pathlib import Path
 
 import pytest
+from app.agent.candidates_pick import LEFT
 from sqlalchemy import select
 
-from app.agent.candidates_pick import LEFT
 from app.agent.take_in_texts import WAITS_FACTS
 from app.db.models import Agent, Merge
 from app.llm.model_client import ModelUnavailable

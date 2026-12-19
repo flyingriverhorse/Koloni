@@ -16,8 +16,8 @@ from app.db.models import Command, ConversationTeam, Run, ToolCall
 from app.teams import candidates, evolve
 from app.teams.candidates import Change
 from tests.conftest import Gate
+from tests.kept_helpers import FILL
 from tests.test_candidates_chat import OWN
-from tests.test_candidates_kept_record import FILL
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write

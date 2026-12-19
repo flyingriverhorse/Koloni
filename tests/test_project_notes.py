@@ -9,8 +9,8 @@ from sqlalchemy import select
 from app.db.models import Conversation, NotesOffer, Project, ProjectKnowledge
 from app.judge import injection
 from app.memory import knowledge, knows, project_notes
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_claim_scenarios import write
 from tests.test_spawn import begin, names, spawn, step
 

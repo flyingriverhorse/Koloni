@@ -12,8 +12,8 @@ from app.db.models import OwnRequest
 from app.shapes.schemas import RecipeGraph
 from app.teams import recipe_run
 from tests.conftest import over
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_claim_scenarios import write
 from tests.test_experts_scenarios import GUIDE, READS, learn
 from tests.test_knowledge_page import expert as made_expert

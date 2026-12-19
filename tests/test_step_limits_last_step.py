@@ -16,6 +16,7 @@ from app.main import create_app
 from app.toolbox import signs
 from tests.conftest import Gate
 from tests.fakes import ScriptedModel
+from tests.kept_helpers import agent
 from tests.keyed import TestClient
 from tests.test_b413 import GONE, fails, lead_heard
 from tests.test_backlog_auto import until as until_true
@@ -23,7 +24,6 @@ from tests.test_chat_flow import text
 from tests.test_parallel import until
 from tests.test_spawn import begin, call, role_id, spawn, step
 from tests.test_stuck import quiet, quiet_spell  # noqa: F401  (`quiet`: a fixture)
-from tests.test_team_requests_scenarios import agent
 
 OWN = {"Origin": "http://127.0.0.1:8790"}
 SAID = "I read gone.py ten times and it is not there; left: find where it went."

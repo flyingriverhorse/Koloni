@@ -7,11 +7,11 @@ from app.agent import chat_candidates
 from app.db.models import Agent, Merge, Message, Run
 from app.teams import candidates_chat
 from tests.conftest import Gate, set_settings
+from tests.kept_helpers import MEASURE, SCRIPT
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_outlive_scenarios import until_true
-from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import git, needs_git, repository
 from tests.test_wake_scenarios import woken_runs

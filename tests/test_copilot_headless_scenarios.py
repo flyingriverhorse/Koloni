@@ -14,8 +14,8 @@ from app.llm import cli_surface, raw
 from app.llm.model_native import _edits_patch, _files, _heredoc_patch
 from app.workspace import SECRET_CARD
 from tests.conftest import scaled
+from tests.kept_helpers import patch_role, spawn
 from tests.test_agent_writes import wait_status
-from tests.test_agents_teams_scenarios import patch_role, spawn
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import git_project
 from tests.test_claude_native import nothing_was_asked

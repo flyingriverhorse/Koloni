@@ -11,8 +11,8 @@ import pytest
 
 from app.agent import rooms_mixin
 from app.teams.roles import ALL_TOOLS
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_experts_scenarios import (
     EXPERT,
     GUIDE,

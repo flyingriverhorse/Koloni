@@ -26,8 +26,8 @@ import pytest
 from app.memory import knowledge
 from app.toolbox import web
 from tests.conftest import scaled
+from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_knowledge_page import expert
 
 SITE = "https://docs.test"

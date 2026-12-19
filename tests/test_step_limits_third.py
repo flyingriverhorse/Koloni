@@ -10,13 +10,13 @@ from app.agent.limits_mixin import THIRD_ASKED
 from app.db import models
 from app.toolbox import signs
 from tests.conftest import Gate
+from tests.kept_helpers import agent
 from tests.test_b413 import fails
 from tests.test_backlog_auto import until as until_true
 from tests.test_chat_flow import text
 from tests.test_parallel import until
 from tests.test_spawn import begin, call, spawn, step
 from tests.test_stuck import quiet  # noqa: F401  (a fixture)
-from tests.test_team_requests_scenarios import agent
 from tests.turn_helpers import held, lead_timers
 
 OWN = {"Origin": "http://127.0.0.1:8790"}

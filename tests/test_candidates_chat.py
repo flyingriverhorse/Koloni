@@ -11,10 +11,10 @@ from sqlalchemy import select
 from app.agent import chat_candidates
 from app.db.models import ConversationTeam, Run
 from app.teams import candidates_chat
+from tests.kept_helpers import MEASURE, SCRIPT
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
-from tests.test_recipe_evolve_scenarios import MEASURE, SCRIPT
 from tests.test_recipe_run_scenarios import one_step
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import needs_git, repository

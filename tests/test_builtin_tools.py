@@ -4,10 +4,10 @@ alone, nothing changes."""
 
 from app.db.models import Flag
 from app.teams.roles import SWITCHABLE, tools_off
+from tests.kept_helpers import OWN
 from tests.test_attachment_agents import send, step, told_of_files
 from tests.test_attachments import attach
 from tests.test_chat_flow import text
-from tests.test_chat_teams_scenarios import OWN
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_claude_native import start as claude_start
 from tests.test_experts_answering_scenarios import SEARCHING
