@@ -276,8 +276,10 @@ def test_the_count_is_of_the_branch_pushed(pushed, monkeypatch):
     for _ in range(3):
         git(pushed, "commit", "-q", "--allow-empty", "-m", "on the open branch")
     monkeypatch.setattr(push_judge, "SCAN_MOST", 2)
-    assert refused(pushed, "other", at_start(pushed), []) == ""
-    assert refused(pushed, "", at_start(pushed), []) == push_judge.SCAN_MOST_WHY.format(most=2)
+    needles = [SECRET.encode()]
+    assert refused(pushed, "other", at_start(pushed), needles) == ""
+    said = refused(pushed, "", at_start(pushed), needles)
+    assert said == push_judge.SCAN_MOST_WHY.format(most=2), said
 
 
 @pytest.mark.parametrize("judge", ["yes", "no", "no model", "prose answer", "request fails"])

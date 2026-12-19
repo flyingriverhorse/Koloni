@@ -13,7 +13,14 @@ from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
 from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
-from tests.test_push_judge import BRANCH, SECRET, day, git, pushed  # noqa: F401  (a fixture)
+from tests.test_push_judge import (  # noqa: F401  (a fixture)
+    BRANCH,
+    SECRET,
+    commit,
+    day,
+    git,
+    pushed,
+)
 from tests.test_take_in_scenarios import needs_git
 
 pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
@@ -73,5 +80,33 @@ def test_a_push_of_10_commits_or_fewer_shows_no_count(pushed):  # noqa: F811
 def test_past_what_koloni_can_scan_the_push_is_refused_saying_so(pushed, monkeypatch):  # noqa: F811
     monkeypatch.setattr(push_judge, "SCAN_MOST", 5)
     many_commits(pushed)
-    said = refused(pushed, "", at_start(pushed), [])
+    said = refused(pushed, "", at_start(pushed), [SECRET.encode()])
     assert said == "it sends more than 5 commits: KOLONİ cannot scan them all for secrets", said
+    assert refused(pushed, "", at_start(pushed), []) == ""  # (no secret known: nothing to scan)
+
+
+def test_a_scan_past_its_deadline_holds_the_push(pushed, monkeypatch):  # noqa: F811
+    # (each git call has its own seconds, but one runs per commit and per file: the whole scan has
+    # SCAN_SECONDS - here none, so the first commit is past it; never sent unscanned)
+    monkeypatch.setattr(push_judge, "SCAN_SECONDS", 0)
+    commit(pushed, "a.py", "a = 1\n", "one")
+    said = refused(pushed, "", at_start(pushed), [SECRET.encode()])
+    assert said == push_judge.SCAN_LATE, said
+    assert not push_judge.tells_a_way(said)
+    assert refused(pushed, "", at_start(pushed), []) == ""  # (nothing to scan: no deadline)
+
+
+def test_the_deadline_is_looked_at_between_the_files_of_one_commit(pushed, monkeypatch):  # noqa: F811
+    # (one commit writing many files: the clock passes the deadline after the second file read)
+    from app import git as app_git
+    from app.git import secrets
+
+    for at in range(4):
+        (pushed / f"f{at}.txt").write_text("x\n")
+    git(pushed, "add", "-A")
+    git(pushed, "commit", "-q", "-m", "four files")
+    ticks = iter([0.0, 0.0, 0.0, 99.0, 99.0, 99.0])
+    monkeypatch.setattr(secrets, "monotonic", lambda: next(ticks, 99.0))
+    tip = git(pushed, "rev-parse", "HEAD")
+    with pytest.raises(app_git.OutOfTime):
+        app_git.held_since(pushed, f"{tip}~1", tip, [SECRET.encode()], deadline=1.0)

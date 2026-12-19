@@ -16,6 +16,7 @@ import asyncio
 import hashlib
 import os
 import re
+import time
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlsplit, urlunsplit
@@ -47,6 +48,14 @@ PROTECTED = frozenset({"main", "master"})
 # one), so 500 is a minute or more in the answer's thread; nothing else bounds it.
 # shortcut: read the commits' files in one batch if longer pushes are met.
 SCAN_MOST = 500
+# The most seconds the whole scan of what a push sends may take (`_sends`): each git call has its
+# own, but one runs per commit and per file - a commit writing thousands of files is minutes, in a
+# thread a Stop does not end. Past it the push is held (`SCAN_LATE`), never sent unscanned.
+SCAN_SECONDS = 120
+SCAN_LATE = (
+    "KOLONİ could not finish scanning what this push sends for secrets in time: push it yourself, "
+    "or in smaller parts"
+)
 # git's `push.default`s that send the branch to its own name (with `branch.<b>.merge` its own):
 # `matching` sends main too.
 _DEFAULTS = frozenset({"simple", "current", "upstream", "tracking"})
@@ -1375,12 +1384,16 @@ def _sends(
     )
     if code != 0 or not out.strip().isdigit():
         return "what it sends could not be counted"
-    if int(out) > SCAN_MOST:
+    if needles and int(out) > SCAN_MOST:  # (no secret known: nothing to scan)
         return SCAN_MOST_WHY.format(most=SCAN_MOST)
     # shortcut: the secrets looked for are those given in this turn and the standing set
     # (`needles`) - one known only to another turn or chat is not; widen it if one is missed
-    if git.held_since(root, base, tip, needles):
-        return "a commit it sends holds a secret"
+    try:
+        deadline = time.monotonic() + SCAN_SECONDS
+        if git.held_since(root, base, tip, needles, deadline=deadline):
+            return "a commit it sends holds a secret"
+    except git.OutOfTime:
+        return SCAN_LATE
     if sent is not None:
         sent["commits"] = _subjects(root, exe, base, tip)
         sent["at_remote"] = listed.get(branch, "")  # (a force push's expected old value)
