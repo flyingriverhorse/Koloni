@@ -754,13 +754,13 @@ def branch_diffs(
     return found
 
 
-def blob_at(project: Path, commit: str, path: str, most: int) -> bytes | None:
+def blob_at(project: Path, commit: str, path: str, most: int, filters: bool = True) -> bytes | None:
     """A file as `commit` holds it, as git would check it out.
     Its line ends are as the repository's settings and attributes turn them (`cat-file
     --filters`), no filter driver of the repository's run (`_no_filters`): what a branch copy's
-    file was made of, for a merge line by line (`copies.Copy.started_from`). None where it is not
-    there, is over `most` bytes (asked before it is read), or git does not say. Refused as
-    `repository`."""
+    file was made of, for a merge line by line (`copies.Copy.started_from`). `filters` False: as
+    stored, nothing turned (`cat-file blob`). None where it is not there, is over `most` bytes
+    (asked before it is read), or git does not say. Refused as `repository`."""
     git, _folder = core.repository(project)
     code, out, _said = core._in(
         project,
@@ -779,11 +779,11 @@ def blob_at(project: Path, commit: str, path: str, most: int) -> bytes | None:
         git,
         *core.UNASKED,
         "cat-file",
-        "--filters",
+        "--filters" if filters else "blob",
         f"{commit}:{path}",
         seconds=core.SHORT_SECONDS,
         **core.UNASKED_ENV,
-        **core._no_filters(project, git, core.SHORT_SECONDS),
+        **(core._no_filters(project, git, core.SHORT_SECONDS) if filters else {}),
     )
     return out if code == 0 and len(out) <= most else None
 

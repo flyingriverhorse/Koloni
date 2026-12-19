@@ -212,30 +212,39 @@ def paths_said(paths: list[str]) -> str:
     return _few(shown)
 
 
+Writes = dict[str, list[tuple[str, str | None, str | None]]]
+
+
+def own_writes(factory, cid: str | None) -> Writes:
+    """The chat Orchestrator's own writes in the project, by `path_key`: (kind, before, after
+    digests), oldest first - none for None (the user's own click)."""
+    writes: Writes = {}
+    if cid is None:
+        return writes
+    with factory() as session:
+        for path, kind, before, after in session.execute(
+            select(FileChange.path, FileChange.kind, FileChange.before_sha, FileChange.after_sha)
+            .join(Run, Run.id == FileChange.run_id)
+            .join(Agent, Agent.id == FileChange.agent_id)
+            .where(
+                Run.conversation_id == cid,
+                FileChange.status == "applied",
+                Agent.depth == 0,  # (in the project itself: a sub-agent's are on its branch)
+                FileChange.after_from.is_(None),  # (not an attachment saved: the user's)
+            )
+            .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+        ).tuples():
+            writes.setdefault(path_key(path), []).append((kind, before, after))
+    return writes
+
+
 def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
     """Why a merge waits for uncommitted files (`dirty`, in project `root`): told to take_in of chat
-    `cid`, a file whose every uncommitted change is the chat Orchestrator's own (`_all_its_own`) is
+    `cid`, a file whose every uncommitted change is the chat Orchestrator's own (`whose`) is
     its own to commit, the rest the user's; None (the user's own click) - all the user's. Reads
     git: called off the event loop."""
-    writes: dict[str, list[tuple[str, str | None, str]]] = {}
-    if cid is not None:
-        with factory() as session:
-            for path, kind, before, after in session.execute(
-                select(
-                    FileChange.path, FileChange.kind, FileChange.before_sha, FileChange.after_sha
-                )
-                .join(Run, Run.id == FileChange.run_id)
-                .join(Agent, Agent.id == FileChange.agent_id)
-                .where(
-                    Run.conversation_id == cid,
-                    FileChange.status == "applied",
-                    Agent.depth == 0,  # (in the project itself: a sub-agent's are on its branch)
-                    FileChange.after_from.is_(None),  # (not an attachment saved: the user's)
-                )
-                .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-            ).tuples():
-                writes.setdefault(path_key(path), []).append((kind, before, after))
-    yours = [path for path in dirty if _all_its_own(root, path, writes.get(path_key(path)))]
+    writes = own_writes(factory, cid)
+    yours = [path for path in dirty if whose(root, path, writes.get(path_key(path))) == "yours"]
     theirs = [path for path in dirty if path not in yours]
     if not yours:
         return IN_THE_WAY.format(files=paths_said(theirs))
@@ -244,26 +253,48 @@ def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
     return IN_THE_WAY_BOTH.format(yours=paths_said(yours), theirs=paths_said(theirs))
 
 
-def _all_its_own(root: Path, path: str, writes: list[tuple[str, str | None, str]] | None) -> bool:
-    """Whether `path` differs from its last commit by the Orchestrator's `writes` (kind, before,
-    after, oldest first) alone: the first began from what HEAD holds (or made a file HEAD has not),
-    each next from what the one before left, and the file holds what the last left - no change of
-    the user's before, between or after them.
+def held_as(root: Path, at: str, path: str) -> set[str | None] | None:
+    """The digests of `path` as commit `at` holds it - as checked out and as stored ({None}: not
+    there). G107: a write's `before_sha` is of the bytes on disk, where an agent or an editor may
+    have left LF while git checks the file out CRLF (`core.autocrlf`): either is what the commit
+    holds, and two exact digests never make two contents alike. None where git refuses."""
+    try:  # (over a write's 1 MiB: never equal)
+        blobs = [git.blob_at(root, at, path, 2**21, filters=way) for way in (True, False)]
+    except git.Refused:
+        return None
+    return {hashlib.sha256(blob).hexdigest() if blob is not None else None for blob in blobs}
+
+
+def whose(
+    root: Path,
+    path: str,
+    writes: list[tuple[str, str | None, str | None]] | None,
+    at: str = "HEAD",
+    now: set[str | None] | None = None,
+) -> str:
+    """Whose `path`'s change since commit `at` is, by the Orchestrator's `writes` (kind, before,
+    after, oldest first): "yours" where the file now (`now`: its digests; else as on disk) is
+    what an unbroken chain of them left - its first began from what `at` holds (or made a file it
+    has not), each next from what the one before left: no change of anyone else's before,
+    between or after them; writes before that chain are in `at` already. "mixed" where the chat
+    wrote to it since `at`, or it is as a write of the chat's left it, but not so; "theirs" else.
     shortcut: a CLI's writes are what the watcher saw change while it worked (`observe_mixin`),
     which can be the user's own save in their editor - the texts ask the model to look at the
     diff; upgrade when the CLIs' own write events name their files."""
-    if not writes:
-        return False
-    try:
-        held = git.blob_at(root, "HEAD", path, 2**21)  # (over a write's 1 MiB: never equal)
-    except git.Refused:
-        return False
-    was = hashlib.sha256(held).hexdigest() if held is not None else None
+    start = held_as(root, at, path) if writes else None
+    if start is None or writes is None:
+        return "theirs"
+    now = {copies.digest(root / path)} if now is None else now
+    reached: set[str | None] = set()
+    was, live = None, False
     for kind, before, after in writes:
-        if before != was:
-            return False
+        live = before in start or (live and before == was)
         was = None if kind == "delete" else after
-    return copies.digest(root / path) == was
+        if live:
+            reached.add(was)
+    if now & reached:
+        return "yours"
+    return "mixed" if reached or now & {after for _kind, _before, after in writes} else "theirs"
 
 
 def path_key(path: str) -> str:
