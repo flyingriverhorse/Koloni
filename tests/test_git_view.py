@@ -16,7 +16,9 @@ from sqlalchemy import select
 
 from app import git
 from app.agent import git_prompt, record_mixin
+from app.agent.context_mixin import GIT_IN_PROJECT, GIT_ON_BRANCH, GIT_TAKE_IN
 from app.db.models import ToolCall
+from app.teams.team import quoted
 from tests.conftest import Gate
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
@@ -241,13 +243,21 @@ def test_what_koloni_did_itself_is_neither_unreported_nor_unseen(tmp_path):
 
 
 def test_the_git_section_of_a_clis_instructions():
+    # Only what is so where it works (G98, live: an Orchestrator told "Don't ... commit - KOLONİ
+    # does that. If you must, ask first with ask_user" asked the user for leave to commit its own
+    # edit; no commit is made for it).
     said = git_prompt("main", in_copy=True, reports=True)
     assert "on branch “main”" in said or 'on branch "main"' in said
-    assert "Don't switch branches, open worktrees, commit or merge - KOLONİ does that" in said
-    assert "ask first with ask_user, and say why and which branch it should be merged into" in said
     assert "a copy of it, which is not a git repository" in said
     assert "report_git" in said
     assert "report_git" not in git_prompt("", in_copy=False, reports=False)
+    lead = git_prompt("main", in_copy=False, reports=True, takes_in=True)
+    assert GIT_IN_PROJECT + GIT_TAKE_IN in lead
+    branch = git_prompt("main", in_copy=True, reports=False, own="koloni/coder")
+    assert GIT_ON_BRANCH.format(own=quoted("koloni/coder")) in branch
+    assert GIT_TAKE_IN not in git_prompt("main", in_copy=False, reports=False)
+    for one in (said, lead, branch):
+        assert "KOLONİ does that" not in one and "ask first" not in one and "ask_user" not in one
     assert "no branch" in git_prompt("", in_copy=False, reports=False)
 
 
@@ -285,6 +295,8 @@ def test_a_turn_that_switches_the_branch_is_said_in_the_chat_with_what_the_cli_s
     system = model.calls[0][0]["content"]
     assert "Git: the project is a git repository, on branch" in system
     assert "report_git" in system
+    # (the Orchestrator commits its own work unasked; other agents' work comes in with take_in)
+    assert GIT_IN_PROJECT + GIT_TAKE_IN in system and "KOLONİ does that" not in system
     assert any(one["function"]["name"] == "report_git" for one in model.tool_args[0])
     said = [m["content"] for m in snap["messages"] if m["role"] == "git"]
     # The one CLI of the turn is named by its provider (as "Codex switched ...").
@@ -753,3 +765,27 @@ def test_a_partial_clone_fetches_nothing_for_a_look(repo, tmp_path, missing):
     with contextlib.suppress(git.Refused):
         git.summary(repo, "HEAD")
     assert not mark.exists()
+
+
+def test_a_cli_sub_agent_on_its_branch_is_told_kolonis_commit_there(make_client, wait_run, repo):
+    # (true for it: KOLONİ commits its branch's work when it ends - `_commit_line` - from that
+    # branch alone; no "ask first")
+    spawn = {"role": "Coder", "task": "look", "on_branch": "look"}
+    client, model = make_client(
+        {
+            "Lead": [step(call("spawn_agent", spawn, "s")), text("done")],
+            "Coder": [step(call("write_file", {"path": "a.txt", "content": "a\n"})), text("ok")],
+        }
+    )
+    model.command = "claude"
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
+    assert client.patch(f"/api/conversations/{cid}", json=settings).is_success
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+    wait_run(client, cid, sent.json()["run"]["id"])
+    told = GIT_ON_BRANCH.format(own=quoted("koloni/look"))
+    systems = [one[0]["content"] for one in model.calls_of["Coder"]]
+    assert any(told in system for system in systems), systems[-1][-800:]
+    assert not any("KOLONİ does that" in system for system in systems)
