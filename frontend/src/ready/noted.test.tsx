@@ -53,3 +53,15 @@ test('a noted decision says the Orchestrator decided, why, and takes your OK and
     expect(asked).toHaveBeenCalledWith('/api/decisions/n1/ok', expect.objectContaining({ method: 'POST' })),
   )
 })
+
+test('a noted decision a later one replaced says so, with no Change and no OK', async () => {
+  // (G101: the user decided otherwise later, and the Orchestrator noted the new decision in its place)
+  const was = { ...noted, undo: 'none', undo_reason: 'replaced by a later decision', seen: true } as const
+  const onLoad = vi.fn().mockResolvedValue({ rows: [was], judge_fine: 0, more: false })
+  render(<Decisions onLoad={onLoad} />)
+  const row = (await screen.findByText('Use SQLite for the cart')).closest('li') as HTMLElement
+  expect(row).toHaveTextContent('replaced by a later decision')
+  expect(row).not.toHaveTextContent("can't be undone")
+  expect(within(row).queryByRole('button', { name: 'Change' })).toBeNull()
+  expect(within(row).queryByRole('button', { name: 'OK' })).toBeNull()
+})

@@ -22,7 +22,8 @@ class NotedDecision(Base):
     """A decision the Orchestrator noted for the user with note_decision - a row of Decided for
     you (`app.nights.decisions`), never a card: who and when are KOLONİ's, `what` and `why` the
     Orchestrator's words, masked, on one line and cut. Only added by the tool, never changed by
-    an agent; `seen_at`, the user's OK (or Change) on it from the app's own page."""
+    an agent; `seen_at`, the user's OK (or Change) on it from the app's own page; `replaced_by`, a
+    later decision of the Orchestrator's that says it replaces this one (the user's later word)."""
 
     __tablename__ = "noted_decisions"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -33,3 +34,4 @@ class NotedDecision(Base):
     why: Mapped[str] = mapped_column(String(200))
     seen_at: Mapped[datetime | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(default=now)
+    replaced_by: Mapped[str | None] = mapped_column(String(32), default=None)

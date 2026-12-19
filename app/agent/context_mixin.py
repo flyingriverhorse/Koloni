@@ -1392,6 +1392,8 @@ class ContextMixin:
             system += "\n\n" + kept_work
         if still := self._waiting_told(session, ctx):  # (earlier turns' work for take_in)
             system += "\n\n" + still
+        if noted := self._noted_told(session, ctx, has):  # (decisions of earlier answers, G101)
+            system += "\n\n" + noted
         if woken := self._woken_told(session, ctx):  # (no message woke it: a report)
             system += "\n\n" + woken
         if others:

@@ -163,3 +163,55 @@ def test_read_status_names_a_noted_decision(make_client, wait_run, project_dir):
     with client.app.state.session_factory() as session:
         pid = session.get_one(Conversation, cid).project_id
         assert 'the Orchestrator: Decided "Use SQLite"' in status_now.answer(session, pid)
+
+
+def test_a_later_word_is_told_the_decisions_still_standing_and_one_noted_in_place_replaces_it(
+    make_client, wait_run, project_dir
+):
+    # G101 (live): a question went on unanswered, the Orchestrator noted "Count the three dots
+    # toward max"; the user came back and said the opposite, the code was changed - and the row
+    # still said the old decision, unseen, with Change on it.
+    from app.toolbox.tools_at_work import NOT_REPLACED, REPLACES, STANDING_NOTED
+
+    client, model, cid, run_id = setup(
+        make_client,
+        project_dir,
+        {"Lead": [step(note("n1", what="Count the three dots toward max")), text("done")]},
+    )
+    wait_run(client, cid, run_id)
+    assert not [m for m in model.calls_of["Lead"][0] if "You noted these" in str(m["content"])]
+    (row,) = log(client, cid)
+    old = row["link"]["id"]
+    model.by_agent["Lead"] += [
+        step(call("note_decision", {"what": "x", "why": "y", "replaces": "nobody"}, "n2")),
+        step(
+            call(
+                "note_decision",
+                {"what": "Leave the dots out of max", "why": "The user said so", "replaces": old},
+                "n3",
+            )
+        ),
+        text("changed it"),
+    ]
+    later = client.post(f"/api/conversations/{cid}/messages", json={"content": "don't count them"})
+    snap = wait_run(client, cid, later.json()["run"]["id"])
+    assert snap["runs"][-1]["status"] == "completed", snap["runs"][-1]["error"]
+    told = STANDING_NOTED.format(rows=f'decision {old}: "Count the three dots toward max"')
+    calls = model.calls_of["Lead"][2:]  # (the first answer took two steps)
+    assert told in calls[0][0]["content"] and told in calls[-1][0]["content"]  # (each step alike)
+    refused = next(c for c in snap["tool_calls"] if c["provider_call_id"] == "n2")
+    assert refused["status"] == "failed" and NOT_REPLACED.format(id='"nobody"') in refused["result"]
+    replaced = next(c for c in snap["tool_calls"] if c["provider_call_id"] == "n3")
+    assert replaced["result"].endswith(REPLACES.format(id=old)), replaced
+    # (the old row: replaced, waits for no OK, no Change; the new one waits for the user's OK)
+    assert [r["quote"] for r in log(client, cid)] == ["Leave the dots out of max"]
+    pid = snap["conversation"]["project_id"]
+    rows = client.get(f"/api/projects/{pid}/decisions").json()["rows"]
+    (was,) = [r for r in rows if r["kind"] == "noted" and r["link"]["id"] == old]
+    assert (was["seen"], was["undo"], was["undo_reason"]) == (
+        True,
+        "none",
+        "replaced by a later decision",
+    )
+    changed = client.post(f"/api/decisions/{old}/change", json={"words": "count them"})
+    assert changed.status_code == 409, changed.text

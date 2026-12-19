@@ -97,6 +97,8 @@ async def noted_change(
     at work and takes a word - Send now's own way (`post_message`); else in a turn of KOLONİ's of
     its chat, queued behind one at work. Seen once sent."""
     row, turn = _noted(session, decision_id)
+    if row.replaced_by:
+        raise HTTPException(409, f"This decision was {decisions.REPLACED}.")
     words = " ".join(body.words.split())
     if not words:
         raise HTTPException(422, "say what you decide instead")

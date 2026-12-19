@@ -120,7 +120,9 @@ nothing it can decide ([Leaving work running](overnight.md#questions-and-approva
 
 What the Orchestrator decided for you shows under **Decided for you** on the [Ready for you](../use/ready.md) page, the
 project's whole list: its notes (`note_decision`), "Orchestrator · Decided: …" with its reason, until your **OK**;
-**Change** takes your own words. See
+**Change** takes your own words. Where you later say otherwise in the chat itself, the Orchestrator is shown the
+decisions it noted there that still stand, and notes the new one in place of the old: the old row then reads
+"replaced by a later decision", with no **OK** or **Change**. See
 [Talking while agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work) and
 [Decisions](../use/decisions.md). The chat says it beside its tabs, "3 decided for you" - a click opens Ready for you
 with **Decided for you** in view. A row an earlier version left - a card or a question the Orchestrator answered for

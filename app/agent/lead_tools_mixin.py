@@ -48,6 +48,7 @@ from app.toolbox.tools_at_work import (
     GIT_SCHEMA,
     LINE_MOST,
     NOT_KEPT_TOLD,
+    NOT_REPLACED,
     NOT_THEIRS,
     NOTE_DECISION_SCHEMA,
     NOTED,
@@ -55,6 +56,9 @@ from app.toolbox.tools_at_work import (
     PLAN_SHOWN,
     QUOTE_LEAST,
     READS_AS_ORDERS,
+    REPLACES,
+    STANDING_MOST,
+    STANDING_NOTED,
     STANDING_SCOPE,
     SUGGEST_PREFERENCE_SCHEMA,
     SUGGESTED,
@@ -413,7 +417,13 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
             raise ToolError("missing required argument: what")
         if not isinstance(why, str) or not why.strip():
             raise ToolError("missing required argument: why")
+        replaces = args.get("replaces") or None
         with self._factory() as session:
+            old = None
+            if replaces is not None:
+                old = session.scalar(_standing(ctx.cid).where(NotedDecision.id == str(replaces)))
+                if old is None:
+                    raise ToolError(NOT_REPLACED.format(id=quoted(_line(str(replaces)))))
             row = NotedDecision(
                 run_id=ctx.run_id,
                 agent_id=ctx.agent_id,
@@ -422,8 +432,35 @@ class LeadToolsMixin(GitToolMixin, TogetherMixin, TakeInMixin):
                 why=_line(why),
             )
             session.add(row)
+            session.flush()
+            if old is not None:
+                old.replaced_by = row.id
             session.commit()
-            return NOTED.format(id=row.id, what=quoted(row.what))
+            told = NOTED.format(id=row.id, what=quoted(row.what))
+            return told + (REPLACES.format(id=old.id) if old is not None else "")
+
+    def _noted_told(self: "AgentRunner", session, ctx: Ctx, has: set[str]) -> str:
+        """The decisions noted for the user earlier in this chat that still stand (not seen, not
+        replaced), told to the Orchestrator once in an answer to the user's word - with
+        note_decision's `replaces` to record what their word decides otherwise (`STANDING_NOTED`).
+        Made once a turn: its instructions stay the same at each step. "" where none stands."""
+        if ctx.depth or ctx.answering or ctx.discussion or "note_decision" not in has:
+            return ""
+        if (made := self._noted_said.get(ctx.run_id)) is not None:
+            return made
+        rows = []
+        if session.get_one(Run, ctx.run_id).by_user:
+            found = session.scalars(
+                _standing(ctx.cid)
+                .where(NotedDecision.run_id != ctx.run_id)
+                .order_by(NotedDecision.created_at.desc())
+                .limit(STANDING_MOST)
+            )
+            rows = [f"decision {one.id}: {quoted(one.what)}" for one in found]
+        made = self._noted_said[ctx.run_id] = (
+            STANDING_NOTED.format(rows="; ".join(rows)) if rows else ""
+        )
+        return made
 
     # --- suggest_preference -------------------------------------------------
 
@@ -582,6 +619,19 @@ def _on_github(root: Path) -> bool:
     """Whether gh is installed and the project's origin is on github.com - read from its config,
     never from GitHub: git's pr_comments asks gh whether it is logged in when it is called."""
     return git.gh() is not None and git.github_remote(root)
+
+
+def _standing(cid: str):
+    """The decisions noted in chat `cid` that still stand: not seen by the user, not replaced."""
+    return (
+        select(NotedDecision)
+        .join(Run, Run.id == NotedDecision.run_id)
+        .where(
+            Run.conversation_id == cid,
+            NotedDecision.seen_at.is_(None),
+            NotedDecision.replaced_by.is_(None),
+        )
+    )
 
 
 def _line(text: str) -> str:

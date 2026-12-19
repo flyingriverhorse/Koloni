@@ -1086,6 +1086,7 @@ class AgentRunner(
         # brief as the Lead's first step found it (`_map_told`).
         self._map_tasks: dict[str, asyncio.Task] = {}
         self._maps: dict[str, str | None] = {}
+        self._noted_said: dict[str, str] = {}  # (`_noted_told`, once a turn)
         self._git_clis: dict[str, dict[str, str]] = {}
         self._git_said: dict[str, list[tuple[str, dict]]] = {}
         # agent id -> the facts in that briefing which, as far as it has been told, still
