@@ -224,23 +224,29 @@ def test_no_record_of_the_turns_start_is_a_card(pushed):
 
 
 @pytest.mark.parametrize("onto", ["main", "master"])
-def test_main_and_master_are_cards(pushed, onto):
+def test_main_and_master_are_read_as_main(pushed, onto):
+    # (by any of its names: the kind the push question asks the user's words for by name - since
+    # 0.2.0 the gate never held it in code; `MAIN_HELD`, the dead parameter's hold, went in k-push-3)
     git(pushed, "switch", "-q", "-C", onto, "main")
     start = at_start(pushed)
     for word in ("", onto, "HEAD"):
-        assert refused(pushed, word, start, []), (onto, word)
+        seen: dict = {}
+        assert refused(pushed, word, start, [], seen) == "", (onto, word)
+        assert (seen["branch"], seen["main"]) == (onto, True), (onto, word)
 
 
-def test_origins_default_branch_is_a_card_as_it_is_now_and_as_it_was(pushed):
+def test_origins_default_branch_is_main_as_it_is_now_and_as_it_was(pushed):
     git(pushed, "switch", "-q", "-c", "trunk")
     git(pushed, "push", "-q", "origin", "trunk")
     git(pushed, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
     start = at_start(pushed)
     assert start["default"] == "trunk"
-    assert "origin's default" in refused(pushed, "", start, [])
+    seen: dict = {}
+    assert refused(pushed, "", start, [], seen, remote=False) == "" and seen["main"] is True
     # (an agent's write of origin/HEAD meanwhile does not make trunk a feature branch)
     git(pushed, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-    assert "origin's default" in refused(pushed, "trunk", start, [])
+    seen = {}
+    assert refused(pushed, "trunk", start, [], seen, remote=False) == "" and seen["main"] is True
 
 
 @pytest.mark.parametrize("line", ["git push", "git push origin develop", "git push origin HEAD"])
@@ -1137,9 +1143,11 @@ def test_a_branch_that_is_a_symbolic_ref_is_its_card(pushed):
     start = at_start(pushed)
     git(pushed, "symbolic-ref", "refs/heads/fix-typo", "refs/heads/main")
     git(pushed, "symbolic-ref", "HEAD", "refs/heads/fix-typo")
-    for word in ("fix-typo", "", "HEAD"):
-        said = refused(pushed, word, start, [], main=False)
-        assert said, word
+    said = refused(pushed, "fix-typo", start, [])
+    assert said == push_judge.SYMBOLIC.format(ref="refs/heads/fix-typo"), said
+    for word in ("", "HEAD"):  # (git resolves HEAD through it: a push of main, read as one)
+        seen: dict = {}
+        assert refused(pushed, word, start, [], seen) == "" and seen["branch"] == "main", word
 
 
 def test_what_a_delete_a_tag_or_another_remote_is_not_stays_its_card(pushed):
@@ -1166,14 +1174,13 @@ def test_main_is_read_where_the_gate_asks_for_it_by_name(pushed, onto):
     git(pushed, "switch", "-q", "-C", onto, "main")
     commit(pushed, "m.txt", "m\n", "on main")
     start, seen = at_start(pushed), {}
-    assert refused(pushed, onto, start, [], seen, main=True) == "", onto
+    assert refused(pushed, onto, start, [], seen) == "", onto
     assert (seen["branch"], seen["main"], seen["commits"]) == (onto, True, ["on main"])
-    assert refused(pushed, onto, start, [])  # (not asked for by name: as before)
 
 
 def test_a_tag_by_the_name_of_no_branch_checked_out_is_a_card(pushed):
     git(pushed, "tag", "v1.2")
-    said = refused(pushed, "v1.2", at_start(pushed), [], main=True)
+    said = refused(pushed, "v1.2", at_start(pushed), [])
     assert said == push_judge.NO_BRANCH.format(name="v1.2"), said
 
 

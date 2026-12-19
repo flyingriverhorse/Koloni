@@ -77,9 +77,9 @@ def test_a_force_push_where_the_remote_is_not_where_it_was_fetched_sends_nothing
     fetched_into_main(pushed, tmp_path)
     git(pushed, "update-ref", "refs/remotes/origin/main", f"{BRANCH}~1")
     seen: dict = {}
-    assert refused(pushed, "main", at_start(pushed), [], seen, True, True, False) == ""
+    assert refused(pushed, "main", at_start(pushed), [], seen, True, False) == ""
     assert seen["drops"]["count"] == 0, seen
-    said = refused(pushed, "main", at_start(pushed), [], {}, True, True)
+    said = refused(pushed, "main", at_start(pushed), [], {}, True)
     assert said == push_judge.DROPS_MOVED.format(name="main", remote="origin"), said
     assert push_judge.tells_a_way(said)
 
@@ -90,7 +90,7 @@ def test_a_force_push_over_an_ancestor_drops_nothing_and_goes(pushed):  # noqa: 
     git(pushed, "branch", "-D", "main")
     git(pushed, "branch", "main", BRANCH)
     seen: dict = {}
-    assert refused(pushed, "main", at_start(pushed), [], seen, True, True) == ""
+    assert refused(pushed, "main", at_start(pushed), [], seen, True) == ""
     assert seen["drops"]["count"] == 0 and seen["drops"]["at"], seen
     shown = push_ask._described(seen)
     assert 'it drops no commit the remote\'s "main" holds' in shown, shown
@@ -107,7 +107,7 @@ def test_a_force_push_of_a_branch_the_remote_does_not_hold_says_so(pushed):  # n
 def test_a_rewritten_branch_names_what_it_drops_and_no_plain_push_does(pushed):  # noqa: F811
     main_rewritten(pushed)
     seen: dict = {}
-    assert refused(pushed, "main", at_start(pushed), [], seen, True, True) == ""
+    assert refused(pushed, "main", at_start(pushed), [], seen, True) == ""
     assert seen["drops"]["count"] == 1, seen
     seen = {}
     assert refused(pushed, BRANCH, at_start(pushed), [], seen) == "" and "drops" not in seen

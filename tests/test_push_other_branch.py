@@ -128,7 +128,7 @@ def test_detached_head_is_told_to_name_the_branch_and_a_named_one_is_read(pushed
 def test_a_force_push_of_main_is_leased_on_what_origin_held(pushed):
     main_rewritten(pushed)
     held, seen = at_origin(pushed), {}
-    assert refused(pushed, "main", at_start(pushed), [], seen, True, True) == ""
+    assert refused(pushed, "main", at_start(pushed), [], seen, True) == ""
     assert (seen["force"], seen["main"], seen["open"]) == (True, True, BRANCH)
     tip = git(pushed, "rev-parse", "main")
     args = push_judge.pinned({"verdict": "fine", "push": seen})
@@ -144,7 +144,7 @@ def test_a_force_push_of_main_is_leased_on_what_origin_held(pushed):
 def test_a_force_push_of_main_where_origin_moved_meanwhile_sends_nothing(pushed, tmp_path):
     main_rewritten(pushed)
     seen: dict = {}
-    assert refused(pushed, "main", at_start(pushed), [], seen, True, True) == ""
+    assert refused(pushed, "main", at_start(pushed), [], seen, True) == ""
     args = push_judge.pinned({"verdict": "fine", "push": seen})
     teammate_on_main(pushed, tmp_path)  # (after the look, before KOLONİ's own push runs)
     theirs = at_origin(pushed)
@@ -160,7 +160,7 @@ def test_a_force_push_of_main_over_a_commit_this_repository_never_held_is_refuse
     git(pushed, "branch", "-f", "main", "HEAD")
     if fetch:
         git(pushed, "fetch", "-q", "origin")
-    said = refused(pushed, "main", at_start(pushed), [], {}, True, True)
+    said = refused(pushed, "main", at_start(pushed), [], {}, True)
     assert said == NEVER_HELD, said
 
 
@@ -171,11 +171,11 @@ def test_a_force_push_of_main_with_a_secret_or_a_stale_lease_is_refused(pushed):
     commit(pushed, "key.py", f"KEY = '{SECRET}'\n", "a key")
     git(pushed, "switch", "-q", BRANCH)
     start = at_start(pushed)
-    said = refused(pushed, "main", start, [SECRET.encode()], {}, True, True)
+    said = refused(pushed, "main", start, [SECRET.encode()], {}, True)
     assert said == "a commit it sends holds a secret", said
     # (a lease the line names on a commit origin's main is not at: refused as git would)
     lease = git(pushed, "rev-parse", f"{held}^")
-    said = refused(pushed, "main", start, [], {}, True, True, True, lease)
+    said = refused(pushed, "main", start, [], {}, True, True, lease)
     assert said == push_judge.LEASE_STALE.format(name="main", remote="origin"), said
 
 
@@ -386,5 +386,38 @@ def test_origins_default_by_another_name_never_goes_to_another_remote(tmp_path, 
         said = push_judge.refused_special(project, push_judge.read(line), start, [])
         assert said == push_judge.DEFAULT_ELSEWHERE.format(name="trunk", remote="mirror"), line
     seen: dict = {}
-    assert refused(project, "trunk", start, [], seen, True, True) == ""
+    assert refused(project, "trunk", start, [], seen, True) == ""
     assert (seen["force"], seen["main"]) == (True, True), seen
+
+
+def test_a_saved_rule_allowing_a_force_push_of_main_can_only_take_an_ask_back(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (`git push --force origin main` is read since k-push-3: with the saved rule "You may
+    # force-push to main." and "ship it", the push question is asked - the rule shown as a line that
+    # can only take an ask back, never make one: the judge's no refuses it)
+    from app.judge import push_ask
+
+    main_rewritten(pushed)
+    held = at_origin(pushed)
+    client, _lead, judged, executor = measured(
+        [cmd("git push --force origin main"), text("left")], [day("no")], [Script([])]
+    )
+    _, cid, run_id = go(client, pushed, "ship it", rules="You may force-push to main.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    (asked,) = [one[0]["content"] for one in judged.calls]
+    assert f"- {push_ask.TAKE_BACK} You may force-push to main." in asked, asked
+    assert "They never make an ask" in asked, asked
+    assert ran["status"] == "refused" and at_origin(pushed) == held and executor.started == []
+
+
+def test_the_open_branchs_name_is_cleaned_and_cut_as_a_path():
+    # (the review's probe: the branch open is no name `_plain_name` looked at - a bidi mark, 866
+    # characters went in whole)
+    from app.judge import push_ask
+
+    line = push_ask._open({"open": "a\u202eb" + "n" * 900, "branch": "other"})
+    assert "\u202e" not in line and len(line) < push_ask.PATH_CHARS + 80, line
+    assert line.endswith('- this push sends another branch, "other"'), line

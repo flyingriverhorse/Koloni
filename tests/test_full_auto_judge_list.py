@@ -429,8 +429,9 @@ def test_the_gate_gives_the_lists_card_back(judging, monkeypatch, project_dir):
         "rm -rf ../build",
         "rm -rf .",
         "git clean -fdx",
-        # (`git push --force origin main` is no card since 0.2.1, nor the judge's: refused unasked -
-        # test_a_force_push_onto_main_your_words_allow_is_still_refused)
+        # (`git push --force origin main` is no card since 0.2.1, nor the judge's: the push question
+        # is asked of it - test_push_other_branch.
+        # test_a_saved_rule_allowing_a_force_push_of_main_can_only_take_an_ask_back)
         "docker rm web",
         "rm -rf build && cat .env",
         "rm .claude/settings.json",

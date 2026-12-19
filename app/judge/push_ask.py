@@ -883,8 +883,11 @@ def _in_hand(push: dict, began: str) -> str:
 
 
 def _open(push: dict) -> str:
-    """The branch open in the project, where the push sends another (`OPEN`)."""
-    opened = _json(push["open"]) if push["open"] else "no branch (HEAD is detached)"
+    """The branch open in the project, where the push sends another (`OPEN`): its name cleaned and
+    cut as a path's (`_clean`) - no `_plain_name` looked at it: it is not what is sent."""
+    opened = (
+        _json(_clean(push["open"], PATH_CHARS)) if push["open"] else "no branch (HEAD is detached)"
+    )
     return OPEN.format(open=opened, branch=_json(push.get("branch") or ""))
 
 

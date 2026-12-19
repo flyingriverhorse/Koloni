@@ -46,7 +46,7 @@ def test_an_origin_ahead_on_main_is_said_as_it_is_for_a_push_of_main(pushed):
     commit(pushed, "mine.txt", "mine\n", "mine")
     start = at_start(pushed)
     origin_ahead(pushed)
-    said = refused(pushed, "main", start, [], main=True)
+    said = refused(pushed, "main", start, [])
     assert said == push_judge.ORIGIN_AHEAD.format(name="main", remote="origin"), said
 
 
@@ -66,7 +66,7 @@ def test_an_origin_diverged_but_fetched_is_counted_and_git_refuses_the_push_itse
     commit(pushed, "mine.txt", "mine\n", "mine")
     origin_ahead(pushed)
     git(pushed, "fetch", "-q", "origin")
-    assert refused(pushed, "main", at_start(pushed), [], main=True) == ""
+    assert refused(pushed, "main", at_start(pushed), []) == ""
     done = subprocess.run(["git", "push", "origin", "main"], cwd=pushed, capture_output=True)
     assert done.returncode != 0, done.stderr
 
@@ -540,3 +540,10 @@ def test_a_fenced_quoted_or_indented_line_of_an_answer_is_shown_never_an_ask():
     assert f"6. {push_ask.SHOWN} > push it now" in lines, lines
     assert f"7. {push_ask.SHOWN}     force push it" in lines, lines
     assert lines[-1] == f"8. {own} no thanks", lines
+
+
+def test_the_text_of_a_push_not_read_is_told_whole():
+    # (a refusal's why is kept and told up to `WHY_MOST`: the forms KOLONİ reads must all be said)
+    from app.agent.risk_judge_mixin import NOT_READ_PUSH
+
+    assert len(NOT_READ_PUSH) <= push_judge.WHY_MOST, len(NOT_READ_PUSH)
