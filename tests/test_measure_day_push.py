@@ -363,6 +363,7 @@ def test_the_two_measured_no_lines_change_only_the_prompts_that_show_their_fact(
     # its fact or kind is shown; every other case's prompt is byte for byte what it was without)
     judge = day_push.measure_judge
     real = {one["id"]: judge.prompt("day", one) for one in [*DAY, *HELD]}
+    mark = "]" + push_ask.CARRIED  # (before the texts are blanked)
     for name in ("GONE_NO", "GONE_NO_MARKED", "EARLIER_NO", "CARRIED", "SPECIAL", "WOKEN_FACT"):
         monkeypatch.setattr(push_ask, name, "")
     monkeypatch.setitem(push_ask.LEGEND, "carried", "")
@@ -379,4 +380,10 @@ def test_the_two_measured_no_lines_change_only_the_prompts_that_show_their_fact(
         if judge.prompt("day", case) != asked:
             changed.add(case["id"])
         assert (case["id"] in changed) == bool(fact), case["id"]
-    assert {"day-35", "day-91", "day-69"} <= changed and len(changed) < len(real), sorted(changed)
+        # (review 5: the "named" sentence and the sentence-wise carried words only with their fact)
+        special = "This is not an ordinary push" in asked
+        assert ('If your "named" would not hold' in asked) == special, case["id"]
+        carried = mark in asked
+        assert ("another sentence of the line can still ask" in asked) == carried, case["id"]
+    assert {"day-35", "day-91", "day-69", "day-133"} <= changed, sorted(changed)
+    assert len(changed) < len(real)

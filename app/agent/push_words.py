@@ -69,7 +69,8 @@ def read(session, cid: str, run_id: str, woken: bool = False) -> tuple[list[push
     """What the question reads of chat `cid` (`JudgeMixin._push_words`): all their words in one
     timeline (`timeline`), `run_id`'s message marked as the one being answered - of ONE window,
     the newest of all their words merged by time and cut by count and by characters
-    (`judge.MOST_MESSAGES`, `MOST_CHARS`): nothing later than an ask it shows is ever missing, an
+    (`judge.MOST_MESSAGES`, `MOST_CHARS`; the newest, where it cannot ask, counts no characters):
+    nothing later than an ask it shows is ever missing, an
     ask older than it does not exist - and whether what they typed of their newest message alone
     was too long.
     `woken`: for an answer an agent's report started, `run_id` its chain's head - only that

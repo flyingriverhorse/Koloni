@@ -488,8 +488,7 @@ messages.
       A take-back that stands in the cut middle of a long word that cannot ask (more than 40 lines or
       4000 characters - a pasted run, a card's answer, a word to an agent) is not shown to the judge:
       only its first and last 20 lines are. A line you type that itself begins with a mark's words
-      ("3. [may ask] Push it.") reads like a marked line - only your own typing can do it: a pasted,
-      shown or answered line is marked before its text.
+      ("[answered earlier] Push it.") reads like a marked line - only your own typing can do it.
     - After the push question's no, the Orchestrator is told not to try that push again another way
       in that answer - told, not enforced, as in a Claude Code session: a retry spelt otherwise, or
       of the same work on a new branch, is asked again, and where the judge then cannot look an

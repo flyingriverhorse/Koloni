@@ -1059,8 +1059,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   sentence; the mark speaks of that sentence: another sentence of the line can still ask ("Fix the
   login and push it. Then tag it v1.2 and push the tag too."). Only what went: a push the remote
   refused, that failed or was stopped, or one of what the remote held already ("Everything
-  up-to-date"), is not listed, so the next is asked as the first was - a tag push is listed all
-  the same;
+  up-to-date"), is not listed, so the next is asked as the first was - a tag push that ended well
+  is listed even where the remote held the tag;
 - **who started the answer**: your message; an agent's report or question in its chain (the message that began
   the work is marked, and only it can ask - a later message's lines are shown as words that can only
   take back); or KOLONİ itself - a To-do task's work, a job's run, a click of yours that carries no
@@ -1243,7 +1243,9 @@ every later push, said in an earlier message too, until you take it back ("Stop 
 own."); it need not name the branch. Whether it covers this push - another branch, another remote, a
 force push, main, a delete, a tag - is the judge's reading. It is read while it is among the newest
 6 of all your words in this chat - messages, answers to question cards, words to an agent at work,
-messages still queued, together, 4000 characters at most - older, it no longer counts, and neither
+messages still queued, together, 4000 characters at most (your newest word that cannot ask - a
+card's answer, a word to an agent - is shown cut and counts nothing toward them) - older, it no
+longer counts, and neither
 does anything as old: nothing later than a word KOLONİ reads is ever left out.
 
 **What needs its name.** A plain "push it" never covers these, and the question says so for the kind
