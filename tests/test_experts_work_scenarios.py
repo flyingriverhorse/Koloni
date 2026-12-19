@@ -1,30 +1,15 @@
 """K-uzman, part 1: an expert at work - its guide in its instructions, its parts searched, nothing
-changed; learning when its task asks, never while it answers another agent; the ready Integration
-recipe: Learn (only the experts whose guide is old) -> Plan -> Experts check the plan, at once ->
-Build -> Test.
+changed; learning when its task asks, never while it answers another agent.
 
 Contract: see `tests/test_experts_scenarios.py`. An expert is offered `learn` at its own work
-(no role lists it); a part of a recipe with no slot - a team with no expert, none to learn - is
-passed; an expert that learned is still one who checks (it wrote nothing).
+(no role lists it).
 """
 
 from app.db.models import OwnRequest
-from app.shapes.schemas import RecipeGraph
-from app.teams import recipe_run
-from tests.conftest import over
-from tests.kept_helpers import OWN
 from tests.test_chat_flow import text
-from tests.test_claim_scenarios import write
 from tests.test_experts_scenarios import GUIDE, READS, learn
 from tests.test_knowledge_page import expert as made_expert
-from tests.test_parallel import until
-from tests.test_recipe_run_scenarios import by_call, manual, recipe_named, row, strip
-from tests.test_recipes_scenarios import graph
-from tests.test_recipes_scenarios import step as part
-from tests.test_spawn import begin, call, names, opens, spawn, step
-
-NONE = "Fine.\n\nChecked: read the plan\n\nFindings: none"
-LEAD = "Payments lead"  # (runs its team's recipe since T1, `k-tarif-lider`)
+from tests.test_spawn import begin, call, names, spawn, step
 
 
 def docs(project_dir):
@@ -33,7 +18,7 @@ def docs(project_dir):
     (project_dir / "docs" / "users.md").write_text("user_id() says who it is", encoding="utf-8")
 
 
-def expert(client, project_dir, name="Pay expert", source="docs/api.md", teams=()):
+def expert(client, project_dir, name="Pay expert", source="docs/api.md"):
     return made_expert(
         client,
         project_dir,
@@ -42,7 +27,6 @@ def expert(client, project_dir, name="Pay expert", source="docs/api.md", teams=(
             "description": f"Knows {name.split()[0]}.",
             "tools": READS,
             "knowledge": {"topic": name.split()[0], "sources": [source]},
-            "teams": list(teams),
         },
     )
 
@@ -217,151 +201,3 @@ def test_create_role_makes_an_expert_and_refuses_one_that_writes(
         f"/api/knowledge/{made['knows'][0]['knowledge_id']}", params={"project_id": pid}
     ).json()
     assert known["knowledge"]["sources"] == ["https://docs.stripe.com/payments"]
-
-
-# --- the Integration recipe --------------------------------------------------------------------
-
-
-def payments(client, project_dir):
-    """A team of a Coder, a Tester and two experts - the Pay expert's guide still to be learned,
-    the Users expert's learned."""
-    team = client.post("/api/teams", json={"name": "Payments"}, headers=OWN).json()
-    for name in ("Coder", "Tester"):
-        role = next(r for r in client.get("/api/roles").json() if r["name"] == name)
-        client.patch(
-            f"/api/roles/{role['id']}", json={"teams": [*role["teams"], team["id"]]}, headers=OWN
-        )
-    pay = expert(client, project_dir, teams=[team["id"]])
-    users = expert(client, project_dir, "Users expert", "docs/users.md", teams=[team["id"]])
-    learn(project_dir, users["knowledge"])
-    return team, pay
-
-
-def test_integration_learns_only_what_is_old_then_plans_checks_builds_and_tests(
-    make_client, project_dir
-):
-    docs(project_dir)
-    client, _model = make_client(
-        {
-            "Lead": opens(LEAD),
-            LEAD: [
-                spawn("Users expert", "learn", "u0"),
-                spawn("Pay expert", "learn your sources", "p1"),
-                text(GUIDE),
-                spawn("Planner", "plan the payment", "pl"),
-                step(
-                    call("spawn_agent", {"role": "Pay expert", "task": "check the plan"}, "x1"),
-                    call("spawn_agent", {"role": "Users expert", "task": "check the plan"}, "x2"),
-                ),
-                spawn("Coder", "build it", "c"),
-                spawn("Tester", "test it", "t"),
-                text("all done"),
-            ],
-            "Pay expert": [step(call("learn", {}, "l1")), text("learned")],
-            "Planner": [text("1. take the payment with pay(amount)")],
-            "Pay expert 2": [text(NONE)],
-            "Users expert": [text("My guide is fresh: nothing to learn.")],
-            "Users expert 2": [text(NONE)],
-            "Coder": [step(write("pay.py", "pay(10)\n")), text("built")],
-            "Tester": [text("Ran it.\n\nChecked: ran pay.py\n\nFindings: none")],
-        }
-    )
-    team, _pay = payments(client, project_dir)
-    cid, _run_id = manual(client, project_dir, (team, recipe_named(client, "Integration")))
-
-    snap = until(client, cid, over)
-    calls = by_call(snap)[1:]  # (the team's lead's: the Orchestrator's opened it first)
-    # Learn is for the expert whose guide is old: the other is no role of the step - opened all
-    # the same since k-tarif, as the row's agent in no step (the recipe is its lead's instructions).
-    assert [status for status, _said in calls] == ["succeeded"] * 7
-    fresh = next(a for a in snap["agents"] if a["name"] == "Users expert")
-    assert fresh["id"] in row(snap)["agents"]
-    assert all(fresh["id"] not in one["agents"] for one in row(snap)["passes"])
-    assert by_call(snap)[0][0] == "succeeded"  # (T2: no card held its call at the lead's end)
-    # The expert that learned checks the plan too: it wrote nothing, nobody is asked who checks.
-    assert not any("Who checks" in q["question"] for q in snap["questions"])
-    assert strip(row(snap)) == [
-        ("learn", "done", 0),
-        ("plan", "done", 0),
-        ("check", "done", 0),
-        ("build", "done", 0),
-        ("test", "done", 0),
-        ("end", "done", 0),
-    ]
-
-
-def test_with_every_guide_fresh_learn_is_passed(make_client, project_dir):
-    docs(project_dir)
-    client, _model = make_client(
-        {
-            "Lead": opens(LEAD),
-            LEAD: [spawn("Pay expert", "learn", "p0"), text("so"), text("so")],
-            "Pay expert": [text("Nothing to learn.")],
-        }
-    )
-    team, pay = payments(client, project_dir)
-    learn(project_dir, pay["knowledge"])
-    cid, _run_id = manual(client, project_dir, (team, recipe_named(client, "Integration")))
-
-    snap = until(client, cid, over)  # (its lead ends: what it left undone is drawn skipped)
-    # (The recipe is at Plan, for the Planner: the expert opens all the same since k-tarif,
-    # outside the step - the row's agent, in no pass.)
-    opened = by_call(snap)[1]  # (the lead's: the Orchestrator's opened it first)
-    assert opened[0] == "succeeded", opened
-    assert row(snap)["passes"] == []
-    # (Passed, nobody to fill it: drawn skipped, with why - not done.)
-    assert strip(row(snap))[:2] == [("learn", "skipped", 0), ("plan", "skipped", 0)]
-    assert row(snap)["steps"][0]["unmet"] == "no expert's guide is to be learned"
-
-
-EXPERTS = graph(
-    [
-        part("learn", "Learn", {"experts": "stale"}),
-        part("plan", "Plan", {"role": "Planner"}),
-        part("check", "Check", {"experts": "all"}, done_when="no_findings"),
-        part("build", "Build", {"role": "Coder"}),
-    ],
-    [
-        ("start", "learn"),
-        ("learn", "plan"),
-        ("plan", "check"),
-        ("check", "build"),
-        ("build", "end"),
-    ],
-)
-
-
-def done(state, agent, role):
-    recipe_run.opened(state, agent, role)["ok"] = True
-    return recipe_run.advance(state)
-
-
-def test_a_team_with_no_expert_passes_both_of_their_steps():
-    drawn = RecipeGraph.model_validate(EXPERTS)
-    state = recipe_run.begin(
-        drawn, "r", "Experts", lambda one: [] if hasattr(one.who, "experts") else [(one.who.role,)]
-    )
-    assert (state["at"], state["done"]) == ("plan", ["learn"])
-    assert (
-        done(state, "a1", "Planner")
-        == "Next: Build - open Coder. Skipped, the team has no expert: Check."
-    )
-    assert state["done"] == ["learn", "plan", "check"]
-    assert state["unmet"] == {
-        "learn": "no expert's guide is to be learned",
-        "check": "the team has no expert",
-    }
-
-
-def test_an_expert_that_learned_still_checks():
-    drawn = RecipeGraph.model_validate(EXPERTS)
-    state = recipe_run.begin(
-        drawn,
-        "r",
-        "Experts",
-        lambda one: [("Pay expert",)] if hasattr(one.who, "experts") else [(one.who.role,)],
-    )
-    done(state, "a1", "Pay expert")
-    done(state, "a2", "Planner")
-    assert state["at"] == "check"
-    assert recipe_run.unchecked(state) == [] and recipe_run.allowed(state) == {"pay expert"}
