@@ -119,8 +119,8 @@ export function useLimits(settings: AppSettings, rows: AppRows, spend: Budget | 
     [ways, USUAL.candidates_most, 'Candidates at most'],
     [rounds, USUAL.evolve_rounds, 'Evolve rounds'],
   ]
-  const { stuck, ceiling, testRuns, testWorkers } = rows
-  const flags = [stuck, ceiling, testRuns, testWorkers]
+  const { stuck, ceiling } = rows
+  const flags = [stuck, ceiling]
   // (Yours: as saved, by name and value.)
   const set = [
     ...usual
@@ -143,8 +143,6 @@ export function useLimits(settings: AppSettings, rows: AppRows, spend: Budget | 
         asked={moreAsked}
       >
         <AgentLimits most={most} parallel={parallel} depth={depth} per={per} />
-        <WholeRow setting={testRuns} />
-        <WholeRow setting={testWorkers} />
         <TalkRow talk={talk} />
         <WaysRows ways={ways} rounds={rounds} />
         <WholeRow setting={stuck} />

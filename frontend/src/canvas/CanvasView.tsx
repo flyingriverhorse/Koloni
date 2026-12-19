@@ -24,8 +24,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Team } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import { checksDots } from './checksLoop'
-import { checksInWays } from './checksWays'
 import { ChipBoard } from './chipPlaces'
 import { type GraphEdge, type GraphNode, deriveGraph, type GroupData, type TeamData } from './deriveGraph'
 import { ArcEdge, LaneEdge, LevelEdge, type LineData, MemberEdge, RequestEdge } from './edges'
@@ -56,7 +54,6 @@ import {
 import {
   AgentNode,
   AttachmentNode,
-  ChecksNode,
   JudgeNode,
   DiscussionNode,
   FilesNode,
@@ -100,7 +97,6 @@ const nodeTypes = {
   agent: AgentNode,
   discussion: DiscussionNode,
   plan: PlanNode,
-  checks: ChecksNode,
   judge: JudgeNode,
   team: TeamNode,
   attachment: AttachmentNode,
@@ -228,13 +224,12 @@ function roundLines({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }
     ])
     if (points) round[e.id] = { source, target, points, turned }
   }
-  for (const way of checksInWays(nodes, edges, rect, id => !!auto.positions[id], round)) round[way.id] = way
   return round
 }
 
 /**
- * An approved plan's line straight down to the Lead under it, a message's to its plan under it, or the Lead's down to
- * its Checks node: a relation, not a flow - no arrow, no tab stop, nothing read out.
+ * An approved plan's line straight down to the Lead under it, or a message's to its plan under it: a relation, not a
+ * flow - no arrow, no tab stop, nothing read out.
  */
 const planLine = (e: GraphEdge): Edge => ({
   id: e.id,
@@ -246,7 +241,7 @@ const planLine = (e: GraphEdge): Edge => ({
   focusable: false,
   selectable: false,
   domAttributes: { 'aria-hidden': true },
-  style: { stroke: 'var(--border-strong)', strokeWidth: 1.5, strokeDasharray: e.po ? DASH.po : DASH.plan },
+  style: { stroke: 'var(--border-strong)', strokeWidth: 1.5, strokeDasharray: DASH.plan },
 })
 
 /**
@@ -1021,10 +1016,9 @@ export function CanvasView({
     })
   // A box is as big as the layout made it; any other node is what was measured, or about a node's.
   const sizeOf = (id: string) => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }
-  // (A frame with its boxes of steps at once and whether a line leaves it; the Checks box with its dots no line uses.)
+  // (A frame with its boxes of steps at once and whether a line leaves it.)
   const dataOf = (n: GraphNode) => {
     if (n.kind === 'team') return { ...n.data, boxes: atOnce(n) }
-    if (n.kind === 'checks') return { ...n.data, unused: checksDots(n.id, graph.edges, id => round[id]?.points) }
     return { ...n.data }
   }
   const nodes: Node[] = graph.nodes.map(n => {

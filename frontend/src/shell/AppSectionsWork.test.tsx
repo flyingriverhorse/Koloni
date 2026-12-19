@@ -1,9 +1,8 @@
 // Settings' Limits and money, Memory and web and Notifications (0.1.11: This project's sections until then, When the
 // work is done too - gone in 0.2.0; How agents work and When you’re asked: AppSections.test.tsx).
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
-import { api } from '../api/client'
 import { showExperimental } from '../test-fixtures'
 import { renderApp } from './appHarness'
 
@@ -23,7 +22,7 @@ async function openMores() {
     await userEvent.click(more)
 }
 
-test('0.2.0: When the work is done is gone - no such section, no commit box, no note of what runs before work is added; its moved rows are where they went', async () => {
+test('0.2.0: When the work is done is gone - no such section, no commit box, no note of what runs before work is added; nor the rows it moved, gone with Checked', async () => {
   renderApp(vi.fn())
   expect(screen.queryByRole('button', { name: /^When the work is done/ })).toBeNull()
   for (const name of [
@@ -40,10 +39,10 @@ test('0.2.0: When the work is done is gone - no such section, no commit box, no 
     expect(screen.queryByRole('checkbox', { name: /stronger model|Finish only when the tests pass/ })).toBeNull()
   }
   await choose(/^How agents work/)
-  expect(screen.getByRole('group', { name: 'Check by kind of work' })).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Check by kind of work' })).toBeNull()
   await choose(/^Limits and money/)
-  expect(screen.getByLabelText('KOLONİ’s test runs at once')).toBeInTheDocument()
-  expect(screen.getByLabelText('Test processes per run')).toBeInTheDocument()
+  expect(screen.queryByLabelText('KOLONİ’s test runs at once')).toBeNull()
+  expect(screen.queryByLabelText('Test processes per run')).toBeNull()
 })
 
 test('where a search goes is set here, and only what was changed is sent', async () => {
@@ -324,120 +323,4 @@ test('Notifications has no day’s summary time any more (0.2.0)', async () => {
   renderApp(vi.fn(), { notify_desktop: true })
   await choose(/^Notifications/)
   expect(screen.queryByLabelText('Send the day’s summary at')).toBeNull()
-})
-
-test('Check by kind of work: on by default but Pages; unticking Documents saves check_kinds.docs false (S5a, 0.1.10; no Slides, Diagrams, Data or A test for the change since 0.2.0)', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : { paths: [], more: 0, partial: false }) as never,
-  )
-  renderApp(onSave)
-  await choose(/^How agents work/) // (its More since 0.2.0)
-  const group = screen.getByRole('group', { name: 'Check by kind of work' })
-  expect(
-    within(group)
-      .getAllByRole('checkbox')
-      .map(box => (box as HTMLInputElement).checked),
-  ).toEqual([true, false, true, true, true])
-  expect(
-    within(group)
-      .getAllByRole('checkbox')
-      .map(box => box.closest('label')?.textContent?.trim()),
-  ).toEqual(['Documents', 'Pages', 'Config', 'Scripts', 'Code style and types'])
-  expect(group).toHaveAccessibleDescription(/without a model/)
-  await userEvent.click(within(group).getByRole('checkbox', { name: 'Documents' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { docs: false } })
-})
-
-test('Check by kind of work: Pages, off unless ticked, saves true; ticked, it shows so - and a saved A test for the change (gone in 0.2.0) shows no box (S5b, 0.1.10)', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : { paths: [], more: 0, partial: false }) as never,
-  )
-  const { unmount } = renderApp(onSave)
-  await choose(/^How agents work/) // (its More since 0.2.0)
-  const group = screen.getByRole('group', { name: 'Check by kind of work' })
-  expect(group).toHaveAccessibleDescription(/375, 768 and 1280 px/)
-  await userEvent.click(within(group).getByRole('checkbox', { name: 'Pages' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { ui: true } })
-  unmount()
-  renderApp(onSave, { check_kinds: { ui: true, test: true } })
-  await choose(/^How agents work/) // (its More since 0.2.0)
-  const again = screen.getByRole('group', { name: 'Check by kind of work' })
-  expect(within(again).getByRole('checkbox', { name: 'Pages' })).toBeChecked()
-  expect(within(again).queryByRole('checkbox', { name: 'A test for the change' })).toBeNull()
-})
-
-test('Check by kind of work: Config is on, said, and unticking it saves check_kinds.config false (0.1.7)', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : { paths: [], more: 0, partial: false }) as never,
-  )
-  renderApp(onSave)
-  await choose(/^How agents work/) // (its More since 0.2.0)
-  const group = screen.getByRole('group', { name: 'Check by kind of work' })
-  expect(group).toHaveAccessibleDescription(/JSON, YAML and TOML files that parse/)
-  expect(within(group).getByRole('checkbox', { name: 'Config' })).toBeChecked()
-  await userEvent.click(within(group).getByRole('checkbox', { name: 'Config' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { config: false } })
-})
-
-test('Check by kind of work: Scripts is on, said, and unticking it saves check_kinds.scripts false (0.1.7)', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : { paths: [], more: 0, partial: false }) as never,
-  )
-  renderApp(onSave)
-  await choose(/^How agents work/) // (its More since 0.2.0)
-  const group = screen.getByRole('group', { name: 'Check by kind of work' })
-  expect(group).toHaveAccessibleDescription(
-    /shell and PowerShell scripts that parse \(read by their own shell, never run\)/,
-  )
-  expect(within(group).getByRole('checkbox', { name: 'Scripts' })).toBeChecked()
-  await userEvent.click(within(group).getByRole('checkbox', { name: 'Scripts' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { scripts: false } })
-})
-
-test('Check by kind of work: Code style and types is on, said, and unticking it saves check_kinds.style false (0.1.7)', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  vi.spyOn(api, 'get').mockImplementation(
-    async path =>
-      (path === '/compaction'
-        ? { compact_at: 75 }
-        : path.endsWith('/sites')
-          ? []
-          : { paths: [], more: 0, partial: false }) as never,
-  )
-  renderApp(onSave)
-  await choose(/^How agents work/) // (its More since 0.2.0)
-  const group = screen.getByRole('group', { name: 'Check by kind of work' })
-  expect(group).toHaveAccessibleDescription(/ruff, eslint, tsc and mypy where it has them/)
-  expect(within(group).getByRole('checkbox', { name: 'Code style and types' })).toBeChecked()
-  await userEvent.click(within(group).getByRole('checkbox', { name: 'Code style and types' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { style: false } })
 })

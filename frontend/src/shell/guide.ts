@@ -9,7 +9,6 @@ export const GUIDE = {
   newChat: 'settings/#a-new-chat-starts-with',
   settingsAsking: 'settings/#while-youre-away',
   settingsLimits: 'settings/#limits-and-money',
-  settingsTestRuns: 'settings/#test-runs',
   settingsCommands: 'settings/#commands-and-secrets',
   settingsMemoryWeb: 'settings/#memory-and-web',
   projectCommands: 'use/project-page/#commands',
@@ -41,7 +40,6 @@ export const GUIDE = {
   neverOpened: 'security/model/#places-agents-never-open',
   planMeters: 'money/usage/#plan-meters',
   prices: 'money/usage/#where-the-money-comes-from',
-  checked: 'use/checked/',
   fullAutoJudge: 'use/permissions/#full-autos-judge',
 } as const
 

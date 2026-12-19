@@ -92,7 +92,7 @@ test('B-205: where the turn’s work is stands under the Lead’s answer, as KOL
   expect(text.indexOf('Fixed, tests pass.')).toBeLessThan(text.indexOf('Not in the project yet'))
 })
 
-test('a checked message is not drawn as a KOLONİ line above the answer', () => {
+test('an old chat (from before Checked was removed): its checked message is drawn nowhere, its KOLONİ test run stays a row of the record, nothing breaks', () => {
   const rows = [
     {
       kind: 'tests',
@@ -108,20 +108,29 @@ test('a checked message is not drawn as a KOLONİ line above the answer', () => 
     agent_id: null,
     checked: rows,
   }
-  render(
+  const { container } = render(
     <MessageList
       {...handlers}
       state={convState({
         runs: [run('r', 'completed')],
         agents: [agent('r', 'completed')],
         messages: [userMessage('r', 'fix it'), assistantMessage('m', 'r', 'Fixed, tests pass.'), checked],
+        // (KOLONİ's own test run at the answer's end, as run_checks recorded it.)
+        toolCalls: [
+          toolCall('p', 'r', 'run_command', 'succeeded', '{"command":"pytest -q"}', {
+            provider_call_id: 'koloni_proof_p',
+            result: '4 passed',
+          }),
+        ],
       })}
     />,
   )
   expect(screen.queryByRole('note')).toBeNull()
-  // (Once, in the turn's Checked section under the answer.)
-  expect(screen.getAllByText('Tests passed: pytest -q - 4 passed')).toHaveLength(1)
-  expect(screen.getByRole('region', { name: 'Checked' })).toBeInTheDocument()
+  expect(screen.queryByText(/Tests passed/)).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Checked' })).toBeNull()
+  expect(screen.getByText('Fixed, tests pass.')).toBeInTheDocument()
+  // (Its command's row is the record of what ran, as any command's: kept.)
+  expect(within(container).getByText('run_command')).toBeInTheDocument()
 })
 
 test('a queued message is labelled and can be removed', async () => {

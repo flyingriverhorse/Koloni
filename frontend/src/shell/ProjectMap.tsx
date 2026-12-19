@@ -30,20 +30,9 @@ const reread = (id: string) =>
     () => {},
   )
 
-/** A part's empty test box (slice 3b: nothing is guessed): yours saved empty is no test; else the command kept for its
- *  folder (a part's "web/" is kept as "web", in one case) - the Orchestrator's ("named"; "turned down" where you said
- *  Not this on its card: not run) or KOLONİ's of before 0.1.11 ("kept") -, or that the Orchestrator names one. */
-const hintOf = (project: Project, part: MapOf['parts'][number]) => {
-  const folder = part.path === './' ? '.' : part.path.replace(/\/$/, '').toLowerCase()
-  const one = Object.entries(project.tests_found ?? {}).find(([key]) => key.toLowerCase() === folder)?.[1]
-  const named = !part.edited && typeof one?.command === 'string' && one.command ? one.command : null
-  const label = one?.refused ? 'turned down' : one?.from === 'orchestrator' ? 'named' : 'kept'
-  return {
-    placeholder: part.edited ? 'no test' : (named ?? 'the Orchestrator names one when it checks'),
-    named,
-    label,
-  }
-}
+/** A part's empty test box (slice 3b: nothing is guessed): yours saved empty is no test; else none of yours - the
+ *  Orchestrator finds how the project's tests run from its files (no command it named is kept any more). */
+const placeholderOf = (part: MapOf['parts'][number]) => (part.edited ? 'no test' : 'none: the Orchestrator finds one')
 
 /** Beside Refresh: what was last done - or, before the map (or why it is not) is read, that it is looked for. */
 const statusSaid = (map: MapOf | null, error: string | null, said: string) => (map || error ? said : 'Looking…')
@@ -110,8 +99,8 @@ export function ProjectMap({ project }: { project: Project }) {
       <span className="choice-note">
         The parts of this folder, found by their files (pyproject.toml, package.json, Cargo.toml…) without asking a
         model. A new chat’s Orchestrator is told of them when there is more than one. A test command runs in its part’s
-        folder; saved empty, the part has no test; removed, the Orchestrator is asked for it. A command you write here
-        runs in its part without a card; one the Orchestrator named is asked as any command.
+        folder; saved empty, the part has no test; removed, the Orchestrator finds how its tests run. A command you
+        write here runs in its part without a card; any other test command is asked as any command.
       </span>
       {map && mapLine(project.name, map, found.length)}
       {map && found.length === 0 && (
@@ -133,7 +122,6 @@ export function ProjectMap({ project }: { project: Project }) {
           <tbody>
             {parts.map(part => {
               const value = typed[part.path] ?? part.test ?? ''
-              const hint = hintOf(project, part)
               const changed = part.path in typed && typed[part.path].trim() !== (part.test ?? '')
               return (
                 <tr key={part.path}>
@@ -150,7 +138,7 @@ export function ProjectMap({ project }: { project: Project }) {
                         aria-label={`Test command for ${part.path}`}
                         value={value}
                         maxLength={500}
-                        placeholder={hint.placeholder}
+                        placeholder={placeholderOf(part)}
                         onChange={e => setTyped({ ...typed, [part.path]: e.target.value })}
                         onKeyDown={e => {
                           if (e.key === 'Enter') {
@@ -181,9 +169,7 @@ export function ProjectMap({ project }: { project: Project }) {
                         >
                           Remove
                         </button>
-                      ) : (
-                        hint.named && <span className="muted">{hint.label}</span>
-                      )}
+                      ) : null}
                     </span>
                   </td>
                 </tr>

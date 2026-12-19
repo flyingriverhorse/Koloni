@@ -12,7 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { type CSSProperties, type ReactNode, useContext, useState } from 'react'
-import { api, errorText } from '../api/client'
+import { errorText } from '../api/client'
 import { AGENT_STATUS, WAITS } from '../agents/agentStatus'
 import { Facts } from '../agents/LiveFacts'
 import { liveFactList } from '../agents/liveLine'
@@ -33,9 +33,6 @@ import {
   type TeamData,
   statusWords,
 } from './deriveGraph'
-import { runClock } from '../chat/checked'
-import { DOT_WORDS, type Loop, type LoopCard, saysRounds } from './checksLoop'
-import { type ChecksData, toolOf } from './checksNode'
 import type { JudgeData } from './judgeNode'
 import { showsFoot } from './layout'
 import { NodeActions, ToggleGroup } from './toggleGroup'
@@ -252,244 +249,6 @@ export function JudgeNode({ data, selected }: NodeProps<Node<JudgeData>>) {
   )
 }
 
-/** The Orchestrator's one line of what KOLONİ checked at its turn's end (plan decision 12); nothing before it. */
-function CheckedStrip({ line }: { line?: string | null }) {
-  if (!line) return null
-  return <div className={`node-strip${line.startsWith('✗') ? ' node-strip-bad' : ''}`}>{line}</div>
-}
-
-const MARK: Record<string, string> = { passed: '✓', failed: '✗', running: '●' }
-
-/**
- * KOLONİ's Checks after the Orchestrator's work (plan decision 12): the test run at work now with how long it has run - no
- * time made up before it starts -, then each line of what came of it; a whole suite running in the background (S6) with
- * its clock from its own start. Its ⋯ menu (plan decision 17) stops a running check and opens its log - the Orchestrator's
- * window, whose record holds the runs.
- */
-export function ChecksNode({ data, selected }: NodeProps<Node<ChecksData>>) {
-  const now = useNow(1000)
-  const running = data.running
-  if (data.loop) return <ChecksBox data={data} loop={data.loop} selected={selected} now={now} />
-  return (
-    <div className={`node node-checks${selected ? ' node-selected' : ''}`}>
-      <Handle type="target" position={Position.Left} isConnectable={false} className={hiddenIf(data.unused, 'in')} />
-      <div className="node-head">
-        <span className="node-icon">
-          <ListChecks size={13} />
-        </span>
-        <span className="node-title">Checks</span>
-        <span className="node-label mono">KOLONİ</span>
-        <ChecksMenu runId={data.runId} leadId={data.leadId} stoppable={data.stoppable} />
-      </div>
-      <div className="node-body">
-        {running && (
-          <div className="node-line node-checks-running">
-            ● {[toolOf(running.command), ...liveFactList(now, running.since, null, null)].join(' · ')}
-          </div>
-        )}
-        {data.lines.map((line, index) => (
-          <div key={index} className="node-line" data-state={line.state}>
-            {MARK[line.state] ?? '–'} {line.text}
-            {line.since && ` · ${runClock(line.since, now)} …`}
-          </div>
-        ))}
-      </div>
-      <Handle type="source" position={Position.Right} isConnectable={false} className={hiddenIf(data.unused, 'out')} />
-      <Ends />
-    </div>
-  )
-}
-
-/**
- * The Checks node with the agents its checks opened (tuval-kontrol-dongusu D, the approved sketch): right of the Orchestrator's
- * work, its title a tag on its frame's top edge; each role once - its latest agent, as big as an agent's card -, the looks in a
- * column ⇄ the fixes; where work was sent back, a dashed loop with the earlier ones as shadows behind each (×N), the rounds by
- * its title and a dot each at its foot, under its test runs. A click opens the inspector's panel of its rounds (F).
- */
-function ChecksBox({ data, loop, selected, now }: { data: ChecksData; loop: Loop; selected: boolean; now: number }) {
-  const running = data.running
-  const tests = loop.tests.map(line => ({
-    state: line.state,
-    text: `${MARK[line.state] ?? '–'} ${line.text}${line.since ? ` · ${runClock(line.since, now)} …` : ''}`,
-  }))
-  if (running)
-    tests.unshift({
-      state: 'running',
-      text: `● ${[toolOf(running.command), ...liveFactList(now, running.since, null, null)].join(' · ')}`,
-    })
-  return (
-    <div
-      className={['node-checks', 'node-checks-box', loop.loop && 'node-checks-loop', selected && 'node-checks-selected']
-        .filter(Boolean)
-        .join(' ')}
-    >
-      <Handle type="target" position={Position.Left} isConnectable={false} className={hiddenIf(data.unused, 'in')} />
-      {/* Its panel: a click - by mouse, or Enter / Space on it - is the node's own click (the canvas picks it, as a click on the
-          box); its keys go no further (the canvas's own key handling would pick it a second time). */}
-      <button
-        type="button"
-        className="checks-tag nodrag"
-        title={saysRounds(loop) ? loop.status : undefined}
-        aria-label={`Checks · KOLONİ${saysRounds(loop) ? `: ${loop.status}` : ''} - open its panel`}
-        onKeyDown={event => event.stopPropagation()}
-      >
-        <span className="checks-tag-title">Checks · KOLONİ</span>
-        {/* (Sent back, or at work - "● looking…" with its one amber dot - it says its rounds.) */}
-        {saysRounds(loop) && (
-          <span className="checks-status" data-tone={loop.tone}>
-            {loop.status}
-          </span>
-        )}
-      </button>
-      <div className="checks-box-menu">
-        <ChecksMenu runId={data.runId} leadId={data.leadId} stoppable={data.stoppable} />
-      </div>
-      <div className="checks-cards">
-        <div className="checks-col">
-          {loop.looks.map(card => (
-            <ChecksCard key={card.agentId} card={card} stacked={loop.loop} />
-          ))}
-        </div>
-        {loop.fixes.length > 0 && (
-          <>
-            <span className="checks-way" aria-hidden="true">
-              ⇄
-            </span>
-            <div className="checks-col">
-              {loop.fixes.map(card => (
-                <ChecksCard key={card.agentId} card={card} stacked={loop.loop} />
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-      <div className="checks-foot">
-        <span className="checks-tests" title={tests.map(one => one.text).join('\n')}>
-          {tests.map((one, n) => (
-            <span key={n} data-state={one.state}>
-              {n > 0 && ' · '}
-              {one.text}
-            </span>
-          ))}
-        </span>
-        {saysRounds(loop) && (
-          <span
-            className="checks-dots"
-            role="img"
-            aria-label={`${loop.dots.length} rounds: ${loop.dots.map(dot => DOT_WORDS[dot]).join(', ')}`}
-          >
-            {loop.dots.map((dot, n) => (
-              <i key={n} data-dot={dot} title={DOT_WORDS[dot]} />
-            ))}
-          </span>
-        )}
-      </div>
-      <Handle type="source" position={Position.Right} isConnectable={false} className={hiddenIf(data.unused, 'out')} />
-      <Ends />
-    </div>
-  )
-}
-
-/** What a button of the box does on its own - the click or key not passed on to the canvas's node (no second pick, no drag). */
-const own = (act: () => void) => ({
-  onClick: (event: { stopPropagation: () => void }) => {
-    event.stopPropagation()
-    act()
-  },
-  onDoubleClick: (event: { stopPropagation: () => void }) => event.stopPropagation(),
-  onKeyDown: (event: { stopPropagation: () => void }) => event.stopPropagation(),
-})
-
-/**
- * A role in the box: its latest agent's name and what it said, as an agent's card; ×N and two shadows behind it where there were
- * more. A button: its agent's window, as the agent's node had it ("Open … window") - the Tests card, the box's panel.
- */
-function ChecksCard({ card, stacked }: { card: LoopCard; stacked: boolean }) {
-  const more = stacked && card.count > 1
-  const tests = card.agentId.startsWith('tests:')
-  const said = tests
-    ? `${card.name}: ${card.said} - open the checks' panel`
-    : `Open ${card.name}'s window: ${card.said}`
-  // (The Tests card's click is the box's own - its panel -; an agent's, its window alone.)
-  const act = tests
-    ? { onKeyDown: (event: { stopPropagation: () => void }) => event.stopPropagation() }
-    : own(() => useApp.getState().openAgentWindow(card.agentId))
-  return (
-    <button
-      type="button"
-      className={`checks-card-at nodrag${more ? ' checks-stack' : ''}`}
-      aria-label={said}
-      title={said}
-      {...act}
-    >
-      {more && <span className="checks-badge">×{card.count}</span>}
-      <span className="checks-card" data-tone={card.tone}>
-        <b>{card.name}</b>
-        <small>{card.said}</small>
-      </span>
-    </button>
-  )
-}
-
-/** The Checks node's ⋯: Stop this check while one runs (`POST /runs/{id}/check/stop`, at every level: what ran stays), and Open its log. */
-function ChecksMenu({ runId, leadId, stoppable }: { runId: string; leadId: string; stoppable: boolean }) {
-  const [open, setOpen] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const item = (label: string, act: () => void) => (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={event => {
-        event.stopPropagation()
-        setOpen(false)
-        act()
-      }}
-    >
-      {label}
-    </button>
-  )
-  return (
-    <span
-      className="node-menu nodrag"
-      onDoubleClick={event => event.stopPropagation()}
-      onKeyDown={event => event.key === 'Escape' && setOpen(false)}
-    >
-      <button
-        type="button"
-        className="node-open"
-        aria-label="Checks: more"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={event => {
-          event.stopPropagation()
-          setOpen(!open)
-        }}
-      >
-        ⋯
-      </button>
-      {open && (
-        <div role="menu" aria-label="Checks: more" className="node-menu-panel">
-          {stoppable &&
-            item(
-              'Stop this check',
-              () =>
-                void api.post(`/runs/${runId}/check/stop`).then(
-                  () => setError(null),
-                  err => setError(errorText(err)),
-                ),
-            )}
-          {item('Open its log', () => useApp.getState().openAgentWindow(leadId.replace(/^agent:/, '')))}
-        </div>
-      )}
-      {error && (
-        <span role="alert" className="node-menu-error">
-          {error}
-        </span>
-      )}
-    </span>
-  )
-}
-
 type AgentProps = NodeProps<Node<AgentData & Record<string, unknown>>>
 
 /** A finished agent of a step's newest round, the step having had rounds before (the user's, 4 Nov): one line. */
@@ -673,7 +432,6 @@ function AgentCard({ id, data, selected }: AgentProps) {
             {counted}
           </div>
         )}
-        <CheckedStrip line={data.checked} />
       </div>
       <Handle type="source" position={Position.Right} isConnectable={false} />
       <Ends />

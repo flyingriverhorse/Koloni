@@ -1,5 +1,16 @@
-import type { ToolCall } from '../api/types'
-import { ASIDE_CALL, PROOF_CALL } from '../canvas/checksNode'
+import type { Agent, ToolCall } from '../api/types'
+
+/**
+ * KOLONİ's own end-of-turn calls on the Lead's answer (`ProofMixin.PROOF_CALL`), and a test run of its made aside
+ * (`ledger.ASIDE_CALL`). Checked is gone: no new one is made; an old chat's stay on record - their rows in the chat say
+ * what they were (below), and the agents a look of KOLONİ's opened are not drawn on the Canvas (`kolonisAgent`).
+ */
+export const PROOF_CALL = 'koloni_proof_'
+export const ASIDE_CALL = `${PROOF_CALL}aside_`
+
+/** An agent KOLONİ opened itself for an old chat's Checked (a look at a turn's end), not one the Orchestrator opened. */
+export const kolonisAgent = (calls: ToolCall[], agent: Agent) =>
+  calls.some(call => call.id === agent.tool_call_id && call.provider_call_id.startsWith(PROOF_CALL))
 
 /**
  * How a web call was answered, from the first line of its result (app/toolbox/web.py writes it):
@@ -73,7 +84,7 @@ export function toolSummary(call: Summed): string {
 
 type Args = Record<string, unknown>
 
-/** k-canli-016: a look KOLONİ opened at a turn's end (`PROOF_CALL`) - its, not the Orchestrator's spawn: "KOLONİ's look: Reviewer". */
+/** k-canli-016: a look KOLONİ opened at a turn's end (`PROOF_CALL`, an old chat's Checked) - its, not the Orchestrator's spawn: "KOLONİ's look: Reviewer". */
 const kolonisLook = (call: Summed, args: Args): string | null =>
   call.name === 'spawn_agent' && call.provider_call_id?.startsWith(PROOF_CALL) && typeof args.role === 'string'
     ? `KOLONİ’s look: ${args.role}`
