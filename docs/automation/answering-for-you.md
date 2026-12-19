@@ -53,7 +53,9 @@ ask in its reply.", also in sight. These waits are:
 - an Orchestrator on a CLI waiting for an agent's reply to its message;
 - any Orchestrator going on with an agent of an earlier message;
 - an agent still at work answering the Orchestrator's message in a turn of its own;
-- an agent opened inside an answer to another agent's question, or inside a discussion.
+- an agent opened inside an answer to another agent's question, or inside a discussion;
+- another team's lead KOLONİ opens beside the one a CLI Orchestrator opened, on a CLI working in the same place as
+  it.
 
 ## When you are not at the screen
 

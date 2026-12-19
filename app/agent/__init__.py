@@ -1304,9 +1304,10 @@ class AgentRunner(
         # A CLI's spawn_agent over MCP -> what it is answered at once (`_run_from_cli`); a
         # turn -> its openers and the work of each such call, stopped with them (`_end_later`).
         self._opening: dict[str, asyncio.Future[str]] = {}
-        # ...one of them whose agent works in the Orchestrator's own place, both CLIs with tools
-        # of their own: waited for till a question comes (`lead_questions.one_place`).
-        self._one_place: set[str] = set()
+        # ...the CLI's own spawn_agent calls (not the leads opened beside them), True for one whose
+        # agent works in the Orchestrator's own place, both CLIs with tools of their own: waited for
+        # till a question comes (`lead_questions.opening`, `one_place`).
+        self._one_place: dict[str, bool] = {}
         self._slot_lent: set[str] = set()  # (`_lend_slot`)
         # (project as it resolves, path) -> the digest of what KOLONİ wrote there for an agent
         # (None: removed), until it is seen to hold anything else (`_seen_by_watchers`) or no
@@ -5368,6 +5369,9 @@ class AgentRunner(
             lost = "" if self._closing else cut(state)
             if not self._ends_with(state, lead_id):
                 return False
+            # (A step's approval still asked for - a Stop before its lead asked, a lead gone before
+            # its last step's agent: let go, no "asking" left on the strip.)
+            had = recipe_run.let_go_ended(state)
             if state["status"] != recipe_run.RUNNING:
                 # (Stopped already - its lead ended with its group open: who the end cut, too.)
                 if (
@@ -5375,7 +5379,7 @@ class AgentRunner(
                     or not lost
                     or lost in (state.get("why") or "")
                 ):
-                    return False
+                    return had
                 state["why"] = "; ".join(filter(None, [state.get("why"), lost]))
                 return True
             if self._closing:  # (KOLONİ closed is no Stop)
@@ -5446,11 +5450,8 @@ class AgentRunner(
                 return False
             late = self._leads_gone.pop(lead_ctx.agent_id, None) is not None
             if state["status"] != recipe_run.RUNNING:
-                # (Its last step's approval, asked or not: said where it was not - `let_go`.)
-                had = "asks" in state
-                if (unasked := recipe_run.let_go(state)) is not None:
-                    state["why"] = "; ".join(filter(None, [state.get("why"), unasked]))
-                return had
+                # (Its last step's approval, asked or not: said where it was not.)
+                return recipe_run.let_go_ended(state)
             recipe_run.let_go(state)  # (said by `reported` and `skip`, below)
             # (Measured, not read in its words: a step's agent was opened - one that opened nobody
             # did not run the recipe.)

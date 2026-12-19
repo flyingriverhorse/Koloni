@@ -1090,7 +1090,7 @@ class AtWorkMixin:
         `unless`, a default spawn's (`_background`) agent that may not outlive the answer."""
         if request.name != "spawn_agent" or ctx.answering or ctx.discussion:
             return await self._run_call(ctx, call_id, request)
-        told = self._opening[call_id] = asyncio.get_running_loop().create_future()
+        told = lead_questions.opening(self, call_id)
         work = asyncio.ensure_future(
             self._said_at_once(ctx, call_id, request, told)
             if self._background_offered(ctx)

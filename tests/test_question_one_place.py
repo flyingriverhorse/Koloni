@@ -13,13 +13,13 @@ from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
 from tests.test_dal_takim import repo  # noqa: F401 (a fixture)
 from tests.test_native_agent import native_app  # noqa: F401 (its fixture)
+from tests.test_parallel import until
 from tests.test_question_to_orchestrator import lines
 from tests.test_recipe_run_scenarios import LEAD, OWN, made, own_test, row, strip
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
 from tests.test_spawn import role_id, step
 from tests.test_take_in_scenarios import needs_git
-from tests.test_wake_scenarios import settled
 
 ASKS = "Is the spec approved?"
 
@@ -85,7 +85,20 @@ def asked_one_place(native_app, project_dir, answer, lead_script, orchestrator_d
     )
     assert patched.status_code == 200, patched.text
     client.post(f"/api/conversations/{cid}/messages", json={"content": "build it"}, headers=OWN)
-    return settled(client, cid, seconds=60)
+    # (Over once the Orchestrator read the lead's report - in its answer, or in one woken for it
+    # where the lead outlived it, as in a git project: never a snapshot of the gap between.)
+    return until(client, cid, read_the_report, timeout=60)
+
+
+OVER = ("completed", "failed", "cancelled", "interrupted", "rejected")
+
+
+def read_the_report(snap) -> bool:
+    return (
+        any(m["content"] == "Done." for m in snap["messages"])
+        and all(r["status"] in OVER for r in snap["runs"])
+        and all(a["status"] in OVER for a in snap["agents"])
+    )
 
 
 ASKS_THEN_BUILDS = [

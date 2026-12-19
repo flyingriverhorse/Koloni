@@ -249,6 +249,8 @@ def test_its_card_closes_as_the_minutes_end_though_every_place_is_taken(
     snap = until(lambda: next((now for now in [snap_of(client, cid)] if line in lines(now)), None))
     lead = next(a for a in snap["agents"] if a["name"] == "Lead")
     assert snap["questions"][0]["status"] == "went_on", (snap["questions"], lead["status"])
+    # (closed while the Orchestrator still stands in line for the place: its call not back yet)
+    assert result_of(snap, "q1")["result"] is None, (result_of(snap, "q1"), lead["status"])
     assert snap["runs"][0]["status"] not in ("completed", "failed"), snap["runs"]
     assert answer(client, question["id"], "strict").status_code == 409
     gate.release()

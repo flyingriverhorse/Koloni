@@ -7,9 +7,11 @@ without asking says so in the row's why (`recipe_run.NOT_ASKED`)."""
 
 from app.agent import ASK_ME_LAST
 from app.db.models import ConversationTeam
+from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
+from tests.test_parallel import until
 from tests.test_question_to_orchestrator import when
 from tests.test_recipe_run_scenarios import LEAD, approves, asks_approval, made, row, strip
 from tests.test_recipes_scenarios import graph
@@ -159,3 +161,35 @@ def test_a_last_step_its_lead_never_asked_about_says_so_in_the_why(
         "Write the spec: the Orchestrator was not asked",
     ), state
     assert not any(s.get("asks") for s in state["steps"]), state["steps"]
+
+
+def test_a_stop_before_the_lead_asks_leaves_no_asking_mark(make_client, wait_run, project_dir):
+    # (The turn's end lets the approval go: a done row says no "asking" after its lead is gone.)
+    gate = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [spawn(LEAD, "the user's message", "l1"), text("never")],
+            LEAD: [
+                spawn("Coder", "build it", "c1"),
+                spawn("Spec writer", "write the spec", "s1"),
+                gate.step(text("never")),
+            ],
+            "Spec writer": [text("the spec")],
+            "Coder": [step(write("a.py", "a\n")), text("built")],
+        }
+    )
+    cid, run_id = run_it(client, project_dir, spec_last(client))
+    gate.wait_partial()
+    asking = until(
+        client,
+        cid,
+        lambda s: s["conversation"]["teams"][0]["state"]["steps"][1].get("asks"),
+        timeout=10,
+    )
+    assert row(asking)["status"] == "done", row(asking)
+    assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
+    snap = wait_run(client, cid, run_id, timeout=30)
+    gate.release()
+    state = row(snap)
+    assert not any(s.get("asks") for s in state["steps"]), (state["steps"], state["why"])
+    assert "Write the spec: the Orchestrator was not asked" in (state["why"] or ""), state

@@ -899,6 +899,16 @@ def let_go(state: dict) -> str | None:
     return NOT_ASKED.format(step=name_of(graph_of(state), part))
 
 
+def let_go_ended(state: dict) -> bool:
+    """`let_go` where its runner or its turn ended: of a row no longer running (a last step's, a
+    Stop's), a step not asked is said in its why at once - one still running says it as it ends
+    (`not_run`). Whether there was an approval to let go."""
+    had = "asks" in state
+    if (unasked := let_go(state)) is not None and state["status"] != RUNNING:
+        state["why"] = "; ".join(filter(None, [state.get("why"), unasked]))
+    return had
+
+
 def feeds(state: dict, agent_id: str) -> bool:
     """Whether `agent_id` worked at a part with an arrow on to the part that runs now.
     That is the recipe's handoff (Reproduce it → Fix it). A loop back is no arrow: a review's

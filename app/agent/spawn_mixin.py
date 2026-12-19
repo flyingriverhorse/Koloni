@@ -2185,11 +2185,11 @@ class SpawnMixin:
                 and (await self._native_place(child) == await self._native_place(ctx))
             ):
                 # One such CLI works there at a time (`_native_loop`'s lock): its opener waits -
-                # the Orchestrator's wait let go by a question too (`lead_questions.one_place`).
-                if ctx.depth:
+                # the Orchestrator's own call let go by a question too (`lead_questions.one_place`).
+                if ctx.depth or call not in self._one_place:
                     told = None
                 else:
-                    self._one_place.add(call)
+                    self._one_place[call] = True
         return told
 
     async def _see_through_no(

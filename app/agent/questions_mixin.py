@@ -64,7 +64,7 @@ AWAY_LEFT = (
     "answer what you decided for them and what still waits for their word."
 )
 RECORDED = "with note_decision"
-RECORDED_IN_ANSWER = "in your answer (you have no note_decision here)"
+RECORDED_IN_ANSWER = "in your answer (not with note_decision here)"
 # The repeat guard's mark of a question that went on (`_asked_again`): the same question asked
 # again gets the same words at once, no card - seen: six asks, six cards and six waits.
 WENT_ON_KEPT = "\0went on\0"
