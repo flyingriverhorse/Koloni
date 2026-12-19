@@ -75,7 +75,7 @@ def test_a_card_says_a_change_to_approve_apart_from_a_question(make_client, wait
             text("done"),
         ],
     )
-    cid = talk(client, pid, permission_mode="full_auto", lead_hands_code=False)
+    cid = talk(client, pid, permission_mode="full_auto")
     run_id = go(client, cid)
     snap = until(client, cid, lambda s: [q["status"] for q in s["questions"]] == ["pending"])
     (lead,) = on_board(board(client, pid), cid)["agents"]

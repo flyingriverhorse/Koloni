@@ -594,9 +594,7 @@ def test_its_end_after_work_landed_waits_for_nothing_and_asks_nothing_more(
         [wrote, *circles(LOOP), *circles(LOOP, LOOP), *circles(5, 50), text("never said")]
     )
     clock = client.app.state.runner.call_later = HeldClock()
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", lead_hands_code=False, teams_mode="lead"
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", teams_mode="lead")
     card = asked(until(client, cid, asked, timeout=20))
     calls = len(model.calls)
     if how == "stop_here":
@@ -677,7 +675,6 @@ def test_a_todo_task_that_keeps_changing_files_has_no_hour_its_clock_starts_agai
         make_client, project_dir, monkeypatch, *writes, text("all four parts"), text("two done")
     )
     full_auto(client, pid)
-    assert client.patch("/api/settings", json={"lead_work": "itself"}).status_code == 200
     auto(client, pid, True)
     assert worked(client, wait_run, pid, "one")["status"] == "review"
     stuck = [t for t in clock.set if t.delay == 30 * 60]

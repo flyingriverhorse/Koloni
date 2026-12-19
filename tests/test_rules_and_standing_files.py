@@ -287,7 +287,6 @@ def test_a_turn_the_user_started_writes_such_files_on_their_word_at_every_level(
             ]
         },
         permission_mode=level,
-        lead_hands_code=False,
     )  # (slice 48 off)
     run_id = client.post(
         f"/api/conversations/{cid}/messages", json={"content": "set it up"}

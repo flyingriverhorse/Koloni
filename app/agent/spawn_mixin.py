@@ -1732,7 +1732,7 @@ class SpawnMixin:
         round or moving nothing: `_stopped_before`), where it was and has now
         run. This is opening an agent, and goes the way `_spawn` goes from here (`_propose`,
         `_see_through`): the same limits, the same card, the same gate where nobody is watching.
-        What it may do is what its role may do now, never more than the agent opening it; where it
+        What it may do is what its role may do now, within the turn's tools (`_caps`); where it
         runs is where the earlier one ran only if this agent could give it that model today, and
         otherwise where its role runs now. ToolError, among them: its role is gone, or shut to this
         turn - a stop last time is no refusal."""
@@ -1983,7 +1983,7 @@ class SpawnMixin:
             # shortcut: kept in memory - a living Reviewer woken after KOLONİ restarts gets a
             # copy of its own at its first command, as any agent; keep it on the agent if met.
             self._review_commands.add(child.agent_id)
-        if lead:  # (its own agents are capped by what its opener may hand on)
+        if lead:  # (a team's lead: its own agents' tools are the turn's, as any agent's)
             self._leads[child.agent_id] = tuple(self._caps(ctx))
 
         # A model other than the role's own can cost money: the agent's pick is asked
@@ -2040,7 +2040,7 @@ class SpawnMixin:
         if not set(tools) - NOT_WORK:
             raise ToolError(
                 f"the {role.name} role would have no tools here: none of its tools are "
-                "ones the Orchestrator may hand on"
+                "had in this turn (a chat with no folder, a plan's turn)"
             )
         if not_to_be_had:
             raise ToolError(not_to_be_had)

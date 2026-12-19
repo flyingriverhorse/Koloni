@@ -117,7 +117,7 @@ def test_a_turns_record_follows_it_and_is_said_the_same_at_every_later_turn(
         executor=executor,
     )
     named(client, project_dir, "python -m pytest -q")  # (at Full auto: ordinary work, unjudged)
-    cid, run_id = begin(client, project_dir, mode="full_auto", lead_hands_code=False)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
     assert wait_run(client, cid, run_id)["runs"][0]["status"] == "completed"
     # (the Lead's runs alone: KOLONİ ran nothing at the answer's end)
     assert [one for one, _cwd in executor.started] == ["python -m pytest -q", "git status"]
@@ -472,9 +472,7 @@ def test_a_sub_agent_recalls_its_leads_output_and_never_a_siblings(
         call_of(client, "Coder"),
         text("checked"),
     ]
-    cid, run_id = begin(
-        client, project_dir, mode="full_auto", spawn_approval="never", lead_hands_code=False
-    )
+    cid, run_id = begin(client, project_dir, mode="full_auto", spawn_approval="never")
     snap = wait_run(client, cid, run_id, timeout=10)
     assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
     leads, siblings = recall_in(snap)

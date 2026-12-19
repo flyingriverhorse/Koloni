@@ -217,7 +217,7 @@ def _go(client, repo):
     """A chat at Full auto on `repo` whose sub-agents open with no card; its message sent."""
     pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "spawn_approval": "never", "lead_hands_code": False}
+    settings = {"permission_mode": "full_auto", "spawn_approval": "never"}
     assert client.patch(f"/api/conversations/{cid}", json=settings, headers=OWN).is_success
     sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
     return cid, sent.json()["run"]["id"]

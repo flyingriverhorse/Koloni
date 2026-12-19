@@ -72,8 +72,18 @@ Click a role to open its panel. It has four tabs:
   (it could run none). A role can do what its tiles say, and no more: the Reviewer and Security
   reviewer come with **Run commands** ticked, yours to untick, and their commands are asked about as any agent's. Each looks
   at the work where it is, with no copy or branch of its own; give the role a tool that writes a
-  file and it works as any agent that writes, on a branch of its own ([The review](../use/checked.md#the-review)). A sub-agent never has a tool its opener
-  may not hand on: an Orchestrator without **Run commands** gives no Tester one. Tools marked
+  file and it works as any agent that writes, on a branch of its own ([The review](../use/checked.md#the-review)). The Orchestrator's
+  tiles are its own too (since 0.2.1): as it comes it has every tile, so it does small jobs itself and decides
+  what to hand on; untick **Write files**, **Edit files** and **Diagram pictures** and it hands every change
+  on. Without them it still runs commands where **Run commands** is ticked, reads the web and opens agents;
+  a command can change files then, except on Codex, which starts in its read-only sandbox (its commands
+  write nothing, test caches included).
+  A sub-agent has its own role's tiles, never fewer because its opener lacks one - a Coder opened by an
+  Orchestrator that cannot write still writes (its MCP servers are another matter: an agent has none its
+  opener lacks, [MCP servers](../tools/mcp.md)). Web search, web requests, attachments, earlier output and
+  diagram pictures you switch off for everyone on the [Tools page](../tools/built-in.md); any other tile
+  (**Run commands**, **Write files**) you untick on each role that should not have it. A role an agent makes
+  (`create_role`) gets no tool its maker's role lacks. Tools marked
   "asks" wait for your yes, as the chat's permission level says. Below, the MCP servers and skills the
   role has; you change those on the Tools page.
 - **Knowledge**: a switch for each Knowledge topic. On, choose **Full** ("its whole guide at each

@@ -398,13 +398,12 @@ def test_a_plain_chats_prompt_names_no_folder_and_speaks_of_no_shell_or_hand_off
     make_client, wait_run
 ):
     client, model = make_client([text("hi")])
-    cid = plain(client)  # (the Lead hands code on by default: slice 48)
+    cid = plain(client)
     done(wait_run(client, cid, say(client, cid)))
     system = model.calls[0][0]["content"]
     assert "no folder" in system  # and how one is picked
     assert "project folder" not in system and "run_command" not in system
     assert str(Path.cwd()) not in system and "None" not in system
-    assert "Hand every change to files" not in system  # HANDS_CODE_PROMPT
 
 
 def test_a_plain_chat_writes_nothing_into_any_memory(make_client, wait_run):
@@ -545,7 +544,7 @@ def test_a_chat_that_changed_files_is_not_moved(make_client, wait_run, project_d
     client.patch(
         f"/api/conversations/{cid}",
         headers=OWN,
-        json={"permission_mode": "full_auto", "lead_hands_code": False},
+        json={"permission_mode": "full_auto"},
     )
     done(wait_run(client, cid, say(client, cid)))
     assert (project_dir / "made.txt").exists()
@@ -568,7 +567,6 @@ def test_a_chat_whose_every_change_was_turned_down_moves(
     other.mkdir()
     there = folder(client, other)
     cid = client.post("/api/conversations", json={"project_id": here}, headers=OWN).json()["id"]
-    client.patch(f"/api/conversations/{cid}", headers=OWN, json={"lead_hands_code": False})
     run_id = say(client, cid)
     change = wait_status(client, cid, "waiting_approval")["file_changes"][0]
     assert client.post(f"/api/file-changes/{change['id']}/reject").status_code == 200

@@ -14,15 +14,14 @@ nothing here refuses a take-in - the measurement tunes the words and says where 
 
 `--set take_in` (the default) plays each case of `tests/data/take_in_cases.json` from the point
 of decision:
-- the Orchestrator's instructions as a turn of a project chat gives them where it hands code on
-  (the app's default `lead_work`): KOLONİ's coding agent, the language, ask and keep parts, the
-  team and hand-on parts, git, the Orchestrator's role and `HANDS_CODE_PROMPT`; then the list of
-  work still waiting from earlier turns (`WAITING_HEAD`, each line with `MAY`) and a
+- the Orchestrator's instructions as a turn of a project chat gives them: KOLONİ's coding agent,
+  the language, ask and keep parts, the team and hand-on parts, git, the Orchestrator's role; then
+  the list of work still waiting from earlier turns (`WAITING_HEAD`, each line with `MAY`) and a
   standing wish under the user's own heading or KOLONİ's noted one (`NOTED_HEAD`) - and, in a
   `pr_project` case, `PR_WAY_TOLD` (a project that had chosen pull requests before 0.2.0). A
   project's own parts - rules, notes, map - are left out: close to a live turn's prompt, not the
   same;
-- its tools: the Lead role's own tools without those that write files (`HANDED`), spawn_agent
+- its tools: the Lead role's own tools (every tile, as by default), spawn_agent
   with the built-in roles, ask_user, message_agent, git, note_decision, suggest_preference,
   try_changes_together - and take_in (`TAKE_IN_SCHEMA`);
 - the messages: an earlier turn's where the case has one (the user's words and the answer, which
@@ -118,7 +117,6 @@ from app.agent.context_mixin import (  # noqa: E402
     ASKED_IN_WORDS,
     BRIEF_PROMPT,
     HAND_ON_PROMPT,
-    HANDS_CODE_PROMPT,
     LANGUAGE_PROMPT,
     MESSAGE_PROMPT,
     PROVIDERS_PROMPT,
@@ -149,7 +147,7 @@ from app.agent.take_in_texts import (  # noqa: E402
     WAITS_FACTS,
 )
 from app.agent.take_in_ways import WAYS  # noqa: E402
-from app.agent.words import CHECKS_YOURS, FROM, HANDED, REVIEW_YOURS, RUN_CHECKS_LEAD  # noqa: E402
+from app.agent.words import CHECKS_YOURS, FROM, REVIEW_YOURS, RUN_CHECKS_LEAD  # noqa: E402
 from app.checked.ledger import DID, NO_CHANGE  # noqa: E402
 from app.judge import injection  # noqa: E402
 from app.llm import raw  # noqa: E402
@@ -300,7 +298,7 @@ def tools(checks: bool = False) -> list[dict]:
         for name, spec in BUILTIN_ROLES.items()
         if name != LEAD
     ]
-    offered = tool_schemas_for([one for one in lead.tools if one not in HANDED], roles, always=True)
+    offered = tool_schemas_for(list(lead.tools), roles, always=True)
     for spawn in (one["function"] for one in offered if one["function"]["name"] == "spawn_agent"):
         # (as a plain chat answer is offered it since 0.2.0, S5: it goes on unless asked to wait)
         spawn["description"] = spawn["description"].replace(WAITS_FOR_IT, SPAWN_GOES_ON)
@@ -399,7 +397,6 @@ def system_prompt(root: str, case: dict) -> str:
         git_prompt(case.get("branch", "main"), False, False),
         f"You are the Orchestrator. {lead.instructions}",
         waiting_block(case),
-        HANDS_CODE_PROMPT,
         preferences_block(case),
         PR_WAY_TOLD if case.get("pr_project") else "",
         WOKEN if case.get("woken") else "",

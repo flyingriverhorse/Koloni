@@ -75,10 +75,9 @@ def copilot_app(settings_env, tmp_path):
 def start(client, project_dir, provider, mode="full_auto"):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    # (and Copilot is the Lead that writes here: K-48 refuses one that hands code on)
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": mode, "provider_id": provider["id"], "lead_hands_code": False},
+        json={"permission_mode": mode, "provider_id": provider["id"]},
         headers={"Origin": "http://127.0.0.1:8790"},
     )  # a level is raised from the app's page
     run = client.post(

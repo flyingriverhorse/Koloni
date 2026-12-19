@@ -138,7 +138,7 @@ test('native Claude Code, and nothing else, can be told to start with your own s
   await connection(<ModelsPage picked="p1" providers={[claudeCode]} {...handlers()} />)
   expect(screen.getByLabelText(OWN_SETUP)).not.toBeChecked()
   expect(screen.getByText(/Off: only the project's own \.claude settings are loaded/)).toHaveTextContent(
-    "Off: only the project's own .claude settings are loaded — none of your personal skills, plugins, hooks or MCP servers. On: the agent starts with your own setup, which KOLONİ neither shows nor approves.",
+    "Off: only the project's own .claude settings are loaded — none of your personal skills, plugins, hooks or MCP servers. On: the agent starts with your own setup, which KOLONİ does not show: a tool of your own MCP servers is asked about on a card; your skills, plugins and hooks run as you set them up.",
   )
   // it goes with the way of running
   await userEvent.selectOptions(screen.getByLabelText('How it runs'), 'session')

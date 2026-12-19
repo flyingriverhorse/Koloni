@@ -98,7 +98,7 @@ def begin_deciding(client, root, **project):
         == 200
     )
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    settings = {"permission_mode": "full_auto", "lead_hands_code": False, "teams_mode": "lead"}
+    settings = {"permission_mode": "full_auto", "teams_mode": "lead"}
     assert client.patch(f"/api/conversations/{cid}", json=settings, headers=OWN).status_code == 200
     posted = client.post(f"/api/conversations/{cid}/messages", json={"content": "fix it"})
     return cid, posted.json()["run"]["id"]

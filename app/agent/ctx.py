@@ -287,11 +287,8 @@ class _Watch:
         # `_observe`'s "commands_held"): `unheld`.
         self.unboxed = False
         self.held = True
-        # Its CLI (agy) never took KOLONİ's bridge, so it runs the old way: with none of
-        # KOLONİ's tools, an Orchestrator that hands code on cannot, and writes itself.
-        self.unbridged = False
-        # An Orchestrator whose own writes are refused was told what its command changed.
-        self.told_hands_on = False
+        # KOLONİ's own tools this run offered it, by name: what its server serves (`_approve`).
+        self.koloni: frozenset[str] = frozenset()
         self.commands: dict[str, tuple[str, str]] = {}  # item id -> (call id, command id)
         # Ends its CLI's turn, with why (`run_native`'s `on_end`): Stop on one of its commands.
         self.end: Callable[[BaseException], None] | None = None

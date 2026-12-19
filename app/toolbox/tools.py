@@ -278,8 +278,8 @@ TOOL_SCHEMAS.append(
 CREATE_ROLE_SCHEMA = _fn(
     "create_role",
     "Create a new role that sub-agents can be opened in, when none of the existing roles "
-    "fits a job. The role is kept for later turns. A sub-agent never gets tools you do "
-    "not have yourself, whatever the role lists.",
+    "fits a job. The role is kept for later turns. List only tools your own role has: one it "
+    "lacks is refused.",
     {
         "name": {"type": "string", "description": "Short, unique name, e.g. Documenter."},
         "description": {"type": "string", "description": "One line: what the role is for."},

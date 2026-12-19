@@ -56,9 +56,6 @@ class KoloniOut(BaseModel):
 # Who picks a chat's teams: the Lead, the user ("manual"), or nobody ("none": any
 # role).
 TeamsMode = Literal["lead", "manual", "none"]
-# Who changes the files in a chat: sub-agents, the Lead for a small change
-# and sub-agents for bigger work, or the Lead itself.
-LeadWork = Literal["delegates", "decides", "itself"]
 # While the user is away: every question waits, or the Lead answers what it
 # safely can after a chat's minutes (0: at once; a day at most).
 WhenAway = Literal["waits", "lead"]

@@ -80,7 +80,7 @@ def plan_first_chat(measured, lead, judged, pushed):  # noqa: F811
     client, lead_model, judge_model, _ex = measured(lead, judged, [Script([])])
     pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    setting = {"permission_mode": "full_auto", "lead_hands_code": False}
+    setting = {"permission_mode": "full_auto"}
     assert client.patch(f"/api/conversations/{cid}", json=setting, headers=OWN).status_code == 200
     return client, lead_model, judge_model, cid
 

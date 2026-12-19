@@ -349,7 +349,6 @@ def test_a_step_that_reads_the_word_keeps_its_tools(make_client, wait_run, proje
             ],
             "Coder": [a.step(text("A done"))],
         },
-        lead_hands_code=False,
     )
     until(client, cid, lambda s: statuses(s) == {"Lead": "waiting", "Coder": "running"})
     assert now(client, cid, "also write lead.txt").status_code == 201
@@ -378,7 +377,6 @@ def test_a_word_while_the_lead_works_is_read_at_its_next_step_and_its_writes_go_
                 text("done"),
             ]
         },
-        lead_hands_code=False,
     )
     gate.wait_partial()
     assert now(client, cid, "use blue").json()["run"]["id"] == run_id
