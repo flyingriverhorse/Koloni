@@ -374,6 +374,7 @@ def commits_not_yours(
         code, out, _said = git._in(root, exe, "rev-list", "--no-merges", "-n", "200", span)
         # (a commit with no parent - by git, not the reflog's word: an amended first one is "amend")
         roots = git._in(root, exe, "rev-list", "--max-parents=0", "HEAD")
+        detached = git._in(root, exe, "symbolic-ref", "-q", "HEAD")[0] != 0
     except git.Refused:
         return None
     kept = set(out.decode("ascii", "replace").split()) if code == 0 else set()
@@ -386,7 +387,7 @@ def commits_not_yours(
         subject = cleaned(made[sha], 72)
         if files_said := (unseen or {}).get(sha[:12]):
             said = COMMIT_UNSEEN.format(sha=sha[:12], subject=subject, files=files_said)
-            lines.append(taken_back(said, sha, sha in first))
+            lines.append(taken_back(said, sha, sha in first, detached))
         by = {
             path: (now, whose(root, path, writes.get(path_key(path)), f"{sha}^", now))
             for path in (git._reverted(root, exe, sha) or [])[:MOST_COMMITS]
@@ -402,14 +403,21 @@ def commits_not_yours(
         ]
         if files:
             said = COMMIT_NOT_YOURS.format(sha=sha[:12], subject=subject, files=paths_said(files))
-            lines.append(taken_back(said, sha, sha in first))
+            lines.append(taken_back(said, sha, sha in first, detached))
     return "\n".join(lines) or None
 
 
-def taken_back(said: str, sha: str, first: bool) -> str:
+def taken_back(said: str, sha: str, first: bool, detached: bool = False) -> str:
     """`said` with its way back for a repository's first commit, which has no `~1`
-    (`TAKE_BACK_FIRST`); as it is for any other."""
-    return said.replace(TAKE_BACK.format(sha=sha[:12]), TAKE_BACK_FIRST) if first else said
+    (`TAKE_BACK_FIRST`) - none where HEAD is `detached`: `update-ref -d HEAD` deletes HEAD itself
+    there, and git sees no repository after it; as it is for any other."""
+    back = TAKE_BACK.format(sha=sha[:12])
+    if not first:
+        return said
+    if not detached:
+        return said.replace(back, TAKE_BACK_FIRST)
+    kept = re.sub(r"\s*(- i|I)f they were yours and not ready, $", "", said.replace(back, ""))
+    return kept.rstrip(" .") + "." if kept.strip() else ""
 
 
 def _a_commit(says: str) -> bool:

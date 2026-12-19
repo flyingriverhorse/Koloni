@@ -598,6 +598,34 @@ def test_a_repositorys_first_commit_is_taken_back_the_way_that_exists(tmp_path, 
     assert "~1" not in said
 
 
+def test_on_a_detached_head_a_first_commit_is_offered_no_way_back(tmp_path, monkeypatch):
+    # (re-check of the review: `git update-ref -d HEAD` on a detached HEAD deletes HEAD itself -
+    # git then sees no repository there)
+    folder = tmp_path / "detached"
+    folder.mkdir()
+    for args in (
+        ("init", "-q", "-b", "main"),
+        ("config", "user.email", "u@example.invalid"),
+        ("config", "user.name", "U"),
+        ("config", "commit.gpgsign", "false"),
+    ):
+        run(folder, *args)
+    (folder / "a.txt").write_bytes(b"a\n")
+    run(folder, "add", "-A")
+    run(folder, "commit", "-qm", "First")
+    run(folder, "checkout", "-q", "--detach")
+    sha = run(folder, "rev-parse", "HEAD")
+    monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
+    monkeypatch.setattr(waiting, "whose", lambda *_args: "mixed")
+    said = waiting.commits_not_yours(None, "c", folder, None, set())
+    words = COMMIT_NOT_YOURS.format(sha=sha[:12], subject="First", files="a.txt")
+    assert said == words.split(" - if they were yours")[0] + ".", said
+    unseen = COMMIT_UNSEEN.format(sha=sha[:12], subject="First", files="a.txt")
+    alone = waiting.taken_back(unseen, sha, True, detached=True)
+    assert alone == unseen.split(" If they were yours")[0], alone
+    assert waiting.taken_back(COMMIT_BACK.format(sha=sha[:12]), sha, True, detached=True) == ""
+
+
 def swept(repo):
     """A commit of the folder (own.txt, users.txt), then the user's unfinished line in users.txt -
     not committed: where the answer begins."""

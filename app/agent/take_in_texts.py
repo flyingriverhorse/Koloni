@@ -285,7 +285,7 @@ COMMITTED_UNSEEN = (
     "whose lines went in: they may be the user's. Say so in your answer."
 )
 # ...after either, once: how to take it back - of a repository's first commit, which has no `~1`,
-# `TAKE_BACK_FIRST` in its place (`waiting.taken_back`).
+# `TAKE_BACK_FIRST` in its place (`waiting.taken_back`); none where HEAD is detached.
 TAKE_BACK = "git reset --soft {sha}~1 takes this commit and any after it back, with no change lost."
 TAKE_BACK_FIRST = (
     "git update-ref -d HEAD takes this first commit and any after it back, with every change left "
