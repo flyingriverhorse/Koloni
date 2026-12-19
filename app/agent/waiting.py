@@ -248,7 +248,10 @@ def _all_its_own(root: Path, path: str, writes: list[tuple[str, str | None, str]
     """Whether `path` differs from its last commit by the Orchestrator's `writes` (kind, before,
     after, oldest first) alone: the first began from what HEAD holds (or made a file HEAD has not),
     each next from what the one before left, and the file holds what the last left - no change of
-    the user's before, between or after them."""
+    the user's before, between or after them.
+    shortcut: a CLI's writes are what the watcher saw change while it worked (`observe_mixin`),
+    which can be the user's own save in their editor - the texts ask the model to look at the
+    diff; upgrade when the CLIs' own write events name their files."""
     if not writes:
         return False
     try:
