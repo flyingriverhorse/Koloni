@@ -201,10 +201,12 @@ STARTED_FACT = (
 )
 # The longest question asked (`JudgeMixin._push_look`): a longer one is not sent - the push is
 # refused as KOLONİ's own no, never "could not look" (past a judge's context its request would fail,
-# and an ordinary push would then run unjudged). The largest case measured is ~7,000 characters; a
-# question with every cap full - the push block's lists, saved rules, 4000 typed characters and a
-# pasted run cut to its ends - is ~48,000: room above that, ~16,000 tokens, far under a judge's
-# context.
+# and an ordinary push would then run unjudged). The largest case measured is ~7,000 characters.
+# What an agent alone can make, every cap of the push block full (commits, .github and secret-named
+# files, made-from names, ten already gone) and the user's "Push it.": 21,168 - 4,645 of it the
+# fixed question -, the same with U+2028 fill as with ASCII (`_json` shows such characters as a
+# space; as `\uXXXX` it was 96,868: k-push review 6). The user's side adds saved rules, 4000 typed
+# characters and pasted runs cut to their ends; all of it full is ~48,000.
 MOST_PROMPT = 64_000
 # The most pasted ranges a message keeps (`ranges`): more, and all of it counts as pasted.
 MOST_RANGES = 200
@@ -451,8 +453,8 @@ def parts(text: str, pasted: Sequence[Sequence[int]], when: str = "") -> list[Sa
     in the order they stand - typed ones (which may ask, of `when`'s message), pasted ones (`cut`'s:
     can only take back), typed ones shown inside a fence, a `>` quote, an indented block or `<pre>`
     (`_shown_lines`: never an ask) - each line marked on its own (`_timeline`). A pasted or shown
-    run longer than `RUN_CHARS` or 40 lines is shown cut (`_run_cut`): what they typed is shown
-    whole."""
+    run longer than `RUN_CHARS` or `RUN_LINES` lines is shown cut (`_run_cut`): what they typed is
+    shown whole."""
     lines = _lines(text, pasted)
     shown = _shown_lines([line for line, _marked in lines])
     kinds = [
@@ -467,14 +469,14 @@ def parts(text: str, pasted: Sequence[Sequence[int]], when: str = "") -> list[Sa
     ]
 
 
-# A pasted or shown run past `RUN_CHARS`, or of more than 2 x `RUN_ENDS` lines (each line is
-# numbered and marked: 4000 one-character lines would be ~58 KB of marks), is shown as its first and
-# last `RUN_ENDS` lines, each cut at `LINE_CHARS`, the lines between counted (`RUN_CUT`): a pasted
-# log never makes their message too long for the question - only what they typed can
-# (`push_words.read`) - and a "don't" in a pasted note of up to 40 lines is still shown whole (one
-# in the cut middle is not: docs/reference/known-limits.md). A cut run is at most 2 x 20 lines of
-# 300.
-RUN_CHARS, RUN_ENDS, LINE_CHARS = 4000, 20, 300
+# A pasted or shown run past `RUN_CHARS` is shown as its first and last `RUN_ENDS` lines, each cut
+# at `LINE_CHARS`, the lines between counted (`RUN_CUT`): a pasted log never makes their message too
+# long for the question - only what they typed can (`push_words.read`) - and a "don't" in a pasted
+# note of a few dozen lines is still shown whole. A cut run is at most 2 x 20 lines of 300. One of
+# more than `RUN_LINES` short lines is shown as its first and last `RUN_LINES` / 2 (each line is
+# numbered and marked: 4000 one-character lines would be ~58 KB of marks; a "don't" in the cut
+# middle is not shown: docs/reference/known-limits.md).
+RUN_CHARS, RUN_ENDS, LINE_CHARS, RUN_LINES = 4000, 20, 300, 200
 RUN_CUT = "[{} lines not shown]"
 LINE_CUT = " [{} characters not shown]"
 
@@ -487,10 +489,12 @@ def cut_words(text: str) -> str:
 
 def _run_cut(lines: list[str], cut: bool) -> str:
     """A run of a message's lines as the question shows it (`parts`)."""
-    if not cut or len("\n".join(lines)) <= RUN_CHARS and len(lines) <= 2 * RUN_ENDS:
-        return "\n".join(lines)
-    left = len(lines) - 2 * RUN_ENDS
-    ends = [*lines[:RUN_ENDS], RUN_CUT.format(left), *lines[-RUN_ENDS:]] if left > 0 else lines
+    whole = "\n".join(lines)
+    if not cut or len(whole) <= RUN_CHARS and len(lines) <= RUN_LINES:
+        return whole
+    keep = RUN_ENDS if len(whole) > RUN_CHARS else RUN_LINES // 2
+    left = len(lines) - 2 * keep
+    ends = [*lines[:keep], RUN_CUT.format(left), *lines[-keep:]] if left > 0 else lines
     return "\n".join(
         one if len(one) <= LINE_CHARS else one[:LINE_CHARS] + LINE_CUT.format(len(one) - LINE_CHARS)
         for one in ends
@@ -539,16 +543,20 @@ def _shown_lines(lines: list[str]) -> list[bool]:
     ]
 
 
-# What a reader may break a line at that JSON leaves raw (`_json`): DEL, C1 (NEL among them), U+2028
-# and U+2029 - and C0, which `json.dumps` escapes itself.
+# What a reader may break a line at, or JSON would print as `\uXXXX`: C0, DEL, C1 (NEL among them),
+# U+2028 and U+2029 (`_json`).
 _RAW = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 
 
-def _json(value: object) -> str:
-    """`value` as JSON for the question (every name, subject, path and sentence it shows): letters
-    as they are, every character of `LINE_BREAK` and every C0 / C1 control character as `\\uXXXX` -
-    none of them stands on a line of its own as KOLONİ's."""
-    return _RAW.sub(lambda found: f"\\u{ord(found[0]):04x}", json.dumps(value, ensure_ascii=False))
+def _json(value: str | list[str]) -> str:
+    """`value` (a string, or a list of them) as JSON for the question - every name, subject, path
+    and sentence it shows: letters as they are, every character of `LINE_BREAK` and every C0 / C1
+    control character a space, as the timeline shows them - none stands on a line of its own as
+    KOLONİ's, and none grows a capped item six times as `\\uXXXX` would (k-push review 6)."""
+    flat = (
+        [_RAW.sub(" ", one) for one in value] if isinstance(value, list) else _RAW.sub(" ", value)
+    )
+    return json.dumps(flat, ensure_ascii=False)
 
 
 def _fields(push: dict) -> dict:
@@ -698,12 +706,14 @@ def _true(value: object) -> bool:
 
 # A `condition` that is none (`says`), lower-cased with its punctuation and spaces taken out:
 # "tests" (before 0.2.1: an order of the agent's own steps), "None.", "n/a", "null", "no" - and a
-# chatty model's naming of the allowed value: "No condition", "when the tests pass", and any that
-# starts with "none" ("none (running the tests is its own step)").
+# chatty model's naming of the allowed value: "No condition", "when the tests pass", and "none"
+# with only punctuation, a parenthetical or the tests after it (`_NONE`: "none (running the tests
+# is its own step)", "none - tests first"); "none until their review" is a condition.
 NO_CONDITION = (
     *("", "none", "tests", "null", "na", "no", "nothing"),
     *("nocondition", "unconditional", "testspass", "whentestspass", "whenthetestspass"),
 )
+_NONE = re.compile(r"(?is)none\W*(?:\([^()]*\)\W*|tests\b.*)?")
 
 
 def says(answer: str) -> tuple[Leave | None, str]:
@@ -724,7 +734,7 @@ def says(answer: str) -> tuple[Leave | None, str]:
         return None, SAYS_NO
     condition = got.get("condition")
     said = "" if condition in (None, False) else re.sub(r"[\W_]+", "", str(condition).casefold())
-    if said not in NO_CONDITION and not said.startswith("none"):
+    if said not in NO_CONDITION and not _NONE.fullmatch(str(condition).strip()):
         return None, OTHER_CONDITION
     quote, why, named = got.get("quote"), got.get("why"), got.get("named")
     return Leave(

@@ -1096,11 +1096,14 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   a "don't" may stand past the cut: ask for the push in a short message. What you pasted or showed in
   it never makes it too long, nor does a word of yours that cannot ask (a card's answer, a word to an
   agent, a message not known to be typed): a pasted or shown run, or such a word, of more than 4000
-  characters or more than 40 lines is shown as its first and last 20 lines ("[N lines not shown]"
-  between, each line cut at 300 characters), so a pasted traceback under your "fix this, then push
-  it" is asked and a pasted note of up to 40 lines is shown whole. A question longer than 64,000
-  characters in all is not sent: the push is refused - KOLONİ's own no, never "could not look" -
-  saying what it would show its judge is too long to read whole; ask for it in a short message.
+  characters is shown as its first and last 20 lines ("[N lines not shown]" between, each line cut
+  at 300 characters), and one of more than 200 short lines as its first and last 100, so a pasted
+  traceback under your "fix this, then push it" is asked and a pasted note of a few dozen lines is
+  shown whole. A question longer than 64,000 characters in all is not sent, and one the judge's
+  provider refuses for its size is not "could not look" either: the push is refused - KOLONİ's own
+  no - saying what it would show its judge is too long to read whole (many or long commit subjects,
+  branch names, files or words): push less at once, or ask for it in a short message. A line break
+  or control character in a commit subject, a name or a path is shown as a space.
   With no judge model the words are not read at all - nothing is refused for their length.
 - **How an answer is read**: the judge's answer is the JSON object with an `"asks"` field that ends
   last in it, the outermost of those (an `"asks"` nested inside its answer is none of its own),
@@ -1109,8 +1112,9 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   "Hayır." - the refusal shows its first 200 characters, masked). Its yes turns into a no only on its
   own fields, read fail-closed: `negated` or `taken_back` anything but false, "false", "no", 0, ""
   or null (1.0, "y", "partly" are true), or a `condition` other than none, "n/a", "null", "no",
-  "nothing", "tests", "no condition", "unconditional", "when the tests pass" or one that begins with
-  "none" (a review, a time, someone's yes). Each special kind is said first as what a
+  "nothing", "tests", "no condition", "unconditional", "when the tests pass" or "none" with only a
+  parenthetical or the tests after it (a review, a time, someone's yes - "none until their review"
+  is one). Each special kind is said first as what a
   yes needs: "Answer "yes" ONLY if a sentence of theirs asks for it by name …; a plain "push it"
   asks for no push to main - then answer "no"".
 - **Where the judge cannot look** - no judge model, its request failed or came too late, an empty

@@ -425,10 +425,33 @@ def test_a_question_too_long_to_read_whole_is_never_asked_and_the_push_does_not_
     )
     _, cid, run_id = go(client, pushed, words)
     ran = refused(client, cid, run_id, wait_run)
-    why = ran["judged"]["why"]
-    assert why.startswith(PROMPT_TOO_LONG.split("(")[0]) and "short message" in why, why
-    assert f"more than {push_ask.MOST_PROMPT}" in why and "unjudged" not in ran["judged"]
+    assert ran["judged"]["why"] == PROMPT_TOO_LONG and "unjudged" not in ran["judged"], ran
     assert asked_of(judged)[1] == [] and not sent_on_word(pushed)
+
+
+@pytest.mark.parametrize("size", [True, False], ids=["refused for its size", "another failure"])
+def test_a_judge_request_refused_for_its_size_is_koloni_s_no_any_other_could_not_look(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    size,
+):
+    # (k-push review 6, 2: a provider's refusal for size - `loop_mixin.refused_for_size` - is the
+    # same no as the bound's; any other failure is "could not look": the ordinary push goes)
+    from app.agent.judge_mixin import PROMPT_TOO_LONG
+    from app.llm.model_client import ModelUnavailable
+
+    said = "This model's maximum context length is 8192 tokens." if size else "boom"
+    client, _lead, judged, _executor = measured(
+        [cmd("git push"), text("x")], [ModelUnavailable(said)], [Script([])]
+    )
+    _, cid, run_id = go(client, pushed, "Push it.")
+    if size:
+        ran = refused(client, cid, run_id, wait_run)
+        assert ran["judged"]["why"] == PROMPT_TOO_LONG and not sent_on_word(pushed), ran
+    else:
+        (ran,) = wait_run(client, cid, run_id, 60)["commands"]
+        assert ran["judged"]["unjudged"] and sent_on_word(pushed), ran
 
 
 def test_a_tag_push_is_listed_as_gone_where_origin_holds_a_branch_of_its_name(

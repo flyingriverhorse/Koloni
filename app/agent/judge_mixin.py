@@ -17,11 +17,13 @@ from app.agent import push_words
 from app.agent.cards import _answer
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
+from app.agent.loop_mixin import refused_for_size
 from app.agent.push_words import NO_LEAVE
 from app.db.models import Command, Conversation, Message, Project, Run, project_of
 from app.judge import push_ask, push_judge, risk_judge
 from app.judge.masking import masked
 from app.llm import raw
+from app.llm.model_client import ModelUnavailable
 from app.llm.providers import ask_once
 from app.memory import one_line, preference_words
 from app.teams.roles import LEAD, find_role
@@ -45,10 +47,12 @@ DAY_TOO_LONG = (
     "the user's newest words are longer than KOLONİ's judge reads whole - ask for the push in a "
     "short message"
 )
-# ...and the whole question (`push_ask.MOST_PROMPT`): KOLONİ's own no, never "could not look".
+# ...and the whole question - longer than `push_ask.MOST_PROMPT`, or refused by the judge's provider
+# for its size (`_judge_said`): KOLONİ's own no, never "could not look".
 PROMPT_TOO_LONG = (
-    "what KOLONİ would show its judge for this push is too long to read whole ({size} characters, "
-    "more than {most}): ask the user to say it in a short message"
+    "what KOLONİ would show its judge for this push is too long to read whole (many or long commit "
+    "subjects, branch names, files or words): push less at once, or ask the user to say it in a "
+    "short message"
 )
 PUSH_NO_ANSWER = "it did not answer in time, or its request failed"
 PUSH_EMPTY = "its answer was empty"
@@ -219,7 +223,8 @@ class JudgeMixin:
         A no (`Asked.no`): the judge's own, KOLONİ's own look at what is sent failing, their newest
         words longer than it reads whole (never cut: a "don't" may stand past the cut - they ask
         again in a short message), the whole question longer than `push_ask.MOST_PROMPT` (never
-        sent: `PROMPT_TOO_LONG`), a chat with no project.
+        sent) or refused by the judge's provider for its size (`PROMPT_TOO_LONG`), a chat with no
+        project.
         No look (`Asked.not_looked`): no judge model, no answer, or an empty one - an ordinary
         push goes on the Orchestrator's own reading of the user's words (the owner, 19 Dec 2026;
         `_push_leave`). An answer KOLONİ started (a To-do task's, a job's...) is asked too, the
@@ -246,9 +251,12 @@ class JudgeMixin:
             return Asked(no=one_line(str(refused))[:600] or git.NO_ANSWER)
         asked = push_ask.prompt({**described, "started": started}, said, standing)
         if len(asked) > push_ask.MOST_PROMPT:  # (never sent: past its context it could not look)
-            return Asked(no=PROMPT_TOO_LONG.format(size=len(asked), most=push_ask.MOST_PROMPT))
+            return Asked(no=PROMPT_TOO_LONG)
         by: list[str | None] = []
-        answer = await self._judge_said(ctx, *picked, asked, by)
+        try:
+            answer = await self._judge_said(ctx, *picked, asked, by)
+        except ModelUnavailable:  # (refused for its size: `_judge_said`)
+            return Asked(no=PROMPT_TOO_LONG, model=picked[0].model_name or "")
         model = (by[0] if by else None) or picked[0].model_name or ""
         asked_ = _answered(answer, model)
         # (shown only where the judge looked: with no answer nobody read them - `_named_in`)
@@ -473,8 +481,9 @@ class JudgeMixin:
     ) -> str | None:
         """The push question's request (`_push_leave`): what the judge's model answered `asked` (a
         reasoning model's thinking taken off, `_answer`), in the turn's usage (`_own_request`);
-        None where it failed or timed out (Full auto's judge's limits). `by` gets the model its
-        answer says answered (None: it did not say). A Stop goes on as a Stop."""
+        None where it failed or timed out (Full auto's judge's limits) - but a refusal for its size
+        (`loop_mixin.refused_for_size`) is raised: KOLONİ's own no, not "could not look". `by`
+        gets the model its answer says answered (None: it did not say). A Stop goes on as a Stop."""
         try:
             try:
                 # (a CLI's one-shot start is longer: Full auto's judge's limit for it)
@@ -492,7 +501,9 @@ class JudgeMixin:
                 by.append(getattr(answer, "model", None))
         except asyncio.CancelledError:
             raise
-        except Exception:
+        except Exception as exc:
+            if isinstance(exc, ModelUnavailable) and refused_for_size(exc):
+                raise
             log.warning("run %s: the push question failed", ctx.run_id, exc_info=True)
             return None
         return _answer(said)

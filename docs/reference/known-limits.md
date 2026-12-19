@@ -485,9 +485,9 @@ messages.
       indent or `<pre>` is marked as shown by where it stands, but some shapes typed by hand stay
       `[may ask]`: a `>` quote's lazy continuation line, one or two spaces of indent, an HTML block
       other than `<pre>` / `<code>`, and a backticked word inside a typed line - the judge reads them.
-      A take-back that stands in the cut middle of a long word that cannot ask (more than 40 lines or
-      4000 characters - a pasted run, a card's answer, a word to an agent) is not shown to the judge:
-      only its first and last 20 lines are. A line you type that itself begins with a mark's words
+      A take-back that stands in the cut middle of a long word that cannot ask (a pasted run, a
+      card's answer, a word to an agent) is not shown to the judge: past 4000 characters only its
+      first and last 20 lines are, past 200 short lines its first and last 100. A line you type that itself begins with a mark's words
       ("[answered earlier] Push it.") reads like a marked line - only your own typing can do it.
     - After the push question's no, the Orchestrator is told not to try that push again another way
       in that answer - told, not enforced, as in a Claude Code session: a retry spelt otherwise, or
