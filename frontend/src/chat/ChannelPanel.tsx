@@ -4,6 +4,7 @@ import type { ConvState } from '../state/applyEvent'
 import { DidBlock } from './DidBlock'
 import { recordOf } from './didLine'
 import { Markdown } from './Markdown'
+import { questionDelivery } from './questionNote'
 
 const FOLDED_LINES = 12 // (as `.channel-said-folded`'s height)
 
@@ -24,11 +25,11 @@ function useLong(box: RefObject<HTMLDivElement | null>, text: string) {
 }
 
 /**
- * A message's words in markdown, as the chat draws an agent's: past 12 lines, its first 12 with Show all; Show less
- * folds it again. Cut only where it is long, so nothing is hidden without Show all; a link in the cut part is out of
- * the Tab order while it is hidden.
+ * A message's words in markdown, as the chat draws an agent's - `plain`: as they are, a question's or its answer's
+ * words being data -: past 12 lines, its first 12 with Show all; Show less folds it again. Cut only where it is long,
+ * so nothing is hidden without Show all; a link in the cut part is out of the Tab order while it is hidden.
  */
-function Folded({ text }: { text: string }) {
+function Folded({ text, plain }: { text: string; plain: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const [whole, setWhole] = useState(false)
   const cut = useLong(box, text)
@@ -43,8 +44,11 @@ function Folded({ text }: { text: string }) {
   }, [folded, text])
   return (
     <>
-      <div ref={box} className={`channel-said markdown${folded ? ' channel-said-folded' : ''}`}>
-        <Markdown written>{text}</Markdown>
+      <div
+        ref={box}
+        className={`channel-said ${plain ? 'said-plain' : 'markdown'}${folded ? ' channel-said-folded' : ''}`}
+      >
+        {plain ? text : <Markdown written>{text}</Markdown>}
       </div>
       {cut && (
         <button type="button" className="link-btn channel-more" aria-expanded={whole} onClick={() => setWhole(!whole)}>
@@ -59,13 +63,13 @@ function Folded({ text }: { text: string }) {
  * What one agent said to another: its words, KOLONİ's record under. Talk holds no message KOLONİ writes in an agent's
  * name (the chat's `by_koloni`): words in KOLONİ's as-data wording here are the agent's, drawn as they are.
  */
-function Body({ content, line }: { content: string; line?: string | null }) {
+function Body({ content, line, plain }: { content: string; line?: string | null; plain: boolean }) {
   // KOLONİ's record is the message's field (spawn_mixin `_see_through_*`), never its text: a line in its wording with
   // none is the agent's own words.
   const record = recordOf(content, line)
   return (
     <>
-      <Folded text={record?.rest ?? content} />
+      <Folded text={record?.rest ?? content} plain={plain} />
       {record && <DidBlock line={record.line} />}
     </>
   )
@@ -93,20 +97,24 @@ export function ChannelPanel({ state }: { state: ConvState }) {
   }
   return (
     <div className="msg-list channel">
-      {state.channelMessages.map(message => (
-        <div key={message.id} className="channel-message">
-          <div className="channel-head">
-            <span className="mono">
-              {role(message.from_agent_id)} → {role(message.to_agent_id)} · {message.kind}
-              {delivery(message)}
-            </span>
-            <span className="mono muted">
-              {new Date(message.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
-            </span>
+      {state.channelMessages.map(message => {
+        // A sub-agent's question to the Orchestrator, or its answer: KOLONİ's mark says how it went; its words are data.
+        const asked = message.kind === 'note' ? questionDelivery(state.messages, message) : null
+        return (
+          <div key={message.id} className="channel-message">
+            <div className="channel-head">
+              <span className="mono">
+                {role(message.from_agent_id)} → {role(message.to_agent_id)} · {message.kind}
+                {asked ? ` · ${asked}` : delivery(message)}
+              </span>
+              <span className="mono muted">
+                {new Date(message.created_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+              </span>
+            </div>
+            <Body content={message.content} line={message.record} plain={asked !== null} />
           </div>
-          <Body content={message.content} line={message.record} />
-        </div>
-      ))}
+        )
+      })}
     </div>
   )
 }

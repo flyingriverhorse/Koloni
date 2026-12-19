@@ -9430,6 +9430,7 @@ export interface components {
             id: string;
             /** Passes */
             passes?: components["schemas"]["CheckedPass"][] | null;
+            question?: components["schemas"]["QuestionNoteOut"] | null;
             /** Record */
             record?: string | null;
             /**
@@ -10432,6 +10433,36 @@ export interface components {
             reply?: string | null;
             /** Tools Supported */
             tools_supported: boolean | null;
+        };
+        /**
+         * QuestionNoteOut
+         * @description What the page draws of KOLONİ's note of a sub-agent's question (`lead_questions._mark`):
+         *     "asked" the question's note, "reminder" and "ended" KOLONİ's later notes of it, "line" its chat
+         *     line where it was never put to the Orchestrator. `row`: its Talk row; `outcome` once it ended -
+         *     on any of its notes -, and `answer_row` the answer's Talk row, once the asker's ask_user
+         *     returned with it.
+         */
+        QuestionNoteOut: {
+            /** Answer Row */
+            answer_row?: string | null;
+            /** Asker Id */
+            asker_id: string;
+            /**
+             * Options
+             * @default []
+             */
+            options: string[];
+            /** Outcome */
+            outcome?: ("answered" | "unanswered" | "in_reply") | null;
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "asked" | "reminder" | "ended" | "line";
+            /** Row */
+            row?: string | null;
+            /** Text */
+            text: string;
         };
         /** QuestionOut */
         QuestionOut: {
