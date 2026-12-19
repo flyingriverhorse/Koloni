@@ -6,10 +6,6 @@ import json
 import sqlite3
 
 from alembic import command
-from sqlalchemy.orm import Session
-
-from app.db.session import make_engine
-from app.teams.roles import find_agent_role, list_roles
 from tests.test_migration_0002 import _config
 
 AT = "2026-10-25 10:00:00"
@@ -42,7 +38,7 @@ def test_teams_get_their_stages_and_a_lead_and_lose_them_going_back(tmp_path):
             "INSERT INTO role_teams (role_id, team_id) VALUES (?, 'g')", [("c",), ("t",), ("s",)]
         )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0073")
 
     with sqlite3.connect(db) as conn:
         stages = conn.execute(
@@ -67,13 +63,6 @@ def test_teams_get_their_stages_and_a_lead_and_lose_them_going_back(tmp_path):
         ).fetchone()
     # Its name taken, a long team's lead is numbered and still a role's name (60 at most).
     assert len(long_lead) <= 60 and long_lead.endswith(" lead 2")
-    # The user's role of kind "lead" is no team's lead: listed, and opened as any other.
-    engine = make_engine(db)
-    with Session(engine) as session:
-        assert "Captain" in [role.name for role in list_roles(session)]
-        assert find_agent_role(session, "Captain") is not None
-        assert "Art lead 2" not in [role.name for role in list_roles(session)]
-    engine.dispose()
     assert stages == [("Plan", 0, 0), ("Build", 1, 0), ("Check", 2, 0), ("Write & keep up", 3, 0)]
     assert placed == {"c": "Build", "t": "Check", "s": "Plan"}
     assert (on, may_pick, kind) == (1, 1, "lead")

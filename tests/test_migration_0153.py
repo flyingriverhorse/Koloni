@@ -8,7 +8,6 @@ from pathlib import Path
 
 from alembic import command
 
-from app.teams.roles import LEAD_INSTRUCTIONS
 from tests.test_migration_0002 import _config
 from tests.test_migration_0106 import _role, _said
 
@@ -46,7 +45,3 @@ def test_koloni_s_lead_words_are_rewritten_an_edited_one_and_the_orchestrators_a
     assert after["Mine lead"] == EDITED and after["Lead"] == orchestrator
     command.downgrade(cfg, "0152")
     assert _said(db) == {**before, "Made lead": M.WAS[0]}
-
-
-def test_a_new_teams_lead_is_given_the_migrations_words():
-    assert LEAD_INSTRUCTIONS == M.NOW

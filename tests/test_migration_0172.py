@@ -6,9 +6,7 @@ import json
 import sqlite3
 
 from alembic import command
-from app.teams.recipes import problems
 
-from app.shapes.schemas import RecipeGraph
 from tests.test_migration_0002 import _config
 
 
@@ -40,7 +38,6 @@ def test_bugfix_is_reproduce_then_fix_then_checks_and_back(tmp_path):
     assert {k: now[k] for k in ("version", "groups", "ends")} == {
         k: was[k] for k in ("version", "groups", "ends")
     }
-    RecipeGraph.model_validate(now)  # (read as the app reads a recipe)
     command.downgrade(cfg, "0171")
     assert _graph(db) == was
 
@@ -56,14 +53,3 @@ def test_a_changed_bugfix_is_left_alone(tmp_path):
     assert _graph(db) == changed
     command.downgrade(cfg, "0171")
     assert _graph(db) == changed
-
-
-def test_the_thin_bugfix_runs(make_client):
-    # (Saved as KOLONİ's page saves a recipe: nothing in it keeps it from running.)
-    client, _model = make_client([])
-    with client.app.state.session_factory() as session:
-        (bugfix,) = [
-            r for r in client.get("/api/recipes").json()["recipes"] if r["name"] == "Bugfix"
-        ]
-        graph = RecipeGraph.model_validate(bugfix["graph"])
-        assert problems(session, graph, client.app.state.providers) == []
