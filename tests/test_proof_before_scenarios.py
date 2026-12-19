@@ -236,7 +236,6 @@ def test_a_run_aside_is_no_last_run_of_kolonis(make_client, wait_run, project_di
         ],
         parts={"./": PYTEST},
         executor=ScriptedExecutor([failing(ONE), passing()]),
-        lead_hands_code=False,
     )
     snap = wait_run(client, cid, run_id, timeout=60)
     assert snap["runs"][0]["status"] == "completed"

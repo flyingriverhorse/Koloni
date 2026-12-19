@@ -388,7 +388,8 @@ What is not framed:
   outside KOLONİ's cards. An agent that may not both write and run commands - a plan's candidate, a Reviewer or Security
   reviewer, any such role - on Claude Code run **Native** with **Use my own
   Claude Code setup** is refused your own MCP servers' tools at every level, Full auto too, never asked on
-  a card; KOLONİ's own tools go as always.
+  a card; any other agent is asked on a card before one, Full auto too (0.2.1); KOLONİ's own tools go as
+  always.
 - **A word sent into an answer at work** (Send now) is taken only from the app's own page: from anywhere
   else it is refused, and an agent's message is never read as yours. It enters only the answer at work in
   the chat it was written in; it does not make an answer yours that was not.

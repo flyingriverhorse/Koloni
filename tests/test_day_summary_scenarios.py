@@ -34,7 +34,6 @@ def test_the_day_is_counted_from_the_record(make_client, wait_run, project_dir):
         project_dir,
         [write("a.txt", "one\n"), text("made a", 10, 2), ModelUnavailable("refused")],
     )
-    client.patch(f"/api/conversations/{cid}", json={"lead_hands_code": False})
     turn(client, wait_run, cid, "make a")
     turn(client, wait_run, cid, "again")
 

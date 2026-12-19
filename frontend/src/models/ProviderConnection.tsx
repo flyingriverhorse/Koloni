@@ -163,7 +163,8 @@ export function CliFields(props: CliProps) {
             Use my own Claude Code setup
             <span className="choice-note">
               Off: only the project's own .claude settings are loaded — none of your personal skills, plugins, hooks or
-              MCP servers. On: the agent starts with your own setup, which KOLONİ neither shows nor approves.
+              MCP servers. On: the agent starts with your own setup, which KOLONİ does not show: a tool of your own MCP
+              servers is asked about on a card; your skills, plugins and hooks run as you set them up.
             </span>
           </span>
         </label>

@@ -82,13 +82,11 @@ def wait_run(wait_run):
 def start(client, project_dir, provider, mode="full_auto", content="fix the greeting"):
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
-    # (and Codex is the Lead that writes here: K-48 refuses one that hands code on)
     client.patch(
         f"/api/conversations/{cid}",
         json={
             "permission_mode": mode,
             "provider_id": provider["id"] if provider else None,
-            "lead_hands_code": False,
         },
         headers={"Origin": "http://127.0.0.1:8790"},
     )  # a level is raised from the app's page

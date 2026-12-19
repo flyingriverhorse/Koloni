@@ -37,7 +37,7 @@ def start(client, pid, mode="full_auto"):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": mode, "lead_hands_code": False},
+        json={"permission_mode": mode},
         headers=ORIGIN,
     )
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()
@@ -202,7 +202,7 @@ def native(client, provider, project_dir, mode, **patch):
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": mode, "provider_id": provider["id"], "lead_hands_code": False},
+        json={"permission_mode": mode, "provider_id": provider["id"]},
         headers=ORIGIN,
     )
     run = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"}).json()

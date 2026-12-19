@@ -18,7 +18,7 @@ from app.agent import candidates_plans, lead_questions, message_modes
 from app.agent.cards import _changes_nothing
 from app.agent.ctx import Ctx, announce
 from app.agent.summary import _lines_written_out
-from app.agent.words import CANT_UNDO, FROM, HANDED, LEADS_LATER, NOT_HEARD
+from app.agent.words import CANT_UNDO, FROM, LEADS_LATER, NOT_HEARD
 from app.api.recipes import agents_of
 from app.db.models import (
     Agent,
@@ -260,8 +260,6 @@ class TalkMixin:
         self: "AgentRunner", ctx: Ctx, tools, always: bool = False, show: bool = False
     ) -> list[dict]:
         """The schemas of `tools` for this agent, as things stand right now."""
-        if self._hands_code(ctx):  # (kept in ctx.tools: a sub-agent's are capped by them)
-            tools = [tool for tool in tools if tool not in HANDED]
         door, running, marks = None, False, {}
         with self._factory() as session:
             # What the user switched off on the Tools page, read at every step.

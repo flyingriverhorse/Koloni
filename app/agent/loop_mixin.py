@@ -250,8 +250,8 @@ class LoopMixin:
             if root is not None and knows.used_here(session, limits, project_id):
                 tools = [*tools, LOOKUP]
             # An expert's own - reading an address (researching a topic) only where
-            # its opener's helpers may make web requests (and search): `_caps`, the
-            # Orchestrator's tools, as for any tool a helper holds.
+            # the turn's sub-agents may make web requests (and search): `_caps`, as for any
+            # tool a helper holds.
             # (Not with a web tool switched off on the Tools page.) The code's is
             # scanned on the Knowledge page, with no model; the Project notes are
             # written from the user's ticks.
@@ -266,8 +266,9 @@ class LoopMixin:
                 )
             ):
                 tools = [*tools, LEARN]
-            # Its web search while answering, where the user switched it on - and its opener
-            # searches too: through `_web`, asked as any search is.
+            # Its web search while answering, where the user switched it on, whatever its opener
+            # has (one switched off on the Tools page is taken off as offered, `_offered`):
+            # through `_web`, asked as any search is.
             if (
                 known is not None
                 and known.get("search_answering")
@@ -277,8 +278,8 @@ class LoopMixin:
                 tools = [*tools, "web_search"]
             # Seen live: with none, its "Not in my documents - allow a web search?"
             # (`knowledge.brief`) is asked with ask_user, which an expert made on the Agents page
-            # was not given: it said "not in its sources" and asked nothing. Under an opener that
-            # may ask, as any agent's question.
+            # was not given: it said "not in its sources" and asked nothing. Where the turn's
+            # sub-agents may ask (`_caps`), as any agent's question.
             if (
                 known is not None
                 and not {"web_search", "ask_user"} & set(tools)
@@ -288,8 +289,9 @@ class LoopMixin:
             role_tokens = limits.max_tokens if limits else None
             window = limits.context_window if limits else None
             effort = effort or (limits.effort if limits else None)
-            # The MCP servers it may use: its role's, and like its tools never one the
-            # agent that opens it has not (the Orchestrator, which nobody opens, has its role's).
+            # The MCP servers it may use: its role's, and never one the agent that opens it has
+            # not (the Orchestrator, which nobody opens, has its role's). Unlike its tools: those
+            # are its role's tiles within the turn's (`_caps`), whatever its opener's.
             mcp = [
                 name
                 for name in (limits.mcp if limits else [])

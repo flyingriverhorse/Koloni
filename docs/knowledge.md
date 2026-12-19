@@ -216,6 +216,11 @@ it asks whether to search - its question goes to the Orchestrator, which answers
 something on the web, its answer ends with what to add to the guide; whoever opened or messaged it decides, or asks
 you. Nothing is added by a card any more (0.2.1).
 
+Whatever agent opens it (since 0.2.1), an expert learns from a web address only while **Web requests** is on on the
+[Tools page](tools/built-in.md) (a topic to research needs **Search the web** too), and searches while answering only
+while **Search the web** is on there. An install whose Orchestrator lacked one of those tiles has it switched off
+there after the upgrade to 0.2.1.
+
 ## Project notes
 
 Since 0.1.10 the Project notes are part of the project's [Memory](memory.md#project-notes): the lines

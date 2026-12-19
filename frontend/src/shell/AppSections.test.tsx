@@ -55,24 +55,15 @@ test('How agents work has no follow-up tasks after each turn any more (0.2.0): t
   expect(screen.queryByLabelText('Follow-up tasks from')).toBeNull()
 })
 
-test('who changes the files is every chat’s, three ways, each said behind ⓘ; sent only when changed (K-devret, tek-ev)', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  renderApp(onSave)
+test('who changes the files is no setting since 0.2.1: How agents work says the Orchestrator’s Tools tiles decide', async () => {
+  renderApp(vi.fn())
   await choose(/^How agents work/)
   expect(
     screen.getByText('Every chat follows these, the ones made before too - except A new chat starts with, below.'),
   ).toBeInTheDocument()
-  const work = screen.getByLabelText('Who changes the files')
-  expect(work).toHaveValue('delegates')
-  expect(
-    screen.getByText(
-      /^Orchestrator delegates the work: The Orchestrator plans, asks and checks; sub-agents change the files\. Orchestrator decides: A small change/,
-    ),
-  ).not.toBeVisible()
+  expect(screen.queryByLabelText('Who changes the files')).toBeNull()
+  expect(screen.getByText(/^Whether the Orchestrator changes files is its Tools tiles/)).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  await userEvent.selectOptions(work, 'Orchestrator decides')
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ lead_work: 'decides' })
 })
 
 test('what the Orchestrator’s question does while you are away is every chat’s; sent only when changed (K-cli-vekil, tek-ev, k-soru-2)', async () => {
@@ -417,14 +408,14 @@ test('Enter in a field of what saves itself - your slash commands, under More - 
   const onSave = vi.fn().mockResolvedValue(undefined)
   renderApp(onSave)
   await choose(/^How agents work/)
-  await userEvent.selectOptions(screen.getByLabelText('Who changes the files'), 'itself')
+  await userEvent.click(screen.getByRole('checkbox', { name: /^Plan first/ }))
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   await userEvent.type(screen.getByLabelText('Name'), 'tests{Enter}')
   await userEvent.type(screen.getByLabelText('What it does'), 'Write tests{Enter}')
   expect(onSave).not.toHaveBeenCalled()
   // (its own Save still saves it)
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ lead_work: 'itself' })
+  expect(onSave).toHaveBeenCalledWith({ new_chat_plan_first: true })
 })
 
 test('what More folds that lets more run or shows more is named - on More’s button and in the sentence', async () => {

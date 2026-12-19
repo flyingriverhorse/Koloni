@@ -1039,10 +1039,10 @@ class CodexNativeClient(CliStepClient):
         skills of its own (Claude Code, `claude_plugin`). `skills_told`: what its instructions say
         of them where it does not (`AgentRunner._skills_told`): Claude Code's, given as its own, are
         only named there.
-        `withheld`: what the agent may not do ("write", "run"; "unasked": whatever would have to be
-        asked about, in a turn nobody is watching), for a CLI that can be told to leave such tools
-        of its own alone. `linked`: where `root` is a working copy, the project's folders that are
-        linked into it, by where they really are - for a CLI that has to be told it may read there.
+        `withheld`: what the agent may not do ("write", "run", …: `NativeMixin._native_work`), for a
+        CLI that can be told to leave such tools of its own alone. `linked`: where `root` is a
+        working copy, the project's folders that are linked into it, by where they really are -
+        for a CLI that has to be told it may read there.
         `git_env`: there too, what git is given, from the CLI's environment: how far up it may look
         for a repository, and no hook of the one it finds (`app.workspace.copy_git.git_env`).
         `also`: outside a copy, the folders outside the project it also works in. `pass_env`: the
@@ -2597,9 +2597,6 @@ def claude_without(withheld: tuple[str, ...]) -> list[str]:
         without += CLAUDE_SHELLS
     if "agents" in withheld:  # (its model is closed to agents)
         without += CLAUDE_AGENTS
-    if "unasked" in withheld:
-        # A turn nobody is watching, where nobody could be asked: none of its tools that reach out.
-        without += CLAUDE_REACHES
     # KOLONİ's web_search or http_request switched off on the Tools page.
     return without + [
         tool
@@ -2939,10 +2936,9 @@ class ClaudeNativeClient(CodexNativeClient):
             # setting sources above - a cloned repo's would. This keeps them off; KOLONİ's own
             # hook comes over `initialize` and still holds every tool (measured the same day).
             arguments += ["--settings", json.dumps({"disableAllHooks": True})]
-        # A turn nobody is watching, where nobody could be asked: no MCP server but KOLONİ's
-        # (`claude_without`: none of its tools that reach out). (Its hook is asked first all the
+        # Not the user's own setup: no MCP server but KOLONİ's. (Its hook is asked first all the
         # same: measured on 2.1.310, a project's allow rules do not pass it by.)
-        if not self._own_setup or "unasked" in withheld:
+        if not self._own_setup:
             arguments.append("--strict-mcp-config")  # only the server of --mcp-config
         arguments += ["--disallowedTools", ",".join(claude_without(withheld))]
         # KOLONİ's own tools need no leave.

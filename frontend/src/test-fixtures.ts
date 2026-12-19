@@ -24,7 +24,6 @@ import type { ConvState } from './state/applyEvent'
 /** The app's settings as a new KOLONİ has them (0.1.11: How agents work - what a new chat starts with too - to
  *  Notifications). */
 export const appSettings: AppSettings = {
-  lead_work: 'delegates',
   full_auto_judge: true,
   judge_risky: 'refuse',
   when_away: 'lead',

@@ -45,7 +45,7 @@ def begin(client, root, mode="full_auto", content="fix the greeting", parts=None
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": mode, "lead_hands_code": False},
+        json={"permission_mode": mode},
         headers=OWN,
     )
     run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": content}).json()[
@@ -623,7 +623,7 @@ def test_run_checks_runs_where_settings_once_said_nothing(make_client, wait_run,
     chat_off(client, cid)
     client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "lead_hands_code": False},
+        json={"permission_mode": "full_auto"},
         headers=OWN,
     )
     run_id = client.post(

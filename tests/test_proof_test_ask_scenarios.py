@@ -120,7 +120,7 @@ def test_where_nothing_or_off_was_saved_the_lead_is_told_and_nothing_asked(
     old_off(client, cid if chat_off else None)
     level = client.patch(
         f"/api/conversations/{cid}",
-        json={"permission_mode": "full_auto", "lead_hands_code": False},
+        json={"permission_mode": "full_auto"},
         headers=OWN,
     )
     assert level.status_code == 200, level.text

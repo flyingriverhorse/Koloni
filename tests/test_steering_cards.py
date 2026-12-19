@@ -217,7 +217,7 @@ def test_a_change_approved_while_its_agents_turn_is_held_is_on_record_at_once(
     client, model = make_client({"Lead": [step(write(AGENTS, "A")), text("done")]})
     client.headers["Origin"] = ORIGIN
     pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
-    a = talk(client, pid, permission_mode="full_auto", lead_hands_code=False)  # (the Lead writes)
+    a = talk(client, pid, permission_mode="full_auto")  # (the Lead writes)
     run_a = go(client, a)
     snap = until(client, a, lambda s: s["runs"][0]["status"] == "waiting_approval")
     change = snap["file_changes"][0]["id"]

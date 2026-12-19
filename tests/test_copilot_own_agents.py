@@ -113,7 +113,7 @@ def test_no_role_and_no_task_tool_where_none_may_be_offered(
         pid = client.post("/api/projects", json={"root_path": str(project_dir)}).json()["id"]
         cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
         settings = {"spawn_approval": "always", "permission_mode": "full_auto"}
-        settings |= {"provider_id": provider["id"], "lead_hands_code": False}
+        settings |= {"provider_id": provider["id"]}
         client.patch(f"/api/conversations/{cid}", json=settings, headers=ORIGIN)
         run_id = client.post(f"/api/conversations/{cid}/messages", json={"content": "x"}).json()
         snap = wait_run(client, cid, run_id["run"]["id"])
