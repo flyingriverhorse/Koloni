@@ -3803,8 +3803,7 @@ class AgentRunner(
 
     @staticmethod
     async def _changed_nothing(made: copies.Copy) -> bool:
-        """Whether a candidate's copy holds no change; False where it cannot be read (a card
-        asks)."""
+        """Whether a candidate's copy holds no change; False where it cannot be read."""
         try:
             return not await asyncio.to_thread(made.changes, dict(made.base), dict(made.names))
         except OSError:

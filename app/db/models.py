@@ -1517,8 +1517,7 @@ class AwayRun(Base):
     conversation_id: Mapped[str] = mapped_column(ForeignKey("conversations.id"), index=True)
     run_id: Mapped[str] = mapped_column(String(32))
     status: Mapped[str] = mapped_column(String(10), default="planned")
-    # In order: [{"title", "line"}], and "task_id" once started (a row before 0.2.1 may keep a
-    # "team" and a "recipe": not read).
+    # In order: [{"title", "line"}], and "task_id" once started (an old one's team: unread).
     jobs: Mapped[list] = mapped_column(JSON, default=list)
     kept_out: Mapped[list] = mapped_column(JSON, default=list)
     # Stop at this time, or once this much is spent on its jobs; None: no such limit.
