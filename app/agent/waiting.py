@@ -12,7 +12,7 @@ import unicodedata
 from collections.abc import Collection
 from pathlib import Path
 
-from sqlalchemy import or_, select
+from sqlalchemy import literal_column, or_, select
 
 from app import git
 from app.agent.merge import _as_branch, _few, closed_gone
@@ -22,6 +22,9 @@ from app.agent.take_in_texts import (
     CLICK_ONLY,
     FILES_MANY,
     FILES_ONE,
+    IN_THE_WAY,
+    IN_THE_WAY_BOTH,
+    IN_THE_WAY_YOURS,
     LOCK_FACT,
     MAY,
     NOTHING_WAITS,
@@ -38,7 +41,7 @@ from app.agent.take_in_texts import (
     WAITS_FOR_USER,
 )
 from app.agent.words import AGENT_TERMINAL, SECRET_IN_COPY, SECRET_NOT_SHOWN
-from app.db.models import Agent, Merge, Run
+from app.db.models import Agent, FileChange, Merge, Run
 from app.git.merge import GIT_OWN
 from app.judge import masking
 from app.workspace import INSTRUCTION_FILES, _name, copies, secret_in_branch, standing_names
@@ -207,6 +210,60 @@ def paths_said(paths: list[str]) -> str:
         one = "".join(ch for ch in masking.masked(" ".join(path.split())) if ch.isprintable())
         shown.append(one if len(one) <= NAME_MOST else one[: NAME_MOST - 1] + "…")
     return _few(shown)
+
+
+def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
+    """Why a merge waits for uncommitted files (`dirty`, in project `root`): told to take_in of chat
+    `cid`, a file whose every uncommitted change is the chat Orchestrator's own (`_all_its_own`) is
+    its own to commit, the rest the user's; None (the user's own click) - all the user's. Reads
+    git: called off the event loop."""
+    writes: dict[str, list[tuple[str, str | None, str]]] = {}
+    if cid is not None:
+        with factory() as session:
+            for path, kind, before, after in session.execute(
+                select(
+                    FileChange.path, FileChange.kind, FileChange.before_sha, FileChange.after_sha
+                )
+                .join(Run, Run.id == FileChange.run_id)
+                .join(Agent, Agent.id == FileChange.agent_id)
+                .where(
+                    Run.conversation_id == cid,
+                    FileChange.status == "applied",
+                    Agent.depth == 0,  # (in the project itself: a sub-agent's are on its branch)
+                    FileChange.after_from.is_(None),  # (not an attachment saved: the user's)
+                )
+                .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
+            ).tuples():
+                writes.setdefault(path_key(path), []).append((kind, before, after))
+    yours = [path for path in dirty if _all_its_own(root, path, writes.get(path_key(path)))]
+    theirs = [path for path in dirty if path not in yours]
+    if not yours:
+        return IN_THE_WAY.format(files=paths_said(theirs))
+    if not theirs:
+        return IN_THE_WAY_YOURS.format(files=paths_said(yours))
+    return IN_THE_WAY_BOTH.format(yours=paths_said(yours), theirs=paths_said(theirs))
+
+
+def _all_its_own(root: Path, path: str, writes: list[tuple[str, str | None, str]] | None) -> bool:
+    """Whether `path` differs from its last commit by the Orchestrator's `writes` (kind, before,
+    after, oldest first) alone: the first began from what HEAD holds (or made a file HEAD has not),
+    each next from what the one before left, and the file holds what the last left - no change of
+    the user's before, between or after them.
+    shortcut: a CLI's writes are what the watcher saw change while it worked (`observe_mixin`),
+    which can be the user's own save in their editor - the texts ask the model to look at the
+    diff; upgrade when the CLIs' own write events name their files."""
+    if not writes:
+        return False
+    try:
+        held = git.blob_at(root, "HEAD", path, 2**21)  # (over a write's 1 MiB: never equal)
+    except git.Refused:
+        return False
+    was = hashlib.sha256(held).hexdigest() if held is not None else None
+    for kind, before, after in writes:
+        if before != was:
+            return False
+        was = None if kind == "delete" else after
+    return copies.digest(root / path) == was
 
 
 def path_key(path: str) -> str:

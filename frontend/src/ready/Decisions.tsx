@@ -432,13 +432,16 @@ function RowActions({ row, onOpenChat, onDone }: { row: Decision; onOpenChat?: (
           OK
         </button>
       )}
-      {row.kind === 'noted' ? (
-        <NotedChange row={row} busy={busy} act={act} />
-      ) : (
+      {row.kind !== 'noted' ? (
         <Changes row={row} busy={busy} act={act} />
+      ) : (
+        row.undo !== 'none' && <NotedChange row={row} busy={busy} act={act} />
       )}
       {row.undo === 'none' && row.undo_reason && (
-        <span className="muted decided-note">can't be undone: {row.undo_reason}</span>
+        <span className="muted decided-note">
+          {/* (a noted decision a later one replaced: no Change, and nothing to undo) */}
+          {row.kind === 'noted' ? row.undo_reason : `can't be undone: ${row.undo_reason}`}
+        </span>
       )}
       {error && (
         <div role="alert" className="alert">

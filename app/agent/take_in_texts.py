@@ -240,6 +240,20 @@ CONFLICTED = (
 )
 AT_WORK = "{name} is at work again: its work waits until it is done"
 IN_THE_WAY = "the user's uncommitted changes are in the way ({files}): they commit them first"
+# G98 (live): its own edits of this chat, told as "the user's", and a model asked the user for leave
+# to commit its own change - said whose they are, by KOLONİ's record (`waiting.in_the_way`).
+# (A CLI's writes are what KOLONİ saw change while it worked - the user's own save too: the model
+# looks at the diff and judges, as a session does with files it finds changed.)
+IN_THE_WAY_YOURS = (
+    "uncommitted changes you made in this chat are in the way ({files}): look at their diff first, "
+    "commit what you changed (the git tool) and call take_in again; a change there that is not "
+    "yours is the user's - leave it and tell them"
+)
+IN_THE_WAY_BOTH = (
+    "uncommitted changes are in the way - yours, made in this chat ({yours}): look at their diff "
+    "first and commit what you changed (the git tool), and a change there that is not yours is the "
+    "user's - leave it and tell them; the user's ({theirs}): the user commits those first"
+)
 MARKED = "{files} still holds git's conflict marks: its agent takes them out first"
 # k-al-dal, its review: a path held back when the card was made (a secret given in its turn, the
 # project's own file there) that is on the branch since - never merged or pushed from that card.

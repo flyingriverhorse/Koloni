@@ -36,7 +36,8 @@ request of your plan.
 
 A question never waits silently: the Orchestrator answers it, asks you, or the agent goes on without an answer. When
 the Orchestrator read it and ended its steps without answering - "ask the user to specify" in its own answer is no
-answer -, it is reminded once; left again, or where nobody can answer - no answer of the Orchestrator's could be woken
+answer -, it is reminded once (not while a question of its own to you waits on its card: once you answer it, or it
+goes on without you); left again, or where nobody can answer - no answer of the Orchestrator's could be woken
 for it (agy, a plan at its limit, the token limit on the work on your message, the month's budget:
 [Leaving work running](overnight.md)), or its answer ended with the question and none could be woken for it - the
 agent is told nobody answered: it goes on with what it can decide safely and says in its report what it assumed, or
@@ -120,7 +121,9 @@ nothing it can decide ([Leaving work running](overnight.md#questions-and-approva
 
 What the Orchestrator decided for you shows under **Decided for you** on the [Ready for you](../use/ready.md) page, the
 project's whole list: its notes (`note_decision`), "Orchestrator · Decided: …" with its reason, until your **OK**;
-**Change** takes your own words. See
+**Change** takes your own words. Where you later say otherwise in the chat itself, the Orchestrator is shown the
+decisions it noted there that still stand, and notes the new one in place of the old: the old row then reads
+"replaced by a later decision", with no **OK** or **Change**. See
 [Talking while agents work](../use/talk-while-agents-work.md#what-the-orchestrator-has-while-its-agents-work) and
 [Decisions](../use/decisions.md). The chat says it beside its tabs, "3 decided for you" - a click opens Ready for you
 with **Decided for you** in view. A row an earlier version left - a card or a question the Orchestrator answered for

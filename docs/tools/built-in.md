@@ -290,8 +290,10 @@ secret is on the branch); any other card it may discard - it destroys nothing. A
 `MERGED` line says that an install in the agent's working copy may have emptied your linked dependency folders
 (`node_modules`, `.venv`). A project that had chosen pull requests before 0.2.0 is told nothing of it since 0.2.1 -
 no screen showed that choice: say "open a pull request" in your message. Nothing is merged while the agent is at work again, while
-your uncommitted changes are in the way, or where the branch does not merge cleanly - then the answer says
-to tell the agent to bring its branch up to date first
+uncommitted changes are in the way, or where the branch does not merge cleanly. Uncommitted changes are said by whose
+they are: a file whose every uncommitted change is the Orchestrator's own writes of this chat is its own to commit (the
+git tool) before it calls `take_in` again; any other is yours to commit first. Where the branch does not merge
+cleanly, the answer says to tell the agent to bring its branch up to date first
 ([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card)).
 
 **Tests** (0.2.0). KOLONİ runs no test before work goes in: the agent's own report, above its facts,
