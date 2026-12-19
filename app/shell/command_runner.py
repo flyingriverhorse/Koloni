@@ -698,7 +698,10 @@ class CommandRunner:
         )
         moved = await asyncio.to_thread(push_judge.moved, judgement, planned.command)
         if moved and push_judge.settled(judgement):  # (a push let go that moved since: refused)
-            judgement, moved = push_judge.refusal(push_judge.MOVED_PUSH), False
+            judgement, moved = (
+                push_judge.refusal(push_judge.MOVED_PUSH, push=(judgement or {}).get("push")),
+                False,
+            )
         with self._factory() as session:
             conversation = session.get_one(Conversation, cid)
             project = session.get_one(Project, conversation.project_id)
@@ -1135,7 +1138,10 @@ class CommandRunner:
         KOLONİ's reason for its card (`card_reason`), never the CLI's words, shown on it as well."""
         moved = await asyncio.to_thread(push_judge.moved, judgement, command)
         if moved and push_judge.settled(judgement):  # (a push let go that moved since: refused)
-            judgement, moved = push_judge.refusal(push_judge.MOVED_PUSH), False
+            judgement, moved = (
+                push_judge.refusal(push_judge.MOVED_PUSH, push=(judgement or {}).get("push")),
+                False,
+            )
         with self._factory() as session:
             apps = app_settings(session)
             judge, allows = apps.full_auto_judge, apps.disposable_deletes

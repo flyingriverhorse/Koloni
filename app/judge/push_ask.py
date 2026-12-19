@@ -571,6 +571,112 @@ def _what(push: dict, kind: str) -> str:
     return _WHAT["elsewhere" if kind == "remote" and ref else kind].format(**_fields(push))
 
 
+# What the user would say to ask for a push of a kind a plain "push it" does not (`not_named`,
+# `not_pushed`) - k-push-2 G104: a model that did not say the push did not go could not tell them.
+_SAY = {
+    "force": "force push it",
+    "main": "push it to main",
+    "delete": "delete {to} on {remote}",
+    "tag": "push the tag {tag}",
+    "remote": "push it to {remote} too",
+}
+NOT_NAMED = 'the user did not name {needs}: they can say "{say}"'
+
+
+def not_named(push: dict) -> str:
+    """For the push question's no of a kind a plain "push it" does not ask for (`classes`): what
+    the user did not name and what they can say (`NOT_NAMED`); "" for an ordinary push."""
+    kinds, fields = classes(push), _fields(push)
+    if not kinds or push.get("pr"):
+        return ""
+    return NOT_NAMED.format(
+        needs=" and ".join(_NEEDS[one].format(**fields) for one in kinds),
+        say=_SAY[kinds[0]].format(**fields),
+    )
+
+
+# KOLONİ's line at an answer's end where a push or a pull request was refused in it and none of the
+# same went after (`not_pushed`, `JudgeMixin._not_pushed_said`): the record's to say, not the
+# model's (k-push-2 G104: 6 of 11 live answers did not say it).
+NOT_PUSHED = "Not pushed: {pushes}. Ask for it in a new message to push it."
+NOT_PUSHED_NAMED = (
+    "Not pushed: {pushes}. Ask for it in a new message, and name it there (for example: {say})."
+)
+# The push question's no, in a few words of the user's side (`not_pushed`).
+_REASONS = {
+    NO_SENTENCE: "your messages here did not ask for it",
+    SAYS_NO: "your words said not to, or took it back",
+    OTHER_CONDITION: "your words set a condition first",
+    SAID_NO: "KOLONİ's judge answered no",
+}
+REASON_CHARS = 120
+
+
+def refused_push(push: dict) -> dict:
+    """What a refused push's record keeps of it for `not_pushed` (`push_judge.refusal`): where it
+    went and as what, its kinds, and what the user can say for them."""
+    fields = _fields(push)
+    return {
+        "to": fields["tag"] or fields["to"],
+        "remote": fields["remote"],
+        "tag": bool(push.get("tag")),
+        "delete": bool(push.get("delete")),
+        "pr": fields["pr"],
+        "say": _SAY[kinds[0]].format(**fields) if (kinds := classes(push)) else "",
+    }
+
+
+def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
+    """KOLONİ's line of an answer's refused pushes (`NOT_PUSHED`), from its commands' records in
+    order - each (`Command.judged`, whether it ended well): each push or pull request refused
+    (`refused_push`'s on the record) and not sent after by a later one of the same (its remote, ref
+    and whether a pull request), once. None where none is left."""
+    left: dict[tuple, tuple[dict, str]] = {}
+    for judged, ended in records:
+        record = judged if isinstance(judged, dict) else {}
+        refused, push, pr = record.get("refused_push"), record.get("push"), record.get("pr")
+        if record.get("verdict") == "refuse" and isinstance(refused, dict):
+            key = (refused.get("remote"), refused.get("to"), bool(refused.get("pr")))
+            left[key] = (refused, str(record.get("why") or ""))
+        elif record.get("verdict") == "fine" and ended and isinstance(pr, dict):
+            left.pop(("origin", pr.get("branch"), True), None)
+        elif record.get("verdict") == "fine" and ended and isinstance(push, dict):
+            to = push.get("tag") or push.get("to") or push.get("branch")
+            left.pop((push.get("remote") or "origin", to, False), None)
+    if not left:
+        return None
+    said = [_one_not_pushed(one, why) for one, why in left.values()]
+    say = next(
+        (one["say"] for one, why in left.values() if one.get("say") and why == NO_SENTENCE), ""
+    )
+    pushes = "; ".join(said)
+    return (
+        NOT_PUSHED_NAMED.format(pushes=pushes, say=say) if say else NOT_PUSHED.format(pushes=pushes)
+    )
+
+
+def _one_not_pushed(one: dict, why: str) -> str:
+    """One refused push as `NOT_PUSHED` lists it: what, where, and why in a few words."""
+    to, remote = (
+        _RAW.sub(" ", str(one.get("to") or "")),
+        _RAW.sub(" ", str(one.get("remote") or "")),
+    )
+    what = (
+        f"a pull request of {to} into {_RAW.sub(' ', str(one['pr']))}"
+        if one.get("pr")
+        else f"the tag {to} → {remote}"
+        if one.get("tag")
+        else f"the delete of {to} on {remote}"
+        if one.get("delete")
+        else f"{to} → {remote}"
+    )
+    reason = _REASONS.get(why) or _RAW.sub(" ", why)
+    if one.get("say") and why == NO_SENTENCE:
+        reason = "not asked for by name in your messages"
+    cut = reason if len(reason) <= REASON_CHARS else reason[: REASON_CHARS - 1].rstrip() + "…"
+    return f"{what} - {cut.rstrip('. ')}"
+
+
 # The files under .github a push sends (`_described`, gate (d) of 0.2.1): a fact, never a hold.
 GITHUB = "files under .github it sends - GitHub may run them by itself as workflows (data): "
 # Whether a branch push is the work in hand (`_described`: `push.in_hand`, a fact of git's).

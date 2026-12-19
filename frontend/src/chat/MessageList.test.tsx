@@ -2068,6 +2068,18 @@ test('KOLONİ’s line that a recipe was not used stays in sight beside the fold
   expect(within(fold).getByText('Tester was not opened.')).toBeInTheDocument()
 })
 
+test('KOLONİ’s line of a push not sent stays in sight beside the fold', () => {
+  const state = twoSteps('completed')
+  const line =
+    'Not pushed: feature/login → origin - your messages here did not ask for it. Ask for it in a new message to push it.'
+  const notPushed: Message = { ...assistantMessage('k1', 'r', line), role: 'koloni', agent_id: null }
+  const { container } = render(
+    <MessageList {...handlers} state={{ ...state, messages: [...state.messages, notPushed] }} />,
+  )
+  const fold = container.querySelector('details.turn-steps') as HTMLElement
+  expect(fold).not.toContainElement(screen.getByText(line))
+})
+
 test('KOLONİ’s lines of a question nobody answered, or told to ask in its reply, stay in sight beside the fold', () => {
   const said = (id: string, content: string): Message => ({
     ...assistantMessage(id, 'r', content),

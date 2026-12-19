@@ -9,7 +9,15 @@ import pytest
 from app.agent import risk_judge_mixin
 from app.judge import push_ask, push_judge
 from app.judge.push_judge import at_start, refused
-from tests.test_push_judge import commit, git, pushed  # noqa: F401  (`pushed`: a fixture)
+from tests.fakes import Script
+from tests.test_agent_commands import cmd
+from tests.test_chat_flow import text
+from tests.test_full_auto_judge import go
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
+from tests.test_push_judge import BRANCH, commit, day, git, pushed  # noqa: F401  (a fixture)
+from tests.test_take_in_scenarios import needs_git
+
+pytestmark = [needs_git, pytest.mark.judge, pytest.mark.no_po]
 
 # --- G105: origin ahead -------------------------------------------------------------------------
 
@@ -121,3 +129,76 @@ def test_a_line_not_read_is_told_how_to_send_it_and_a_hold_not_to_push_another_w
     assert refused(risk_judge_mixin.WORDS_MOVED_PUSH, pr=True)[1]["told"].startswith(
         push_judge.PR_AGAIN.split("{why}")[0]
     )
+
+
+# --- G104: the answer's end says what was not pushed -------------------------------------------
+
+
+def koloni_lines(client, cid):
+    snap = client.get(f"/api/conversations/{cid}").json()
+    return [m["content"] for m in snap["messages"] if m["role"] == "koloni"]
+
+
+def test_a_push_the_judge_said_no_to_is_said_at_the_answers_end(judging, wait_run, pushed):
+    # (k-push-2 G104, live: 6 of 11 answers did not say the push did not go - the record says it)
+    client, _lead, _judge, _executor = judging([cmd("git push"), text("done")], [day("no")], [])
+    _, cid, run_id = go(client, pushed, "Fix the login.")
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "refused", ran
+    line = f"Not pushed: {BRANCH} → origin - your messages here did not ask for it. Ask for it in a new message to push it."
+    assert koloni_lines(client, cid) == [line]
+
+
+def test_a_push_to_main_not_named_says_what_to_say_to_the_model_and_in_the_line(
+    judging, wait_run, pushed
+):
+    git(pushed, "switch", "-q", "main")
+    client, lead, _judge, _executor = judging([cmd("git push"), text("done")], [day("no")], [])
+    _, cid, run_id = go(client, pushed, "Push it.")
+    wait_run(client, cid, run_id)
+    told = lead.calls[1][-1]["content"]
+    assert 'the user did not name main as where it goes: they can say "push it to main"' in told
+    assert koloni_lines(client, cid) == [
+        "Not pushed: main → origin - not asked for by name in your messages. Ask for it in a new "
+        "message, and name it there (for example: push it to main)."
+    ]
+
+
+def test_a_push_refused_then_sent_after_is_not_said(judging, wait_run, pushed):
+    client, _lead, _judge, _executor = judging(
+        [cmd("git push", id="k1"), cmd("git push", id="k2"), text("done")],
+        [day("no"), day("yes", "Push it.")],
+        [Script([])],
+    )
+    _, cid, run_id = go(client, pushed, "Push it.")
+    first, second = wait_run(client, cid, run_id)["commands"]
+    assert (first["status"], second["status"]) == ("refused", "exited"), (first, second)
+    assert koloni_lines(client, cid) == []
+
+
+def test_the_line_lists_each_refused_push_once_and_none_sent_after():
+    no = {"verdict": "refuse", "why": push_ask.NO_SENTENCE}
+    feat = {**no, "refused_push": push_ask.refused_push({"branch": "feat", "to": "feat"})}
+    tag = push_ask.refused_push({"branch": "feat", "tag": "v1", "remote": "mirror"})
+    held = {"verdict": "refuse", "why": "x" * 300, "refused_push": tag}
+    went = {"verdict": "fine", "push": {"branch": "feat", "to": "feat", "remote": "origin"}}
+    pr = push_ask.refused_push({"branch": "feat", "to": "feat", "pr": "main"})
+    assert push_ask.not_pushed([(feat, False), (went, True)]) is None  # (sent after)
+    assert push_ask.not_pushed([(went, True), (feat, False)])  # (sent before: still not sent)
+    assert push_ask.not_pushed([(feat, False), (went, False)])  # (its command did not end well)
+    said = push_ask.not_pushed(
+        [(feat, False), (feat, False), (held, False), ({**no, "refused_push": pr}, False)]
+    )
+    assert said is not None and said.count("feat → origin") == 1, said
+    assert "the tag v1 → mirror - " + "x" * 119 + "…" in said, said
+    assert "a pull request of feat into main - your messages" in said, said
+    # (the tag's hold is no judge's no: no "name it" for it)
+    assert said.endswith("Ask for it in a new message to push it."), said
+    # (no record of the push - a line KOLONİ did not read -, or a refusal of any other kind: none)
+    assert push_ask.not_pushed([(no, False), ("x", False), (None, True)]) is None
+
+
+def test_a_line_shows_no_control_character_of_a_name():
+    bad = push_ask.refused_push({"branch": "a\u2028b", "to": "a\u2028b"})
+    said = push_ask.not_pushed([({"verdict": "refuse", "why": "y\nz", "refused_push": bad}, False)])
+    assert said is not None and "\u2028" not in said and "\n" not in said, said

@@ -21,6 +21,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from app import git
 from app.executors import host
+from app.judge import push_ask
 from app.judge.risk_judge import _PLAIN
 from app.llm import raw
 from app.shell.commands import _commands_in, _git_sub, _program
@@ -595,20 +596,32 @@ WHY_MOST = 600
 
 
 def refusal(
-    why: str, model: str = "", no: bool = False, pr: bool = False, again: bool = False
+    why: str,
+    model: str = "",
+    no: bool = False,
+    pr: bool = False,
+    again: bool = False,
+    push: dict | None = None,
 ) -> dict:
     """A push's record refused (0.2.1: never a card): verdict "refuse" (`not_pushed`: no cap
     counts it, nor is it on "Not done this turn" - `looked` False) with `why` - KOLONİ's words, or
     git's or a remote's, masked and on one line - and what its agent is told (`told`, the command
     runner's `refused_by_rule`): the push question's no (`no`, `PUSH_NO`; `model` answered it),
     KOLONİ's hold (`PUSH_HELD`), or one whose why says how to send it (`again`, `tells_a_way`:
-    `PUSH_AGAIN`) - a pull request's in its own words (`pr`: `PR_NO`, `PR_HELD`, `PR_AGAIN`)."""
+    `PUSH_AGAIN`) - a pull request's in its own words (`pr`: `PR_NO`, `PR_HELD`, `PR_AGAIN`).
+    `push`: what was looked at, where it was read - kept for the answer's end line
+    (`push_ask.refused_push`, `not_pushed`); the judge's no of a kind not named says what the user
+    can say for it (`push_ask.not_named`)."""
     from app.judge.masking import masked  # (here: masking imports the shell's readers)
 
     said = masked(why)[:WHY_MOST]
     texts = (PR_NO, PR_AGAIN, PR_HELD) if pr else (PUSH_NO, PUSH_AGAIN, PUSH_HELD)
-    told = texts[0 if no else 1 if again or tells_a_way(why) else 2].format(why=said.rstrip(". "))
-    record = {"kind": "risk", "verdict": "refuse", "why": said, "model": model}
+    hint = push_ask.not_named(push) if no and push and why == push_ask.NO_SENTENCE else ""
+    told = texts[0 if no else 1 if again or tells_a_way(why) else 2].format(
+        why=said.rstrip(". ") + (f" - {hint}" if hint else "")
+    )
+    record: dict = {"kind": "risk", "verdict": "refuse", "why": said, "model": model}
+    record |= {"refused_push": push_ask.refused_push(push)} if push else {}
     return {**record, "looked": False, "not_pushed": True, "told": told}
 
 

@@ -1103,8 +1103,17 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   chat ask for it - a force push, main, a tag, a delete or another remote by name. Do not try this
   push again in this answer - not spelt another way, nor of the same work on another branch, nor
   through another tool; say in your answer that the work is ready to push, and the user can ask for
-  it in a new message." As in a Claude Code session, that is told, not enforced. Its row says "Not
-  pushed: <why>". Ask for it in a new message and the next push is asked again. A pull request's no
+  it in a new message." As in a Claude Code session, that is told, not enforced. Where the push is of
+  a kind a plain "push it" does not ask for and no sentence asked for it, the why says what you would
+  say: "the user did not name main as where it goes: they can say "push it to main"". Its row says "Not
+  pushed: <why>". Ask for it in a new message and the next push is asked again. **At the answer's
+  end KOLONİ says it itself**, once, in a line of its own that stays in sight beside the answer's
+  folded steps - whatever the model's answer says: "Not pushed: feature/login → origin - your
+  messages here did not ask for it. Ask for it in a new message to push it." - each push or pull
+  request refused in the answer and not sent after by a later push of the same, its reason in a few
+  words; for a push to main, a force push, a tag, a delete or another remote that no sentence asked
+  for by name: "… Ask for it in a new message, and name it there (for example: push it to main)." A
+  line KOLONİ did not read as a push names no branch, so it is not in that line. A pull request's no
   says the same in its own words ("KOLONİ did not open the pull request: …"). What you TYPED into your
   newest message longer than the question reads whole (4000 characters) is a no too - never cut, since
   a "don't" may stand past the cut: ask for the push in a short message. What you pasted or showed in

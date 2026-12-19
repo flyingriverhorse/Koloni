@@ -761,14 +761,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     @staticmethod
     def _push_refused(
-        why: str, model: str = "", no: bool = False, pr: bool = False
+        why: str, model: str = "", no: bool = False, pr: bool = False, push: dict | None = None
     ) -> tuple[str, dict]:
         """A push refused (0.2.1: never a card): `push_judge.refusal` - the push question's no
         (`no`, `model` answered it) or KOLONİ's hold, told as one that says how to send it where
         its why does (`push_judge.tells_a_way`, a line not read, a CLI's own); `pr`: a pull
-        request's."""
+        request's; `push`: what was looked at, for the answer's end line (`_not_pushed_said`)."""
         again = why in (NOT_READ_PUSH, CLI_PUSH, WORDS_MOVED_PUSH)
-        return "", push_judge.refusal(why, model, no, pr, again)
+        return "", push_judge.refusal(why, model, no, pr, again, push)
 
     async def _push_takes(
         self: "AgentRunner",
@@ -867,15 +867,15 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked = await self._push_leave(ctx, pushed)
         if asked.no:
             log.info("run %s: a push is refused: %s", ctx.run_id, asked.no)
-            return self._push_refused(asked.no, asked.model, no=not asked.held)
+            return self._push_refused(asked.no, asked.model, no=not asked.held, push=pushed)
         again = await self._push_takes(
             ctx, command, cwd, root, found, known, remote=True, tool=tool
         )
         if isinstance(again, str):
-            return self._push_refused(again)
+            return self._push_refused(again, push=pushed)
         sent = ("branch", "tip", "force", "main", "remote", "address", "to", "tag", "delete")
         if any(again.get(one) != pushed.get(one) for one in (*sent, "sends")):
-            return self._push_refused(MOVED_PUSH)
+            return self._push_refused(MOVED_PUSH, push=pushed)
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": again}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
         record |= {"by": ctx.name or ctx.role} if ctx.depth else {}
@@ -887,7 +887,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
             # start there is a moment no look covers - a word typed then, or a ref moved, is not
             # seen
             if not self._push_words_still(ctx, asked.digest):
-                return self._push_refused(WORDS_MOVED_PUSH)
+                return self._push_refused(WORDS_MOVED_PUSH, push=pushed)
             record |= self._judges_yes(ctx, leave)
         pin = push_judge.pinned(record) or ()  # (what KOLONİ runs: what was looked at, by its sha)
         return "", {**record, "ran_as": " ".join(("git", "push", *pin)) if pin else None}
@@ -922,14 +922,14 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return self._push_refused(held, pr=True)
         asked = await self._push_leave(ctx, push)
         if asked.no:
-            return self._push_refused(asked.no, asked.model, no=not asked.held, pr=True)
+            return self._push_refused(asked.no, asked.model, no=not asked.held, pr=True, push=push)
         pr = {"branch": push["branch"], "into": push["pr"]}
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "pr": pr}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
         if (leave := asked.leave) is None:
             record |= {"why": "", "looked": False, "unjudged": asked.not_looked}
         elif not self._push_words_still(ctx, asked.digest):
-            return self._push_refused(WORDS_MOVED_PUSH, pr=True)
+            return self._push_refused(WORDS_MOVED_PUSH, pr=True, push=push)
         else:
             record |= self._judges_yes(ctx, leave)
         return "", record

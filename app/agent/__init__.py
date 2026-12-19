@@ -1673,6 +1673,8 @@ class AgentRunner(
             self._mark_not_run(ctx)
             with contextlib.suppress(Exception):  # (a line of KOLONİ's fails nothing)
                 self._recipe_unused(ctx)  # (a chosen recipe whose team's roles it opened itself)
+        with contextlib.suppress(Exception):  # (a push refused in it and not sent after)
+            self._not_pushed_said(ctx)
         # Before the turn is on record as over: nothing of it holds a file after.
         await self._keep_given_back(run_id)
         self._release_run(run_id)

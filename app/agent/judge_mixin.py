@@ -414,6 +414,22 @@ class JudgeMixin:
             gone = {"what": push_ask.named(push), "quote": str(record.get("quote") or "")}
             start.setdefault("gone", []).append(gone)
 
+    def _not_pushed_said(self: "AgentRunner", ctx: Ctx) -> None:
+        """At the answer's end: KOLONİ's line in the chat of each push or pull request refused in it
+        and not sent after (`push_ask.not_pushed`, by its commands' records in order) - the
+        record's to say, not the model's (k-push-2 G104)."""
+        with self._factory() as session:
+            rows = session.execute(
+                select(Command.judged, Command.status, Command.exit_code)
+                .where(Command.run_id == ctx.run_id, Command.judged.is_not(None))
+                .order_by(literal_column("commands.rowid"))
+            ).all()
+        said = push_ask.not_pushed(
+            [(judged, status == "exited" and code == 0) for judged, status, code in rows]
+        )
+        if said:
+            self._koloni_line(ctx.cid, ctx.run_id, said)
+
     def _push_turn(self: "AgentRunner", session, ctx: Ctx) -> str | None:
         """The turn whose typed message a push in `ctx`'s turn may rest on: its own, where the
         user's page started it (`Run.by_user`) or their click did (`Run.users_click`: an approved
