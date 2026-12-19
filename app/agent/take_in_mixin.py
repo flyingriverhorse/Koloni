@@ -540,13 +540,15 @@ class TakeInMixin(TakeInWaysMixin):
             if way == "pull_request"
             else None
         )  # (outside the lock)
-        sha, line = None, _merge_line(ctx, copy, state, said.get("message"))
+        sha, line, lead = None, _merge_line(ctx, copy, state, said.get("message")), None
         async with self._way_in(copy.project):
             look = await self._branch_look(copy)
-            if (
-                look["tip"] is None
-            ):  # (git could not look - a detached HEAD: the card stays as it is)
+            if look["tip"] is None:  # (git could not look - a detached HEAD: the card stays as is)
                 raise git.Refused(look["note"] or NOT_ALONE)
+            if unasked:  # (G108: its own uncommitted edits under the branch hold nothing for it)
+                look, lead = await asyncio.to_thread(
+                    waiting.lead_look, self._factory, ctx.cid, copy, look
+                )
             files = await asyncio.to_thread(_branch_files, copy, look, held)
             back = _held_back(files, kept)
             seen = await asyncio.to_thread(waiting.unheld, files, said.get("steer"), copy.project)
@@ -641,6 +643,7 @@ class TakeInMixin(TakeInWaysMixin):
         raise git.Refused(
             told
             or why
+            or lead
             or noted
             or clash
             or dirty

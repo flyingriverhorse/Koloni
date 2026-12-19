@@ -19,6 +19,9 @@ from app.agent.merge import _as_branch, _few, closed_gone
 from app.agent.not_applied import GONE_WHOLE as GONE_WHOLE
 from app.agent.not_applied import MEANWHILE
 from app.agent.take_in_texts import (
+    BRANCH_OVER_USERS_LEAD,
+    BRANCH_USERS_LEAD,
+    BRANCH_YOURS_LEAD,
     CLICK_ONLY,
     COMMIT_NOT_YOURS,
     FILES_MANY,
@@ -259,6 +262,40 @@ def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
 
 
 WHOSE = ("yours", "mixed", "theirs")
+
+
+def lead_look(factory, cid: str, copy: copies.Copy, look: dict) -> tuple[dict, str | None]:
+    """G108: take_in's look (`look`) of a branch begun from the folder as it was (`copy`'s
+    snapshot): what that snapshot held uncommitted in a file its agent changed ("yours": still not
+    committed, "over": committed since) - where that was wholly the chat Orchestrator's own writes
+    (`whose`, from the snapshot's parent to it), nobody's uncommitted work is under it: an "over"
+    one holds nothing, the merge goes as any other's. And what take_in is told in its own terms
+    where its note would be the card's (`BRANCH_ON_YOURS`, `BRANCH_OVER_YOURS`); None where not.
+    The card keeps its own words. Blocking: it reads git."""
+    snapshot, root = copy.snapshot_sha, copy.project
+    paths = [*(look.get("yours") or []), *(look.get("over") or [])]
+    if not paths or not snapshot:
+        return look, None
+    writes = own_writes(factory, cid)
+    own = {
+        path
+        for path in paths
+        if whose(
+            root,
+            path,
+            writes.get(path_key(path)),
+            f"{snapshot}^",
+            held_as(root, snapshot, path) or set(),
+        )
+        == "yours"
+    }
+    look = {**look, "over": [path for path in look.get("over") or [] if path not in own]}
+    if yours := look.get("yours") or []:
+        said = BRANCH_YOURS_LEAD if set(yours) <= own else BRANCH_USERS_LEAD
+        return look, said.format(files=paths_said(yours))
+    if look["over"] and not look.get("drift") and not look.get("special"):
+        return look, BRANCH_OVER_USERS_LEAD.format(files=paths_said(look["over"]))
+    return look, None
 
 
 def not_yours(factory, cid: str | None, root: Path, paths: list[str]) -> list[str]:

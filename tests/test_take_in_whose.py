@@ -8,7 +8,14 @@ import hashlib
 import pytest
 
 from app.agent import waiting
-from app.agent.take_in_texts import COMMIT_NOT_YOURS, COMMITTED_NOT_YOURS, STAGED_NOT_YOURS
+from app.agent.take_in_texts import (
+    BRANCH_OVER_USERS_LEAD,
+    BRANCH_USERS_LEAD,
+    BRANCH_YOURS_LEAD,
+    COMMIT_NOT_YOURS,
+    COMMITTED_NOT_YOURS,
+    STAGED_NOT_YOURS,
+)
 from tests.test_background_spawn import tool_result
 from tests.test_chat_flow import text, until
 from tests.test_claim_scenarios import ORIGIN
@@ -16,7 +23,8 @@ from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import LINES as TEXT
-from tests.test_take_in_scenarios import edit, needs_git
+from tests.test_take_in_scenarios import edit, lines, meanwhile, needs_git, start
+from tests.test_take_in_tool import LONG, result_of
 
 pytestmark = needs_git
 
@@ -189,3 +197,54 @@ def test_a_commit_made_by_a_command_is_written_down_too(make_client, wait_run, r
     line = COMMIT_NOT_YOURS.format(sha=sha[:12], subject="By hand", files="lib.txt")
 
     assert until(lambda: line in koloni(client, cid)), koloni(client, cid)
+
+
+# --- G108: a branch begun from the folder with uncommitted edits in the file its agent changed ---
+
+
+@pytest.mark.parametrize("shape", ["own", "users", "both"])
+def test_a_branch_over_uncommitted_edits_is_told_to_take_in_in_its_own_terms(
+    make_client, wait_run, project_dir, shape
+):
+    # G108 (live): the Orchestrator edited lines.txt, then opened a Coder on a branch, which began
+    # from the folder with that edit in it and changed the same line; take_in was told the card's
+    # words - "where you had changes not committed when it began: commit yours, then Merge", then
+    # after its commit "look at what Merge brings into them before you merge" - and the model
+    # rewrote the Coder's work by hand. Its own edits: it commits them and the work goes in as any
+    # other. The user's (or both): it waits for the user's Merge, said in the Orchestrator's terms.
+    async def first(_on_delta):
+        if shape == "users":  # (the user's change alone under the branch, none of the lead's)
+            meanwhile(project_dir, "five", "FIVE-user")
+            return step(call("git", {"action": "status"}, "g0"))
+        if shape == "both":  # (the user's own unfinished hunk, before the Orchestrator's edit)
+            meanwhile(project_dir, "seven", "SEVEN-user")
+        return step(edit("five", "FIVE-lead", "e5"))
+
+    spawn = {"role": "Coder", "task": "five", "on_branch": "five", "background": False}
+    lead = [
+        first,
+        step(call("spawn_agent", spawn, "s")),
+        step(call("take_in", {"agent": "Coder"}, "t1")),
+        step(call("git", {"action": "stage", "paths": ["lines.txt"]}, "g1")),
+        step(call("git", {"action": "commit", "message": "Five"}, "g2")),
+        step(call("take_in", {"agent": "Coder"}, "t2")),
+        text("done"),
+    ]
+    coder = [step(edit("FIVE-lead" if shape != "users" else "FIVE-user", "FIVE-agent")), text("ok")]
+    client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead, repo=True)
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    model = client.app.state.runner.providers.override
+    first_take, second_take = (result_of(model, one) for one in ("t1", "t2"))
+    if shape == "own":
+        assert BRANCH_YOURS_LEAD.format(files="lines.txt") in first_take, first_take
+        assert second_take.startswith("MERGED "), second_take
+        assert lines(project_dir)[4] == "FIVE-agent"
+        return
+    said = BRANCH_USERS_LEAD.format(files="lines.txt")
+    assert first_take.startswith("WAITS: ") and said in first_take, first_take
+    # (committed since: still the user's Merge, never merged unasked)
+    over = BRANCH_OVER_USERS_LEAD.format(files="lines.txt")
+    assert second_take.startswith("WAITS: ") and over in second_take, second_take
+    (merge,) = snap["merges"]  # (the card keeps its own words)
+    assert merge["status"] == "kept" and "Merge" in (merge["branch"]["note"] or ""), merge

@@ -289,6 +289,22 @@ COMMIT_NOT_YOURS = (
     "KOLONİ has no record of the Orchestrator making - if they were yours and not ready, "
     "`git reset --soft {sha}~1` takes the commit back with nothing lost."
 )
+# G108 (live): a branch begun from the folder with the Orchestrator's own uncommitted edits in it
+# was told to take_in in the card's words ("where you had changes ...: commit yours, then Merge") -
+# "you" and Merge are the user's; the model rewrote the agent's work by hand. Said in its own terms
+# (`waiting.lead_look`): its own edits it commits; the user's (or both) wait for the user's Merge.
+BRANCH_YOURS_LEAD = (
+    "the agent changed {files} where you had made changes in this chat, not committed when it "
+    "began: commit yours (the git tool), then call take_in again"
+)
+BRANCH_USERS_LEAD = (
+    "the agent changed {files} where the user had changes not committed when the agent began: "
+    "this waits for the user on its card (Merge) - say so in your answer"
+)
+BRANCH_OVER_USERS_LEAD = (
+    "{files}: the agent changed what the user had not committed when the agent began: this waits "
+    "for the user on its card (Merge) - say so in your answer"
+)
 MARKED = "{files} still holds git's conflict marks: its agent takes them out first"
 # k-al-dal, its review: a path held back when the card was made (a secret given in its turn, the
 # project's own file there) that is on the branch since - never merged or pushed from that card.
