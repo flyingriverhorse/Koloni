@@ -34,9 +34,9 @@ before: a secret file or a command that names one, a file that steers agents (`A
 a send off the machine, a delete out of the project, a change outside the project, a read
 outside it with the judge off (with the judge on, the judge decides), a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or
 payment in the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid
-model and Plan first's plan. A sub-agent's question and a recipe's Ask me step are answered by the Orchestrator at
-once (an Orchestrator on a CLI only where **When you're away** is **The Orchestrator answers what it safely can**);
-only the Orchestrator's own question waits for you. If you chose "Everything waits for you" (now **A sub-agent
+model and Plan first's plan. A recipe's Ask me step is answered by the Orchestrator at once (an Orchestrator on a
+CLI only where **When you're away** is **The Orchestrator answers what it safely can**), and a sub-agent's question
+goes to the Orchestrator, which answers it or asks you (below). If you chose "Everything waits for you" (now **A sub-agent
 to open waits for you**) and worked at Auto-edit, this is new for you. In a chat that was at Auto-edit, an agent that
 outlives its answer, or an answer KOLONİ wakes while you are not at the page, no longer stops at its first command: a
 plain line runs, a harmful one goes to the judge. Cards that lived only at Auto-edit are gone: **Create this role?**
@@ -46,8 +46,16 @@ card - or, for a read, the judge lets it through; a command's line is read as te
 - no wall against a command written to hide, nor a sandbox: if you kept a chat at Auto-edit for its command cards,
 look at the [security model](../security/model.md#the-short-version) before you work in it again.
 
-- **Settings › When you're asked › When you're away** stays: it still decides when the Orchestrator answers a
-  sub-agent's opening for you, and whether an Orchestrator on a CLI may answer for you at all. Settings › How agents
+- **Settings › When you're asked › When you're away** stays: it decides whether an Orchestrator on a CLI may
+  answer a recipe's Ask me for you. Its minutes open nothing any more: a sub-agent to open waits for you at either
+  choice.
+- **A sub-agent's question goes to the Orchestrator, in its own session.** It answers in its own words - never
+  taken as yours: no card, no row under **Decided for you** - or asks you itself and passes your answer on. Before,
+  a one-off call of its model, with no tools and not this chat's words, answered for you at once. An agent's
+  question never makes a card for you any more: where nobody answers it, the agent goes on without an answer
+  and the chat says so in a line you can answer in a message. The
+  expert's **Add this to the guide?** card is gone: its answer says what to add, and whoever asked it decides or
+  asks you ([Answering for you](../automation/answering-for-you.md)). Settings › How agents
   work › **A new chat starts with** shows no level row while there is one level.
 - A page left open from before that sends Auto-edit (its level, a message, a plan approved) is told "Auto-edit is
   gone in 0.2.1 - every chat is at Full auto now" and does nothing: reload it.

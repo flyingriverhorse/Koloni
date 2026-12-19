@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, cast
 from sqlalchemy import func, or_, select
 
 from app import memory as kept
-from app.agent import asks_open
+from app.agent import asks_open, lead_questions
 from app.agent.cards import _goes_on, _in_its_chat, _role_asked
 from app.agent.context_mixin import _koloni_compacts, _older
 from app.agent.ctx import FLUSH_SECONDS, TERMINAL, Ctx, _Transcript, joined, sent_effort
@@ -674,6 +674,7 @@ class LoopMixin:
                 ended = await self._loop_steps(ctx, info)
                 while not self._door_closes(ctx, ended[0]):  # (a word it did not read yet)
                     ended = await self._listen_steps(ctx, info)
+                    lead_questions.unanswered(self, ctx)
                 return ended
         except asyncio.CancelledError:
             stopped = True
@@ -696,6 +697,7 @@ class LoopMixin:
             status, error = taken or await self._steps(ctx, info)
             taken = None
             self._listening.discard(ctx.agent_id)  # (its answer to the word is given)
+            lead_questions.unanswered(self, ctx)  # (a question it read and left: reminded once)
             # Its loop guard ended it - the turn's end: no team, answer or step
             # left is waited for or told.
             if ctx.agent_id in self._guard_ended:

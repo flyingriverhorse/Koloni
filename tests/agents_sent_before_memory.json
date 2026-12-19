@@ -643,7 +643,7 @@
    "type": "function",
    "function": {
     "name": "ask_user",
-    "description": "Ask the user a question and wait for their answer. Use it when the request is ambiguous, when you need a decision only they can make, or before a step that is hard to undo. Do not ask what you can find out yourself with the other tools.",
+    "description": "Ask a question and wait for the answer. It goes to the Orchestrator, which answers from what it knows of the user's words or asks the user itself; its answer is its own words, not the user's. Use it when the task is ambiguous, or a decision is not yours to make. Do not ask what you can find out yourself with the other tools.",
     "parameters": {
      "type": "object",
      "properties": {

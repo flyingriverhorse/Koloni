@@ -361,7 +361,9 @@ and neither is a recipe's own Candidates step: they run as above.
 - **The Orchestrator opens N agents of the role the task needs at once** and waits for them in the
   same answer. Each reads the project and answers with its own plan for the whole task. Like the
   answer that writes the plan, they only read: list, read and search files, look at pictures, read notes and
-  memory, and ask you - and, where their role has them, **Search the web** and **Read pages**, each
+  memory, and ask a question, which goes to the Orchestrator: it answers with a message to that
+  candidate, or asks you ([Answering for you](../automation/answering-for-you.md)). Where their
+  role has them, they may also **Search the web** and **Read pages**, each
   with its own cards and rules as for any agent. Writing, running commands, git, **Web requests**
   (it can send), MCP and skills are refused before they run and are not offered. They get no branch
   and no copy, and nothing of the project, its git or its `.koloni/` folder changes. A candidate on

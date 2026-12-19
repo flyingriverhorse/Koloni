@@ -23,7 +23,6 @@
 1777 tests/test_claude_native.py
 2002 tests/test_coordination.py
 2812 tests/test_dal_takim.py
-1730 tests/test_lead_decides.py
 1615 tests/test_live.py
 2735 tests/test_memory.py
 1689 tests/test_native_agent.py
