@@ -1,34 +1,21 @@
 import type { components } from './generated'
-import type {
-  GoneBoardPostOut,
-  GoneConversationListed,
-  GoneConversationOut,
-  GoneHistoryJob,
-  GoneProjectOut,
-  GoneRoleModelOut,
-  GoneRoleOut,
-  GoneRolesHistoryOut,
-  GoneRunOn,
-  GoneRunOut,
-  GoneSchemas,
-} from './gone'
 
-type Schemas = components['schemas'] & GoneSchemas
+type Schemas = components['schemas']
 
-export type Project = Schemas['ProjectOut'] & GoneProjectOut
+export type Project = Schemas['ProjectOut']
 /** The app's settings (0.1.11, Settings in one place): How agents work and When you're asked, every project's. */
 export type AppSettings = Schemas['AppSettingsOut']
 export type AppSettingsPatch = Schemas['AppSettingsPatch']
 export type ProjectDeletePreview = Schemas['ProjectDeletePreviewOut']
 export type Health = Schemas['HealthOut']
 export type SharedFile = Schemas['SharedFileOut']
-export type Conversation = Schemas['ConversationOut'] & GoneConversationOut
+export type Conversation = Schemas['ConversationOut']
 /** What the page picked for a new chat before it was made (0.1.11): each in place of Settings'. */
 export type NewChat = Schemas['NewChatIn']
 /** A conversation as the project's list has it: also whether changes of it were kept and wait for a decision. */
-export type ListedConversation = Schemas['ConversationListed'] & GoneConversationListed
+export type ListedConversation = Schemas['ConversationListed']
 export type ConversationsDeleted = Schemas['ConversationsDeletedOut']
-export type Run = Schemas['RunOut'] & GoneRunOut
+export type Run = Schemas['RunOut']
 /** A piece of work in a conversation: the turns that go on with the same thing. */
 export type Topic = Schemas['TopicOut']
 export type Message = Schemas['MessageOut']
@@ -47,7 +34,7 @@ export type WebRequest = Schemas['WebRequestOut']
 export type AllowedWeb = Schemas['AllowedWebOut']
 /** What runs without asking in one chat of a project, for the Project page's Runs without asking (0.1.11). */
 export type ChatRules = Schemas['ChatRulesOut']
-export type Role = Schemas['RoleOut'] & GoneRoleOut
+export type Role = Schemas['RoleOut']
 /** K-uzman: what an expert knows, and how it stands in a project (its Knowledge tab). */
 export type Knowledge = Schemas['Knowledge']
 export type KnowledgeState = Schemas['KnowledgeStateOut']
@@ -71,38 +58,14 @@ export const EFFORTS: Record<Effort, string> = {
   max: 'Max',
 }
 /** What an agent of a role would run on now, where that comes from, and which providers may be picked for it. */
-export type RoleModel = Omit<Schemas['RoleModelOut'], 'run_on'> &
-  GoneRoleModelOut & { run_on?: (Schemas['RunOn'] & GoneRunOn)[] }
-/** A group of roles (slice 62): a chat working with some opens only their roles (84b) - where the Orchestrator decides, any built-in role too. */
-export type Team = Schemas['TeamOut']
+export type RoleModel = Schemas['RoleModelOut']
 /** A label roles are found by on the Agents page (slice 63b): a role's kind is its key. */
 export type Category = Schemas['CategoryOut']
 export type Colour = Category['colour']
-/** Who picks a chat's teams (slice 84b): the Lead, the user, or nobody (any role). */
-export type TeamsMode = Conversation['teams_mode']
-/** A team a chat works with, and its recipe (null: the team's default); the user's or the Lead's, with its reason. */
-export type ChatTeam = Schemas['ChatTeamOut']
-/** Where a row's recipe is in a turn (slice 84b-2): its steps done, now and next, and how it stands. */
-export type ChatTeamState = Schemas['ChatTeamState']
-/** A row as the user picks it. */
-export type ChatTeamIn = Schemas['ChatTeamIn']
-/** A recipe (slice 84a): the steps of a piece of work, KOLONİ's own (three ready) or a folder's, as its graph is kept. */
-export type Recipe = Schemas['RecipeOut']
-export type RecipeGraph = Schemas['RecipeGraph']
-export type RecipeStep = Schemas['RecipeStep']
-/** K-evrim-model: the user's model for one candidate of a step - a provider and one of its models (null: its default). */
-export type CandidateModel = Schemas['CandidateModel']
-/** The recipes, the folder's files that are not read, and why "Or write it" cannot ask now (null: it can). */
-export type Recipes = Schemas['RecipesOut']
-/** The ready recipes added by More ready recipes, and each asked for that was not, with why in a sentence. */
-export type ReadyAdded = Schemas['ReadyAdded']
-/** A model's draft of a recipe, saved nowhere. */
-export type RecipeDraft = Schemas['RecipeDraftOut']
 /** What the Agents page draws from the record: each role's last agent, and who is at work. */
 export type RolesActivity = Schemas['RolesActivityOut']
-/** The Agents page's History: jobs by role, teams' and recipes' runs, the latest jobs (`/roles/history`). */
-export type RolesHistory = Omit<Schemas['RolesHistoryOut'], 'jobs'> &
-  GoneRolesHistoryOut & { jobs: (Schemas['HistoryJob'] & GoneHistoryJob)[] }
+/** The Agents page's History: jobs by role and the latest jobs (`/roles/history`). */
+export type RolesHistory = Schemas['RolesHistoryOut']
 export type Agent = Schemas['AgentOut']
 /** A count of an agent's own tool calls or messages: the same failure, result or message, so many times. A fact, not a judgement. */
 export type Sign = Schemas['SignOut']
@@ -192,7 +155,8 @@ export type PendingSkill = Schemas['PendingSkillOut']
 export type Question = Schemas['QuestionOut']
 export type Discussion = Schemas['DiscussionOut']
 export type DiscussionPost = Schemas['DiscussionPostOut']
-export type BoardPost = Schemas['BoardPostOut'] & GoneBoardPostOut
+/** A note of the notebook: one per answer. */
+export type BoardPost = Schemas['BoardPostOut']
 /** A file of the conversation to be seen beside the chat: one an agent wrote, or put before the user with `show`. */
 export type View = Schemas['ViewOut']
 export type ProjectEntry = Schemas['ProjectEntryOut']

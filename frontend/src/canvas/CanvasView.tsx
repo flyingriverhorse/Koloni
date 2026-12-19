@@ -15,53 +15,19 @@ import {
   MarkerType,
   type Node,
   type NodeChange,
-  Panel,
   ReactFlow,
   type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { Team } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { ChipBoard } from './chipPlaces'
-import { type GraphEdge, type GraphNode, deriveGraph, type GroupData, type TeamData } from './deriveGraph'
-import { ArcEdge, LaneEdge, LevelEdge, type LineData, MemberEdge, RequestEdge } from './edges'
+import { type GraphEdge, type GraphNode, deriveGraph, type GroupData } from './deriveGraph'
+import { LaneEdge, LevelEdge, type LineData } from './edges'
 import { type Folds, agentOf, foldAll, foldGraph, isGroup, nodeOf, readFolds, unfold, writeFolds } from './foldGraph'
-import {
-  AT_ONCE_HEAD,
-  AT_ONCE_PAD,
-  DASH,
-  DOOR_PAD,
-  FILES_HEAD,
-  type Layout,
-  NODE_H,
-  NODE_W,
-  arcWay,
-  crossTalk,
-  footOf,
-  frameLine,
-  wallsOf,
-  arced,
-  keepInside,
-  layoutGraph,
-  memberFrame,
-  memberLine,
-  requestFrom,
-  requestLine,
-  stacked,
-} from './layout'
-import {
-  AgentNode,
-  AttachmentNode,
-  JudgeNode,
-  DiscussionNode,
-  FilesNode,
-  PlanNode,
-  RequestNode,
-  RoundNode,
-  TeamNode,
-} from './nodes'
+import { DASH, FILES_HEAD, NODE_H, NODE_W, keepInside, layoutGraph, stacked } from './layout'
+import { AgentNode, AttachmentNode, DiscussionNode, FilesNode, PlanNode, RequestNode } from './nodes'
 import { useOutputs } from './outputs'
 import { SharedNode, useSharedFiles } from './SharedNode'
 import { SAID, SAID_LINES, SaidBox } from './Said'
@@ -88,21 +54,17 @@ import {
 } from './viewport'
 import { currentTurn, frontTurn, oneTurn, turnOf, turnRows } from './turns'
 
-// The lines of a team's frame, its door and a line across to another frame (K-canvas-dili); a request between teams; a
-// team's line to its card (K-shared-bagli).
-const edgeTypes = { lane: LaneEdge, arc: ArcEdge, request: RequestEdge, level: LevelEdge, member: MemberEdge }
+// A line round its right between two cards one over the other, or with talk on it; an agent's line to its card (K-shared-bagli).
+const edgeTypes = { lane: LaneEdge, level: LevelEdge }
 
 const nodeTypes = {
   request: RequestNode,
   agent: AgentNode,
   discussion: DiscussionNode,
   plan: PlanNode,
-  judge: JudgeNode,
-  team: TeamNode,
   attachment: AttachmentNode,
   files: FilesNode,
   shared: SharedNode,
-  round: RoundNode,
 }
 
 interface Props {
@@ -123,15 +85,7 @@ interface Props {
   over?: string | null
   /** Where the button that opens the turn list is drawn: a place in the top bar; none, no list. */
   turnsIn?: HTMLElement | null
-  /** Stop one of the chat's teams (slice 84b-2). */
-  onStopTeam?: (teamId: string) => Promise<void>
-  /** Finish now on a team's looped recipe (batch-17). */
-  onFinishTeam?: (teamId: string) => Promise<void>
-  /** Every team there is: a chat whose teams have no recipe has its agents framed by their roles (B-101). */
-  teams?: Team[]
 }
-
-const NO_TEAMS: Team[] = []
 
 const TIMELINE_KEY = 'koloni-timeline-open'
 
@@ -155,12 +109,11 @@ const CENTRE_ZOOM = 0.8
  * What lies over the stage (`.stage`, which the canvas fills) without narrowing it: the chat,
  * which floats over its corner or wherever it was moved, the view window, and an agent's window -
  * where each really is (slice 38e). (Not the two buttons beside the small chat: a
- * strip at the very foot, they would leave no part of the stage whole beside the chat.) And the chat's teams button in
- * the top right corner: a node kept in view is not drawn under it (R73).
+ * strip at the very foot, they would leave no part of the stage whole beside the chat.)
  */
-const OVER = '.chat, .view-panel:not(.view-panel-wide), .agent-window, .chat-teams'
-/** What the turn is drawn clear of: the chat, the view window (slice 39) - not one expanded over all of it - and the canvas's buttons, its teams button too. */
-const CHAT = '.chat, .view-panel:not(.view-panel-wide), .react-flow__controls, .chat-teams'
+const OVER = '.chat, .view-panel:not(.view-panel-wide), .agent-window'
+/** What the turn is drawn clear of: the chat, the view window (slice 39) - not one expanded over all of it - and the canvas's buttons. */
+const CHAT = '.chat, .view-panel:not(.view-panel-wide), .react-flow__controls'
 
 /** As a node is drawn at work: an agent running or waiting on its own, a node whose calls run. */
 function atWork(data: object): boolean {
@@ -180,53 +133,6 @@ function lyingOver(flow: HTMLElement | null, over = OVER): Rect[] {
     .filter(box => box.width > 0 && box.height > 0) // (a closed panel lies over nothing)
 }
 
-type Point = { x: number; y: number }
-
-/**
- * The lines that go round (the user's, 5 Nov: none under a card, nor over a frame's header), by edge id: talk between
- * agents of two frames, in the margin right of them (`crossTalk`); a frame's own line that would run under a card, or
- * into one beside another of its row, round them (`frameLine`). The rest are drawn as they are. (Once a layout: a route
- * is a search.)
- */
-function roundLines({ nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] }, auto: Layout) {
-  const byId = new Map(nodes.map(n => [n.id, n]))
-  const rect = (id: string) => ({
-    ...(auto.positions[id] ?? { x: 0, y: 0 }),
-    ...(auto.sizes[id] ?? { width: NODE_W, height: NODE_H }),
-  })
-  const placed = nodes.filter(n => !n.parent && auto.positions[n.id])
-  const [frames, cards] = [placed.filter(n => n.kind === 'team'), placed.filter(n => n.kind !== 'team')]
-  const round: Record<string, { source: string; target: string; points: Point[]; at?: Point; turned?: boolean }> = {}
-  edges
-    .filter(e => e.cross)
-    .forEach((e, i) => {
-      const [a, b] = [byId.get(e.source)?.team, byId.get(e.target)?.team]
-      if (!a || !b || !auto.positions[a] || !auto.positions[b]) return
-      const line = crossTalk(
-        rect(e.source),
-        rect(e.target),
-        rect(a),
-        rect(b),
-        frames.map(f => rect(f.id)),
-        cards.map(c => rect(c.id)),
-        i,
-      )
-      if (line) round[e.id] = { source: e.source, target: e.target, ...line }
-    })
-  for (const e of edges) {
-    const frame = byId.get(e.target)?.team
-    const door = byId.get(e.source)?.kind === 'team'
-    if (!frame || e.cross || arced(e) || !(door || byId.get(e.source)?.team === frame) || !auto.positions[e.source])
-      continue
-    const { source, target, points, turned } = frameLine(e, rect, door, [
-      ...cards.filter(n => n.team === frame).map(n => rect(n.id)),
-      ...wallsOf(rect(frame), footOf(byId.get(frame))),
-    ])
-    if (points) round[e.id] = { source, target, points, turned }
-  }
-  return round
-}
-
 /**
  * An approved plan's line straight down to the Lead under it, or a message's to its plan under it: a relation, not a
  * flow - no arrow, no tab stop, nothing read out.
@@ -244,29 +150,8 @@ const planLine = (e: GraphEdge): Edge => ({
   style: { stroke: 'var(--border-strong)', strokeWidth: 1.5, strokeDasharray: DASH.plan },
 })
 
-/**
- * A team's frame is drawn behind its agents' boxes, which stand on their own (slice 84b-2): it is not moved. A card
- * stands by its team, and is lit, not selected (K-shared-bagli). (A round's line likewise.)
- */
-const standing = (n: GraphNode) => ({
-  ...(n.kind === 'team' && { zIndex: -1, draggable: false, selectable: false, focusable: false }),
-  ...((n.kind === 'shared' || n.kind === 'round') && { draggable: false, selectable: false, focusable: false }),
-})
-
-/** A line between two agents of a frame, not from its door: down or up its column, else across to the next one. */
-function columnLine(e: GraphEdge, s: Rect, t: Rect, data: LineData): Partial<Edge> {
-  if (stacked(s, t))
-    return {
-      type: 'lane',
-      data,
-      ...(t.y > s.y
-        ? { sourceHandle: 'found-out', targetHandle: 'found-in' }
-        : { sourceHandle: 'up-out', targetHandle: 'up-in' }),
-    }
-  // (A line to a node of an earlier column is drawn from that one - `frameLine` - its arrow at its start.)
-  const turned = t.x < s.x
-  return { type: 'lane', data: { ...data, turned }, ...(turned && { source: e.target, target: e.source }) }
-}
+/** A card stands by its agent, and is lit, not selected (K-shared-bagli). */
+const standing = (n: GraphNode) => n.kind === 'shared' && { draggable: false, selectable: false, focusable: false }
 
 /** A talk line's two ends, in one order: who talked with whom, whichever spoke first. */
 const pairOf = (e: GraphEdge) => [e.source, e.target].sort((a, b) => a.localeCompare(b)).join('|')
@@ -278,26 +163,22 @@ const talkOf = (e: GraphEdge, drawn: Partial<Edge>, talkHues: Map<string, string
 })
 
 /**
- * A line's colour: a card's, a request's, findings', its talk pair's, at work or handed, a member's to its discussion
+ * A line's colour: a card's, findings', its talk pair's, at work or handed, a member's to its discussion
  * (talk with no messages: its own colour, not a sub-agent's grey - the user's, 21 Nov), or none of those.
  */
 const edgeColour = (e: GraphEdge, talkHue: string | undefined, talking: boolean): string =>
   e.shared
     ? e.shared.colour
-    : e.request
-      ? 'var(--request)'
-      : e.findings !== undefined
-        ? e.loopBack
-          ? 'var(--border-strong)'
-          : 'var(--warn)'
-        : (talkHue ??
-          (talking
-            ? 'var(--tool-team)'
-            : e.active || e.handed
-              ? 'var(--accent)'
-              : e.talk
-                ? 'var(--member-line)'
-                : 'var(--border-strong)'))
+    : e.findings !== undefined
+      ? 'var(--warn)'
+      : (talkHue ??
+        (talking
+          ? 'var(--tool-team)'
+          : e.active || e.handed
+            ? 'var(--accent)'
+            : e.talk
+              ? 'var(--member-line)'
+              : 'var(--border-strong)'))
 
 /** A line's classes: it waits, carries findings, hands a file on, and is lit or faded while something is; none, undefined. */
 const edgeClass = (e: GraphEdge, lit: GraphEdge[] | null): string | undefined =>
@@ -318,38 +199,34 @@ const edgeLabel = (e: GraphEdge): string | undefined =>
       ? `${e.findings} finding${e.findings === 1 ? '' : 's'}`
       : undefined
 
-/** How thick a line is: lit, a contract's arm, at work or talk or to a card, waiting, or any other. */
+/** How thick a line is: lit, at work or talk or to a card, waiting, or any other. */
 const edgeWidth = (e: GraphEdge, lit: GraphEdge[] | null, talking: boolean): number =>
-  lit?.includes(e) ? 3 : e.shared?.arm ? 1.2 : e.active || talking || e.shared ? 2 : e.waits ? 1 : 1.5
+  lit?.includes(e) ? 3 : e.active || talking || e.shared ? 2 : e.waits ? 1 : 1.5
 
 /** How a line is dashed, by what it is (`DASH`); undefined, a solid line. */
 const edgeDash = (e: GraphEdge, talking: boolean): string | undefined =>
   e.shared
-    ? e.shared.dotted || e.shared.arm
+    ? e.shared.dotted
       ? DASH.shared
       : undefined
-    : e.request?.open
-      ? DASH.request
-      : e.request
-        ? undefined
-        : talking
-          ? DASH.talkLine
-          : e.handed
-            ? DASH.handed
-            : e.findings !== undefined
-              ? DASH.findings
-              : e.waits
-                ? DASH.waits
-                : e.talk
-                  ? DASH.talk
-                  : e.spawn
-                    ? DASH.spawn
-                    : undefined
+    : talking
+      ? DASH.talkLine
+      : e.handed
+        ? DASH.handed
+        : e.findings !== undefined
+          ? DASH.findings
+          : e.waits
+            ? DASH.waits
+            : e.talk
+              ? DASH.talk
+              : e.spawn
+                ? DASH.spawn
+                : undefined
 
 /** What lights its lines and the nodes at their ends when picked. */
 const FOCUSED: ReadonlySet<string> = new Set(['agent', 'discussion'])
 
-/** What is in focus: the talk line whose words are shown, else the card or frame lit, else the agent or discussion picked. */
+/** What is in focus: the talk line whose words are shown, else the card lit, else the agent or discussion picked. */
 function focusOf(
   byId: Map<string, GraphNode>,
   talkEdge: GraphEdge | undefined,
@@ -366,34 +243,14 @@ function focusOf(
 }
 
 /** The lines lit by what is in focus, and the nodes - null while nothing is. */
-function litOf(
-  { nodes, edges }: { nodes: GraphNode[]; edges: GraphEdge[] },
-  byId: Map<string, GraphNode>,
-  focus: string | null,
-  lightId: string | null,
-) {
-  // (A frame picked lights its own line to its card, not a request to another team's: N4.)
-  const frameLit = focus === lightId && byId.get(focus ?? '')?.kind === 'team'
-  const lit = focus
-    ? edges.filter(e =>
-        frameLit ? e.source === focus && e.shared : e.id === focus || e.source === focus || e.target === focus,
-      )
-    : null
-  // (A team lit by its card, or its frame picked: its agents too.)
-  const litTeams = new Set(focus === lightId && lit ? [focus, ...lit.map(e => e.source)] : [])
-  const litNodes =
-    lit &&
-    new Set([
-      focus!,
-      ...lit.flatMap(e => [e.source, e.target]),
-      ...nodes.filter(n => n.team && litTeams.has(n.team)).map(n => n.id),
-    ])
+function litOf({ edges }: { edges: GraphEdge[] }, focus: string | null) {
+  const lit = focus ? edges.filter(e => e.id === focus || e.source === focus || e.target === focus) : null
+  const litNodes = lit && new Set([focus!, ...lit.flatMap(e => [e.source, e.target])])
   return { lit, litNodes }
 }
 
 /**
- * Who said what on what is lit (W's box): to and from the agent picked, or on the talk line - one of a frame's door,
- * between the agent outside and the frame's agents. Null while neither is.
+ * Who said what on what is lit (W's box): to and from the agent picked, or on the talk line. Null while neither is.
  */
 function saidOn(
   state: ConvState | null,
@@ -453,9 +310,6 @@ export function CanvasView({
   onRenameTopic,
   over = null,
   turnsIn = null,
-  onStopTeam,
-  onFinishTeam,
-  teams = NO_TEAMS,
 }: Props) {
   const conversationId = state?.conversation.id
   const rows = useMemo(() => (state ? turnRows(state) : []), [state])
@@ -464,12 +318,12 @@ export function CanvasView({
   // The topic of the message drawn: of the user's own, it is renamed from Recent.
   const topicId = state?.runs.find(run => run.id === current)?.topic_id
   const topic = state?.topics.find(one => one.id === topicId && one.trigger_id === null) ?? null
-  // K-ortak-klasor: the teams' shared folder - what of it the turn wrote is on the cards (K-shared-bagli).
+  // K-ortak-klasor: the shared folder - what of it an old chat's turn wrote is on the cards (K-shared-bagli).
   const sharedFiles = useSharedFiles(state)
   const outputs = useOutputs(state)
   const whole = useMemo(
-    () => (state ? deriveGraph(state, teams, sharedFiles, outputs) : { nodes: [], edges: [] }),
-    [state, teams, sharedFiles, outputs],
+    () => (state ? deriveGraph(state, sharedFiles, outputs) : { nodes: [], edges: [] }),
+    [state, sharedFiles, outputs],
   )
   const own = useMemo(() => oneTurn(whole, current), [whole, current])
   // Groups the user opened or closed by hand; the rest open and close by what they are doing.
@@ -481,7 +335,7 @@ export function CanvasView({
   // selection it was picked under stands: another, made here or elsewhere, ends it.
   const [talk, setTalk] = useState<{ line: string; under: string | null } | null>(null)
   const talkLine = talk?.under === selectedId ? talk.line : null
-  // K-shared-bagli: a card, or a team's frame, picked: it, its team and its line stay lit - as a talk line does.
+  // K-shared-bagli: a card picked: it, its agent and its line stay lit - as a talk line does.
   const [light, setLight] = useState<{ id: string; under: string | null } | null>(null)
   const lightId = light?.under === selectedId ? light.id : null
   // A talk line hovered or focused (its 💬, or the line): it and its two cards are marked, as a talk line picked; and where
@@ -498,21 +352,13 @@ export function CanvasView({
   // (Inside a box a position is counted from the box's corner, so a box that is moved
   // takes what is inside it along.) A node belongs to one turn, so each turn keeps its own.
   // Kept only while the layout still puts the node where it stood when dragged: a click that moved a card a pixel pinned
-  // it, and once a round folded above it, it stood under, then out of, its frame (5 Nov).
+  // it (5 Nov).
   // shortcut: a card dragged on purpose goes back too once the layout moves it; keep it by an offset if that is missed.
   const [pins, setPins] = useState<Record<string, { from?: Positions[string]; to: Positions[string] }>>({})
   const dragged = (id: string) => {
     const [pin, at] = [pins[id], auto.positions[id]]
     return pin?.from && at && pin.from.x === at.x && pin.from.y === at.y ? pin.to : undefined
   }
-  // (Where a node was dragged, its lines that go round follow it.)
-  const round = useMemo(() => {
-    const moved = Object.entries(pins).flatMap(([id, pin]) => {
-      const at = auto.positions[id]
-      return pin.from && at && pin.from.x === at.x && pin.from.y === at.y ? [[id, pin.to] as const] : []
-    })
-    return roundLines(graph, { ...auto, positions: { ...auto.positions, ...Object.fromEntries(moved) } })
-  }, [graph, auto, pins])
   // What React Flow measured each node to be. The nodes are rebuilt from the records on
   // every render, and a node handed back without its size is hidden until measured again.
   const [sizes, setSizes] = useState<Sizes>({})
@@ -689,8 +535,7 @@ export function CanvasView({
   }
 
   const nodeCount = graph.nodes.length
-  // How far the turn reaches, as laid out: it grows with no node added too - a team's frame widening round its agents
-  // (slice 84b-2).
+  // How far the turn reaches, as laid out: it grows with no node added too - a card growing.
   const reach = useMemo(() => {
     const inside = new Set(graph.nodes.filter(n => n.parent).map(n => n.id))
     return (
@@ -855,8 +700,6 @@ export function CanvasView({
   )
   const actions = useMemo<Actions>(
     () => ({
-      stopTeam: async teamId => onStopTeam?.(teamId),
-      finishTeam: async teamId => onFinishTeam?.(teamId),
       showTalk: line => setTalk({ line, under: selectedNow.current }),
       hoverTalk: (line, byPointer) => {
         if (!byPointer || line === null || gate.open) setHover(line)
@@ -865,7 +708,7 @@ export function CanvasView({
       light: id => setLight({ id, under: selectedNow.current }),
       openMemory: () => onOpenNode?.('memory', ''),
     }),
-    [onOpenNode, onStopTeam, onFinishTeam, chips, gate],
+    [onOpenNode, chips, gate],
   )
   const selectHere = useCallback(
     (id: string) => {
@@ -875,113 +718,33 @@ export function CanvasView({
     [onSelect],
   )
 
-  // K-canvas-dili (W): the frame a node is drawn in - its own, or its box's - and where the layout put a node.
+  // Where the layout put a node.
   const byId = new Map(graph.nodes.map(n => [n.id, n]))
-  const frameOf = (id: string): string | undefined =>
-    byId.get(id)?.team ?? (byId.get(id)?.parent ? frameOf(byId.get(id)!.parent!) : undefined)
   const rect = (id: string) => ({
     ...(auto.positions[id] ?? { x: 0, y: 0 }),
     ...(auto.sizes[id] ?? { width: NODE_W, height: NODE_H }),
   })
-  // A height above the whole turn, for a line from an agent with no frame.
-  const above =
-    Math.min(...graph.nodes.filter(n => !n.parent && auto.positions[n.id]).map(n => rect(n.id).y)) - DOOR_PAD / 2
   /**
-   * A line between two of no frame (`insideLine`). B-133: talk is its bubble too (count, pair colour, who, a click) - not
-   * "2 messages" -, and so is the Orchestrator's with a sub-agent it opened, on their spawn line (not one already moved
-   * onto a folded frame: React Flow's curve, as before). The user's option A (21 Nov): two cards one over the other in a column - a member under its discussion
-   * or room, an agent and the one whose file it waits for, two agents that talked (10 Dec, its 💬 in the middle of that
-   * side) - are joined round their right, on one line down that side,
-   * into the far one's side dot: before, the line left the right dot and doubled back behind both cards. (`waits:` by its
-   * id: a night's job to its report waits too.)
+   * How a line is drawn (`edges.tsx`); any other as React Flow draws it. B-133: talk is its bubble too (count, pair
+   * colour, who, a click) - not "2 messages" -, and so is the Orchestrator's with a sub-agent it opened, on their spawn
+   * line. The user's option A (21 Nov): two cards one over the other in a column - a member under its discussion or room,
+   * an agent and the one whose file it waits for, two agents that talked (10 Dec, its 💬 in the middle of that side) - are
+   * joined round their right, on one line down that side, into the far one's side dot. (`waits:` by its id: a night's job
+   * to its report waits too.) K-shared-bagli: a line to its card, where the layout found it room - else none.
    * shortcut: a member or a holder in another column keeps React Flow's curve, which can loop back; route it if that is seen.
    * shortcut: two places stacked in one column share one vertical at its right; give each place its own offset if they
    * are seen to tangle.
-   * shortcut: a member's line to its own card, at its top right, crosses that vertical; route the card's line past it if
-   * that is seen.
-   * shortcut: in a team turn, the Orchestrator's 💬 line to an agent of no frame under the frames bends 20 px left of it,
-   * inside the frames' left wall (React Flow's curve cut there too); route it left of the frames if that is seen.
    */
-  const looseLine = (e: GraphEdge, s: Rect, t: Rect, data: LineData): Partial<Edge> => {
-    const fromFrame = byId.get(e.source)?.kind === 'team'
-    // (Not a line moved onto a frame: the frame spans the column of any agent under it, so it would seem stacked. Talk with
-    // its 💬 too - the owner's, 10 Dec: their left sides are their opener's lines', and it ran on them.)
-    if ((e.talk || e.id.startsWith('waits:')) && !fromFrame && stacked(s, t))
-      return { type: 'lane', targetHandle: 'side-in', data }
-    if (e.messages && (e.talk || !fromFrame)) return { type: 'lane', data }
-    return {}
-  }
-  /** A line inside one frame, or between two of none; any other line not drawn by `edges.tsx` is React Flow's. */
-  const insideLine = (e: GraphEdge, s: Rect, t: Rect, data: LineData): Partial<Edge> => {
-    const [from, to] = [frameOf(e.source) ?? (e.work ? e.source : undefined), frameOf(e.target)]
-    if (!from && !to) return looseLine(e, s, t, data)
-    if (!from || from !== to) return {}
-    // Findings back, and talk between two of its agents: on an arc over or under the work line, in the room the layout
-    // left in the frame - never under a card (the user, 6 Nov).
-    if (arced(e)) {
-      const { source, target, turned, band, ring, into } = arcWay(e, graph.nodes, graph.edges, rect, frameOf)
-      return {
-        type: 'arc',
-        source,
-        target,
-        sourceHandle: null,
-        targetHandle: { top: 'found-in', foot: 'up-in', side: null }[into],
-        data: { ...data, findings: e.findings, loopBack: e.loopBack, band, ring, turned },
-      }
-    }
-    if (e.source === from) return { type: 'lane', sourceHandle: 'door-out', data }
-    return columnLine(e, s, t, data)
-  }
-  /** How a line of a team's frame, its door or a line across is drawn (`edges.tsx`); any other as React Flow draws it. */
   const lineOf = (e: GraphEdge): Partial<Edge> => {
     const [s, t] = [rect(e.source), rect(e.target)]
     const data: LineData = { messages: e.messages, last: e.last }
-    // To a discussion in the lane: from the member's frame - or the folded frame for it - (or over the turn), down the gap
-    // left of the lane.
-    if (e.member) {
-      const framed = memberFrame(e.source, frameOf, id => byId.get(id)?.kind)
-      return {
-        type: 'member',
-        data: { points: memberLine(rect(framed ?? e.source), !!framed, dragged(e.target) ?? t, above) },
-      }
-    }
-    // Round the cards and headers: talk across two frames, a frame's line that would run under a card.
-    const way = round[e.id]
-    if (way)
-      return {
-        type: 'member',
-        source: way.source,
-        target: way.target,
-        sourceHandle: null,
-        targetHandle: null,
-        data: { ...data, points: way.points, at: way.at, turned: way.turned },
-      }
-    // K-shared-bagli: to its card, where the layout found it room - else none.
     if (e.shared)
       return auto.lines[e.id]
-        ? { type: 'level', data: { line: auto.lines[e.id], colour: e.shared.colour, arm: !!e.shared.arm } }
+        ? { type: 'level', data: { line: auto.lines[e.id], colour: e.shared.colour } }
         : { hidden: true }
-    // A request between teams: frame to frame in the gap, past every other box (K-takimlar-arasi).
-    if (e.request) {
-      const others = graph.nodes
-        .filter(n => !n.parent && n.id !== e.source && n.id !== e.target && auto.positions[n.id])
-        .map(n => rect(n.id))
-      const line = requestLine(s, t, others, requestFrom(e, graph.edges))
-      return line
-        ? {
-            type: 'request',
-            sourceHandle: 'door-out',
-            targetHandle: 'door-in',
-            data: { line, label: e.request.label, title: e.request.title, open: e.request.open },
-          }
-        : { hidden: true }
-    }
-    // Into a frame: at its door - the line of the agent that opens its team, and any line from outside (`framed`).
-    // shortcut: findings from another frame come up beside the Orchestrator's door trunk and in at its door point, so
-    // they can read as the Orchestrator's; give them a door of their own if that is seen.
-    if (byId.get(e.target)?.kind === 'team')
-      return { type: 'lane', targetHandle: 'door-in', data: { ...data, findings: e.findings } }
-    return insideLine(e, s, t, data)
+    if ((e.talk || e.id.startsWith('waits:')) && stacked(s, t)) return { type: 'lane', targetHandle: 'side-in', data }
+    if (e.messages) return { type: 'lane', data }
+    return {}
   }
   // What is lit: the talk line whose words are shown, or the agent selected and its lines; the rest fades (W).
   // (A line of another turn's is not on this one.)
@@ -993,34 +756,13 @@ export function CanvasView({
     shown,
     graph.edges.find(e => e.id === hover && e.messages),
   )
-  const { lit, litNodes } = litOf(graph, byId, focus, lightId)
+  const { lit, litNodes } = litOf(graph, focus)
   const faded = (id: string): boolean => {
     const node = byId.get(id)
     return !!litNodes && !litNodes.has(id) && !(node?.parent && !faded(node.parent))
   }
-  // A dashed box round the agents of a team's steps at once, as the frame draws it: from the frame's corner.
-  const atOnce = (frame: GraphNode) =>
-    (frame.data as TeamData).columns.flatMap(({ ids, atOnce }) => {
-      const drawn = ids.filter(id => auto.positions[id]).map(rect)
-      if (!atOnce || drawn.length === 0) return []
-      const [corner, x, y] = [
-        rect(frame.id),
-        Math.min(...drawn.map(b => b.x)) - AT_ONCE_PAD,
-        Math.min(...drawn.map(b => b.y)) - AT_ONCE_HEAD,
-      ]
-      const [right, bottom] = [
-        Math.max(...drawn.map(b => b.x + b.width)) + AT_ONCE_PAD,
-        Math.max(...drawn.map(b => b.y + b.height)) + AT_ONCE_PAD,
-      ]
-      return [{ left: x - corner.x, top: y - corner.y, width: right - x, height: bottom - y }]
-    })
   // A box is as big as the layout made it; any other node is what was measured, or about a node's.
   const sizeOf = (id: string) => auto.sizes[id] ?? sizes[id] ?? { width: NODE_W, height: NODE_H }
-  // (A frame with its boxes of steps at once and whether a line leaves it.)
-  const dataOf = (n: GraphNode) => {
-    if (n.kind === 'team') return { ...n.data, boxes: atOnce(n) }
-    return { ...n.data }
-  }
   const nodes: Node[] = graph.nodes.map(n => {
     const sized = auto.sizes[n.id]
     const placed = dragged(n.id) ?? auto.positions[n.id] ?? { x: 0, y: 0 }
@@ -1030,7 +772,7 @@ export function CanvasView({
       type: n.kind,
       // A box may have become smaller since a node inside it was dragged.
       position: within ? keepInside(placed, sizeOf(n.id), within, FILES_HEAD) : placed,
-      data: dataOf(n),
+      data: { ...n.data },
       // A box the layout sized is exactly that big; nothing waits to be measured.
       measured: sized ?? sizes[n.id],
       ...(sized && { width: sized.width, height: sized.height }),
@@ -1041,36 +783,24 @@ export function CanvasView({
       ...standing(n),
       // One call that is selected shows on the tool node that lists it.
       selected: n.id === shown?.id,
-      // An agent or a talk line picked: what is not its fades, its frame a little.
-      ...(faded(n.id) && { className: n.kind === 'team' ? 'canvas-dim' : 'canvas-faded' }),
+      // An agent or a talk line picked: what is not its fades.
+      ...(faded(n.id) && { className: 'canvas-faded' }),
     }
   })
-  // The agents at a line's end: a frame's are its agents.
-  const endsOf = (id: string) =>
-    new Set(
-      byId.get(id)?.kind === 'team'
-        ? graph.nodes.flatMap(n => (n.team === id && n.agentId ? [n.agentId] : []))
-        : [byId.get(id)?.agentId ?? ''],
-    )
+  // The agent at a line's end.
+  const endsOf = (id: string) => new Set([byId.get(id)?.agentId ?? ''])
   const said = saidOn(state, talkEdge, shown, endsOf)
-  // (As its node calls it: the Lead the Orchestrator, a team's lead "<Team> lead".)
+  // (As its node calls it: the Lead the Orchestrator.)
   const nameOf = (agentId: string) => {
     const agent = state?.agents.find(a => a.id === agentId)
-    return agent ? titleOf(agent.name || agent.role_name, teams) : 'an agent'
+    return agent ? titleOf(agent.name || agent.role_name) : 'an agent'
   }
-  const frames = graph.nodes.filter(n => n.kind === 'team')
-  const framesOpen = frames.some(n => (n.data as GroupData).open)
   // Who talked with whom: each pair of ends its own colour, on its line and its 💬 (the user, 27 Oct).
   const talkHues = talkColours([...new Set(graph.edges.filter(e => e.talk && e.messages).map(pairOf))])
-  const whoOf = (id: string) => {
-    const node = byId.get(id)
-    return node?.kind === 'team' ? (node.data as TeamData).team : nameOf(node?.agentId ?? '')
-  }
-  // Who talked on a line, its 💬 says - where both ends are someone: a folded round (talk counted on a work line into it) is nobody.
+  const whoOf = (id: string) => nameOf(byId.get(id)?.agentId ?? '')
+  // Who talked on a line, its 💬 says - where both ends are someone.
   const whoOn = (e: GraphEdge) =>
-    [e.source, e.target].every(id => byId.get(id)?.agentId || byId.get(id)?.kind === 'team')
-      ? `${whoOf(e.source)} ↔ ${whoOf(e.target)}`
-      : undefined
+    [e.source, e.target].every(id => byId.get(id)?.agentId) ? `${whoOf(e.source)} ↔ ${whoOf(e.target)}` : undefined
   const edges: Edge[] = graph.edges
     .filter(e => !e.plan)
     .map(e => {
@@ -1100,27 +830,26 @@ export function CanvasView({
         label: drawn.type ? undefined : edgeLabel(e),
         // (a findings label in its line's colour: between two boxes close together, the label is most of the line)
         labelStyle: {
-          fill: e.findings !== undefined && !e.loopBack ? 'var(--warn)' : 'var(--muted)',
+          fill: e.findings !== undefined ? 'var(--warn)' : 'var(--muted)',
           fontSize: 'var(--text-kicker)',
         },
         // The canvas's own background (there is no --canvas: that drew the label on black).
         labelBgStyle: { fill: 'var(--bg)' },
-        // Which way the work, the findings and the talk go, in a team's frame.
+        // Which way the work, the findings and the talk go.
         ...(drawn.type &&
           drawn.type !== 'level' && {
             markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: colour },
           }),
         style: {
           // Findings handed on from the agent that found them: a dashed line in the warn colour. A file handed to an
-          // agent (slice 85b): dashed, in the accent. Talk in a team's frame, or across to another: in the team colour of
-          // the canvas's legend, dotted.
+          // agent (slice 85b): dashed, in the accent. Talk on a line of its own: in the talk colour of the canvas's
+          // legend, dotted.
           stroke: colour,
           strokeWidth: edgeWidth(e, lit, talking),
           ...(talking && { strokeLinecap: 'round' as const }),
           // A hand-off to a sub-agent reads differently from an agent's own output.
           // A member's line to its discussion: a finer, dotted line. An agent that waits for a file another
-          // holds: a thin dashed line to that agent, for as long as it waits. To a card: a team's line plain, an
-          // agent's (no team) and a contract's arm dotted.
+          // holds: a thin dashed line to that agent, for as long as it waits. To a card: an agent's dotted.
           strokeDasharray: edgeDash(e, talking),
         },
       }
@@ -1172,19 +901,6 @@ export function CanvasView({
           onSelect(null)
         }}
       />
-    )
-  /** R52: every team's frame folded to its one line, or opened again. */
-  const foldAllPanel = () =>
-    frames.length > 0 && (
-      <Panel position="bottom-right" className="canvas-fold-all">
-        <button
-          type="button"
-          className="btn btn-small"
-          onClick={() => remember(prev => ({ ...prev, ...Object.fromEntries(frames.map(n => [n.id, !framesOpen])) }))}
-        >
-          {framesOpen ? 'Fold all' : 'Open all'}
-        </button>
-      </Panel>
     )
   /** No node of the turn drawn: no message yet - the bee, once the conversation is read -, or no work of it on record. */
   const emptyNote = () =>
@@ -1260,10 +976,8 @@ export function CanvasView({
               onEdgeMouseLeave={() => setHover(null)}
               onNodeClick={(_, node) => {
                 const source = graph.nodes.find(n => n.id === node.id)
-                // (A frame's header's own buttons do what they do; the frame itself, or a card, lights the two: K-shared-bagli.)
-                if (source?.kind === 'team' || source?.kind === 'shared')
-                  return setLight({ id: node.id, under: selectedNow.current })
-                if (source?.kind === 'round') return // (its line's own button opens and folds it)
+                // (A card lights the two: K-shared-bagli.)
+                if (source?.kind === 'shared') return setLight({ id: node.id, under: selectedNow.current })
                 setTalk(null)
                 setLight(null)
                 // A closed box with something waiting for the user inside opens at one click.
@@ -1372,7 +1086,6 @@ export function CanvasView({
                 )}
               </Controls>
               {saidBox()}
-              {foldAllPanel()}
             </ReactFlow>
           </NodeActions.Provider>
         </ToggleGroup.Provider>

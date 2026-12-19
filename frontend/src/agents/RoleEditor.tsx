@@ -25,11 +25,9 @@ interface EditorProps extends Omit<
   | 'onRoleModels'
   | 'onFillAll'
   | 'onSaveFillAll'
-  | 'teams'
   | 'onPatch'
   | 'onHistory'
   | 'onActivity'
-  | 'teamActions'
   | 'categoryActions'
   | 'onOpenConversation'
   | 'onOpenTools'
@@ -43,11 +41,8 @@ interface EditorProps extends Omit<
   /** A new role's start: a copy of this one (decision 6). */
   copyOf?: Role
   onCancel?: () => void
-  /** A new role's category, or its team, from where it is added. */
+  /** A new role's category, from where it is added. */
   kind?: string
-  team?: string
-  /** A team's lead (slice 63a): named after its team, and goes only with it. */
-  teamLead?: boolean
   /** What its agents would run on now, as saved; undefined while read or where that failed. */
   runs?: RoleModel
   /** The reasoning levels its model (as saved) takes: see `Takes`. */
@@ -76,7 +71,6 @@ const startOf = (
   role: Role | null,
   from: Role | undefined,
   kind: string,
-  team: string | undefined,
   categories: NonNullable<EditorProps['categories']>,
 ): RoleValues =>
   from
@@ -99,14 +93,9 @@ const startOf = (
         context_window: from.context_window,
         skills: from.skills,
         inside_cli: from.inside_cli,
-        ...(!role && team && { teams: [team] }),
       }
     : // (Build, where the user has not deleted it; else the first category.)
-      {
-        ...EMPTY,
-        kind: categories.some(one => one.key === kind) ? kind : (categories[0]?.key ?? kind),
-        ...(team && { teams: [team] }),
-      }
+      { ...EMPTY, kind: categories.some(one => one.key === kind) ? kind : (categories[0]?.key ?? kind) }
 
 /** A limit's field as it opens: the number kept, or empty for none. */
 const textOf = (limit: number | null | undefined) => (limit ? String(limit) : '')
@@ -128,14 +117,12 @@ export function RoleEditor({
   at,
   copyOf,
   kind = 'build',
-  team,
-  teamLead = false,
   categories = [],
   off,
 }: EditorProps) {
-  // A copy is filled from its role (decision 6), named "<name> copy"; its teams are not.
+  // A copy is filled from its role (decision 6), named "<name> copy".
   const from = role ?? copyOf
-  const [values, setValues] = useState<RoleValues>(startOf(role, from, kind, team, categories))
+  const [values, setValues] = useState<RoleValues>(startOf(role, from, kind, categories))
   const isLead = !!role?.builtin && role.name === 'Lead'
   const uses = usesOf(values, isLead)
   const [busy, setBusy] = useState(false)
@@ -211,7 +198,7 @@ export function RoleEditor({
           Reset to default
         </button>
       )}
-      {role && !role.builtin && !teamLead && (
+      {role && !role.builtin && (
         <button
           type="button"
           className="btn btn-danger"
@@ -225,7 +212,7 @@ export function RoleEditor({
   )
   return (
     <form className="role-editor" onSubmit={submit}>
-      <RoleWhat role={role} values={values} set={set} teamLead={teamLead} categories={categories} />
+      <RoleWhat role={role} values={values} set={set} categories={categories} />
       <Section title="Model" id="role-part-model">
         {/* One card for each question; choosing which model clears the other choices' fields. */}
         <ModelCards
@@ -236,7 +223,6 @@ export function RoleEditor({
           uses={uses}
           pick={pick}
           isLead={isLead}
-          teamLead={teamLead}
           providers={providers}
           onModels={onModels}
           onFacts={onFacts}
@@ -254,14 +240,7 @@ export function RoleEditor({
       </Section>
       <RoleLimits at={at} tokens={tokens} setTokens={setTokens} maxTokens={maxTokens} />
       <Section title="This role will">
-        <RoleSummary
-          values={values}
-          teamLead={teamLead}
-          categories={categories}
-          uses={uses}
-          providers={providers}
-          maxTokens={maxTokens}
-        />
+        <RoleSummary values={values} categories={categories} uses={uses} providers={providers} maxTokens={maxTokens} />
       </Section>
       {error && (
         <div role="alert" className="alert">
@@ -278,13 +257,11 @@ function RoleWhat({
   role,
   values,
   set,
-  teamLead,
   categories,
 }: {
   role: Role | null
   values: RoleValues
   set: SetValues
-  teamLead: boolean
   categories: NonNullable<EditorProps['categories']>
 }) {
   return (
@@ -296,8 +273,7 @@ function RoleWhat({
           id="role-name"
           className="input"
           value={values.name}
-          // (A team's lead is named after its team: the team is renamed.)
-          readOnly={role?.builtin || teamLead}
+          readOnly={role?.builtin}
           onChange={e => set({ name: e.target.value })}
         />
       </div>
@@ -315,20 +291,17 @@ function RoleWhat({
           The Orchestrator reads it to pick the role.
         </span>
       </div>
-      {/* A team's lead is in no category: it is its team's. */}
-      {!teamLead && (
-        <div className="field">
-          <label htmlFor="role-kind">Category</label>
-          <select id="role-kind" className="input" value={values.kind} onChange={e => set({ kind: e.target.value })}>
-            {!categories.some(one => one.key === values.kind) && <option value={values.kind}>{values.kind}</option>}
-            {categories.map(one => (
-              <option key={one.key} value={one.key}>
-                {one.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      <div className="field">
+        <label htmlFor="role-kind">Category</label>
+        <select id="role-kind" className="input" value={values.kind} onChange={e => set({ kind: e.target.value })}>
+          {!categories.some(one => one.key === values.kind) && <option value={values.kind}>{values.kind}</option>}
+          {categories.map(one => (
+            <option key={one.key} value={one.key}>
+              {one.name}
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="field">
         <label htmlFor="role-instructions">Instructions</label>
         <textarea
@@ -468,14 +441,12 @@ const runsOn = (values: RoleValues, uses: Uses, providers: Provider[]) =>
 
 function RoleSummary({
   values,
-  teamLead,
   categories,
   uses,
   providers,
   maxTokens,
 }: {
   values: RoleValues
-  teamLead: boolean
   categories: NonNullable<EditorProps['categories']>
   uses: Uses
   providers: Provider[]
@@ -488,12 +459,7 @@ function RoleSummary({
   return (
     <div className="role-summary" aria-live="polite">
       <p>
-        be called <b>{values.name.trim() || '…'}</b>
-        {!teamLead && (
-          <>
-            , in <b>{kindName(categories, values.kind)}</b>
-          </>
-        )}
+        be called <b>{values.name.trim() || '…'}</b>, in <b>{kindName(categories, values.kind)}</b>
       </p>
       <p>
         run on <b>{where}</b>

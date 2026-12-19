@@ -72,13 +72,9 @@ import type {
   Category,
   Usage,
   Budget,
-  Team,
   RolesActivity,
   RolesHistory,
-  Recipe,
-  RecipeDraft,
   BacklogDraft,
-  Recipes,
   Story,
   TodoTree,
   TodoTreeAdded,
@@ -86,11 +82,8 @@ import type {
 } from '../api/types'
 import type { RoleValues } from '../agents/AgentsPage'
 import type { RoleChange } from '../agents/RolePanel'
-import type { ReadyAdded, RecipeActions } from '../agents/RecipesTab'
-import type { TeamActions } from '../agents/TeamsBoard'
 import type { MemoryActions } from '../memory/memoryActions'
 import type { CategoryActions } from '../agents/RoleLibrary'
-import type { TeamsChange } from '../agents/ChatTeams'
 import type { ModelChoice } from '../models/ModelPicker'
 import type { OfferedModels } from '../models/ModelNameInput'
 import type { NewProvider, ProviderChange } from '../models/ModelsPage'
@@ -113,7 +106,7 @@ export type { BranchSaid }
 /** The tabs of the chat panel. */
 export type ChatTab = 'Chat' | 'Talk' | 'Notes'
 
-export interface AppStore extends TeamActions, RecipeActions, CategoryActions, MemoryActions {
+export interface AppStore extends CategoryActions, MemoryActions {
   ready: boolean
   /** Why the first load failed, if it did. */
   loadError: string | null
@@ -128,8 +121,7 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   /** Read the conversations again: what the list says of each is as old as its last reading. */
   loadConversations(): Promise<void>
   roles: Role[]
-  /** The teams of roles (slice 62), and the roles' categories (63b), read with the roles. */
-  teams: Team[]
+  /** The roles' categories (63b), read with the roles. */
   categories: Category[]
   providers: Provider[]
   conv: ConvState | null
@@ -318,11 +310,11 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   setModelChoice(choice: ModelChoice): Promise<void>
   /** Role edits; each throws ApiError with the server's reason. */
   saveRole(roleId: string, values: RoleValues): Promise<void>
-  /** Answers with the role made (a stage's "New role…" puts it in that stage). */
+  /** Answers with the role made. */
   createRole(values: RoleValues): Promise<Role>
   deleteRole(roleId: string): Promise<void>
   resetRole(roleId: string): Promise<void>
-  /** A role's kind, on / off or teams, changed at once. Throws ApiError. (A team's changes: `TeamActions`.) */
+  /** A role's kind or on / off, changed at once. Throws ApiError. */
   patchRole(roleId: string, change: RoleChange): Promise<void>
   /** What the Agents page draws from the record, and a role's latest jobs. Each throws ApiError. */
   roleActivity(): Promise<RolesActivity>
@@ -475,12 +467,6 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   setChatFolders(lists: { also_in: string[]; read_in: string[] }): Promise<void>
   /** The part of the folder's map the open chat's agents work in (K-buyuk-proje); null: all of it. Throws ApiError with why not. */
   setChatPart(part: string | null): Promise<void>
-  /** The open chat's teams (slice 84b): who picks them, and the user's rows in Manual. Throws ApiError with why not. */
-  setChatTeams(change: TeamsChange): Promise<void>
-  /** Stop one of the open chat's teams (slice 84b-2): its agents stop at their next step. Throws ApiError. */
-  stopTeam(teamId: string): Promise<void>
-  /** Finish now on one of its teams' looped recipe (batch-17): its work to Ready for you. Throws ApiError. */
-  finishTeam(teamId: string): Promise<void>
   /** Answer a question an agent is waiting on. Throws ApiError. */
   answerQuestion(questionId: string, answer: string): Promise<void>
   /** "Decided for you" (K-vekil-karar): OK to what the Lead answered for you (an old row's). Throws ApiError. */
@@ -701,7 +687,6 @@ export const useApp = create<AppStore>()((set, get) => {
     projectId: null,
     conversations: [],
     roles: [],
-    teams: [],
     categories: [],
     providers: [],
     conv: null,
@@ -1037,12 +1022,8 @@ export const useApp = create<AppStore>()((set, get) => {
     browseFolders: path => api.post<FolderBrowse>('/folders/browse', path ? { path } : {}),
 
     async loadRoles() {
-      const [roles, teams, categories] = await Promise.all([
-        api.get<Role[]>('/roles'),
-        api.get<Team[]>('/teams'),
-        api.get<Category[]>('/categories'),
-      ])
-      set({ roles, teams, categories })
+      const [roles, categories] = await Promise.all([api.get<Role[]>('/roles'), api.get<Category[]>('/categories')])
+      set({ roles, categories })
     },
 
     // (Each answers the categories as they are now.)
@@ -1286,74 +1267,6 @@ export const useApp = create<AppStore>()((set, get) => {
       await api.patch(`/roles/${roleId}`, change)
       await get().loadRoles()
     },
-
-    async createTeam(name) {
-      await api.post('/teams', { name })
-      await get().loadRoles()
-    },
-
-    async changeTeam(teamId, change) {
-      await api.patch(`/teams/${teamId}`, change)
-      await get().loadRoles()
-    },
-
-    async deleteTeam(teamId) {
-      await api.delete(`/teams/${teamId}`)
-      await get().loadRoles()
-    },
-
-    async addStage(teamId, name) {
-      await api.post(`/teams/${teamId}/stages`, { name })
-      await get().loadRoles()
-    },
-
-    async changeStage(teamId, stageId, change) {
-      await api.patch(`/teams/${teamId}/stages/${stageId}`, change)
-      await get().loadRoles()
-    },
-
-    async orderStages(teamId, order) {
-      await api.put(`/teams/${teamId}/stages`, { order })
-      await get().loadRoles()
-    },
-
-    async deleteStage(teamId, stageId) {
-      await api.delete(`/teams/${teamId}/stages/${stageId}`)
-      await get().loadRoles()
-    },
-
-    // (Its teams change too: the roles are read again with the teams.)
-    async placeRole(teamId, roleId, stageId) {
-      await api.put(`/teams/${teamId}/roles/${roleId}`, { stage_id: stageId })
-      await get().loadRoles()
-    },
-
-    recipes: projectId =>
-      api.get<Recipes>(
-        projectId ? `/recipes?project_id=${projectId}${inChat(get()).replace('?', '&')}` : `/recipes${inChat(get())}`,
-      ),
-
-    saveRecipe: (recipe, body, projectId) =>
-      recipe === null
-        ? api.post<Recipe>(projectId ? `/projects/${projectId}/recipes` : '/recipes', body)
-        : api.put<Recipe>(
-            recipe.project_id
-              ? `/projects/${recipe.project_id}/recipes/${encodeURIComponent(recipe.file ?? '')}`
-              : `/recipes/${recipe.id}`,
-            body,
-          ),
-
-    async deleteRecipe(recipe) {
-      await api.delete(
-        recipe.project_id
-          ? `/projects/${recipe.project_id}/recipes/${encodeURIComponent(recipe.file ?? '')}`
-          : `/recipes/${recipe.id}`,
-      )
-      await get().loadRoles()
-    },
-    bringBackRecipes: names => api.post<ReadyAdded>('/recipes/ready', { names }).finally(() => get().loadRoles()),
-
-    draftRecipe: text => api.post<RecipeDraft>('/recipes/draft', { text, conversation_id: openChatId(get()) }),
 
     roleActivity: () => api.get<RolesActivity>('/roles/activity'),
     roleHistory: days => api.get<RolesHistory>(`/roles/history?days=${days}`),
@@ -1882,27 +1795,6 @@ export const useApp = create<AppStore>()((set, get) => {
       const conv = get().conv
       if (!conv) return
       const saved = await api.patch<Conversation>(`/conversations/${conv.conversation.id}`, { part })
-      set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
-    },
-
-    async setChatTeams(change) {
-      const conv = get().conv
-      if (!conv) return
-      const saved = await api.patch<Conversation>(`/conversations/${conv.conversation.id}`, change)
-      set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
-    },
-
-    async stopTeam(teamId) {
-      const conv = get().conv
-      if (!conv) return
-      const saved = await api.post<Conversation>(`/conversations/${conv.conversation.id}/teams/${teamId}/stop`, {})
-      set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
-    },
-
-    async finishTeam(teamId) {
-      const conv = get().conv
-      if (!conv) return
-      const saved = await api.post<Conversation>(`/conversations/${conv.conversation.id}/teams/${teamId}/finish`, {})
       set(s => (s.conv?.conversation.id === saved.id ? { conv: { ...s.conv, conversation: saved } } : s))
     },
 

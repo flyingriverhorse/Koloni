@@ -83,10 +83,9 @@ export function TurnCard({
   latest = false,
   wordsEnd = false,
 }: Props) {
-  const teams = useApp(s => s.teams)
   // (Whole answer reads a step's words while the next step is written: the ■ stays with the step still heard.)
   const said = useVoice(s => saidOf(state, run, s.speaking))
-  const name = titleOf(lead?.name || 'Agent', teams)
+  const name = titleOf(lead?.name || 'Agent')
   const { model, why } = modelOf(lead)
   const at = lastAt(state, run, lead)
   const over = summary !== null

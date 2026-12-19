@@ -1,9 +1,7 @@
-import { AGENT_STATUS, SUMMARISING, titleOf } from '../agents/agentStatus'
+import { SUMMARISING, titleOf } from '../agents/agentStatus'
 import { failureText } from '../agents/failure'
 import { isOwnSubAgent } from '../agents/ownWork'
-import type { Agent, ChatTeam, ChatTeamState, Run, SharedFile, Team, View } from '../api/types'
-import { type TeamRequest, askerOf, lineLabel, requestsOf, shortWhat, standsLine } from '../agents/teamRequests'
-import { chatColours, filesOf, rowTokens, tokensLine, turnTeams } from '../agents/teamRun'
+import type { Agent, Run, SharedFile, View } from '../api/types'
 import { talkOf } from '../chat/TalkRow'
 import { pendingMerge } from '../changes/copies'
 import { waitLine } from '../claims/claims'
@@ -16,9 +14,6 @@ import { turnOf } from './turns'
 import { shown } from '../chat/attachments'
 import { firstLine } from '../chat/chatLine'
 import { outputCards } from './outputs'
-import { evolveSpine, roundsOf } from './evolveSpine'
-import { type JudgeData, judgeNodes } from './judgeNode'
-import { workForks } from './workForks'
 import { liveKind } from '../agents/liveLine'
 import { type SharedData, sharedColumn } from './sharedColumn'
 
@@ -26,18 +21,13 @@ export type NodeKind =
   | 'request'
   | 'agent'
   | 'discussion'
-  // K-shared-bagli: what a team (or an agent, or everyone) shared, noted and remembered - a card by it.
+  // K-shared-bagli: what an agent (or everyone) shared, noted and remembered - a card by it.
   | 'shared'
   // A plan turn's plan (slice 49): a small node after its request.
   | 'plan'
-  // A chat team's recipe in the turn (slice 84b-2): a frame around its agents.
-  | 'team'
   // A file the user attached to the turn's message (slice 85b), beside its request; past FOLD_FILES of them, a box of them.
   | 'attachment'
   | 'files'
-  // The user's (4 Nov): an earlier round of a step in a team's frame, as one line - its agents under it once opened.
-  | 'round'
-  | 'judge' // 0.1.12: the Judge asked at a pick of a step's candidates (`judgeNode`).
 
 /** More files than these on a message are one box, "N files", folded until the user opens it. */
 export const FOLD_FILES = 4
@@ -81,8 +71,6 @@ export interface AgentData extends GroupData {
   /** What the agent is called in its turn: its role, numbered when there are several. */
   name: string
   parentId: string | null
-  /** Its team's colour, a strip on its left, when it works for a chat team's recipe (slice 84b-2). */
-  colour?: string
   /** Where this agent's model steps went; null when not on record. */
   provider: string | null
   modelId: string | null
@@ -103,14 +91,10 @@ export interface AgentData extends GroupData {
   signStopped: boolean
   /** What its report found (`findingsLine`): by role on its line, each finding in `detail`; null: its report said nothing of findings. */
   findings: { line: string; detail: string } | null
-  /** A finished agent of a step's newest round, where the step had rounds before: one line, its name and how it ended. */
-  chip?: { said: string; colour: string }
   /** What it spent, where its provider counts so: "0.45 AI credits", "2 premium requests"; none: not counted. */
   spent?: string | null
   /** The first line of its question that waits for your answer, under the pointer on its state (0.1.4); none: it asks nothing. */
   asks?: string
-  /** 0.1.12: its step's pick took its work, and whose word it was ("picked by you"); none: not picked. */
-  picked?: string
 }
 
 export interface DiscussionData {
@@ -131,47 +115,6 @@ export interface PlanData {
   by: string | null
 }
 
-/** A chat team's recipe in a turn (slice 84b-2): the frame around its agents. Folded only by the user. */
-export interface TeamData extends GroupData {
-  teamId: string
-  team: string
-  recipe: string
-  colour: string
-  /** How the row stands (not `status`: the canvas follows what is at work, and a frame is all of its team). */
-  stands: ChatTeamState['status']
-  why: string | null
-  steps: ChatTeamState['steps']
-  /** K-rol-cogul: by step id, "Coder ×2" for each role the step's last pass opened more than one of. */
-  many?: Record<string, string[]>
-  /** Its agents' reported tokens, as said ("41k tokens + –"). */
-  tokens: string
-  /** The Lead: where the frame stands, folded. */
-  parentId: string | null
-  /**
-   * What it holds, by node id, in the columns of its work line, left to right - `atOnce`: a group of its recipe's, whose
-   * steps run at once (a dashed box); none: laid out as a tree.
-   */
-  columns: { ids: string[]; atOnce: boolean; rounds?: string[][] }[]
-  /** B-101: framed by its roles, on the canvas only (`byRoles`): nothing to stop or finish. */
-  byRoles?: boolean
-  /** Those dashed boxes, from its corner, as the canvas laid them out; set where it is drawn. */
-  boxes?: { left: number; top: number; width: number; height: number }[]
-}
-
-/**
- * A step's earlier round in a team's frame (the user's, 4 Nov): "Round 2 · 4 reviewed" and "2 blocking", or "Coder, Coder 2"
- * and "✓ 2"; `result` is '' where nothing of it is known.
- */
-export interface RoundData extends GroupData {
-  said: string
-  result: string
-  colour: string
-  /** A round of an Evolve (the owner's, 11 Dec): its spine comes into its line (`evolveSpine`), a row's gap over its cards. */
-  evolve?: boolean
-  /** An Evolve's newest round: its line over its cards, where the spine comes in - it folds nothing. */
-  newest?: boolean
-}
-
 export interface GraphNode {
   id: string
   kind: NodeKind
@@ -182,10 +125,6 @@ export interface GraphNode {
   agentId?: string
   /** The group node it sits inside: its agent, or a sub-agent of the CLI's own. */
   parent?: string
-  /** The team frame an agent is drawn in (slice 84b-2): not a box it sits inside, but folded with it. */
-  team?: string
-  /** An agent of a step's earlier round: that round's line, which it is folded into. */
-  round?: string
   /** When a discussion began: laid out in that order (layout.ts). */
   at?: string
   data:
@@ -195,9 +134,6 @@ export interface GraphNode {
     | SharedData
     | Record<string, never>
     | PlanData
-    | JudgeData
-    | TeamData
-    | RoundData
     | AttachmentData
     | GroupData
 }
@@ -211,8 +147,6 @@ export interface GraphEdge {
   spawn?: boolean
   /** Two agents that are not parent and child, joined only because they talked. */
   talk?: boolean
-  /** A member of a discussion in the lane (between teams): its line is drawn from its frame (`memberLine`), and keeps its agent to light it. */
-  member?: boolean
   /** From a file the user attached to an agent it was handed to (slice 85b). */
   handed?: boolean
   /** How many messages the two agents sent each other. */
@@ -220,22 +154,12 @@ export interface GraphEdge {
   /** The last thing said on a talk line, short, and when. */
   last?: string
   lastAt?: string
-  /** The agent that opens a team's agents, to the door of the team's frame (K-canvas-dili). */
-  door?: boolean
-  /** The work line in a team's frame: from its door, step to step in its recipe's order. */
-  work?: boolean
-  /** Talk between agents of two teams: agent to agent, out of each frame by its side, in the margin beside them (`crossTalk`). */
-  cross?: boolean
   /** From an agent that waits for a file to the agent that holds it. */
   waits?: boolean
   /** From the agent whose report had findings to the one they were handed to: how many. */
   findings?: number
-  /** tuval-kontrol-dongusu (the recipe case): findings handed back inside a recipe's frame - its own loop, drawn grey. */
-  loopBack?: boolean
-  /** A request between teams (K-takimlar-arasi): one short line from frame to frame, its label; open while it is at work. */
-  request?: { label: string; open: boolean; title: string; calls: string[] }
-  /** K-shared-bagli: a team's (or an agent's) line to its card, in its colour; a contract's arm from its request's line. */
-  shared?: { colour: string; dotted?: boolean; arm?: string }
+  /** K-shared-bagli: an agent's line to its card, in its colour. */
+  shared?: { colour: string; dotted?: boolean }
   /**
    * From an approved plan down to the Lead of its work turn - what it carries out -, or from a plan turn's message down
    * to its plan: not a flow - one short straight dashed line.
@@ -348,8 +272,8 @@ function toolNow(agent: Agent, state: ConvState): string | null {
   return doing && summary !== call.name ? doing + summary.slice(call.name.length) : summary
 }
 
-/** What an agent is doing right now, read off its own records (`teams`: to name a team's lead as its node does). */
-export function activityOf(agent: Agent, run: Run, state: ConvState, teams: Team[]): string {
+/** What an agent is doing right now, read off its own records. */
+export function activityOf(agent: Agent, run: Run, state: ConvState): string {
   const status = statusOf(agent, run, state)
   if (status === 'waiting_approval' && wonders(agent, state)) return 'Waits for your answer'
   if (status === 'waiting_approval' || status === 'proposed') return 'Waits for your approval'
@@ -359,8 +283,8 @@ export function activityOf(agent: Agent, run: Run, state: ConvState, teams: Team
   // Only so many agents work at once; this one is next.
   if (agent.status === 'queued') return 'Waiting for a slot'
   // For a file another agent holds, until that one's work is done.
-  if (status === 'blocked') return waitLine(agent, state.conversation.id, teams) ?? 'waits for a file'
-  if (status === 'waiting') return waitingFor(agent, run, state, teams)
+  if (status === 'blocked') return waitLine(agent, state.conversation.id) ?? 'waits for a file'
+  if (status === 'waiting') return waitingFor(agent, run, state)
   if (status === 'running') return workingOn(agent, state)
   return endedAs(agent, status)
 }
@@ -378,22 +302,17 @@ function talkWait(agent: Agent, run: Run, state: ConvState): string | null {
   return member.status === 'left' ? 'Left the discussion' : 'Waiting for its turn to speak'
 }
 
-/** What a waiting agent waits for: its turn's discussion, another team, a reply, a sub-agent - each called as its node is. */
-function waitingFor(agent: Agent, run: Run, state: ConvState, teams: Team[]): string {
+/** What a waiting agent waits for: its turn's discussion, a reply, a sub-agent - each called as its node is. */
+function waitingFor(agent: Agent, run: Run, state: ConvState): string {
   const talk = talkWait(agent, run, state)
   if (talk !== null) return talk
-  const child = state.agents.findLast(a => a.parent_agent_id === agent.id && OPEN.has(a.status))
   // Waiting for a reply to a message, or for a sub-agent it opened.
-  // Waiting for another team's answer (K-takimlar-arasi): at its request, or once its own work is done.
-  const request = requestsOf(state, run.id).findLast(
-    r => r.from?.id === agent.id && (r.stands === 'waits' || r.stands === 'at work'),
-  )
-  if (request && (request.stands === 'waits' || !child)) return `Waiting for ${request.to}`
+  const child = state.agents.findLast(a => a.parent_agent_id === agent.id && OPEN.has(a.status))
   const asked = state.toolCalls.findLast(
     t => t.agent_id === agent.id && t.name === 'message_agent' && t.status === 'running',
   )
-  if (asked) return `Waiting for ${titleOf(talkOf(asked).to, teams) || 'a reply'}`
-  return child ? `Waiting for ${titleOf(child.name || child.role_name, teams)}` : 'Waiting for a sub-agent'
+  if (asked) return `Waiting for ${titleOf(talkOf(asked).to) || 'a reply'}`
+  return child ? `Waiting for ${titleOf(child.name || child.role_name)}` : 'Waiting for a sub-agent'
 }
 
 /** While an agent is at work: since when, the tokens it wrote, its tier or model (a lead's turn's, from before models were per agent). */
@@ -441,176 +360,8 @@ function summaryOf(tools: number, commands: number, files: number, subAgents = 0
 /** How much of the last thing said a talk line shows. */
 const LAST_CHARS = 32
 
-/** A chat team's row of a turn, with how it stands. */
-type RanRow = ChatTeam & { state: ChatTeamState }
-
-/** A team at the end of its recipe, for the user or done: "done · 4 files · 2 rounds · 41k tokens". */
-function doneLine(state: ConvState, row: RanRow): string {
-  // A loop's count is on each step it went back over (R116): the most of them, not their sum.
-  // shortcut: two loops over different steps are counted as the longer one; add them if seen.
-  const rounds = Math.max(0, ...row.state.steps.map(step => step.round))
-  // B-126: what a command wrote is on record only once taken in - the count leaves it out till then.
-  const ran =
-    row.state.status !== 'in' && state.commands.some(c => c.started_at && row.state.agents.includes(c.agent_id))
-  const files = plural(filesOf(state, row), 'file') + (ran ? " · commands' changes, if any, counted at Take in" : '')
-  const parts = ['done', files, ...(rounds ? [plural(rounds, 'round') + ' back'] : [])]
-  return [...parts, tokensLine(rowTokens(state.agents, row.state.agents))].join(' · ')
-}
-
-const AT_END: ReadonlySet<ChatTeamState['status']> = new Set(['ready', 'done', 'in'])
-// G1.2: a team ready with findings left (it says why) is not at its end.
-const atEnd = ({ status, why }: ChatTeamState) => AT_END.has(status) && !(status === 'ready' && why)
-
-/**
- * B-101: a chat whose teams have no recipe has no row of a turn's (nothing runs them on the server): its turn's agents
- * are framed by the teams their roles are in - each by the first of the chat's teams it is in, a helper with the agent
- * that opened it. On the canvas only: nothing to stop or take in.
- */
-function byRoles(state: ConvState, run: Run, teams: Team[]): RanRow[] {
-  if (state.conversation.teams_mode === 'none') return []
-  const rows = state.conversation.teams.flatMap(row =>
-    teams.filter(team => team.id === row.team_id).map(team => ({ row, team, agents: [] as string[] })),
-  )
-  // (K-takimlar-arasi: what a team's lead opened, and all under it, is of its team - a Coder Backend's lead opened is
-  // Backend's, though the Web app comes first and has a Coder too; app/agent.py `_team_of`. A lead only where it runs
-  // its team: beside another team, and on.)
-  const ledBy = (agent: Agent): (typeof rows)[number] | undefined => {
-    const opener = state.agents.find(a => a.id === agent.parent_agent_id)
-    if (!opener) return undefined
-    return (
-      rows.find(({ team }) => rows.length > 1 && team.lead_on && team.lead.name === opener.role_name) ?? ledBy(opener)
-    )
-  }
-  for (const agent of state.agents.filter(a => a.run_id === run.id && a.depth > 0)) {
-    const own =
-      ledBy(agent) ??
-      rows.find(({ team }) => team.roles.includes(agent.role_name) || team.lead.name === agent.role_name)
-    ;(own ?? rows.find(one => one.agents.includes(agent.parent_agent_id ?? '')))?.agents.push(agent.id)
-  }
-  const status =
-    run.status === 'running' || run.status === 'waiting_approval' ? ('running' as const) : ('done' as const)
-  return rows
-    .filter(one => one.agents.length > 0)
-    .map(({ row, team, agents }) => ({
-      ...row,
-      state: {
-        run_id: run.id,
-        team: team.name,
-        // (A recipe chosen for it ran in no row of this turn: its team's roles were opened by the Orchestrator itself.)
-        recipe: row.no_recipe || !(row.recipe_id ?? team.default_recipe_id) ? '' : RECIPE_NOT_USED,
-        status,
-        why: null,
-        steps: [],
-        agents,
-        ended_ready: null,
-        passes: [],
-      },
-    }))
-}
-
-/** What a team's frame says where a recipe is chosen for it and its turn ran none (k-tarif-2: it said "no recipe"). */
-export const RECIPE_NOT_USED = 'recipe chosen, not used in this answer'
-
-/** Agents that are no part of what a step did: failed, stopped, declined, cut off by a restart. */
-const ENDED_BADLY = new Set<Agent['status']>(['failed', 'cancelled', 'rejected', 'interrupted'])
-
-const blockingOf = (agent: Agent) => agent.findings?.filter(f => f.blocking !== false).length ?? 0
-
-/**
- * An earlier round of a step, on its one line: "Round 2 · 4 reviewed" and "2 blocking" where its agents reported findings,
- * else who ran it and how many finished - "Round 1 · Coder, Coder 2" and "✓ 2"; then how many ended badly. Only what is on record.
- * `agentIds`: its pass; `drawn`: its nodes, its agents' helpers too. `live`: its turn still runs - once it is over
- * nothing in it waits for the user (K-takim-tur, R185: a card left "proposed" on the page kept a done round open).
- */
-function roundData(state: ConvState, agentIds: string[], drawn: GraphNode[], n: number, live: boolean): RoundData {
-  const ran = state.agents.filter(a => agentIds.includes(a.id))
-  const reviewed = ran.filter(a => a.findings)
-  const blocking = reviewed.reduce((sum, a) => sum + blockingOf(a), 0)
-  const done = ran.filter(a => a.status === 'completed').length
-  const bad = [...ENDED_BADLY].flatMap(status => {
-    const count = ran.filter(a => a.status === status).length
-    return count ? [`${count} ${ENDED[status]!.toLowerCase()}`] : []
-  })
-  const names = drawn.flatMap(node =>
-    node.agentId && agentIds.includes(node.agentId) ? [(node.data as AgentData).name] : [],
-  )
-  const said = `Round ${n + 1} · ${reviewed.length ? `${reviewed.length} reviewed` : names.join(', ')}`
-  const groups = drawn.map(node => node.data as GroupData)
-  return {
-    said,
-    result: [reviewed.length ? `${blocking} blocking` : done ? `✓ ${done}` : '', ...bad].filter(Boolean).join(' · '),
-    colour: blocking || bad.length ? 'var(--warn)' : 'var(--ok)',
-    inside: drawn.length,
-    summary: said,
-    attention: live && groups.some(group => group.attention),
-    finished: !live || groups.every(group => group.finished),
-    open: true,
-  }
-}
-
-/** A finished agent of a step's newest round, the step having had rounds before: its chip - how it ended, nothing more. */
-function chipOf(data: AgentData, agent: Agent | undefined): void {
-  if (!agent || !data.finished || data.attention) return
-  const blocking = blockingOf(agent)
-  if (agent.status !== 'completed')
-    data.chip = { said: ENDED[agent.status]!.toLowerCase(), colour: AGENT_STATUS[agent.status][1] }
-  else
-    data.chip = blocking ? { said: `${blocking} blocking`, colour: 'var(--warn)' } : { said: '✓', colour: 'var(--ok)' }
-}
-
-function teamData(state: ConvState, row: RanRow, colour: string, parentId: string | null): TeamData {
-  const { team, recipe, status, why, steps, agents } = row.state
-  const now = steps.find(step => step.state === 'now')
-  const round = now?.round ? ` · round ${now.round + 1}` : ''
-  const finished = atEnd(row.state)
-  return {
-    teamId: row.team_id,
-    team,
-    recipe: recipe || 'no recipe',
-    colour,
-    stands: status,
-    why: why ?? null,
-    steps,
-    // Only a role step drawn more than one (`draws`), by those of its last pass that did not fail, stop or go unopened.
-    // shortcut: Ask for changes on a part right after itself adds to its last pass (`recipe_run.opened`): counted at most
-    // what it draws; count by round if that is seen. (After a loop went round, its round set back to 0, it is a pass of
-    // its own: counted alone, and drawn as the step's newest round.)
-    many: Object.fromEntries(
-      steps.map(step => {
-        const pass = row.state.passes.findLast(one => one.part === step.id)?.agents ?? []
-        const went = state.agents.filter(agent => pass.includes(agent.id) && !ENDED_BADLY.has(agent.status))
-        return [
-          step.id,
-          Object.entries(step.draws ?? {}).flatMap(([role, most]) => {
-            const count = Math.min(most, went.filter(agent => agent.role_name === role).length)
-            return count > 1 ? [`${role} ×${count}`] : []
-          }),
-        ]
-      }),
-    ),
-    tokens: tokensLine(rowTokens(state.agents, agents)),
-    parentId,
-    columns: [],
-    inside: agents.length,
-    // (In with the copy though it ended early, B-84: why it ended is kept.)
-    summary: finished
-      ? doneLine(state, row) + (why ? ` · ${why}` : '')
-      : status === 'running'
-        ? `${steps.length ? `at ${now?.name ?? 'its start'}${round}` : 'at work'}${why ? ' · ' + why : ''}`
-        : `${status}${why ? ': ' + why : ''}`,
-    attention: status === 'ready',
-    finished,
-    open: true,
-  }
-}
-
-/**
- * `teams`: every team there is, by its roles - a chat whose teams have no recipe has its turns' agents framed by them
- * (B-101), on the canvas only.
- */
 export function deriveGraph(
   state: ConvState,
-  teams: Team[] = [],
   shared: SharedFile[] = [],
   outputs: View[] = [],
 ): { nodes: GraphNode[]; edges: GraphEdge[] } {
@@ -618,8 +369,6 @@ export function deriveGraph(
   const edges: GraphEdge[] = []
   const link = (source: string, target: string, active: boolean, spawn = false) =>
     edges.push({ id: `${source}>${target}`, source, target, active, ...(spawn && { spawn }) })
-  // Agents whose spawn line a team frame's door or work line stands for.
-  const unspawned = new Set<string>()
 
   // A spawn call that opened an agent is drawn as that agent, not as a tool call.
   const opened = new Set(state.agents.map(a => a.tool_call_id))
@@ -642,37 +391,15 @@ export function deriveGraph(
     const attached = requestNodes(state, run, request, turn, requestId, nodes, edges)
     approvedPlan(state, run, nodes, edges)
 
-    // A chat team's recipe run in this turn (slice 84b-2): its frame comes before the agents in it (`foldGraph`). As
-    // the turn left it (B-107).
-    const ran = turnTeams(state, run.id)
-    const between = requestsOf(state, run.id)
-    const frameOf = new Map<string, { id: string; colour: string }>()
-    const frames = teamFrames(state, run, ran, teams, frameOf, nodes)
-
-    // A turn still queued has no agent yet: only its request is shown.
+    // A turn still queued has no agent yet: only its request is shown. (An old chat's teams and recipe steps are not
+    // read: its agents are a tree under the Orchestrator, as any.)
     for (const agent of state.agents.filter(a => a.run_id === run.id && !kolonis.has(`agent:${a.id}`)))
-      agentNodes(state, run, agent, nodes, link, { teams, opened, frameOf, request, requestId })
-
-    // K-canvas-dili (W): the agent that opens a team's agents - the Lead - reaches them at their frame's door, and in the
-    // frame the work goes left to right in its recipe's order: one fork into each pass of a step, one join out of it,
-    // drawn instead of the spawn lines. A loop back is no work line (its findings are). A helper keeps its spawn line.
-    for (const row of frames) workLines(state, run, row, nodes, edges, unspawned)
-    judgeNodes(run, frames, nodes, edges)
-    evolveSpine(
-      nodes.filter(n => n.kind === 'team' && n.runId === run.id),
-      nodes,
-      edges,
-    )
-
-    // K-takimlar-arasi: a request between teams is one short line from the asker's frame to the asked lead's; who asked
-    // whom is on their badges. Several from one frame to another are one line (on one place, their labels stacked): each
-    // way it stood, counted; every one in full on its title.
-    askLines(between, frameOf, edges)
+      agentNodes(state, run, agent, nodes, link, { opened, request, requestId })
 
     handedLines(attached, nodes, edges)
 
-    // K-shared-bagli: what the turn's teams (or agents) shared, noted and remembered - one column right of them.
-    const column = sharedColumn(state, run, numbers.get(run.id) ?? null, nodes, edges, shared)
+    // K-shared-bagli: what the turn's agents shared, noted and remembered - one column right of them.
+    const column = sharedColumn(state, run, numbers.get(run.id) ?? null, nodes, shared)
     nodes.push(...column.nodes)
     edges.push(...column.edges)
     // K-belge-ciktilari: what each agent made, a card by its box.
@@ -680,50 +407,14 @@ export function deriveGraph(
     nodes.push(...made.nodes)
     edges.push(...made.edges)
   }
-  sharedPlaces(state, nodes, edges, teams)
-  agentLines(state, nodes, edges, unspawned)
+  discussionPlaces(state, nodes, edges)
+  agentLines(state, nodes, edges)
   // (Drawn, laid out and picked as the turn they are: a comparison's sides as its first side's.)
   for (const node of nodes) node.runId = laterSides.get(node.runId) ?? node.runId
-  const drawn = (e: GraphEdge) =>
-    !(e.spawn && unspawned.has(e.target)) && !kolonis.has(e.source) && !kolonis.has(e.target)
-  loopsBack(nodes, edges)
-  return { nodes, edges: framed(nodes, edges.filter(drawn)) }
-}
-
-/** Findings handed back inside one recipe's frame: its own loop (`GraphEdge.loopBack`). */
-function loopsBack(nodes: GraphNode[], edges: GraphEdge[]) {
-  const teamOf = new Map(nodes.map(n => [n.id, n.team]))
-  for (const e of edges)
-    if (e.findings !== undefined && teamOf.get(e.source) && teamOf.get(e.source) === teamOf.get(e.target))
-      e.loopBack = true
+  return { nodes, edges: edges.filter(e => !kolonis.has(e.source) && !kolonis.has(e.target)) }
 }
 
 type Link = (source: string, target: string, active: boolean, spawn?: boolean) => void
-
-/** The frames of a turn's teams, each put before its agents and put down for them in `frameOf`; returns the rows framed. */
-function teamFrames(
-  state: ConvState,
-  run: Run,
-  ran: RanRow[],
-  teams: Team[],
-  frameOf: Map<string, { id: string; colour: string }>,
-  nodes: GraphNode[],
-): RanRow[] {
-  const colours = chatColours(state)
-  const lead = state.agents.find(a => a.run_id === run.id && a.depth === 0)
-  // (A team not started has no agents to frame.)
-  const frames = [
-    ...ran.filter(one => one.state.status !== 'waiting'),
-    ...(ran.length ? [] : byRoles(state, run, teams)),
-  ]
-  for (const row of frames) {
-    const frame = { id: `team:${run.id}:${row.team_id}`, colour: colours.get(row.team_id)! }
-    for (const id of row.state.agents) frameOf.set(id, frame)
-    const data = { ...teamData(state, row, frame.colour, lead?.id ?? null), byRoles: !ran.length }
-    nodes.push({ id: frame.id, kind: 'team', runId: run.id, refId: row.team_id, data })
-  }
-  return frames
-}
 
 /** A dashed line from each file attached to a turn's request to the agents it was handed to, where they are drawn. */
 function handedLines(attached: ConvState['attachments'], nodes: GraphNode[], edges: GraphEdge[]) {
@@ -835,15 +526,11 @@ function agentNodes(
   nodes: GraphNode[],
   link: Link,
   {
-    teams,
     opened,
-    frameOf,
     request,
     requestId,
   }: {
-    teams: Team[]
     opened: Set<string | null>
-    frameOf: Map<string, { id: string; colour: string }>
     request: ConvState['messages'][number] | undefined
     requestId: string
   },
@@ -868,15 +555,14 @@ function agentNodes(
 
   const data: AgentData = {
     role: agent.role_name,
-    name: titleOf(agent.name || agent.role_name, teams),
+    name: titleOf(agent.name || agent.role_name),
     parentId: agent.parent_agent_id,
-    colour: frameOf.get(agent.id)?.colour,
     provider: agent.provider_name,
     // Its own model; a lead from before models were per agent has its turn's.
     modelId: agent.model_id ?? (agent.depth === 0 ? run.model_id : null),
     modelFrom: agent.model_from ?? null,
     status,
-    activity: activityOf(agent, run, state, teams),
+    activity: activityOf(agent, run, state),
     asks: askedLine(agent, state),
     ...liveOf(agent, run, status),
     sign: agent.sign,
@@ -888,197 +574,12 @@ function agentNodes(
     finished: status in ENDED,
     open: true,
   }
-  nodes.push({
-    id: agentId,
-    kind: 'agent',
-    runId: run.id,
-    refId: agent.id,
-    agentId: agent.id,
-    team: frameOf.get(agent.id)?.id,
-    data,
-  })
+  nodes.push({ id: agentId, kind: 'agent', runId: run.id, refId: agent.id, agentId: agent.id, data })
   if (agent.parent_agent_id) link(`agent:${agent.parent_agent_id}`, agentId, OPEN.has(agent.status), true)
   else if (request) link(requestId, agentId, run.status === 'running')
 }
 
-/** A team frame's door and work lines, and how its agents are laid out in it. */
-function workLines(
-  state: ConvState,
-  run: Run,
-  row: RanRow,
-  nodes: GraphNode[],
-  edges: GraphEdge[],
-  unspawned: Set<string>,
-) {
-  const frame = `team:${run.id}:${row.team_id}`
-  // (Not those KOLONİ opened for an old chat's Checked: not drawn.)
-  const mine = new Set(
-    row.state.agents.filter(
-      id => state.agents.some(a => a.id === id && a.run_id === run.id) && nodes.some(n => n.id === `agent:${id}`),
-    ),
-  )
-  const parentOf = (id: string) => state.agents.find(a => a.id === id)?.parent_agent_id ?? ''
-  const roots = [...mine].filter(id => !mine.has(parentOf(id)))
-  if (roots.length === 0) return
-  const passes = row.state.passes
-    .map(pass => ({
-      at: row.state.steps.findIndex(step => step.id === pass.part),
-      agents: pass.agents.filter(id => mine.has(id)),
-    }))
-    .filter(pass => pass.agents.length > 0)
-  const heads = roots.filter(id => !passes.some(pass => pass.agents.includes(id)))
-  const at = (id: string) => `agent:${id}`
-  const open = (id: string) => state.agents.some(a => a.id === id && OPEN.has(a.status))
-  for (const id of passes.length ? [...heads, ...passes.flatMap(pass => pass.agents)] : roots) unspawned.add(at(id))
-  edges.push({
-    id: `door:${parentOf(roots[0])}>${frame}`,
-    source: at(parentOf(roots[0])),
-    target: frame,
-    active: row.state.status === 'running',
-    door: true,
-  })
-  workForks(frame, { roots, heads, passes }, open, edges, at => row.state.steps[at]?.rounds != null)
-  // Laid out so: its lead, then a column for each step, its passes one under the other; a helper under the agent
-  // that opened it. (Its passes not known - a row from before, no recipe - it is laid out as a tree.)
-  if (passes.length === 0) return
-  const columns: TeamData['columns'] = [
-    { ids: heads, atOnce: false },
-    ...row.state.steps.map((step, i) => ({
-      ids: passes.filter(pass => pass.at === i).flatMap(pass => pass.agents),
-      atOnce: step.group,
-    })),
-  ]
-    .map(column => ({ ...column, ids: column.ids.map(at) }))
-    .filter(column => column.ids.length > 0)
-  if (columns.length === 0) return
-  const helped = new Map<string, number>()
-  for (const id of [...mine].filter(one => !columns.some(column => column.ids.includes(at(one))))) {
-    const opener = at(parentOf(id))
-    const { ids } = columns.find(one => one.ids.includes(opener)) ?? columns[columns.length - 1]
-    helped.set(opener, (helped.get(opener) ?? 0) + 1)
-    const after = ids.indexOf(opener)
-    ids.splice(after < 0 ? ids.length : after + helped.get(opener)!, 0, at(id))
-  }
-  foldRounds(state, run, row, frame, passes, columns, nodes)
-  ;(nodes.find(n => n.id === frame)!.data as TeamData).columns = columns
-}
-
-/**
- * A round's line (`foldRounds`), before its agents in `nodes` and at the head of its `ids`: what it folds - not an Evolve's
- * newest round's (`newest`), which folds nothing -, by its step's id and its place (`n`).
- */
-function roundLine(
-  state: ConvState,
-  of: {
-    run: Run
-    frame: string
-    step?: string
-    pass: { agents: string[] }
-    newest: boolean
-    live: boolean
-    evolve: boolean
-  },
-  { ids, n }: { ids: string[]; n: number },
-  drawn: GraphNode[],
-  nodes: GraphNode[],
-) {
-  // By its step's id: what the user opened or folded stays with it, whatever columns are drawn before it.
-  const id = `round:${of.frame}:${of.step}:${n}`
-  if (!of.newest) for (const node of drawn) node.round = id
-  const counted = of.pass.agents.filter(one => ids.includes(`agent:${one}`))
-  const data = roundData(state, counted, drawn, n, of.live)
-  // (Before its agents: what is folded comes after what folds it - `foldGraph`.)
-  const first = nodes.findIndex(node => ids.includes(node.id))
-  const line = { id, kind: 'round' as const, runId: of.run.id, refId: of.run.id, team: of.frame }
-  nodes.splice(first < 0 ? nodes.length : first, 0, {
-    ...line,
-    data: of.evolve ? { ...data, evolve: true, newest: of.newest } : data,
-  })
-  ids.unshift(id)
-}
-
-function foldRounds(
-  state: ConvState,
-  run: Run,
-  row: RanRow,
-  frame: string,
-  passes: { at: number; agents: string[] }[],
-  columns: TeamData['columns'],
-  nodes: GraphNode[],
-) {
-  const at = (id: string) => `agent:${id}`
-  // The user's (4 Nov): a step that ran more than once - a loop's rounds - shows each earlier round (its pass, and the
-  // helpers its agents opened) as one line, its agents under it once opened; the newest in full, its finished agents
-  // chips. A step that ran once is as before. (A loop to itself - K-evrim's candidates - is a pass a round: B-391.) An
-  // Evolve's rounds (the owner's, 11 Dec) each have their line, its newest's too - over its cards, folding nothing: where
-  // its spine comes into each round (`evolveSpine`) -, its first round too; its cards side by side.
-  for (const column of columns) {
-    const ran = passes.filter(pass => pass.agents.some(id => column.ids.includes(at(id))))
-    const evolve = ran.length > 0 && row.state.steps[ran[0].at]?.rounds != null
-    const rounds = roundsOf(column.ids, ran)
-    if (rounds.length < (evolve ? 1 : 2)) continue
-    const live = run.status === 'running' || run.status === 'waiting_approval'
-    for (const [i, round] of rounds.entries()) {
-      const drawn = nodes.filter(node => round.ids.includes(node.id))
-      const newest = i === rounds.length - 1
-      if (newest && rounds.length > 1)
-        for (const node of drawn)
-          chipOf(
-            node.data as AgentData,
-            state.agents.find(a => a.id === node.agentId),
-          )
-      const pass = ran[round.n]
-      const of = { run, frame, step: row.state.steps[pass.at]?.id, pass, newest, live, evolve }
-      if (!newest || evolve) roundLine(state, of, round, drawn, nodes)
-    }
-    column.ids = rounds.flatMap(round => round.ids)
-    column.rounds = rounds.map(round => round.ids)
-  }
-}
-
-/** The lines of requests between a turn's teams. */
-function askLines(between: TeamRequest[], frameOf: Map<string, { id: string; colour: string }>, edges: GraphEdge[]) {
-  const ways = new Map<string, TeamRequest[]>()
-  for (const request of between) {
-    const [from, to] = [frameOf.get(request.from?.id ?? ''), frameOf.get(request.lead?.id ?? '')]
-    if (from && to && from.id !== to.id)
-      ways.set(`${from.id}>${to.id}`, [...(ways.get(`${from.id}>${to.id}`) ?? []), request])
-  }
-  for (const [way, asks] of ways) {
-    const [source, target] = way.split('>')
-    const open = asks.some(r => r.stands === 'waits' || r.stands === 'at work')
-    const labels = asks.map(lineLabel)
-    const count = (one: string) => labels.filter(l => l === one).length
-    const label = [...new Set(labels)].map(one => (count(one) > 1 ? `${one} ×${count(one)}` : one)).join(' · ')
-    const title = asks.map(r => `${askerOf(r)} → ${r.to}: ${shortWhat(r.what, 80)} - ${standsLine(r)}`).join('\n')
-    edges.push({
-      id: `ask:${asks[0].call.id}`,
-      source,
-      target,
-      active: open,
-      request: { label, open, title, calls: asks.map(r => r.call.id) },
-    })
-  }
-}
-
-/** The shared places: discussions, each joined to its members (`teams`: a team's lead named as its box is). */
-function sharedPlaces(state: ConvState, nodes: GraphNode[], edges: GraphEdge[], teams: Team[]) {
-  discussionPlaces(state, nodes, edges, teams)
-}
-
-// The frame all these agents are drawn in, as a node's `team`; none where they are not all in one.
-const frameOfAll = (nodes: GraphNode[], agentIds: string[]): { team?: string } => {
-  const teams = new Set(agentIds.map(id => nodes.find(n => n.id === `agent:${id}`)?.team))
-  const [team] = teams
-  return teams.size === 1 && team ? { team } : {}
-}
-// In a frame laid out by its work line, a shared place stands at the head of its members' column.
-const headOfColumn = (nodes: GraphNode[], place: string, team: string | undefined, agentIds: string[]) =>
-  (nodes.find(n => n.id === team)?.data as TeamData | undefined)?.columns
-    .find(column => agentIds.some(id => column.ids.includes(`agent:${id}`)))
-    ?.ids.unshift(place)
-
-function discussionPlaces(state: ConvState, nodes: GraphNode[], edges: GraphEdge[], teams: Team[]) {
+function discussionPlaces(state: ConvState, nodes: GraphNode[], edges: GraphEdge[]) {
   // A discussion is a shared place: one node, joined to everyone who takes part.
   // (In the order they began: the lane of them, layout's, reads top down.)
   for (const discussion of [...state.discussions].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
@@ -1086,10 +587,6 @@ function discussionPlaces(state: ConvState, nodes: GraphNode[], edges: GraphEdge
     if (!nodes.some(n => n.id === `agent:${discussion.agent_id}`)) continue
     const speaker = speakerOf(state, discussion)
     const said = state.discussionPosts.filter(p => p.discussion_id === discussion.id && p.kind === 'said' && !p.passed)
-    const members = discussion.members.map(m => m.agent_id)
-    const framed = frameOfAll(nodes, members)
-    // Not in one frame, in a turn with frames: in the lane (layout.ts). (In a turn with none, by its opener as before.)
-    const laned = !framed.team && nodes.some(n => n.kind === 'team' && n.runId === discussion.run_id)
     nodes.push({
       id,
       kind: 'discussion',
@@ -1100,15 +597,12 @@ function discussionPlaces(state: ConvState, nodes: GraphNode[], edges: GraphEdge
       data: {
         topic: discussion.topic.slice(0, 140),
         line: discussionLine(discussion),
-        members: discussion.members.map(m => nameIn(state, m.agent_id, teams)),
-        last: said.slice(-2).map(p => ({ who: nameIn(state, p.agent_id, teams), text: p.content.slice(0, 90) })),
-        speaking: speaker ? nameIn(state, speaker.id, teams) : null,
+        members: discussion.members.map(m => nameIn(state, m.agent_id)),
+        last: said.slice(-2).map(p => ({ who: nameIn(state, p.agent_id), text: p.content.slice(0, 90) })),
+        speaking: speaker ? nameIn(state, speaker.id) : null,
         running: discussion.status === 'running',
       },
-      // Among one team's agents only, it is drawn in their frame, its lines too.
-      ...framed,
     })
-    headOfColumn(nodes, id, framed.team, members)
     for (const member of discussion.members) {
       const source = `agent:${member.agent_id}`
       if (!nodes.some(n => n.id === source)) continue
@@ -1118,20 +612,19 @@ function discussionPlaces(state: ConvState, nodes: GraphNode[], edges: GraphEdge
         target: id,
         active: speaker?.id === member.agent_id,
         talk: true,
-        ...(laned && { member: true }),
       })
     }
   }
 }
 
 /** The lines between agents: talk, findings handed on, and waiting for a file. */
-function agentLines(state: ConvState, nodes: GraphNode[], edges: GraphEdge[], unspawned: Set<string>) {
+function agentLines(state: ConvState, nodes: GraphNode[], edges: GraphEdge[]) {
   const drawn = new Set(nodes.map(n => n.id))
-  talkLines(state, drawn, edges, unspawned)
+  talkLines(state, drawn, edges)
   waitLines(state, drawn, edges)
 }
 
-function talkLines(state: ConvState, drawn: Set<string>, edges: GraphEdge[], unspawned: Set<string>) {
+function talkLines(state: ConvState, drawn: Set<string>, edges: GraphEdge[]) {
   // Who talked with whom - a message and its reply: counted on the spawn line a parent and child already share, and
   // drawn as a line of its own between any other two, with the last thing said.
   for (const message of state.channelMessages) {
@@ -1146,23 +639,14 @@ function talkLines(state: ConvState, drawn: Set<string>, edges: GraphEdge[], uns
       edges.push({ id: `findings:${message.id}`, source: from, target: to, active: fixing, findings })
       continue
     }
-    saidBetween(message, from, to, edges, unspawned)
+    saidBetween(message, from, to, edges)
   }
 }
 
 /** A message or a reply between two agents' boxes (`from`, `to`): counted on the line they share, or a line of its own. */
-function saidBetween(
-  message: ConvState['channelMessages'][number],
-  from: string,
-  to: string,
-  edges: GraphEdge[],
-  unspawned: Set<string>,
-) {
-  // (Two a team's work line joins: on that line, not a second one on the same way.)
+function saidBetween(message: ConvState['channelMessages'][number], from: string, to: string, edges: GraphEdge[]) {
   const between = edges.find(
-    e =>
-      ((e.spawn && !unspawned.has(e.target)) || e.work || e.messages) &&
-      ((e.source === from && e.target === to) || (e.source === to && e.target === from)),
+    e => (e.spawn || e.messages) && ((e.source === from && e.target === to) || (e.source === to && e.target === from)),
   )
   const first =
     message.content
@@ -1192,62 +676,5 @@ function waitLines(state: ConvState, drawn: Set<string>, edges: GraphEdge[]) {
     const [from, to] = [`agent:${agent.id}`, `agent:${wait?.agent_id}`]
     if (!wait || !drawn.has(from) || !drawn.has(to)) continue
     edges.push({ id: `waits:${from}>${to}`, source: from, target: to, active: false, waits: true })
-  }
-}
-
-/**
- * B-97: no line runs out of a team's frame. A line between a frame's agent and the rest goes to the frame's door
- * instead: talk with the agent that opens the team is counted on the door line, a file handed in, findings from
- * outside, a discussion's line come to the door - one line for the same way. Talk between two frames runs agent to
- * agent, out by their sides (`cross`).
- */
-function framed(nodes: GraphNode[], edges: GraphEdge[]): GraphEdge[] {
-  const byId = new Map(nodes.map(n => [n.id, n]))
-  // A node's frame: its own, or its box's.
-  const frameOf = (id: string): string | undefined => {
-    const node = byId.get(id)
-    return node?.team ?? (node?.parent ? frameOf(node.parent) : undefined)
-  }
-  const kept: GraphEdge[] = []
-  // The lines kept by their way, and by what they are: talk, findings or any other.
-  const ways = new Map<string, GraphEdge>()
-  const keep = (e: GraphEdge) => {
-    kept.push(e)
-    ways.set(`${lineKind(e)}:${e.source}>${e.target}`, e)
-  }
-  for (const e of edges) {
-    const [from, to] = [frameOf(e.source), frameOf(e.target)]
-    // (A lane discussion's member keeps its agent, to light it; CanvasView draws it from its frame.)
-    const ends = [byId.get(e.source)?.kind, byId.get(e.target)?.kind]
-    if (from === to || e.member || ends.includes('team')) keep(e)
-    else if (e.messages && from && to) keep({ ...e, cross: true })
-    else doorLine(e, from ?? e.source, to ?? e.target, ways, keep)
-  }
-  return kept
-}
-
-const lineKind = (e: GraphEdge) => (e.door || e.messages ? 'talk' : e.findings !== undefined ? 'findings' : 'line')
-
-/** A line drawn to a frame's door (`source`, `target`: its ends as drawn): kept, or added up on the one kept for the same way (`ways`). */
-function doorLine(
-  e: GraphEdge,
-  source: string,
-  target: string,
-  ways: Map<string, GraphEdge>,
-  keep: (e: GraphEdge) => void,
-) {
-  // (Talk goes either way: on the door line too.)
-  const same =
-    ways.get(`${lineKind(e)}:${source}>${target}`) ?? (e.messages ? ways.get(`talk:${target}>${source}`) : undefined)
-  if (!same) keep({ ...e, source, target })
-  else {
-    if (e.messages)
-      Object.assign(
-        same,
-        { messages: (same.messages ?? 0) + e.messages },
-        (e.lastAt ?? '') >= (same.lastAt ?? '') && { last: e.last, lastAt: e.lastAt },
-      )
-    if (e.findings !== undefined) same.findings = (same.findings ?? 0) + e.findings
-    same.active ||= e.active
   }
 }

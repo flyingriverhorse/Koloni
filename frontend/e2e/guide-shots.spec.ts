@@ -20,7 +20,6 @@ import {
   putAppBack,
   repoProject,
 } from './helpers'
-import { judgedTurn } from './judge-turn'
 import { APP_URL, PROJECT_DIR, REPO_ROOT } from './paths.mjs'
 
 // (The app's settings outlive the spec - 0.1.11: what it changed is put back for the specs after it.)
@@ -136,85 +135,6 @@ test('an approval card in Ready for you', async ({ page }) => {
   await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'Run once' }).click()
   await expect(chat.getByText('The tests pass.')).toBeVisible({ timeout: 15_000 })
 })
-
-// (0.2.0: no Ready for you at a team's end - the e2e project is a folder inside the checkout's repository, where git holds
-// no branch: the lead works in the project itself, as 84b2. take-in.png and videos/take-in.* wait for the branch card's
-// own picture.)
-test('a team on the canvas', async ({ page, request }) => {
-  test.setTimeout(60_000)
-  const id = await openFreshConversation(page, { leadWrites: false })
-  // One step, by the Coder, then "ask me, then in" (as 84b2-recipe-run).
-  const RECIPE = 'Build only (guide)'
-  const graph = {
-    version: 1,
-    steps: [{ id: 'build', name: 'Build it', who: { role: 'Coder' } }],
-    ends: [{ id: 'end', then: 'in' }],
-    arrows: [
-      { from: 'start', to: 'build' },
-      { from: 'build', to: 'end' },
-    ],
-  }
-  await request.post('/api/recipes', { headers: OWN, data: { name: RECIPE, graph } })
-  const recipe = ((await (await request.get('/api/recipes')).json()).recipes as { id: string; name: string }[]).find(
-    r => r.name === RECIPE,
-  )
-  const web = ((await (await request.get('/api/teams')).json()) as { id: string; name: string }[]).find(
-    t => t.name === 'Web app',
-  )
-  await setProject(page, { spawn_approval: 'never' })
-  const set = await request.patch(`/api/conversations/${id}`, {
-    headers: OWN,
-    data: { permission_mode: 'full_auto', teams_mode: 'manual', teams: [{ team_id: web!.id, recipe_id: recipe!.id }] },
-  })
-  expect(set.ok()).toBe(true)
-  const file = path.join(PROJECT_DIR, 'recipe84-guide.txt')
-  try {
-    await page.getByLabel('Message', { exact: true }).fill('build it by the recipe, 84b2 guide')
-    await page.getByRole('button', { name: 'Send', exact: true }).click()
-    const frame = page.locator('.team-frame')
-    await expect(frame.getByRole('list', { name: `${RECIPE}: its steps` })).toContainText('Build it ✓', {
-      timeout: 20_000,
-    })
-    // (The chat put away, and the turn drawn larger: it fits to a width where its words are too small to read.)
-    await page.getByRole('button', { name: 'Hide chat' }).click()
-    await settled(page)
-    for (let times = 0; times < 3; times++) await page.locator('.react-flow__controls-zoomin').click()
-    await settled(page)
-    await picture(page, 'team-canvas')
-  } finally {
-    rmSync(file, { force: true })
-  }
-})
-
-/** The fake model the Fast tier's first while `then` runs, as on a machine set up: Full auto's judge has a model to
- *  ask, and Settings says so. */
-async function withFastJudge(page: Page, then: () => Promise<void>) {
-  type Local = { id: string; models: { name: string }[] }
-  const local: Local = (await (await page.request.get('/api/providers')).json()).find(
-    (one: { name: string }) => one.name === 'Local',
-  )
-  const tiered = [...local.models.filter(one => one.name !== 'fake-qwen'), { name: 'fake-qwen', tier: 'fast' }]
-  const models = async (data: unknown[]) =>
-    expect(
-      (await page.request.patch(`/api/providers/${local.id}`, { headers: OWN, data: { models: data } })).ok(),
-    ).toBe(true)
-  await models(tiered)
-  try {
-    await then()
-  } finally {
-    await models(local.models)
-  }
-}
-
-/** A Settings section's More opened, `shown` in it: clicked again while it is not open (a click as the section is drawn
- *  again was lost once). */
-async function openMore(form: Locator, shown: Locator) {
-  const more = form.getByRole('button', { name: /^More( limits)? ·/ })
-  await expect(async () => {
-    if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
-    await expect(shown).toBeVisible({ timeout: 1000 })
-  }).toPass()
-}
 
 test('the Models, Settings › When you’re asked and Knowledge pages', async ({ page }) => {
   await openFreshConversation(page)
@@ -561,7 +481,7 @@ test('the Chats page: each chat’s cell and line, and Now', async ({ page, requ
   await expect(list.getByRole('button', { name: /^Say hello/ })).toContainText('Done · not seen', { timeout: 20_000 })
   const now = list.getByRole('complementary', { name: 'Now this project' })
   await expect(now).toContainText('1 thing waits for your word')
-  // (\d: a chat of a spec before, its turn ended after its page closed - the team's Take in -, is not seen either.)
+  // (\d: a chat of a spec before, its turn ended after its page closed, is not seen either.)
   await expect(now).toContainText(/\d chats? ended where you have not looked since\./)
   // (Its "Done" on the bell first: the picture the same each time.)
   await expect(page.locator('.topbar').getByRole('button', { name: /^Notifications, \d+ new$/ })).toBeVisible({
@@ -750,58 +670,6 @@ test.describe('the guide’s videos', () => {
     })
   })
 
-  test('a team at work on the canvas', async ({ page, browser, request }) => {
-    test.setTimeout(90_000)
-    const id = await openFreshConversation(page, { leadWrites: false })
-    const RECIPE = 'Build only (guide)'
-    const graph = {
-      version: 1,
-      steps: [{ id: 'build', name: 'Build it', who: { role: 'Coder' } }],
-      ends: [{ id: 'end', then: 'in' }],
-      arrows: [
-        { from: 'start', to: 'build' },
-        { from: 'build', to: 'end' },
-      ],
-    }
-    await request.post('/api/recipes', { headers: OWN, data: { name: RECIPE, graph } })
-    const recipe = ((await (await request.get('/api/recipes')).json()).recipes as { id: string; name: string }[]).find(
-      r => r.name === RECIPE,
-    )
-    const web = ((await (await request.get('/api/teams')).json()) as { id: string; name: string }[]).find(
-      t => t.name === 'Web app',
-    )
-    await setProject(page, { spawn_approval: 'never' })
-    const set = await request.patch(`/api/conversations/${id}`, {
-      headers: OWN,
-      data: {
-        permission_mode: 'full_auto',
-        teams_mode: 'manual',
-        teams: [{ team_id: web!.id, recipe_id: recipe!.id }],
-      },
-    })
-    expect(set.ok()).toBe(true)
-    // (take-in's video waits for the branch card's own: no Ready for you at the end here, as 'a team on the canvas'.)
-    try {
-      await video(browser, 'team', async (shown, poster) => {
-        await beat(shown, 500)
-        await shown
-          .getByLabel('Message', { exact: true })
-          .pressSequentially('build it by the recipe, 84b2 video', { delay: 40 })
-        await shown.getByRole('button', { name: 'Send', exact: true }).click()
-        await beat(shown, 500)
-        await shown.getByRole('button', { name: 'Hide chat' }).click()
-        await expect(shown.locator('.team-frame').getByRole('list', { name: `${RECIPE}: its steps` })).toContainText(
-          'Build it ✓',
-          { timeout: 20_000 },
-        )
-        await settled(shown)
-        await poster()
-      })
-    } finally {
-      rmSync(path.join(PROJECT_DIR, 'recipe84-video.txt'), { force: true })
-    }
-  })
-
   test('Ready for you: what waits in two chats, answered from the panel and the page', async ({ page, browser }) => {
     test.setTimeout(90_000)
     for (const words of ['run the tests, the shop', 'run the tests, the blog']) {
@@ -839,7 +707,7 @@ test.describe('the guide’s videos', () => {
   })
 })
 
-// --- 0.1.6 (proven finish, gone with Checked): the level menu and Settings, and the recipe editor ---------------
+// --- 0.1.6 (proven finish, gone with Checked): the level menu and Settings ------------------------------------------
 test.describe('proven finish (0.1.6)', () => {
   test('the level menu; what The app’s Agents had, where it is', async ({ page }) => {
     await openFreshConversation(page)
@@ -877,19 +745,6 @@ test.describe('proven finish (0.1.6)', () => {
       await expect(agents.getByLabel('New preferences from your words')).toBeVisible()
     })
   })
-
-  test('the recipe editor: Evolve attached to a step - its comb chosen, its panel open', async ({ page }) => {
-    await openFreshConversation(page)
-    await page.getByRole('button', { name: 'Agents', exact: true }).click()
-    await page.getByRole('tab', { name: 'Recipes' }).click()
-    await page
-      .locator('.recipe-list')
-      .getByRole('button', { name: /^Evolve/ })
-      .click()
-    await page.getByRole('button', { name: /^Evolve on Try it three ways:/ }).click()
-    await expect(page.getByRole('complementary', { name: 'Evolve on Try it three ways' })).toBeVisible()
-    await picture(page, 'recipe-evolve-attached')
-  })
 })
 
 // --- 0.1.12, Candidates and Evolve from the chat (docs/use/candidates.md) -------------------------------------------------
@@ -923,23 +778,8 @@ test.describe('Candidates from the chat (0.1.12)', () => {
     await settled(page)
     await picture(page, 'candidates-order')
   })
-
-  test('the Judge on the canvas: asked at a pick no number separates', async ({ page, request }) => {
-    test.setTimeout(120_000)
-    const putBack = await judgedTurn(page, request)
-    try {
-      await page.getByRole('button', { name: 'Hide chat' }).click()
-      await settled(page)
-      for (let times = 0; times < 2; times++) await page.locator('.react-flow__controls-zoomin').click()
-      await settled(page)
-      await picture(page, 'candidates-judge')
-    } finally {
-      await putBack()
-    }
-  })
 })
 
-// (Last: its project, a repository in a temp folder, is listed on the Project page and Memory of the pictures before it.)
 test('talking while agents work: the answer ends, the Coder works on, the line over the chat', async ({ page }) => {
   // (0.2.0, as 92: the Coder goes on after the answer on a git branch of its own - in a project that is a repository)
   const root = repoProject('shots-92')

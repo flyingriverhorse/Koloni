@@ -2,7 +2,6 @@ import { X } from '@phosphor-icons/react'
 import { type KeyboardEvent as KeyEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
 import { errorText } from '../api/client'
-import type { Team } from '../api/types'
 import { WaitRow } from '../backlog/BacklogPage'
 import { count, since } from '../board/columns'
 import { type RequestHandlers, WaitingCard, WaitingList } from '../chat/MessageList'
@@ -72,11 +71,11 @@ function handlersOf(
  * Where a row comes from, in words: its agent as the screen calls it ("for" it on KOLONİ's own card about it, which it does
  * not ask: `koloniAbout`), and chat (and folder), or the list it is on.
  */
-function fromOf(item: ReadyItem, folder: (projectId: string | null) => string | undefined, teams: Team[]): string {
+function fromOf(item: ReadyItem, folder: (projectId: string | null) => string | undefined): string {
   if (item.what === 'task') return 'To-do'
   if (item.what === 'memory') return item.suggestion ? 'Memory · for your preferences' : 'Memory'
   const agent = item.state.agents.find(a => a.id === item.row.agentId)
-  const name = agent && titleOf(agent.name || agent.role_name, teams)
+  const name = agent && titleOf(agent.name || agent.role_name)
   const where = item.source === 'other' ? folder(item.state.conversation.project_id) : undefined
   return [name && (koloniAbout(item.row) ? `for ${name}` : `${name} asks`), `“${item.state.conversation.title}”`, where]
     .filter(Boolean)
@@ -174,9 +173,8 @@ function ReadyRow({
   off?: boolean
 }) {
   const projects = useApp(s => s.projects)
-  const teams = useApp(s => s.teams)
   const chat = chatOf(item)
-  const from = fromOf(item, projectId => projects.find(p => p.id === projectId)?.name, teams)
+  const from = fromOf(item, projectId => projects.find(p => p.id === projectId)?.name)
   return (
     // (Each row a group named by where it is from: their buttons told apart.)
     <li

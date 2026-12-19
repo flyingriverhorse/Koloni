@@ -1112,8 +1112,8 @@ test("the top bar's readings are of the providers the chat's roles would run on:
     { role: 'Coder', provider_name: 'Claude Code', asks_how_hard: null },
   ]
   const roles = [
-    { name: 'Lead', builtin: true, enabled: true, teams: [] },
-    { name: 'Coder', builtin: false, enabled: true, teams: [] },
+    { name: 'Lead', builtin: true, enabled: true },
+    { name: 'Coder', builtin: false, enabled: true },
   ]
   const providers = [
     { id: 'p-local', name: 'Local' },
@@ -1122,7 +1122,6 @@ test("the top bar's readings are of the providers the chat's roles would run on:
   ]
   const said: Record<string, unknown> = {
     '/api/roles': roles,
-    '/api/teams': [],
     '/api/categories': [],
     '/api/providers': providers,
     [`/api/roles/models?conversation_id=${conversation.id}`]: rows,
@@ -1158,8 +1157,7 @@ test("the top bar's readings are of the providers the chat's roles would run on:
 test('another chat opened on providers read already asks /health nothing: the reading on show is its; the poll and another provider ask', async () => {
   const rows = [{ role: 'Coder', provider_name: 'Claude Code', asks_how_hard: null }]
   const said: Record<string, unknown> = {
-    '/api/roles': [{ name: 'Coder', builtin: false, enabled: true, teams: [] }],
-    '/api/teams': [],
+    '/api/roles': [{ name: 'Coder', builtin: false, enabled: true }],
     '/api/categories': [],
     '/api/providers': [
       { id: 'p-local', name: 'Local' },
@@ -1207,8 +1205,7 @@ test('another chat opened on providers read already asks /health nothing: the re
 test("a provider's reading that fails keeps its last one; an older loadHealth answered late does not put its readings over a newer one's", async () => {
   const rows = [{ role: 'Lead', provider_name: 'Copilot', asks_how_hard: null, cannot_run: null }]
   const said: Record<string, unknown> = {
-    '/api/roles': [{ name: 'Lead', builtin: true, enabled: true, teams: [] }],
-    '/api/teams': [],
+    '/api/roles': [{ name: 'Lead', builtin: true, enabled: true }],
     '/api/categories': [],
     '/api/providers': [
       { id: 'p-local', name: 'Local' },
@@ -1310,7 +1307,7 @@ test('what an event of the open chat has the page read again, in the order it as
     return at
   }
   const board = ['GET /api/board', 'GET /api/projects/p/board']
-  const roles = ['GET /api/roles', 'GET /api/teams', 'GET /api/categories']
+  const roles = ['GET /api/roles', 'GET /api/categories']
   const rest = [...board, 'GET /api/conversations']
   expect(await on('role.created')).toEqual(roles)
   expect(await on('skill.created')).toEqual([...roles, 'GET /api/skills'])
@@ -1366,28 +1363,16 @@ test('0.1.8: the stories are read with the backlog, and each change of one reads
   ])
 })
 
-test('k-tarif-model: a draft - Or write it, the Hive keeper’s - names the chat the page is open on, whose model is asked too', async () => {
+test('k-tarif-model: the Hive keeper’s draft names the chat the page is open on, whose model is asked too', async () => {
   const asked: string[] = []
   vi.mocked(fetch).mockImplementation(async (url, init) => {
     asked.push(`${init?.method ?? 'GET'} ${String(url)}${init?.body ? ` ${String(init.body)}` : ''}`)
-    return new Response(
-      JSON.stringify({ recipes: [], broken: [], writer: { why: null, asks: null }, tasks: [], by: 'x' }),
-      { status: 200 },
-    )
+    return new Response(JSON.stringify({ tasks: [], by: 'x' }), { status: 200 })
   })
   useApp.setState({ projectId: 'p', conv: { conversation: { ...conversation, id: 'c1' } } as never })
-  await useApp.getState().draftRecipe('spec, then code')
-  await useApp.getState().recipes('p')
-  await useApp.getState().recipes(null)
   await useApp.getState().draftTasks('a note')
-  useApp.setState({ conv: null })
-  await useApp.getState().draftRecipe('again')
   expect(asked).toEqual([
-    `POST /api/recipes/draft ${JSON.stringify({ text: 'spec, then code', conversation_id: 'c1' })}`,
-    'GET /api/recipes?project_id=p&conversation_id=c1',
-    'GET /api/recipes?conversation_id=c1',
     `POST /api/projects/p/backlog/draft ${JSON.stringify({ text: 'a note', conversation_id: 'c1' })}`,
-    `POST /api/recipes/draft ${JSON.stringify({ text: 'again', conversation_id: null })}`,
   ])
 })
 

@@ -10,16 +10,9 @@ import {
 } from '../api/types'
 import { modelName } from '../shell/modelName'
 
-/**
- * What stands in the way of a role's agent where it runs now, in the server's words (`/roles/models`, B-89): as any
- * agent, and - asked for - as a recipe's step. Said before a run, where it was only said in one.
- */
-export function cannotOf(row: RoleModel | undefined, ...as: 'step'[]): string[] {
-  if (!row) return []
-  return [
-    row.cannot_run && `It would not run there now: ${row.cannot_run}`,
-    as.includes('step') && row.cannot_step && `Not as a recipe’s step: ${row.cannot_step}`,
-  ].filter((said): said is string => !!said)
+/** What stands in the way of a role's agent where it runs now, in the server's words (`/roles/models`, B-89). Said before a run. */
+export function cannotOf(row: RoleModel | undefined): string[] {
+  return row?.cannot_run ? [`It would not run there now: ${row.cannot_run}`] : []
 }
 
 /** The palette a category's colour is picked from (schemas.Colour, slice 63b): each theme draws it its own way. */
@@ -56,9 +49,9 @@ export function groupsOf(roles: Role[], categories: Category[]): CategoryGroup[]
   ]
 }
 
-/** What a drag of a role from the library carries: read by a stage and a category's heading. */
+/** What a drag of a role from the library carries: read by a category's heading. */
 export const FROM_LIBRARY = 'library'
-/** Where a dragged role is from and its id: "<from> <role id>" (a team's id, or the library). */
+/** Where a dragged role is from and its id: "<from> <role id>". */
 export const draggedRole = (event: DragEvent) => event.dataTransfer.getData('text/plain').split(' ')
 
 const isBuiltin = (role: Role, name: string) => role.builtin && role.name === name

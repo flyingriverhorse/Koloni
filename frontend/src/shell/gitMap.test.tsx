@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor, within } from '@testing-library/
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError, api } from '../api/client'
-import type { GitStatus as Git, Merge, Run } from '../api/types'
+import type { GitStatus as Git, Merge } from '../api/types'
 import { MessageList } from '../chat/MessageList'
 import { useApp } from '../state/store'
 import { agent, conversation, convState, fileChange, run } from '../test-fixtures'
@@ -110,12 +110,11 @@ test('each copy says how it stands in words, and how it gets back to the project
     ],
     ['copies', 'Tester', 'kept', 'in its copy · nothing was taken · goes in only once it is taken in', 'Look'],
   ])
-  // Whatever the chat's level or the turn - a To-do task's, one where a team's recipe ran - it waits on its card when
+  // Whatever the chat's level or the turn - a To-do task's - it waits on its card when
   // it finishes: KOLONİ takes nothing in by itself.
   const unasked = { ...state, conversation: { ...conversation, permission_mode: 'full_auto' as const } }
   const task = { ...unasked, runs: [run('r', 'running', { task_id: 't' })] }
-  const recipe = { ...unasked, runs: [run('r', 'running', { teams: [{} as NonNullable<Run['teams']>[number]] })] }
-  for (const one of [unasked, task, recipe])
+  for (const one of [unasked, task])
     expect(gitRows(git(), one)[0].small).toBe(
       '2 files so far · works on branch koloni/coder-1 (Codex) · waits on its card when it finishes: the Orchestrator or you take it into main',
     )

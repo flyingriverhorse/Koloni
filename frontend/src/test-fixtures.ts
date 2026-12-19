@@ -67,8 +67,6 @@ export const conversation: Conversation = {
   part: null,
   created_at: '2026-10-05T10:00:00Z',
   updated_at: '2026-10-05T10:00:00Z',
-  teams_mode: 'none',
-  teams: [],
   archived_at: null,
 }
 
@@ -325,9 +323,6 @@ export function note(id: string, runId: string, over: Partial<BoardPost> = {}): 
     seq: Number(id.replace(/\D/g, '')) || 1,
     created_at: '2026-10-05T10:00:03Z',
     read_by: [],
-    team_id: null,
-    team: null,
-    everyone: false,
     koloni: false,
     ...over,
   }

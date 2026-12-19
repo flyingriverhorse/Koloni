@@ -125,7 +125,7 @@ function notAsked(call: Summed, args: Args): string | null {
   return first ? `Wanted to ask: ${first} · not asked` : 'Wanted to ask you · not asked'
 }
 
-/** A search, and the tools about agents and teams, by their target; null: not one of them, or its target is not as expected. */
+/** A search, and the tools about agents, by their target; null: not one of them, or its target is not as expected. (An old chat's `pick_teams` is a plain row.) */
 function agentCall(tool: string, args: Args): string | null {
   if (tool === 'search' && typeof args.pattern === 'string') {
     return `search "${args.pattern}"`
@@ -133,11 +133,6 @@ function agentCall(tool: string, args: Args): string | null {
   if (tool === 'spawn_agent' && typeof args.role === 'string') return `spawn_agent ${args.role}`
   if (tool === 'message_agent' && typeof args.to === 'string') return `message_agent ${args.to}`
   if (tool === 'create_role' && typeof args.name === 'string') return `create_role ${args.name}`
-  // The Lead's pick of the chat's teams (slice 84b), each with its reason: the chat's one line of it.
-  if (tool === 'pick_teams' && Array.isArray(args.teams)) {
-    const picks = (args.teams as Record<string, unknown>[]).filter(one => one && typeof one.team === 'string')
-    return `pick_teams ${picks.map(one => (typeof one.why === 'string' ? `${one.team}: ${one.why}` : one.team)).join('; ')}`
-  }
   return null
 }
 

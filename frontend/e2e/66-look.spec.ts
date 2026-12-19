@@ -201,8 +201,6 @@ test("at 1024x720 the Workspace window leaves the canvas's buttons free to press
   const free = async (over: typeof files) =>
     apart((await over.boundingBox())!, (await buttons.boundingBox())!) && (await pressable())
   await expect.poll(() => free(files)).toBe(true)
-  // Beside the open chat's column it starts under the Teams button: its Close is not under that button (0.1.4).
-  expect(apart((await files.boundingBox())!, (await page.locator('.chat-teams').boundingBox())!)).toBe(true)
   if (process.env.KOLONI_SHOTS) await shot(page, '66-buttons-free-1024')
 })
 

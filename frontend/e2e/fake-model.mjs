@@ -90,23 +90,6 @@ const FINDINGS84 = `Two problems.
 - greet() prints "Helo" | kind: code | role: Coder
 - the button text is too light to read | kind: ui | role: UI designer`
 
-// The conditional recipe step: Quality check's Tester and reviewers check and find nothing, so its Debugger is skipped.
-const NOTHING_QC = `All checked.
-
-Checked: ran the tests and read the change
-
-Findings: none`
-
-// Slice 84a: a recipe drawn from the user's sentence - the spec writer, then the coder, then the user's word.
-const step84 = (id, name, role) => ({
-  id,
-  name,
-  who: { role },
-  done_when: 'done',
-  if_fails: 'ask',
-  ask_me: false,
-  group: null,
-})
 // (0.1.8: as a goal, its stories and their tasks.)
 const TASKS_PO = {
   goal: 'Sign-in works everywhere',
@@ -140,22 +123,6 @@ const TASKS_PO = {
   ],
   tasks: [],
 }
-const RECIPE84 = {
-  name: 'Spec then code',
-  graph: {
-    version: 1,
-    steps: [step84('spec', 'Write the spec', 'Spec writer'), step84('code', 'Code it', 'Coder')],
-    groups: [],
-    ends: [{ id: 'end', then: 'in' }],
-    arrows: [
-      { from: 'start', to: 'spec' },
-      { from: 'spec', to: 'code' },
-      { from: 'code', to: 'end' },
-    ],
-    loops: [],
-  },
-}
-
 // A Lead that looks around before it says anything, one call a step (K-ozet-satiri).
 const LOOK_AROUND = [
   ['c120', 'list_dir', {}],
@@ -294,7 +261,7 @@ function careful(messages) {
 // K-bekleyenler (k-soru, 0.2.1): the Coder's question comes to the Orchestrator, which asks the user with its own
 // ask_user and passes their answer on - Ready for you holds the Orchestrator's question.
 function relayKb(messages) {
-  if (!messages.some(m => m.role === 'user' && /make it by the recipe, kb/i.test(String(m.content)))) return null
+  if (!messages.some(m => m.role === 'user' && /make it, kb/i.test(String(m.content)))) return null
   const said = messages.map(m => String(m.content))
   if (!said.some(c => c.includes('KOLONİ: a question for you - Coder asks'))) return null
   const called = name => messages.some(m => m.tool_calls?.some(c => c.function?.name === name))
@@ -304,34 +271,6 @@ function relayKb(messages) {
   if (answer && !called('message_agent'))
     return toolCall('ckb6', 'message_agent', { to: 'Coder', message: answer.slice(19) })
   return null
-}
-
-// k-soru-2: a step marked Ask the Orchestrator - no card of KOLONİ's: its lead asks the Orchestrator to approve the
-// step's work with ask_user. "84b2 askme": the Orchestrator approves it itself with message_agent; "84b2 askyou": it
-// asks the user with its own ask_user first and passes their word on.
-function approve84(messages) {
-  const which = messages
-    .map(m => (m.role === 'user' ? /build it by the recipe, 84b2 (ask\w+)/i.exec(String(m.content)) : null))
-    .find(Boolean)
-  if (!which) return null
-  const said = messages.map(m => String(m.content))
-  const called = name => messages.some(m => m.tool_calls?.some(c => c.function?.name === name))
-  if (/Your team's recipe, your instructions for the work/.test(String(messages[1]?.content))) {
-    if (!said.some(c => c.includes('is marked Ask the Orchestrator'))) return null
-    return called('ask_user')
-      ? say('Build it is approved and done.')
-      : toolCall('c84a', 'ask_user', { question: 'Is Build it approved?' })
-  }
-  if (!said.some(c => c.includes('KOLONİ: a question for you - Web app lead asks'))) return null
-  const answer = said.findLast(c => c.startsWith('The user answered: '))
-  if (which[1] === 'askyou' && !called('ask_user'))
-    return toolCall('c84u', 'ask_user', { question: 'Is the built file good to go?', options: ['Yes', 'No'] })
-  if (!called('message_agent'))
-    return toolCall('c84m', 'message_agent', {
-      to: 'Web app lead',
-      message: answer ? `The user says: ${answer.slice(19)}` : 'Approved - go on.',
-    })
-  return say('The recipe went on.')
 }
 
 function wake92(messages) {
@@ -400,37 +339,6 @@ function talk92(messages) {
   return say('Coder is at work on it.')
 }
 
-// T1 (k-tarif-lider): a recipe always runs under its team's lead, one team in the chat too. The Orchestrator, told so
-// in spawn_agent's "Now:", opens the lead with the user's words - the lead then plays the branch those words pick, as
-// the Orchestrator did before - and once the lead has reported, says what it said ("Web app lead finished.\n\n<its words>
-// \n\n…"), or that the recipe's work is in where the user took it in at Ready for you.
-const LEAD_REPORT = report =>
-  report.includes('The user took the work in')
-    ? 'The recipe is done and in the project.'
-    : (report.split('\n\n')[1] ?? report)
-
-function toItsLead(messages, last, tools) {
-  if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content))) return null
-  const said = String(tools.find(t => t.function?.name === 'spawn_agent')?.function?.description ?? '')
-  // (The Orchestrator's "Now:" opens its description - k-tarif-2; a lead's comes after its roles.)
-  const lead = /(?:^|\n)Now: the .+? team works by its .+? recipe: open (.+?) with the user's message/.exec(said)
-  // (84b-chat-teams: "make farewell" has the Orchestrator ask for a Coder itself, refused and told to open the lead.)
-  if (lead && last.role === 'user' && !/make farewell/i.test(String(last.content)))
-    return toolCall('lead1', 'spawn_agent', { role: lead[1], task: String(last.content) })
-  if (last.role === 'tool' && last.tool_call_id === 'lead1') return say(LEAD_REPORT(String(last.content)))
-  // Refused a step's role itself, it says so and opens the lead it is told to (a step of words: 84b's fold).
-  const told = /is not yours to open: .+? is run by its lead - open (.+?) with spawn_agent/.exec(String(last.content))
-  if (told && last.role === 'tool')
-    return [
-      ...say('Its coordinator runs the recipe: I open it.').slice(0, -1),
-      ...toolCall('lead1', 'spawn_agent', {
-        role: told[1],
-        task: String(messages.findLast(m => m.role === 'user')?.content),
-      }),
-    ]
-  return null
-}
-
 function nextStep(all, tools = [], model = '') {
   // (A message with files sent as they are - slice 85b - is read by its text parts.)
   const read = all.map(m =>
@@ -445,18 +353,6 @@ function nextStep(all, tools = [], model = '') {
       : m,
   )
   const messages = read.filter(m => !(m.role === 'user' && HANDED.test(String(m.content))))
-  // T1: a recipe's lead plays the part the Orchestrator played before - it opens the steps - so the branches below read
-  // it as the Orchestrator (its system line names it no sub-agent).
-  // (Not one opening the user's /candidates: it has a branch of its own.)
-  const task = String(messages[1]?.content)
-  if (
-    /Your team's recipe, your instructions for the work, one step after another/.test(task) &&
-    !/The user asked for candidates/.test(task)
-  )
-    messages[0] = {
-      ...messages[0],
-      content: String(messages[0].content).replace(/(You are the [^\n]*) sub-agent\./, '$1 lead.'),
-    }
   const last = messages.at(-1)
   // Full auto's judge (0.1.9), first of all - its prompt carries the user's messages, which the branches below would
   // take for what is asked: fine, risky where the command it is shown (its last section) says JUDGE-RISKY.
@@ -509,15 +405,11 @@ function nextStep(all, tools = [], model = '') {
       }),
     )
   }
-  // (k-soru: before the recipe's own way below - the Coder's question waits on it)
+  // (k-soru: the Coder's question waits on it)
   const relayed = relayKb(messages)
   if (relayed) return relayed
-  const approved = approve84(messages)
-  if (approved) return approved
   const left = leave(messages)
   if (left) return left
-  const led = toItsLead(messages, last, tools)
-  if (led) return led
   // Slice 85b: the files attached reach the Lead listed; it hands one on by its name, and says a line for each.
   // Asked to say a project's day in words (slice 56): its numbers, in a few sentences. First of all: the day
   // carries the titles of its conversations, which the branches below would take for what is asked.
@@ -660,76 +552,6 @@ function nextStep(all, tools = [], model = '') {
       return toolCall('c1', 'read_file', { path: 'hello.py' })
     return say('It prints hi.')
   }
-  // (Kanıtlı bitiş R3: a recipe's check that may run commands runs one first - one that ran none does not pass.)
-  const ranFirst = (id, report) =>
-    tools.some(tool => tool.function?.name === 'run_command') && !messages.some(m => m.tool_calls?.length)
-      ? toolCall(id, 'run_command', { command: 'python check.py' })
-      : say(report)
-  if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && /, qc\b/.test(String(messages[1]?.content)))
-    return ranFirst('cqcr', NOTHING_QC)
-  // K-evrim on the canvas (5 Nov): an Evolve of two rounds - the Lead opens two Coders a round, each writes its ev2.py as
-  // long as its task says (0.1.12: a score that separates them, so KOLONİ picks at Full auto with no card). And the Judge
-  // on the canvas (0.1.12): two Coders write jt.py, with no measure command - the Judge picks.
-  const sized = /, (ev2|jt1)\b/.exec(String(messages[1]?.content))
-  if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && sized) {
-    const file = { ev2: 'ev2.py', jt1: 'jt.py' }[sized[1]]
-    const long = Number(/ at (\d+), /.exec(String(messages[1].content))?.[1] ?? messages.length)
-    const content = 'x'.repeat(long)
-    return last.role === 'user'
-      ? toolCall(`c${sized[1]}w${messages.length}`, 'write_file', { path: file, content })
-      : say(`Wrote ${file}.`)
-  }
-  if (
-    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
-    messages.some(m => m.role === 'user' && /judge it, jt1/.test(String(m.content)))
-  ) {
-    if (messages.some(m => m.tool_calls?.length)) return say('Judged.')
-    return toolCalls(
-      [12, 30].map(long => [`cjt-${long}`, 'spawn_agent', { role: 'Coder', task: `Write jt.py at ${long}, jt1` }]),
-    )
-  }
-  if (
-    !/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
-    messages.some(m => m.role === 'user' && /evolve it, ev2/.test(String(m.content)))
-  ) {
-    // (Run by the team's lead since T1: KOLONİ's results say "Round 2 of 4 …: open Coder ×2 again" while rounds are left -
-    // its round notes on the notebook, which come to the lead as messages, are no word to go again.)
-    const rounds = messages.filter(m => m.tool_calls?.length).length
-    const again =
-      rounds === 0 ||
-      messages
-        .slice(messages.findLastIndex(m => m.tool_calls?.length))
-        .some(m => m.role === 'tool' && /: open \w+ ×\d+ again\b/.test(String(m.content)))
-    if (!again) return say('Evolved.')
-    // (The owner's pictures of 11 Dec - `k-evolve-canvas`: the first Coder of a round the longer, so the left one is
-    // picked; round 3's both shorter than round 2's pick, so the work kept goes on.)
-    const owner = messages.some(m => m.role === 'user' && /ev2 owner/.test(String(m.content)))
-    const longs = [
-      [25, 20],
-      [35, 30],
-      [33, 31],
-      [45, 40],
-    ][Math.min(rounds, 3)]
-    // (`ev2 owner one`: stopped after its first round.)
-    const one = messages.some(m => m.role === 'user' && /ev2 owner one/.test(String(m.content)))
-    if (owner && (rounds > 3 || (one && rounds > 0))) return say('Evolved.')
-    if (owner)
-      return toolCalls(
-        longs.map((long, i) => [
-          `cev2-${rounds}${i}`,
-          'spawn_agent',
-          { role: 'Coder', task: `Write ev2.py at ${long}, ev2` },
-        ]),
-      )
-    return toolCalls(
-      // (Each round longer, its second Coder the longest of it: round 2 beats round 1, its Coder 4 picked.)
-      [0, 5].map(more => [
-        `cev2-${rounds}${more}`,
-        'spawn_agent',
-        { role: 'Coder', task: `Write ev2.py at ${10 * (rounds + 1) + more}, ev2` },
-      ]),
-    )
-  }
   // Plan first with /candidates (0.2.0): each candidate answers its plan, changing nothing - Coder 2's the longer.
   if (
     /You are the [^\n]* sub-agent\./.test(String(messages[0].content)) &&
@@ -789,12 +611,9 @@ function nextStep(all, tools = [], model = '') {
       ['cc1e2', 'spawn_agent', { role: 'Coder', task: 'Write c1e.py, c1e', background: true }],
     ])
   }
-  // K-rol-cogul: a Coder of a step of at most two, on its part - done at once.
+  // K-rol-cogul: a Coder on its part of the work split in two - done at once.
   if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content)) && /, rc$/.test(String(messages[1]?.content)))
     return say('Done.')
-  // Asked to draw the user's sentence as a recipe (slice 84a): its JSON, in a code block as models often answer.
-  if (String(messages[0].content).startsWith('You are asked one thing: to draw a recipe'))
-    return say(`Here it is:\n\`\`\`json\n${JSON.stringify(RECIPE84)}\n\`\`\``)
   // To-do's rough note, Split into tasks (6 Nov; 0.1.10 on Ready for you): the note as a goal, two stories and three tasks.
   if (String(messages[0].content).startsWith("You are asked one thing: to write the user's note as To-do tasks"))
     return say(JSON.stringify(TASKS_PO))
@@ -834,23 +653,6 @@ function nextStep(all, tools = [], model = '') {
     if (!did.includes('browser_screenshot')) return toolCall('c51b', 'browser_screenshot', {})
     if (!did.includes('browser_read')) return toolCall('c51c', 'browser_read', {})
     return say(/Hello from 51/.test(String(last.content)) ? 'The page says Hello from 51.' : 'Could not read the page.')
-  }
-  // K-takim-duzen: the ML team's Model change - the Lead opens each step's role as the one before finishes (its experts'
-  // step is passed: none has learned), and each of them reports at once, finding nothing. (T3: no Tester or Reviewer step
-  // of its own since 0195; since 0.2.1 the Orchestrator runs the tests itself.)
-  if (/You are the [^\n]* sub-agent\./.test(String(messages[0].content))) {
-    // (Its task's first line: what a step adds goes under it.)
-    if (/, mc$/m.test(String(messages[1]?.content)))
-      return ranFirst('cmcr', 'Done.\n\nChecked: ran it\n\nFindings: none')
-  } else if (messages.some(m => m.role === 'user' && /model change it, mc/i.test(String(m.content)))) {
-    const next = {
-      user: [['Data scientist', 'Plan the experiment, mc']],
-      'Data scientist': [['ML engineer', 'Build it, mc']],
-      'ML engineer': [['Model evaluator', 'Compare the metrics, mc']],
-    }[last.role === 'user' ? 'user' : (/^(.+?) finished\./.exec(String(last.content))?.[1] ?? '')]
-    return next
-      ? toolCalls(next.map(([role, task], at) => [`cmc-${role}-${at}`, 'spawn_agent', { role, task }]))
-      : say('Model change is done.')
   }
   // Slice 85a: pasted code reaches the lead fenced, its language named, as the user sent it.
   if (last.role === 'user' && /^```python\n[^`]*def greet85\(/m.test(String(last.content)))
@@ -904,12 +706,6 @@ function nextStep(all, tools = [], model = '') {
     }
     // Slice 84c: handed the Reviewer's findings for its role, it fixes them.
     if (String(messages[1]?.content).startsWith('Fix what the review found')) return say('Fixed: it prints Hello now.')
-    // Slice 84b-2: the one step of a small recipe - it writes its file, in the recipe's copy.
-    const step = /^Write (recipe84-\w+\.txt)/.exec(String(messages[1]?.content))
-    if (step)
-      return last.role === 'user'
-        ? toolCall('c84b3', 'write_file', { path: step[1], content: 'by the recipe\n' })
-        : say(`Wrote ${step[1]}.`)
     // K-bekleyenler: a step that asks the user, runs a command and writes - each waits in Ready for you in turn.
     const waits = /^Ask, run and write (bekleyen-\w+\.txt)/.exec(String(messages[1]?.content))
     if (waits) {
@@ -1162,20 +958,15 @@ function nextStep(all, tools = [], model = '') {
     // "Plan it in a chat" (6 Nov): the Lead hears the To-do page's first message.
     if (/Have the Hive keeper break this into To-do tasks: /.test(last.content))
       return say('I will ask the Hive keeper for tasks.')
-    // Slice 84b-2: a chat team's small recipe - one step, the Coder's - then Ready for you.
-    const recipe84 = /build it by the recipe, 84b2 (\w+)/i.exec(last.content)
-    if (recipe84) return toolCall('c84b2', 'spawn_agent', { role: 'Coder', task: `Write recipe84-${recipe84[1]}.txt` })
-    if (/quality check it, qc/i.test(last.content))
-      return toolCall('cqc1', 'spawn_agent', { role: 'Tester', task: 'Run the tests, qc' })
-    // K-rol-cogul: a step of at most two Coders - the work split in two, a Coder a part, in one reply.
-    if (/split it by the recipe, rc/i.test(last.content)) {
+    // K-rol-cogul: the work split in two, a Coder a part, in one reply - both opened at once.
+    if (/split it in two, rc/i.test(last.content)) {
       return toolCalls([
         ['crc1', 'spawn_agent', { role: 'Coder', task: 'Write part a, rc' }],
         ['crc2', 'spawn_agent', { role: 'Coder', task: 'Write part b, rc' }],
       ])
     }
     // K-bekleyenler: the same, its Coder asking, then running a command, before it writes.
-    const waitsFor = /make it by the recipe, kb (\w+)/i.exec(last.content)
+    const waitsFor = /make it, kb (\w+)/i.exec(last.content)
     if (waitsFor)
       return toolCall('ckb0', 'spawn_agent', { role: 'Coder', task: `Ask, run and write bekleyen-${waitsFor[1]}.txt` })
     // Slice 48: the Lead writes the file where it is given write_file, and hands it to a Coder where not.
@@ -1332,15 +1123,8 @@ function nextStep(all, tools = [], model = '') {
           ? 'Went another way, 109.'
           : 'Ran it, 109.',
     )
-  if (messages.some(m => m.role === 'user' && /split it by the recipe, rc/i.test(String(m.content))))
+  if (messages.some(m => m.role === 'user' && /split it in two, rc/i.test(String(m.content))))
     return say('Both parts are done.')
-  if (messages.some(m => m.role === 'user' && /quality check it, qc/i.test(String(m.content)))) {
-    if (!result.startsWith('Tester finished')) return say('Quality check is done: nothing found.')
-    return toolCalls([
-      ['cqc2', 'spawn_agent', { role: 'Reviewer', task: 'Review the change, qc' }],
-      ['cqc3', 'spawn_agent', { role: 'Security reviewer', task: 'Review its security, qc' }],
-    ])
-  }
   if (/read the port, 86a/i.test(String(messages.findLast(m => m.role === 'user')?.content))) {
     // (Whatever port it says now: slice 17's spec changes it.)
     const port = /listens on port (\d+)/.exec(result)?.[1]
@@ -1463,8 +1247,6 @@ function nextStep(all, tools = [], model = '') {
       return say(report.includes('goodbye') ? 'The coder changed it: it says goodbye.' : 'The coder added a farewell.')
     }
   }
-  if (result.startsWith('Coder finished') && result.includes('The user took the work in'))
-    return say('The recipe is done and in the project.')
   if (result.startsWith('Reviewer finished') && result.includes('Findings to hand on: Coder (1)')) {
     return toolCall('c841', 'spawn_agent', {
       role: 'Coder',
