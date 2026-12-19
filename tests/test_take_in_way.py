@@ -14,6 +14,7 @@ import pytest
 
 from app.agent import AgentRunner
 from app.agent.judge_mixin import PUSH_NO_SENTENCE, Asked
+from app.agent.take_in_mixin import HANDLE_LEN
 from app.agent.take_in_texts import (
     DISCARDED,
     IN_THE_WAY,
@@ -190,28 +191,45 @@ def test_a_clash_still_waits(make_client, wait_run, project_dir):
     assert lines(project_dir)[1].rstrip("\r") == "TWO-user"
 
 
-@pytest.mark.parametrize("shape", ["yours", "theirs", "both", "changed_again"])
+@pytest.mark.parametrize(
+    "shape", ["yours", "theirs", "both", "changed_again", "users_before", "sub_agent_later"]
+)
 def test_uncommitted_files_in_the_way_are_said_as_whose_they_are(
     make_client, wait_run, project_dir, shape
 ):
     # G98 (live): the Orchestrator's own edit of this chat was told as "the user's uncommitted
     # changes", and it asked the user for leave to commit its own change. KOLONİ's record says
-    # whose: a file that holds what an agent of this chat wrote is its own to commit, the rest -
-    # one the user changed again since too - the user's.
+    # whose: a file whose every uncommitted change is the Orchestrator's own writes of this chat is
+    # its own to commit; the rest - one the user changed again since, or had changed before its
+    # first write (review: else it commits the user's work in progress) - the user's. A
+    # sub-agent's write of the same file in its worktree stands in for nothing.
     from tests.test_take_in_scenarios import edit, meanwhile
 
     async def users_edit_then_take(_on_delta):
         meanwhile(project_dir, "FIVE-lead", "FIVE-user")  # (the user's edit over the Lead's)
         return take("merge")
 
-    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    client, cid, first = finished(make_client, wait_run, project_dir, [text("it waits")])
+    taking = take("merge")
     lead = model_of(client).by_agent["Lead"]
+    if shape == "users_before":  # (the user's own uncommitted hunk, before the Orchestrator's)
+        meanwhile(project_dir, "seven", "SEVEN-user")
     if shape != "theirs":  # (the Orchestrator's own edit of a file the branch changes)
         lead.append(step(edit("five", "FIVE-lead", "e5")))
+    if shape == "sub_agent_later":  # (a later write of the same file, in its own worktree)
+        three = {"role": "Coder", "task": "three", "on_branch": "three", "background": False}
+        lead.append(step(call("spawn_agent", three, "s3")))
+        model_of(client).by_agent["Coder 2"] = [
+            step(edit("seven", "SEVEN-agent", "c7")),
+            text("three done"),
+        ]
+        # (two cards of a Coder now: the first one's, by its handle)
+        handle = f"Coder #{card(first)['id'][:HANDLE_LEN]}"
+        taking = step(call("take_in", {"agent": handle, "way": "merge"}, "t"))
     if shape in ("theirs", "both"):  # (the user's staged file: git merges nothing over it)
         (project_dir / "notes.txt").write_text("mine\n")
         git(project_dir, "add", "notes.txt")
-    lead += [users_edit_then_take if shape == "changed_again" else take("merge"), text("waits")]
+    lead += [users_edit_then_take if shape == "changed_again" else taking, text("waits")]
     wait_run(client, cid, said_later(client, cid, "take it in"), timeout=LONG)
     answer = result_of(model_of(client), "t")
     said = {
@@ -219,9 +237,47 @@ def test_uncommitted_files_in_the_way_are_said_as_whose_they_are(
         "theirs": IN_THE_WAY.format(files="notes.txt"),
         "both": IN_THE_WAY_BOTH.format(yours="lines.txt", theirs="notes.txt"),
         "changed_again": IN_THE_WAY.format(files="lines.txt"),
+        "users_before": IN_THE_WAY.format(files="lines.txt"),
+        "sub_agent_later": IN_THE_WAY_YOURS.format(files="lines.txt"),
     }[shape]
     assert answer.startswith("WAITS: ") and said in answer, answer
     assert lines(project_dir)[1].rstrip("\r") == "two"  # (nothing merged)
+
+
+def test_an_attachment_saved_to_the_project_is_the_users_in_the_way(
+    make_client, wait_run, project_dir
+):
+    # (review of G98: a file the user attached and saved into the project is put on record as the
+    # Orchestrator's change - it is still the user's)
+    from tests.test_attachments import attach
+
+    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    saved = {}
+
+    async def stage_then_take(_on_delta):
+        (path,) = [
+            p
+            for p in git(project_dir, "status", "--porcelain", "-uall").split("\n")
+            if "notes" in p
+        ]
+        saved["path"] = path[3:].strip()
+        git(project_dir, "add", saved["path"])  # (staged: in the way)
+        return take("merge")
+
+    model_of(client).by_agent["Lead"] += [stage_then_take, text("waits")]
+    note = attach(client, cid, "notes.txt", b"mine\n").json()
+    sent = client.post(
+        f"/api/conversations/{cid}/messages",
+        json={
+            "content": "keep it, take it in",
+            "attachments": [note["id"]],
+            "save_to_project": True,
+        },
+    )
+    assert sent.status_code == 201, sent.text
+    wait_run(client, cid, sent.json()["run"]["id"], timeout=LONG)
+    answer = result_of(model_of(client), "t")
+    assert IN_THE_WAY.format(files=saved["path"]) in answer, answer
 
 
 def test_a_secret_on_the_branch_is_still_refused(make_client, wait_run, project_dir):

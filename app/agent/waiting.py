@@ -214,33 +214,53 @@ def paths_said(paths: list[str]) -> str:
 
 def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
     """Why a merge waits for uncommitted files (`dirty`, in project `root`): told to take_in of chat
-    `cid`, a file that holds what an agent of the chat last wrote there (applied, on KOLONİ's
-    record) is its own to commit, the rest the user's - one changed again since too; None (the
-    user's own click) - all the user's."""
-    last: dict[str, tuple[str, str]] = {}
+    `cid`, a file whose every uncommitted change is the chat Orchestrator's own (`_all_its_own`) is
+    its own to commit, the rest the user's; None (the user's own click) - all the user's. Reads
+    git: called off the event loop."""
+    writes: dict[str, list[tuple[str, str | None, str]]] = {}
     if cid is not None:
         with factory() as session:
-            for path, kind, sha in session.execute(
-                select(FileChange.path, FileChange.kind, FileChange.after_sha)
+            for path, kind, before, after in session.execute(
+                select(
+                    FileChange.path, FileChange.kind, FileChange.before_sha, FileChange.after_sha
+                )
                 .join(Run, Run.id == FileChange.run_id)
-                .where(Run.conversation_id == cid, FileChange.status == "applied")
+                .join(Agent, Agent.id == FileChange.agent_id)
+                .where(
+                    Run.conversation_id == cid,
+                    FileChange.status == "applied",
+                    Agent.depth == 0,  # (in the project itself: a sub-agent's are on its branch)
+                    FileChange.after_from.is_(None),  # (not an attachment saved: the user's)
+                )
                 .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
             ).tuples():
-                last[path_key(path)] = (kind, sha)
-
-    def own(path: str) -> bool:
-        if (wrote := last.get(path_key(path))) is None:
-            return False
-        now = copies.digest(root / path)
-        return now == wrote[1] or (now is None and wrote[0] == "delete")
-
-    yours = [path for path in dirty if own(path)]
+                writes.setdefault(path_key(path), []).append((kind, before, after))
+    yours = [path for path in dirty if _all_its_own(root, path, writes.get(path_key(path)))]
     theirs = [path for path in dirty if path not in yours]
     if not yours:
         return IN_THE_WAY.format(files=paths_said(theirs))
     if not theirs:
         return IN_THE_WAY_YOURS.format(files=paths_said(yours))
     return IN_THE_WAY_BOTH.format(yours=paths_said(yours), theirs=paths_said(theirs))
+
+
+def _all_its_own(root: Path, path: str, writes: list[tuple[str, str | None, str]] | None) -> bool:
+    """Whether `path` differs from its last commit by the Orchestrator's `writes` (kind, before,
+    after, oldest first) alone: the first began from what HEAD holds (or made a file HEAD has not),
+    each next from what the one before left, and the file holds what the last left - no change of
+    the user's before, between or after them."""
+    if not writes:
+        return False
+    try:
+        held = git.blob_at(root, "HEAD", path, 2**21)  # (over a write's 1 MiB: never equal)
+    except git.Refused:
+        return False
+    was = hashlib.sha256(held).hexdigest() if held is not None else None
+    for kind, before, after in writes:
+        if before != was:
+            return False
+        was = None if kind == "delete" else after
+    return copies.digest(root / path) == was
 
 
 def path_key(path: str) -> str:
