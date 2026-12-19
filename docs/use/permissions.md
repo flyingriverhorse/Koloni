@@ -1115,8 +1115,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   own fields, read fail-closed: `negated` or `taken_back` anything but false, "false", "no", 0, ""
   or null (1.0, "y", "partly" are true), or a `condition` other than none, "n/a", "null", "no",
   "nothing", "tests", "no condition", "unconditional", "when the tests pass" or "none" with only a
-  parenthetical or the tests after it (a review, a time, someone's yes - "none until their review"
-  is one). Each special kind is said first as what a
+  parenthetical of the tests after it - "none (tests are the agent's own step)" (a review, a time,
+  someone's yes - "none until their review", "none (once Ali approves)" are ones). Each special kind is said first as what a
   yes needs: "Answer "yes" ONLY if a sentence of theirs asks for it by name …; a plain "push it"
   asks for no push to main - then answer "no"".
 - **Where the judge cannot look** - no judge model, its request failed or came too late (a question

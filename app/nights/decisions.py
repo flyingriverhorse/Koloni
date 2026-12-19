@@ -489,9 +489,19 @@ def _pushed_row(
 
 
 def _secret_names(judged: dict) -> str:
-    """The files named like secrets a push sent, as its row names them (`_pushed_row`)."""
+    """The files named like secrets a push sent, as its row names them (`_pushed_row`, `_pr_row`,
+    `_taken_row`): the first 5, and how many more."""
     names = judged.get("secrets")
-    return ", ".join(said(str(one)) or "" for one in names[:5]) if isinstance(names, list) else ""
+    if not isinstance(names, list):
+        return ""
+    more = f" and {len(names) - 5} more" if len(names) > 5 else ""
+    return ", ".join(said(str(one)) or "" for one in names[:5]) + more
+
+
+def _secrets_mark(names: object) -> str:
+    """A row's mark of the files named like secrets it sent or took in ("" for none)."""
+    shown = _secret_names({"secrets": names})
+    return f" (files named like secrets: {shown})" if names and shown else ""
 
 
 def _went_on(judged: dict, what: str) -> str:
@@ -517,6 +527,7 @@ def _pr_row(
     branch = said(str(pr.get("branch") or "")) or "the branch"
     into = said(str(pr.get("into") or "")) or "its base"
     words = {"branch": branch, "into": into, "on": _went_on(judged, "pull request")}
+    words["into"] += _secrets_mark(judged.get("secrets"))
     if status == "exited" and code == 0:
         what = PR_ON.format(**words)
     else:
@@ -985,6 +996,10 @@ def _taken_row(merge: Merge, name: str, cid: str, title: str) -> Decision:
         if named and merge.status == "applied"
         else ""
     )
+    # (what it was told of files named like secrets at the tip it went at: `_told_once`)
+    told, tip = (merge.branch or {}).get("named_told"), (merge.branch or {}).get("tip")
+    went = merge.status == "applied" and isinstance(told, list) and told[1:2] == [tip]
+    did += _secrets_mark(told[0]) if went and isinstance(told, list) else ""
     if commit.get("state") == "pull_request" and merge.status == "applied":
         did += f", its text {json.dumps(body[:BODY_SHOWN], ensure_ascii=False)}" if body else ""
         did += (

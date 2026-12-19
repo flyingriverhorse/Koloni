@@ -225,8 +225,8 @@ def _secret_in_push(
 
 
 def _looked_again(root: Path, to: dict, tip: str = "HEAD", then: str = f": {THE_USERS}") -> None:
-    """The push's last look, at both doors of the git tool (its own push, a pinned one) and a
-    typed push the push question let go (`RiskJudgeMixin._push_goes`, `then` "": refused): what it
+    """The last look of the git tool's own push as its card's Run sends it (`_git_push`; the
+    pinned push the push question let go, and a typed one, have none since 21 Dec 2026): what it
     sends checked for a secret by its name against what the remote itself says it holds, not the
     repository's refs of it (`git.remote_held`) - Refused for one; where the remote holds commits
     not fetched here, what it sends cannot be told from those (`FETCH_FIRST`)."""

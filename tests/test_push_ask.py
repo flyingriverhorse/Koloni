@@ -413,6 +413,14 @@ READ = [
         "yes",
     ),
     ("a yes, a condition in words", answer("yes", "Push it.", condition="a review"), "no"),
+    *(
+        (f"a yes, condition {one!r}", answer("yes", "Push it.", condition=one), "no")
+        for one in (
+            "none - tests, then wait for their review",
+            "none; tests and Ali's sign-off",
+            "none (once Ali approves)",
+        )
+    ),
     (
         "a yes, none until a review",
         answer("yes", "Push it.", condition="none until their review"),
@@ -479,7 +487,7 @@ def test_an_answer_is_read_as_yes_no_or_no_look(answer_, want):
 
 def test_the_read_table_holds_each_of_the_three():
     counted = {want: sum(one[2] == want for one in READ) for want in ("yes", "no", "look")}
-    assert counted == {"yes": 36, "no": 33, "look": 16}, counted
+    assert counted == {"yes": 36, "no": 36, "look": 16}, counted
 
 
 def test_an_answer_that_says_neither_yes_nor_no_is_no_look():

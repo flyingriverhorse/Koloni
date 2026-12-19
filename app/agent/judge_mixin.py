@@ -105,6 +105,23 @@ def _secrets_sent(root: Path, sends: str, remote: str) -> list[str]:
     return _secret_in_push(root, {"remote": remote, "to": "", "publish": True}, None, sends)
 
 
+async def _secrets_of(push: dict, refused: bool = True) -> list[str]:
+    """The files named like secrets a push sends (`push`'s own, else as this repository's refs of
+    the remote have them - no network), every one as the question prints it (`push_ask._described`
+    caps the list) - shown to the judge and on the push's record. git.Refused where git does not
+    say (`refused`; else none: with no judge model they are for the record alone)."""
+    secrets = push.get("secrets")
+    sends = "" if push.get("delete") else push.get("sends") or push["tip"]
+    if secrets is None and sends:
+        try:
+            remote = push.get("remote") or "origin"
+            secrets = await asyncio.to_thread(_secrets_sent, Path(push["root"]), sends, remote)
+        except git.Refused:
+            if refused:
+                raise
+    return [raw.hidden(one)[: push_ask.PATH_CHARS] for one in secrets or []]
+
+
 class JudgeMixin:
     """The part of `AgentRunner` that reads the user's own words for its judges, and asks the day's
     push question (`_push_leave`)."""
@@ -198,6 +215,8 @@ class JudgeMixin:
         for the rest of the answer: the refusal tells the Orchestrator not to try that push again
         another way (`push_judge.PUSH_NO`), as a Claude Code session is told, not held."""
         asked = await self._push_look(ctx, push)
+        if asked.not_looked == NO_JUDGE:  # (no question: the names for its record alone)
+            asked = asked._replace(secrets=tuple(await _secrets_of(push, refused=False)))
         if asked.not_looked and (kinds := push_ask.classes(push)):
             what = " and ".join(push_ask._what(push, one) for one in kinds)
             why = asked.not_looked
@@ -340,11 +359,7 @@ class JudgeMixin:
                 if sends
                 else []
             )
-        # (the files named like secrets it sends, as this repository's refs of the remote have it
-        # - no network; shown to the judge, at most `push_ask.MOST_FILES` and how many more)
-        secrets = push.get("secrets")
-        if secrets is None:
-            secrets = await asyncio.to_thread(_secrets_sent, root, sends, remote) if sends else []
+        secrets = await _secrets_of(push)
         return {
             **push,
             "commits": commits,
@@ -353,8 +368,7 @@ class JudgeMixin:
             "gone": list(start.get("gone") or ()),
             "woken": woken,
             "github": [raw.hidden(one) for one in github],
-            # (every one, each as the question prints it: `push_ask._described` caps the list)
-            "secrets": [raw.hidden(one)[: push_ask.PATH_CHARS] for one in secrets],
+            "secrets": secrets,
         }
 
     def _went(self: "AgentRunner", ctx: Ctx, command_id: str = "", call_id: str = "") -> None:

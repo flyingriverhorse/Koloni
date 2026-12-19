@@ -747,3 +747,10 @@ def test_a_push_let_go_has_its_row_before_its_end():
         assert decisions._pushed_on_your_word(pushed_on, status), status
     for status in ("refused", "rejected", "proposed", "parked"):
         assert not decisions._pushed_on_your_word(pushed_on, status), status
+
+
+def test_a_rows_names_of_files_named_like_secrets_say_how_many_more():
+    # (k-push review 7: the first five, and how many more)
+    names = [f"k{n}.pem" for n in range(7)]
+    assert decisions._secret_names({"secrets": names}).endswith("k4.pem and 2 more")
+    assert decisions._secret_names({"secrets": names[:5]}).endswith("k4.pem")

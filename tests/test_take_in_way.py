@@ -560,6 +560,39 @@ def test_a_file_named_like_a_secret_for_a_push_is_told_once_then_shown_to_the_ju
     assert result_of(model_of(client), "t2").startswith("PULL REQUEST ")
 
 
+def test_with_no_judge_model_take_ins_pull_request_keeps_the_names_on_its_records_and_rows(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    monkeypatch,
+):
+    # (k-push review 7, 1 and 3: nobody could look, so the record is the only place the user learns
+    # what went - each command's, the pull request's row and take_in's)
+    from app.db.models import Command, Project
+    from app.nights import decisions
+    from tests.test_claim_scenarios import write
+    from tests.test_dal_takim import pushed_main
+
+    monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
+    coder = [step(write("credentials.py", "KEY = 'x'\n", "w"), edit("two", "TWO-x")), text("A")]
+    client, cid, run_id = on_branch(make_client, repo, coder)
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    lead = [take("pull_request"), take("pull_request", id="t2"), text("x")]
+    model_of(client).by_agent["Lead"] += lead
+    wait_run(client, cid, said_later(client, cid, "Open a pull request."), timeout=LONG)
+    assert result_of(model_of(client), "t2").startswith("PULL REQUEST ")
+    with client.app.state.session_factory() as session:
+        sent = [one.judged or {} for one in session.query(Command).all()]
+        pid = session.query(Project).one().id
+        rows = [one.what for one in decisions.of(session, pid).rows]
+    assert sent and all(one.get("secrets") == ["credentials.py"] for one in sent), sent
+    mark = "(files named like secrets: credentials.py)"
+    assert [one for one in rows if one.startswith("Opened a pull request") and mark in one], rows
+    assert [one for one in rows if one.startswith("Sent Coder") and mark in one], rows
+
+
 def test_a_discard_keeps_a_worktree_whose_head_is_a_commit_on_no_branch(
     make_client, wait_run, project_dir
 ):

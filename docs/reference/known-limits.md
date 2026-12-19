@@ -287,7 +287,7 @@ messages.
   shown 20 and how many more). Since 21 Dec 2026 nothing is refused for such a name in code: a push
   that sends files named like secrets is the judge's to read, and where no judge can look (no judge
   model, a failed request, an answer that says neither) an ordinary one goes as any other does -
-  with no judge model at all its names are not looked for, nor on its record. KOLONİ's look for a
+  its names on its record and its row all the same. KOLONİ's look for a
   secret's value it knows still refuses. Where a push is still a card (Web off, a reason of
   KOLONİ's own before the push question), the card - or the call of a push refused - of a line KOLONİ
   reads as a plain push
@@ -494,7 +494,10 @@ messages.
       first and last 20 lines are, past 200 short lines its first and last 100. A line you type
       that itself begins with a mark's words ("[answered earlier] Push it.") reads like a marked
       line - only your own typing can do it. A judge that answers in words that say neither yes nor
-      no ("Nobody asked.") is "could not look", as an empty answer is. A question too long for the
+      no is "could not look", as an empty answer is - and so are some shapes of a "no": a sentence
+      that does not start with no ("Nobody asked."), a label before it ("Answer: no"), a cut-off or
+      malformed answer object, a soft refusal ("Sorry, I can't"), another language's no but
+      "hayır", or text before the no; an ordinary push then goes on the Orchestrator's reading. A question too long for the
       judge's model fails its request: that is "could not look" too - an ordinary push or pull
       request then goes on the Orchestrator's own reading.
     - After the push question's no, the Orchestrator is told not to try that push again another way

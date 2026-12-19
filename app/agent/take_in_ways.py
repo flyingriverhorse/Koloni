@@ -28,6 +28,7 @@ from app.agent.take_in_texts import (
     LEFT_IN_FOLDER,
     LEFT_OFF_BRANCH,
     LEFT_ON_BRANCH,
+    NAMED_TOLD,
     NOT_ALONE,
     PR_SHOWN,
     PUSHED_ONLY,
@@ -36,7 +37,7 @@ from app.agent.take_in_texts import (
 )
 from app.agent.waiting import _unsaved_names
 from app.agent.words import PLAN_GO
-from app.db.models import Agent, Command, Merge, now
+from app.db.models import Agent, Command, Merge, ToolCall, now
 from app.judge import masking
 from app.shapes.serialize import merge_out
 from app.toolbox.tools import ToolError
@@ -55,6 +56,12 @@ _ON_GITHUB = re.compile(r"github\.com[:/]+([^/\s]+/[^/\s]+?)(?:\.git)?/*$", re.I
 
 class TakeInWaysMixin:
     """take_in's pull request and discard, of `AgentRunner`."""
+
+    def _step_of(self: "AgentRunner", call_id: str) -> str | None:
+        """The model step a tool call is of - its message's id (`_told_once`); None not known."""
+        with self._factory() as session:
+            call = session.get(ToolCall, call_id) if call_id else None
+            return call.message_id if call is not None else None
 
     async def _pr_way(
         self: "AgentRunner",
@@ -75,7 +82,9 @@ class TakeInWaysMixin:
         again (`_taken_kept`). `line`: the card's branch and the branch it was made for. Its
         title and body are made once, by that look (`message`: take_in's), and sent as shown."""
         shows: dict = {}
-        asks = {"take_in": True, "steer": steer, "way": "pull_request", "look_only": shows}
+        step = self._step_of(call_id)
+        asks: dict = {"take_in": True, "steer": steer, "way": "pull_request", "look_only": shows}
+        asks["step"] = step
         if message:  # (read with `said.get("message")`: none is no key)
             asks["message"] = message
         try:
@@ -87,7 +96,7 @@ class TakeInWaysMixin:
         why, asked = await self._pr_asked(ctx, call_id, line, shows)
         if why:
             return WAITS.format(why=why)
-        told = {"message": message, "words": shows.get("words")}
+        told = {"message": message, "words": shows.get("words"), "step": step}
         return await to_its_end(self._taken_kept(ctx, merge_id, name, said, steer, asked, told))
 
     async def _pr_asked(
@@ -337,6 +346,19 @@ def origin_here(project: Path) -> set[str]:
     if code:
         raise git.Refused("git did not list what it last fetched of origin")
     return set(out.decode("ascii", "replace").split())
+
+
+def _told_once(state: dict, named: list[str], tip: str | None, step: str | None) -> str | None:
+    """take_in's word on files named as a secret in what it would take in (`NAMED_TOLD`; never
+    the user's alone since 21 Dec 2026): said on its first call of the card at this tip and these
+    names - kept on the card ("named_told", with the model step it was said in) -, again on a call
+    of that same step (the model has not read it yet: k-push review 7), None on a later step's
+    call (it goes on) and where there are none. A step not known counts as a later one."""
+    told = state.get("named_told")
+    if not named or told and told[:2] == [named, tip] and (told[2:3] != [step] or not step):
+        return None
+    state["named_told"] = [named, tip, step]
+    return NAMED_TOLD.format(files=waiting.paths_said(named))
 
 
 def pr_shown(project: Path, look: dict, state: dict, words: tuple[str, str]) -> dict:

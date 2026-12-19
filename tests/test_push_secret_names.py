@@ -155,6 +155,31 @@ def test_a_file_named_like_a_secret_where_the_judge_could_not_look_goes_as_any_p
     assert ran["judged"]["secrets"] == [".env"] and origin_holds_env(pushed), ran
 
 
+def test_with_no_judge_model_the_names_are_on_the_record_and_its_row(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (k-push review 7, 1: no question is asked - the look is local, its names the record's alone)
+    from app.nights import decisions
+
+    monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
+    env_commit(pushed)
+    (pushed / "id_rsa").write_text("k\n")
+    git(pushed, "add", "-f", "id_rsa")
+    git(pushed, "commit", "-q", "-m", "a key")
+    client, _lead, _judged, _executor = measured([cmd("git push"), text("done")], [], [Script([])])
+    pid, cid, run_id = go(client, pushed, "Fix the footer. Push it.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "exited" and ran["judged"]["secrets"] == [".env", "id_rsa"], ran
+    with client.app.state.session_factory() as session:
+        (row,) = [
+            one for one in decisions.of(session, pid).rows if one.id == f"command:{ran['id']}"
+        ]
+    assert "(sending files named like secrets: .env, id_rsa)" in row.what, row.what
+
+
 def test_thirty_files_named_like_secrets_are_shown_twenty_and_how_many_more_and_all_go(
     measured,  # noqa: F811
     wait_run,

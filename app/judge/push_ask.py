@@ -707,13 +707,17 @@ def _true(value: object) -> bool:
 # A `condition` that is none (`says`), lower-cased with its punctuation and spaces taken out:
 # "tests" (before 0.2.1: an order of the agent's own steps), "None.", "n/a", "null", "no" - and a
 # chatty model's naming of the allowed value: "No condition", "when the tests pass", and "none"
-# with only punctuation, a parenthetical or the tests after it (`_NONE`: "none (running the tests
-# is its own step)", "none - tests first"); "none until their review" is a condition.
+# with only punctuation or a parenthetical of the tests alone after it (`_NONE`: "none (tests are
+# the agent's own step)"); "none until their review", "none - tests, then their review" and
+# "none (once Ali approves)" are conditions (k-push review 7).
 NO_CONDITION = (
     *("", "none", "tests", "null", "na", "no", "nothing"),
     *("nocondition", "unconditional", "testspass", "whentestspass", "whenthetestspass"),
 )
-_NONE = re.compile(r"(?is)none\W*(?:\([^()]*\)\W*|tests\b.*)?")
+_NONE = re.compile(
+    r"(?i)none\W*(?:\((?:the\s+)?tests?(?:\s+(?:pass|first|are\s+the\s+agent'?s\s+own\s+step))?"
+    r"\)\W*)?"
+)
 
 
 def says(answer: str) -> tuple[Leave | None, str]:
