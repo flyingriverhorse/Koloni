@@ -36,7 +36,8 @@ request of your plan.
 
 A question never waits silently: the Orchestrator answers it, asks you, or the agent goes on without an answer. When
 the Orchestrator read it and ended its steps without answering - "ask the user to specify" in its own answer is no
-answer -, it is reminded once; left again, or where nobody can answer - no answer of the Orchestrator's could be woken
+answer -, it is reminded once (not while a question of its own to you waits on its card: once you answer it, or it
+goes on without you); left again, or where nobody can answer - no answer of the Orchestrator's could be woken
 for it (agy, a plan at its limit, the token limit on the work on your message, the month's budget:
 [Leaving work running](overnight.md)), or its answer ended with the question and none could be woken for it - the
 agent is told nobody answered: it goes on with what it can decide safely and says in its report what it assumed, or
