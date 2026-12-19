@@ -33,9 +33,10 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from app import git
+from app.agent import waiting
 from app.agent.chain import branch_held
 from app.agent.ctx import Ctx
-from app.agent.take_in_texts import PR_SHOWN
+from app.agent.take_in_texts import COMMITTED_NOT_YOURS, PR_SHOWN, STAGED_NOT_YOURS
 from app.db.models import Command, Conversation, Project, now
 from app.judge import injection, push_judge
 from app.llm import raw
@@ -394,7 +395,9 @@ class GitToolMixin:
                 pr = await asyncio.to_thread(self._git_pr_words, root, args)
                 line, always, run = self._git_pull_request(root, pr)
             else:
-                line, always, run = await asyncio.to_thread(self._git_planned, root, action, args)
+                line, always, run = await asyncio.to_thread(
+                    self._git_planned, root, action, args, ctx.cid
+                )
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
         # (nobody is asked for a yes that would be refused - looked at again as it is done)
@@ -534,15 +537,16 @@ class GitToolMixin:
         return held
 
     def _git_planned(
-        self: "AgentRunner", root: Path, action: str, args: dict
+        self: "AgentRunner", root: Path, action: str, args: dict, cid: str | None = None
     ) -> tuple[str, bool | str, Callable[[], str]]:
         """What an action is, before anyone is asked: the command line it stands for, whether it
         is asked about at every level (a text: why, for its card), and what does it. Refused
-        (`git.Refused`, `ToolError`) by what no word opens. Blocking: it reads the repository."""
+        (`git.Refused`, `ToolError`) by what no word opens. Blocking: it reads the repository.
+        `cid`: the chat whose Orchestrator's own writes a stage and a commit tell apart."""
         if action in ("stage", "unstage"):
-            return self._git_staging(root, action, args)
+            return self._git_staging(root, action, args, cid)
         if action == "commit":
-            return _filters_asked(root, action, args, self._git_commit(root, args))
+            return _filters_asked(root, action, args, self._git_commit(root, args, cid))
         if action == "revert":
             return _filters_asked(root, action, args, self._git_revert(root, args))
         if action == "branch":
@@ -559,13 +563,14 @@ class GitToolMixin:
         return self._git_push(root, args)
 
     def _git_staging(
-        self: "AgentRunner", root: Path, action: str, args: dict
+        self: "AgentRunner", root: Path, action: str, args: dict, cid: str | None = None
     ) -> tuple[str, bool | str, Callable[[], str]]:
         """Plan stage or unstage of `paths` (at most MOST_PATHS, as status lists them). A stage
         leaves out each file that may hold a secret, by its name or as a hard link
         (`git.sorted_to_stage`), and is refused where none is left. A filter the files'
         attributes name is asked about at every level, and nothing is staged where the filters
-        changed by the time it runs."""
+        changed by the time it runs. What it staged that is not wholly the chat Orchestrator's own
+        writes is said after it (`STAGED_NOT_YOURS`, G109): no refusal."""
         paths = args.get("paths")
         if (
             not isinstance(paths, list)
@@ -607,22 +612,29 @@ class GitToolMixin:
             taken = [one for one in take if one not in later]
             said = f"Staged {len(taken)}: {', '.join(taken)}" if taken else "Nothing was staged."
             out = [*left, *later]
-            return said + (
-                f"\nLeft out, as each may hold a secret (by its name, or a hard link): "
-                f"{', '.join(out)} - {THE_USERS}."
-                if out
-                else ""
+            others = waiting.not_yours(self._factory, cid, root, taken)
+            return (
+                said
+                + (
+                    f"\nLeft out, as each may hold a secret (by its name, or a hard link): "
+                    f"{', '.join(out)} - {THE_USERS}."
+                    if out
+                    else ""
+                )
+                + (STAGED_NOT_YOURS.format(files=waiting.paths_said(others)) if others else "")
             )
 
         why = f"its attributes run the filter {', '.join(filters)} on staging" if filters else False
         return _line("git", "add", "--", *take), why, stage
 
     def _git_commit(
-        self: "AgentRunner", root: Path, args: dict
+        self: "AgentRunner", root: Path, args: dict, cid: str | None = None
     ) -> tuple[str, bool, Callable[[], str]]:
         """Plan a commit of what is staged, with `message` (`signoff` adds a sign-off). Refused
         while a secret by its name is staged, looked at again as it is done. Its line shows only
-        the message's first line (`_subject`)."""
+        the message's first line (`_subject`). What it holds that is not wholly the chat
+        Orchestrator's own writes - looked at before it is made - is said after it
+        (`COMMITTED_NOT_YOURS`, G109): no refusal."""
         message = args.get("message")
         if not isinstance(message, str) or not message.strip() or len(message) > MESSAGE_MOST:
             raise ToolError("message: the commit's message")
@@ -640,8 +652,13 @@ class GitToolMixin:
             now_staged = git.state(root)
             if now_staged is None or any(one["secret"] for one in now_staged["staged"]):
                 raise git.Refused(f"a secret by its name is staged now: {THE_USERS}")
+            staged = [one["path"] for one in now_staged["staged"]]
+            others = waiting.not_yours(self._factory, cid, root, staged)
             made = git.commit_own(root, message, signoff=signoff)
-            return f"Committed {made[:12]}: {_subject(message)}"
+            told = waiting.paths_said(others)
+            return f"Committed {made[:12]}: {_subject(message)}" + (
+                COMMITTED_NOT_YOURS.format(files=told, sha=made[:12]) if others else ""
+            )
 
         words = ["git", "commit", *(["--signoff"] if signoff else []), "-m", _subject(message)]
         return _line(*words), False, commit

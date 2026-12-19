@@ -318,6 +318,18 @@ goes the way any command goes; once it may run, KOLONİ does it itself, the way 
 
 A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes` points at) is a program git runs on your files. Where the attributes name one with a clean or process program for a file the tool stages, the `stage` is a card at every level that says which filter it would run; approved, it stages with that filter alone. A `commit`, a `revert`, a `stash` set aside and a new `branch` are cards at every level, saying so, where any file of the index (or a new file, for a stash with them) is named for a driver with a clean, process or smudge program - git may run it as it writes the index; a `revert` is such a card too where a file the commit touches is named for one, and wherever the commit touches a `.gitattributes` or one in the folder is changed, as long as your settings have any such driver. A switch to a branch that is there, a `stash` brought back and a `pull` are cards so where a `.gitattributes` in the folder is changed or new and names a driver for a file (attributes as committed, Git LFS's, ask nothing). Otherwise the tool's `stage` and `unstage` run with every filter off. A push is checked against what the remote itself says it holds (asked once the push may go), not the repository's own record of it: where the remote holds commits not fetched here and the push's commits hold a secret's name, the Orchestrator is told to fetch first; a remote with more than one push address (a push goes to each) is yours to push, in this bar.
 
+**Your uncommitted work in a file it commits.** The tool stages whole files. Where a file it stages, or one in a
+commit it makes, holds uncommitted changes KOLONİ has no record of the Orchestrator making in this chat - yours, or
+yours beside its own lines -, it still does what was asked, and its answer says so: look at the diff before
+committing; to commit only its own lines, unstage the file and stage a patch of them with a command (`git apply
+--cached`, which you are asked about), or ask you. Under the answer KOLONİ writes it down for each commit made in it - by the tool or by a
+`git commit` command -: "The commit 3f2a91c… (Add lastWord) also holds uncommitted changes that were in lib/text.js
+and that KOLONİ has no record of the Orchestrator making - if they were yours and not ready, `git reset --soft
+3f2a91c…~1` takes the commit back with nothing lost." A record, not a verdict: it is written also where you asked to
+commit everything, and where the Orchestrator changed the file again after the tool's commit. A file committed only in
+part, or changed again after a commit made by a command, is not looked at; nor is a merge, a revert, a pull or KOLONİ's own merge of an agent's branch. Your own commit made while the answer
+runs is looked at as one of the answer's.
+
 `revert` (since 0.2.0, when the Undo buttons went) is `git revert --no-edit <commit>`: one new commit,
 as you, that takes the commit's changes out - with none of your hooks, no signing and no merge driver.
 It is refused, saying why, for a commit that is not in the branch's history (or a merge commit),

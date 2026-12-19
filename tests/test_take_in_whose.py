@@ -8,13 +8,20 @@ import hashlib
 import pytest
 
 from app.agent import waiting
+from app.agent.take_in_texts import COMMIT_NOT_YOURS, COMMITTED_NOT_YOURS, STAGED_NOT_YOURS
+from tests.test_background_spawn import tool_result
+from tests.test_chat_flow import text, until
+from tests.test_claim_scenarios import ORIGIN
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)
 from tests.test_git_view import run
-from tests.test_take_in_scenarios import needs_git
+from tests.test_spawn import call, step
+from tests.test_take_in_scenarios import LINES as TEXT
+from tests.test_take_in_scenarios import edit, needs_git
 
 pytestmark = needs_git
 
 LF = b"one\ntwo\nthree\n"
+LINES = TEXT.encode()
 
 
 def sha(data: bytes) -> str:
@@ -78,3 +85,107 @@ def test_a_file_the_chat_wrote_and_the_user_changed_after_holds_both(repo):  # n
     (repo / "notes.txt").write_bytes(lead.replace(b"three", b"THREE-user"))
     assert waiting.whose(repo, "notes.txt", [write]) == "mixed"
     assert waiting.whose(repo, "notes.txt", None) == "theirs"
+
+
+def chat(make_client, wait_run, repo, lead, said):
+    """The Orchestrator's `lead` script in a chat of `repo` at Full auto, on the user's `said`,
+    run to its end: the client, the model, the chat."""
+    client, model = make_client({"Lead": lead})
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    client.patch(f"/api/conversations/{cid}", json={"permission_mode": "full_auto"})
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": said})
+    snap = wait_run(client, cid, sent.json()["run"]["id"])
+    assert snap["runs"][0]["status"] == "completed", snap["runs"][0]["error"]
+    return client, model, cid
+
+
+def koloni(client, cid):
+    """KOLONİ's own lines in the chat."""
+    lines = client.get(f"/api/conversations/{cid}").json()["messages"]
+    return [one["content"] for one in lines if one["role"] == "koloni"]
+
+
+# --- G109: the git tool's stage and commit of what is not wholly its own, and KOLONİ's line ------
+
+
+def test_its_stage_and_commit_of_others_changes_say_so_and_koloni_writes_it_down(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # G109 (live, 3 of 3 with a cheap model): the user's unfinished block was in lib.txt, the
+    # Orchestrator added its own function there, staged the whole file with the git tool and
+    # committed - the user's block in it, no word in its answer. No refusal: the fact, said at the
+    # stage and at the commit, and a line of KOLONİ's own under the answer. A file wholly its own
+    # is told nothing; a file whose own lines alone it staged (by a patch) neither.
+    for name in ("lib.txt", "part.txt"):
+        (repo / name).write_bytes(LINES)
+    (repo / "theirs.txt").write_bytes(b"x\n")
+    run(repo, "add", "-A")
+    run(repo, "commit", "-qm", "files")
+    for name in ("lib.txt", "part.txt"):  # (the user's own unfinished hunk, not committed)
+        (repo / name).write_bytes(LINES.replace(b"seven", b"SEVEN-user"))
+    (repo / "theirs.txt").write_bytes(b"y\n")
+
+    async def only_its_lines(_on_delta):  # (as `git apply --cached` of its own hunk would)
+        held = (repo / "part.txt").read_bytes()
+        (repo / "part.txt").write_bytes(held.replace(b"SEVEN-user", b"seven"))
+        run(repo, "add", "part.txt")
+        (repo / "part.txt").write_bytes(held)
+        return step(call("git", {"action": "commit", "message": "Part"}, "g5"))
+
+    def git_call(id, **args):
+        return step(call("git", args, id))
+
+    lead = [
+        step(
+            call("write_file", {"path": "own.txt", "content": "mine\n"}, "w1"),
+            edit("two", "TWO-lead", "e1", path="lib.txt"),
+            edit("two", "TWO-lead", "e2", path="part.txt"),
+        ),
+        git_call("g1", action="stage", paths=["own.txt"]),
+        git_call("g2", action="commit", message="Add own"),
+        git_call("g3", action="stage", paths=["lib.txt", "theirs.txt"]),
+        git_call("g4", action="commit", message="Add lib"),
+        step(edit("three", "THREE-lead", "e3", path="lib.txt")),  # (after it: still written down)
+        only_its_lines,
+        text("done"),
+    ]
+    # (the user asked to commit everything: the fact is said all the same - a record, no verdict)
+    said = "Commit everything, my own edits too."
+    client, model, cid = chat(make_client, wait_run, repo, lead, said)
+    told = {one: tool_result(model.calls_of["Lead"][-1], one) for one in ("g1", "g2", "g4", "g5")}
+    others = waiting.paths_said(["lib.txt", "theirs.txt"])
+    shas = run(repo, "log", "--format=%H", "-3").split()  # (Part, Add lib, Add own)
+    assert told["g1"] == "Staged 1: own.txt", told
+    assert all(told[one].startswith("Committed ") and "\n" not in told[one] for one in ("g2", "g5"))
+    staged = tool_result(model.calls_of["Lead"][-1], "g3")
+    assert staged == "Staged 2: lib.txt, theirs.txt" + STAGED_NOT_YOURS.format(files=others)
+    assert told["g4"].endswith(COMMITTED_NOT_YOURS.format(files=others, sha=shas[1][:12]))
+    assert run(repo, "show", "HEAD:part.txt").count("SEVEN-user") == 0  # (its lines alone)
+
+    line = COMMIT_NOT_YOURS.format(sha=shas[1][:12], subject="Add lib", files=others)
+    assert until(lambda: line in koloni(client, cid)), koloni(client, cid)
+    assert koloni(client, cid) == [line]  # (one line: neither its own commit nor the part one)
+
+
+def test_a_commit_made_by_a_command_is_written_down_too(make_client, wait_run, repo):  # noqa: F811
+    # (not the git tool's: KOLONİ reads HEAD's reflog at the answer's end - here the test's own git
+    # stands for the Orchestrator's `git commit` command)
+    (repo / "lib.txt").write_bytes(LINES)
+    run(repo, "add", "lib.txt")
+    run(repo, "commit", "-qm", "lib")
+    (repo / "lib.txt").write_bytes(LINES.replace(b"seven", b"SEVEN-user"))
+
+    async def its_command(_on_delta):
+        run(repo, "commit", "-qam", "By hand")
+        return text("done")
+
+    lead = [step(edit("two", "TWO-lead", "e1", path="lib.txt")), its_command]
+    client, _model, cid = chat(make_client, wait_run, repo, lead, "go")
+    sha = run(repo, "rev-parse", "HEAD")
+    line = COMMIT_NOT_YOURS.format(sha=sha[:12], subject="By hand", files="lib.txt")
+
+    assert until(lambda: line in koloni(client, cid)), koloni(client, cid)

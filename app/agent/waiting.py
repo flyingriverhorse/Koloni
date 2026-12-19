@@ -20,10 +20,12 @@ from app.agent.not_applied import GONE_WHOLE as GONE_WHOLE
 from app.agent.not_applied import MEANWHILE
 from app.agent.take_in_texts import (
     CLICK_ONLY,
+    COMMIT_NOT_YOURS,
     FILES_MANY,
     FILES_ONE,
     IN_THE_WAY,
     IN_THE_WAY_BOTH,
+    IN_THE_WAY_MIXED,
     IN_THE_WAY_YOURS,
     LOCK_FACT,
     MAY,
@@ -244,13 +246,92 @@ def in_the_way(factory, cid: str | None, dirty: list[str], root: Path) -> str:
     its own to commit, the rest the user's; None (the user's own click) - all the user's. Reads
     git: called off the event loop."""
     writes = own_writes(factory, cid)
-    yours = [path for path in dirty if whose(root, path, writes.get(path_key(path))) == "yours"]
-    theirs = [path for path in dirty if path not in yours]
-    if not yours:
-        return IN_THE_WAY.format(files=paths_said(theirs))
-    if not theirs:
-        return IN_THE_WAY_YOURS.format(files=paths_said(yours))
-    return IN_THE_WAY_BOTH.format(yours=paths_said(yours), theirs=paths_said(theirs))
+    by = {path: whose(root, path, writes.get(path_key(path))) for path in dirty}
+    yours, mixed, theirs = ([path for path in dirty if by[path] == one] for one in WHOSE)
+    said = [IN_THE_WAY_MIXED.format(files=paths_said(mixed))] if mixed else []
+    if yours and theirs:
+        said.insert(0, IN_THE_WAY_BOTH.format(yours=paths_said(yours), theirs=paths_said(theirs)))
+    elif yours or theirs:
+        said.insert(
+            0, (IN_THE_WAY_YOURS if yours else IN_THE_WAY).format(files=paths_said(yours or theirs))
+        )
+    return "; ".join(said)
+
+
+WHOSE = ("yours", "mixed", "theirs")
+
+
+def not_yours(factory, cid: str | None, root: Path, paths: list[str]) -> list[str]:
+    """G109: of `paths`, those staged whole now (all of their change staged: of one staged in part
+    KOLONİ cannot tell whose lines are staged) whose change is not wholly the chat Orchestrator's
+    own writes (`whose`) - a file it never wrote too. Blocking: it reads git."""
+    seen = git.state(root)
+    if seen is None:
+        return []
+    staged = {path_key(one["path"]) for one in seen["staged"]}
+    staged -= {path_key(one["path"]) for one in seen["changed"]}
+    writes = own_writes(factory, cid)
+    return [
+        path
+        for path in paths
+        if path_key(path) in staged and whose(root, path, writes.get(path_key(path))) != "yours"
+    ]
+
+
+MOST_COMMITS = 20  # (an answer's commits looked at, and files of each)
+
+
+def commits_not_yours(
+    factory, cid: str, root: Path, head: str | None, koloni: set[str], told: Collection[str] = ()
+) -> str | None:
+    """G109 (b): KOLONİ's line at an answer's end (`COMMIT_NOT_YOURS`) for each commit made in the
+    project since it began at `head` - a commit as HEAD's reflog says it ("commit: ..."; never a
+    merge, a revert, a cherry-pick, a pull, nor KOLONİ's own merge of a branch, `koloni`) - that
+    holds a file whose change in it is not wholly the chat Orchestrator's own writes (`whose`, from
+    the commit's parent) and that is on disk as committed - or of one the git tool's commit
+    already said so of (`told`, its first 12: looked at as it was made, staged whole). None where
+    none.
+    shortcut: a file changed again after a commit made otherwise is not looked at (whose lines
+    went in cannot be told), nor one staged and then changed before the tool's commit, nor a
+    commit with no reflog (`core.logAllRefUpdates` off), nor past a commit's first
+    `MOST_COMMITS` files - and another chat's or the user's own commit meanwhile is taken as this
+    answer's, as `_git_after`'s line takes them; tell them apart (by the commands' times) if
+    users are misled."""
+    try:
+        exe, folder = git.repository(root)
+        logged = git._reflog(folder / "logs" / "HEAD")
+        since = [*itertools.takewhile(lambda one: one[0] != head, reversed(logged))]
+        if head is not None and len(since) == len(logged):
+            return None  # (where the answer began is not in the reflog: nothing to tell from)
+        span = f"{head}..HEAD" if head else "HEAD"
+        code, out, _said = git._in(root, exe, "rev-list", "--no-merges", "-n", "200", span)
+    except git.Refused:
+        return None
+    kept = set(out.decode("ascii", "replace").split()) if code == 0 else set()
+    # (oldest first; still in HEAD's history - not one taken back since)
+    made = {sha: says.partition(": ")[2] for sha, says in reversed(since) if _a_commit(says)}
+    writes = own_writes(factory, cid)
+    lines = []
+    for sha in [one for one in made if one in kept and one not in koloni][:MOST_COMMITS]:
+        files = [
+            path
+            for path in (git._reverted(root, exe, sha) or [])[:MOST_COMMITS]
+            if (now := held_as(root, sha, path))
+            and (sha[:12] in told or copies.digest(root / path) in now)
+            and whose(root, path, writes.get(path_key(path)), f"{sha}^", now) != "yours"
+        ]
+        if files:
+            subject = masking.masked(" ".join(made[sha].split()))[:72]
+            lines.append(
+                COMMIT_NOT_YOURS.format(sha=sha[:12], subject=subject, files=paths_said(files))
+            )
+    return "\n".join(lines) or None
+
+
+def _a_commit(says: str) -> bool:
+    """Whether a reflog entry is a commit of what was staged: "commit: ...", an amend, a first
+    one - not a merge's own commit."""
+    return says.startswith(("commit:", "commit (amend):", "commit (initial):"))
 
 
 def held_as(root: Path, at: str, path: str) -> set[str | None] | None:

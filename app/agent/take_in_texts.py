@@ -256,6 +256,39 @@ IN_THE_WAY_BOTH = (
     "first and commit what you changed (the git tool), and a change there that is not yours is the "
     "user's - leave it and tell them; the user's ({theirs}): the user commits those first"
 )
+# G109 (live, 3 of 3 with a cheap model): a file that holds both its own lines and others' was told
+# as "the user's: the user commits those first" - which could not be done; the model then committed
+# the user's unfinished block with its own. Said as it is (`waiting.whose`: "mixed").
+ONLY_YOURS = (
+    "the git tool stages whole files: to commit only your own lines, stage a patch of them with a "
+    "command (git apply --cached - the user is asked about a patch), or ask the user"
+)
+IN_THE_WAY_MIXED = (
+    "{files} holds both changes you made in this chat and uncommitted changes KOLONİ has no "
+    "record of you making: commit only your own lines (look at its diff first; "
+    + ONLY_YOURS
+    + "), or ask the user what to do with theirs"
+)
+# ...the git tool's stage and commit of such a file - or of one the chat never wrote -, said after
+# what was done (no refusal: the model judges what the user asked); {files}: `waiting.paths_said`'s.
+STAGED_NOT_YOURS = (
+    "\nIn {files} there are uncommitted changes KOLONİ has no record of you making - they may be "
+    "the user's unfinished work: look at the diff (git diff --cached) before you commit. To "
+    "commit only your own lines, unstage it (the git tool) and stage a patch of them with a "
+    "command (git apply --cached - the user is asked about a patch), or ask the user."
+)
+COMMITTED_NOT_YOURS = (
+    "\nThis commit holds uncommitted changes in {files} that KOLONİ has no record of you making - "
+    "they may be the user's unfinished work: say so in your answer. git reset --soft {sha}~1 takes "
+    "the commit back with nothing lost."
+)
+# ...and KOLONİ's own line at the answer's end, one sentence a commit (`waiting.commits_not_yours`):
+# a record, not a verdict - also where the user asked to commit everything.
+COMMIT_NOT_YOURS = (
+    "The commit {sha} ({subject}) also holds uncommitted changes that were in {files} and that "
+    "KOLONİ has no record of the Orchestrator making - if they were yours and not ready, "
+    "`git reset --soft {sha}~1` takes the commit back with nothing lost."
+)
 MARKED = "{files} still holds git's conflict marks: its agent takes them out first"
 # k-al-dal, its review: a path held back when the card was made (a secret given in its turn, the
 # project's own file there) that is on the branch since - never merged or pushed from that card.

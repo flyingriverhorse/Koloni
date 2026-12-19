@@ -19,6 +19,7 @@ from app.agent.take_in_texts import (
     DISCARDED,
     IN_THE_WAY,
     IN_THE_WAY_BOTH,
+    IN_THE_WAY_MIXED,
     IN_THE_WAY_YOURS,
     LEFT_BOTH,
     LEFT_IN_FOLDER,
@@ -200,8 +201,8 @@ def test_uncommitted_files_in_the_way_are_said_as_whose_they_are(
     # G98 (live): the Orchestrator's own edit of this chat was told as "the user's uncommitted
     # changes", and it asked the user for leave to commit its own change. KOLONİ's record says
     # whose: a file whose every uncommitted change is the Orchestrator's own writes of this chat is
-    # its own to commit; the rest - one the user changed again since, or had changed before its
-    # first write (review: else it commits the user's work in progress) - the user's. A
+    # its own to commit; one the user changed again since, or had changed before its first write
+    # (review: else it commits the user's work in progress), holds both (G109); the rest the user's. A
     # sub-agent's write of the same file in its worktree stands in for nothing.
     from tests.test_take_in_scenarios import edit, meanwhile
 
@@ -236,8 +237,9 @@ def test_uncommitted_files_in_the_way_are_said_as_whose_they_are(
         "yours": IN_THE_WAY_YOURS.format(files="lines.txt"),
         "theirs": IN_THE_WAY.format(files="notes.txt"),
         "both": IN_THE_WAY_BOTH.format(yours="lines.txt", theirs="notes.txt"),
-        "changed_again": IN_THE_WAY.format(files="lines.txt"),
-        "users_before": IN_THE_WAY.format(files="lines.txt"),
+        # (G109: its own lines and the user's in one file - said as they are, not "the user's")
+        "changed_again": IN_THE_WAY_MIXED.format(files="lines.txt"),
+        "users_before": IN_THE_WAY_MIXED.format(files="lines.txt"),
         "sub_agent_later": IN_THE_WAY_YOURS.format(files="lines.txt"),
     }[shape]
     assert answer.startswith("WAITS: ") and said in answer, answer
