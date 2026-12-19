@@ -1155,11 +1155,6 @@ def test_lines(session: Session, run_id: str, project: Project | None) -> dict[s
     return lines if lines and (not changed or needs_tests(changed)) else None
 
 
-def test_line(command: str) -> bool:
-    """Whether a line is a test tool's run (`_test_of`): of the CI's, never a lint or build line."""
-    return _test_of(command) is not None
-
-
 def declined(session: Session, agent_id: str) -> str | None:
     """The last command of an agent, or one it opened, that the user declined or a rule of theirs
     refused - its keys hidden, cut; None: none was."""
