@@ -21,7 +21,6 @@ ONE_EACH = {
     "longest_command": 45,
     "hide_secrets": False,
     "canary": False,
-    "check_kinds": {"ui": True},
     "monthly_budget": 12.5,
     "turn_token_limit": 5000,
     "max_agents": 3,
@@ -92,7 +91,6 @@ def test_a_new_app_has_a_projects_defaults(client):
         "longest_command": 0,
         "hide_secrets": True,
         "canary": True,
-        "check_kinds": {},
         "monthly_budget": None,
         "turn_token_limit": None,
         "max_agents": None,
@@ -208,7 +206,6 @@ def test_only_the_apps_own_page_changes_the_new_chats_model(client):
         # (null where there is no none: refused, never a 200 that kept the old value)
         {"after_change": None},
         {"spawn_max_parallel": None},
-        {"check_kinds": None},
         {"lead_work": None},
         {"new_chat_mode": None},
         {"new_chat_mode": "yolo"},
@@ -355,14 +352,6 @@ def test_what_get_says_is_taken_back_as_it_is(client):
     sent = {name: value for name, value in said.items() if name in AppSettingsPatch.model_fields}
     answer = client.patch("/api/settings", json=sent, headers=OWN)
     assert answer.status_code == 200, answer.text
-
-
-def test_check_kinds_are_merged(client):
-    client.patch("/api/settings", json={"check_kinds": {"ui": True}}, headers=OWN)
-    done = client.patch("/api/settings", json={"check_kinds": {"docs": False}}, headers=OWN)
-    assert done.json()["check_kinds"] == {"ui": True, "docs": False}
-    done = client.patch("/api/settings", json={"check_kinds": {"ui": False}}, headers=OWN)
-    assert done.json()["check_kinds"] == {"ui": False, "docs": False}
 
 
 def test_old_settings_with_after_change_load(client):
