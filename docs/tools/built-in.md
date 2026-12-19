@@ -192,7 +192,7 @@ card's buttons do, by its `way` (0.2.1):
   it looks at what needs no network - your project switched off the branch the card was made for, your commits or a
   stash origin lacks (as your repository last fetched it - the answer says to fetch only where you say they are on
   origin already, and ends on the way out: push them first, or press **Open pull request** on the card), a branch begun from your uncommitted work, a file named as a
-  secret, git's settings changed - and answers `WAITS` before anyone is asked. Then the push and the `gh pr create`
+  secret (said once: the next call goes on), git's settings changed - and answers `WAITS` before anyone is asked. Then the push and the `gh pr create`
   (its repository and title on the line; its title and description whole on gh's row, as they are sent) go on
   [one key](../use/permissions.md#two-keys-for-a-push), as the
   [git tool](../use/source-control.md#the-orchestrators-git-tool)'s push and pull request do (0.2.1, no card): one
