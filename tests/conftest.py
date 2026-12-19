@@ -84,8 +84,6 @@ def set_settings(client, pid: str | None = None, **values) -> None:
         assert done.status_code == 200, done.text
 
 
-
-
 @contextlib.contextmanager
 def _settled_with(sql: str):
     _settled.append(sql)
