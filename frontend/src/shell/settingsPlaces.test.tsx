@@ -47,7 +47,6 @@ beforeEach(() => {
       '/compaction': { compact_at: 75 },
       '/unattended': { stuck_minutes: 30, turn_hours: 8 },
       '/knowledge-limits': { max_files: 50000, max_mb: 300 },
-      '/test-load': { runs_at_once: 1, workers: 2 },
       '/folders': { never: [] },
       '/storage': { db_mb: 1, backups_mb: 1, copies_mb: 1, logs_mb: 1 },
       '/preferences/from-words': { mode: 'add' },
@@ -150,7 +149,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Advisor model', 'How agents work'], // under More; # The app › Agents
   ['New preferences from your words', 'How agents work'], // under More; # The app › Agents
   [/^Show experimental features/, 'How agents work'], // under More; # The app › Agents
-  ['Documents', 'How agents work'], // Check by kind of work, under More (When the work is done › More before 0.2.0)
   ['Name', 'How agents work'], // # Slash commands, under More
   [/^Full auto’s judge/, 'When you’re asked'],
   ['When the judge finds a command risky', 'When you’re asked'], // under More (0.1.11)
@@ -166,8 +164,6 @@ const WHERE: [string | RegExp, string][] = [
   ['Stop the work on a message over this many tokens', 'Limits and money'],
   ['At most this many agents at work', 'Limits and money'], // under More limits
   ['Agents at the same time', 'Limits and money'], // under More limits
-  ['KOLONİ’s test runs at once', 'Limits and money'], // under More limits (When the work is done › More before 0.2.0)
-  ['Test processes per run', 'Limits and money'], // under More limits (When the work is done › More before 0.2.0)
   ['Sub-agent levels', 'Limits and money'], // under More limits
   ['Sub-agents per request', 'Limits and money'], // under More limits
   ['A discussion’s tokens, at most', 'Limits and money'], // under More limits

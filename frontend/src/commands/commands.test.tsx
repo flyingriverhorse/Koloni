@@ -464,49 +464,6 @@ test('Allow such deletes is sent as the approval’s own word, and the app’s s
   get.mockRestore()
 })
 
-test('a test command the Orchestrator named asks “Use it?” with two answers, and says what Use it means', async () => {
-  const onDecide = vi.fn().mockResolvedValue(undefined)
-  const asked = command('k', 'r', {
-    status: 'proposed',
-    command: 'npm test',
-    cwd: 'web',
-    suggested_prefix: '',
-    use_it: true,
-  })
-  const { container, unmount } = render(<CommandApproval command={asked} onDecide={onDecide} />)
-  expect(container.querySelector('.cmd-approval-kicker')).toHaveTextContent(
-    'The Orchestrator says this project’s tests run with npm test (in web/). Use it?',
-  )
-  expect(screen.getAllByRole('button').map(one => one.textContent)).toEqual(['Use it', 'Not this'])
-  expect(
-    screen.getByText(
-      'Use it: it becomes this project’s test command, and runs without asking whenever the tests are run, in every chat of this project. You can change that on the Project page.',
-    ),
-  ).toBeInTheDocument()
-  expect(screen.queryByText(/Always run|Run once|Reject/)).toBeNull()
-  await userEvent.click(screen.getByRole('button', { name: 'Use it' }))
-  expect(onDecide).toHaveBeenLastCalledWith('always')
-  await userEvent.click(screen.getByRole('button', { name: 'Not this' }))
-  expect(onDecide).toHaveBeenLastCalledWith('reject')
-  unmount()
-  // (at the root no folder is said; what went wrong is said on it)
-  render(<CommandApproval command={{ ...asked, cwd: '.' }} onDecide={vi.fn().mockRejectedValue(new Error('gone'))} />)
-  expect(document.querySelector('.cmd-approval-kicker')).toHaveTextContent(
-    /^The Orchestrator says this project’s tests run with npm test\. Use it\?$/,
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Use it' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('gone')
-})
-
-test('Use it is sent as Always run is, Not this as Reject - the server keeps no rule for its card', async () => {
-  const post = vi.spyOn(api, 'post').mockResolvedValue({} as never)
-  await useApp.getState().decideCommand('k', 'always')
-  expect(post).toHaveBeenCalledWith('/commands/k/approve', { remember: true, disposable: false })
-  await useApp.getState().decideCommand('k', 'reject')
-  expect(post).toHaveBeenLastCalledWith('/commands/k/reject')
-  post.mockRestore()
-})
-
 /** A card of Full auto's judge (0.1.9), as the server sends it: its sentence the card's reason, no rule offered. */
 const judgeCard = (over: Partial<Command> = {}) =>
   command('k', 'r', {

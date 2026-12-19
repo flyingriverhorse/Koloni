@@ -39,13 +39,7 @@ export function useAgents(settings: AppSettings, rows: AppRows, projectId: strin
   const commands = useApp(s => s.ownCommands).filter(one => one.project_id === projectId).length
   const patch: AppSettingsPatch = start.patch
   const now = { answer_in: answerIn.now }
-  const yours = [
-    compaction.set,
-    advisor.set,
-    advisorAsks.set,
-    fromWords.set,
-    experimental.set,
-  ]
+  const yours = [compaction.set, advisor.set, advisorAsks.set, fromWords.set, experimental.set]
   if (projectId && commands) yours.push(times(commands, 'slash command'))
   return part(
     patch,

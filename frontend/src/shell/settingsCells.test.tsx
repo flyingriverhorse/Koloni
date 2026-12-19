@@ -83,15 +83,10 @@ test('a row kept by its own endpoint has no cell until its value is read: none i
   // (the section's own rows, read with the settings, have theirs)
   expect(cellOf(/^Plan first/)).toBe('the default')
   await choose(/^Limits and money/)
-  for (const label of [
-    'Stuck after this many minutes with no progress',
-    'A background agent runs at most (hours)',
-    'KOLONİ’s test runs at once',
-    'Test processes per run',
-  ])
+  for (const label of ['Stuck after this many minutes with no progress', 'A background agent runs at most (hours)'])
     expect(screen.getByLabelText(label).closest('.set-row')!.querySelector('.cell'), label).toBeNull()
   // (and More says nothing of them yet)
   expect(screen.getByRole('button', { name: /^More limits/ })).toHaveAccessibleName(
-    'More limits · 11 settings, all at their defaults',
+    'More limits · 9 settings, all at their defaults',
   )
 })

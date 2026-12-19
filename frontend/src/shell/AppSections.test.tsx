@@ -222,10 +222,10 @@ test('a field changed elsewhere (the level menu, a card, another page) shows its
 test('the sections say they are every chat’s; a plain chat lists no slash commands, a project’s chat does', async () => {
   const { unmount } = renderApp(vi.fn(), {}, null)
   await choose(/^How agents work/)
-  // (its More: the four rows that were The app's Agents' and Check by kind of work - and no slash commands, with no folder
-  // to keep them for)
+  // (its More: the four rows that were The app's Agents' - and no slash commands, with no folder to keep them for;
+  // Check by kind of work is gone in 0.2.2)
   expect(screen.getByRole('button', { name: /^More ·/ })).toHaveAccessibleName(
-    'More · 6 settings, all at their defaults',
+    'More · 5 settings, all at their defaults',
   )
   expect(screen.queryByRole('heading', { name: 'Slash commands' })).toBeNull()
   await choose(/^When you’re asked/)
@@ -235,7 +235,7 @@ test('the sections say they are every chat’s; a plain chat lists no slash comm
   vi.spyOn(api, 'get').mockResolvedValue([] as never)
   renderApp(vi.fn())
   await userEvent.click(screen.getByRole('button', { name: /^How agents work/ }))
-  expect(screen.getByRole('button', { name: /^More · 7 settings/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /^More · 6 settings/ })).toBeInTheDocument()
 })
 
 test('a field of the sections that were This project’s, changed elsewhere, shows its new value unless typed in: a Save never sends an old one back', async () => {
@@ -265,32 +265,6 @@ test('a field of the sections that were This project’s, changed elsewhere, sho
   await choose(/^Notifications/)
   elsewhere({ notify_desktop: true })
   expect(screen.getByLabelText(/^Show a desktop notification/)).toBeChecked()
-})
-
-test('Check by kind of work follows what is saved box by box: one ticked here stays, another changed elsewhere is taken and never sent back; ticked back, it follows again', async () => {
-  const onSave = vi.fn()
-  renderApp(onSave)
-  // (How agents work › More since 0.2.0, which `choose` opens; When the work is done › More before)
-  await choose(/^How agents work/)
-  const box = (name: string) => screen.getByRole('checkbox', { name })
-  const elsewhere = (kinds: Record<string, boolean>) =>
-    act(() => useSettings.setState({ settings: { ...useSettings.getState().settings!, check_kinds: kinds } }))
-  // Ticked and unticked again: as saved - a change made elsewhere is taken.
-  await userEvent.click(box('Config'))
-  await userEvent.click(box('Config'))
-  elsewhere({ config: false })
-  expect(box('Config')).not.toBeChecked()
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  // One ticked here, another changed elsewhere: the first stays as typed, the other is taken - and only the first sent.
-  await userEvent.click(box('Pages'))
-  elsewhere({ config: false, docs: false })
-  expect(box('Pages')).toBeChecked()
-  expect(box('Documents')).not.toBeChecked()
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ check_kinds: { ui: true } })
-  // Saved: Pages follows what is saved again.
-  elsewhere({ config: false, docs: false, ui: false })
-  expect(box('Pages')).not.toBeChecked()
 })
 
 test('one Save sends the section’s settings, then its rows kept by their own endpoints; one refused stops there, said, and the next Save sends only what is left (R12)', async () => {

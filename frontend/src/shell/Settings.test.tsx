@@ -86,15 +86,13 @@ function server(rules: ChatRules[] = [], judge: JudgeOut = JUDGE) {
                       ? { stuck_minutes: 30, turn_hours: 8 }
                       : path === '/knowledge-limits'
                         ? { max_files: 50000, max_mb: 300 }
-                        : path === '/test-load'
-                          ? { runs_at_once: 1, workers: 2 }
-                          : path.endsWith('/allowed')
-                            ? rules
-                            : path.endsWith('/sites')
-                              ? []
-                              : path.endsWith('/map')
-                                ? { parts: [], git: true, partial: false, not_copied: [], big: false }
-                                : { paths: [], more: 0, partial: false }) as never,
+                        : path.endsWith('/allowed')
+                          ? rules
+                          : path.endsWith('/sites')
+                            ? []
+                            : path.endsWith('/map')
+                              ? { parts: [], git: true, partial: false, not_copied: [], big: false }
+                              : { paths: [], more: 0, partial: false }) as never,
   )
 }
 
@@ -166,7 +164,7 @@ test('Show experimental features, ticked in How agents work › More, offers Let
   expect(box).toBeChecked()
   // (kept as it is changed: no Save of the section's for it; its More names it)
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
-  expect(shownMore()).toHaveAccessibleName('More · 7 settings, 1 yours: Experimental features shown')
+  expect(shownMore()).toHaveAccessibleName('More · 6 settings, 1 yours: Experimental features shown')
   // (Settings keeps its sections mounted: Memory and web follows without opening it again.)
   await userEvent.click(levels().getByRole('button', { name: /^Memory and web/ }))
   expect(await screen.findByLabelText(/^Let agy search too/)).toBeVisible()
@@ -334,26 +332,6 @@ test('Limits and money › More limits: when work nobody watches is stuck, and i
   expect(put).toHaveBeenCalledWith('/unattended', { turn_hours: null })
 })
 
-test('Limits and money › More limits (When the work is done › More before 0.2.0): KOLONİ’s test runs at once and the test processes each may start save within their ranges (S6)', async () => {
-  server()
-  const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
-  render(<Settings {...base} project={null} picked={LIMITS} />)
-  const runs = await screen.findByLabelText('KOLONİ’s test runs at once')
-  const workers = screen.getByLabelText('Test processes per run')
-  await vi.waitFor(() => expect(runs).toHaveValue('1'))
-  expect(workers).toHaveValue('2')
-  await openMore()
-  await userEvent.clear(runs)
-  await userEvent.type(runs, '5')
-  expect(screen.getByText('A whole number from 1 to 4.')).toBeVisible()
-  expect(save()).toBeDisabled()
-  await userEvent.clear(runs)
-  await userEvent.type(runs, '2')
-  await userEvent.click(save())
-  expect(put).toHaveBeenCalledWith('/test-load', { runs_at_once: 2 })
-  expect(put).not.toHaveBeenCalledWith('/test-load', { workers: expect.anything() })
-})
-
 test('Memory and web › More: what knowledge from a repository or a folder reads at most is read, held to its range and sent only when changed', async () => {
   server()
   const put = vi.spyOn(api, 'put').mockImplementation(async (_path, body) => body as never)
@@ -436,7 +414,7 @@ test('Limits and money: the monthly budget and a job’s budget up front, every 
   const more = folded()
   expect(shownMore()).toHaveAttribute('aria-expanded', 'false')
   await vi.waitFor(() => expect(screen.getByLabelText('Stuck after this many minutes with no progress')).toBeEnabled())
-  expect(shownMore()).toHaveTextContent(/^More limits · 11 settings, all at their defaults$/)
+  expect(shownMore()).toHaveTextContent(/^More limits · 9 settings, all at their defaults$/)
   for (const label of ['Monthly budget', 'Stop the work on a message over this many tokens'])
     expect(screen.getByLabelText(label).closest('.set-more-rows'), label).toBeNull()
   for (const label of [
@@ -457,7 +435,7 @@ test('Limits and money: the monthly budget and a job’s budget up front, every 
   act(() => useSettings.setState({ settings: { ...appSettings, spawn_max_parallel: 4 } }))
   render(<Settings {...base} project={project} />)
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
-  expect(shownMore()).toHaveTextContent('More limits · 11 settings, 1 yours: Agents at the same time 4')
+  expect(shownMore()).toHaveTextContent('More limits · 9 settings, 1 yours: Agents at the same time 4')
 })
 
 test('Limits and money › More limits: Candidates at most and Evolve rounds are shown as saved, held to their ranges, sent only when changed, and said on More limits while closed where not their default', async () => {
@@ -501,7 +479,7 @@ test('Limits and money › More limits: Candidates at most and Evolve rounds are
   act(() => useSettings.setState({ settings: { ...appSettings, candidates_most: 2, evolve_rounds: 5 } }))
   render(<Settings {...base} project={project} />)
   await userEvent.click(levels().getByRole('button', { name: /^Limits and money/ }))
-  expect(shownMore()).toHaveTextContent('More limits · 11 settings, 2 yours: Candidates at most 2, Evolve rounds 5')
+  expect(shownMore()).toHaveTextContent('More limits · 9 settings, 2 yours: Candidates at most 2, Evolve rounds 5')
 })
 
 test('a value under More limits that cannot be saved keeps it open - the field that says why stays in sight while Save is off; fixed, it closes again (N7)', async () => {
@@ -557,12 +535,7 @@ test('what The app’s Agents had (0.1.11) is in the section it belongs to, the 
     [
       'Limits and money',
       [],
-      [
-        'Stuck after this many minutes with no progress',
-        'A background agent runs at most (hours)',
-        'KOLONİ’s test runs at once',
-        'Test processes per run',
-      ],
+      ['Stuck after this many minutes with no progress', 'A background agent runs at most (hours)'],
     ],
     ['Memory and web', [], ['Knowledge reads at most (files)', 'Knowledge reads at most (MB)']],
   ]
@@ -582,7 +555,7 @@ test('what The app’s Agents had (0.1.11) is in the section it belongs to, the 
   expect(screen.getByRole('status')).toHaveTextContent(
     '1 change not saved: Stuck after this many minutes with no progress',
   )
-  expect(shownMore()).toHaveTextContent('More limits · 11 settings, all at their defaults')
+  expect(shownMore()).toHaveTextContent('More limits · 9 settings, all at their defaults')
 })
 
 test('0.1.11: what a new chat starts with is on the Project page - Ctrl+K’s old name opens its window there, and How agents work has it no more', async () => {

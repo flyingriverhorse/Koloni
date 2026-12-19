@@ -177,36 +177,14 @@ test('the measure command is set beside the test command, saying its last line i
   expect(onSave).toHaveBeenLastCalledWith({ measure_command: '' })
 })
 
-test('a test command the Orchestrator named is listed, its word that there are none too, with Forget it; with none, nothing of it is shown', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
+test('0.2.2: a test command the Orchestrator named before is no longer shown, nor its Forget it', () => {
   const named = {
     ...project,
-    tests_found: {
-      '.': { command: '', from: 'orchestrator', at: '2026-11-29T10:00:00' },
-      web: { command: 'npm test', from: 'orchestrator', at: '2026-11-29T10:01:00' },
-      // (one KOLONİ kept itself before 0.1.11 - its origin kept by the migration)
-      api: { command: 'mvn test', from: 'guess', at: '2026-11-20T10:00:00' },
-      // (slice 3b: one you turned down on its card - not run; Forget it forgets it too)
-      lib: { command: 'make test', from: 'orchestrator', at: '2026-11-30T10:00:00', refused: true },
-    },
+    tests_found: { web: { command: 'npm test', from: 'orchestrator', at: '2026-11-29T10:01:00' } },
   }
-  const { unmount } = render(<ProjectPage {...base} project={named} onSave={onSave} />)
-  const shown = screen.getByTestId('tests-found')
-  expect(screen.getByText('Named by the Orchestrator')).toBeInTheDocument()
-  expect(shown).toHaveTextContent('No tests in ./ - the Orchestrator says so, 2026-11-29.')
-  expect(shown).toHaveTextContent('npm test in web/ - named by the Orchestrator, 2026-11-29.')
-  expect(shown).toHaveTextContent('mvn test in api/ - kept by KOLONİ before 0.1.11, 2026-11-20.')
-  expect(shown).toHaveTextContent(
-    'make test in lib/ - named by the Orchestrator, turned down by you (Not this), 2026-11-30.',
-  )
-  expect(shown).toHaveTextContent('one you turned down is forgotten too')
-  expect(shown).toHaveTextContent('Yours wins: set a part’s test command on the project map - the whole project’s too.')
-  await userEvent.click(screen.getByRole('checkbox', { name: /^Forget it/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenLastCalledWith({ forget_tests_found: true })
-  unmount()
-  render(<ProjectPage {...base} onSave={vi.fn()} />)
-  expect(screen.queryByTestId('tests-found')).toBeNull()
+  render(<ProjectPage {...base} project={named} onSave={vi.fn()} />)
+  expect(screen.queryByText('Named by the Orchestrator')).toBeNull()
+  expect(screen.queryByRole('checkbox', { name: /^Forget it/ })).toBeNull()
 })
 
 test('the teams and other folders a new chat starts with: shown, changed and sent as a chat’s “Use for new chats” sends them', async () => {
@@ -341,17 +319,6 @@ test('the rules are counted on their row without opening them', async () => {
   )
   render(<ProjectPage {...base} onSave={vi.fn()} />)
   expect(await screen.findByText(/^2 rules: The project’s sites/)).toBeInTheDocument()
-})
-
-test('Forget it is sent while there is something to forget: saved, the bar goes', async () => {
-  const onSave = vi.fn().mockResolvedValue(undefined)
-  const found = { '.': { command: 'pytest', from: 'orchestrator', at: '2026-11-20' } }
-  const { rerender } = render(<ProjectPage {...base} project={{ ...project, tests_found: found }} onSave={onSave} />)
-  await userEvent.click(screen.getByRole('checkbox', { name: /^Forget it/ }))
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-  expect(onSave).toHaveBeenCalledWith({ forget_tests_found: true })
-  rerender(<ProjectPage {...base} project={{ ...project, tests_found: {} }} onSave={onSave} />)
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
 })
 
 test('a chat’s “Keep for this project” while the page is open: what was not changed here follows it, and the one Save does not send the old lists back; what was changed here stays, marked', async () => {

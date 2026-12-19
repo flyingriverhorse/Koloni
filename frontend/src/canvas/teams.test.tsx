@@ -738,7 +738,7 @@ test('a step says what your choice left out of it, after its tick and round; its
   expect(container.querySelector('.team-frame')).not.toHaveClass('team-shut')
 })
 
-test('0.2.0: a recipe’s turn has no Ready for you, and the main check the Orchestrator runs is its own - no part of the frame', () => {
+test('0.2.0: a recipe’s turn has no Ready for you; an old chat’s checked message (before 0.2.2) draws nothing', () => {
   const checked = {
     ...assistantMessage('k', 'r', 'x'),
     role: 'checked' as const,
@@ -756,9 +756,8 @@ test('0.2.0: a recipe’s turn has no Ready for you, and the main check the Orch
   }
   const g = deriveGraph(team('done', 'You', { messages: [checked] }))
   expect(g.nodes.some(node => node.id.startsWith('ready:'))).toBe(false)
-  expect(g.nodes.find(node => node.id === 'checks:r')?.team).toBeUndefined()
-  // (Its arrow from the Orchestrator, which took the work in: none from the team's agents, out of their frame.)
-  expect(g.edges.filter(edge => edge.target === 'checks:r').map(edge => edge.source)).toEqual(['agent:r'])
+  expect(g.nodes.map(node => node.id).filter(id => id.startsWith('checks:'))).toEqual([])
+  expect(g.edges.filter(edge => edge.target.startsWith('checks:'))).toEqual([])
 })
 
 test('k-tarif: an agent the lead opened outside the recipe’s steps is drawn in the lead’s column, in no step’s', () => {

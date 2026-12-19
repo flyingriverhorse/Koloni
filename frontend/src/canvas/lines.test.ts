@@ -8,16 +8,7 @@ import type {
   DiscussionPost,
   Team,
 } from '../api/types'
-import {
-  agent,
-  command,
-  conversation,
-  convState,
-  note,
-  run,
-  toolCall,
-  userMessage,
-} from '../test-fixtures'
+import { agent, command, conversation, convState, note, run, toolCall, userMessage } from '../test-fixtures'
 import { type AgentData, RECIPE_NOT_USED, type RoundData, type TeamData, deriveGraph } from './deriveGraph'
 import { foldAll, foldGraph, unfold } from './foldGraph'
 import {

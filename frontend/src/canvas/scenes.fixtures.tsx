@@ -1,48 +1,16 @@
 import { act, render, waitFor } from '@testing-library/react'
 import { expect, vi } from 'vitest'
-import type { Agent, ChatTeam, ChatTeamState, Message } from '../api/types'
+import type { Agent, ChatTeam, ChatTeamState } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
-import {
-  agent,
-  assistantMessage,
-  conversation,
-  convState,
-  fileChange,
-  note,
-  run,
-  toolCall,
-  userMessage,
-} from '../test-fixtures'
+import { agent, conversation, convState, fileChange, note, run, toolCall, userMessage } from '../test-fixtures'
 import { CanvasView } from './CanvasView'
 import { deriveGraph } from './deriveGraph'
 import { foldGraph, writeFolds } from './foldGraph'
 import { layoutGraph, NODE_H, NODE_W } from './layout'
 
-// The owner's pictures of 9 Dec as records: the turns whose lines ran behind cards, or whose Checks was joined to nothing.
+// The owner's pictures of 9 Dec as records: the turns whose lines ran behind cards. (Their Checks box is gone in 0.2.2; a fix
+// round's looks KOLONİ opened then are not drawn.)
 
-type Row = NonNullable<Message['checked']>[number]
-const line = (state: Row['state'], text: string, more: Partial<Row> = {}): Row => ({
-  kind: 'tests',
-  state,
-  text,
-  command: null,
-  started_at: null,
-  counts: null,
-  ...more,
-})
-const checked = (rows: Row[], passes: NonNullable<Message['passes']> = []): Message => ({
-  ...assistantMessage('k', 'r', 'x'),
-  role: 'checked',
-  agent_id: null,
-  checked: rows,
-  passes,
-})
-const TESTS = line('passed', 'Tests passed: pytest - 2 passed', {
-  command: 'pytest',
-  counts: { passed: 2, failed: 0, skipped: 0, unit: 'tests' },
-})
-const proof = (id: string, seq: number) =>
-  toolCall(id, 'r', 'run_command', 'succeeded', '{"command":"pytest"}', { seq, provider_call_id: `koloni_proof_${id}` })
 const sub = (
   id: string,
   role: string,
@@ -93,13 +61,12 @@ export const plain = (writer = false, both = false) =>
   convState({
     runs: over(),
     agents: [agent('r', 'completed'), ...(writer ? [sub('dw', 'Docs writer')] : [])],
-    toolCalls: [proof('p', 1)],
     fileChanges: [
       fileChange('f', 'r', { agent_id: writer ? 'dw' : 'r' }),
       ...(both ? [fileChange('g', 'r', { path: 'src/b.py' })] : []),
     ],
     boardPosts: writer ? [note('n1', 'r', { agent_id: 'dw', content: 'Added the delivery times' })] : [],
-    messages: [userMessage('r', 'a slow counter'), checked([TESTS, line('note', 'No review: a small change')])],
+    messages: [userMessage('r', 'a slow counter')],
   })
 
 /** A plain turn with a Coder, then KOLONİ's two looks and one fix round (picture 5). */
@@ -120,32 +87,17 @@ export function fixRound() {
     opened('rv2', 'Reviewer', 'Reviewer 2', 7, true),
     opened('sr2', 'Security reviewer', 'Security reviewer 2', 8, true),
   ]
-  const pass = (n: number, looks: string[], fixers: string[]) => ({
-    n,
-    kind: 'check' as const,
-    tests: 'passed' as const,
-    looks: looks.map((agent_id, i) => ({ agent_id, role: i ? 'Security reviewer' : 'Reviewer', verdict: 'MERGE' })),
-    why: fixers.length ? '1 blocking finding' : null,
-    sent: fixers.length ? ('fix' as const) : null,
-    fixers,
-  })
   return convState({
     runs: over(),
     agents: [agent('r', 'completed'), ...ones.map(one => one.agent)],
-    toolCalls: [...ones.map(one => one.call), proof('p1', 2), proof('p2', 6)],
+    toolCalls: ones.map(one => one.call),
     fileChanges: [
       fileChange('fc', 'r', { agent_id: 'c1', path: 'report.py' }),
       fileChange('ff', 'r', { agent_id: 'f1', path: 'report.py' }),
     ],
     // (Its notebook card right of the Coder: the box's arrow went under it.)
     boardPosts: [note('n1', 'r', { agent_id: 'c1', content: 'Customer report in report.py' })],
-    messages: [
-      userMessage('r', 'a customers report'),
-      checked(
-        [TESTS, line('note', 'Sent back to fix: 1 of 2 rounds (1 blocking finding)', { kind: 'rounds' })],
-        [pass(1, ['rv1', 'sr1'], ['f1']), pass(2, ['rv2', 'sr2'], [])],
-      ),
-    ],
+    messages: [userMessage('r', 'a customers report')],
   })
 }
 
@@ -175,13 +127,6 @@ export function evolved() {
     messages: [userMessage('r', 'evolve it')],
   })
 }
-
-/** A turn whose Orchestrator ran the main check (`run_checks`) after its work: KOLONİ's Checks node after it. */
-export const withChecks = (state: ConvState): ConvState => ({
-  ...state,
-  toolCalls: [...state.toolCalls, proof('p', 1)],
-  messages: [...state.messages, checked([TESTS])],
-})
 
 /** A recipe's turn at work (picture 1): a second round of tests, the Debugger, then two reviews at once. */
 export function quality() {
@@ -262,10 +207,9 @@ export function column(n = 4, failed = false) {
       agent('r', 'completed'),
       ...ids.map((id, i) => sub(id, `Writer ${i + 1}`, 'r', failed && i === 1 ? 'failed' : 'completed')),
     ],
-    toolCalls: [proof('p', 1)],
     fileChanges: ids.map((id, i) => fileChange(`f${i}`, 'r', { agent_id: id, path: `src/${i}.py` })),
     boardPosts: ids.slice(0, 2).map((id, i) => note(`n${i}`, 'r', { agent_id: id, content: `note ${i}` })),
-    messages: [userMessage('r', 'write them'), checked([TESTS])],
+    messages: [userMessage('r', 'write them')],
   })
 }
 

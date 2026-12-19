@@ -7,7 +7,7 @@ import { useApp } from '../state/store'
 import { ProjectMap } from './ProjectMap'
 
 const project = { id: 'p', name: 'Skyulf' } as Project
-// (slice 3a: the command the Orchestrator named for frontend/, kept under the folder's key)
+// (A command the Orchestrator named before 0.2.2, still kept under the folder's key: no longer shown.)
 const named = { ...project, tests_found: { frontend: { command: 'npx vitest run', from: 'orchestrator', at: 't' } } }
 const part = (path: string, more: Partial<MapOf['parts'][number]> = {}): MapOf['parts'][number] => ({
   path,
@@ -50,38 +50,20 @@ test('the map lists each part with its language, files, AGENTS.md and test, and 
   expect(within(core).getByLabelText('Test command for skyulf-core/')).toHaveValue(
     '..\\.venv\\Scripts\\python.exe -m pytest',
   )
-  // (none of yours: the one the Orchestrator named, where there is one)
-  expect(front).toHaveTextContent(/TypeScript1000\+✗named$/)
-  expect(within(front).getByLabelText('Test command for frontend/')).toHaveAttribute('placeholder', 'npx vitest run')
+  // (none of yours: the Orchestrator finds one - a command it named before 0.2.2 is not shown)
+  expect(front).toHaveTextContent(/TypeScript1000\+✗$/)
+  expect(within(front).getByLabelText('Test command for frontend/')).toHaveAttribute(
+    'placeholder',
+    'none: the Orchestrator finds one',
+  )
   expect(within(whole).getByLabelText('Test command for ./')).toHaveAttribute(
     'placeholder',
-    'the Orchestrator names one when it checks',
+    'none: the Orchestrator finds one',
   )
   expect(screen.getByText('Not copied (git ignores, the project is big): data/, mlruns/')).toBeInTheDocument()
-  // (what a command written here means: it runs without a card, a named one does not)
+  // (what a command written here means: it runs without a card, any other does not)
   expect(screen.getByText(/A command you write here runs in its part without a card/)).toBeInTheDocument()
   expect(api.get).toHaveBeenCalledWith('/projects/p/map')
-})
-
-test('a command KOLONİ kept itself before 0.1.11 is marked kept, not named', async () => {
-  vi.spyOn(api, 'get').mockResolvedValue(map as never)
-  const old = { ...project, tests_found: { frontend: { command: 'npm test', from: 'guess', at: 't' } } }
-  render(<ProjectMap project={old} />)
-  const box = await screen.findByLabelText('Test command for frontend/')
-  expect(box).toHaveAttribute('placeholder', 'npm test')
-  expect(box.closest('tr')).toHaveTextContent(/TypeScript1000\+✗kept$/)
-})
-
-test('a named command you turned down on its card (Not this) is marked so, not named', async () => {
-  vi.spyOn(api, 'get').mockResolvedValue(map as never)
-  const turned = {
-    ...project,
-    tests_found: { frontend: { command: 'npm test', from: 'orchestrator', at: 't', refused: true } },
-  }
-  render(<ProjectMap project={turned} />)
-  const box = await screen.findByLabelText('Test command for frontend/')
-  expect(box).toHaveAttribute('placeholder', 'npm test')
-  expect(box.closest('tr')).toHaveTextContent(/TypeScript1000\+✗turned down$/)
 })
 
 test('a test command is saved with Enter, taken back with Escape, and Refresh scans again', async () => {
@@ -130,7 +112,7 @@ test('a part saved empty is no test; Remove gives it back to the Orchestrator', 
   await vi.waitFor(() =>
     expect(screen.getByLabelText('Test command for skyulf-core/')).toHaveAttribute(
       'placeholder',
-      'the Orchestrator names one when it checks',
+      'none: the Orchestrator finds one',
     ),
   )
 })
