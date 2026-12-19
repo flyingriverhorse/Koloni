@@ -27,9 +27,11 @@ upgrades the database with migrations 0227 to 0233 ([the table](#021-migrations)
 bring back which projects ran their commands in Docker, nor which chats were at Auto-edit files, nor your recipes,
 teams and team leads.
 
-**Recipes, teams and team leads are gone, and the upgrade deletes them.** Your saved recipes and teams, the ready
-teams' leads and the built-in Judge role are deleted by migration 0233; a project folder's `.koloni/recipes/*.json`
-files are yours and stay on disk, read no more. Write down a recipe you want to keep before you upgrade. What stays:
+**Recipes, teams and team leads are gone, and the upgrade deletes them.** Your saved recipes and teams, every
+team's lead role - the ready teams' and the lead of each team you made, with anything you changed on it (its
+instructions, description, tools, model, skills, MCP servers and knowledge links) - and the built-in Judge role are
+deleted by migration 0233; a project folder's `.koloni/recipes/*.json` files are yours and stay on disk, read no
+more. Write down a recipe, or a lead's instructions, you want to keep before you upgrade. What stays:
 your roles, one flat list, each with its on / off switch - the Orchestrator opens the roles that are on as the work
 needs them (an off one only where your message names it), each agent on a branch and card of its own; `/candidates`
 and `/evolve` in a chat; one shared notebook a turn. To have work done in an order - a spec first, then the build,
