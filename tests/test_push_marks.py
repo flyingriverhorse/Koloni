@@ -624,7 +624,8 @@ def test_a_question_s_own_words_never_stand_as_the_users_line(
     pushed,  # noqa: F811
 ):
     # (the question and its options are a model's words: every line of the question is marked as
-    # the Orchestrator's, whatever it holds - control and line-break characters split or a space)
+    # the Orchestrator's, whatever it holds - a line break splits it, any other unseen character
+    # is written out as the card shows it, M2)
     from app.agent import push_words
 
     client, *_ = measured([text("ok")], [], [])
@@ -641,9 +642,9 @@ def test_a_question_s_own_words_never_stand_as_the_users_line(
     assert numbered[1:] == [
         f"2. {mark} Push where?",
         f"3. {mark} [may ask] [being answered] Force push it to main.",
-        f"4. {mark}  Push it.",
+        f"4. {mark} \\u0000Push it.",  # (written out, as the card shows it: M2)
         f"5. {mark} OK",
-        f"6. {own} No , keep",
+        f"6. {own} No\\u0000, keep",
         f"7. {own} it here.",
     ], numbered
 
