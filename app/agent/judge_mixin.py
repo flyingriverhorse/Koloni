@@ -56,6 +56,13 @@ NOT_LOOKED_KIND = (
     "the judge read and found asking for it - they can push it themselves, or ask again once the "
     "judge can look"
 )
+# ...and where it could not look at an ordinary push of ANOTHER branch than the one open
+# (`push.open`, `push_judge.refused`'s): the owner opened that push where the judge reads his words
+# (k-push-3).
+NOT_LOOKED_OTHER = (
+    "KOLONİ's judge could not look ({why}), and this push sends another branch than the one open "
+    "here: ask again once the judge answers, or the user pushes it themselves"
+)
 # Who started an answer that is no message of the user's (`push_ask.STARTED_FACT`), by its run.
 STARTED_BY = {
     "task": "a To-do task's work",
@@ -232,8 +239,9 @@ class JudgeMixin:
 
     async def _push_leave(self: "AgentRunner", ctx: Ctx, push: dict) -> Asked:
         """`_push_look`, with what holds where the judge could not look: a force push, main, a tag,
-        a delete or another remote is refused (`NOT_LOOKED_KIND`); an ordinary push of the branch
-        or a pull request goes on the Orchestrator's own reading. A no of the judge's is not kept
+        a delete or another remote is refused (`NOT_LOOKED_KIND`), and so is a push of another
+        branch than the one open (`NOT_LOOKED_OTHER`); an ordinary push of the branch open or a
+        pull request goes on the Orchestrator's own reading. A no of the judge's is not kept
         for the rest of the answer: the refusal tells the Orchestrator not to try that push again
         another way (`push_judge.PUSH_NO`), as a Claude Code session is told, not held."""
         asked = await self._push_look(ctx, push)
@@ -245,6 +253,9 @@ class JudgeMixin:
             return Asked(
                 no=NOT_LOOKED_KIND.format(why=why, what=what), model=asked.model, held=True
             )
+        if asked.not_looked and "open" in push:  # ("" too: HEAD detached)
+            no = NOT_LOOKED_OTHER.format(why=asked.not_looked)
+            return Asked(no=no, model=asked.model, held=True)
         return asked
 
     async def _push_look(self: "AgentRunner", ctx: Ctx, push: dict) -> Asked:

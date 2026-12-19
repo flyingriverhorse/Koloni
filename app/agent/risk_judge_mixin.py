@@ -828,7 +828,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         reading of whether the user's own words ask for this very push (`_push_leave`). Its no:
         refused, the agent told why and not to try it again another way in this answer
         (`push_judge.PUSH_NO`) - where the judge could not look, so is a force push, main, a tag, a
-        delete or another remote. Its yes, or no look at all at an ordinary push (no judge model,
+        delete, another remote or another branch than the one open. Its yes, or no look at all at
+        an ordinary push of the branch open (no judge model,
         a failed or late request, an empty answer or one that says neither: it goes on the
         Orchestrator's own reading of the user's words, and its record says so - `unjudged`,
         `NOT_LOOKED_PUSH`): what it sends is looked at again (`_push_takes`: the question may take

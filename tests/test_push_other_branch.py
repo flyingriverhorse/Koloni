@@ -290,11 +290,11 @@ def test_a_sub_agents_push_of_the_projects_branch_from_its_worktree_is_asked(
 ):
     # (refs/heads/* are shared by a worktree: `git push origin feature/login` from a sub-agent's
     # copy was "another one" before k-push-3 - now read as that branch, its facts saying the copy's
-    # own branch is the one open. The judge's no refuses it; with no judge model an ordinary push of
-    # it goes on the Orchestrator's own reading, as any ordinary push - its record says so)
+    # own branch is the one open. The judge's no refuses it; with no judge model it is refused too:
+    # another branch than the one open goes only where the judge reads the user's words)
     from functools import partial
 
-    from app.agent.judge_mixin import NO_JUDGE
+    from app.agent.judge_mixin import NO_JUDGE, NOT_LOOKED_OTHER
     from tests.test_push_judge import _sub_agent, answer_began, copy_of
 
     client, _lead, judged, _executor = measured([text("ok")], [day("no")], [])
@@ -317,5 +317,35 @@ def test_a_sub_agents_push_of_the_projects_branch_from_its_worktree_is_asked(
         assert 'open in the project: "koloni/sub" - this push sends another branch' in asked
         assert record["verdict"] == "refuse" and record["not_pushed"], record
         return
-    assert record["verdict"] == "fine" and record["unjudged"] == NO_JUDGE, record
-    assert record["push"]["branch"] == BRANCH and record["push"]["open"] == "koloni/sub"
+    assert record["verdict"] == "refuse" and record["not_pushed"], record
+    assert record["why"] == NOT_LOOKED_OTHER.format(why=NO_JUDGE), record
+
+
+@pytest.mark.parametrize("judge", ["no model", "prose answer", "request fails"])
+def test_another_branch_pushed_where_the_judge_cannot_look_is_refused(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    judge,
+):
+    # (the review's probe: the Orchestrator pushes another branch of the user's, holding other work,
+    # in an answer whose message asks for no push - before, sent unjudged on its own reading)
+    from app.agent.judge_mixin import NO_JUDGE, NOT_LOOKED_OTHER, PUSH_NO_ANSWER, PUSH_UNREAD
+
+    git(pushed, "branch", "other", "main")
+    git(pushed, "switch", "-q", "other")
+    commit(pushed, "private.txt", "the user's other work\n", "other work, not asked to be sent")
+    git(pushed, "switch", "-q", BRANCH)
+    answers = [text("Let me think about this one.")] if judge == "prose answer" else []
+    client, _lead, _judged, executor = measured(
+        [cmd("git push origin other"), text("done")], answers, [Script([])]
+    )
+    if judge == "no model":
+        monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
+    _, cid, run_id = go(client, pushed, "Fix the typo in the README. Do not send anything yet.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    held = git(pushed.parent / ORIGIN, "branch", "--list", "other")
+    assert ran["status"] == "refused" and not held and executor.started == [], ran
+    cause = {"no model": NO_JUDGE, "prose answer": PUSH_UNREAD, "request fails": PUSH_NO_ANSWER}
+    assert ran["judged"]["why"] == NOT_LOOKED_OTHER.format(why=cause[judge]), ran
