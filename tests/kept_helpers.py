@@ -19,6 +19,13 @@ SCRIPT = (
 FILL = [text("ok")] * 8
 
 
+def docs(project_dir):
+    """Two pages of docs in the project, for an expert to learn from."""
+    (project_dir / "docs").mkdir()
+    (project_dir / "docs" / "api.md").write_text("pay(amount) takes a payment", encoding="utf-8")
+    (project_dir / "docs" / "users.md").write_text("user_id() says who it is", encoding="utf-8")
+
+
 def agent(snap, name):
     """The agent of a snapshot by its name."""
     return next(a for a in snap["agents"] if a["name"] == name)
