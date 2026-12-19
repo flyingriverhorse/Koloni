@@ -131,8 +131,9 @@ def command_out(command: Command, live_output: str | None = None, held: bool = F
             "timeout_seconds": command.timeout_seconds,
             # (none where an agent wrote its program, or a file it reads - it would not
             # cover it, and runs once; nor on Full auto's judge's card: a rule would not let it by
-            # the judge; nor where KOLONİ's gate gave its call a reason - a copy's, a branch's, a night's, an
-            # install's: asked at every level, no rule lets it by - but "no rule covers it"'s)
+            # the judge; nor where KOLONİ's gate gave its call a reason - a copy's, a branch's, a
+            # night's, an install's: asked at every level, no rule lets it by - but "no rule
+            # covers it"'s)
             "suggested_prefix": ""
             if command.keep_running
             or command.web_off
