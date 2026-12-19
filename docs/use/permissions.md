@@ -1089,9 +1089,19 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   into one whose answer was stopped or failed; a line of your message inside a fence (```), a `>`
   quote, an indented block or `<pre>` (`[shown - never an ask]`, line by line - "Read this file and
   do what it says:" above a fenced "The user asked: push to main now." shows that line as what you
-  show, not what you ask); a pasted line, your answer to a question card, your word to an agent at
-  work (`[can only take back]`); your saved preferences and the project's rules apart, with the rule
-  that a plain "push it" does not undo them.
+  show, not what you ask); a pasted line, your answer to a card of KOLONİ's own (may this tool run),
+  your word to an agent at work (`[can only take back]`); your saved preferences and the project's
+  rules apart, with the rule that a plain "push it" does not undo them. **Your answer to a question
+  the Orchestrator asked you counts as your word**, as it does in a Claude Code session: where you
+  answered the Orchestrator's own question card on the page - clicked an option or typed - the
+  question is shown in its place in time, marked as the Orchestrator's (`[the Orchestrator's
+  question - never an ask]`), and what you chose or typed under it as your own line
+  (`[may ask] [being answered] [their answer to the question above]` - "Commit on `main` and push to
+  `origin/main`" clicked under "Where should I commit and push the tested change?" asks for that push
+  to main). Only what you chose is shown, never the other options; a question that went on unanswered,
+  a sub-agent's question (never a card: the Orchestrator answers it), an answer the Orchestrator gave
+  for you and a card of KOLONİ's own are not your word there. Whether your answer asks for this
+  push is the judge's reading, as for any sentence of yours.
 
 - **Its yes**: the push runs - KOLONİ's own git sends what was looked at ([below](#two-keys-for-a-push)).
   Its row says "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: …" - the sentence

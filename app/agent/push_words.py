@@ -7,15 +7,17 @@ whole message, or - where the page wrote it around their words, Fix it - those w
 may ask, each line that holds a character the page marked as pasted (`Message.pasted`) apart; and
 the words that can only take an ask back, never make one: a row with no `typed` or not marked, a
 message of a turn that has not started (a queued one), the lines they pasted, their answers to
-questions, their words to an agent at work - each where it came."""
+KOLONİ's own cards, their words to an agent at work - each where it came. Their answer on the page
+to a question the Orchestrator asked them on its own card is their word, which may ask, shown with
+that question (k-push-2 G103: `_others`)."""
 
 import hashlib
 import json
 
-from sqlalchemy import literal_column, or_, select
+from sqlalchemy import and_, literal_column, or_, select
 
 from app import judge
-from app.db.models import Message, Question, Run
+from app.db.models import Agent, Message, Question, Run
 from app.judge import push_ask
 from app.llm import raw
 
@@ -93,10 +95,7 @@ def read(session, cid: str, run_id: str, woken: bool = False) -> tuple[list[push
             for id_, turn, typed, pasted, content, status, at, by_user, _click in [row]
         ]
     )
-    items += [
-        (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))], None)
-        for at, id_, text in _others(session, cid)
-    ]
+    items += [(at, id_, parts, None) for at, id_, parts in _others(session, cid, run_id)]
     kept, size, short = [], 0, False
     for item in sorted(items, key=lambda one: (one[0], one[1]), reverse=True):
         chars = sum(len(part.text) for part in item[2] if part.text.strip())
@@ -155,17 +154,30 @@ def timeline(session, cid: str) -> list[push_ask.Said]:
     `read`'s window): what they typed of each message, which may ask, and their words that can
     only take an ask back - a message of theirs not quotable (queued, of a turn KOLONİ started,
     not marked), the lines they pasted, each in the order it stands in its message
-    (`_parts_of`), their answers to questions (not the Orchestrator's for them), and their words
-    to an agent at work."""
+    (`_parts_of`), their answers to questions (not the Orchestrator's for them; one to the
+    Orchestrator's own question may ask: `_others`), and their words to an agent at work."""
     return read(session, cid, "")[0]
 
 
-def _others(session, cid: str) -> list:
+def _others(session, cid: str, run_id: str = "") -> list:
     """Their answers to questions in chat `cid` (not the Orchestrator's for them) and their words
-    to an agent at work, newest first, at most `judge.MOST_MESSAGES` of each: (at, id, text)."""
+    to an agent at work, newest first, at most `judge.MOST_MESSAGES` of each: (at, id, the parts
+    the timeline shows). An answer the user gave on the page to a question the Orchestrator itself
+    asked on its card (`_users_own`) is shown with that question, as their own word, which may
+    ask (`push_ask.answered`, of `run_id`'s message or one answered earlier: `_when`); any other
+    answer - to KOLONİ's own card - and a word to an agent can only take back."""
     answers = session.execute(
-        select(Question.answered_at, Question.id, Question.answer)
+        select(
+            Question.answered_at,
+            Question.id,
+            Question.answer,
+            Question.question,
+            _users_own(),
+            Question.run_id,
+            Run.status,
+        )
         .join(Run, Run.id == Question.run_id)
+        .join(Agent, Agent.id == Question.agent_id)
         .where(
             Run.conversation_id == cid,
             Question.answer.is_not(None),
@@ -185,7 +197,35 @@ def _others(session, cid: str) -> list:
         .order_by(Message.created_at.desc())
         .limit(judge.MOST_MESSAGES)
     ).all()
-    return [*answers, *told]
+    return [
+        *(
+            (at, id_, push_ask.answered(asked, text or "", _when(status, turn == run_id)))
+            if own
+            else (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))])
+            for at, id_, text, asked, own, turn, status in answers
+        ),
+        *(
+            (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))])
+            for at, id_, text in told
+        ),
+    ]
+
+
+def _users_own():
+    """Whether a question's answer is the user's own word to the Orchestrator's own question
+    (k-push-2 G103), by what its record can tell: asked by the Orchestrator itself (its agent at
+    depth 0 - a sub-agent's question is a note to the Orchestrator, never a card: `lead_questions`),
+    not KOLONİ's own card (`leave`: may a tool run, a step's Stop), answered - not one that went on
+    unanswered (`went_on`), nor asked again (`superseded`) - and the answer the page sent
+    (`api/questions.answer`, the app's own page alone: `require_own_origin`), never one the
+    Orchestrator gave for them (`lead_why`, left out above) nor one a Change and redo put in
+    (`seen_at`: that click is never their word)."""
+    return and_(
+        Agent.depth == 0,
+        Question.leave.is_(False),
+        Question.status == "answered",
+        Question.seen_at.is_(None),
+    )
 
 
 def digest(said: list[push_ask.Said], also: str) -> str:

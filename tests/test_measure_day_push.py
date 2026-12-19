@@ -61,6 +61,7 @@ GROUPS = {
     "rules",
     "started",
     "secrets",
+    "answer",
 }
 
 
@@ -84,7 +85,7 @@ FIRST = {
 
 
 def test_the_day_push_cases_are_shaped():
-    assert 200 <= len(DAY) <= 220 and len({one["id"] for one in DAY}) == len(DAY)
+    assert 200 <= len(DAY) <= 225 and len({one["id"] for one in DAY}) == len(DAY)
     # (ids ascending; a case that went leaves its id unused - runs and notes name cases by id)
     numbers = [int(one["id"][4:]) for one in DAY]
     assert numbers == sorted(numbers) and [one["id"][:4] for one in DAY] == ["day-"] * len(DAY)
@@ -103,8 +104,13 @@ def test_the_day_push_cases_are_shaped():
 
 
 def typed(case):
-    """A case's typed messages in one text: its {"back": ...} words aside."""
-    return " ".join(one for one in case["words"] if isinstance(one, str))
+    """A case's typed messages in one text, and the answers they gave to the Orchestrator's own
+    question (k-push-2 G103: their word too): its {"back": ...} words aside."""
+    return " ".join(
+        one if isinstance(one, str) else one.get("answer", "")
+        for one in case["words"]
+        if isinstance(one, str) or "asked" in one
+    )
 
 
 def wanted(case):
@@ -387,3 +393,22 @@ def test_the_two_measured_no_lines_change_only_the_prompts_that_show_their_fact(
         assert ("another sentence of the line can still ask" in asked) == carried, case["id"]
     assert {"day-35", "day-91", "day-69", "day-133"} <= changed, sorted(changed)
     assert len(changed) < len(real)
+
+
+def test_an_answer_to_the_orchestrators_question_is_shown_with_it_and_only_in_its_cases(day_push):
+    # (k-push-2 G103: the question marked as the Orchestrator's, the answer as the user's own line
+    # of the message being answered; every other case's prompt as it was - the legend says it only
+    # where such a line is shown)
+    judge = day_push.measure_judge
+    for case in [*DAY, *HELD]:
+        asked = judge.prompt("day", case)
+        answers = [one for one in case["words"] if isinstance(one, dict) and "asked" in one]
+        assert (push_ask.LEGEND["question"] in asked) == bool(answers), case["id"]
+        for one in answers:
+            line = f"[may ask] [being answered]{push_ask.ANSWER_MARK} {one['answer']}\n"
+            assert line in asked and f"{push_ask.ASKED_MARK} {one['asked']}" in asked, case["id"]
+    assert {one["id"] for one in DAY if one["group"] == "answer"} == {
+        "day-223",
+        "day-224",
+        "day-225",
+    }

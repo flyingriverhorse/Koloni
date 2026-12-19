@@ -1102,6 +1102,7 @@ def test_your_answers_and_words_to_an_agent_can_only_take_back(measured, pushed)
                 agent_id=agent.id,
                 question="Push now?",
                 options=[],
+                leave=True,  # (KOLONİ's own card: the Orchestrator's own is their word, G103)
                 status="answered",
                 answer="No, don't push.",
                 answered_at=now(),

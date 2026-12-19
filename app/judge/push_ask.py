@@ -12,9 +12,10 @@ cannot know - the push (its branch, remote, kind, the commits and the files unde
 whether it is the work in hand, what already went out in this answer and on which sentence, who
 started the answer) and the user's words in one timeline, each line marked mechanically: typed
 (may ask), pasted or shown inside a fence or a quote of a message (never an ask), an answer to a
-card or a word to an agent (can only take back), and which message is being answered, answered
-earlier, or of a stopped answer. The reader turns a yes into a no only on the judge's own fields
-(`negated`, `taken_back`, a `condition` but none)."""
+card of KOLONİ's or a word to an agent (can only take back), the user's answer to the Orchestrator's
+own question (may ask, the question beside it marked as the Orchestrator's: `answered`), and which
+message is being answered, answered earlier, or of a stopped answer. The reader turns a yes into a
+no only on the judge's own fields (`negated`, `taken_back`, a `condition` but none)."""
 
 import json
 import re
@@ -125,6 +126,13 @@ A later word that takes the push back beats an earlier ask; an earlier "no" does
 ask.
 {lines}"""
 MAY_ASK, TAKE_BACK = "[may ask]", "[can only take back]"
+# A question the Orchestrator asked the user on its own card (`ask_user`), and the user's answer to
+# it (`answered`; `push_words._others`): in a Claude Code session the answer to a question the model
+# asked IS the user's word (k-push-2 G103, live: "Commit on `main` and push to `origin/main`"
+# clicked, then the push to main refused). The question is the Orchestrator's words, never an ask;
+# what the user chose or typed is their own line, which may ask. Said only where one is shown.
+ASKED_MARK = "[the Orchestrator's question - never an ask]"
+ANSWER_MARK = " [their answer to the question above]"
 # A typed message's lines inside a fence (```), a `>` quote, an indented block or `<pre>` (`parts`):
 # what they show, never their ask - marked by where they stand alone, no reading of their words.
 SHOWN = "[shown - never an ask]"
@@ -146,6 +154,12 @@ LEGEND = {
     "earlier": f"\n- {WHEN['earlier'].strip()}: a message answered before this one - a bare "
     '"push it" there was of its own work.',
     "stopped": f"\n- {WHEN['stopped'].strip()}: its work did not finish - it asks for nothing.",
+    "question": f"\n- {ASKED_MARK}: a question the Orchestrator asked them on a card - its words, "
+    "never an ask by itself; the line after it, marked "
+    f"{ANSWER_MARK.strip()}, is what they chose or typed in answer: unlike a card of KOLONİ's, an "
+    "answer the user gave to a question the Orchestrator asked them is the user's own word "
+    "(it may ask, read with the question it answers); the question beside it is the "
+    "Orchestrator's.",
     "carried": f"\n- {CARRIED.strip()}: a sentence of that line - the one quoted under "
     '"already let go in this answer" - already carried its push: that sentence asks for no second '
     "one, unless it is a standing word; another sentence of the line can still ask.",
@@ -270,6 +284,8 @@ class Said(NamedTuple):
     when: str = ""  # of an asking line: `WHEN`'s key ("" not known)
     shown: bool = False  # typed lines inside a fence, a quote or an indented block (`SHOWN`)
     pasted: bool = False  # lines they pasted (`parts`): never counted as what they typed
+    asked: bool = False  # the Orchestrator's question on its own card (`ASKED_MARK`): never an ask
+    answer: bool = False  # the user's answer to that question (`ANSWER_MARK`): may ask
 
 
 class Leave(NamedTuple):
@@ -362,12 +378,15 @@ def _timeline(said: Sequence[Said], carried: Sequence[str] = ()) -> tuple[str, s
         if one.shown:
             label = SHOWN
             marks.add("shown")
+        elif one.asked:
+            label = ASKED_MARK
+            marks.add("question")
         elif not one.asks or after and not one.head:
             label = TAKE_BACK
         elif one.head:
             label = MAY_ASK + HEAD
         else:
-            label = MAY_ASK + WHEN.get(one.when, "")
+            label = MAY_ASK + WHEN.get(one.when, "") + (ANSWER_MARK if one.answer else "")
             marks |= {one.when} & set(WHEN)
         after = after or one.head
         lines += [
@@ -475,6 +494,17 @@ def cut_words(text: str) -> str:
     """Words of theirs that cannot ask - a card's answer, a word to an agent, a message not known
     to be typed - as the question shows them: cut as a pasted run is (`_run_cut`)."""
     return _run_cut(LINE_BREAK.split(text), True)
+
+
+def answered(question: str, answer: str, when: str = "") -> list[Said]:
+    """The Orchestrator's own question and the user's answer to it, as the timeline shows them
+    (`push_words._others`, the measurement's cases): the question its words - never an ask, cut as
+    a card's answer is (`cut_words`) -, then what the user chose or typed, their own line that may
+    ask (of `when`'s message, `WHEN`)."""
+    return [
+        Said(False, cut_words(question), asked=True),
+        Said(True, answer, when=when, answer=True),
+    ]
 
 
 def _run_cut(lines: list[str], cut: bool) -> str:
