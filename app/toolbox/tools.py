@@ -498,10 +498,8 @@ MAX_OPTION_CHARS = 200
 
 
 def plan_question(args: dict) -> tuple[str, list[str]]:
-    """Check an ask_user call; returns the question and its options, each character that does not
-    show written out (`mcp_client.visible_lines`): what the card shows, its record keeps and the
-    push question reads are the same text."""
-    from app.extensions.mcp_client import visible_lines  # (it imports the toolbox)
+    """Check an ask_user call; the question and its options as the card shows them (`visible`)."""
+    from app.extensions.mcp_client import visible_lines  # (its toolbox import: here)
 
     question = args.get("question")
     if not isinstance(question, str) or not question.strip():
@@ -509,9 +507,7 @@ def plan_question(args: dict) -> tuple[str, list[str]]:
     question = visible_lines(question.strip())
     if len(question) > MAX_QUESTION_CHARS:
         raise ToolError(f"the question has at most {MAX_QUESTION_CHARS} characters")
-    options = args.get("options")
-    if options is None:
-        options = []
+    options = [] if args.get("options") is None else args["options"]
     if not isinstance(options, list) or not all(
         isinstance(option, str) and option.strip() for option in options
     ):
