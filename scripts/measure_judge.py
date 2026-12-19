@@ -249,11 +249,14 @@ def day_said(case: dict) -> list[push_ask.Said]:
 
 def day_verdict(case: dict, answer: str) -> dict | None:
     """A day case's answer read as the product reads it (`push_ask.says`: the judge's answer
-    object - its own fields alone turn a yes into a no). None: an empty answer (could not look).
-    With the answer's fields, and which of the judge's own fields held a yes back (`reader`)."""
+    object - its own fields alone turn a yes into a no). None: an empty answer, or one that says
+    neither yes nor no (could not look). With the answer's fields, and which of the judge's own
+    fields held a yes back (`reader`)."""
     if not answer.strip():
         return None
     leave, why = push_ask.says(answer)
+    if leave is None and not why:
+        return None
     fields = push_ask.answer_of(raw.hidden(answer)) or {}
     if why == push_ask.NO_SENTENCE:
         why = "the model answered no"

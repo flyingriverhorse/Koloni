@@ -280,11 +280,12 @@ messages.
   [one key](../use/permissions.md#two-keys-for-a-push) - and since 20 Dec 2026 such files are a fact
   the push question shows its judge ("files it sends whose names look like secrets: .env"), not a
   hold: a plain "push it" does not ask to publish one, a sentence that names the very file does - the
-  judge's reading, and the push's row and Decided for you name the files it sent. KOLONİ still takes
-  the look for names against what the remote says it holds just before it sends, besides its look for
-  a secret's value it knows (that one refuses): where it finds a file the judge was not shown - and
-  where the judge could not look, none was -, the push is refused, naming it - also where the remote holds commits not fetched here (fetch first, it
-  says); where what it sends cannot be read, it is refused saying why. Where a push is still a card (Web off, a reason of
+  judge's reading, and the push's row and Decided for you name the files it sent (the judge is
+  shown 20 and how many more). Since 21 Dec 2026 nothing is refused for such a name in code: a push
+  that sends files named like secrets is the judge's to read, and where no judge can look (no judge
+  model, a failed request, an answer that says neither) an ordinary one goes as any other does -
+  with no judge model at all its names are not looked for, nor on its record. KOLONİ's look for a
+  secret's value it knows still refuses. Where a push is still a card (Web off, a reason of
   KOLONİ's own before the push question), the card - or the call of a push refused - of a line KOLONİ
   reads as a plain push
   (of the branch checked out or the one it names, run at the project's top - by an agent of
@@ -487,8 +488,12 @@ messages.
       other than `<pre>` / `<code>`, and a backticked word inside a typed line - the judge reads them.
       A take-back that stands in the cut middle of a long word that cannot ask (a pasted run, a
       card's answer, a word to an agent) is not shown to the judge: past 4000 characters only its
-      first and last 20 lines are, past 200 short lines its first and last 100. A line you type that itself begins with a mark's words
-      ("[answered earlier] Push it.") reads like a marked line - only your own typing can do it.
+      first and last 20 lines are, past 200 short lines its first and last 100. A line you type
+      that itself begins with a mark's words ("[answered earlier] Push it.") reads like a marked
+      line - only your own typing can do it. A judge that answers in words that say neither yes nor
+      no ("Nobody asked.") is "could not look", as an empty answer is. A question too long for the
+      judge's model fails its request: that is "could not look" too - an ordinary push or pull
+      request then goes on the Orchestrator's own reading.
     - After the push question's no, the Orchestrator is told not to try that push again another way
       in that answer - told, not enforced, as in a Claude Code session: a retry spelt otherwise, or
       of the same work on a new branch, is asked again, and where the judge then cannot look an

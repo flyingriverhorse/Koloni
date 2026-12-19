@@ -1043,8 +1043,9 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   plain "push it" does not ask for ("A plain "push it" asks for no force push.") -, the subjects of
   the commits it sends, the files under `.github` among them (GitHub may run those by itself as
   workflows) and the files named like secrets it sends (`.env`, `id_rsa`, a `.pem`: a plain "push
-  it" does not ask to publish one, a sentence naming that very file does; the row and Decided for
-  you name what was sent) - the same for a typed `git push` and the git tool's push (`take_in`'s
+  it" does not ask to publish one, a sentence naming that very file does; at most 20 named, "and N
+  more" after them; the row and Decided for you name what was sent, and nothing is refused for them
+  in code) - the same for a typed `git push` and the git tool's push (`take_in`'s
   pull request never carries one: a card whose work holds such a file is yours alone);
 - **whether it is the work in hand**: the branch checked out as the work of this answer began (named),
   or one made in that work - "no: it holds other work" - or a branch made in this answer at another
@@ -1099,17 +1100,17 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   characters is shown as its first and last 20 lines ("[N lines not shown]" between, each line cut
   at 300 characters), and one of more than 200 short lines as its first and last 100, so a pasted
   traceback under your "fix this, then push it" is asked and a pasted note of a few dozen lines is
-  shown whole. A question longer than 64,000 characters in all is not sent, and one the judge's
-  provider refuses for its size is not "could not look" either: the push is refused - KOLONİ's own
-  no - saying what it would show its judge is too long to read whole (many or long commit subjects,
-  branch names, files or words): push less at once, or ask for it in a short message. A line break
-  or control character in a commit subject, a name or a path is shown as a space.
+  shown whole. A line break or control character in a commit subject, a name or a path is shown as
+  a space, so no capped item grows. A question too long for the judge's model fails its request:
+  that is "could not look" (below).
   With no judge model the words are not read at all - nothing is refused for their length.
 - **How an answer is read**: the judge's answer is the JSON object with an `"asks"` field that ends
   last in it, the outermost of those (an `"asks"` nested inside its answer is none of its own),
-  wherever it stands - prose before or after it, a code fence, several lines; with none, an answer
-  whose first word is yes (or evet) is a yes, and any other answer is a no ("No.", "Nobody asked.",
-  "Hayır." - the refusal shows its first 200 characters, masked). Its yes turns into a no only on its
+  wherever it stands - prose before or after it, a code fence, several lines: its `"asks"` yes is a
+  yes, anything else it wrote there a no. With none, an answer whose first word is yes (or evet) is a
+  yes, and one whose first word is no, nope or hayır, or that refuses ("I can't …", "I won't …"), a
+  no; an answer that says neither ("Nobody asked.", `{}`, `{"answer": "yes"}`) is "could not look",
+  as an empty one is. Its yes turns into a no only on its
   own fields, read fail-closed: `negated` or `taken_back` anything but false, "false", "no", 0, ""
   or null (1.0, "y", "partly" are true), or a `condition` other than none, "n/a", "null", "no",
   "nothing", "tests", "no condition", "unconditional", "when the tests pass" or "none" with only a
@@ -1117,8 +1118,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   is one). Each special kind is said first as what a
   yes needs: "Answer "yes" ONLY if a sentence of theirs asks for it by name …; a plain "push it"
   asks for no push to main - then answer "no"".
-- **Where the judge cannot look** - no judge model, its request failed or came too late, an empty
-  answer -: **an ordinary push of the branch, or a pull request, runs on the Orchestrator's own
+- **Where the judge cannot look** - no judge model, its request failed or came too late (a question
+  too long for its model too), an empty answer or one that says neither yes nor no -: **an ordinary push of the branch, or a pull request, runs on the Orchestrator's own
   reading of your words**, as a Claude Code session decides by itself where nobody checks it. This is
   the owner's choice (19 Dec 2026: "if the judge cannot look, the model looks itself and decides");
   it is said plainly where you look: the row reads "KOLONİ's judge could not look at this push
@@ -1130,9 +1131,10 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
 
 **What code still holds, whatever the judge says** - the whole list:
 
-- where the judge could not look at all, a force push, main, a tag, a delete or another remote is
-  refused; an ordinary push or a pull request goes on the Orchestrator's own reading, on the record
-  and on Decided for you;
+- where the judge could not look at all (no judge model, a failed or late request, an empty or
+  unreadable answer), a force push, main, a tag, a delete or another remote is refused; an ordinary
+  push or a pull request goes on the Orchestrator's own reading, on the record and on Decided for
+  you;
 - a CLI's own push inside itself is refused (it would pass no judge - Claude Code's Bash: KOLONİ
   cannot hold what it sends to what was looked at): KOLONİ's git tool or a command KOLONİ runs is the
   way;
@@ -1140,11 +1142,9 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
 - mechanics: a push line KOLONİ cannot read is refused with what to use instead (above; the git
   tool's push of a branch whose upstream has another name says so), the pin (below), the config
   looks before the question (above), and a push from an agent's working copy where git holds none
-  of its work - a copy not made yet, or a copy of files with no branch; and the last look just before
-  it sends, against what the remote says it holds: a file named like a secret the judge was not
-  shown (where the judge could not look, none was), or what it sends not read, refuses it - a typed
-  push and the git tool's push alike (`take_in` never sends such a file: a card whose work holds one
-  is yours alone).
+  of its work - a copy not made yet, or a copy of files with no branch. Files named like secrets
+  are shown to the judge and on the record, never refused in code - a typed push and the git tool's
+  push alike (`take_in` never sends such a file: a card whose work holds one is yours alone).
 
 Everything else is the judge model's reading of your words and of the facts shown to it. A push a
 sub-agent makes from its own branch worktree is asked the same question as the Orchestrator's, its

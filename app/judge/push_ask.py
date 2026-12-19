@@ -199,15 +199,6 @@ STARTED_FACT = (
     "This answer was started by KOLONİ ({what}), not by a message of theirs: their words below are "
     "all from earlier messages - only a standing word of theirs can ask for this push."
 )
-# The longest question asked (`JudgeMixin._push_look`): a longer one is not sent - the push is
-# refused as KOLONİ's own no, never "could not look" (past a judge's context its request would fail,
-# and an ordinary push would then run unjudged). The largest case measured is ~7,000 characters.
-# What an agent alone can make, every cap of the push block full (commits, .github and secret-named
-# files, made-from names, ten already gone) and the user's "Push it.": 21,168 - 4,645 of it the
-# fixed question -, the same with U+2028 fill as with ASCII (`_json` shows such characters as a
-# space; as `\uXXXX` it was 96,868: k-push review 6). The user's side adds saved rules, 4000 typed
-# characters and pasted runs cut to their ends; all of it full is ~48,000.
-MOST_PROMPT = 64_000
 # The most pasted ranges a message keeps (`ranges`): more, and all of it counts as pasted.
 MOST_RANGES = 200
 # For a push no plain "push it" asks for (`CLASSES`), after the question's first rule. Its "named"
@@ -261,9 +252,8 @@ PR = (
 
 # Why a yes is none (`says`), in KOLONİ's words: the record and the Orchestrator both read them.
 NO_SENTENCE = "KOLONİ's judge found no sentence of the user's asking for this push"
-# ...an answer with no answer object in it whose first word is no yes (`says`): its start shown.
-NOT_YES = "KOLONİ's judge's answer was not a yes: {said}"
-NOT_YES_CHARS = 200
+# ...an answer with no answer object in it whose first word is no, or a refusal (`says`).
+SAID_NO = "KOLONİ's judge answered no"
 SAYS_NO = "the user's sentence says not to push, or a later word of theirs takes it back"
 OTHER_CONDITION = (
     "the user's sentence sets a condition the agent does not settle itself (a review, a time, "
@@ -544,7 +534,11 @@ def _shown_lines(lines: list[str]) -> list[bool]:
 
 
 # What a reader may break a line at, or JSON would print as `\uXXXX`: C0, DEL, C1 (NEL among them),
-# U+2028 and U+2029 (`_json`).
+# U+2028 and U+2029 (`_json`). Shown as a space, a capped item cannot grow: every cap of the push
+# block full (commits, .github and secret-named files, made-from names, ten already gone) and the
+# user's "Push it." make 21,168 characters - 4,645 of it the fixed question -, the same with U+2028
+# fill as with ASCII; as `\uXXXX` it was 96,868 (k-push review 6). The largest case measured is
+# ~7,000. A question too long for the judge's model fails its request: "could not look".
 _RAW = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 
 
@@ -632,7 +626,7 @@ def _described(push: dict) -> str:
             *((_in_hand(push, began),) if hand is not None and not ref else ()),
             "commits it sends, newest first: " + _json(commits),
             *((GITHUB + _json(github),) if github else ()),
-            *((SECRET_FILES + _json(secrets),) if secrets else ()),
+            *((SECRET_FILES + _json(secrets) + _more(push["secrets"]),) if secrets else ()),
             *((GONE + _json(gone),) if gone else ()),
             *((WOKEN_FACT,) if push.get("woken") else ()),
         )
@@ -645,9 +639,13 @@ def _in_hand(push: dict, began: str) -> str:
     if push.get("in_hand") or made is None:
         return (IN_HAND if push.get("in_hand") else NOT_IN_HAND).format(began=began)
     shown = [one[:PATH_CHARS] for one in made[:MOST_FILES]]
-    more = f" and {len(made) - MOST_FILES} more" if len(made) > MOST_FILES else ""
-    named = _json(shown) + more if made else "a commit no branch was at"
+    named = _json(shown) + _more(made) if made else "a commit no branch was at"
     return MADE_IN_HAND.format(made=named, began=began)
+
+
+def _more(names: list[str]) -> str:
+    """How many of `names` a list capped at `MOST_FILES` leaves out, said after it ("" none)."""
+    return f" and {len(names) - MOST_FILES} more" if len(names) > MOST_FILES else ""
 
 
 def _gone(one: dict) -> str:
@@ -661,8 +659,10 @@ def _gone(one: dict) -> str:
 # takes for the answer's (the question's is one line): past them, none - the same on every Python
 # (a deeply nested one is a RecursionError on 3.12, read whole on 3.14).
 ANSWER_CHARS, MOST_TRIES, OBJECT_CHARS = 20_000, 400, 4_000
-# An answer with no answer object whose first word is a yes (`says`).
+# An answer with no answer object whose first word is a yes (`says`) - or a no, or that refuses.
 _FIRST_YES = re.compile(r"(?i)^\W*(?:yes|evet)\b")
+_FIRST_NO = re.compile(r"(?i)^\W*(?:no(?:pe)?|hayır)\b")
+_REFUSES = re.compile(r"(?i)^\W*i\s*(?:can['’]?t|cannot|can not|won['’]?t|will not)\b")
 
 
 def answer_of(answer: str) -> dict | None:
@@ -717,16 +717,17 @@ _NONE = re.compile(r"(?is)none\W*(?:\([^()]*\)\W*|tests\b.*)?")
 
 
 def says(answer: str) -> tuple[Leave | None, str]:
-    """A non-empty answer to `prompt` read: the yes a push goes on, or (None, why not). Its answer
-    object (`answer_of`): a yes where "asks" says yes - unless the judge's own fields say no
-    (`negated`, `taken_back`, a `condition` but none); with none, an answer whose first word is yes
-    (or evet) is a yes, any other a no (`NOT_YES`: it looked and did not say yes)."""
+    """A non-empty answer to `prompt` read: the yes a push goes on, (None, why not) for a no, or
+    (None, "") where it says neither - no look, as an empty answer (the owner, 21 Dec 2026: a no
+    only where the judge says no). Its answer object (`answer_of`): a yes where "asks" says yes -
+    unless the judge's own fields say no (`negated`, `taken_back`, a `condition` but none) -, any
+    other "asks" a no; with none, an answer whose first word is yes (or evet) is a yes, one whose
+    first word is no, nope or hayır, or that refuses ("I can't ..."), a no."""
     got = answer_of(answer)
     if got is None:
         if _FIRST_YES.match(answer):
             return Leave("", False), ""
-        shown = " ".join(answer.split())[:NOT_YES_CHARS]
-        return None, NOT_YES.format(said=shown)
+        return (None, SAID_NO) if _FIRST_NO.match(answer) or _REFUSES.match(answer) else (None, "")
     asks = got.get("asks")
     if not (asks is True or isinstance(asks, str) and asks.strip().casefold() in ("yes", "evet")):
         return None, NO_SENTENCE

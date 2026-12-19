@@ -408,50 +408,24 @@ def test_a_long_newest_word_that_cannot_ask_is_shown_cut_never_too_long(
 # --- k-push review 5 ----------------------------------------------------------------------------
 
 
-def test_a_question_too_long_to_read_whole_is_never_asked_and_the_push_does_not_run(
-    measured,  # noqa: F811
-    wait_run,
-    pushed,  # noqa: F811
-):
-    # (S2: a typed message of ~2000 short lines is under what it reads of their typing, but its
-    # marks make the question longer than `MOST_PROMPT` - past a judge's context its request would
-    # fail and an ordinary push run unjudged; it is KOLONİ's own no instead)
-    from app.agent.judge_mixin import PROMPT_TOO_LONG
-
-    words = "Push it.\n" + "\n".join("a" * 1990)
-    assert len(words) < 4000
-    client, _lead, judged, executor = measured(
-        [cmd("git push"), text("x")], [day("yes", "Push it.")], [Script([])]
-    )
-    _, cid, run_id = go(client, pushed, words)
-    ran = refused(client, cid, run_id, wait_run)
-    assert ran["judged"]["why"] == PROMPT_TOO_LONG and "unjudged" not in ran["judged"], ran
-    assert asked_of(judged)[1] == [] and not sent_on_word(pushed)
-
-
 @pytest.mark.parametrize("size", [True, False], ids=["refused for its size", "another failure"])
-def test_a_judge_request_refused_for_its_size_is_koloni_s_no_any_other_could_not_look(
+def test_a_judge_request_that_fails_for_any_reason_is_could_not_look(
     measured,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
     size,
 ):
-    # (k-push review 6, 2: a provider's refusal for size - `loop_mixin.refused_for_size` - is the
-    # same no as the bound's; any other failure is "could not look": the ordinary push goes)
-    from app.agent.judge_mixin import PROMPT_TOO_LONG
+    # (the owner, 21 Dec 2026: no refusal for size in code - a request refused for its size, as any
+    # failed one, is "could not look": an ordinary push goes on the Orchestrator's own reading)
     from app.llm.model_client import ModelUnavailable
 
     said = "This model's maximum context length is 8192 tokens." if size else "boom"
-    client, _lead, judged, _executor = measured(
+    client, _lead, _judged, _executor = measured(
         [cmd("git push"), text("x")], [ModelUnavailable(said)], [Script([])]
     )
     _, cid, run_id = go(client, pushed, "Push it.")
-    if size:
-        ran = refused(client, cid, run_id, wait_run)
-        assert ran["judged"]["why"] == PROMPT_TOO_LONG and not sent_on_word(pushed), ran
-    else:
-        (ran,) = wait_run(client, cid, run_id, 60)["commands"]
-        assert ran["judged"]["unjudged"] and sent_on_word(pushed), ran
+    (ran,) = wait_run(client, cid, run_id, 60)["commands"]
+    assert ran["judged"]["unjudged"] and sent_on_word(pushed), ran
 
 
 def test_a_tag_push_is_listed_as_gone_where_origin_holds_a_branch_of_its_name(

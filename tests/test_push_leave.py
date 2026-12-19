@@ -596,15 +596,20 @@ def test_past_the_answers_token_limit_the_judge_is_asked_all_the_same(
     assert len(asked_of(judged)[1]) == 1
 
 
-def test_an_answer_that_is_no_yes_is_a_no_and_says_how_it_began(measured, wait_run, pushed):  # noqa: F811
-    # (k-push review: an answer in an unknown shape is the judge's look - never "could not look")
-    client, _lead, _judged, executor = measured(
-        [cmd("git push"), text("x")], [text("Sure, push it!")], []
+def test_an_answer_that_says_neither_yes_nor_no_goes_on_the_orchestrators_reading(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    # (the owner, 21 Dec 2026: a no only where the judge says no - an answer that says neither is
+    # "could not look", as an empty one is)
+    from app.agent.judge_mixin import PUSH_UNREAD
+
+    client, _lead, _judged, _executor = measured(
+        [cmd("git push"), text("x")], [text("Sure, push it!")], [Script([])]
     )
-    _, cid, run_id = go(client, pushed, "Push it.")
-    ran = refused(client, cid, run_id, wait_run)
-    assert ran["judged"]["why"] == push_ask.NOT_YES.format(said="Sure, push it!"), ran
-    assert executor.started == [] and not sent_on_word(pushed)
+    pid, cid, run_id = go(client, pushed, "Push it.")
+    goes_unjudged(client, pid, cid, run_id, wait_run, pushed, PUSH_UNREAD)
 
 
 def test_an_empty_answer_goes_on_the_orchestrators_reading(measured, wait_run, pushed):  # noqa: F811
@@ -999,13 +1004,13 @@ def test_the_git_tool_s_push_of_main_goes_the_typed_push_s_door(
     assert ran_pinned == [("origin", f"{git(pushed, 'rev-parse', 'HEAD')}:refs/heads/main")]
 
 
-def test_the_git_tool_s_pinned_push_looks_again_against_the_remote_s_own_word(
+def test_the_git_tool_s_pinned_push_is_not_refused_for_a_name_the_judge_was_not_shown(
     measured,  # noqa: F811
     wait_run,
     pushed,  # noqa: F811
 ):
-    # (the third look: a tracking ref moved with `git update-ref` hides `.env` from the first look -
-    # the pinned push looks again against what origin itself holds, as the git tool's push does)
+    # (a tracking ref moved with `git update-ref` hides `.env` from the look the judge is shown - and
+    # since 21 Dec 2026 no last look refuses it: the push goes, its record names none - a known limit)
     git(pushed, "switch", "-q", "main")
     (pushed / ".env").write_text("TOKEN=x\n")
     git(pushed, "add", "-f", ".env")
@@ -1019,8 +1024,8 @@ def test_the_git_tool_s_pinned_push_looks_again_against_the_remote_s_own_word(
     )
     _, cid, run_id = go(client, pushed, words)
     (ran,) = wait_run(client, cid, run_id, 30)["commands"]
-    assert ".env" in (ran["output"] or ""), ran
-    assert git(pushed.parent / "origin.git", "rev-parse", "main") == before
+    assert ran["status"] == "exited" and not ran["judged"].get("secrets"), ran
+    assert git(pushed.parent / "origin.git", "rev-parse", "main") != before
 
 
 def test_an_always_run_rule_for_git_push_covers_no_push(measured, wait_run, pushed):  # noqa: F811

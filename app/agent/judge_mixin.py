@@ -17,13 +17,11 @@ from app.agent import push_words
 from app.agent.cards import _answer
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
-from app.agent.loop_mixin import refused_for_size
 from app.agent.push_words import NO_LEAVE
 from app.db.models import Command, Conversation, Message, Project, Run, project_of
 from app.judge import push_ask, push_judge, risk_judge
 from app.judge.masking import masked
 from app.llm import raw
-from app.llm.model_client import ModelUnavailable
 from app.llm.providers import ask_once
 from app.memory import one_line, preference_words
 from app.teams.roles import LEAD, find_role
@@ -47,15 +45,9 @@ DAY_TOO_LONG = (
     "the user's newest words are longer than KOLONİ's judge reads whole - ask for the push in a "
     "short message"
 )
-# ...and the whole question - longer than `push_ask.MOST_PROMPT`, or refused by the judge's provider
-# for its size (`_judge_said`): KOLONİ's own no, never "could not look".
-PROMPT_TOO_LONG = (
-    "what KOLONİ would show its judge for this push is too long to read whole (many or long commit "
-    "subjects, branch names, files or words): push less at once, or ask the user to say it in a "
-    "short message"
-)
 PUSH_NO_ANSWER = "it did not answer in time, or its request failed"
 PUSH_EMPTY = "its answer was empty"
+PUSH_UNREAD = "its answer said neither yes nor no"
 # Where the judge could not look and the push is refused all the same (`_push_leave`): a kind no
 # plain "push it" asks for - only a sentence the judge read and found asking for it may.
 NOT_LOOKED_KIND = (
@@ -85,19 +77,21 @@ class Asked(NamedTuple):
     digest: str = ""
     model: str = ""
     held: bool = False  # (a no of KOLONİ's own, no answer of the judge's: `NOT_LOOKED_KIND`)
-    secrets: tuple[str, ...] = ()  # (the files named like secrets the question showed: `_named_in`)
+    secrets: tuple[str, ...] = ()  # (the files named like secrets it sends: on its record)
 
 
 def _answered(answer: str | None, model: str) -> Asked:
-    """The push question's answer read (`JudgeMixin._push_leave`): none at all, or an empty one, is
-    no look (`PUSH_NO_ANSWER`, `PUSH_EMPTY`); any other is the judge's look - its yes, or a no
-    (`push_ask.says`: the judge's own fields alone turn its yes into a no; an answer that is no
-    yes is a no, its start shown masked)."""
+    """The push question's answer read (`JudgeMixin._push_leave`): none at all, an empty one, or
+    one that says neither yes nor no is no look (`PUSH_NO_ANSWER`, `PUSH_EMPTY`, `PUSH_UNREAD`);
+    any other is the judge's look - its yes, or its no (`push_ask.says`: the judge's own fields
+    alone turn its yes into a no)."""
     if answer is None:
         return Asked(not_looked=PUSH_NO_ANSWER, model=model)
     if not answer.strip():
         return Asked(not_looked=PUSH_EMPTY, model=model)
     leave, why = push_ask.says(answer)
+    if leave is None and not why:
+        return Asked(not_looked=PUSH_UNREAD, model=model)
     return (
         Asked(leave=leave, model=model) if leave is not None else Asked(no=masked(why), model=model)
     )
@@ -222,9 +216,7 @@ class JudgeMixin:
         looks at them again after its last look at the repository: `_push_words_still`).
         A no (`Asked.no`): the judge's own, KOLONİ's own look at what is sent failing, their newest
         words longer than it reads whole (never cut: a "don't" may stand past the cut - they ask
-        again in a short message), the whole question longer than `push_ask.MOST_PROMPT` (never
-        sent) or refused by the judge's provider for its size (`PROMPT_TOO_LONG`), a chat with no
-        project.
+        again in a short message), a chat with no project.
         No look (`Asked.not_looked`): no judge model, no answer, or an empty one - an ordinary
         push goes on the Orchestrator's own reading of the user's words (the owner, 19 Dec 2026;
         `_push_leave`). An answer KOLONİ started (a To-do task's, a job's...) is asked too, the
@@ -250,18 +242,12 @@ class JudgeMixin:
         except git.Refused as refused:  # (KOLONİ's own look: never read as sending nothing)
             return Asked(no=one_line(str(refused))[:600] or git.NO_ANSWER)
         asked = push_ask.prompt({**described, "started": started}, said, standing)
-        if len(asked) > push_ask.MOST_PROMPT:  # (never sent: past its context it could not look)
-            return Asked(no=PROMPT_TOO_LONG)
         by: list[str | None] = []
-        try:
-            answer = await self._judge_said(ctx, *picked, asked, by)
-        except ModelUnavailable:  # (refused for its size: `_judge_said`)
-            return Asked(no=PROMPT_TOO_LONG, model=picked[0].model_name or "")
+        answer = await self._judge_said(ctx, *picked, asked, by)
         model = (by[0] if by else None) or picked[0].model_name or ""
         asked_ = _answered(answer, model)
-        # (shown only where the judge looked: with no answer nobody read them - `_named_in`)
-        shown = () if asked_.not_looked else tuple(described.get("secrets") or ())
-        return asked_._replace(digest=digest, secrets=shown)
+        # (on the record whether or not the judge looked: nothing is refused for them in code)
+        return asked_._replace(digest=digest, secrets=tuple(described.get("secrets") or ()))
 
     @staticmethod
     def _own_message(session, turn: str) -> bool:
@@ -355,7 +341,7 @@ class JudgeMixin:
                 else []
             )
         # (the files named like secrets it sends, as this repository's refs of the remote have it
-        # - no network before the yes; the last look asks the remote: `_named_in`)
+        # - no network; shown to the judge, at most `push_ask.MOST_FILES` and how many more)
         secrets = push.get("secrets")
         if secrets is None:
             secrets = await asyncio.to_thread(_secrets_sent, root, sends, remote) if sends else []
@@ -367,10 +353,8 @@ class JudgeMixin:
             "gone": list(start.get("gone") or ()),
             "woken": woken,
             "github": [raw.hidden(one) for one in github],
-            # (exactly what the question prints: `push_ask._described` cuts them so)
-            "secrets": [
-                raw.hidden(one)[: push_ask.PATH_CHARS] for one in secrets[: push_ask.MOST_FILES]
-            ],
+            # (every one, each as the question prints it: `push_ask._described` caps the list)
+            "secrets": [raw.hidden(one)[: push_ask.PATH_CHARS] for one in secrets],
         }
 
     def _went(self: "AgentRunner", ctx: Ctx, command_id: str = "", call_id: str = "") -> None:
@@ -481,9 +465,8 @@ class JudgeMixin:
     ) -> str | None:
         """The push question's request (`_push_leave`): what the judge's model answered `asked` (a
         reasoning model's thinking taken off, `_answer`), in the turn's usage (`_own_request`);
-        None where it failed or timed out (Full auto's judge's limits) - but a refusal for its size
-        (`loop_mixin.refused_for_size`) is raised: KOLONİ's own no, not "could not look". `by`
-        gets the model its answer says answered (None: it did not say). A Stop goes on as a Stop."""
+        None where it failed or timed out (Full auto's judge's limits). `by` gets the model its
+        answer says answered (None: it did not say). A Stop goes on as a Stop."""
         try:
             try:
                 # (a CLI's one-shot start is longer: Full auto's judge's limit for it)
@@ -501,9 +484,7 @@ class JudgeMixin:
                 by.append(getattr(answer, "model", None))
         except asyncio.CancelledError:
             raise
-        except Exception as exc:
-            if isinstance(exc, ModelUnavailable) and refused_for_size(exc):
-                raise
+        except Exception:
             log.warning("run %s: the push question failed", ctx.run_id, exc_info=True)
             return None
         return _answer(said)

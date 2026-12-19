@@ -419,15 +419,8 @@ class GitToolMixin:
             judged = session.get_one(Command, command_id).judged
         if (pin := push_judge.pinned(judged)) is None:
             return None
-        from app.agent.risk_judge_mixin import _named_in  # (a cycle: by `app.agent`)
-
-        seen, shown = judged["push"], judged.get("secrets") or ()
 
         def push() -> str:
-            # (a typed push's last look, of the very commit pinned: a file named like a secret the
-            # judge was not shown is refused - one it was shown, it weighed)
-            if why := _named_in(root, seen, shown):
-                raise git.Refused(why)
             code, said = push_judge.run_pinned(root, pin)
             if code:
                 raise git.Refused(f"git push failed: {said}")
@@ -753,8 +746,8 @@ class GitToolMixin:
         remote yet is pushed without `publish`. Its line goes the push question's way (0.2.1,
         `RiskJudgeMixin._push_goes`): main, master or the default branch, another remote, only
         where the user's sentence names it; the files named like secrets it sends are shown to the
-        judge, and only one it was not shown is refused as the pinned push runs (`_git_pinned`,
-        `_named_in` - one rule with a typed push). On its card (a reason of KOLONİ's own) nothing
+        judge and on its record, as a typed push's (`_git_pinned` refuses none). On its card (a
+        reason of KOLONİ's own) nothing
         is sent where the branch, HEAD or the upstream moved while it waited, nor where its commits
         bring in a secret by its name, looked for against what the remote itself says it holds
         (`FETCH_FIRST` where one is found and the remote holds commits not fetched here)."""

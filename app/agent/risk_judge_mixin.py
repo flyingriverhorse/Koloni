@@ -9,14 +9,12 @@ import hashlib
 import logging
 import os
 import re
-from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, NamedTuple
 
 from sqlalchemy import func, literal_column, select
 from sqlalchemy.exc import IntegrityError
 
-from app import git
 from app.agent.cards import _answer
 from app.agent.ctx import Ctx, _GateRefused
 from app.agent.judge_room_mixin import JudgeRoomMixin
@@ -38,7 +36,6 @@ from app.judge.push_judge import MOVED_PUSH, PUSH_HELD, PUSH_NO  # noqa: F401  (
 from app.llm import raw
 from app.llm.model_agy import AgyClient
 from app.llm.providers import ask_once
-from app.memory import one_line
 from app.shell import commands, link_reads, planted, secret_set
 from app.shell.command_runner import _planted
 from app.shell.commands import (
@@ -551,38 +548,6 @@ def _pinned(digest: str, links: str) -> str:
     return hashlib.sha256(f"{digest}\0{links}".encode()).hexdigest() if links else digest
 
 
-def _named_in(root: Path, push: dict, shown: Sequence[str] = ()) -> str:
-    """Why a push the push question let go is refused after all, "" for none: the git tool's last
-    look of the very commit pinned (`_secret_in_push` by what the remote itself holds) finds a file
-    named like a secret the question did not show the judge (`shown`: those it did are the judge's
-    to weigh - the owner, 20 Dec 2026), or that look is not read. A delete sends no commit."""
-    from app.agent.git_tool_mixin import (  # (a cycle: by `app.agent`)
-        FETCH_FIRST,
-        SECRET_SAID,
-        _secret_in_push,
-        _shown,
-    )
-
-    if push.get("delete"):
-        return ""
-    to = {"remote": push.get("remote") or "origin", "to": push["to"], "publish": False}
-    try:
-        listed, here = git.remote_held(root, to["remote"])
-        found = _secret_in_push(root, to, here, push.get("sends") or push["tip"])
-    except git.Refused as refused:  # (git's words, or the remote's: one line, cut)
-        return one_line(str(refused))[:600] or "what the push would send could not be read"
-    # (the one line that makes the names a hold again: `unseen = found`)
-    unseen = [one for one in found if raw.hidden(one) not in set(shown)]
-    if not unseen:
-        return ""
-    said = SECRET_SAID.format(_shown(unseen))
-    return (
-        f"{FETCH_FIRST}; as read now, {said}"
-        if listed - here
-        else f"{said}, not shown to the judge"
-    )
-
-
 class RiskJudgeMixin(JudgeRoomMixin):
     """The part of `AgentRunner` that asks Full auto's judge whether a command is risky
     (`_risk_judged`)."""
@@ -874,14 +839,15 @@ class RiskJudgeMixin(JudgeRoomMixin):
         refused, the agent told why and not to try it again another way in this answer
         (`push_judge.PUSH_NO`) - where the judge could not look, so is a force push, main, a tag, a
         delete or another remote. Its yes, or no look at all at an ordinary push (no judge model,
-        a failed or late request, an empty answer: it goes on the Orchestrator's own reading of
-        the user's words, and its record says so - `unjudged`, `NOT_LOOKED_PUSH`): what it sends
-        is looked at again (`_push_takes`: the question may take seconds; it must be the push
-        asked of; only now is origin asked) and for a secret by its name in what it brings in
-        (`_named_in`: the git tool's last look; `tool`: its own push, which takes it as it runs);
-        on a yes their words are looked at after that last look (`_push_words_still`: a "don't"
-        sent meanwhile stops it). What went is kept for the answer once its command ended well
-        (`_went`: the next push's question shows it, with the sentence it went on). Its record
+        a failed or late request, an empty answer or one that says neither: it goes on the
+        Orchestrator's own reading of the user's words, and its record says so - `unjudged`,
+        `NOT_LOOKED_PUSH`): what it sends is looked at again (`_push_takes`: the question may take
+        seconds; it must be the push asked of; only now is origin asked) - the files named like
+        secrets it sends are shown to the judge and on its record, never refused in code (the
+        owner, 21 Dec 2026); on a yes their words are looked at after that last look
+        (`_push_words_still`: a "don't" sent meanwhile stops it). What went is kept for the answer
+        once its command ended well (`_went`: the next push's question shows it, with the sentence
+        it went on). Its record
         keeps what was looked at (`push`), who pushed (`by`: a sub-agent from its worktree), and
         on a yes the judge's quote and why (`quote`, `source`, `standing`, `why`, `named`): the
         decision log's row of it
@@ -902,8 +868,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
         sent = ("branch", "tip", "force", "main", "remote", "address", "to", "tag", "delete")
         if any(again.get(one) != pushed.get(one) for one in (*sent, "sends")):
             return self._push_refused(MOVED_PUSH)
-        if not tool and (named := await asyncio.to_thread(_named_in, root, again, asked.secrets)):
-            return self._push_refused(named)
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "push": again}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}
         record |= {"by": ctx.name or ctx.role} if ctx.depth else {}
