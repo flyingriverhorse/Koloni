@@ -4,15 +4,11 @@ database or a folder kept from before still loads - the removed part ignored, or
 it was. Each record below is in the shape the code before the removal wrote it, as literals (the
 code that wrote them is gone)."""
 
-import json
-
 import pytest
 
 from app.db.models import Command, Message, Run
 from app.db.session import make_engine, make_session_factory, upgrade_db
 from app.db.settings_models import app_settings
-from app.shapes.schemas import RecipeGraph
-from app.teams import recipes
 from tests.keyed import OWN
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -29,20 +25,6 @@ def row(kind, state, text, command=None):
     return {"kind": kind, "state": state, "text": text, **({"command": command} if command else {})}
 
 
-# A recipe's Checks step as 0.1.13 saved it (`RecipeChecks`): Slides, Diagrams and Data ticked.
-OLD_CHECKS = {
-    "tests": True,
-    "review": True,
-    "docs": True,
-    "diagram": True,
-    "data": True,
-    "slides": True,
-    "ui": False,
-    "config": True,
-    "scripts": True,
-    "style": True,
-    "fix_rounds": 2,
-}
 # A Checked section of 0.1.13, each row as `proof.row` wrote it: a deck's empty slide that went to a
 # fix round, a diagram and a notebook, a page's accessibility, the live try and its Tester, the
 # test ask's two rows, and the closing row of a kind's check that still failed.
@@ -79,17 +61,15 @@ def test_old_check_kinds_saved_still_load_and_are_no_setting_now(client):
     assert sent.status_code == 422  # (no switch to send)
 
 
-def test_an_old_recipes_checks_are_read_the_removed_ones_ignored(tmp_path):
-    graph = {**recipes.READY["Feature"], "checks": OLD_CHECKS}
-    read = RecipeGraph.model_validate(graph)
-    assert read.checks is not None and read.checks.fix_rounds == 2
-    assert not {"slides", "diagram", "data"} & set(read.checks.model_dump())
-    # ...and one a folder keeps in .koloni/recipes, read as the page lists it
-    (tmp_path / ".koloni" / "recipes").mkdir(parents=True)
-    kept = {"name": "Old one", "graph": graph}
-    (tmp_path / ".koloni" / "recipes" / "old-one.json").write_text(json.dumps(kept), "utf-8")
-    found, broken = recipes.folder_recipes(str(tmp_path))
-    assert broken == [] and [name for name, _recipe in found] == ["old-one"]
+@pytest.mark.parametrize(("field", "value"), [("teams", []), ("teams_mode", "none")])
+def test_a_chats_or_a_projects_teams_from_a_page_left_open_are_refused_by_name(
+    client, tmp_path, field, value
+):
+    # (0.2.1: recipes and teams are gone - a 422 naming the field, never a 200 that wrote nothing)
+    pid, cid = chat(client, tmp_path / "a")
+    for url in (f"/api/conversations/{cid}", f"/api/projects/{pid}"):
+        sent = client.patch(url, json={field: value}, headers=OWN)
+        assert sent.status_code == 422 and field in sent.text, (url, sent.text)
 
 
 def test_an_old_checked_section_still_shows(client, tmp_path):
