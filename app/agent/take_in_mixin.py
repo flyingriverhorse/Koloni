@@ -41,7 +41,6 @@ from app.agent.take_in_texts import (
     HELD_BACK,
     HELD_CARD,
     HELD_THEIRS,
-    IN_THE_WAY,
     KEPT_TITLE,
     MARKED,
     MERGED,
@@ -631,7 +630,9 @@ class TakeInMixin(TakeInWaysMixin):
         clash = look["conflicts"] and CONFLICTED.format(
             files=waiting.paths_said(look["conflicts"]), name=ctx.name, into=state.get("into")
         )
-        dirty = look["dirty"] and IN_THE_WAY.format(files=waiting.paths_said(look["dirty"]))
+        dirty = look["dirty"] and waiting.in_the_way(
+            self._factory, ctx.cid if unasked else None, look["dirty"]
+        )
         # (S1: the card says the user's hold in their words, take_in is told it in its own)
         told = pr and why and why == pr.get("asks") and pr.get("told")
         raise git.Refused(

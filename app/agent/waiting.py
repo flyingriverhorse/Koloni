@@ -22,6 +22,9 @@ from app.agent.take_in_texts import (
     CLICK_ONLY,
     FILES_MANY,
     FILES_ONE,
+    IN_THE_WAY,
+    IN_THE_WAY_BOTH,
+    IN_THE_WAY_YOURS,
     LOCK_FACT,
     MAY,
     NOTHING_WAITS,
@@ -38,7 +41,7 @@ from app.agent.take_in_texts import (
     WAITS_FOR_USER,
 )
 from app.agent.words import AGENT_TERMINAL, SECRET_IN_COPY, SECRET_NOT_SHOWN
-from app.db.models import Agent, Merge, Run
+from app.db.models import Agent, FileChange, Merge, Run
 from app.git.merge import GIT_OWN
 from app.judge import masking
 from app.workspace import INSTRUCTION_FILES, _name, copies, secret_in_branch, standing_names
@@ -207,6 +210,32 @@ def paths_said(paths: list[str]) -> str:
         one = "".join(ch for ch in masking.masked(" ".join(path.split())) if ch.isprintable())
         shown.append(one if len(one) <= NAME_MOST else one[: NAME_MOST - 1] + "…")
     return _few(shown)
+
+
+def in_the_way(factory, cid: str | None, dirty: list[str]) -> str:
+    """Why a merge waits for uncommitted files (`dirty`): told to take_in of chat `cid`, a file an
+    agent of the chat wrote in the project (applied, on KOLONİ's record) is its own to commit, the
+    rest the user's; None (the user's own click) - all the user's.
+    shortcut: a file the user changed again after an agent of the chat wrote it is told as the
+    agent's; compare it with its last write if that is seen to mislead."""
+    written: set[str] = set()
+    if cid is not None:
+        with factory() as session:
+            written = {
+                path_key(path)
+                for path in session.scalars(
+                    select(FileChange.path)
+                    .join(Run, Run.id == FileChange.run_id)
+                    .where(Run.conversation_id == cid, FileChange.status == "applied")
+                )
+            }
+    yours = [path for path in dirty if path_key(path) in written]
+    theirs = [path for path in dirty if path_key(path) not in written]
+    if not yours:
+        return IN_THE_WAY.format(files=paths_said(theirs))
+    if not theirs:
+        return IN_THE_WAY_YOURS.format(files=paths_said(yours))
+    return IN_THE_WAY_BOTH.format(yours=paths_said(yours), theirs=paths_said(theirs))
 
 
 def path_key(path: str) -> str:

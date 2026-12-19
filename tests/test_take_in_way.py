@@ -16,6 +16,9 @@ from app.agent import AgentRunner
 from app.agent.judge_mixin import PUSH_NO_SENTENCE, Asked
 from app.agent.take_in_texts import (
     DISCARDED,
+    IN_THE_WAY,
+    IN_THE_WAY_BOTH,
+    IN_THE_WAY_YOURS,
     LEFT_BOTH,
     LEFT_IN_FOLDER,
     LEFT_OFF_BRANCH,
@@ -185,6 +188,34 @@ def test_a_clash_still_waits(make_client, wait_run, project_dir):
     answer = result_of(model_of(client), "t")
     assert answer.startswith("WAITS: ") and CONFLICTED.split("{files}")[0] in answer, answer
     assert lines(project_dir)[1].rstrip("\r") == "TWO-user"
+
+
+@pytest.mark.parametrize("shape", ["yours", "theirs", "both"])
+def test_uncommitted_files_in_the_way_are_said_as_whose_they_are(
+    make_client, wait_run, project_dir, shape
+):
+    # G98 (live): the Orchestrator's own edit of this chat was told as "the user's uncommitted
+    # changes", and it asked the user for leave to commit its own change. KOLONİ's record says
+    # whose: a file an agent of this chat wrote is its own to commit, the rest the user's.
+    from tests.test_take_in_scenarios import edit
+
+    client, cid, _snap = finished(make_client, wait_run, project_dir, [text("it waits")])
+    lead = model_of(client).by_agent["Lead"]
+    if shape != "theirs":  # (the Orchestrator's own edit of a file the branch changes)
+        lead.append(step(edit("five", "FIVE-lead", "e5")))
+    if shape != "yours":  # (the user's staged file: git merges nothing over it)
+        (project_dir / "notes.txt").write_text("mine\n")
+        git(project_dir, "add", "notes.txt")
+    lead += [take("merge"), text("waits")]
+    wait_run(client, cid, said_later(client, cid, "take it in"), timeout=LONG)
+    answer = result_of(model_of(client), "t")
+    said = {
+        "yours": IN_THE_WAY_YOURS.format(files="lines.txt"),
+        "theirs": IN_THE_WAY.format(files="notes.txt"),
+        "both": IN_THE_WAY_BOTH.format(yours="lines.txt", theirs="notes.txt"),
+    }[shape]
+    assert answer.startswith("WAITS: ") and said in answer, answer
+    assert lines(project_dir)[1].rstrip("\r") == "two"  # (nothing merged)
 
 
 def test_a_secret_on_the_branch_is_still_refused(make_client, wait_run, project_dir):
