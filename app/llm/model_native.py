@@ -97,7 +97,8 @@ as you normally would. KOLONİ shows the user what you do as you do it.
 
 The "koloni" MCP server gives you what your own tools cannot:
 - spawn_agent hands a separate part of the job to another agent and returns its report;
-- ask_user asks the user a question and waits for the answer;
+- ask_user asks a question and waits for the answer (the Orchestrator's goes to the user,
+  any other agent's to the Orchestrator);
 - create_role adds a role agents can be opened in.
 Use them when the instructions call for it. Where the instructions or the conversation
 mention tools such as read_file, edit_file or run_command, use your own equivalents.
@@ -131,15 +132,16 @@ ASKS_USER = "item/tool/requestUserInput"
 # (Where ask_user refuses too - a trigger's turn, the user's message waiting - it decides: else
 # it would go back to its own tool, and a session stop on it.)
 ASK_WITH_KOLONI = (
-    "ask the user only with the koloni server's ask_user tool, which waits for "
-    "their answer; where that tool is not offered or refuses, decide yourself "
+    "ask only with the koloni server's ask_user tool, which waits for the answer (the "
+    "user's, or the Orchestrator's for an agent under it); where that tool is not offered or "
+    "refuses, decide yourself "
     "and say what you decided."
 )
 # ...and its row in the chat, native (a session keeps no row of a CLI's own requests). A tool's
 # result, replayed to models later: "the user", not "you".
 ASKED_ON_CARD = (
     "KOLONİ declined {label}'s own way to ask the user and told it to ask with "
-    "ask_user, on KOLONİ's card"
+    "KOLONİ's ask_user instead"
 )
 
 
@@ -2383,7 +2385,8 @@ shows the user what you do, and the user may be asked before a change or a comma
 refusal is their decision, not an error to work around.
 
 The "koloni" MCP server gives you what your own tools cannot: spawn_agent, message_agent
-and discuss reach the other agents of this turn, ask_user asks the user, create_role adds
+and discuss reach the other agents of this turn, ask_user asks a question (the
+Orchestrator's goes to the user, any other agent's to the Orchestrator), create_role adds
 a role, post_note and read_notes write and read the turn's shared notebook. Notes the
 others leave reach you only with the result of one of these tools. Use them when the
 instructions call for it.

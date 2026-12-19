@@ -690,6 +690,7 @@ class AtWorkMixin:
         (`_door_closes`). Into the turn of a CLI that takes it while it works, at once.
         `spoken`: what it asked of a spoken answer, kept for a turn of its own (`_requeue`)."""
         self._unheard.setdefault(run_id, []).append(message_id)
+        self._back_at_screen(run_id)  # (a question that went on may be asked of them again)
         if spoken:  # (rare: kept only where it asked for one)
             self._word_spoken[message_id] = spoken
         self._word.setdefault(run_id, asyncio.Event()).set()

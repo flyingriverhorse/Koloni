@@ -496,10 +496,10 @@ class ChatRowsMixin:
                     s.id in state.get("own", ()) for s in recipe_run.steps_of(graph, part)
                 ),
                 "left_out": recipe_run.left_out_of(state, part),
-                # (its Ask the Orchestrator: from its end till its runner's question to it is over
-                # or the next part opens - a last step's on a row done by then: `recipe_run.asked`)
+                # (its Ask the Orchestrator: while its runner's question to it for the step is
+                # open - a last step's on a row done by then: `recipe_run.asked`)
                 "asks": part == state.get("asks")
-                and state.get("asked") != "over"
+                and state.get("asked") == "open"
                 and state["status"] in (recipe_run.RUNNING, recipe_run.DONE),
                 "group": recipe_run.is_group(graph, part),
                 "unmet": unmet.get(part),

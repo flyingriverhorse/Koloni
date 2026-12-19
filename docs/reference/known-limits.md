@@ -71,6 +71,10 @@ messages.
   and agy run Native were not measured. With KOLONİ's tools (as a session, or one run per step),
   the keys KOLONİ knows and values shaped or named like keys are masked before the model reads the
   output.
+- A CLI agent working with its own tools in the same folder as a CLI Orchestrator (a team's lead that changes nothing
+  itself) waits on its question with its place given up: meanwhile the Orchestrator's CLI may change files in that
+  folder, and the agent is not told what changed; a command the waiting CLI itself left running in the background
+  still writes.
 - Copilot does not report which paths its PowerShell commands touch, so at Full auto a command that
   writes a protected file without naming it (a script, a path it builds) runs without a card. The same
   goes for KOLONİ's own commands at Full auto: one that names the file (`echo … > .claude/settings.json`)

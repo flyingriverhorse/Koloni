@@ -256,3 +256,40 @@ def test_its_card_closes_as_the_minutes_end_though_every_place_is_taken(
     gate.release()
     snap = wait_run(client, cid, run_id)
     assert result_of(snap, "q1")["result"] == LEFT, snap["tool_calls"]
+
+
+def test_once_the_user_writes_into_the_answer_the_same_question_asks_them_again(
+    make_client, wait_run, project_dir
+):
+    # (Went on, then "I'm back - ask me that again" sent into the same answer: the question is a
+    # card again - not the away words kept for it, which no longer hold.)
+    gate = Gate()
+    client, _model = make_client(
+        {
+            "Lead": [
+                ask(),
+                gate.step(text("Strict for now.")),
+                ask(id="q2"),
+                text("Strict, as you chose."),
+                text("more"),
+            ]
+        }
+    )
+    clock = held_at(client)
+    cid, run_id = begin(client, project_dir, mode="full_auto")
+    wait_status(client, cid, "waiting_approval")
+    minutes_up(client, clock)
+    gate.wait_partial()  # (it works on, its question gone on)
+    sent = client.post(
+        f"/api/conversations/{cid}/messages",
+        json={"content": "I'm back - ask me that again", "now": True},
+        headers=OWN,
+    )
+    assert sent.status_code in (200, 201), sent.text
+    gate.release()
+    card = until(
+        lambda: [q for q in snap_of(client, cid)["questions"] if q["status"] == "pending"]
+    )[0]
+    assert answer(client, card["id"], "strict").status_code == 200
+    snap = wait_run(client, cid, run_id)
+    assert result_of(snap, "q2")["result"] == "The user answered: strict", snap["tool_calls"]

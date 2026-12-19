@@ -391,7 +391,7 @@ MCP_PROMPT = (
 # began: the branch is the repository's, and quoted.
 GIT_PROMPT = (
     "Git: the project is a git repository, on {branch}. {where} Don't switch branches, open "
-    "worktrees, commit or merge - KOLONİ does that. If you must, ask the user first, and say "
+    "worktrees, commit or merge - KOLONİ does that. If you must, ask first with ask_user, and say "
     "why and which branch it should be merged into.{report}"
 )
 GIT_IN_PROJECT = "You work in the project itself."

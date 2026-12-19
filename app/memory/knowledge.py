@@ -2544,10 +2544,10 @@ REPO_EXPERT = (
 # What it does where neither has it - never an answer from memory.
 UNKNOWN = " What neither says, you do not know: say so - never answer it from memory."
 ASK_FIRST = (
-    ' Where neither has it, do not answer from memory: ask the user with ask_user: "Not in my '
-    'documents - allow a web search?" On a yes, say in your answer that it is not in your '
-    "documents and the user allows a web search for it (you have none: who asked you searches); "
-    "on a no, say you do not know."
+    " Where neither has it, do not answer from memory: ask with ask_user (it goes to the "
+    'Orchestrator, which answers or asks the user): "Not in my documents - allow a web search?" '
+    "On a yes, say in your answer that it is not in your documents and a web search for it is "
+    "allowed (you have none: who asked you searches); on a no, say you do not know."
 )
 SECTIONED = (
     "; it is the map of its sections, in {where}/{sections}/ (listed under Sections, each with "

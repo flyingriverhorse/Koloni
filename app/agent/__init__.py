@@ -5371,7 +5371,7 @@ class AgentRunner(
                 return False
             # (A step's approval still asked for - a Stop before its lead asked, a lead gone before
             # its last step's agent: let go, no "asking" left on the strip.)
-            had = recipe_run.let_go_ended(state)
+            had = recipe_run.let_go_ended(state, said=status != "cancelled")
             if state["status"] != recipe_run.RUNNING:
                 # (Stopped already - its lead ended with its group open: who the end cut, too.)
                 if (

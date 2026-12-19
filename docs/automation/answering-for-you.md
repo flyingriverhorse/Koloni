@@ -78,7 +78,8 @@ answer says what it decided and what waits for you." What it decided is under **
 notes, with **OK** and **Change**. The card closes as the minutes end, also where the Orchestrator then waits for a
 place among the agents at work; an answer you send to the closed card is not taken: tell the Orchestrator in a
 message - words you were typing on it as it closed move into the message box, after what is there. The same question
-asked again reads the same words at once, with no new card. A sub-agent's question it passed on to you comes back the
+asked again reads the same words at once, with no new card - until you write into that answer (a message sent into
+it): then it is a card again. A sub-agent's question it passed on to you comes back the
 same way: it then answers the agent itself.
 
 The minutes count only the Orchestrator's own question. KOLONİ's cards - a command, a sub-agent to open, a push or a
@@ -96,9 +97,9 @@ approval of its work before the next step. KOLONİ raises no card at the step: t
 Orchestrator with its own question, and goes on - or has the step done again - as the Orchestrator answers. The
 Orchestrator approves it from your words and instructions ("don't ask me along the way" is enough), or asks you with
 its own question where you wanted to see or decide it yourself; while you are away, that question goes on after your
-minutes (above). From the step's end until the lead's question to the Orchestrator is over - or the next step's roles
-open - the recipe's step strip shows the step "asking the Orchestrator"; a last step marked so shows it on a row
-already done, and its role may be opened again till the lead ends. A step that ran and that the lead went past
+minutes (above). While the lead's question to the Orchestrator for the step is open, the recipe's step strip shows the
+step "asking the Orchestrator" - a last step marked so on a row already done; till the lead ends, that step's role
+may be opened again. A step that ran and that the lead went past
 without asking says so in the recipe's why - "Write the spec: the Orchestrator was not asked" -, and one it moved past
 without running it "Write the spec (the Orchestrator was not asked) was not run as a step". See
 [Recipes](../agents/recipes.md).

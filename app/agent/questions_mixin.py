@@ -271,6 +271,14 @@ class QuestionsMixin:
         offered = self._at_work_open(ctx) if offered is None else offered
         return RECORDED if offered and ctx.root is not None else RECORDED_IN_ANSWER
 
+    def _back_at_screen(self: "AgentRunner", run_id: str) -> None:
+        """A word of the user's came into the answer (`word_came`): they are at the screen, so a
+        question of the Orchestrator's that went on unanswered (`WENT_ON_KEPT`) makes a card again
+        when it is asked again - not the away words of before."""
+        asked = self._asked_again.get(run_id, {})
+        for key in [k for k, (_n, said) in asked.items() if said.startswith(WENT_ON_KEPT)]:
+            del asked[key]
+
     def answer_question(self: "AgentRunner", question_id: str, answer: str) -> bool:
         """Deliver the user's answer to the waiting agent; False if nothing waits."""
         future = self._answers.get(question_id)

@@ -84,9 +84,10 @@ the Orchestrator with its own question whether the work is approved, and goes on
 Orchestrator answers. The Orchestrator answers from your words and instructions - "don't ask me along the way" is
 enough - or asks you with its own question where you want to see or decide it yourself (while you are away, that
 question goes on after your minutes: [Answering for you](../automation/answering-for-you.md#a-recipes-ask-the-orchestrator)).
-From the step's end until the lead's question to the Orchestrator is over - or the next step's roles open - the strip
-shows the step "asking the Orchestrator"; a last step marked so shows it on a row already done, and its role may be
-opened again till the lead ends ("write it again"), in a team of the chat or not. A failed step's card still asks.
+While the lead's question to the Orchestrator for the step is open, the strip shows the step "asking the
+Orchestrator" - a last step marked so on a row already done; till the lead ends, that step's role may be opened again
+("write it again"), in a team of the chat or not. A step the lead went past unasked says so in the row's why, but not
+where you stopped the work. A failed step's card still asks.
 Where the next step has the same role as the marked one (Build it, then Polish it, both a Coder), an agent of that role
 opened after the question takes the next step's place whatever the Orchestrator answered: a "build it again" is drawn
 as Polish it, and the real polish runs outside the steps - KOLONİ cannot tell the two apart by the role alone

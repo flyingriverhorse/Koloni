@@ -880,8 +880,8 @@ def asking(state: dict, part: str) -> None:
 
 def asked(state: dict, begun: bool) -> bool:
     """Its runner's ask_user to the Orchestrator while a step's approval is asked (`asks`), on
-    record: `begun`, then over - the strip shows the step "asking the Orchestrator" from the step's
-    end till that question is over (`AgentRunner._save_row`). Whether the state changed."""
+    record: `begun`, then over - the strip shows the step "asking the Orchestrator" while that
+    question is open (`AgentRunner._save_row`). Whether the state changed."""
     if not state.get("asks"):
         return False
     state["asked"] = "open" if begun else "over"
@@ -899,12 +899,14 @@ def let_go(state: dict) -> str | None:
     return NOT_ASKED.format(step=name_of(graph_of(state), part))
 
 
-def let_go_ended(state: dict) -> bool:
-    """`let_go` where its runner or its turn ended: of a row no longer running (a last step's, a
-    Stop's), a step not asked is said in its why at once - one still running says it as it ends
-    (`not_run`). Whether there was an approval to let go."""
+def let_go_ended(state: dict, said: bool = True) -> bool:
+    """`let_go` where its runner or its turn ended: of a row no longer running (a last step's), a
+    step not asked is said in its why at once - one still running says it as it ends (`not_run`).
+    Not `said` - the user's Stop of the answer - nor on a row they stopped: nobody went past the
+    question, the work was stopped. Whether there was an approval to let go."""
     had = "asks" in state
-    if (unasked := let_go(state)) is not None and state["status"] != RUNNING:
+    unasked = let_go(state)
+    if unasked and said and state["status"] != RUNNING and state.get("why") != BY_YOU:
         state["why"] = "; ".join(filter(None, [state.get("why"), unasked]))
     return had
 

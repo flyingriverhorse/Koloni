@@ -66,7 +66,7 @@ NO_REASON = "it gave no reason"  # (a "risky" with no sentence)
 REFUSED = (
     "KOLONİ's judge refused this as risky (it may send data off this machine, run code it "
     "fetched, destroy work in the project, change things outside the project, weaken security or "
-    "hide what it does). Do it another way, or ask the user."
+    "hide what it does). Do it another way, or ask with ask_user."
 )
 # The judge's refusals a turn, by all its agents, in a row - a command that started ends one - and
 # in all: once either is reached, the agent is told once (`STOP_TRYING`, after `REFUSED`) to stop -

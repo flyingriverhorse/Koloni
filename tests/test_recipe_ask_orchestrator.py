@@ -163,8 +163,11 @@ def test_a_last_step_its_lead_never_asked_about_says_so_in_the_why(
     assert not any(s.get("asks") for s in state["steps"]), state["steps"]
 
 
-def test_a_stop_before_the_lead_asks_leaves_no_asking_mark(make_client, wait_run, project_dir):
-    # (The turn's end lets the approval go: a done row says no "asking" after its lead is gone.)
+def test_a_stop_before_the_lead_asks_says_no_question_was_skipped(
+    make_client, wait_run, project_dir
+):
+    # (Your Stop ended the work: the turn's end lets the approval go, and the row's why does not
+    # read as the lead's omission - nobody went past the question.)
     gate = Gate()
     client, _model = make_client(
         {
@@ -180,16 +183,12 @@ def test_a_stop_before_the_lead_asks_leaves_no_asking_mark(make_client, wait_run
     )
     cid, run_id = run_it(client, project_dir, spec_last(client))
     gate.wait_partial()
-    asking = until(
-        client,
-        cid,
-        lambda s: s["conversation"]["teams"][0]["state"]["steps"][1].get("asks"),
-        timeout=10,
-    )
-    assert row(asking)["status"] == "done", row(asking)
+    done = until(client, cid, lambda s: (row(s) or {}).get("status") == "done", timeout=10)
+    # (no mark before anyone asks: the lead has not asked yet)
+    assert not any(s.get("asks") for s in row(done)["steps"]), row(done)["steps"]
     assert client.post(f"/api/runs/{run_id}/cancel").status_code == 202
     snap = wait_run(client, cid, run_id, timeout=30)
     gate.release()
     state = row(snap)
     assert not any(s.get("asks") for s in state["steps"]), (state["steps"], state["why"])
-    assert "Write the spec: the Orchestrator was not asked" in (state["why"] or ""), state
+    assert "the Orchestrator was not asked" not in (state["why"] or ""), state
