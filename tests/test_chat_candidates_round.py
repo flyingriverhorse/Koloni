@@ -2,23 +2,22 @@
 review: the round's best counts no flagged candidate, one candidate alone is said to have no order,
 the user's Stop opens no next round, a candidate declined on its card or an agent with no branch
 leaves the order whole, the measure asks as any command below Full auto, and the role is held to
-the chat's teams on the work path too. The texts asserted are written out, not imported."""
+its switch on the work path too. The texts asserted are written out, not imported."""
 
 import pytest
 
 from app.agent import chat_candidates
 from app.db.models import Role
 from tests.conftest import Gate, set_settings
-from tests.kept_helpers import SCRIPT
 from tests.test_candidates_chat import offered
-from tests.test_candidates_chat_safety import docs_only, writers
+from tests.test_candidates_chat_safety import coder_off, writers
 from tests.test_candidates_evidence import _this_python_first  # noqa: F401  (a fixture: autouse)
 from tests.test_chat_candidates import OWN, back, chat, coder, lead_saw, opened, said, send, spawns
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_outlive_scenarios import until_true
 from tests.test_spawn import call, step
-from tests.test_take_in_scenarios import needs_git, repository
+from tests.test_take_in_scenarios import needs_git
 
 pytestmark = needs_git
 ORDER_OF_2 = "KOLONİ's order of the 2 candidates"
@@ -186,12 +185,9 @@ def test_an_agent_with_no_branch_is_no_candidate(make_client, wait_run, project_
     assert "reader" not in order, order
 
 
-def test_a_wish_turns_candidates_are_held_to_the_chats_teams_on_the_work_path(
+def test_a_wish_turns_candidates_are_held_to_the_roles_switch_on_the_work_path(
     make_client, wait_run, project_dir
 ):
-    for name, said_ in (("a.py", "x"), ("measure.py", SCRIPT)):
-        (project_dir / name).write_text(said_, encoding="utf-8")
-    repository(project_dir)
     client, _model = make_client(
         {
             "Lead": [
@@ -207,7 +203,8 @@ def test_a_wish_turns_candidates_are_held_to_the_chats_teams_on_the_work_path(
             **writers("Docs writer", 4, 6),
         }
     )
-    cid = docs_only(client, project_dir)
+    coder_off(client)
+    cid = chat(client, project_dir)
     posted = client.post(
         f"/api/conversations/{cid}/messages",
         json={"content": "/candidates 2 a.py", "candidates": {"kind": "candidates", "most": 2}},
@@ -217,7 +214,7 @@ def test_a_wish_turns_candidates_are_held_to_the_chats_teams_on_the_work_path(
     run_id = posted.json()["run"]["id"]
     snap = wait_run(client, cid, run_id, 60)
     refused = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "coder")
-    assert refused["status"] == "failed" and "Docs" in refused["result"], refused
+    assert refused["status"] == "failed" and "the Coder role is off" in refused["result"], refused
     names = sorted(a["name"] for a in snap["agents"] if a["run_id"] == run_id and a["depth"])
     assert names == ["Docs writer", "Docs writer 2"], names
     until_true(lambda: ORDER_OF_2 in lines(client, cid), 60)
