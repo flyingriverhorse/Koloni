@@ -293,15 +293,80 @@ def test_a_hold_s_line_gives_no_way_out_a_new_message_would_not_give():
     held = {"verdict": "refuse", "why": ahead, "not_pushed": True, "refused_push": seen}
     said = push_ask.not_pushed([(held, False)])
     assert said == f"Not pushed: main → origin - {ahead}.", said
-    # (a push no line read names no branch: said all the same, dropped where a later push went)
-    unread = {"verdict": "refuse", "why": NOT_READ_PUSH, "not_pushed": True}
+    # (a push no line read names no branch: said all the same while nothing went after)
+    unread = risk_judge_mixin.RiskJudgeMixin._push_refused(NOT_READ_PUSH)[1]
     said = push_ask.not_pushed([(unread, False)])
     head = f"Not pushed: {push_ask.SOME_PUSH} - KOLONİ reads only "
     assert said is not None and said.startswith(head), said
     assert "new message" not in said and said.endswith("….")
-    # (security review S1: no later push can be told to be the line not read - it stays said)
+    # (security review S1: a refusal NOT told how to send it - no `again` - stays said whatever
+    # went after: no later push can be told to be it)
     went = {"verdict": "fine", "push": {"branch": "feat", "to": "feat"}}
-    assert push_ask.not_pushed([(unread, False), (went, True)]) == said
+    held = risk_judge_mixin.RiskJudgeMixin._push_refused(risk_judge_mixin.PUSH_FAILED)[1]
+    assert "again" not in held
+    assert push_ask.not_pushed([(held, False), (went, True)]) == push_ask.not_pushed(
+        [(held, False)]
+    )
+    assert push_ask.not_pushed([(held, False), (went, True)]) is not None
+
+
+GOES = {"verdict": "fine", "push": {"branch": "x", "to": "x", "remote": "origin", "tip": "a"}}
+
+
+@pytest.mark.parametrize(
+    ("why", "push"),
+    [
+        (risk_judge_mixin.NOT_READ_PUSH, None),
+        (risk_judge_mixin.CLI_PUSH, None),
+        (push_judge.OTHER_UPSTREAM, {"branch": "x", "to": "x", "remote": "origin"}),
+    ],
+)
+def test_a_retry_koloni_invited_that_went_ends_with_no_not_pushed_line(why, push):
+    # (security re-check R1: told "send it as said here", the model sends it - and it went; the
+    # answer ended "Not pushed: a push whose branch KOLONİ did not read ...", which was not so)
+    refused_ = risk_judge_mixin.RiskJudgeMixin._push_refused(why, push=push)[1]
+    assert refused_.get("again") is True, refused_
+    assert push_ask.not_pushed([(refused_, False), (GOES, True)]) is None
+    pr = {"verdict": "fine", "pr": {"branch": "x", "into": "main"}}
+    assert push_ask.not_pushed([(refused_, False), (pr, True)]) is None  # (a pull request too)
+    # (nothing went after - or it went before, or did not end well: the line stays)
+    assert push_ask.not_pushed([(refused_, False)])
+    assert push_ask.not_pushed([(GOES, True), (refused_, False)])
+    assert push_ask.not_pushed([(refused_, False), (GOES, False)])
+
+
+def test_an_unread_push_is_taken_as_sent_by_another_branchs_push_that_went():
+    # (its branch is unknown: a later push of y that went is taken as the push it was told to send
+    # - the `shortcut:` of `not_pushed`; a judge's no of x is never dropped by y's push)
+    unread = risk_judge_mixin.RiskJudgeMixin._push_refused(risk_judge_mixin.NOT_READ_PUSH)[1]
+    y = {"verdict": "fine", "push": {"branch": "y", "to": "y", "remote": "origin"}}
+    assert push_ask.not_pushed([(unread, False), (y, True)]) is None
+    no = risk_judge_mixin.RiskJudgeMixin._push_refused(
+        push_ask.NO_SENTENCE, "m", no=True, push={"branch": "x", "to": "x"}
+    )[1]
+    assert "again" not in no
+    assert push_ask.not_pushed([(no, False), (unread, False), (y, True)]) == (
+        "Not pushed: x → origin - your messages here did not ask for it. Ask for it in a new "
+        "message to push it."
+    )
+    # (one told how to send x, x named: only x's own push drops it - "x" stays when y went)
+    ahead = push_judge.ORIGIN_AHEAD.format(name="x", remote="origin")
+    held = risk_judge_mixin.RiskJudgeMixin._push_refused(ahead, push={"branch": "x", "to": "x"})[1]
+    assert push_ask.not_pushed([(held, False), (y, True)]) == f"Not pushed: x → origin - {ahead}."
+    assert push_ask.not_pushed([(held, False), (GOES, True)]) is None
+
+
+def test_a_hold_after_the_branch_was_read_names_it(judging, wait_run, pushed):
+    # (R1: a hold of a line KOLONİ read - git's config gives the branch another upstream - is no
+    # "push whose branch KOLONİ did not read")
+    git(pushed, "config", f"branch.{BRANCH}.merge", "refs/heads/main")
+    client, _lead, _judge, _executor = judging([cmd("git push"), text("done")], [], [])
+    _, cid, run_id = go(client, pushed, "Push it.")
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["status"] == "refused" and ran["judged"]["why"] == push_judge.OTHER_UPSTREAM, ran
+    assert koloni_lines(client, cid) == [
+        f"Not pushed: {BRANCH} → origin - {push_judge.OTHER_UPSTREAM}."
+    ]
 
 
 def test_a_pull_request_that_went_sent_its_branchs_push_too():

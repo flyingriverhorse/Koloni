@@ -388,7 +388,8 @@ def refused(
     (its own hooks would run here) or any `file:` address, a refusal of git's (its sentence), and
     what origin itself says (`_sends`; `force`: a force push's, `forced`'s `word`). `main`: main,
     master or origin's default branch may be the one it sends (0.2.0: the gate asks the user's
-    words for it by name). Where none, `seen` gets what was looked at - the root, the branch and
+    words for it by name). Once its branch is read, `seen` gets it (a hold then names it). Where
+    none, `seen` gets what was looked at - the root, the branch and
     its commit (`moved` compares them as the command is about to run), and for the push question
     (`push_ask`) the remote, whether it is forced or of main, and the subjects of the commits it
     sends. `remote` False: nothing that reaches origin (`_sends`) - the look made before the user's
@@ -407,6 +408,8 @@ def refused(
         tip = _tip(root, exe, branch)
         if not (branch and tip) or word not in ("", "HEAD", branch):
             return "it pushes main, master, origin's default branch, no branch or another one"
+        if seen is not None:  # (a hold from here on names the branch: `push_ask.not_pushed`)
+            seen.update(branch=branch, remote="origin", to=branch)
         _plain_name(root, exe, f"refs/heads/{branch}")
         if _symbolic(root, exe, f"refs/heads/{branch}"):
             return SYMBOLIC.format(ref=f"refs/heads/{branch}")
@@ -458,7 +461,10 @@ def refused_special(
     commits too. `remote`: the remote asked (`_sends`), as `refused`'s. Where none, `seen` gets
     the facts the question names the push by: the remote and its address, the ref (`to`), the
     tag, whether it deletes, is forced or of main, the commit it sends (`sends`) and their
-    subjects - and HEAD's branch and commit (`moved`). Blocking."""
+    subjects - and HEAD's branch and commit (`moved`); where a hold, the ref the line names (a hold
+    names it: `push_ask.not_pushed`). Blocking."""
+    if seen is not None:
+        seen.update(remote=push.remote, to=push.word or push.tag, tag=push.tag, delete=push.delete)
     if not start or start["config"] is None:
         return NOT_READ_AT_START
     if named := _elsewhere():
@@ -620,18 +626,21 @@ def refusal(
     KOLONİ's hold (`PUSH_HELD`), or one whose why says how to send it (`again`, `tells_a_way`:
     `PUSH_AGAIN`) - a pull request's in its own words (`pr`: `PR_NO`, `PR_HELD`, `PR_AGAIN`).
     `push`: what was looked at, where it was read - kept for the answer's end line
-    (`push_ask.refused_push`, `not_pushed`); the judge's no of a kind not named says what the user
-    can say for it (`push_ask.not_named`)."""
+    (`push_ask.refused_push`, `not_pushed`: one told how to send it is marked `again` there, as a
+    later push that went may be it); the judge's no of a kind not named says what the user can say
+    for it (`push_ask.not_named`)."""
     from app.judge.masking import masked  # (here: masking imports the shell's readers)
 
     said = masked(why)[:WHY_MOST]
     texts = (PR_NO, PR_AGAIN, PR_HELD) if pr else (PUSH_NO, PUSH_AGAIN, PUSH_HELD)
     hint = push_ask.not_named(push) if no and push and why == push_ask.NO_SENTENCE else ""
-    told = texts[0 if no else 1 if again or tells_a_way(why) else 2].format(
+    again = not no and (again or tells_a_way(why))
+    told = texts[0 if no else 1 if again else 2].format(
         why=said.rstrip(". ") + (f" - {hint}" if hint else "")
     )
     record: dict = {"kind": "risk", "verdict": "refuse", "why": said, "model": model}
     record |= {"refused_push": push_ask.refused_push(push)} if push else {}
+    record |= {"again": True} if again else {}
     return {**record, "looked": False, "not_pushed": True, "told": told}
 
 

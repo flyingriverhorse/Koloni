@@ -780,6 +780,7 @@ class RiskJudgeMixin(JudgeRoomMixin):
         known: bool,
         remote: bool = False,
         tool: bool = False,
+        held: dict | None = None,
     ) -> dict | str:
         """What a push line is, as the push question names it and KOLONİ pins it
         (`push_judge.read`: a plain push of the branch checked out, a force push of it, main by
@@ -791,7 +792,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         them as it runs). Else why it is refused, in KOLONİ's words: a line it cannot read
         (`NOT_READ_PUSH`; the git tool's own, `NOT_READ_TOOL_PUSH`), a hold of `refused`'s.
         `remote`: origin itself asked too (`push_judge.refused`'s) - only once the question said
-        yes, or could not look (`_push_goes`): before, nothing reaches origin."""
+        yes, or could not look (`_push_goes`): before, nothing reaches origin. `held` gets, of a
+        push refused after its ref was read, that ref (its refusal's line names it)."""
         read = push_judge.read(command)
         copy = self._copies.get(self._works_in(ctx) or "")
         top = str(copy.root) if copy is not None else ctx.root
@@ -832,6 +834,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             why = await asyncio.to_thread(push_judge.project_moved, copy.project, at)
         if why:
             log.info("run %s: a push is refused: %s", ctx.run_id, why)
+            if held is not None and seen.get("to"):
+                held.update(seen)
             return why
         if copy is not None and seen.get("branch") == copy.branch:  # (its own, by making)
             seen["in_hand"] = True
@@ -870,9 +874,10 @@ class RiskJudgeMixin(JudgeRoomMixin):
         decision log's row of it
         (`decisions._pushed_row`). `place`: where it runs, and whether that is a fact."""
         root, known = place
-        pushed = await self._push_takes(ctx, command, cwd, root, found, known, tool=tool)
+        held: dict = {}
+        pushed = await self._push_takes(ctx, command, cwd, root, found, known, tool=tool, held=held)
         if isinstance(pushed, str):
-            return self._push_refused(pushed)
+            return self._push_refused(pushed, push=held or None)
         asked = await self._push_leave(ctx, pushed)
         if asked.no:
             log.info("run %s: a push is refused: %s", ctx.run_id, asked.no)

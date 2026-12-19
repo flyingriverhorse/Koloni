@@ -664,8 +664,9 @@ def not_named(push: dict) -> str:
 NOT_PUSHED = "Not pushed: {pushes}."
 ASK_AGAIN = " Ask for it in a new message to push it."
 ASK_NAMED = " Ask for it in a new message, and name it there (for example: {say})."
-# A refusal of a push whose line named none KOLONİ read (a line not read, a CLI's own, a hold
-# before the look): listed without a branch - and kept, as no later push can be told to be it.
+# A refusal of a push whose branch KOLONİ did not read (a line not read, a CLI's own, a hold before
+# its branch was read): listed without a branch - dropped only where it was told how to send it and
+# a later push went (`not_pushed`). A hold after the branch was read names it (`_push_takes`).
 SOME_PUSH = "a push whose branch KOLONİ did not read"
 # The push question's no, in a few words of the user's side (`not_pushed`).
 _REASONS = {
@@ -695,10 +696,11 @@ def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
     """KOLONİ's line of an answer's refused pushes (`NOT_PUSHED`), from its commands' records in
     order - each (`Command.judged`, whether it ended well): each push or pull request refused and
     not sent after by a later one of the same (its remote, ref and whether a pull request - a pull
-    request that went sent its branch's push too; one refused with no push read, `SOME_PUSH`, is
-    never told to be sent), once; the way out
-    only for the judge's no (`ASK_AGAIN`, `ASK_NAMED`). None where none is left."""
-    left: dict[tuple, tuple[dict, str]] = {}
+    request that went sent its branch's push too), once; one refused with no push read
+    (`SOME_PUSH`) and told how to send it (`again`: a line not read, a CLI's own) is taken as sent
+    by any later push or pull request that went, any other such one never; the way out only for the
+    judge's no (`ASK_AGAIN`, `ASK_NAMED`). None where none is left."""
+    left: dict[tuple, tuple[dict, str, bool]] = {}
     for judged, ended in records:
         record = judged if isinstance(judged, dict) else {}
         refused, push, pr = record.get("refused_push"), record.get("push"), record.get("pr")
@@ -706,18 +708,25 @@ def not_pushed(records: Sequence[tuple[object, bool]]) -> str | None:
         if record.get("verdict") == "refuse" and record.get("not_pushed"):
             one = refused if isinstance(refused, dict) else {}
             key = (one.get("remote"), one.get("to"), bool(one.get("pr"))) if one else ("", why, 0)
-            left[key] = (one, why)
-        elif went and isinstance(pr, dict):  # (a pull request pushed its branch: both went)
+            left[key] = (one, why, not one and bool(record.get("again")))
+            continue
+        if not went or not isinstance(pr, dict) and not isinstance(push, dict):
+            continue
+        # shortcut: no branch is known of a push refused unread or a CLI's own, so ANY later push
+        # that went is taken as the one it was told to send - an unread push of x, then a push of
+        # y, says nothing of x; read such a line's branch where it can be, if that bites
+        left = {key: one for key, one in left.items() if not one[2]}
+        if isinstance(pr, dict):  # (a pull request pushed its branch: both went)
             left.pop(("origin", pr.get("branch"), True), None)
             left.pop(("origin", pr.get("branch"), False), None)
-        elif went and isinstance(push, dict):
+        elif isinstance(push, dict):
             to = push.get("tag") or push.get("to") or push.get("branch")
             left.pop((push.get("remote") or "origin", to, False), None)
     if not left:
         return None
-    pushes = "; ".join(_one_not_pushed(one, why) for one, why in left.values())
-    named = (one["say"] for one, why in left.values() if one.get("say") and why == NO_SENTENCE)
-    say, asked = next(named, ""), any(why in _REASONS for _one, why in left.values())
+    pushes = "; ".join(_one_not_pushed(one, why) for one, why, _again in left.values())
+    named = (one["say"] for one, why, _ in left.values() if one.get("say") and why == NO_SENTENCE)
+    say, asked = next(named, ""), any(why in _REASONS for _one, why, _again in left.values())
     tail = ASK_NAMED.format(say=_clean(say)) if say else ASK_AGAIN if asked else ""
     return NOT_PUSHED.format(pushes=pushes) + tail
 
