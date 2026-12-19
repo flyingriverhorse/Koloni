@@ -2541,8 +2541,8 @@ export interface paths {
         head?: never;
         /**
          * Patch Project
-         * @description Change a project's settings - the command that scores an agent's work, how a team's branch
-         *     reaches the user's, its secret variables, its folders and teams. Every field is the user's to
+         * @description Change a project's settings - the command that scores an agent's work, its secret
+         *     variables, its folders. Every field is the user's to
          *     say, from the app's own page: not a command's that an agent runs against the app's address. On
          *     the event loop, as everything that reaches the runner is.
          */
