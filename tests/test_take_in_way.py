@@ -56,7 +56,7 @@ def card(snap):
 
 
 QUOTE = "Open a pull request for it."
-YES = Asked(leave=Leave(QUOTE, False, "none", "They asked for a pull request."), digest="d")
+YES = Asked(leave=Leave(QUOTE, False, "They asked for a pull request."), digest="d")
 
 
 @pytest.fixture

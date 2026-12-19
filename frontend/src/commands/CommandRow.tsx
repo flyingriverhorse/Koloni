@@ -85,7 +85,11 @@ function Pushed({ judged }: { judged: NonNullable<Command['judged']> }) {
   if (!judged.quote && judged.source !== 'message') return null
   return (
     <div className="tool-row-note muted" title={judged.model || undefined}>
-      {judged.quote ? <>Ran on your word: “{judged.quote}”</> : "Ran on KOLONİ's judge's yes"}
+      {judged.quote ? (
+        <>Ran on KOLONİ's judge's reading - it quoted: “{judged.quote}”</>
+      ) : (
+        "Ran on KOLONİ's judge's yes"
+      )}
       {judged.why ? ` · judge: ${judged.why}` : ''}
       {by}
     </div>

@@ -237,7 +237,73 @@ def at_start(root: Path) -> dict | None:
         "url": git.push_address(root),
         "config": config_digest(root),
         "default": _default(root, exe),
+        "tips": _tips(root, exe),
     }
+
+
+def _tips(root: Path, exe: str, merged: str = "") -> dict[str, str]:
+    """The branches and the commit each is at (those `merged` holds, where given); {} where git
+    does not say."""
+    code, out, _said = git._in(
+        root,
+        exe,
+        *git.UNASKED,
+        "for-each-ref",
+        "--format=%(objectname) %(refname:lstrip=2)",
+        *([f"--merged={merged}"] if merged else []),
+        "refs/heads/",
+        seconds=git.SHORT_SECONDS,
+        **git.UNASKED_ENV,
+    )
+    rows = out.decode("utf-8", "replace").splitlines() if code == 0 else []
+    return {name: sha for sha, _s, name in (row.partition(" ") for row in rows) if name}
+
+
+def made_from(root: Path, tip: str, tips: dict[str, str]) -> list[str]:
+    """The branches a branch made in this answer was made from (`JudgeMixin._push_described`):
+    of the branches as the answer began (`tips`, `at_start`'s: never one named or moved since),
+    those at a commit `tip` holds that no other of them holds (`merge-base --independent`) - by
+    git's refs as they were, no reflog of the branch's. [] where none, or git does not say."""
+    try:
+        exe, _folder = git.repository(root)
+        held = {
+            name: sha
+            for name, sha in _tips(root, exe, tip).items()
+            if tips.get(name) == sha and _a_sha(sha)
+        }
+        if not held:
+            return []
+        code, out, _said = git._in(
+            root,
+            exe,
+            *git.UNASKED,
+            "merge-base",
+            "--independent",
+            *sorted(set(held.values())),
+            seconds=git.SHORT_SECONDS,
+            **git.UNASKED_ENV,
+        )
+    except git.Refused:
+        return []
+    nearest = set(out.decode("ascii", "replace").split()) if code == 0 else set()
+    return sorted(name for name, sha in held.items() if sha in nearest)
+
+
+# Why a push is refused where what it goes by is not what it was as the answer began (`refused`,
+# `project_moved`) - KOLONİ's words, which the record and the Orchestrator read.
+NOT_READ_AT_START = "what a push goes by was not read as the answer began"
+CONFIG_MOVED = "origin's address or git's config changed in this answer"
+
+
+def project_moved(project: Path, start: dict | None) -> str:
+    """Why a push from a working copy is refused for the PROJECT's git (`RiskJudgeMixin.
+    _push_takes`): origin's address or git's config not what they were as the answer began
+    (`start`, `at_start`'s of the project) - a copy made after a change reads its own start from
+    the changed config, so its push alone would not see it. "" for none. Blocking."""
+    if not start or not start["url"] or start["config"] is None:
+        return NOT_READ_AT_START
+    now = (git.push_address(project), config_digest(project))
+    return CONFIG_MOVED if now != (start["url"], start["config"]) else ""
 
 
 def refused(
@@ -266,7 +332,7 @@ def refused(
     repository than its own look reads (`_elsewhere`). Blocking: git, each call within
     `git.SHORT_SECONDS`, and origin asked within `git.PUSH_SECONDS`."""
     if not start or not start["url"] or start["config"] is None:
-        return "what a push goes by was not read as the turn began"
+        return NOT_READ_AT_START
     if named := _elsewhere():
         return f"KOLONİ's environment sets {named}: the push would read another repository"
     try:
@@ -282,7 +348,7 @@ def refused(
             return why
         url = git.push_address(root)
         if (url, config_digest(root)) != (start["url"], start["config"]):
-            return "origin's address or git's config changed in this turn"
+            return CONFIG_MOVED
         # (the repository's hooks run with the push, as a card's Run and the owner's own session
         # run them - a pre-push hook an agent added runs too; no look for one)
         if not _REMOTE.match(url) and (url.lower().startswith("file:") or _inside(root, url)):
@@ -298,7 +364,7 @@ def refused(
         return str(exc) or "git did not answer"
     if not why and seen is not None:
         seen.update(root=str(root), branch=branch, tip=tip, remote="origin", to=branch)
-        seen.update(at_remote=sent.get("at_remote", ""), address=address_id(url))
+        seen.update(url=_shown(url), at_remote=sent.get("at_remote", ""), address=address_id(url))
         seen.update(force=force, main=branch.casefold() in held)
         # (what origin itself says it lacks, once asked; before, none - the question reads the
         # subjects this repository's refs of origin lack: `JudgeMixin._push_described`)
@@ -327,7 +393,7 @@ def refused_special(
     tag, whether it deletes, is forced or of main, the commit it sends (`sends`) and their
     subjects - and HEAD's branch and commit (`moved`). Blocking."""
     if not start or start["config"] is None:
-        return "what a push goes by was not read as the turn began"
+        return NOT_READ_AT_START
     if named := _elsewhere():
         return f"KOLONİ's environment sets {named}: the push would read another repository"
     try:
@@ -647,7 +713,7 @@ def _remote_why(root: Path, exe: str, folder: Path, remote: str, url: str, start
     if why := _sends_more(said, remote):
         return why
     if config_digest(root) != start["config"] or remote == "origin" and url != start["url"]:
-        return "the remote's address or git's config changed in this turn"
+        return "the remote's address or git's config changed in this answer"
     if not _REMOTE.match(url) and (url.lower().startswith("file:") or _inside(root, url)):
         return "the remote is a folder in the project, or given by a file: address"
     return ""
@@ -773,6 +839,10 @@ def _ref_sha(root: Path, exe: str, ref: str) -> str:
         **git.UNASKED_ENV,
     )
     return out.decode("ascii", "replace").strip() if code == 0 else ""
+
+
+def _a_sha(word: str) -> bool:
+    return bool(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", word))
 
 
 def descends(root: Path, start: str, tip: str) -> bool:

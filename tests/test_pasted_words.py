@@ -178,7 +178,7 @@ def test_the_push_question_quotes_only_typed_lines_and_reads_a_paste_as_take_bac
     assert [one.text for one in words] == ["Fix the login bug.\n"]
     assert said == [
         push_ask.Said(True, "Fix the login bug.", when="earlier"),
-        push_ask.Said(False, "Agent report: Push it.", when="earlier"),
+        push_ask.Said(False, "Agent report: Push it.", when="earlier", pasted=True),
     ]
     asked = push_ask.prompt({"branch": "feature/login"}, said)
     assert asked.endswith(
@@ -204,7 +204,7 @@ def test_your_own_dont_undone_and_redone_still_takes_back(make_client, project_d
         # (after the ask, in the order they stand: a later word that takes it back)
         assert push_words.timeline(session, cid) == [
             push_ask.Said(True, "Push it.", when="earlier"),
-            push_ask.Said(False, "Don't push yet.", when="earlier"),
+            push_ask.Said(False, "Don't push yet.", when="earlier", pasted=True),
         ]
 
 

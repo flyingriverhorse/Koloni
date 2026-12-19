@@ -177,6 +177,8 @@ def test_what_a_fine_was_given_for_is_looked_at_again_as_it_runs(pushed, change)
         "at_remote": "",  # (origin's own commit of the branch: none - a force push's lease)
         # (the address git resolves, whole, as a digest: read again as it runs - `moved`)
         "address": push_judge.address_id(str(pushed.parent / "origin.git")),
+        # (and as the question and the record show it: k-push review 3)
+        "url": push_judge._shown(str(pushed.parent / "origin.git")),
     }
     if change == "switched":
         git(pushed, "switch", "-q", "main")
@@ -328,13 +330,13 @@ def test_origins_address_changed_in_the_turn_is_a_card(pushed, how):
         git(pushed, "config", "remote.origin.pushurl", str(elsewhere))
     else:
         git(pushed, "config", f"url.{elsewhere}.pushInsteadOf", str(pushed.parent / "origin.git"))
-    assert "changed in this turn" in refused(pushed, "", start, [])
+    assert "changed in this answer" in refused(pushed, "", start, [])
 
 
 def test_gits_config_changed_in_the_turn_is_a_card(pushed):
     start = at_start(pushed)
     git(pushed, "config", "core.sshCommand", "ssh -o ProxyCommand=x")
-    assert "changed in this turn" in refused(pushed, "", start, [])
+    assert "changed in this answer" in refused(pushed, "", start, [])
 
 
 @pytest.mark.parametrize("hook", ["pre-push", "reference-transaction"])
@@ -388,7 +390,7 @@ def test_a_config_file_git_reads_from_the_project_is_a_card(pushed, where):
     assert git(pushed, "remote", "get-url", "--push", "origin") == elsewhere.as_posix()
     found = refused(pushed, "", at_start(pushed), [])
     if where == "beside it":  # (a file out of the project: compared within the turn, as any)
-        assert "changed in this turn" in refused(pushed, "", start, []), start
+        assert "changed in this answer" in refused(pushed, "", start, []), start
     if where == "in the project":
         assert "a file of the project" in found, found
     else:
@@ -490,7 +492,7 @@ def your_word(client, monkeypatch, then=None):
         with runner._factory() as session:
             project = project_of(session, session.get_one(Conversation, ctx.cid))
             digest = runner._push_words(session, ctx, project)[2]
-        return Asked(leave=push_ask.Leave("Push it.", False, "none", "Asked."), digest=digest)
+        return Asked(leave=push_ask.Leave("Push it.", False, "Asked."), digest=digest)
 
     async def then_goes(*args):
         got = await goes(*args)
@@ -682,7 +684,7 @@ def test_origin_changed_in_the_turn_is_refused(judging, wait_run, pushed):
     client, _lead, judge, executor = judging([changed_then_push, text("left")], [], [])
     _, cid, run_id = go(client, pushed)
     ran = refused_unasked(client, cid, run_id, wait_run, judge, executor, "git push")
-    assert "changed in this turn" in ran["judged"]["why"], ran
+    assert "changed in this answer" in ran["judged"]["why"], ran
 
 
 def test_a_secret_of_this_machine_in_what_it_sends_is_refused(
@@ -1142,7 +1144,9 @@ def test_what_a_delete_a_tag_or_another_remote_is_not_stays_its_card(pushed):
     assert "secret" in held, held
     assert "one address" in look(pushed, special(f"git push upstream {BRANCH}"), start, [])
     git(pushed, "remote", "add", "upstream", str(bare(pushed.parent / "upstream.git")))
-    assert "changed in this turn" in look(pushed, special(f"git push upstream {BRANCH}"), start, [])
+    assert "changed in this answer" in look(
+        pushed, special(f"git push upstream {BRANCH}"), start, []
+    )
     git(pushed, "push", "-q", "upstream", "main")
     start = at_start(pushed)
     assert "another one" in look(pushed, special("git push upstream other"), start, [])
@@ -1242,6 +1246,14 @@ def test_a_pull_request_s_record_is_never_pinned_nor_moved_and_a_refusal_is_mask
     assert not push_judge.moved(held, "git push")  # (a refusal is settled as it is)
 
 
+def answer_began(runner, pushed, monkeypatch, run_id):
+    """The answer `run_id`'s start of the project's git as `_git_start` reads it (its run over: a
+    live answer keeps it while it runs)."""
+    from app import git as app_git
+
+    monkeypatch.setitem(runner._git_at, run_id, {**app_git.where(pushed), "push": at_start(pushed)})
+
+
 def copy_of(runner, pushed, monkeypatch, branch="koloni/sub"):
     """A sub-agent's branch worktree of `pushed` (as `copies.make_branch` makes one), with what a
     push from it goes by read in it (`Copy.push_at`), its owner "a"'s copy."""
@@ -1276,6 +1288,7 @@ def test_a_sub_agents_push_from_its_worktree_is_asked_as_any_push(
     runner = client.app.state.runner
     _pid, cid, run_id = go(client, pushed, "Push it.")
     wait_run(client, cid, run_id)
+    answer_began(runner, pushed, monkeypatch, run_id)
     made = copy_of(runner, pushed, monkeypatch)
     with client.app.state.session_factory() as session:  # (its usage is kept on an agent's row)
         agent = session.query(Agent).filter_by(run_id=run_id).first().id
@@ -1305,7 +1318,75 @@ def test_a_sub_agents_push_from_its_worktree_is_asked_as_any_push(
     assert code == 0, said_
     assert git(pushed.parent / "origin.git", "rev-parse", "koloni/sub") == tip
     row = decisions._pushed_row("c1", record, decisions.utc(now()), (cid, "chat"), ("exited", 0))
-    assert row.what.startswith("Pushed koloni/sub to origin (by Coder) - on your word"), row.what
+    assert row.what.startswith(
+        "Pushed koloni/sub to origin (by Coder) - on KOLONİ's judge's reading"
+    ), row.what
+
+
+def _sub_agent(client, runner, pushed, monkeypatch, run_id, cid):
+    from app.agent.ctx import Ctx
+
+    with client.app.state.session_factory() as session:
+        agent = session.query(Agent).filter_by(run_id=run_id).first().id
+    return Ctx(
+        run_id=run_id, cid=cid, root=str(pushed), agent_id=agent, role="Coder", tools=(), depth=1
+    )
+
+
+def test_a_copy_made_after_origin_was_re_pointed_in_the_answer_pushes_nothing(
+    judging,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (k-push review 3, p4: the answer begins, origin's pushurl is set to another repository, THEN
+    # the copy is made - its own start reads the changed config: the project's, as the answer
+    # began, holds it. A plain push's record shows origin's address)
+    from functools import partial
+
+    client, _lead, judge, _executor = judging([text("ok")], [day("yes", "Push it.")] * 2, [])
+    runner = client.app.state.runner
+    _pid, cid, run_id = go(client, pushed, "Push it.")
+    wait_run(client, cid, run_id)
+    answer_began(runner, pushed, monkeypatch, run_id)
+    other = bare(pushed.parent / "other.git")
+    git(pushed, "push", "-q", str(other), "main")
+    git(pushed, "config", "remote.origin.pushurl", str(other))
+    made = copy_of(runner, pushed, monkeypatch)
+    ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
+    line = "git push -u origin koloni/sub"
+    judged = partial(runner._risk_judged, exempt=False, cli=False)
+    why, record = client.portal.call(judged, ctx, line, ".", made.root, (harms(line, False), None))
+    assert record["verdict"] == "refuse" and record["why"] == push_judge.CONFIG_MOVED, record
+    assert judge.calls == [], "refused before the question"
+    assert "koloni/sub" not in git(other, "branch", "--list")
+    assert "in this answer" in record["told"] and "turn" not in record["told"], record
+
+
+def test_a_copys_push_of_another_branch_is_not_in_hand_by_making(
+    judging,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (k-push review 3, point 9: only the copy's own branch is its work by making)
+    from functools import partial
+
+    git(pushed, "branch", "old-work", "main")
+    client, _lead, judge, _executor = judging([text("ok")], [day("no")], [])
+    runner = client.app.state.runner
+    _pid, cid, run_id = go(client, pushed, "Push it.")
+    wait_run(client, cid, run_id)
+    answer_began(runner, pushed, monkeypatch, run_id)
+    made = copy_of(runner, pushed, monkeypatch)
+    git(made.root, "switch", "-q", "old-work")
+    commit(made.root, "old.txt", "x\n", "older, other work")
+    ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
+    line = "git push -u origin old-work"
+    judged = partial(runner._risk_judged, exempt=False, cli=False)
+    client.portal.call(judged, ctx, line, ".", made.root, (harms(line, False), None))
+    (asked,) = [one[0]["content"] for one in judge.calls]
+    assert 'branch: "old-work"' in asked and "in hand: no - " in asked, asked
 
 
 def test_a_push_from_a_copy_git_holds_nothing_of_and_a_clis_own_are_refused(

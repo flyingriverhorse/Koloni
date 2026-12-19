@@ -375,7 +375,7 @@ def push_said(monkeypatch):
     from app.agent.judge_mixin import Asked
     from app.judge.push_ask import Leave
 
-    yes = Leave("Open a pull request.", False, "none", "They asked.")
+    yes = Leave("Open a pull request.", False, "They asked.")
     said: dict = {"answer": Asked(leave=yes, digest="d"), "asked": []}
 
     async def leave(_self, _ctx, push):

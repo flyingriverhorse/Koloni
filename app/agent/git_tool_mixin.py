@@ -952,3 +952,4 @@ class GitToolMixin:
             ended_at=now(),
             origin="koloni",
         )
+        self._went(ctx, command_id)  # (a push or a pull request that went: the answer's `gone`)

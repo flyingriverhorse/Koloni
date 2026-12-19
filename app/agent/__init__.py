@@ -3684,6 +3684,8 @@ class AgentRunner(
         finally:
             if ctx.root:  # (git ignores a scratch the command made: KOLONİ's own write)
                 koloni.scratch(ctx.folder, made=True)
+        if push_judge.settled(judged):  # (a push that went: the answer's `gone`)
+            self._went(ctx, call_id=call_id)
         # What it made (where it ran: its line's copy, made by this very command
         # maybe). shortcut: by when files were written - in the project, another agent's
         # command or a Take in at the same moment is put down to it too; a server

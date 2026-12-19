@@ -843,10 +843,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
             why = await asyncio.to_thread(
                 push_judge.refused, root, read.word, start, needles, seen, read.force, True, remote
             )
+        if not why and copy is not None:  # (and the project's git as the answer began)
+            at = (self._git_at.get(ctx.run_id) or {}).get("push")
+            why = await asyncio.to_thread(push_judge.project_moved, copy.project, at)
         if why:
             log.info("run %s: a push is refused: %s", ctx.run_id, why)
             return why
-        if copy is not None:  # (its worktree's branch: its own work of this answer, by making)
+        if copy is not None and seen.get("branch") == copy.branch:  # (its own, by making)
             seen["in_hand"] = True
         # (another remote is one more fact the question names - its name and the address git
         # resolves -, and the user's sentence must name it: no list of addresses run before, as
@@ -875,10 +878,11 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked of; only now is origin asked) and for a secret by its name in what it brings in
         (`_named_in`: the git tool's last look; `tool`: its own push, which takes it as it runs);
         on a yes their words are looked at after that last look (`_push_words_still`: a "don't"
-        sent meanwhile stops it). What went is kept for the answer (`gone`: the next push's
-        question shows it, with the sentence it went on). Its record keeps what was looked at
-        (`push`), who pushed (`by`: a sub-agent from its worktree), and on a yes the judge's quote
-        and why (`quote`, `source`, `standing`, `why`): the decision log's row of it
+        sent meanwhile stops it). What went is kept for the answer once its command ended well
+        (`_went`: the next push's question shows it, with the sentence it went on). Its record
+        keeps what was looked at (`push`), who pushed (`by`: a sub-agent from its worktree), and
+        on a yes the judge's quote and why (`quote`, `source`, `standing`, `why`, `named`): the
+        decision log's row of it
         (`decisions._pushed_row`). `place`: where it runs, and whether that is a fact."""
         root, known = place
         pushed = await self._push_takes(ctx, command, cwd, root, found, known, tool=tool)
@@ -911,14 +915,13 @@ class RiskJudgeMixin(JudgeRoomMixin):
             if not self._push_words_still(ctx, asked.digest):
                 return self._push_refused(WORDS_MOVED_PUSH)
             record |= self._judges_yes(ctx, leave)
-        self._gone(ctx, push_ask.named(again), leave)
         pin = push_judge.pinned(record) or ()  # (what KOLONİ runs: what was looked at, by its sha)
         return "", {**record, "ran_as": " ".join(("git", "push", *pin)) if pin else None}
 
     def _judges_yes(self: "AgentRunner", ctx: Ctx, leave: push_ask.Leave) -> dict:
         """A push's or a pull request's record of the judge's yes (`_push_goes`, `_pr_judged`): its
-        quote and why as it gave them (a model's words: masked, cut), whether a standing word, and
-        whether the answer is a woken one."""
+        quote and why as it gave them (a model's words: masked, cut), whether a standing word, the
+        kinds it said the sentence names (`named`), and whether the answer is a woken one."""
         woken = self._words_start(ctx)[1]
         return {
             "quote": masking.masked(leave.quote)[: risk_judge.WHY_CHARS],
@@ -926,16 +929,9 @@ class RiskJudgeMixin(JudgeRoomMixin):
             "woken": woken,
             "standing": leave.standing,
             "why": masking.masked(leave.why)[: risk_judge.WHY_CHARS],
+            "named": list(leave.named),
             "looked": True,
         }
-
-    def _gone(self: "AgentRunner", ctx: Ctx, what: str, leave: push_ask.Leave | None) -> None:
-        """What went out in this answer, kept with the sentence it went on (`push_ask.GONE`): the
-        next push's question shows it - one sentence asks for one push, the judge's reading."""
-        start = self._words_start(ctx)[0]
-        if isinstance(start, dict):
-            quote = masking.masked(leave.quote) if leave is not None else ""
-            start.setdefault("gone", []).append({"what": what, "quote": quote})
 
     async def _pr_judged(self: "AgentRunner", ctx: Ctx, push: dict) -> tuple[str, dict] | None:
         """A pull request at Full auto on one key (0.2.1) - take_in's, whose push is KOLONİ's own
@@ -944,8 +940,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         push of a line's). Its no: refused (`_push_refused`, in a pull request's words). Its yes,
         or no look: what the gate lets run, on record - the judge's quote and why, or why it could
         not look (`unjudged`) - as `pr` (`push_judge.moved` holds no pin to it); kept for the
-        answer as gone (`_gone`). Whatever Full auto's judge's switch says; None only in a chat
-        with no project (`_push_judged_on`): the gate goes as before 0.2.1."""
+        answer as gone once it went (`_went`). Whatever Full auto's judge's switch says; None only
+        in a chat with no project (`_push_judged_on`): the gate goes as before 0.2.1."""
         if not self._push_judged_on(ctx):
             return None
         if held := self._push_held(ctx, False):
@@ -961,7 +957,6 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return self._push_refused(WORDS_MOVED_PUSH, pr=True)
         else:
             record |= self._judges_yes(ctx, leave)
-        self._gone(ctx, push_ask.named(push), leave)
         return "", record
 
     def _risk_line(

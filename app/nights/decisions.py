@@ -398,7 +398,7 @@ def _commands(session: Session, project_id: str, window: Window) -> tuple[list[L
 # sentence (`ON_ITS_OWN`).
 PUSHED_ON = "Pushed {branch} to {remote}{marks} - {on}"
 PUSH_ENDED_ON = "A push of {branch} to {remote}{marks} - {on} - its command {ended}"
-ON_YOUR_WORD = "on your word: '{quote}'"
+ON_YOUR_WORD = "on KOLONİ's judge's reading - it quoted: '{quote}'"
 # ...a yes of the judge's that quoted no sentence (an answer whose first word is yes).
 ON_JUDGES_YES = "on KOLONİ's judge's yes - it quoted no sentence of yours"
 JUDGE_WHY = " (judge: {why})"

@@ -312,7 +312,7 @@ test.each([
   [
     judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message', why: 'They asked for it.' }),
     'exited',
-    'Ran on your word: “Push it.” · judge: They asked for it.',
+    'Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: They asked for it.',
   ],
   [
     judged({ kind: 'words', verdict: 'refuse', quote: 'Never push to main.', source: 'rules' }),
@@ -337,7 +337,7 @@ test.each([
   ],
   [
     judged({ kind: 'risk', verdict: 'fine', quote: 'Push it.', source: 'message', why: 'Asked.', by: 'Coder' }),
-    'Ran on your word: “Push it.” · judge: Asked. · by Coder',
+    'Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: Asked. · by Coder',
   ],
   [judged({ kind: 'risk', verdict: 'fine', quote: '', source: 'message' }), "Ran on KOLONİ's judge's yes"],
   [judged({ kind: 'risk', verdict: 'fine' }), null],

@@ -103,7 +103,10 @@ def read(
         chars = sum(len(part.text) for part in item[2] if part.text.strip())
         if not chars:
             continue
-        if len(kept) == judge.MOST_MESSAGES or size + chars > judge.MOST_CHARS:
+        # (their newest message is kept whole but where what they typed of it is too long: what
+        # they pasted or showed in it is shown cut - `push_ask.parts` - never makes it so)
+        full = len(kept) == judge.MOST_MESSAGES or size + chars > judge.MOST_CHARS
+        if full and (kept or _typed_chars(item[2]) > judge.MOST_CHARS):
             short = not kept
             break
         kept.append(item)
@@ -206,6 +209,11 @@ def digest(words: list[push_ask.Word], said: list[push_ask.Said], also: str) -> 
     return hashlib.sha256(json.dumps([shown, said, also]).encode()).hexdigest()
 
 
+def _typed_chars(parts: list[push_ask.Said]) -> int:
+    """How long a message is as they typed it (`read`): none of what they pasted or showed."""
+    return sum(len(one.text) for one in parts if one.text.strip() and not (one.pasted or one.shown))
+
+
 def _when(status: str, now: bool) -> str:
     """Which message a row is for the question (`push_ask.WHEN`): of an answer stopped or failed,
     the one being answered (`now`), or one answered earlier."""
@@ -226,7 +234,12 @@ def _parts_of(
     if not typed:
         return []
     parts = [push_ask.Said(False, typed)] if pasted is None else push_ask.parts(typed, pasted, when)
-    return parts if may else [push_ask.Said(False, one.text) for one in parts]
+    # (a shown run of a message that may not ask: words that can only take back, never typed)
+    return (
+        parts
+        if may
+        else [push_ask.Said(False, one.text, pasted=one.pasted or one.shown) for one in parts]
+    )
 
 
 def _typed_of(typed: str | None, pasted: list | None) -> str:

@@ -270,7 +270,10 @@ def test_the_head_messages_word_pushes_in_its_woken_answer(
         (logged,) = [
             one for one in decisions.of(session, pid).rows if one.id == f"command:{row.id}"
         ]
-    assert "on your word: 'Add a CSV export, and push it when the tests pass.'" in logged.what
+    assert (
+        "on KOLONİ's judge's reading - it quoted: 'Add a CSV export, and push it when the tests pass.'"
+        in logged.what
+    )
     assert "an answer nobody typed for" in logged.what, logged.what
     # (the head's message is "this turn's" for the question; the woken run has none of its own)
     (_risk, (asked,)) = day_asked(judge_model)

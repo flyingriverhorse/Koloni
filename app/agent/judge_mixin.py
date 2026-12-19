@@ -10,7 +10,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from sqlalchemy import literal_column, select
+from sqlalchemy import literal_column, or_, select
 
 from app import git, judge
 from app.agent import push_words
@@ -18,7 +18,7 @@ from app.agent.cards import _answer
 from app.agent.chain import chain_of
 from app.agent.ctx import Ctx
 from app.agent.push_words import NO_LEAVE
-from app.db.models import Conversation, Message, Project, Run, project_of
+from app.db.models import Command, Conversation, Message, Project, Run, project_of
 from app.judge import push_ask, push_judge, risk_judge
 from app.judge.masking import masked
 from app.llm import raw
@@ -59,6 +59,7 @@ STARTED_BY = {
     "task": "a To-do task's work",
     "trigger": "a job's run",
     "plan": "a plan's own work",
+    "click": "their click that changed an answer KOLONİ decided for them",
 }
 STARTED_ELSE = "work KOLONİ went on with by itself"
 
@@ -224,12 +225,13 @@ class JudgeMixin:
             if project is None:
                 return Asked(no=NO_PROJECT)
             picked = self._judge_model(session, ctx, conversation)
-            words, said, digest, short, standing = self._push_words(session, ctx, project, turn)
-            if short:  # (their newest words alone past what it reads: never cut inside them)
-                return Asked(no=DAY_TOO_LONG)
-            started = None if turn else self._started_by(session, ctx.run_id)
-            if picked is None:
+            if picked is None:  # (before any look at their words: nobody would read them)
                 return Asked(not_looked=NO_JUDGE)
+            words, said, digest, short, standing = self._push_words(session, ctx, project, turn)
+            if short:  # (what they typed of their newest message past what it reads: never cut)
+                return Asked(no=DAY_TOO_LONG)
+            own = turn is not None and self._own_message(session, turn)
+            started = None if own else self._started_by(session, ctx.run_id)
         start = self._word_start(turn or ctx.run_id) or {}
         try:
             described = await self._push_described(ctx, push, turn, start)
@@ -245,6 +247,27 @@ class JudgeMixin:
         return asked_._replace(digest=digest, secrets=shown)
 
     @staticmethod
+    def _own_message(session, turn: str) -> bool:
+        """Whether answer `turn` (`_push_turn`'s) is of a message of the user's that may ask, as
+        `push_words` reads one: of a turn their page started, or with what they typed in it (an
+        approved plan's work's request) - not a click that carries no typed words (Decided for
+        you's changed answer: `STARTED_FACT`)."""
+        return (
+            session.scalar(
+                select(Message.id)
+                .join(Run, Run.id == Message.run_id)
+                .where(
+                    Message.run_id == turn,
+                    Message.role == "user",
+                    Message.agent_id.is_(None),
+                    or_(Run.by_user.is_(True), Message.typed.is_not(None)),
+                )
+                .limit(1)
+            )
+            is not None
+        )
+
+    @staticmethod
     def _started_by(session, run_id: str) -> str:
         """Who started an answer no message of the user's did (`push_ask.STARTED_FACT`)."""
         run = session.get_one(Run, run_id)
@@ -255,6 +278,8 @@ class JudgeMixin:
             if run.trigger_id
             else "plan"
             if run.plan_turn
+            else "click"
+            if run.users_click
             else ""
         )
         return STARTED_BY.get(key, STARTED_ELSE)
@@ -284,6 +309,15 @@ class JudgeMixin:
             in_hand = (
                 bool(head) and own and await asyncio.to_thread(push_judge.descends, root, head, tip)
             )
+        # (a branch made in this answer, not at the commit its work began on - "make a hotfix
+        # branch off main": the branches it was made from, by git's refs as the answer began)
+        tips = (start.get("push") or {}).get("tips")
+        made = not woken and not in_hand and isinstance(tips, dict) and branch not in tips
+        if made and branch and not push.get("pr"):
+            push = {
+                **push,
+                "made_from": await asyncio.to_thread(push_judge.made_from, root, tip, tips),
+            }
         # (a tag's commit, not HEAD's; a delete sends none)
         sends = "" if push.get("delete") else push.get("sends") or tip
         remote = push.get("remote") or "origin"
@@ -320,6 +354,38 @@ class JudgeMixin:
                 raw.hidden(one)[: push_ask.PATH_CHARS] for one in secrets[: push_ask.MOST_FILES]
             ],
         }
+
+    def _went(self: "AgentRunner", ctx: Ctx, command_id: str = "", call_id: str = "") -> None:
+        """What went out in this answer (`push_ask.GONE`: the next push's question shows it, with
+        the sentence it went on - one sentence asks for one push, the judge's reading): a push or a
+        pull request the push question let go (`RiskJudgeMixin._push_goes`, `_pr_judged`), kept
+        only once its command (by its id, or the newest of tool call `call_id`) ENDED with exit 0 -
+        one the remote refused, that failed or was stopped sent nothing. take_in's push line carries
+        its pull request's record: it is kept as the push it is."""
+        with self._factory() as session:
+            row = (
+                session.get(Command, command_id)
+                if command_id
+                else session.scalars(
+                    select(Command)
+                    .where(Command.tool_call_id == call_id)
+                    .order_by(literal_column("commands.rowid").desc())
+                    .limit(1)
+                ).first()
+            )
+            if row is None or row.status != "exited" or row.exit_code != 0:
+                return
+            judged, line = row.judged, row.command
+        record = judged if isinstance(judged, dict) and judged.get("verdict") == "fine" else {}
+        push, pr = record.get("push"), record.get("pr")
+        if isinstance(pr, dict):
+            branch = str(pr.get("branch") or "")
+            push = {"branch": branch, "to": branch}
+            push |= {"pr": pr.get("into") or ""} if line.startswith("gh ") else {}
+        start = self._words_start(ctx)[0]
+        if isinstance(push, dict) and isinstance(start, dict):
+            gone = {"what": push_ask.named(push), "quote": str(record.get("quote") or "")}
+            start.setdefault("gone", []).append(gone)
 
     def _push_turn(self: "AgentRunner", session, ctx: Ctx) -> str | None:
         """The turn whose typed message a push in `ctx`'s turn may rest on: its own, where the
