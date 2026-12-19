@@ -18,6 +18,7 @@ from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
 from tests.test_full_auto_judge import go
 from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
+from tests.test_judge_scenarios import judging  # noqa: F401  (a fixture)
 from tests.test_push_judge import BRANCH, git, pushed, sent_on_word  # noqa: F401  (a fixture)
 from tests.test_push_leave import asked_of, day, refused
 from tests.test_take_in_scenarios import needs_git
@@ -163,7 +164,7 @@ def test_an_answer_a_click_started_with_no_typed_words_says_so(
     client.portal.call(lambda: [client.app.state.runner.start(new)])
     refused(client, cid, new, wait_run)
     (asked,) = asked_of(judged)[1]
-    what = "their click that changed an answer KOLONİ decided for them"
+    what = "on a click of theirs that carries no words they typed"
     assert asked.split("[The push]")[0].endswith(push_ask.STARTED_FACT.format(what=what) + "\n")
     assert "[being answered]" not in asked.split("Their words in this chat")[1], asked
 
@@ -201,3 +202,62 @@ def test_a_bare_push_it_is_of_the_work_in_hand_by_its_commits(
         'in hand: it is a branch made in this answer from ["other"] - not at the commit the work '
         f'of this answer began on ("{BRANCH}")' in asked
     ), asked
+
+
+def test_gone_lists_only_what_ended_well_and_take_ins_push_and_pull_request_each(
+    judging,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+):
+    # (k-push review 3, point 2: `_went` at a command's end - the git tool's and take_in's
+    # `_git_ended`, a typed push's `_command_call`. take_in's push line carries its pull
+    # request's record: kept as the push it is, its `gh pr create` as the pull request)
+    from app.agent.ctx import Ctx
+    from app.db.models import Agent, Command
+
+    client, *_ = judging([text("ok")], [], [])
+    runner = client.app.state.runner
+    _pid, cid, run_id = go(client, pushed, "Open a PR.")
+    wait_run(client, cid, run_id)
+    start: dict = {"branch": BRANCH}
+    monkeypatch.setitem(runner._git_at, run_id, start)  # (the answer's start, as while it runs)
+    pr = {"kind": "risk", "verdict": "fine", "pr": {"branch": BRANCH, "into": "main"}}
+    pushed_ = {"kind": "risk", "verdict": "fine", "push": {"branch": BRANCH, "to": BRANCH}}
+    rows = [
+        (f"git push origin {BRANCH}", 0, {**pr, "quote": "Open a PR."}),
+        ("gh pr create --head x --base main", 0, {**pr, "quote": "Open a PR."}),
+        ("git push", 1, {**pushed_, "quote": "Push it."}),  # (the remote refused it)
+        ("git push", 0, {**pushed_, "verdict": "refuse", "quote": "Push it."}),
+    ]
+    with client.app.state.session_factory() as session:
+        agent = session.query(Agent).filter_by(run_id=run_id).first().id
+        made = [
+            Command(
+                run_id=run_id,
+                agent_id=agent,
+                command=line,
+                location="host",
+                timeout_seconds=0,
+                status="exited",
+                exit_code=code,
+                judged=judged,
+            )
+            for line, code, judged in rows
+        ]
+        session.add_all(made)
+        session.commit()
+        ids = [one.id for one in made]
+    ctx = Ctx(
+        run_id=run_id, cid=cid, root=str(pushed), agent_id=agent, role="Lead", tools=(), depth=0
+    )
+    for one in ids:
+        runner._went(ctx, one)
+    assert start["gone"] == [
+        {"what": f'a push of the branch "{BRANCH}" to origin', "quote": "Open a PR."},
+        {
+            "what": f'a pull request of the branch "{BRANCH}" into "main" on origin, with the push '
+            "of it that it needs",
+            "quote": "Open a PR.",
+        },
+    ], start

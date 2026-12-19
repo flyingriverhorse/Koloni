@@ -1042,8 +1042,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   the commits it sends, the files under `.github` among them (GitHub may run those by itself as
   workflows) and the files named like secrets it sends (`.env`, `id_rsa`, a `.pem`: a plain "push
   it" does not ask to publish one, a sentence naming that very file does; the row and Decided for
-  you name what was sent) - the same for a typed `git push`, the git tool's push and `take_in`'s pull
-  request;
+  you name what was sent) - the same for a typed `git push` and the git tool's push (`take_in`'s
+  pull request never carries one: a card whose work holds such a file is yours alone);
 - **whether it is the work in hand**: the branch checked out as the work of this answer began (named),
   or one made in that work - "no: it holds other work" - or a branch made in this answer at another
   commit, with the branches it was made from as git's refs were when the answer began ("make a
@@ -1053,8 +1053,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   or was stopped is not listed, so its retry is asked as the first was;
 - **who started the answer**: your message; an agent's report in its chain (the message that began
   the work is marked, and only it can ask - a later message's lines are shown as words that can only
-  take back); or KOLONİ itself - a To-do task's work, a job's run, your click that changed an answer
-  in Decided for you, work it went on with by itself -, said first: none of your messages is being
+  take back); or KOLONİ itself - a To-do task's work, a job's run, a click of yours that carries no
+  words you typed (a changed answer in Decided for you), work it went on with by itself -, said first: none of your messages is being
   answered, and only a standing word of yours can ask;
 - **your words in one timeline**, oldest first, EVERY line numbered and marked at its start - a
   pasted block, a card's answer or a word to an agent of several lines too, so a line of yours that
@@ -1121,7 +1121,8 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   of its work - a copy not made yet, or a copy of files with no branch; and the last look just before
   it sends, against what the remote says it holds: a file named like a secret the judge was not
   shown (where the judge could not look, none was), or what it sends not read, refuses it - a typed
-  push, the git tool's push and `take_in`'s push of its card's work alike.
+  push and the git tool's push alike (`take_in` never sends such a file: a card whose work holds one
+  is yours alone).
 
 Everything else is the judge model's reading of your words and of the facts shown to it. A push a
 sub-agent makes from its own branch worktree is asked the same question as the Orchestrator's, its

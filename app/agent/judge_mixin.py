@@ -59,7 +59,7 @@ STARTED_BY = {
     "task": "a To-do task's work",
     "trigger": "a job's run",
     "plan": "a plan's own work",
-    "click": "their click that changed an answer KOLONİ decided for them",
+    "click": "on a click of theirs that carries no words they typed",
 }
 STARTED_ELSE = "work KOLONİ went on with by itself"
 
@@ -230,7 +230,8 @@ class JudgeMixin:
             said, digest, short, standing = self._push_words(session, ctx, project, turn)
             if short:  # (what they typed of their newest message past what it reads: never cut)
                 return Asked(no=DAY_TOO_LONG)
-            own = turn is not None and self._own_message(session, turn)
+            # (a woken answer's chain head is shown as such - `WOKEN_FACT` - whoever began it)
+            own = turn is not None and (turn != ctx.run_id or self._own_message(session, turn))
             started = None if own else self._started_by(session, ctx.run_id)
         start = self._word_start(turn or ctx.run_id) or {}
         try:
@@ -312,8 +313,9 @@ class JudgeMixin:
         # (a branch made in this answer, not at the commit its work began on - "make a hotfix
         # branch off main": the branches it was made from, by git's refs as the answer began)
         tips = (start.get("push") or {}).get("tips")
-        made = not woken and not in_hand and isinstance(tips, dict) and branch not in tips
-        if made and branch and not push.get("pr"):
+        # (no tips read as the answer began: no such fact)
+        made = not woken and not in_hand and isinstance(tips, dict) and bool(tips)
+        if made and branch not in tips and branch and not push.get("pr"):
             push = {
                 **push,
                 "made_from": await asyncio.to_thread(push_judge.made_from, root, tip, tips),

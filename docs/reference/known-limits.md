@@ -276,7 +276,7 @@ messages.
   leaves it to you, and your **Merge** says why first. A pull request KOLONİ opens with such a file
   waits for your click, at Full auto too. A push whose commits bring in a file named as a secret by the
   names KOLONİ never opens (`.env`, `id_rsa`, a `.pem` - not `token.json`, which only its commit leaves
-  out) - a `git push` a model types, KOLONİ's git tool's push, `take_in`'s pull request - goes only on
+  out) - a `git push` a model types, or KOLONİ's git tool's push - goes only on
   [one key](../use/permissions.md#two-keys-for-a-push) - and since 20 Dec 2026 such files are a fact
   the push question shows its judge ("files it sends whose names look like secrets: .env"), not a
   hold: a plain "push it" does not ask to publish one, a sentence that names the very file does - the
