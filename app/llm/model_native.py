@@ -97,8 +97,7 @@ as you normally would. KOLONİ shows the user what you do as you do it.
 
 The "koloni" MCP server gives you what your own tools cannot:
 - spawn_agent hands a separate part of the job to another agent and returns its report;
-- ask_user asks a question and waits for the answer (the Orchestrator's goes to the user,
-  any other agent's to the Orchestrator);
+- ask_user asks and waits (the Orchestrator asks the user; any other agent, the Orchestrator);
 - create_role adds a role agents can be opened in.
 Use them when the instructions call for it. Where the instructions or the conversation
 mention tools such as read_file, edit_file or run_command, use your own equivalents.
@@ -133,9 +132,8 @@ ASKS_USER = "item/tool/requestUserInput"
 # it would go back to its own tool, and a session stop on it.)
 ASK_WITH_KOLONI = (
     "ask only with the koloni server's ask_user tool, which waits for the answer (the "
-    "user's, or the Orchestrator's for an agent under it); where that tool is not offered or "
-    "refuses, decide yourself "
-    "and say what you decided."
+    "user's, or the Orchestrator's for an agent under it); where it is not offered or refuses, "
+    "decide yourself and say what you decided."
 )
 # ...and its row in the chat, native (a session keeps no row of a CLI's own requests). A tool's
 # result, replayed to models later: "the user", not "you".
@@ -2384,12 +2382,11 @@ Do the work in this project folder with your own tools, as you normally would. K
 shows the user what you do, and the user may be asked before a change or a command: a
 refusal is their decision, not an error to work around.
 
-The "koloni" MCP server gives you what your own tools cannot: spawn_agent, message_agent
-and discuss reach the other agents of this turn, ask_user asks a question (the
-Orchestrator's goes to the user, any other agent's to the Orchestrator), create_role adds
-a role, post_note and read_notes write and read the turn's shared notebook. Notes the
-others leave reach you only with the result of one of these tools. Use them when the
-instructions call for it.
+The "koloni" MCP server gives you what your own tools cannot: spawn_agent, message_agent and
+discuss reach the other agents of this turn, ask_user asks (the Orchestrator the user; any
+other agent, the Orchestrator), create_role adds a role, post_note and read_notes write and
+read the turn's shared notebook. Notes the others leave reach you only with the result of
+one of these tools. Use them when the instructions call for it.
 Where the instructions or the conversation mention tools such as read_file, edit_file or
 run_command, use your own equivalents.
 
