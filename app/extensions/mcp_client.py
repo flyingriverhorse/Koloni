@@ -300,6 +300,18 @@ def visible(text: str) -> str:
     )
 
 
+# What parts a text's lines, as every reader calls one (`push_ask.LINE_BREAK`'s): `visible_lines`.
+_LINES = re.compile("\r\n|[\n\r\x0b\x0c\x85\u2028\u2029]")
+
+
+def visible_lines(text: str) -> str:
+    """`text` as `visible` shows it, line by line - its line breaks kept as LF, each line's
+    unseen characters written out: a model's question and its options on the Orchestrator's card,
+    so that the page, the record and the push question hold the same text (k-push-2 review M2: a
+    tag character or U+202E said what the page did not show)."""
+    return "\n".join(visible(one) for one in _LINES.split(text))
+
+
 def agents_folders(session: Session) -> list[Path]:
     """Every folder agents write in without asking.
     That is each project, and each folder a project or a conversation also works in.

@@ -501,10 +501,14 @@ def answered(question: str, answer: str, when: str = "") -> list[Said]:
     """The Orchestrator's own question and the user's answer to it, as the timeline shows them
     (`push_words._others`, the measurement's cases): the question its words - never an ask, cut as
     a card's answer is (`cut_words`) -, then what the user chose or typed, their own line that may
-    ask (of `when`'s message, `WHEN`)."""
+    ask (of `when`'s message, `WHEN`). Both as the page shows them: each character that does not
+    show written out, line by line (`mcp_client.visible_lines`; the card's are stored so -
+    `tools.plan_question` - and a typed answer may hold one pasted)."""
+    from app.extensions.mcp_client import visible_lines  # (a heavy module: only where shown)
+
     return [
-        Said(False, cut_words(question), asked=True),
-        Said(True, answer, when=when, answer=True),
+        Said(False, cut_words(visible_lines(question)), asked=True),
+        Said(True, visible_lines(answer), when=when, answer=True),
     ]
 
 
