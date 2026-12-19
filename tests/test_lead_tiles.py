@@ -551,3 +551,33 @@ def test_what_codexs_read_only_sandbox_refused_is_told_by_its_words(command, out
 
     assert told() == (WRITE_BLOCKED if blocked else None)
     assert told(read_only=False) is None  # (not in its read-only sandbox: none of its)
+
+
+def test_where_nobody_writes_the_lead_is_not_told_to_hand_a_change_on(make_client, wait_run):
+    # (review of G97: a chat with no folder offers no agent a write tool - the default Lead is not
+    # told it lacks one)
+    from tests.test_plain_chat_scenarios import plain, say
+
+    client, model = make_client([text("hi")])
+    cid = plain(client, permission_mode="full_auto")
+    wait_run(client, cid, say(client, cid))
+    assert NO_WRITES_PROMPT not in model.calls[0][0]["content"]
+
+
+def test_a_plan_answer_with_candidates_is_not_told_to_hand_a_change_on(
+    make_client, wait_run, project_dir
+):
+    # (review of G97: a plan answer writes nothing, whoever it opens - `candidates_plans`)
+    from tests.test_plan_candidates import PLAN, asked, opens_two, planning
+
+    client, model = make_client(
+        {
+            "Lead": [opens_two(), text(PLAN)],
+            "Coder": [text("PLAN A")],
+            "Coder 2": [text("PLAN B")],
+        }
+    )
+    cid = planning(client, project_dir)
+    snap = wait_run(client, cid, asked(client, cid), 60)
+    assert snap["runs"][0]["plan_turn"] is True
+    assert not [one for one in model.calls if NO_WRITES_PROMPT in str(one[0]["content"])]

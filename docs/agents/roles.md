@@ -76,7 +76,7 @@ Click a role to open its panel. It has four tabs:
   tiles are its own too (since 0.2.1): as it comes it has every tile, so it does small jobs itself and decides
   what to hand on; untick **Write files**, **Edit files** and **Diagram pictures** and it hands every change
   on (it is told it has no tool that writes here: to hand a change to a role that writes, with no need to ask
-  you, and not to write files through a command). Without them it still runs commands where **Run commands** is ticked, reads the web and opens agents;
+  you, and not to make the change itself through a command). Without them it still runs commands where **Run commands** is ticked, reads the web and opens agents;
   a command can change files then, except on Codex, which starts in its read-only sandbox (its commands
   write nothing, test caches included).
   A sub-agent has its own role's tiles, never fewer because its opener lacks one - a Coder opened by an

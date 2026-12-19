@@ -250,7 +250,7 @@ BRIEF_PROMPT = (
 # to a role that opens agents and has none of the write tiles (`_history_head`).
 NO_WRITES_PROMPT = (
     "You have no tool that writes files here: hand a change to a role that writes (spawn_agent) - "
-    "that needs no leave from the user - and do not write files through a command."
+    "that needs no leave from the user - and do not make the change yourself through a command."
 )
 # Seen live: an Orchestrator woken for each sub-agent's report wrote its whole Done /
 # In progress / Not verified report each time, five in one turn. Said to one that opens sub-agents.
@@ -1345,8 +1345,10 @@ class ContextMixin:
             system += "\n\n" + MESSAGE_PROMPT
         if "spawn_agent" in has:
             system = self._history_team(session, ctx, turn, system)
-            # (its tiles, not what is offered: a CLI that writes with its own tools is offered none)
-            if not any(tool in ctx.tools for tool in (*WRITE, *DIAGRAM)):
+            # (its tiles, not what is offered: a CLI that writes with its own tools is offered none;
+            # not where nobody writes - a chat with no folder, a plan answer)
+            writes = any(tool in ctx.tools for tool in (*WRITE, *DIAGRAM))
+            if not (writes or root is None or (turn is not None and turn.plan_turn)):
                 system += "\n\n" + NO_WRITES_PROMPT
         if any("__" in name for name in has):  # (none of KOLONİ's own tools is named so)
             system += "\n\n" + MCP_PROMPT.format(root=here)
