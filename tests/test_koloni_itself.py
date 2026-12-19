@@ -1,4 +1,4 @@
-"""K-56: what KOLONİ asks a model itself with no turn - the day's words, a recipe's draft, a
+"""K-56: what KOLONİ asks a model itself with no turn - the day's words, a
 role's guide, a Check that runs a CLI - is on Usage as "KOLONİ itself", in its project's
 budget and its provider's limits; never in one turn's."""
 
