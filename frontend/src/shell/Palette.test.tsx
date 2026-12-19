@@ -128,7 +128,6 @@ beforeEach(() => {
     '/api/projects/p/memory': projectMemory(),
     '/api/record': { rows: [] },
     '/api/roles/activity': { last: {}, running: {} },
-    '/api/recipes': { recipes: [], broken: [], writer: null },
     '/api/roles/r2/jobs': { jobs: [], days30: { jobs: 0, failed: 0, tokens: 0, unreported: 0 } },
     '/api/projects/p/board': { limit: null, running: 0, conversations: [], conflicts: [] },
     '/api/board': { backlog_waiting: 0, limit: null, running: 0, conversations: [], conflicts: [] },

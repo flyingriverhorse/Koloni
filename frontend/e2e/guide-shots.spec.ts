@@ -669,6 +669,42 @@ test.describe('the guide’s videos', () => {
       await expect(chat.getByText('The tests pass.')).toBeVisible({ timeout: 15_000 })
     })
   })
+
+  test('Ready for you: what waits in two chats, answered from the panel and the page', async ({ page, browser }) => {
+    test.setTimeout(90_000)
+    for (const words of ['run the tests, the shop', 'run the tests, the blog']) {
+      const id = await openFreshConversation(page)
+      expect(
+        (
+          await page.request.patch(`/api/conversations/${id}`, { headers: OWN, data: { permission_mode: 'full_auto' } })
+        ).ok(),
+      ).toBe(true)
+      await say(page, words, 'Run this command?')
+    }
+    await video(browser, 'ready', async (shown, poster) => {
+      await beat(shown, 500)
+      // (the line under the box: what waits elsewhere, and the way to Ready for you)
+      await shown.locator('.composer-waits').click()
+      const panel = shown.getByRole('complementary', { name: /^Ready for you · \d+$/ })
+      await expect(panel.getByRole('heading', { name: 'This chat · 1' })).toBeVisible()
+      await poster()
+      await beat(shown)
+      await panel.getByRole('region', { name: 'Needs your answer' }).getByRole('button', { name: 'Run once' }).click()
+      await expect(shown.getByRole('region', { name: 'Chat' }).getByText('The tests pass.')).toBeVisible({
+        timeout: 15_000,
+      })
+      await beat(shown)
+      await panel.getByRole('button', { name: 'Open all as a page →' }).click()
+      const row = shown.locator('.ready-page').getByRole('group', { name: /the shop/ })
+      await expect(row).toBeVisible()
+      await beat(shown)
+      await row.getByRole('button', { name: 'Open chat' }).click()
+      const chat = shown.getByRole('tabpanel', { name: 'Chat' })
+      await beat(shown)
+      await chat.getByRole('button', { name: 'Run once' }).click()
+      await expect(chat.getByText('The tests pass.')).toBeVisible({ timeout: 15_000 })
+    })
+  })
 })
 
 // --- 0.1.6 (proven finish, gone with Checked): the level menu and Settings ------------------------------------------

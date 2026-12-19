@@ -6,7 +6,7 @@ import { talkColours } from '../agents/teamRun'
 import { ApiError, api } from '../api/client'
 import { MessageList } from '../chat/MessageList'
 import type { ConvState } from '../state/applyEvent'
-import { agent, conversation, convState, note, run, toolCall, userMessage } from '../test-fixtures'
+import { agent, assistantMessage, conversation, convState, note, run, toolCall, userMessage } from '../test-fixtures'
 import { deriveGraph } from './deriveGraph'
 import { foldGraph } from './foldGraph'
 import { blockSize, crosses, layoutGraph } from './layout'
@@ -55,9 +55,12 @@ function teamed(): ConvState {
     },
   }
   const plain = turn({
+    messages: [userMessage('r', 'build the items page'), assistantMessage('m', 'r', 'On it.')],
     toolCalls: [
-      toolCall('p1', 'r', 'pick_teams', 'succeeded', JSON.stringify({ teams: [{ team: 'Web app', why: 'a page' }] })),
-      toolCall('s1', 'r', 'spawn_agent', 'running'),
+      toolCall('p1', 'r', 'pick_teams', 'succeeded', JSON.stringify({ teams: [{ team: 'Web app', why: 'a page' }] }), {
+        message_id: 'm',
+      }),
+      toolCall('s1', 'r', 'spawn_agent', 'running', '{}', { message_id: 'm' }),
       toolCall('q1', 'r', 'request_work', 'succeeded', JSON.stringify({ to: 'Docs', what: 'a page' }), {
         agent_id: 'coder',
       }),
@@ -94,8 +97,12 @@ test('an old chat that ran a team’s recipe opens: the Canvas draws its agents 
   expect(layoutGraph(g.nodes, g.edges).positions['agent:coder']).toBeDefined()
 })
 
-test('an old chat that ran a team’s recipe opens in the chat: its pick and request are plain rows, nothing of its teams read', () => {
-  for (const state of [teamed(), turn()]) {
+test('an old chat that ran a team’s recipe opens in the chat: its pick is a plain row, nothing of its teams read', () => {
+  const old = teamed()
+  // (The same chat as a newer server sends it: no teams on it, nor on its turn.)
+  const gone = { ...old, conversation: { ...conversation }, runs: old.runs.map(({ ...one }) => one) }
+  for (const one of gone.runs) delete (one as Record<string, unknown>).teams
+  const drawn = (state: ConvState) => {
     const { container } = render(
       <MessageList
         state={state}
@@ -105,12 +112,17 @@ test('an old chat that ran a team’s recipe opens in the chat: its pick and req
         onDecideCommand={vi.fn()}
       />,
     )
-    expect(container).toHaveTextContent('build the items page')
-    expect(container).not.toHaveTextContent(/Web app|Teams' work/)
+    const said = container.textContent ?? ''
     cleanup()
+    return said
   }
+  const [withTeams, without] = [drawn(old), drawn(gone)]
+  expect(withTeams).toBe(without)
+  expect(withTeams).toContain('build the items page')
+  // The Orchestrator's pick of teams: a plain row of its tool, by its name - no line of its own, no team named.
+  expect(withTeams).toContain('pick_teams')
+  expect(withTeams).not.toMatch(/Web app|Teams' work/)
 })
-
 test('each pair of agents that talked has a colour of its own, the same on every screen', () => {
   const pairs = ['a|b', 'a|c', 'b|c', 'c|d']
   const colours = talkColours(pairs)

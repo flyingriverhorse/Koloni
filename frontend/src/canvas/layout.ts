@@ -67,7 +67,7 @@ export interface Layout {
    * opens in a panel over the canvas, and never makes the node, or its box, any bigger.
    */
   sizes: Record<string, Size>
-  /** K-shared-bagli: a card's line - from its team's frame (or agent's box), or a contract's arm - by the line's id; none where none is drawn. */
+  /** K-shared-bagli: a card's line - from an agent's box, or the Lead's - by the line's id; none where none is drawn. */
   lines: Record<string, Line>
 }
 
@@ -80,8 +80,8 @@ const began = (a: GraphNode, b: GraphNode) => (a.at && b.at ? a.at.localeCompare
  * Left-to-right, one block per run: the request, then the agent tree. Every agent is a
  * box sized from what is inside it (tools, own sub-agents, commands, files, top to
  * bottom). The boxes of its sub-agents stand in the next column, level with it and one
- * under the other. Discussions between teams stand in a lane of their own right of the turn, in the order they began. What the turn's
- * teams shared (K-shared-bagli) is a card at each frame's top-right; everyone's beside the Lead. The canvas draws
+ * under the other. Discussions stand by their opener, in the order they began. What an agent shared (K-shared-bagli)
+ * is a card right of the turn; everyone's beside the Lead. The canvas draws
  * one turn at a time; handed more, each run starts below everything the one before used.
  */
 export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[] = []): Layout {
@@ -374,12 +374,11 @@ export const REQUEST_INSET = 24
 const REQUEST_STEP = 16
 
 /**
- * K-takimlar-arasi: a request between two teams' frames - one short straight line in the gap between them, frame edge to
- * frame edge: down (or up) where one stands over the other, across where they stand side by side, at the first place
- * along their shared span (from 70% of it, the mockup's - or `from` that share of it) that crosses none of `boxes`. Null:
- * no such place. (K-shared-bagli: an agent's line to its card, from the top of the span.)
- * shortcut: frames that overlap, or stand neither over nor beside each other, get no line (the badges still say who
- * asked whom). (Several one way are one line - deriveGraph; the other way, `requestFrom`.)
+ * One short straight line in the gap between two boxes, edge to edge: down (or up) where one stands over the other,
+ * across where they stand side by side, at the first place along their shared span (from 70% of it - or `from` that
+ * share of it) that crosses none of `boxes`. Null: no such place. (K-shared-bagli: an agent's line to its card, from
+ * the top of the span.)
+ * shortcut: boxes that overlap, or stand neither over nor beside each other, get no line.
  */
 export function requestLine(a: Point & Size, b: Point & Size, boxes: (Point & Size)[], from = 0.7): Line | null {
   const down = b.y >= a.y + a.height || a.y >= b.y + b.height
