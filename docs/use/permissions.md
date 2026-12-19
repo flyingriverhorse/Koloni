@@ -1027,8 +1027,9 @@ refuses the push, saying why:
   against what origin itself says it holds (asked as a push would ask it), never a branch git keeps of
   origin's here. Every commit it sends is looked at; a push of more than 50 is no longer refused for
   that (since 0.2.1: the question shows the count, "it sends 73 commits in all - the newest 10 are
-  listed above"), but past 500 - read one by one, some 30 s - "it sends more than 500 commits: KOLONİ
-  cannot scan them all for secrets" refuses it. Origin that does not answer refuses it too - and so
+  listed above"), but past 500 - each commit and each file it writes is read one by one, a minute
+  or more at 500 - "it sends more than 500 commits: KOLONİ cannot scan them all for secrets"
+  refuses it. Origin that does not answer refuses it too - and so
   does origin's branch at a commit this project never fetched: "origin's main has commits this
   project does not have - fetch first, then merge or rebase, and push again" (git would refuse such
   a push itself); for a branch not on origin yet, where origin's main is such a commit, "origin's
@@ -1130,8 +1131,9 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   say, as the judge's reading: "it read no sentence of theirs naming main as where it goes: the user
   can say "push it to main"" - for a force push the branch by its name ("force push feature/x"; a
   bare "Force push it." after another topic was once read as of another branch). The judge's own
-  answer - its quote, why and the kinds it read named - is kept on the refused command's record
-  (`judge_said`), as a yes's is, so a wrong no can be seen and counted. Its row says "Not
+  answer - its quote, why and the kinds it read named - is kept on the refused command's stored
+  record (`judge_said`, in KOLONİ's database; the page does not show it yet), as a yes's is, so a
+  wrong no can be found and counted. Its row says "Not
   pushed: <why>". Ask for it in a new message and the next push is asked again. **At the answer's
   end KOLONİ says it itself**, once, in a line of its own that stays in sight beside the answer's
   folded steps - whatever the model's answer says: "Not pushed: feature/login → origin - KOLONİ's

@@ -13,6 +13,7 @@ import pytest
 
 from app.judge import push_judge
 from app.judge.push_judge import at_start, refused
+from app.shell.commands import harms
 from tests.fakes import Script
 from tests.test_agent_commands import cmd
 from tests.test_chat_flow import text
@@ -267,3 +268,54 @@ def test_a_force_push_of_main_where_the_judge_cannot_look_is_refused(
         '"main", origin\'s main branch'
     )
     assert ran["judged"]["why"] == NOT_LOOKED_KIND.format(why=cause, what=what), ran
+
+
+def test_the_count_is_of_the_branch_pushed(pushed, monkeypatch):
+    # (the open branch past what KOLONİ scans, the branch pushed under it: what is sent is counted)
+    git(pushed, "branch", "other", "main")
+    for _ in range(3):
+        git(pushed, "commit", "-q", "--allow-empty", "-m", "on the open branch")
+    monkeypatch.setattr(push_judge, "SCAN_MOST", 2)
+    assert refused(pushed, "other", at_start(pushed), []) == ""
+    assert refused(pushed, "", at_start(pushed), []) == push_judge.SCAN_MOST_WHY.format(most=2)
+
+
+@pytest.mark.parametrize("judge", ["no", "no model"])
+def test_a_sub_agents_push_of_the_projects_branch_from_its_worktree_is_asked(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+    monkeypatch,
+    judge,
+):
+    # (refs/heads/* are shared by a worktree: `git push origin feature/login` from a sub-agent's
+    # copy was "another one" before k-push-3 - now read as that branch, its facts saying the copy's
+    # own branch is the one open. The judge's no refuses it; with no judge model an ordinary push of
+    # it goes on the Orchestrator's own reading, as any ordinary push - its record says so)
+    from functools import partial
+
+    from app.agent.judge_mixin import NO_JUDGE
+    from tests.test_push_judge import _sub_agent, answer_began, copy_of
+
+    client, _lead, judged, _executor = measured([text("ok")], [day("no")], [])
+    runner = client.app.state.runner
+    _pid, cid, run_id = go(client, pushed, "Push it.")
+    wait_run(client, cid, run_id)
+    answer_began(runner, pushed, monkeypatch, run_id)
+    made = copy_of(runner, pushed, monkeypatch)
+    ctx = _sub_agent(client, runner, pushed, monkeypatch, run_id, cid)
+    if judge == "no model":
+        monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
+    line = f"git push origin {BRANCH}"
+    assert runner._branch_asks(ctx, line, True) == ""
+    found = (harms(line, False), None)
+    judged_ = partial(runner._risk_judged, exempt=False, cli=False)
+    why, record = client.portal.call(judged_, ctx, line, ".", made.root, found)
+    assert why == "", record
+    if judge == "no":
+        (asked,) = [one[0]["content"] for one in judged.calls]
+        assert 'open in the project: "koloni/sub" - this push sends another branch' in asked
+        assert record["verdict"] == "refuse" and record["not_pushed"], record
+        return
+    assert record["verdict"] == "fine" and record["unjudged"] == NO_JUDGE, record
+    assert record["push"]["branch"] == BRANCH and record["push"]["open"] == "koloni/sub"

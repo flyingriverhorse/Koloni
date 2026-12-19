@@ -111,3 +111,25 @@ def test_each_no_reason_is_said_as_the_judges_reading():
     assert "KOLONİ's judge read no ask for it by name in your messages" in push_ask.not_pushed(
         [(record, False)]
     )
+
+
+def test_a_push_of_main_from_a_feature_branch_the_judge_said_no_to_is_said_as_its_reading(
+    measured,  # noqa: F811
+    wait_run,
+    pushed,  # noqa: F811
+):
+    git(pushed, "branch", "-f", "main", "HEAD")
+    client, lead, _judged, _executor = measured(
+        [cmd("git push origin main"), text("left")], [day("no")], []
+    )
+    _, cid, run_id = go(client, pushed, "Push it.")
+    (ran,) = wait_run(client, cid, run_id, 30)["commands"]
+    assert ran["status"] == "refused", ran
+    told = lead.calls[1][-1]["content"]
+    said = 'it read no sentence of theirs naming main as where it goes: the user can say "push it to main"'
+    assert said in told, told
+    assert koloni_lines(client, cid) == [
+        "Not pushed: main → origin - KOLONİ's judge read no ask naming main as where it goes in "
+        "your messages. Ask for it in a new message, and name it there (for example: push it to "
+        "main)."
+    ]

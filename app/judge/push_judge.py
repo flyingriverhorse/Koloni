@@ -35,9 +35,10 @@ from app.workspace import standing_names
 PROTECTED = frozenset({"main", "master"})
 # The most commits a push may send: each is looked at for a secret, and past it the push is refused
 # - KOLONİ cannot scan them all (k-push-3, the owner: the count is the judge's fact, no hold of its
-# own; before, 50 was a hold). Far above an ordinary push: each commit is read one by one
-# (`git.held_since`), ~60 ms a commit on Windows under load (measured, 200 commits: 11.5 s), so
-# 500 is some 30 s in the answer's thread.
+# own; before, 50 was a hold). Far above an ordinary push. Each commit is read one by one, and each
+# file it writes (`git.held_since`): its time grows with the files - measured on Windows under load,
+# 200 one-file commits 11.5 s, 59 five-file commits 7.9 s (~0.06 s a commit, ~0.13 s a five-file
+# one), so 500 is a minute or more in the answer's thread; nothing else bounds it.
 # shortcut: read the commits' files in one batch if longer pushes are met.
 SCAN_MOST = 500
 # git's `push.default`s that send the branch to its own name (with `branch.<b>.merge` its own):
