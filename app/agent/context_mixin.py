@@ -387,12 +387,13 @@ MCP_PROMPT = (
 # with ask_user" - untrue for the Orchestrator, which commits its own work (no commit is made for
 # it), and G98 (live): one asked the user for leave to commit its own edit.
 GIT_PROMPT = "Git: the project is a git repository, on {branch}. {where}{report}"
-GIT_IN_PROJECT = (
-    "You work in the project itself: commit your own work with git where the work calls for it - "
-    "that needs no leave from the user."
+GIT_IN_PROJECT = "You work in the project itself."
+# ...to one offered take_in (the Orchestrator, at its own work): it commits its own, and how
+# another agent's work comes in. (Not a sub-agent left in the project, nor a plan answer's.)
+GIT_TAKE_IN = (
+    " Commit your own work with git where the work calls for it - that needs no leave from the "
+    "user. Another agent's work comes in with take_in, not with a merge of your own."
 )
-# ...to one offered take_in (the Orchestrator): how another agent's work comes in.
-GIT_TAKE_IN = " Another agent's work comes in with take_in, not with a merge of your own."
 # ...to one in its branch's worktree: KOLONİ commits there at its end (`_commit_line`), from that
 # branch alone (`git.commit_branch` refuses a worktree switched to another).
 GIT_ON_BRANCH = (
@@ -401,8 +402,8 @@ GIT_ON_BRANCH = (
     "from it - and merge nothing: your work is taken in from its card."
 )
 GIT_IN_COPY = (
-    "You work in a copy of it, which is not a git repository: KOLONİ takes your changes "
-    "into the project when your work is over."
+    "You work in a copy of it, which is not a git repository: when your work is over, your changes "
+    "are taken into the project from its card."
 )
 GIT_REPORT = (
     " If you switch a branch, open a worktree, commit or merge with your own git, call report_git "

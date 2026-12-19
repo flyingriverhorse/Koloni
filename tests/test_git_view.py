@@ -789,3 +789,41 @@ def test_a_cli_sub_agent_on_its_branch_is_told_kolonis_commit_there(make_client,
     systems = [one[0]["content"] for one in model.calls_of["Coder"]]
     assert any(told in system for system in systems), systems[-1][-800:]
     assert not any("KOLONİ does that" in system for system in systems)
+
+
+def cli_chat(make_client, repo, scripts, **settings):
+    """A chat in `repo` whose agents are all taken for CLIs; its client, model and id."""
+    client, model = make_client(scripts)
+    model.command = "claude"
+    client.headers["Origin"] = ORIGIN
+    pid = client.post("/api/projects", json={"root_path": str(repo)}).json()["id"]
+    cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
+    body = {"permission_mode": "full_auto", "spawn_approval": "never", **settings}
+    assert client.patch(f"/api/conversations/{cid}", json=body).is_success
+    return client, model, cid
+
+
+def test_a_read_only_sub_agent_in_the_project_is_not_told_to_commit(make_client, wait_run, repo):
+    # (review: "commit your own work … no leave" is the Orchestrator's, which takes work in - not a
+    # sub-agent's that works in the project itself)
+    spawn = {"role": "Reviewer", "task": "look"}
+    client, model, cid = cli_chat(
+        make_client,
+        repo,
+        {"Lead": [step(call("spawn_agent", spawn, "s")), text("done")], "Reviewer": [text("ok")]},
+    )
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "go"})
+    wait_run(client, cid, sent.json()["run"]["id"])
+    (system,) = [one[0]["content"] for one in model.calls_of["Reviewer"]]
+    assert "Git: the project is a git repository" in system
+    assert GIT_IN_PROJECT in system and GIT_TAKE_IN not in system
+
+
+def test_a_cli_orchestrators_plan_answer_is_not_told_to_commit(make_client, wait_run, repo):
+    # (a plan answer changes nothing: no take_in, no commit sentence)
+    client, model, cid = cli_chat(make_client, repo, [text("1. Do it.")], plan_first=True)
+    sent = client.post(f"/api/conversations/{cid}/messages", json={"content": "plan it"})
+    snap = wait_run(client, cid, sent.json()["run"]["id"])
+    assert snap["runs"][0]["plan_turn"] is True
+    system = model.calls[0][0]["content"]
+    assert "Git: the project is a git repository" in system and GIT_TAKE_IN not in system
