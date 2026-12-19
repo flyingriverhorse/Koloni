@@ -36,7 +36,13 @@ from app import git
 from app.agent import waiting
 from app.agent.chain import branch_held
 from app.agent.ctx import Ctx
-from app.agent.take_in_texts import COMMITTED_NOT_YOURS, PR_SHOWN, STAGED_NOT_YOURS
+from app.agent.take_in_texts import (
+    COMMIT_BACK,
+    COMMITTED_NOT_YOURS,
+    COMMITTED_UNSEEN,
+    PR_SHOWN,
+    STAGED_NOT_YOURS,
+)
 from app.db.models import Command, Conversation, Project, now
 from app.judge import injection, push_judge
 from app.llm import raw
@@ -396,7 +402,7 @@ class GitToolMixin:
                 line, always, run = self._git_pull_request(root, pr)
             else:
                 line, always, run = await asyncio.to_thread(
-                    self._git_planned, root, action, args, ctx.cid
+                    self._git_planned, root, action, args, ctx
                 )
         except git.Refused as refused:
             raise ToolError(str(refused)) from None
@@ -537,16 +543,16 @@ class GitToolMixin:
         return held
 
     def _git_planned(
-        self: "AgentRunner", root: Path, action: str, args: dict, cid: str | None = None
+        self: "AgentRunner", root: Path, action: str, args: dict, ctx: Ctx | None = None
     ) -> tuple[str, bool | str, Callable[[], str]]:
         """What an action is, before anyone is asked: the command line it stands for, whether it
         is asked about at every level (a text: why, for its card), and what does it. Refused
         (`git.Refused`, `ToolError`) by what no word opens. Blocking: it reads the repository.
-        `cid`: the chat whose Orchestrator's own writes a stage and a commit tell apart."""
+        `ctx`: the answer, by whose chat's own writes a stage and a commit tell files apart."""
         if action in ("stage", "unstage"):
-            return self._git_staging(root, action, args, cid)
+            return self._git_staging(root, action, args, ctx.cid if ctx else None)
         if action == "commit":
-            return _filters_asked(root, action, args, self._git_commit(root, args, cid))
+            return _filters_asked(root, action, args, self._git_commit(root, args, ctx))
         if action == "revert":
             return _filters_asked(root, action, args, self._git_revert(root, args))
         if action == "branch":
@@ -628,13 +634,15 @@ class GitToolMixin:
         return _line("git", "add", "--", *take), why, stage
 
     def _git_commit(
-        self: "AgentRunner", root: Path, args: dict, cid: str | None = None
+        self: "AgentRunner", root: Path, args: dict, ctx: Ctx | None = None
     ) -> tuple[str, bool, Callable[[], str]]:
         """Plan a commit of what is staged, with `message` (`signoff` adds a sign-off). Refused
         while a secret by its name is staged, looked at again as it is done. Its line shows only
         the message's first line (`_subject`). What it holds that is not wholly the chat
         Orchestrator's own writes - looked at before it is made - is said after it
-        (`COMMITTED_NOT_YOURS`, G109): no refusal."""
+        (`COMMITTED_NOT_YOURS`, G109): no refusal - and what is staged that the tool did not stage
+        in this answer, or is staged only in part (`COMMITTED_UNSEEN`: the user may have staged
+        it; whose lines those are KOLONİ cannot tell)."""
         message = args.get("message")
         if not isinstance(message, str) or not message.strip() or len(message) > MESSAGE_MOST:
             raise ToolError("message: the commit's message")
@@ -653,15 +661,41 @@ class GitToolMixin:
             if now_staged is None or any(one["secret"] for one in now_staged["staged"]):
                 raise git.Refused(f"a secret by its name is staged now: {THE_USERS}")
             staged = [one["path"] for one in now_staged["staged"]]
-            others = waiting.not_yours(self._factory, cid, root, staged)
+            others = waiting.not_yours(self._factory, ctx.cid if ctx else None, root, staged)
+            here = self._git_staged_here(ctx.run_id if ctx else None)
+            partly = {waiting.path_key(one["path"]) for one in now_staged["changed"]}
+            unseen = [
+                path
+                for path in staged
+                if path not in others
+                and (waiting.path_key(path) in partly or waiting.path_key(path) not in here)
+            ]
             made = git.commit_own(root, message, signoff=signoff)
-            told = waiting.paths_said(others)
-            return f"Committed {made[:12]}: {_subject(message)}" + (
-                COMMITTED_NOT_YOURS.format(files=told, sha=made[:12]) if others else ""
-            )
+            said = [
+                *([COMMITTED_NOT_YOURS.format(files=waiting.paths_said(others))] if others else []),
+                *([COMMITTED_UNSEEN.format(files=waiting.paths_said(unseen))] if unseen else []),
+            ]
+            back = COMMIT_BACK.format(sha=made[:12]) if said else ""
+            return f"Committed {made[:12]}: {_subject(message)}" + "".join(said) + back
 
         words = ["git", "commit", *(["--signoff"] if signoff else []), "-m", _subject(message)]
         return _line(*words), False, commit
+
+    def _git_staged_here(self: "AgentRunner", run_id: str | None) -> set[str]:
+        """The paths the tool's own stage put in the index in this answer (`git add -- ...`, done),
+        by `waiting.path_key`."""
+        if run_id is None:
+            return set()
+        with self._factory() as session:
+            lines = session.scalars(
+                select(Command.command).where(
+                    Command.run_id == run_id,
+                    Command.origin == "koloni",
+                    Command.exit_code == 0,
+                    Command.command.startswith("git add -- "),
+                )
+            )
+            return {waiting.path_key(one) for line in lines for one in shlex.split(line)[3:]}
 
     def _git_revert(
         self: "AgentRunner", root: Path, args: dict

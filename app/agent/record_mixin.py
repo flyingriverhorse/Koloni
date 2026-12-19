@@ -19,7 +19,7 @@ from app import git
 from app.agent import asks_open, waiting
 from app.agent.ctx import TERMINAL, Ctx, announce
 from app.agent.merge import _forget_secrets, landed
-from app.agent.take_in_texts import COMMITTED_NOT_YOURS
+from app.agent.take_in_texts import COMMITTED_NOT_YOURS, COMMITTED_UNSEEN
 from app.agent.words import UNFINISHED
 from app.db.models import (
     Agent,
@@ -64,6 +64,9 @@ log = logging.getLogger("app.agent")
 
 # (how the git tool's commit says it held others' changes: `GitToolMixin._git_commit`)
 COMMITTED_SAID = COMMITTED_NOT_YOURS.split("{files}")[0]
+# ...and that it held staged changes it did not see staged: the files as it said them, between
+UNSEEN_SAID, UNSEEN_END = COMMITTED_UNSEEN.split("{files}")
+UNSEEN_END = UNSEEN_END[:24]
 
 
 class RecordMixin:
@@ -517,18 +520,23 @@ class RecordMixin:
                 }
                 # (the git tool's commits that said so as they were made: written down whatever
                 # the file holds since)
-                told = {
-                    found[1]
+                outputs = [
+                    (found[1], said)
                     for said in session.scalars(
                         select(Command.output).where(
                             Command.run_id == run_id, Command.origin == "koloni"
                         )
                     )
-                    if COMMITTED_SAID in (said or "")
-                    and (found := re.match(r"Committed ([0-9a-f]{12}):", said))
-                }
+                    if (found := re.match(r"Committed ([0-9a-f]{12}):", said or ""))
+                ]
+            told = {sha for sha, said in outputs if COMMITTED_SAID in said}
+            unseen = {
+                sha: said.split(UNSEEN_SAID, 1)[1].split(UNSEEN_END, 1)[0]
+                for sha, said in outputs
+                if UNSEEN_SAID in said and UNSEEN_END in said
+            }
             said = await asyncio.to_thread(
-                waiting.commits_not_yours, self._factory, cid, root, head, koloni, told
+                waiting.commits_not_yours, self._factory, cid, root, head, koloni, told, unseen
             )
         except Exception as exc:  # (it fails nothing of the turn)
             log.warning("run %s: its commits not looked at: %r", run_id, exc)

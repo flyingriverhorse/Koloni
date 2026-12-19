@@ -279,12 +279,27 @@ STAGED_NOT_YOURS = (
 )
 COMMITTED_NOT_YOURS = (
     "\nThis commit holds uncommitted changes in {files} that KOLONİ has no record of you making - "
-    "they may be the user's unfinished work: say so in your answer. git reset --soft {sha}~1 takes "
-    "the commit back with nothing lost."
+    "they may be the user's unfinished work: say so in your answer."
+)
+# ...and what is staged that the tool did not stage in this answer, or is staged in part (review of
+# G109: the user's own staged work went in unsaid) - whose lines those are KOLONİ cannot tell.
+COMMITTED_UNSEEN = (
+    "\nThis commit holds staged changes in {files} that KOLONİ did not see you stage with the git "
+    "tool in this answer, or that were staged only in part - they may be the user's: say so in "
+    "your answer."
+)
+# ...after either, once: how to take it back.
+COMMIT_BACK = (
+    " git reset --soft {sha}~1 takes this commit and any after it back, with no change lost."
 )
 # ...and KOLONİ's own line at the answer's end, one sentence a commit (`waiting.commits_not_yours`):
 # a record, not a verdict - also where the user asked to commit everything. Plain text: the page
 # draws it as written, and keeps it in sight beside a finished answer's fold (`UNFOLDED`).
+COMMIT_UNSEEN = (
+    "The commit {sha} ({subject}) holds staged changes in {files} that KOLONİ did not see the "
+    "Orchestrator stage with its git tool - if they were yours and not ready, git reset --soft "
+    "{sha}~1 takes this commit and any after it back, with no change lost."
+)
 COMMIT_NOT_YOURS = (
     "The commit {sha} ({subject}) also holds uncommitted changes that were in {files} and that "
     "KOLONİ has no record of the Orchestrator making - if they were yours and not ready, "

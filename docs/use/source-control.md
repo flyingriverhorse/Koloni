@@ -322,7 +322,9 @@ A filter driver in your git settings (Git LFS, git-crypt, one a `.gitattributes`
 commit it makes, holds uncommitted changes KOLONİ has no record of the Orchestrator making in this chat - yours, or
 yours beside its own lines -, it still does what was asked, and its answer says so: look at the diff before
 committing; to commit only its own lines, unstage the file and stage a patch of them with a command (`git apply
---cached`, which you are asked about), or ask you. Under the answer KOLONİ writes it down for each commit made in it - by the tool or by a
+--cached`, which you are asked about), or ask you. A commit that holds staged changes the tool did not stage in that answer, or a file staged
+only in part - yours staged before, say - is said too, as "staged changes KOLONİ did not see you stage": whose lines
+those are it cannot tell. Under the answer KOLONİ writes it down for each commit made in it - by the tool or by a
 `git commit` command -: "The commit 3f2a91c… (Add lastWord) also holds uncommitted changes that were in lib/text.js
 and that KOLONİ has no record of the Orchestrator making - if they were yours and not ready, git reset --soft
 3f2a91c…~1 takes the commit back with nothing lost." It stays in sight beside the answer's folded steps. A record, not a verdict: it is written also where you asked to

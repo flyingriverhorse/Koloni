@@ -24,6 +24,7 @@ from app.agent.take_in_texts import (
     BRANCH_YOURS_LEAD,
     CLICK_ONLY,
     COMMIT_NOT_YOURS,
+    COMMIT_UNSEEN,
     FILES_MANY,
     FILES_ONE,
     IN_THE_WAY,
@@ -329,15 +330,22 @@ MOST_COMMITS = 20  # (an answer's commits looked at, and files of each)
 
 
 def commits_not_yours(
-    factory, cid: str, root: Path, head: str | None, koloni: set[str], told: Collection[str] = ()
+    factory,
+    cid: str,
+    root: Path,
+    head: str | None,
+    koloni: set[str],
+    told: Collection[str] = (),
+    unseen: dict[str, str] | None = None,
 ) -> str | None:
     """G109 (b): KOLONİ's line at an answer's end (`COMMIT_NOT_YOURS`) for each commit made in the
     project since it began at `head` - a commit as HEAD's reflog says it ("commit: ..."; never a
     merge, a revert, a cherry-pick, a pull, nor KOLONİ's own merge of a branch, `koloni`) - that
     holds a file whose change in it is not wholly the chat Orchestrator's own writes (`whose`, from
     the commit's parent) and that is on disk as committed - or of one the git tool's commit
-    already said so of (`told`, its first 12: looked at as it was made, staged whole). None where
-    none.
+    already said so of (`told`, its first 12: looked at as it was made, staged whole) - and, for
+    a commit the tool said held staged changes it did not see staged (`unseen`: its first 12 ->
+    the files as it said them), `COMMIT_UNSEEN`. None where none.
     shortcut: a file changed again after a commit made otherwise is not looked at (whose lines
     went in cannot be told), nor one staged and then changed before the tool's commit, nor a
     commit with no reflog (`core.logAllRefUpdates` off), nor past a commit's first
@@ -360,6 +368,9 @@ def commits_not_yours(
     writes = own_writes(factory, cid)
     lines = []
     for sha in [one for one in made if one in kept and one not in koloni][:MOST_COMMITS]:
+        subject = masking.masked(" ".join(made[sha].split()))[:72]
+        if files_said := (unseen or {}).get(sha[:12]):
+            lines.append(COMMIT_UNSEEN.format(sha=sha[:12], subject=subject, files=files_said))
         files = [
             path
             for path in (git._reverted(root, exe, sha) or [])[:MOST_COMMITS]
@@ -368,7 +379,6 @@ def commits_not_yours(
             and whose(root, path, writes.get(path_key(path)), f"{sha}^", now) != "yours"
         ]
         if files:
-            subject = masking.masked(" ".join(made[sha].split()))[:72]
             lines.append(
                 COMMIT_NOT_YOURS.format(sha=sha[:12], subject=subject, files=paths_said(files))
             )

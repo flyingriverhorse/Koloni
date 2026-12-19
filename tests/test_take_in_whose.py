@@ -12,8 +12,11 @@ from app.agent.take_in_texts import (
     BRANCH_OVER_USERS_LEAD,
     BRANCH_USERS_LEAD,
     BRANCH_YOURS_LEAD,
+    COMMIT_BACK,
     COMMIT_NOT_YOURS,
+    COMMIT_UNSEEN,
     COMMITTED_NOT_YOURS,
+    COMMITTED_UNSEEN,
     MERGED_OVER,
     STAGED_NOT_YOURS,
 )
@@ -169,15 +172,20 @@ def test_its_stage_and_commit_of_others_changes_say_so_and_koloni_writes_it_down
     others = waiting.paths_said(["lib.txt", "theirs.txt"])
     shas = run(repo, "log", "--format=%H", "-3").split()  # (Part, Add lib, Add own)
     assert told["g1"] == "Staged 1: own.txt", told
-    assert all(told[one].startswith("Committed ") and "\n" not in told[one] for one in ("g2", "g5"))
+    assert told["g2"].startswith("Committed ") and "\n" not in told["g2"], told
     staged = tool_result(model.calls_of["Lead"][-1], "g3")
     assert staged == "Staged 2: lib.txt, theirs.txt" + STAGED_NOT_YOURS.format(files=others)
-    assert told["g4"].endswith(COMMITTED_NOT_YOURS.format(files=others, sha=shas[1][:12]))
+    back = COMMIT_BACK.format(sha=shas[1][:12])
+    assert told["g4"].endswith(COMMITTED_NOT_YOURS.format(files=others) + back), told["g4"]
+    # (its own lines alone, staged by a command - not by the tool: said as staged it did not see)
+    unseen = COMMITTED_UNSEEN.format(files="part.txt") + COMMIT_BACK.format(sha=shas[0][:12])
+    assert told["g5"] == f"Committed {shas[0][:12]}: Part" + unseen, told["g5"]
     assert run(repo, "show", "HEAD:part.txt").count("SEVEN-user") == 0  # (its lines alone)
 
     line = COMMIT_NOT_YOURS.format(sha=shas[1][:12], subject="Add lib", files=others)
-    assert until(lambda: line in koloni(client, cid)), koloni(client, cid)
-    assert koloni(client, cid) == [line]  # (one line: neither its own commit nor the part one)
+    part = COMMIT_UNSEEN.format(sha=shas[0][:12], subject="Part", files="part.txt")
+    assert until(lambda: koloni(client, cid)), koloni(client, cid)
+    assert koloni(client, cid) == [f"{line}\n{part}"]  # (not its own commit)
 
 
 def test_a_commit_made_by_a_command_is_written_down_too(make_client, wait_run, repo):  # noqa: F811
@@ -337,3 +345,29 @@ def test_a_commit_subject_with_a_line_separator_forges_no_reflog_entry(repo, mon
     assert all(sha != head for sha, _says in log[-2:]), log
     said = waiting.commits_not_yours(None, "c", repo, head, set())
     assert said is not None and said.count("The commit ") == 2, said
+
+
+def test_the_users_own_staged_work_under_its_edit_is_said_at_the_tools_commit(
+    make_client,
+    wait_run,
+    repo,  # noqa: F811
+):
+    # (review of G109: the user had staged their own work, the Orchestrator edited the same file on
+    # top and the git tool's commit took the user's staged part - a file staged in part was not
+    # looked at. Whose lines are staged KOLONİ cannot tell: it says what it did not see staged)
+    (repo / "lib.txt").write_bytes(LINES)
+    run(repo, "add", "lib.txt")
+    run(repo, "commit", "-qm", "lib")
+    (repo / "lib.txt").write_bytes(LINES.replace(b"seven", b"SEVEN-user"))
+    run(repo, "add", "lib.txt")  # (the user's own, staged before the answer)
+    lead = [
+        step(edit("two", "TWO-lead", "e1", path="lib.txt")),
+        step(call("git", {"action": "commit", "message": "Mine"}, "g1")),
+        text("done"),
+    ]
+    client, model, cid = chat(make_client, wait_run, repo, lead, "commit it")
+    sha = run(repo, "rev-parse", "HEAD")[:12]
+    said = COMMITTED_UNSEEN.format(files="lib.txt") + COMMIT_BACK.format(sha=sha)
+    assert tool_result(model.calls_of["Lead"][-1], "g1") == f"Committed {sha}: Mine" + said
+    line = COMMIT_UNSEEN.format(sha=sha, subject="Mine", files="lib.txt")
+    assert until(lambda: line in koloni(client, cid)), koloni(client, cid)
