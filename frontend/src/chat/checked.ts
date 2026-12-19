@@ -2,7 +2,10 @@ import type { Message } from '../api/types'
 import type { ConvState } from '../state/applyEvent'
 import { isFrame } from './AgentSaid'
 
-/** What the chat lists of a conversation's messages: the Lead's - not a sub-agent's, a discussion's, a note's -, no frame of a report, not what KOLONİ checked (`CheckedSection`). */
+/** Whether the chat draws `m`: not KOLONİ's reminder or end of an agent's question - its row and KOLONİ's line say that. */
+export const drawn = (m: Message) => m.role !== 'agent' || !m.question || m.question.part === 'asked'
+
+/** What the chat lists of a conversation's messages: the Lead's - not a sub-agent's, a discussion's, a note's -, no frame of a report, nor KOLONİ's reminder or end of an agent's question (the question's row and KOLONİ's line say it), not what KOLONİ checked (`CheckedSection`). */
 export function chatMessages(state: ConvState): Message[] {
   const subAgents = new Set(state.agents.filter(a => a.depth > 0).map(a => a.id))
   return state.messages.filter(
@@ -11,6 +14,7 @@ export function chatMessages(state: ConvState): Message[] {
       !m.board_post_id &&
       (!m.agent_id || !subAgents.has(m.agent_id)) &&
       !isFrame(m) &&
+      drawn(m) &&
       m.role !== 'checked',
   )
 }

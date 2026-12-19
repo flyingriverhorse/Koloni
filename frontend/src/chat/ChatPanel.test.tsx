@@ -542,6 +542,31 @@ test('the number on the closed line is what the Lead and agents said since the c
   expect(opener()).toHaveTextContent(/^Chat · 1 unread · One more\.$/)
 })
 
+test('KOLONİ’s notes of an agent’s question: the closed line says the chat’s row of it, and a note it does not draw is not unread', () => {
+  // (k-soru: its end note comes after the Orchestrator's last answer - the model's instruction, never the line)
+  closed()
+  useApp.setState({ conv: state, projectId: 'p' })
+  render(<ChatPanel />)
+  const coder = agent('b1', 'running', { id: 'coder', parent_agent_id: 'b1', role_name: 'Coder', depth: 1 })
+  const note = (id: string, part: 'asked' | 'reminder' | 'ended') => ({
+    ...assistantMessage(id, 'b1', `KOLONİ: a question for you - ${part}: … answer the user yourself`),
+    role: 'agent' as const,
+    question: { part, asker_id: 'coder', text: 'Push?\nnow', options: [], row: 'q' },
+  })
+  const conv = useApp.getState().conv!
+  act(() =>
+    useApp.setState({
+      conv: { ...conv, agents: [...conv.agents, coder], messages: [...conv.messages, note('n', 'asked')] },
+    }),
+  )
+  expect(opener()).toHaveTextContent(/^Chat · 1 unread · Coder → Orchestrator: Push\? now$/)
+  const asked = useApp.getState().conv!
+  act(() =>
+    useApp.setState({ conv: { ...asked, messages: [...asked.messages, note('m', 'reminder'), note('e', 'ended')] } }),
+  )
+  expect(opener()).toHaveTextContent(/^Chat · 1 unread · Coder → Orchestrator: Push\? now$/)
+})
+
 /** A turn whose lead asks the user a question, in the chat. */
 const asking = convState({
   runs: [run('r', 'waiting_approval')],

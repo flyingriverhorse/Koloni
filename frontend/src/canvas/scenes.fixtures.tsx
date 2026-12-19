@@ -65,6 +65,7 @@ const step = (id: string, name: string, state: 'done' | 'now' | 'next', group = 
   round,
   own_check: false,
   left_out: [],
+  asks: false,
   group,
 })
 const team = (

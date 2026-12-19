@@ -44,8 +44,7 @@ way, and where that ends.
   programs' data, a list of such a folder or of one program's folder in it, a file holding a key and a
   folder too wide to judge are not read, the agent told why
   ([which](../use/permissions.md#a-read-outside-the-project)). Full auto's judge of a command and of a
-  read outside, the day's push question, the Orchestrator's answer for you on a card and the
-  candidates' Judge read an answer only where it is the JSON object alone: one an answer
+  read outside, the day's push question and the candidates' Judge read an answer only where it is the JSON object alone: one an answer
   quotes - planted in a path, a command or a diff - is no verdict. A full path you type on your own
   page, in a chat with a project folder, is your word: that file's folder is read in that chat with
   no card and no judge (in a chat with no folder the file is read on a card, once; never your home,
@@ -174,10 +173,13 @@ agent. What those rules mean for a line that runs another program, an install, a
 and an MCP tool is listed in
 [Known limits](../reference/known-limits.md#work-while-youre-away). An agent's question goes to the Orchestrator,
 which answers it in its own words - never taken as yours - or asks you; it is never a card of its own: one nobody
-answers, the agent goes on without, and the chat says so. A recipe's Ask me it answers at once - an Orchestrator on a CLI only with Settings › When you're asked ›
-**When you're away** at **The Orchestrator answers what it safely can** -, and the row under
-[Decided for you](../use/decisions.md) says what it chose and why
-([Answering for you](../automation/answering-for-you.md)). A push of a woken answer goes only on
+answers, the agent goes on without, and the chat says so. Since 0.2.1 no model answers a card or a question
+for you: the Orchestrator's own question, unanswered in Settings' minutes, comes back to it, and it is
+told to decide only what can be undone - noted under [Decided for you](../use/decisions.md) - and to leave
+what goes out or cannot be undone for you. That is an instruction to a model, not a limit: what holds it
+is what holds any answer - the level, the command gate, Full auto's judge, a push's two keys -, and
+KOLONİ's cards wait for you as ever
+([Answering for you](../automation/answering-for-you.md#when-you-are-not-at-the-screen)). A push of a woken answer goes only on
 your own message's words, through the same measured check as when you are there. A judge that gives no
 verdict gives the card, so such work waits for you; where every judge's provider has no room, the command
 goes as with the judge switched off, and the chat says so. With

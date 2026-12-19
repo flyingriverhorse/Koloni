@@ -93,30 +93,33 @@ def test_a_role_its_step_does_not_name_opens_outside_the_step_and_the_strip_show
     assert "a role the step does not name" in told and "say what and why" in told
 
 
-def test_a_later_steps_role_moves_the_row_on_and_that_steps_ask_me_is_asked(
+def test_a_later_steps_role_moves_the_row_on_and_that_steps_ask_the_orchestrator_is_said(
     make_client, wait_run, project_dir
 ):
     # k-tarif, what the strip follows: the lead leaves Build it unopened and opens Review it's and
     # Ship it's roles in turn. k-tarif-3: each moves the row on to its step - Build it skipped, "not
-    # run as a step" -, and Ship it, run as its step, asks its drawn Ask me (here the Orchestrator's,
-    # at Full auto). (Before, the row stayed at Build it, those agents in no step, the three drawn
-    # skipped and Ship it's Ask me never asked.)
-    from tests.test_lead_decides import says
-    from tests.test_recipe_run_scenarios import made
+    # run as a step" -, and Ship it, run as its step, is marked Ask the Orchestrator: its lead is
+    # told to ask the Orchestrator (k-soru-2: its own question, no card), and asks it. (Before, the
+    # row stayed at Build it, those agents in no step, the three drawn skipped and Ship it's Ask me
+    # never asked.)
+    from app.agent import ASK_ME_LAST
+    from tests.test_recipe_run_scenarios import approves, asks_approval, made
     from tests.test_recipes_scenarios import graph
     from tests.test_recipes_scenarios import step as part
 
     lead = [
         spawn("Reviewer", "review", "r1"),
         spawn("Tester", "ship", "t1"),
+        asks_approval(question="Is Ship it approved?"),
         text("done: no build was needed"),
     ]
     client, _model = make_client(
         {
             "Lead": [
                 spawn(LEAD, "the user's message", "l1"),
-                says("Go on", "Shipped."),
+                approves(words="Shipped - approved."),
                 text("ok"),
+                text("its lead reports"),
             ],
             LEAD: lead,
             "Reviewer": [text("Looks fine.\n\nFindings: none")],
@@ -143,14 +146,18 @@ def test_a_later_steps_role_moves_the_row_on_and_that_steps_ask_me_is_asked(
     ], state
     assert [s["state"] for s in state["steps"]] == ["skipped", "done", "done", "done"]
     assert (state["status"], state["why"]) == ("done", "Build it was not run as a step")
-    (card,) = [q for q in snap["questions"] if "Ship it" in q["question"]]  # (asked)
-    assert card["answer"] == "Go on", card
-    # (Its lead was told which step is the user's approval, and how to leave the order past it.)
+    assert snap["questions"] == []  # (no card: the lead's question went to the Orchestrator)
+    shipped = next(t for t in snap["tool_calls"] if t["provider_call_id"] == "t1")
+    assert ASK_ME_LAST.format(step="Ship it") in shipped["result"], shipped["result"]  # (its last)
+    # (Its lead was told which step needs the Orchestrator's approval, and how to leave the order
+    # past it.)
     lead_task = next(a["task"] for a in snap["agents"] if a["name"] == LEAD)
-    assert "Ship it (Tester) · Ask me: the user approves its work before it goes on" in lead_task
+    assert "Ship it (Tester) · Ask the Orchestrator: it approves its work before the next step" in (
+        lead_task
+    )
     told = next(
         t["function"]["description"]
         for t in _model.tool_args[1]
         if t["function"]["name"] == "spawn_agent"
     )
-    assert "An Ask me step is the user's own approval" in told
+    assert "A step marked Ask the Orchestrator needs the Orchestrator's approval" in told

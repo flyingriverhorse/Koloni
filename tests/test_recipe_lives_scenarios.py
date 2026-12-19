@@ -313,23 +313,40 @@ def asks_me(client, name, role):
     )
 
 
-def test_an_ask_me_step_holds_only_the_lead(make_client, wait_run, project_dir):
-    # The drawn Ask me card waits for the user with the Orchestrator's answer over: it holds the
-    # lead's call alone; the user's Looks good lets the lead go on to its end.
+def test_ask_the_orchestrator_with_its_answer_over_wakes_an_answer_that_approves(
+    make_client, wait_run, project_dir
+):
+    # k-soru-2: a step marked Ask the Orchestrator, its lead outliving the Orchestrator's answer:
+    # no card - the lead asks the Orchestrator, an answer is woken for the question and approves,
+    # and the lead goes on to its end.
+    from app.agent.lead_questions import LEAD_ANSWER
+    from app.teams.team import quoted
+    from tests.test_recipe_run_scenarios import approves, asks_approval
+
     client, _model, cid, run_id, gate = at_work(
-        make_client, wait_run, project_dir, lead=[text("read the report")], recipe=asks_me
+        make_client,
+        wait_run,
+        project_dir,
+        lead=[approves(words="Approved."), text("approved it"), text("read the report")],
+        recipe=asks_me,
+        **{
+            LEAD: [
+                spawn("Coder", "build a.py", "c1"),
+                asks_approval(question="Is Build it approved?"),
+                text("built: at its end"),
+            ]
+        },
     )
     gate.release()
-    snap = until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
-    (asked,) = [q for q in snap["questions"] if q["status"] == "pending"]
-    assert snap["runs"][0]["status"] == "completed" and len(snap["runs"]) == 1, snap["runs"]
-    assert statuses(snap)[LEAD] in ("running", "waiting"), statuses(snap)
-    answered = client.post(
-        f"/api/questions/{asked['id']}/answer", json={"answer": asked["options"][0]}, headers=ORIGIN
-    )
-    assert answered.status_code == 200, answered.text
     until(client, cid, lambda s: row(s)["status"] == "done", timeout=LONG)
-    woken_one(client, cid, seconds=LONG)
+
+    def answered(snap):
+        return any(t["provider_call_id"] == "a1" and t["result"] for t in snap["tool_calls"])
+
+    snap = until(client, cid, answered, timeout=LONG)
+    assert snap["questions"] == []
+    (asked,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "a1"]
+    assert asked["result"] == LEAD_ANSWER.format(answer=quoted("Approved.")), asked
     gone(client, run_id)
 
 
@@ -730,12 +747,10 @@ def test_opening_a_lead_again_while_it_runs_is_refused_and_its_recipe_goes_on(
     make_client, wait_run, project_dir
 ):
     # A row holds one run: the second answer is told the lead still works, its spawn of it is
-    # refused saying how to reach it, and the first lead's drawn Ask me card is still asked.
+    # refused saying how to reach it, and the first lead's recipe goes on to its end.
     from app.agent.chat_rows_mixin import LEAD_AT_WORK
 
-    client, model, cid, run_id, gate = at_work(
-        make_client, wait_run, project_dir, lead=[], recipe=asks_me
-    )
+    client, model, cid, run_id, gate = at_work(make_client, wait_run, project_dir, lead=[])
     model.by_agent["Lead"][:] = [opens_lead("l2"), *(text(said) for said in ("no", "a", "b"))]
     seen = len(model.calls)
     posted = client.post(
@@ -748,14 +763,8 @@ def test_opening_a_lead_again_while_it_runs_is_refused_and_its_recipe_goes_on(
     offered = json.dumps(model.tool_args[seen], ensure_ascii=False)  # (spawn_agent says so)
     assert said in offered and f"open {LEAD} with" not in offered, offered[:2000]
     assert [a["name"] for a in snap["agents"]].count(LEAD) == 1
-    gate.release()
-    snap = until(client, cid, lambda s: any(q["status"] == "pending" for q in s["questions"]))
     assert row(snap)["run_id"] == run_id and row(snap)["status"] == "running", row(snap)
-    (asked,) = [q for q in snap["questions"] if q["status"] == "pending"]
-    answered = client.post(
-        f"/api/questions/{asked['id']}/answer", json={"answer": asked["options"][0]}, headers=ORIGIN
-    )
-    assert answered.status_code == 200, answered.text
+    gate.release()
     until(client, cid, lambda s: row(s)["status"] == "done", timeout=LONG)
     gone(client, run_id)
 

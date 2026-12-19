@@ -1,7 +1,7 @@
 import { CaretDown, CaretRight, Check, Question as QuestionIcon } from '@phosphor-icons/react'
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { titleOf } from '../agents/agentStatus'
-import { PARKED_ENDED, shownOption } from '../agents/teamRun'
+import { PARKED_ENDED, WENT_ON, shownOption } from '../agents/teamRun'
 import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { when } from '../canvas/turns'
@@ -41,6 +41,7 @@ export function AskCard({ conv, open, tab, onAnswer }: Props) {
   const chat = conv?.conversation.id ?? ''
   const unfold = useCallback(() => setFolds(was => ({ ...was, [chat]: false })), [chat])
   const focus = useAskedFor(asks, setShown, unfold)
+  useWentOnKept(conv, drafts)
   if (!conv || asks.length === 0) return null
   const question = asks.find(q => q.id === shown) ?? asks[0]
   const folded = folds[conv.conversation.id] ?? false
@@ -123,6 +124,26 @@ function useAskedFor(asks: Question[], show: (id: string) => void, unfold: () =>
     return () => document.removeEventListener(ASKED, onAsk)
   }, [ids, show, unfold])
   return { wanted, done: () => setWanted(null) }
+}
+
+/**
+ * Your own words written on a question that went on while you typed (its minutes ended: the card closes): moved into
+ * the chat's message box, after what is there, so sending them is your next message to the Orchestrator - not lost.
+ */
+function useWentOnKept(conv: ConvState | null, drafts: Record<string, Draft>) {
+  const moved = useRef(new Set<string>())
+  useEffect(() => {
+    if (!conv) return
+    const chat = conv.conversation.id
+    for (const q of conv.questions) {
+      const own = drafts[q.id]?.own.trim()
+      if (q.status !== 'went_on' || !own || moved.current.has(q.id)) continue
+      moved.current.add(q.id)
+      const { drafts: boxes, setDraft } = useApp.getState()
+      const was = boxes[chat] ?? ''
+      setDraft(chat, was.trim() ? `${was}${was.endsWith('\n') ? '' : '\n'}${own}` : own, true)
+    }
+  }, [conv, drafts])
 }
 
 /** "Orchestrator asks · 10:42": who asks, and when its turn began. */
@@ -241,11 +262,7 @@ function AskForm(p: {
               placeholder={question.options.length > 0 ? 'Or answer in your own words…' : 'Your answer…'}
               value={own}
               disabled={busy}
-              onChange={e => {
-                p.onDraft({ choice: OWN, own: e.target.value })
-                // (☾ Away: the Orchestrator does not decide it for you while you write it.)
-                useApp.getState().typing(question.id)
-              }}
+              onChange={e => p.onDraft({ choice: OWN, own: e.target.value })}
             />
           </div>
         </div>
@@ -285,6 +302,7 @@ const ENDED: Partial<Record<Question['status'], string>> = {
   interrupted: 'not answered',
   superseded: 'asked again: its files changed since',
   parked: PARKED_ENDED,
+  went_on: WENT_ON,
 }
 
 /** In its turn, the Orchestrator's question once it is over: "Question: … / Answered: …"; opened, its options, the one given ticked. */

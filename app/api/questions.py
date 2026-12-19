@@ -1,7 +1,7 @@
-"""Routes for a question an agent asked the user: the answer, the "Decided for you" OK and
-Change, Change and redo, and the typing ping. An answer is the user's word - and where a
-question asks leave for a tool, their yes: it is taken only from the app's own page, not from a
-command an agent runs against the app's address."""
+"""Routes for a question an agent asked the user: the answer, the "Decided for you" OK (an old
+row's: the Orchestrator no longer answers for the user) and Change and redo. An answer is the
+user's word - and where a question asks leave for a tool, their yes: it is taken only from the
+app's own page, not from a command an agent runs against the app's address."""
 
 import asyncio
 
@@ -98,22 +98,6 @@ async def ok(question_id: str, request: Request, session: Session = Depends(get_
     return _seen(request, session, _decided(session, question_id))
 
 
-@router.post("/questions/{question_id}/change", response_model=QuestionOut)
-async def change(
-    question_id: str, body: AnswerIn, request: Request, session: Session = Depends(get_session)
-):
-    """The user's own answer in place of the Lead's, to the agent that asked while it is at
-    work; on record as the user's (the next turn's Lead reads it so), and looked at, as with OK."""
-    question = _decided(session, question_id)
-    text = body.answer.strip()
-    if not text or text == question.answer or (question.options and text not in question.options):
-        raise HTTPException(422, "change it to another of its options")
-    if why := await request.app.state.runner.change_lead_answer(question, text):
-        raise HTTPException(409, why)
-    question.answer, question.lead_why = text, None
-    return _seen(request, session, question)
-
-
 @router.post("/projects/{project_id}/decisions/{question_id}/redo", status_code=204)
 async def redo(
     project_id: str,
@@ -130,12 +114,4 @@ async def redo(
         raise HTTPException(exc.status, str(exc)) from None
     state = request.app.state  # (a job's chat: its job is at work again)
     announce(state.session_factory, state.bus, project_id, "backlog.changed")
-    return Response(status_code=204)
-
-
-@router.post("/questions/{question_id}/typing", status_code=204)
-async def typing(question_id: str, request: Request):
-    """Away: the user types this question's answer - the Lead does not decide it for them
-    until `TYPING_HOLD_SECONDS` after the last such word (a ping nobody waits on is nothing)."""
-    request.app.state.runner.typing(question_id)
     return Response(status_code=204)

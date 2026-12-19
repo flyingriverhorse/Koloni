@@ -71,6 +71,10 @@ messages.
   and agy run Native were not measured. With KOLONİ's tools (as a session, or one run per step),
   the keys KOLONİ knows and values shaped or named like keys are masked before the model reads the
   output.
+- A CLI agent working with its own tools in the same folder as a CLI Orchestrator (a team's lead that changes nothing
+  itself) waits on its question with its place given up: meanwhile the Orchestrator's CLI may change files in that
+  folder, and the agent is not told what changed; a command the waiting CLI itself left running in the background
+  still writes.
 - Copilot does not report which paths its PowerShell commands touch, so at Full auto a command that
   writes a protected file without naming it (a script, a path it builds) runs without a card. The same
   goes for KOLONİ's own commands at Full auto: one that names the file (`echo … > .claude/settings.json`)
@@ -632,6 +636,13 @@ Nothing stricter holds these either, you there or not - read from the code, not 
   later answer is told so and its opening of that lead again is refused ("Web app lead still runs the
   Bugfix recipe for an earlier message: send it the new work with message_agent, or stop it first"):
   new work for that team goes to the lead at work, or waits until its run has ended.
+- A step marked **Ask the Orchestrator** whose next step has the same role (Build it, then Polish it, both a Coder):
+  an agent of that role the lead opens after its question takes the next step's place, whatever the Orchestrator
+  answered. Approved, that is right; told "build it again", the redo is drawn as Polish it, its lead is told the
+  recipe is at its end after it, and the real polish runs outside the steps (its report says so). The row sees the
+  same thing both times - an agent of that role opened after an answered question - and the answer is the
+  Orchestrator's words, which KOLONİ does not read for a yes. A role only the marked step has is opened again
+  beside the row, its step not filled twice.
 
 ## The page
 

@@ -4,7 +4,7 @@ import { errorText } from '../api/client'
 import type { Question } from '../api/types'
 import { useApp } from '../state/store'
 import { titleOf } from './agentStatus'
-import { PARKED_ENDED, READY_FOR_YOU, TEAMS_READY, shownOption, shownQuestion } from './teamRun'
+import { PARKED_ENDED, READY_FOR_YOU, TEAMS_READY, WENT_ON, shownOption, shownQuestion } from './teamRun'
 
 interface Props {
   question: Question
@@ -13,7 +13,7 @@ interface Props {
   line?: { text: string; onDetails: () => void }
 }
 
-/** A recipe's card's option (Ask me, Ready for you) that takes the user's words with it (B-114). */
+/** A recipe's card's option (an old Ask me or Ready for you card) that takes the user's words with it (B-114). */
 const CHANGES = 'Ask for changes'
 
 /**
@@ -22,7 +22,6 @@ const CHANGES = 'Ask for changes'
  */
 const TITLES: [(option: string) => boolean, string][] = [
   [option => option === 'Allow', 'Allow this?'],
-  [option => option === 'Go on', 'Go on with the recipe?'],
   [option => option === 'Try again' || option === 'Skip', 'A recipe step did not finish'],
   [option => option === 'Take it in and go on', 'Go on from the kept work?'],
   [option => option === 'Start it', 'Start this MCP server?'],
@@ -165,10 +164,7 @@ export function QuestionCard({ question, onAnswer, line }: Props) {
             placeholder={question.options.length > 0 ? 'Or answer in your own words…' : 'Your answer…'}
             value={draft}
             disabled={busy}
-            onChange={e => {
-              setDraft(e.target.value)
-              useApp.getState().typing(question.id)
-            }}
+            onChange={e => setDraft(e.target.value)}
           />
           <button
             type="submit"
@@ -195,6 +191,7 @@ const ENDED: Record<Exclude<Question['status'], 'pending' | 'answered'>, string>
   // (G5.4: its files changed after your answer - the card was asked again.)
   superseded: 'asked again: its files changed since',
   parked: PARKED_ENDED,
+  went_on: WENT_ON,
 }
 
 /**

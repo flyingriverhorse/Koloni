@@ -542,7 +542,8 @@ DRAW = (
     'of them whose guide is old: they learn) or {"experts": "learned"} (those that have '
     "learned; none: the step is passed). "
     '"done_when" is "done", or "no_findings" for a review. "if_fails" is "ask" or "stop". '
-    '"ask_me": true where the user approves the step\'s work before it goes on. Steps that '
+    '"ask_me": true where the Orchestrator approves the step\'s work before it goes on (asking '
+    "the user where they want to decide). Steps that "
     'run at the same time share a group ("group": its id; others leave it out); arrows go to '
     "and from the group, "
     'never from a step in it. The first arrow is from "start", the user\'s message; the end is '

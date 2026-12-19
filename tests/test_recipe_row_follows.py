@@ -10,7 +10,6 @@ from app.toolbox.tools import spawn_schema
 from tests.test_chat_flow import text
 from tests.test_chat_teams_scenarios import teams_of
 from tests.test_claim_scenarios import write
-from tests.test_lead_decides import says
 from tests.test_recipe_run_scenarios import LEAD, NONE, by_call, made, manual, one_step, row, strip
 from tests.test_recipes_scenarios import graph
 from tests.test_recipes_scenarios import step as part
@@ -20,7 +19,8 @@ REPORT = "Built and checked: the user wanted no UI review, a Tester checked it i
 
 
 def feature(client):
-    """The ready Feature's shape: Write the spec [Ask me] → Build it → UI review → Report."""
+    """The ready Feature's shape: Write the spec [Ask the Orchestrator] → Build it → UI review →
+    Report."""
     return made(
         client,
         "Feature here",
@@ -48,7 +48,7 @@ def test_a_lead_that_left_a_step_out_and_reported_ends_the_row_done(
     # app lead ended before its end: UI review was not run as a step", Report "next".
     client, _model = make_client(
         {
-            "Lead": [spawn(LEAD, "the user's message", "l1"), says("Go on", "Fine."), text("done")],
+            "Lead": [spawn(LEAD, "the user's message", "l1"), text("Fine."), text("done")],
             LEAD: [
                 spawn("Spec writer", "write the spec", "s1"),
                 spawn("Coder", "build it", "c1"),
@@ -63,7 +63,9 @@ def test_a_lead_that_left_a_step_out_and_reported_ends_the_row_done(
     cid, run_id = manual(client, project_dir, (teams_of(client)["Web app"], feature(client)))
     snap = wait_run(client, cid, run_id)
     state = row(snap)
-    assert (state["status"], state["why"]) == ("done", "UI review was not run as a step"), state
+    # (k-soru-2: its spec step is marked Ask the Orchestrator - the lead went past it unasked)
+    why = "Write the spec: the Orchestrator was not asked; UI review was not run as a step"
+    assert (state["status"], state["why"]) == ("done", why), state
     assert strip(state) == [
         ("spec", "done", 0),
         ("build", "done", 0),
@@ -75,7 +77,7 @@ def test_a_lead_that_left_a_step_out_and_reported_ends_the_row_done(
     assert passes(snap) == [("spec", ["Spec writer"]), ("build", ["Coder"])]
     # What the Orchestrator hears beside the lead's report: it finished, with the step left out.
     (opened,) = [t for t in snap["tool_calls"] if t["provider_call_id"] == "l1"]
-    said = ROW_DONE.format(why=quoted("UI review was not run as a step"))
+    said = ROW_DONE.format(why=quoted(why))
     assert said in opened["result"], opened["result"]
     assert "ended before its end" not in opened["result"]
 
@@ -101,7 +103,7 @@ def test_a_later_steps_role_moves_the_row_on_its_build_done(make_client, wait_ru
     state = row(snap)
     assert state["status"] == "done", state
     assert state["why"] == (
-        "Write the spec (its Ask me not asked) and UI review were not run as steps"
+        "Write the spec (the Orchestrator was not asked) and UI review were not run as steps"
     ), state["why"]
     assert strip(state) == [
         ("spec", "skipped", 0),
@@ -110,7 +112,7 @@ def test_a_later_steps_role_moves_the_row_on_its_build_done(make_client, wait_ru
         ("end", "done", 0),
     ]
     assert passes(snap) == [("build", ["Coder"])]
-    assert snap["questions"] == []  # (the passed-over Ask me: not asked by KOLONİ)
+    assert snap["questions"] == []  # (the passed-over Ask the Orchestrator: no card)
 
 
 def test_a_lead_that_ends_with_no_report_still_ended_before_its_end(

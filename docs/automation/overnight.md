@@ -43,6 +43,10 @@ Orchestrator's answer, an agent that works on after it and an answer a report wa
 - An agent's **question** goes to the Orchestrator, which answers it or asks you - never a card of
   its own; where nobody answers it (none can be woken for it, or it is left unanswered), the agent
   goes on without an answer and the chat says so ([Answering for you](answering-for-you.md)).
+- The Orchestrator's own **question** to you goes on after Settings' minutes with no answer (a new
+  KOLONİ: 5): it decides what can be undone itself and notes it, and leaves the rest for you - or, at
+  **Its question waits for you**, it waits. Telling it "I'm going to bed" does the same at once
+  ([When you are not at the screen](answering-for-you.md#when-you-are-not-at-the-screen)).
 
 The answer a report wakes is told that nobody wrote to it: decide itself what can be taken back and
 note each such decision (`note_decision`), ask you nothing it can decide, and not do another way what

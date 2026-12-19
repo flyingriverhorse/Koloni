@@ -687,6 +687,8 @@ const BRANCH_MARK = { done: ' ✓', now: ' …', next: '', stopped: ' (stopped)'
 const stepEnd = (step: TeamData['steps'][number]) => (
   <>
     {step.state === 'done' && ' ✓'}
+    {/* (Ask the Orchestrator: its runner asks it to approve the work before the next step.) */}
+    {step.asks && ' · asking the Orchestrator'}
     {/* (Its condition not met - no problem was found before it - is no step left undone.) */}
     {step.state === 'skipped' && (step.unmet ? ` · skipped: ${step.unmet}` : ' · skipped')}
     {step.round > 0 && ` · round ${step.round + 1}`}

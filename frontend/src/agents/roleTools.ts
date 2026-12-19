@@ -196,7 +196,14 @@ export const ROLE_TOOLS: RoleTool[] = [
     // (Always a card: app/agent/skills_mixin.py.)
     asks: true,
   },
-  { name: 'ask_user', group: 'Team', label: 'Ask you', line: 'a question, on a card', hint: 'ask you questions' },
+  {
+    name: 'ask_user',
+    group: 'Team',
+    label: 'Ask questions',
+    // (k-soru: a sub-agent's question goes to the Orchestrator; only the Orchestrator's own is your card.)
+    line: 'the Orchestrator’s to you, an agent’s to the Orchestrator',
+    hint: 'ask questions - the Orchestrator’s come to you on a card, an agent’s go to the Orchestrator',
+  },
   {
     name: 'ask_folder',
     group: 'Files',

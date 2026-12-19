@@ -11,8 +11,6 @@ test.afterAll(async ({ request }) => putAppBack(request))
 // on the canvas the team's frame and its step strip. (0.2.0: no Ready for you at its end - the e2e project is a folder
 // inside the checkout's repository, where git holds no branch: the lead works in the project itself, so its work is there
 // at the end.) Nothing leaves the machine: the fake model plays it.
-// (Auto-edit: at Full auto a recipe's Ask me is the Lead's and its work is taken in by itself, K-fullauto-sorma 2;
-// these specs are about the cards, which stay below Full auto.)
 const RECIPE = 'Build only 84b2'
 const lowContrast = async (page: Page, selector: string) =>
   (await page.locator(selector).evaluate(contrasts)).filter(piece => piece.ratio < 4.5)
@@ -87,49 +85,67 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-// B-99: the recipe's own questions are in the chat, under the call that opened the step's agent, and answered there:
-// its Ask me step's "Go on?". (T2: no Ready for you after it - the e2e project is a folder inside the checkout's
-// repository, where git holds no branch: the lead works in the project itself, so its work is there at the end.)
-test('a recipe’s Ask me is answered in the chat, and its work goes on to its end', async ({ page, request }) => {
-  test.setTimeout(60_000)
-  await page.setViewportSize({ width: 1440, height: 900 })
-  const file = path.join(PROJECT_DIR, 'recipe84-askme.txt')
-  rmSync(file, { force: true })
-  const id = await openFreshConversation(page, { leadWrites: false })
-  const name = 'Ask me 84b2'
-  const graph = {
-    version: 1,
-    steps: [{ id: 'build', name: 'Build it', who: { role: 'Coder' }, ask_me: true }],
-    ends: [{ id: 'end', then: 'in' }],
-    arrows: [
-      { from: 'start', to: 'build' },
-      { from: 'build', to: 'end' },
-    ],
-  }
-  await request.post('/api/recipes', { headers: OWN, data: { name, graph } })
-  const recipe = ((await (await request.get('/api/recipes')).json()).recipes as { id: string; name: string }[]).find(
-    r => r.name === name,
-  )
-  const web = ((await (await request.get('/api/teams')).json()) as { id: string; name: string }[]).find(
-    t => t.name === 'Web app',
-  )
-  await setProject(page, { spawn_approval: 'never' })
-  const set = await request.patch(`/api/conversations/${id}`, {
-    headers: OWN,
-    data: { permission_mode: 'full_auto', teams_mode: 'manual', teams: [{ team_id: web!.id, recipe_id: recipe!.id }] },
-  })
-  expect(set.ok()).toBe(true)
+// k-soru-2: a step marked Ask the Orchestrator asks no card of KOLONİ's - its lead asks the Orchestrator to approve
+// the step's work. "askme": the Orchestrator approves it itself, and nothing waits for you; "askyou": it asks you with
+// its own question first, and your answer reaches the lead. (T2: no Ready for you after it - the e2e project is a folder
+// inside the checkout's repository, where git holds no branch: the lead works in the project itself.)
+for (const how of ['askme', 'askyou'] as const) {
+  test(`a step marked Ask the Orchestrator is its lead's question to the Orchestrator, and the recipe goes on (${how})`, async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(60_000)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const file = path.join(PROJECT_DIR, `recipe84-${how}.txt`)
+    rmSync(file, { force: true })
+    const id = await openFreshConversation(page, { leadWrites: false })
+    const name = 'Ask the Orchestrator 84b2'
+    const graph = {
+      version: 1,
+      steps: [{ id: 'build', name: 'Build it', who: { role: 'Coder' }, ask_me: true }],
+      ends: [{ id: 'end', then: 'in' }],
+      arrows: [
+        { from: 'start', to: 'build' },
+        { from: 'build', to: 'end' },
+      ],
+    }
+    await request.post('/api/recipes', { headers: OWN, data: { name, graph } }) // (once: the specs share their KOLONİ)
+    const recipe = ((await (await request.get('/api/recipes')).json()).recipes as { id: string; name: string }[]).find(
+      r => r.name === name,
+    )
+    const web = ((await (await request.get('/api/teams')).json()) as { id: string; name: string }[]).find(
+      t => t.name === 'Web app',
+    )
+    await setProject(page, { spawn_approval: 'never' })
+    const set = await request.patch(`/api/conversations/${id}`, {
+      headers: OWN,
+      data: {
+        permission_mode: 'full_auto',
+        teams_mode: 'manual',
+        teams: [{ team_id: web!.id, recipe_id: recipe!.id }],
+      },
+    })
+    expect(set.ok()).toBe(true)
 
-  await page.getByLabel('Message', { exact: true }).fill('build it by the recipe, 84b2 askme')
-  await page.getByRole('button', { name: 'Send', exact: true }).click()
-  const chat = page.getByRole('region', { name: 'Chat' })
-  // (A title of KOLONİ's own, its words whole under it: sample A.)
-  await expect(chat.getByText(`Web app: Build it is done. Go on with the ${name} recipe?`)).toBeVisible({
-    timeout: 20_000,
+    await page.getByLabel('Message', { exact: true }).fill(`build it by the recipe, 84b2 ${how}`)
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    const chat = page.getByRole('region', { name: 'Chat' })
+    if (how === 'askyou') {
+      // (The Orchestrator's own question is your card - the lead's is with the Orchestrator, never a card - answered
+      // where what waits for you is: Ready for you, opened from the chat's at-work line.)
+      await chat.locator('.at-work-line').click({ timeout: 20_000 })
+      await chat.getByRole('button', { name: 'Open Ready for you', exact: true }).click()
+      const questions = page
+        .getByRole('complementary', { name: /^Ready for you · \d+$/ })
+        .getByRole('region', { name: 'Needs your answer' })
+      await expect(questions).toContainText('Orchestrator asks')
+      await expect(questions).toContainText('Is the built file good to go?')
+      await questions.getByRole('button', { name: 'Yes', exact: true }).click()
+    }
+    await expect(chat.getByText('The recipe went on.').last()).toBeVisible({ timeout: 20_000 })
+    await expect.poll(() => existsSync(file), { timeout: 20_000 }).toBe(true)
+    await expect(chat.getByRole('button', { name: 'Go on', exact: true })).toHaveCount(0)
+    await expect(chat.getByText(/^Teams' work is ready/)).toHaveCount(0)
+    rmSync(file, { force: true })
   })
-  await expect(chat.getByText('Go on with the recipe?', { exact: true })).toBeVisible()
-  await chat.getByRole('button', { name: 'Go on' }).click()
-  await expect.poll(() => existsSync(file), { timeout: 20_000 }).toBe(true)
-  await expect(chat.getByText(/^Teams' work is ready/)).toHaveCount(0)
-  rmSync(file, { force: true })
-})
+}

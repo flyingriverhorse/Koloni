@@ -78,12 +78,20 @@ A step of one role can have [Candidates or Evolve](#candidates) attached to it. 
 the roles only, and another role keeps how many and their models.
 
 A step can also have **Done when**, **Only if the step before found a problem**, **If it fails**
-(ask me or stop), and **Ask me to approve its work before it goes on**. That last one gives a card with
-**Go on**, **Ask for changes** and **Stop**. Where your message already says not to ask you along the way
-("don't ask me, decide yourselves"), the Orchestrator gives that sentence of yours as it opens the recipe's lead and
-KOLONİ keeps it for that run of the recipe: the step goes on with no card, the chat says so quoting you, and Decided for
-you lists it - to take it back, Stop the team (its work still waits on the lead's card). A failed step's card still
-asks.
+(ask me or stop), and **Ask the Orchestrator to approve its work before the next step** ("Ask me" before 0.2.1; a
+saved recipe keeps its mark). That last one raises no card of KOLONİ's: when the step is done, its lead is told to ask
+the Orchestrator with its own question whether the work is approved, and goes on - or has the step done again - as the
+Orchestrator answers. The Orchestrator answers from your words and instructions - "don't ask me along the way" is
+enough - or asks you with its own question where you want to see or decide it yourself (while you are away, that
+question goes on after your minutes: [Answering for you](../automation/answering-for-you.md#a-recipes-ask-the-orchestrator)).
+While the lead's question to the Orchestrator for the step is open, the strip shows the step "asking the
+Orchestrator" - a last step marked so on a row already done; till the lead ends, that step's role may be opened again
+("write it again"), in a team of the chat or not. A step the lead went past unasked says so in the row's why, but not
+where you stopped the work. A failed step's card still asks.
+Where the next step has the same role as the marked one (Build it, then Polish it, both a Coder), an agent of that role
+opened after the question takes the next step's place whatever the Orchestrator answered: a "build it again" is drawn
+as Polish it, and the real polish runs outside the steps - KOLONİ cannot tell the two apart by the role alone
+([known limits](../reference/known-limits.md#recipes)).
 
 Before a step that runs only if a problem was found, a test run that failed is a problem, whatever
 the agent's report says. At any other review step it is one too where the report says nothing is wrong,
@@ -177,8 +185,7 @@ decided otherwise on record:
   the nearer one; a role of an earlier step, opened after the row moved on, does not take it back (only
   a drawn loop does, on a review's findings) - it is the row's agent in no step, and the why says so
   beside the step of its role: "Write the spec (Spec writer worked outside it)". The row moves only
-  from a step not worked yet since the row came to it - nobody opened for it, no **Ask for changes**
-  of yours waiting -, not for a role its step names itself (its place full, or an expert opened to
+  from a step not worked yet since the row came to it - nobody opened for it -, not for a role its step names itself (its place full, or an expert opened to
   learn at a Learn step - or right after one passed with no guide to learn), and not for an agent you
   decline: the row is back where it was. A step's role outside the chat's teams that the row moved
   past still opens, as the row's agent in no step. Two steps' roles asked for in one reply open
@@ -190,15 +197,15 @@ decided otherwise on record:
   **A lead that ends with a report has reached the row's end**: the row is done, Report done, its why
   "UI review was not run as a step", and the Orchestrator is told "it finished, with" that; the next
   turn's note says it too. A lead that ended with no report, that opened no step's agent at all ("I
-  could not do it"), that failed, or ended while its step's agents were still at work, a row whose
-  step waits with your **Ask for changes** words (they go to your next message) and a row sent back
+  could not do it"), that failed, or ended while its step's agents were still at work, and a row sent back
   for findings it did not fix leave the row stopped or failed, "Web app lead ended before its end:
   ..."; your Stop says "Stopped by you". A message after a done row starts the recipe anew, its lead
-  opened again ("now do the UI review too"). A drawn **Ask me** of a step not run as a step is never asked by KOLONİ: the
-  lead reads its recipe with each Ask me step marked ("Ask me: the user approves its work before it
-  goes on") and is told that such a step is your own approval - where it leaves the order past one, it
-  asks you itself first -, and the why names it: "Write the spec (its Ask me not asked)". A step the
-  row moved on to by its role is run as its step: its Ask me is asked;
+  opened again ("now do the UI review too"). A step marked **Ask the Orchestrator**: the lead reads its recipe with each such step marked ("Ask the
+  Orchestrator: it approves its work before the next step") and is told the Orchestrator's approval comes before
+  the next step - where it leaves the order past one, it asks first; a step it moved past without asking is named
+  in the why: "Write the spec (the Orchestrator was not asked)", and one that ran and that it went past without
+  asking too: "Write the spec: the Orchestrator was not asked". A step the row moved on to by its role is run as
+  its step, and its lead is told to ask;
 - a check only the role that did the work could fill is filled by that role, opened anew: the strip
   says "checked by its own writer" and the lead is told so (until 0.2.1 a "Who checks?" card asked).
 
@@ -220,8 +227,8 @@ higher level wait for yours, and a push goes in it only on the words of the mess
 report. **Stop** on the answer leaves the recipe running. The team's **Stop**, the lead's own **Stop**
 and **Stop everything** stop it as your Stop on one agent does - its row says "Stopped by you", what its
 steps wrote waits on the lead's card, and no answer wakes for it; the Orchestrator's `stop_agent` on the
-lead stops it too. A step's agent still at work past its answer has its own **Stop** as well. A drawn
-**Ask me** card holds the lead alone. A message you send meanwhile is answered on its own, and while the
+lead stops it too. A step's agent still at work past its answer has its own **Stop** as well. A lead's
+question to the Orchestrator holds the lead alone. A message you send meanwhile is answered on its own, and while the
 lead still runs, that answer does not open it again: it sends the lead the new work (`message_agent`)
 or stops it first. When KOLONİ closes, the row is interrupted and the lead's branch is committed on its
 card; after a crash, what the lead's worktree held is a kept card of that worktree for your **Take in**
@@ -254,7 +261,7 @@ agent is its own, not the row's, and works where any agent of the Orchestrator's
 branch: a Reviewer there reads the lead's work with git and is told its commands run in the project as it is
 checked out.
 
-[![The recipe engine: steps, all at once, a review and a fixer, loop back for up to 5 rounds; blocking findings and suggestions; candidates and Evolve; Ask me cards; at the end the lead's branch waits on its card, and the Orchestrator takes it in with take_in](../diagrams/recipe-engine.svg)](../diagrams/recipe-engine.svg)
+[![The recipe engine: steps, all at once, a review and a fixer, loop back for up to 5 rounds; blocking findings and suggestions; candidates and Evolve; Ask the Orchestrator (the lead asks it, no card); at the end the lead's branch waits on its card, and the Orchestrator takes it in with take_in](../diagrams/recipe-engine.svg)](../diagrams/recipe-engine.svg)
 
 *How a recipe runs, loops and ends: the lead's branch, its card, `take_in`. [full size](../diagrams/recipe-engine.svg)*
 

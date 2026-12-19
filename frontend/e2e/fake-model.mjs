@@ -306,6 +306,34 @@ function relayKb(messages) {
   return null
 }
 
+// k-soru-2: a step marked Ask the Orchestrator - no card of KOLONİ's: its lead asks the Orchestrator to approve the
+// step's work with ask_user. "84b2 askme": the Orchestrator approves it itself with message_agent; "84b2 askyou": it
+// asks the user with its own ask_user first and passes their word on.
+function approve84(messages) {
+  const which = messages
+    .map(m => (m.role === 'user' ? /build it by the recipe, 84b2 (ask\w+)/i.exec(String(m.content)) : null))
+    .find(Boolean)
+  if (!which) return null
+  const said = messages.map(m => String(m.content))
+  const called = name => messages.some(m => m.tool_calls?.some(c => c.function?.name === name))
+  if (/Your team's recipe, your instructions for the work/.test(String(messages[1]?.content))) {
+    if (!said.some(c => c.includes('is marked Ask the Orchestrator'))) return null
+    return called('ask_user')
+      ? say('Build it is approved and done.')
+      : toolCall('c84a', 'ask_user', { question: 'Is Build it approved?' })
+  }
+  if (!said.some(c => c.includes('KOLONİ: a question for you - Web app lead asks'))) return null
+  const answer = said.findLast(c => c.startsWith('The user answered: '))
+  if (which[1] === 'askyou' && !called('ask_user'))
+    return toolCall('c84u', 'ask_user', { question: 'Is the built file good to go?', options: ['Yes', 'No'] })
+  if (!called('message_agent'))
+    return toolCall('c84m', 'message_agent', {
+      to: 'Web app lead',
+      message: answer ? `The user says: ${answer.slice(19)}` : 'Approved - go on.',
+    })
+  return say('The recipe went on.')
+}
+
 function wake92(messages) {
   if (messages.some(m => String(m.content) === TASK_92B)) return say('Counted: 3 words.')
   const asked = wakeAsked(messages)
@@ -463,6 +491,8 @@ function nextStep(all, tools = [], model = '') {
   // (k-soru: before the recipe's own way below - the Coder's question waits on it)
   const relayed = relayKb(messages)
   if (relayed) return relayed
+  const approved = approve84(messages)
+  if (approved) return approved
   const left = leave(messages)
   if (left) return left
   const led = toItsLead(messages, last, tools)

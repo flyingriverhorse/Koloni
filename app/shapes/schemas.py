@@ -112,6 +112,9 @@ class RecipePart(BaseModel):
     own_check: bool = False
     # The names of its steps the user's choice on a card left out.
     left_out: list[str] = []
+    # Its Ask the Orchestrator (`RecipeStep.ask_me`): done, its runner asks the Orchestrator for
+    # approval (ask_user) before the next step opens.
+    asks: bool = False
     # A group: its steps run at once.
     group: bool = False
     # Skipped as its condition was not met (`RecipeStep.when`): why, as the strip says it.
@@ -669,6 +672,22 @@ class AttachmentTextOut(BaseModel):
     text: str | None
 
 
+class QuestionNoteOut(BaseModel):
+    """What the page draws of KOLONİ's note of a sub-agent's question (`lead_questions._mark`):
+    "asked" the question's note, "reminder" and "ended" KOLONİ's later notes of it, "line" its chat
+    line where it was never put to the Orchestrator. `row`: its Talk row; `outcome` once it ended -
+    on any of its notes -, and `answer_row` the answer's Talk row, once the asker's ask_user
+    returned with it."""
+
+    part: Literal["asked", "reminder", "ended", "line"]
+    asker_id: str
+    text: str
+    options: list[str] = []
+    row: str | None = None
+    outcome: Literal["answered", "unanswered", "in_reply"] | None = None
+    answer_row: str | None = None
+
+
 class MessageOut(Out):
     """One message of a chat as the API gives it; `role` says whose it is."""
 
@@ -719,6 +738,8 @@ class MessageOut(Out):
     checked: list[CheckedRow] | None = None
     # ...and the passes of KOLONİ's checks; None for every other message, and an older one.
     passes: list[CheckedPass] | None = None
+    # KOLONİ's note or line of a sub-agent's question to the Orchestrator; None for every other.
+    question: QuestionNoteOut | None = None
 
 
 class ToolCallOut(Out):
@@ -2038,7 +2059,10 @@ class QuestionOut(Out):
     options: list[str]
     # KOLONİ's own question, not the agent's: leave for a tool; its options are the only answers.
     leave: bool
-    status: Literal["pending", "answered", "cancelled", "interrupted", "superseded", "parked"]
+    # "went_on": the Orchestrator's own question, unanswered in Settings' minutes - it went on.
+    status: Literal[
+        "pending", "answered", "cancelled", "interrupted", "superseded", "parked", "went_on"
+    ]
     answer: str | None
     created_at: datetime
     answered_at: datetime | None
@@ -2527,7 +2551,9 @@ class RecipeStep(Shut):
     # "done": its agents say they are; "no_findings": a review that leaves no finding.
     done_when: Literal["done", "no_findings"] = "done"
     if_fails: Literal["ask", "stop"] = "ask"
-    # The user is asked to approve its work before the recipe goes on.
+    # Ask the Orchestrator: its runner asks the Orchestrator (ask_user) to approve its work before
+    # the next step; the Orchestrator answers from the user's words or asks them. (The key keeps
+    # its old name, "Ask me": saved recipes read as they were, no migration.)
     ask_me: bool = False
     # The group it runs in, at the same time as the group's other steps.
     group: NodeId | None = None
