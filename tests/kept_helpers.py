@@ -1,7 +1,8 @@
 """Helpers many tests share, moved here from the team and recipe tests when those went (0.2.1)."""
 
+from app.toolbox import web
 from tests.test_chat_flow import text
-from tests.test_spawn import call, role_id
+from tests.test_spawn import call, names, role_id
 from tests.test_tier_scenarios import ORIGIN
 
 # What the app's own page sends (`require_own_origin`).
@@ -37,6 +38,28 @@ def answer(client, question, word):
         f"/api/questions/{question['id']}/answer", json={"answer": word}, headers=OWN
     )
     assert said.status_code == 200, said.text
+
+
+def offered_to(model, name):
+    """The tools offered at the first step of the agent of this name."""
+    at = next(
+        i
+        for i, sent in enumerate(model.calls)
+        if f"Your name here is {name}." in str(sent[0]["content"])
+    )
+    return names(model.tool_args[at] or [])
+
+
+def fake_search(monkeypatch, *urls):
+    """Web search answered with `urls`, no network; what was asked, in order."""
+    asked: list[dict] = []
+
+    async def results(query, search_url, order, spent=None, agy=False, paid=True):
+        asked.append({"query": query, "paid": paid})
+        return "Fake", [{"title": u, "url": u, "snippet": ""} for u in urls], ""
+
+    monkeypatch.setattr(web, "results", results)
+    return asked
 
 
 def agent(snap, name):

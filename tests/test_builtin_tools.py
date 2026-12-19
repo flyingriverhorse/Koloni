@@ -4,20 +4,22 @@ alone, nothing changes."""
 
 from app.db.models import Flag
 from app.teams.roles import SWITCHABLE, tools_off
-from tests.kept_helpers import OWN
+from tests.kept_helpers import OWN, fake_search, offered_to
 from tests.test_attachment_agents import send, step, told_of_files
 from tests.test_attachments import attach
 from tests.test_chat_flow import text
 from tests.test_claude_native import claude_app  # noqa: F401  (a fixture)
 from tests.test_claude_native import start as claude_start
-from tests.test_experts_answering_scenarios import SEARCHING
-from tests.test_experts_research_scenarios import RESEARCHER, fake_search
-from tests.test_experts_work_scenarios import offered_to
+from tests.test_experts_scenarios import EXPERT
 from tests.test_knowledge_page import expert
 from tests.test_native_agent import native_app  # noqa: F401  (a fixture)
 from tests.test_native_agent import start as codex_start
 from tests.test_spawn import begin, spawn
 from tests.test_usage_scenarios import began
+
+# An expert that searches the web while it answers; one that learns from a search.
+SEARCHING = {**EXPERT, "knowledge": {**EXPERT["knowledge"], "search_answering": True}}
+RESEARCHER = {**EXPERT, "knowledge": {"topic": "Pay", "sources": ["research: pay webhooks"]}}
 
 
 def names(tools):
