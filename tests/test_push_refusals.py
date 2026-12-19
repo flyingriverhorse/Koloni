@@ -262,3 +262,29 @@ def test_a_line_shows_no_control_character_of_a_name():
     record = {"verdict": "refuse", "why": "y\nz", "refused_push": bad, "not_pushed": True}
     said = push_ask.not_pushed([(record, False)])
     assert said is not None and "\u2028" not in said and "\n" not in said, said
+
+
+# --- k-push-2 security review M1: a push names every file the branch rule calls a secret ---------
+
+
+def test_a_push_names_to_the_judge_every_file_a_branchs_commit_calls_a_secret(tmp_path):
+    # (KOLONİ's own commit takes token.json since 0.2.1: the push question is shown it, as take_in's
+    # pull request names it - `is_secret` alone named id_rsa and lib/.env)
+    from app.agent.git_tool_mixin import _secret_in_push
+
+    def run(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    run("init", "-q", "-b", "main")
+    run("config", "user.email", "a@b.c")
+    run("config", "user.name", "t")
+    # (.env.example too: `is_secret` reads every part's name, as take_in's pull request does)
+    names = [".env.example", "config/token.yaml", "id_rsa", "lib/.env", "secrets/db.txt"]
+    names += ["token.json"]
+    for name in [*names, "a.py"]:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x\n")
+    run("add", "-A")
+    run("commit", "-q", "-m", "all")
+    to = {"remote": "origin", "to": "", "publish": True}
+    assert _secret_in_push(tmp_path, to, None, "HEAD") == names

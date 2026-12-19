@@ -43,7 +43,7 @@ def secrets_written(tree, commit=False):
         git(tree, "-c", "user.email=a@b.c", "-c", "user.name=agent", "commit", "-q", "-m", "mine")
 
 
-def nowhere_a_model_or_a_record_sees(client):
+def nowhere_a_model_or_a_record_sees(client, cid):
     """The value of a file named as a secret, now on the agent's branch (k-push-2 (6)): in no
     message, tool call, card or model call - names only (its card's rows show no text of it)."""
     model = model_of(client)
@@ -55,10 +55,11 @@ def nowhere_a_model_or_a_record_sees(client):
             for m in session.query(Merge).all()
         ]
     said += [json.dumps(calls, default=str) for calls in model.calls_of.values()]
+    said += [json.dumps(client.get(f"/api/conversations/{cid}").json())]  # (what the page reads)
     assert not [one for one in said if SECRET in one]
 
 
-def coder_with_a_sample_env(project_dir, make_client, lead):
+def coder_with_a_sample_env(project_dir, make_client, lead, name="lib/.env"):
     """The live scenario of k-push-2 (6): a Coder writes lib/config.js and a test, and a sample
     lib/.env on disk (a command of its own, never KOLONİ's write tool) - none of it committed by
     the agent. Returns the client, the chat's id and the run's."""
@@ -71,13 +72,21 @@ def coder_with_a_sample_env(project_dir, make_client, lead):
     client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
     held.wait_partial()
     tree, _branch = tree_of(client)
-    (Path(tree) / "lib" / ".env").write_text(f"PORT=3000\nKEY={SECRET}\n")
+    place = Path(tree) / name  # (by `is_secret`, or the branch rule's alone: token.json)
+    place.parent.mkdir(parents=True, exist_ok=True)
+    place.write_text(f"PORT=3000\nKEY={SECRET}\n")
     held.release()
     return client, cid, run_id
 
 
+# (`is_secret`'s name, and two only the branch rule knows - `secret_in_branch`: M1 of k-push-2's
+# security review, the card's diff of token.json held its refresh token)
+NAMED = ["lib/.env", "token.json", "secrets/db.txt"]
+
+
+@pytest.mark.parametrize("name", NAMED)
 def test_a_secret_named_file_the_agent_left_uncommitted_is_told_once_then_taken_in(
-    make_client, wait_run, project_dir
+    make_client, wait_run, project_dir, name
 ):
     # (k-push-2 (6), live: KOLONİ's own commit held lib/.env back, the card became the user's
     # alone and the spawn said "take_in cannot put it in this turn" - though the owner decided
@@ -85,21 +94,25 @@ def test_a_secret_named_file_the_agent_left_uncommitted_is_told_once_then_taken_
     from app.agent.take_in_texts import NAMED_FACT, NAMED_TOLD, WAITS_FOR_USER
 
     lead = [WAITED, take(id="t"), take(id="t2"), text("in")]
-    client, cid, run_id = coder_with_a_sample_env(project_dir, make_client, lead)
+    client, cid, run_id = coder_with_a_sample_env(project_dir, make_client, lead, name)
     wait_run(client, cid, run_id, 60)
     spawned = result_of(model_of(client), "s")
     assert WAITS_FOR_USER not in spawned, spawned
-    assert NAMED_FACT.format(files="lib/.env") in spawned, spawned
+    assert NAMED_FACT.format(files=name) in spawned, spawned
     first, second = result_of(model_of(client), "t"), result_of(model_of(client), "t2")
-    assert NAMED_TOLD.split("{files}")[0] + "lib/.env" in first, first
+    assert NAMED_TOLD.split("{files}")[0] + name in first, first
     assert second.startswith("MERGED "), second
     assert "TWO-agent" in (project_dir / "lines.txt").read_text()
-    assert (project_dir / "lib" / "config.js").exists() and (project_dir / "lib" / ".env").exists()
-    nowhere_a_model_or_a_record_sees(client)
+    assert (project_dir / "lib" / "config.js").exists() and (project_dir / name).exists()
+    nowhere_a_model_or_a_record_sees(client, cid)
 
 
-def test_the_chat_row_counts_a_secret_named_file_that_waits(make_client, wait_run, project_dir):
-    client, cid, run_id = coder_with_a_sample_env(project_dir, make_client, [WAITED, text("x")])
+@pytest.mark.parametrize("name", NAMED)
+def test_the_chat_row_counts_a_secret_named_file_that_waits(
+    make_client, wait_run, project_dir, name
+):
+    lead = [WAITED, text("x")]
+    client, cid, run_id = coder_with_a_sample_env(project_dir, make_client, lead, name)
     wait_run(client, cid, run_id, 60)
 
     def landed():
@@ -108,9 +121,9 @@ def test_the_chat_row_counts_a_secret_named_file_that_waits(make_client, wait_ru
 
     until_true(landed, 20)
     (line,) = landed()
-    assert line.startswith("Not in the project yet: ") and "lib/.env" in line, line
+    assert line.startswith("Not in the project yet: ") and name in line, line
     assert "lib/config.js" in line, line
-    nowhere_a_model_or_a_record_sees(client)
+    nowhere_a_model_or_a_record_sees(client, cid)
 
 
 @pytest.mark.parametrize("how", ["take_in", "woken"])

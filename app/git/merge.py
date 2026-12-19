@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from app import git as core
-from app.workspace import far_or_device, in_scratch, is_secret
+from app.workspace import far_or_device, in_scratch, is_secret, secret_in_branch
 
 
 def merge_file(
@@ -723,7 +723,9 @@ def branch_diffs(
     """Each of these files' diff from where the project's branch and `branch` parted.
     Or, `at`, from that commit (the snapshot it began from, so the user's own uncommitted work is
     not the branch's). Each is taken as a look takes one (`diff_at`): no filter, textconv or
-    external diff - and none of a secret by its name (`is_secret`). `paths`: files, as
+    external diff - and none of a secret by its name (`is_secret`, and the branch rule's:
+    `secret_in_branch` - token.json, secrets/db.txt, which KOLONİ's own commit takes since 0.2.1,
+    as `branch_rows._written` keeps none on record). `paths`: files, as
     `branch_look` lists them. Refused as `repository`."""
     git, _folder = core.repository(project)
     off = core._no_filters(project, git, core.SHORT_SECONDS)
@@ -731,7 +733,7 @@ def branch_diffs(
     ref = branch if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", branch) else f"refs/heads/{branch}"
     found = {}
     for path in paths:
-        if is_secret(path):
+        if is_secret(path) or secret_in_branch(path):
             continue
         code, out, _said = core._in(
             project,
