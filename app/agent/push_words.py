@@ -83,8 +83,9 @@ def read(
     but the user's answer to the Orchestrator's own question, which may ask wherever it stands
     (`push_ask.answered`), of the message being answered where it was given in `run_id`'s answer
     or in one of `chain` (a woken answer's chain: its head, each answer its reports woke -
-    `JudgeMixin._push_words`)."""
-    items = _once(
+    `JudgeMixin._push_words`) - or in the plan whose request `run_id` (or one of `chain`) carries
+    (`_once`: the request reads as typed in that plan's turn, so do the answers given in it)."""
+    items, planned = _once(
         [
             (
                 at,
@@ -100,9 +101,11 @@ def read(
             )
             for row in _rows(session, cid)
             for id_, turn, typed, pasted, content, status, at, by_user, _click in [row]
-        ]
+        ],
+        {run_id, *chain},
     )
-    items += [(at, id_, parts, None) for at, id_, parts in _others(session, cid, run_id, chain)]
+    now = [*chain, *planned]
+    items += [(at, id_, parts, None) for at, id_, parts in _others(session, cid, run_id, now)]
     kept, size, short = [], 0, False
     for item in sorted(items, key=lambda one: (one[0], one[1]), reverse=True):
         # (the Orchestrator's question beside their answer is a model's words: it counts nothing)
@@ -130,12 +133,13 @@ def read(
     return said, short
 
 
-def _once(items: list) -> list:
+def _once(items: list, turns: set[str]) -> tuple[list, list[str]]:
     """`read`'s messages with an approved plan's work's (`Run.users_click`: its `typed` the request
     the plan answers, `runs.start_work`) read once, where the request was typed: at the time of the
     newest message of a turn of theirs before it that says the same - that one left out -, so what
-    they answered the planner after it ("no, don't push") stays after it, as it came."""
-    out, gone = list(items), set()
+    they answered the planner after it ("no, don't push") stays after it, as it came. And the
+    turns of the messages left out for a work of `turns`: the plans whose request it carries."""
+    out, gone, planned = list(items), set(), []
     for i, (at, id_, parts, row) in enumerate(items):
         if row is None or not row[8] or row[2] is None:
             continue
@@ -154,7 +158,8 @@ def _once(items: list) -> list:
         if asked:
             when, j = max(asked)
             out[i], gone = (when, id_, parts, row), gone | {j}
-    return [one for j, one in enumerate(out) if j not in gone]
+            planned += [items[j][3][1]] if row[1] in turns else []
+    return [one for j, one in enumerate(out) if j not in gone], planned
 
 
 def timeline(session, cid: str) -> list[push_ask.Said]:

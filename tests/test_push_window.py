@@ -216,13 +216,24 @@ def test_a_no_to_the_planners_question_before_approval_still_holds(make_client, 
     client, cid, work = _planned(make_client, project_dir)
     with client.app.state.session_factory() as session:
         said, _short = push_words.read(session, cid, work)
-    # (the request where it was typed, the "no" after it: never asked again by the approval)
-    assert [one.text for one in said] == [REQUEST, NO], said
+    # (the request where it was typed, the "no" after it: never asked again by the approval. The
+    # planner is the Orchestrator of the plan's turn: the "no" is the user's own word beside its
+    # question - k-push-2 G103 - of the same request's work, as the request is: being answered)
+    assert [(one.text, one.when) for one in said] == [
+        (REQUEST, "now"),
+        ("Push it too?", ""),
+        (NO, "now"),
+    ], said
+    assert [one.answer for one in said] == [False, False, True] and said[1].asked, said
 
 
 def test_the_plans_request_is_read_once(make_client, project_dir):
     client, cid, work = _planned(make_client, project_dir)
     with client.app.state.session_factory() as session:
         said, _short = push_words.read(session, cid, work)
-    assert [(one.text, one.when) for one in said if one.asks] == [(REQUEST, "now")], said
+    # (the request once - neither the plan's message beside the work's, nor inside the question)
+    assert [(one.text, one.when) for one in said if one.asks and not one.answer] == [
+        (REQUEST, "now")
+    ], said
     assert [one.text for one in said].count(REQUEST) == 1, said
+    assert not any(REQUEST in one.text for one in said if one.asked or one.answer), said
