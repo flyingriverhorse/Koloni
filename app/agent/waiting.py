@@ -372,12 +372,14 @@ def commits_not_yours(
             return None  # (where the answer began is not in the reflog: nothing to tell from)
         span = f"{head}..HEAD" if head else "HEAD"
         code, out, _said = git._in(root, exe, "rev-list", "--no-merges", "-n", "200", span)
+        # (a commit with no parent - by git, not the reflog's word: an amended first one is "amend")
+        roots = git._in(root, exe, "rev-list", "--max-parents=0", "HEAD")
     except git.Refused:
         return None
     kept = set(out.decode("ascii", "replace").split()) if code == 0 else set()
     # (oldest first; still in HEAD's history - not one taken back since)
     made = {sha: says.partition(": ")[2] for sha, says in reversed(since) if _a_commit(says)}
-    first = {sha for sha, says in since if says.startswith("commit (initial):")}
+    first = set(roots[1].decode("ascii", "replace").split()) if roots[0] == 0 else set()
     writes = own_writes(factory, cid)
     lines = []
     for sha in [one for one in made if one in kept and one not in koloni][:MOST_COMMITS]:

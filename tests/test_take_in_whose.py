@@ -573,8 +573,10 @@ def test_a_hold_take_in_lets_go_still_reads_on_the_card_where_another_hold_keeps
     assert card_words in (merge["branch"]["note"] or ""), merge["branch"]
 
 
-def test_a_repositorys_first_commit_is_taken_back_the_way_that_exists(tmp_path, monkeypatch):
-    # (`git reset --soft <sha>~1` has no `~1` to go to for the first commit)
+@pytest.mark.parametrize("way", ["commit", "amend"])
+def test_a_repositorys_first_commit_is_taken_back_the_way_that_exists(tmp_path, monkeypatch, way):
+    # (`git reset --soft <sha>~1` has no `~1` to go to for the first commit - nor for a first one
+    # amended, which the reflog says as "commit (amend)")
     folder = tmp_path / "first"
     folder.mkdir()
     for args in (
@@ -587,6 +589,8 @@ def test_a_repositorys_first_commit_is_taken_back_the_way_that_exists(tmp_path, 
     (folder / "a.txt").write_bytes(b"a\n")
     run(folder, "add", "-A")
     run(folder, "commit", "-qm", "First")
+    if way == "amend":
+        run(folder, "commit", "-q", "--amend", "-m", "First again")
     monkeypatch.setattr(waiting, "own_writes", lambda _factory, _cid: {})
     monkeypatch.setattr(waiting, "whose", lambda *_args: "mixed")
     said = waiting.commits_not_yours(None, "c", folder, None, set())
