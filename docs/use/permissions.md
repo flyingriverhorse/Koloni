@@ -47,7 +47,7 @@ in the chat and on [Decided for you](decisions.md)), git, and **Stop**.
 | A command that keeps running, such as a dev server | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
 | A command that sends data off the machine (`scp`, a `curl` that posts data, …) | Card - a push goes on [one key](#two-keys-for-a-push) instead; any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
-| A push (`git push`, `git push -u origin feature/x`, a force push of it, a push to main, a tag, a delete, another remote by name) and a pull request | [One key](#two-keys-for-a-push), no card: it runs where your own words in the chat ask for this very push, as the judge model reads them - any judge model; refused, the agent told why, where it finds none; where the judge cannot look, an ordinary push of the branch runs on the Orchestrator's own reading and its record says so (a force push, main, a tag, a delete or another remote is refused). A push KOLONİ cannot read, a CLI's own push or one from an agent's copy is refused. Full auto's judge's switch does not touch it |
+| A push (`git push`, `git push -u origin feature/x`, another branch by its name, a force push - of main too -, a push to main, a tag, a delete, another remote by name) and a pull request | [One key](#two-keys-for-a-push), no card: it runs where your own words in the chat ask for this very push, as the judge model reads them - any judge model; refused, the agent told why, where it finds none; where the judge cannot look, an ordinary push of the branch runs on the Orchestrator's own reading and its record says so (a force push, main, a tag, a delete or another remote is refused). A push KOLONİ cannot read, a CLI's own push or one from an agent's copy is refused. Full auto's judge's switch does not touch it |
 | A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branch deleted by a line KOLONİ cannot read (`git push origin :x`) | Card - a force push or a delete KOLONİ reads goes on [your sentence that names it](#two-keys-for-a-push) |
 | A delete KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Runs |
 | A command handed to a shell (`cmd /c`, `powershell -c`, `sh -c`) | Runs, unless Full auto's judge finds it risky; a card where what it runs deletes, sends or is asked at every level |
@@ -945,7 +945,7 @@ The same table holds whether you are there or not: work you leave running meets 
 | Command | Full auto, the judge on | Full auto, the judge off |
 |---|---|---|
 | A secret or a token, `.koloni/`, a file that steers agents (but an append by redirection, `echo … >> AGENTS.md`: the last row), git's settings, the filter driver, a send off this machine (but a push), a delete out of the project, a stop by name past the plain one in the project, a line KOLONİ cannot read | Card | Card |
-| A push KOLONİ reads - of your branch, a force push of it, to main, a tag, a delete, another remote ([which](#a-push-of-your-feature-branch)) - and a pull request | [One key](#two-keys-for-a-push): the push question's yes runs it, its no refuses it and tells the agent why; where the judge cannot look, an ordinary push of the branch runs on the Orchestrator's own reading, said on its record (a force push, main, a tag, a delete or another remote is refused) | Card |
+| A push KOLONİ reads - of your branch or another by its name, a force push (of main too), to main, a tag, a delete, another remote ([which](#a-push-of-your-feature-branch)) - and a pull request | [One key](#two-keys-for-a-push): the push question's yes runs it, its no refuses it and tells the agent why; where the judge cannot look, an ordinary push of the branch runs on the Orchestrator's own reading, said on its record (a force push, main, a tag, a delete or another remote is refused) | Card |
 | A push KOLONİ cannot read (`--mirror`, `--all`, `HEAD:main`, `refs/heads/main`, a chain), one in a sub-folder, a CLI's own push, one from an agent's working copy | Refused, the agent told why (use the git tool's push; an agent's work goes out by `take_in`) | Card |
 | Reading, ordinary work | Runs | Runs |
 | A plain delete or throw-away in the folder ([above](#what-the-judge-decides-in-place-of-the-list)) | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me) | Card |
@@ -976,22 +976,25 @@ to 0.2.0 its **fine** was the first of two keys), and its switch does not touch 
 question is asked all the same.
 
 Which lines - one line, nothing else on it: `git push`, `git push origin`, `git push origin <branch>`,
-`git push -u origin <branch>` (or `--set-upstream`) and `git push origin HEAD`, where `<branch>` is the
-branch checked out, never a name git may read as another ref (`heads/main`, `refs/heads/x`); a force
-push of it (`git push --force-with-lease origin <branch>`, `-f`, `--force`; a lease's value of that very
+`git push -u origin <branch>` (or `--set-upstream`) and `git push origin HEAD`, where `<branch>` is any
+branch of the project's by its name - the one checked out, or another (`git push origin main` from
+`feature/x`): that branch is what is read, its commits, its scan and origin's ref of it, and the
+question is told it is not the branch open in the project ("open in the project: "feature/x" - this
+push sends another branch, "main""), so a bare "push it" does not cover it -, never a name git may
+read as another ref (`heads/main`, `refs/heads/x`); a force
+push of a branch, main or master too (`git push --force-with-lease origin <branch>`, `-f`, `--force`; a lease's value of that very
 branch, `--force-with-lease=<branch>:<sha>` or `=refs/heads/<branch>:<sha>` with a sha of 7 hex characters or
 more (a shorter one is not read), is read as the plain lease -
 KOLONİ's own push leases on what origin holds as it looks - and refused, as git would refuse it as
 stale, where origin's branch is not at that commit: "origin's <branch> is not at the commit the line
 leases on - git would refuse such a push as stale: fetch, look at what origin holds now, and push again"); `git push [-u] origin main`;
-and a delete, a tag and a branch to another remote in the shapes [below](#two-keys-for-a-push). A force
-push of main or master is read in no form: push it yourself. Any other
+and a delete, a tag and a branch to another remote in the shapes [below](#two-keys-for-a-push). Any other
 push line is refused, the agent told the forms KOLONİ reads (or the git tool's push, which never
 forces) and that a line in one of them is then asked as any push - never "do not push another way"
 beside it, which once made a model stop though the push was asked for by name: `--tags`,
 `--follow-tags`, `--all`, `--mirror`, `--prune`, a push option (`-o`), `--receive-pack`, `--repo`,
-`--no-verify`, git told something before `push` (`git -c …`), another branch than the one checked
-out, a ref (`HEAD:main`, `refs/tags/v1`), an address, a chain, a quote or a variable - and a push in a
+`--no-verify`, git told something before `push` (`git -c …`), a branch sent to another name
+(`feature/x:main`), a ref (`HEAD:main`, `refs/tags/v1`), an address, a chain, a quote or a variable - and a push in a
 sub-folder. A refusal that says how to send the push (a line not read, a CLI's own push, origin ahead,
 git's settings or the branch moved while KOLONİ looked) tells the agent only that; one for a hold
 of KOLONİ's own (a secret in a commit) or the judge's no tells it not to push another way.
@@ -999,7 +1002,9 @@ of KOLONİ's own (a secret in a commit) or the judge's no tells it not to push a
 Before the question is asked, and again once it said yes, KOLONİ looks at the repository; any of these
 refuses the push, saying why:
 
-- HEAD is on no branch, or the line names a branch that is not the one checked out;
+- HEAD is on no branch for a bare `git push` (the agent is told to name the branch:
+  `git push origin <branch>`), or the line names a branch this project does not have (a tag goes as
+  `git push origin tag <tag>`) - each said as its one reason;
 - git's settings send it elsewhere or send more: no `remote.origin.url` in them (git would read origin
   from an old `.git/remotes` or `.git/branches` file), the branch's upstream is another branch (one
   made with `git switch -c <name> origin/main` tracks main: the refusal says to make it with
@@ -1020,7 +1025,10 @@ refuses the push, saying why:
 - a secret KOLONİ knows - one you gave on a card in this message's work, a key it keeps, a secret of its environment -
   is in a commit the push sends, its message or a file it writes. What the push sends is counted
   against what origin itself says it holds (asked as a push would ask it), never a branch git keeps of
-  origin's here; origin that does not answer, or more than 50 commits to send, refuses it too - and so
+  origin's here. Every commit it sends is looked at; a push of more than 50 is no longer refused for
+  that (since 0.2.1: the question shows the count, "it sends 73 commits in all - the newest 10 are
+  listed above"), but past 500 - read one by one, some 30 s - "it sends more than 500 commits: KOLONİ
+  cannot scan them all for secrets" refuses it. Origin that does not answer refuses it too - and so
   does origin's branch at a commit this project never fetched: "origin's main has commits this
   project does not have - fetch first, then merge or rebase, and push again" (git would refuse such
   a push itself); for a branch not on origin yet, where origin's main is such a commit, "origin's
@@ -1028,7 +1036,8 @@ refuses the push, saying why:
   first, and push again". Before 0.2.1 both said "origin holds none of the branch, main, master or
   its default branch here", which a model read as "origin has no main". A force push over a commit
   on origin's branch this branch never held (a teammate's, fetched or not, by the branch's own
-  reflog) is refused;
+  reflog) is refused - main's too: a force push of main never overwrites a commit main here never
+  held;
 - the branch or its commit moved while the question was asked - KOLONİ looks again just before it
   sends.
 
@@ -1047,11 +1056,12 @@ request its provider refuses is a failed one).
 the judge answers - not where its quote stands, not which message it is of, not whether the kind of
 push matches. What KOLONİ does is show the judge, mechanically, the facts it cannot know itself:
 
-- **the push**: its branch, where it goes (the remote's name and the address git resolves, origin's
+- **the push**: its branch - and, where it is not the branch open in the project, which one is
+  ("open in the project: "feature/x" - this push sends another branch, "main"") -, where it goes (the remote's name and the address git resolves, origin's
   too - as JSON, so no address reads as a line of KOLONİ's), what
   kind it is - a force push, a push to main, a delete, a tag, another remote, each said with what a
   plain "push it" does not ask for ("A plain "push it" asks for no force push.") -, the subjects of
-  the commits it sends, the files under `.github` among them (GitHub may run those by itself as
+  the commits it sends (the newest 10; where it sends more, how many in all), the files under `.github` among them (GitHub may run those by itself as
   workflows) and the files named like secrets it sends (`.env`, `id_rsa`, a `.pem`: a plain "push
   it" does not ask to publish one, a sentence naming that very file does; at most 20 named, "and N
   more" after them; the row and Decided for you name what was sent, and nothing is refused for them
@@ -1117,14 +1127,20 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   through another tool; say in your answer that the work is ready to push, and the user can ask for
   it in a new message." As in a Claude Code session, that is told, not enforced. Where the push is of
   a kind a plain "push it" does not ask for and no sentence asked for it, the why says what you would
-  say: "the user did not name main as where it goes: they can say "push it to main"". Its row says "Not
+  say, as the judge's reading: "it read no sentence of theirs naming main as where it goes: the user
+  can say "push it to main"" - for a force push the branch by its name ("force push feature/x"; a
+  bare "Force push it." after another topic was once read as of another branch). The judge's own
+  answer - its quote, why and the kinds it read named - is kept on the refused command's record
+  (`judge_said`), as a yes's is, so a wrong no can be seen and counted. Its row says "Not
   pushed: <why>". Ask for it in a new message and the next push is asked again. **At the answer's
   end KOLONİ says it itself**, once, in a line of its own that stays in sight beside the answer's
-  folded steps - whatever the model's answer says: "Not pushed: feature/login → origin - your
-  messages here did not ask for it. Ask for it in a new message to push it." - each push or pull
+  folded steps - whatever the model's answer says: "Not pushed: feature/login → origin - KOLONİ's
+  judge read no ask for it in your messages. Ask for it in a new message to push it." - each push or pull
   request refused in the answer and not sent after by a later push of the same, its reason in a few
-  words; for a push to main, a force push, a tag, a delete or another remote that no sentence asked
-  for by name: "… Ask for it in a new message, and name it there (for example: push it to main)."
+  words, said as the judge's reading; for a push to main, a force push, a tag, a delete or another
+  remote that no sentence asked for by name: "… - KOLONİ's judge read no ask naming main as where it
+  goes in your messages. Ask for it in a new message, and name it there (for example: push it to
+  main)."
   Only the judge's no ends so: a hold of KOLONİ's own says its reason alone ("Not pushed: main →
   origin - origin's main has commits this project does not have - fetch first, …."), which a new
   message would not change. A push whose line KOLONİ did not read (or a CLI's own) names no branch:
@@ -1305,8 +1321,9 @@ decides it ("force", "zorla", "main" were one, wrong in every other language); t
 
 | The push | The lines KOLONİ reads as it | Your sentence asks for | Since 0.2.1 |
 |---|---|---|---|
-| A force push of your feature branch | `git push --force-with-lease origin <branch>` (`-f`, `--force`) | a force push ("Force push it.", "zorla push'la") | goes on its one key |
-| A push to `main`, `master` or origin's default branch | `git push [-u] origin main` | that push ("Push it to main.", "main'e push'la") | goes on its one key |
+| A force push of a branch | `git push --force-with-lease origin <branch>` (`-f`, `--force`) | a force push ("Force push it.", "zorla push'la") | goes on its one key |
+| A push to `main`, `master` or origin's default branch | `git push [-u] origin main` - from any branch: main is what is sent | that push ("Push it to main.", "main'e push'la") | goes on its one key |
+| A force push of `main` or `master` | `git push --force-with-lease[=main[:<sha>]] origin main` (`-f`, `--force`) - sent as KOLONİ's own lease on what origin's main held as it looked, never a bare force; refused where origin's main is a commit main here never held, a commit it sends holds a secret, the lease's commit is not origin's, or the judge cannot look | both, in your words ("Point main at this commit and force push main."); a force push alone or main alone is no | goes on its one key (since 0.2.1; before, read in no form) |
 | A delete of a remote branch | `git push <remote> --delete <branch>` (`-d`) - never of main, master, origin's or that remote's default branch, only of a branch the remote holds and not the one its own HEAD names, and only where its tip is a commit you have fetched (else refused: "it holds commits you have not fetched"); sent with that tip as git's expected old value (`--force-with-lease=<branch>:<tip>`), so a branch moved since is refused by git, not deleted | that delete ("Delete feature/x on origin.", "Lösch den Branch feature/x auf origin.") | goes on its one key |
 | A tag | `git push <remote> tag <t>`, `git push <remote> refs/tags/<t>` - a tag held here, its commits looked at for a secret as a branch's | that tag ("Tag it v1.2.0 and push the tag.") | goes on its one key |
 | A branch to another remote | `git push [-u] [-f] <remote> <branch>`, the remote configured by that name, the branch checked out (the git tool's push to a branch's upstream there too) - never a force push of main; something of that remote fetched here, so what it lacks is known | that remote ("Push feature/login to upstream.") | goes on its one key - the question shows the remote's name and the address git resolves (a password, a token or a query shown as `***`) |

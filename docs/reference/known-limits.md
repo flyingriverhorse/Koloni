@@ -493,8 +493,9 @@ messages.
       project's branch by your own hand in that moment is not seen. Once the question said yes,
       KOLONİ asks origin what it holds, as the push would - a network request, and origin's own time
       limit. A push that changes git's settings (`git push -u`, a branch made to track one) makes the
-      next push of that answer refused; so does a push of more than 50 commits, or an origin that
-      holds none of the branch. A push on your
+      next push of that answer refused; so does a push of more than 500 commits (each is looked at
+      for a secret one by one: more cannot be in an answer's time - since 0.2.1 a push of 51 to 500
+      is asked, its count shown to the judge), or an origin that holds none of the branch. A push on your
       word runs with the repository's hooks (husky's, Git LFS's), as a card's Run does. Each answer at Full auto in a repository begins with a few more git
       calls (what a push goes by is read then).
     - Its short way for ordinary work is a small table (test runners, compilers and checkers, local
