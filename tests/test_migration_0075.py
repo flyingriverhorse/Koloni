@@ -34,7 +34,7 @@ def test_a_chats_team_becomes_its_manual_row_and_comes_back_going_back(tmp_path)
                 (cid, team, AT, AT),
             )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0232")  # (0233 takes the teams and recipes away)
 
     with sqlite3.connect(db) as conn:
         modes = dict(conn.execute("SELECT id, teams_mode FROM conversations"))

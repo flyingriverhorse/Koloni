@@ -77,7 +77,7 @@ def test_a_recipe_of_the_users_own_keeps_the_name(tmp_path):
             (AT, AT),
         )
 
-    command.upgrade(cfg, "head")
+    command.upgrade(cfg, "0232")  # (0233 takes the teams and recipes away)
 
     with sqlite3.connect(db) as conn:
         assert conn.execute(
