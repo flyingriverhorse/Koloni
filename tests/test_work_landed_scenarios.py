@@ -10,7 +10,7 @@ Contract:
 """
 
 from tests.conftest import over
-from tests.kept_helpers_b import by_call
+from tests.kept_helpers import by_call
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
 from tests.test_dal_takim import repo  # noqa: F401  (a fixture)

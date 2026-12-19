@@ -20,8 +20,7 @@ import pytest
 from app.config import load_settings
 from app.main import create_app
 from tests.fakes import ScriptedModel
-from tests.kept_helpers import OWN
-from tests.kept_helpers_b import by_call
+from tests.kept_helpers import OWN, by_call
 from tests.keyed import TestClient
 from tests.test_chat_flow import text
 from tests.test_copilot_agent import HEADLESS, SERVER
