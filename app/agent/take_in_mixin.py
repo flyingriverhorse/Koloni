@@ -15,9 +15,8 @@ No lifecycle of its own: a piece that waits for the Orchestrator IS a card of 0.
   the record says the Orchestrator did it, which files it brought in and the words it quoted, and
   the turn's Checked row says so as after the user's own click. Its `way` (0.2.1) does what the
   card's Merge, Open pull request or Discard does: a pull request past the git tool's own asking
-  of its push (`_pr_asked`), a discard that destroys nothing holding work (`_left_waiting`) - a
-  project that had chosen pull requests is told so in a sentence (`PR_WAY_TOLD`), nothing in code
-  holds it.
+  of its push (`_pr_asked`: the push question), a discard that destroys nothing holding work
+  (`_left_waiting`).
 A recipe's work is its team lead's branch, on one card (T2)."""
 
 import asyncio
@@ -43,12 +42,12 @@ from app.agent.take_in_texts import (
     HELD_CARD,
     HELD_THEIRS,
     IN_THE_WAY,
+    KEPT_TITLE,
     MARKED,
     MERGED,
     MERGED_NOTHING,
     MOVED_HOLDS,
     NAMED_CARD,
-    NAMED_THEIRS,
     NAMES_MORE,
     NO_FILE,
     NOT_ALONE,
@@ -67,6 +66,7 @@ from app.agent.take_in_ways import (
     _by_lead,
     _measured,
     _message,
+    _told_once,
     already,
     pr_shown,
 )
@@ -570,9 +570,12 @@ class TakeInMixin(TakeInWaysMixin):
                 else back or await self._marked(copy, look)  # (git's marks: never merged)
             )
             why = why or self._gone_said(state, unasked)
+            before = state.get("named_told")
+            if pr is None and unasked:  # (take_in's merge: the names told once - `_told_once`)
+                why = why or _told_once(state, state["named"], look["tip"], said.get("step"))
             if pr is not None:  # (take_in's: never off the branch the card was made for)
                 drift = look["drift"] if unasked else None
-                why = why or drift or _pr_held(state, pr, look, secret, unasked)
+                why = why or drift or _pr_held(state, pr, look, secret, said.get("step"), unasked)
             elif not (
                 why
                 or (why := blocked or look["drift"])
@@ -596,9 +599,11 @@ class TakeInMixin(TakeInWaysMixin):
                     )
                 except git.Refused as exc:
                     why = str(exc)
+        # (the names told to take_in are the Orchestrator's words: the card says them its own way)
+        fact = state.get("named_told") != before
         state.update(
             {key: look[key] for key in ("conflicts", "dirty", "tip")},
-            note=why or noted,
+            note=noted if fact else why or noted,
             # (How it began is the card's: a copy loaded from disk knows neither - F11, F13.)
             **{
                 **said_too,
@@ -1133,7 +1138,7 @@ class TakeInMixin(TakeInWaysMixin):
                 return WAITS.format(why=f"a pull request cannot be opened: {NOT_ON_GITHUB}")
             line = (branch["branch"], state.get("into"))
             return await self._pr_way(ctx, merge_id, name, said, steer, line, call_id, message)
-        told = {"message": message}
+        told = {"message": message, "step": self._step_of(call_id)}
         return await to_its_end(self._taken_kept(ctx, merge_id, name, said, steer, [], told))
 
     async def _taken_kept(
@@ -1200,6 +1205,8 @@ class TakeInMixin(TakeInWaysMixin):
             told = SENT.format(
                 url=commit.get("url"), branch=branch.get("name"), into=branch.get("into")
             )
+            if commit.get("pushed_title"):  # (a retry: the commit pushed the first time stays)
+                told += " " + KEPT_TITLE.format(title=commit["pushed_title"])
             stays = git.branch_tip(Path(ctx.root or ""), str(branch.get("name")))[0] is not None
             return f"{told} {STAYS_HERE}" if stays else told
         if not ours:
@@ -1285,15 +1292,17 @@ def waiting_branch(merge: Merge) -> dict | None:
     }
 
 
-def _pr_held(state: dict, pr: dict, look: dict, secret: list[str], unasked: bool) -> str | None:
+def _pr_held(
+    state: dict, pr: dict, look: dict, secret: list[str], step: str | None, unasked: bool
+) -> str | None:
     """Why a waiting branch's pull request is not opened on this click, as 0.1.13's card holds
     one: git did not say, a secret KOLONİ knows in what it would push, gh cannot open one - or,
     said once on the card and opened on the next click (the card keeps what it said:
     "asks_shown", "config_shown"), what `_pr_asks` says, or git's config changed since its work
     first began, or no record of it then. None: it may be opened. A file of it named as a secret
     for a push (`secret_in_push`: credentials.py, never a deletion) is said once too, by its
-    names (F12).
-    `unasked`: take_in's - each is said at every call: a model's next call is not the user's yes."""
+    names (F12); to take_in once by its tip, then the Orchestrator's to decide (`_told_once`).
+    `unasked`: take_in's - each other is said at every call: its next call is not the user's yes."""
     from app.agent import (  # (it imports this)
         BRANCH_SECRET,
         PR_CONFIG,
@@ -1310,10 +1319,13 @@ def _pr_held(state: dict, pr: dict, look: dict, secret: list[str], unasked: bool
     named = sorted(
         path for path, one in look["files"].items() if one != "D" and secret_in_push(path)
     )
-    shown = {} if unasked else state  # (take_in's: nothing said counts as said to the user)
-    if named and named != shown.get("named_shown"):
-        shown["named_shown"] = named
+    if unasked:  # (take_in's: told once, then the Orchestrator's to decide - `_told_once`)
+        if told := _told_once(state, named, look["tip"], step):
+            return told
+    elif named and named != state.get("named_shown"):
+        state["named_shown"] = named
         return PR_NAMED_SECRET.format(files=waiting.paths_said(named))
+    shown = {} if unasked else state  # (take_in's: nothing said counts as said to the user)
     if pr["asks"] and pr["asks"] != shown.get("asks_shown"):
         shown["asks_shown"] = pr["asks"]
         return pr["asks"]
@@ -1345,8 +1357,6 @@ def _users_why(state: dict) -> str | None:
     """Why a waiting branch's card is the user's alone, never take_in's (`_gone_said`)."""
     if held := state.get("held") or {}:
         return HELD_THEIRS.format(n=len(held))
-    if named := state.get("named"):
-        return NAMED_THEIRS.format(files=waiting.paths_said(named))
     return SECRET_THEIRS if state.get("secrets") else None
 
 

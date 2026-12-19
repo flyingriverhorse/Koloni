@@ -429,7 +429,8 @@ def test_the_gate_gives_the_lists_card_back(judging, monkeypatch, project_dir):
         "rm -rf ../build",
         "rm -rf .",
         "git clean -fdx",
-        "git push --force origin main",
+        # (`git push --force origin main` is no card since 0.2.1, nor the judge's: refused unasked -
+        # test_a_force_push_onto_main_your_words_allow_is_still_refused)
         "docker rm web",
         "rm -rf build && cat .env",
         "rm .claude/settings.json",
@@ -446,17 +447,20 @@ def test_what_is_asked_at_every_level_is_never_put_to_the_judge(
     assert asked["judged"] is None and judge.calls == [] and executor.started == []
 
 
-def test_a_force_push_your_words_allow_is_still_a_card(judging, wait_run, project_dir):
-    # (0.1.10: a git remote's branches overwritten: a card whatever your words say, no judge asked)
+def test_a_force_push_onto_main_your_words_allow_is_still_refused(judging, wait_run, project_dir):
+    # (a git remote's main overwritten, by a line KOLONİ does not read as a push it knows: refused
+    # whatever your words say - 0.2.1: no card -, no judge asked)
+    from app.agent.risk_judge_mixin import NOT_READ_PUSH
+
     rule = "You may force-push to main."
     client, _lead, judge, executor = judging(
         [cmd("git push --force origin main"), text("left")], [said("fine")], []
     )
     _, cid, run_id = begin(client, project_dir, "ship it", rules=rule)
-    asked = card(client, cid)
-    wait_run(client, cid, run_id)
-    assert asked["danger"] == "Overwrites or deletes branches on the git remote."
-    assert asked["judged"] is None and judge.calls == [] and executor.started == []
+    (ran,) = wait_run(client, cid, run_id)["commands"]
+    assert ran["danger"] == "Overwrites or deletes branches on the git remote."
+    assert (ran["status"], ran["judged"]["why"]) == ("refused", NOT_READ_PUSH), ran
+    assert judge.calls == [] and executor.started == []
 
 
 # --- where the judge does not decide: the list's card, as before -------------------------------

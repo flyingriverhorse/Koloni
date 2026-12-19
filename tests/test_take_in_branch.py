@@ -978,17 +978,13 @@ def test_take_in_merges_a_github_project_with_no_way_chosen(make_client, wait_ru
 
 
 @pytest.mark.parametrize("stored", ["pull_request", "merge", None])
-def test_a_pull_request_project_tells_the_orchestrator_a_sentence(
-    make_client, wait_run, repo, stored
-):
-    """0.2.0 (K5): a stored "pull_request" is no rule in code - the Orchestrator is told it, each
-    answer; "merge" and none say nothing."""
-    from app.agent.take_in_texts import PR_WAY_TOLD
-
+def test_a_stored_way_is_told_nothing(make_client, wait_run, repo, stored):
+    """0.2.0 (K5) told a stored "pull_request" as a sentence; 0.2.1 (gate (c)) reads it no more -
+    no screen showed it: the user's own message says how work goes out."""
     client, cid, run_id = pull_request_project(make_client, repo, [], finish_way=stored)
     wait_run(client, cid, run_id, timeout=LONG)
     system = model_of(client).calls_of["Lead"][0][0]["content"]
-    assert (PR_WAY_TOLD in system) == (stored == "pull_request")
+    assert "chose that this project's finished work goes in as pull requests" not in system
 
 
 def test_a_click_where_git_does_not_say_its_config_reaches_neither_gh_nor_origin(

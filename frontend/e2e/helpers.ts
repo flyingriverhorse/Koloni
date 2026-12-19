@@ -296,6 +296,14 @@ export async function steps(chat: Locator) {
   for (const summary of await chat.locator('details.turn-steps:not([open]) > summary').all()) await summary.click()
 }
 
+/** `row` in sight in the chat: a turn may end and fold its steps at any moment, so the folds are opened until it is. */
+export async function seeRow(chat: Locator, row: Locator, timeout = 20_000) {
+  await expect(async () => {
+    await steps(chat)
+    await expect(row.first()).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout })
+}
+
 /** The open chat's Project page (0.1.11), opened by ⚙ beside the folder button in a window over the chat: its form.
  *  Its ✕ (`closeProjectPage`) or Esc closes it. */
 export async function projectPage(page: Page) {

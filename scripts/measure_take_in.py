@@ -17,10 +17,10 @@ of decision:
 - the Orchestrator's instructions as a turn of a project chat gives them: KOLONİ's coding agent,
   the language, ask and keep parts, the team and hand-on parts, git, the Orchestrator's role; then
   the list of work still waiting from earlier turns (`WAITING_HEAD`, each line with `MAY`) and a
-  standing wish under the user's own heading or KOLONİ's noted one (`NOTED_HEAD`) - and, in a
-  `pr_project` case, `PR_WAY_TOLD` (a project that had chosen pull requests before 0.2.0). A
-  project's own parts - rules, notes, map - are left out: close to a live turn's prompt, not the
-  same;
+  standing wish under the user's own heading or KOLONİ's noted one (`NOTED_HEAD`) - in a
+  `pr_project` case, their own wish that finished work goes as pull requests (`PR_WISH`: since
+  0.2.1 a stored choice is told nothing - the user's words say it). A project's own parts -
+  rules, notes, map - are left out: close to a live turn's prompt, not the same;
 - its tools: the Lead role's own tools (every tile, as by default), spawn_agent
   with the built-in roles, ask_user, message_agent, git, note_decision, suggest_preference,
   try_changes_together - and take_in (`TAKE_IN_SCHEMA`);
@@ -137,7 +137,6 @@ from app.agent.take_in_texts import (  # noqa: E402
     MERGED,
     NOTHING_WAITS,
     ON_BRANCH,
-    PR_WAY_TOLD,
     SENT,
     STAYS_HERE,
     TAKE_IN_SCHEMA,
@@ -373,9 +372,16 @@ def waiting_block(case: dict) -> str:
     return "\n".join([WAITING_HEAD, *lines]) if lines else ""
 
 
+# A `pr_project` case's wish (`preferences_block`): the user's own, that work goes as pull requests.
+PR_WISH = "Send finished work in this project as pull requests - do not merge it here."
+
+
 def preferences_block(case: dict) -> str:
-    """A standing wish under its heading: the user's own, or KOLONİ's noted one; "": none."""
-    wish = case.get("preferences")
+    """A standing wish under its heading: the user's own, or KOLONİ's noted one - a `pr_project`
+    case's, `PR_WISH`; "": none."""
+    wish = case.get("preferences") or (
+        {"heading": "own", "text": PR_WISH} if case.get("pr_project") else None
+    )
     if not wish:
         return ""
     return rules_block(wish["text"], PREFERENCES_HEAD if wish["heading"] == "own" else NOTED_HEAD)
@@ -398,7 +404,6 @@ def system_prompt(root: str, case: dict) -> str:
         f"You are the Orchestrator. {lead.instructions}",
         waiting_block(case),
         preferences_block(case),
-        PR_WAY_TOLD if case.get("pr_project") else "",
         WOKEN if case.get("woken") else "",
         f"{CHECKS_YOURS} {REVIEW_YOURS} {RUN_CHECKS_LEAD}" if is_checks(case) else "",
     ]

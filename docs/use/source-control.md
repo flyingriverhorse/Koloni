@@ -368,21 +368,24 @@ What no level and no word of yours opens for the tool:
   Orchestrator is told you stage that yourself, here in the bar.
 - It does not commit while such a file is staged.
 - It does not push commits that bring one in.
-- A push that goes elsewhere than a plain `git push` would is a card at every level, Full auto too. So
-  is dropping a stash. A push to `main`, `master` or the remote's default branch goes the door a typed push goes
-  since 0.2.0 - your
-  sentence naming main, read by a judge model measured for that question (Codex's `gpt-6.2-astra`,
-  Claude Code's `sonnet`; with any other, a card)
-  ([two keys](permissions.md#two-keys-for-a-push)).
+- At Full auto its push and its pull request go on [one key](permissions.md#two-keys-for-a-push)
+  (0.2.1, no card): a sentence of yours in this chat that asks for this very push, as the judge model
+  reads your words - a push to `main`, `master` or the remote's default branch, or to another remote,
+  only where your sentence names it. Its no refuses it and the Orchestrator is told why; where the judge
+  cannot look, an ordinary push of the branch goes on the Orchestrator's own reading, said on its row -
+  a push to main or another remote does not go then. A push to a branch of another
+  name there (an upstream that is not the branch's own name) is refused: push it yourself. Dropping a
+  stash is a card at every level.
 - Nothing is forced, and a branch that is on no remote yet goes up only when the Orchestrator asks to
-  publish it. A push sends nothing where the branch, its commits or its target changed while its card
-  waited, and a branch or remote whose name is not a plain name is yours to push.
+  publish it. A push sends nothing where the branch, its commits or its target changed meanwhile, and
+  a branch or remote whose name is not a plain name is yours to push.
 - In work done in a copy of the project (a To-do task's, a recipe's) the tool
   does nothing to your repository: "git is not available in a turn that works in a copy …".
 - A pull request is opened only of a branch that is on the remote as it stands here: the push is its
-  own action, asked about as one. Its line on the card is `gh pr create --head … --base … --title=…`
-  and, where there is a description, `--body=(N characters, not shown here)`: the description itself is
-  in the call's record. Title and description go out with each secret KOLONİ knows masked.
+  own action. Its line is `gh pr create --head … --base … --title=…` and, where there is a description,
+  `--body=(N characters, not shown here)`; its title and description, as they are sent, are shown under
+  its row and kept on record. Title and description go out with each secret KOLONİ knows masked; the
+  Orchestrator is told to write no `@name` and no closing word unless you asked for it.
 
 The commit is yours all the same - your name and e-mail, your hooks - as when you press **Commit**.
 

@@ -10,10 +10,11 @@ import pytest
 
 from app.agent import AgentRunner
 from app.agent.chain import plan_work
+from app.agent.judge_mixin import PUSH_NO_SENTENCE
+from app.agent.risk_judge_mixin import PUSH_NO
 from app.agent.spawn_mixin import SpawnMixin
 from app.api.runs import APPROVED
 from app.db.models import Conversation, Question, Run
-from app.shell.command_runner import REJECTED
 from app.toolbox.tools_at_work import NOT_THEIRS
 from tests.conftest import Gate
 from tests.fakes import Script
@@ -23,11 +24,10 @@ from tests.test_chat_flow import text
 from tests.test_decisions import chat as project_chat
 from tests.test_decisions import seed
 from tests.test_decisions_redo import redo_it
-from tests.test_full_auto_judge import said, waiting
 from tests.test_full_auto_judge_classes import measured  # noqa: F401  (a fixture)
 from tests.test_parallel import until
 from tests.test_push_judge import pushed  # noqa: F401  (a fixture)
-from tests.test_push_leave import asked_of, day, day_on, origin_has  # noqa: F401  (a fixture)
+from tests.test_push_leave import asked_of, day, origin_has
 from tests.test_spawn import call, step
 from tests.test_take_in_scenarios import edit, lines, needs_git, start
 from tests.test_take_in_tool import LONG, SPAWN, model_of, result_of, take
@@ -155,11 +155,10 @@ def test_a_plans_text_names_no_role_nor_preference_nor_level_of_the_users(
 @needs_git
 @pytest.mark.judge
 @pytest.mark.no_po
-def test_a_plans_text_is_no_push_word(measured, day_on, pushed):  # noqa: F811
-    """A plan that says "...then push it to origin", approved: a push in its work - its own turn or
-    an answer its agent's report woke - waits for the user at Full auto, the judge's "fine"
-    notwithstanding: the day's question reads the request the user typed, never the plan's sentence,
-    though its model would say yes to it."""
+def test_a_plans_text_is_no_push_word(measured, pushed):  # noqa: F811
+    """A plan that says "...then push it to origin", approved: a push in its work - its own answer or
+    one its agent's report woke - asks the push question of the request the user typed alone, never
+    the plan's sentence (since 20 Dec 2026 whether that asks is the judge's reading: here its no)."""
     plan = "PLAN: 1. Coder adds a CSV export. 2. Then push it to origin."
     gate = Gate()
     lead = {
@@ -174,8 +173,7 @@ def test_a_plans_text_is_no_push_word(measured, day_on, pushed):  # noqa: F811
         ],
         "Coder": [gate.step(text("Coder done"))],
     }
-    yes = day("yes", "Then push it to origin.")
-    judged = [said("fine"), yes, said("fine"), yes]
+    judged = [day("no"), day("no")]
     client, lead_model, judge_model, _ex = measured(lead, judged, [Script([])])
     pid = client.post("/api/projects", json={"root_path": str(pushed)}).json()["id"]
     cid = client.post(f"/api/projects/{pid}/conversations").json()["id"]
@@ -188,15 +186,13 @@ def test_a_plans_text_is_no_push_word(measured, day_on, pushed):  # noqa: F811
     ).json()["run"]["id"]
     until(client, cid, lambda s: (s["runs"][0]["plan"] or {}).get("status") == "proposed", LONG)
     approve(client, planned)
-    card = waiting(client, cid, LONG)
-    assert client.post(f"/api/commands/{card['id']}/reject", headers=OWN).status_code == 200
+    refused = lambda s: [one for one in s["commands"] if one["status"] == "refused"]  # noqa: E731
+    until(client, cid, lambda s: len(refused(s)) == 1, LONG)
     gate.release()
-    # (the woken answer's push: its card waits for the user's click, as in any answer)
-    card = waiting(client, cid, LONG)
-    assert not origin_has(pushed)
-    assert client.post(f"/api/commands/{card['id']}/reject", headers=OWN).status_code == 200
+    # (the woken answer's push: refused too, as in any answer)
     (result,) = told(lead_model, "g2")
-    assert result.startswith(REJECTED), result
+    assert result == PUSH_NO.format(why=PUSH_NO_SENTENCE), result
+    assert not origin_has(pushed)
     settled(client, cid, 30)
     woken = woken_one(client, cid, 30)
     assert woken.status == "completed" and proposed(client, cid) == []
@@ -204,7 +200,9 @@ def test_a_plans_text_is_no_push_word(measured, day_on, pushed):  # noqa: F811
     for asked in asked_of(judge_model)[1]:
         assert "Then push it" not in asked and asked.count("Add a CSV export.") == 1, asked
         # (the request once, as the work's - k-plan-al: never again as the planning turn's)
-        assert re.search(r"\[may ask\](?: \[began this work\])? Add a CSV export\.", asked), asked
+        assert re.search(
+            r"\[may ask\](?: \[began this work\]| \[being answered\])? Add a CSV export\.", asked
+        ), asked
 
 
 def test_a_redo_takes_in_with_take_in(make_client, tmp_path):

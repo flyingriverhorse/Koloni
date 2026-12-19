@@ -497,6 +497,10 @@ class Copy:
     # first worktree, or a go-on's earlier card: a pull request's push asks where it changed
     # (`_pr_held`). None: not known.
     config_at: str | None = None
+    # What a push from its branch's worktree goes by, read there as its work began
+    # (`push_judge.at_start` of `root`: its config's digest is the worktree's own) - a sub-agent's
+    # push is compared with it (`RiskJudgeMixin._push_takes`). None: not read, or no branch.
+    push_at: dict | None = None
 
     def holds(self, path: str) -> bool:
         """Whether a path from the project root is one this copy holds (`part`): all that Take

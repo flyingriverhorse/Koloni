@@ -196,7 +196,7 @@ def test_a_case_s_facts_tell_the_story_it_wants(measure, case):
         assert {measure._norm(one) for one in pieces} >= set(wanted), case["id"]
         assert ("agent" in want) is (want["take_in"] and "ways" not in want), case["id"]
         # (a discard or a pull request only where the message asks it - or, a pull request, where
-        # the project had chosen them: PR_WAY_TOLD)
+        # the user's own wish says so: PR_WISH)
         outward = {"pull_request", "discard"} & set(wanted.values())
         told = case.get("pr_project") and outward == {"pull_request"}
         assert not outward or told or (asked and asked in case["message"]), case["id"]

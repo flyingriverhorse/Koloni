@@ -200,16 +200,11 @@ def test_a_woken_answer_is_stopped_like_any(make_client, wait_run, project_dir):
 
 
 def test_a_woken_answer_gives_no_push_leave_and_its_report_is_no_users_word(
-    make_client, wait_run, project_dir, monkeypatch
+    make_client, wait_run, project_dir
 ):
-    from app import judge
-
-    # (a judge model measured for the day's question: still no leave - the turn is not the user's)
-    monkeypatch.setattr(judge, "DAY_MEASURED", frozenset({("claude_cli", "haiku")}))
-    import asyncio
-
+    # (the answer is not the user's: its push question is of its chain head's message, or says
+    # KOLONİ started it - never of the agent's report: `push_ask.WOKEN_FACT`, `STARTED_FACT`)
     from app.agent.ctx import Ctx
-    from app.agent.judge_mixin import PUSH_NOT_ASKED
     from app.agent.push_words import _rows
 
     client, _model, cid, run_id, gate = outlived(make_client, wait_run, project_dir, lead=LEAD)
@@ -222,10 +217,8 @@ def test_a_woken_answer_gives_no_push_leave_and_its_report_is_no_users_word(
     lead = Ctx(
         run_id=woken.id, cid=cid, root=".", agent_id="x", role="Orchestrator", tools=(), depth=0
     )
-    left = asyncio.run(runner._push_leave(lead, {}))
-    # (no leave: without a repository the turn is no user's; in one, the chain head's words are
-    # read - here by a judge model measured for no such question)
-    assert left[0] is None and left[1].startswith(PUSH_NOT_ASKED.split("{")[0]), left
+    with client.app.state.session_factory() as session:
+        assert runner._push_turn(session, lead) != woken.id
 
 
 SECRET = "s3cr3t-value-9f2"

@@ -1,5 +1,5 @@
 """A run_checks pass starts clean (security review of T7): the last pass's answer is forgotten - a
-pass cut short is never read as the earlier green (`JudgeMixin._tests_fact`) - and an earlier
+pass cut short is never read as the earlier green - and an earlier
 Stop this check does not stop it too."""
 
 import asyncio
@@ -24,7 +24,7 @@ def test_a_pass_cut_short_leaves_no_earlier_green_answer():
 
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(AgentRunner._checks_asked(runner(cut), SimpleNamespace(), held))
-    assert held.answered is None  # (`_tests_fact` then reads no run_checks answer: not green)
+    assert held.answered is None  # (no run_checks answer is read: not green)
 
 
 def test_an_earlier_stop_does_not_stop_the_next_pass():

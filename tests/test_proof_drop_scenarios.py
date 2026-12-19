@@ -8,7 +8,6 @@ model and a scripted executor; every check is the Orchestrator's run_checks.
 Seen live (the reason): one chat's wanted revert took the suite from 196 to 184 and ended red, the
 count stayed 196 unclicked, and another chat that ADDED 7 tests was shown red, "5 removed"."""
 
-import json
 import subprocess
 import sys
 import time
@@ -358,32 +357,6 @@ def test_keep_n_as_the_counts_route_is_gone(make_client, wait_run, project_dir):
     assert client.post(f"/api/runs/{run_id}/green/keep", headers=OWN).status_code in (404, 405)
 
 
-def _pushed_on_tests(runner, session, ctx):
-    """What a push now that waits for the tests is told and gets: its tests fact as the day's
-    question states it (every record counting) and `push_ask.says`' reading of a judge's yes."""
-    from datetime import datetime
-
-    from app.judge import push_ask, push_judge
-    from app.judge.push_ask import Word
-
-    fact = runner._tests_fact(session, ctx, "c" * 40, push_judge.Sent([], datetime.min))
-    words = "Push it when the tests pass."
-    got = json.dumps(
-        {
-            "asks": "yes",
-            "quote": words,
-            "negated": False,
-            "taken_back": False,
-            "condition": "tests",
-            "standing": False,
-            "named": [],
-            "why": "x",
-        }
-    )
-    push = {"branch": "b", "remote": "origin", "to": "b", "in_hand": True, "tests": fact}
-    return fact, push_ask.says(got, push, [Word("m0", words, True, True)], set())
-
-
 def _chain(client, cid, head, project_dir, green):
     """Two woken answers of `head`'s chain, and the project's last passing runs `green`."""
     from app.db.models import Run
@@ -401,7 +374,8 @@ def test_a_chain_of_woken_answers_is_held_to_the_count_it_began_with(
     make_client, wait_run, project_dir
 ):
     # (the review: a woken answer's run_checks says 196 → 184 and moves the count; a LATER woken
-    # answer of the same chain runs it again - still 196 → 184 - and pushes: its card)
+    # answer of the same chain runs it again - still 196 → 184. 0.2.1: no push reads it - "when
+    # the tests pass" is the Orchestrator's own reading of what run_checks says)
     from types import SimpleNamespace
 
     from app.agent.proof_mixin import Proof
@@ -421,11 +395,6 @@ def test_a_chain_of_woken_answers_is_held_to_the_count_it_began_with(
         said_now = [row["text"] for row in held.rows]
         assert "196 → 184: 12 fewer tests ran than at the last passing run" in said_now, said_now
     assert green(client) == [184]
-    with client.app.state.session_factory() as session:
-        fact, (leave, why) = _pushed_on_tests(
-            runner, session, SimpleNamespace(cid=cid, run_id=second)
-        )
-    assert leave is None and "196 → 184" in why, (fact, why)
 
 
 def test_a_second_rename_carries_the_count_the_chain_began_with(make_client, wait_run, project_dir):
@@ -453,9 +422,6 @@ def test_a_second_rename_carries_the_count_the_chain_began_with(make_client, wai
         runner._green(ctx, held, TestRun(line, ".", False), counts)
         said_now = [row["text"] for row in held.rows]
         assert "196 → 20: 176 fewer tests ran than at the last passing run" in said_now, said_now
-    with client.app.state.session_factory() as session:
-        _fact, (leave, why) = _pushed_on_tests(runner, session, ctx)
-    assert leave is None and "196 → 20" in why, why
 
 
 def test_an_answer_that_ends_with_agents_at_work_keeps_its_drop_on_record(

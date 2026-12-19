@@ -4,6 +4,7 @@ import { errorText } from '../api/client'
 import type { Command } from '../api/types'
 import { CardMore } from '../shell/CardMore'
 import { useSettings } from '../state/settings'
+import { PR_SAYS, PrSentBlock } from './CommandRow'
 import { placeLabel, stopsAfter } from './commandStatus'
 
 /** `disposable`: run once, and allow such deletes in every project from now on (coordination §4). `line`: run once, and
@@ -12,24 +13,16 @@ export type CommandDecision = 'once' | 'always' | 'disposable' | 'line' | 'rejec
 
 /** How a card of Full auto's judge starts its line (`risk_judge.CARD`), as the server's `cards` knows it too. */
 const JUDGE_SAYS = "KOLONİ's judge: "
-/** How take_in's `gh pr create` card starts its reason (`cards.PR_SHOWN_HEAD`): KOLONİ's line, then the pull request's
- * title and body as they are sent - the Orchestrator's words, shown quoted, never as KOLONİ's note. */
-const PR_SAYS = 'It reaches beyond this machine (gh) and opens this pull request, as it is sent:'
-
 /** A card's reason: KOLONİ's sentence - and, where it shows what a pull request sends, that apart, in a quoted block. */
 function Reason({ said }: { said: string }) {
-  const [line, sent] = said.startsWith(PR_SAYS) ? [PR_SAYS, said.slice(PR_SAYS.length + 1)] : [said, null]
+  const sends = said.startsWith(PR_SAYS)
   return (
     <>
       <div role="note" className="cmd-approval-danger">
         <WarningCircle size={14} color="var(--warn)" aria-hidden="true" />
-        {line}
+        {sends ? PR_SAYS : said}
       </div>
-      {sent !== null && (
-        <pre className="mono cmd-approval-command cmd-approval-sent" aria-label="The pull request it sends">
-          {sent}
-        </pre>
-      )}
+      {sends && <PrSentBlock said={said} />}
     </>
   )
 }

@@ -42,6 +42,7 @@ export function CommandRow({
       </div>
       <OnYourWords command={command} />
       <JudgedRisky command={command} />
+      <PrSent command={command} />
       <RanDisposable command={command} />
       {open && <CommandOutput command={command} />}
     </div>
@@ -52,19 +53,45 @@ const CLI_FAILED = { label: 'failed (its CLI said so)', tone: 'del' as const }
 // A command never let go (`decisions._NOT_LET`): no word of yours sent it.
 const NOT_LET: readonly string[] = ['refused', 'rejected', 'proposed', 'parked']
 
-/** A push let go at Full auto on two keys (the judge's "fine" and a sentence of the user's): the sentence it went on. An
+/** A push (or a pull request) let go at Full auto on the push question (0.2.1, one key): the sentence of the user's it
+ *  went on and the judge's why - or, where the judge could not look, that it went on the Orchestrator's own reading. An
  *  older record of the check of the user's words (gone in 0.2.0) reads as it was kept: ran or not run, on its line. */
 function OnYourWords({ command: { judged, status } }: { command: Command }) {
   if (judged?.kind === 'risk')
-    return judged.verdict === 'fine' && judged.quote && !NOT_LET.includes(status) ? (
-      <div className="tool-row-note muted">Ran on your word: “{judged.quote}” (your message)</div>
-    ) : null
+    return judged.verdict === 'fine' && !NOT_LET.includes(status) ? <Pushed judged={judged} /> : null
   if (!judged || (judged.kind !== 'words' && judged.kind !== '') || judged.verdict === 'ask' || !judged.source)
     return null
   return (
     <div className="tool-row-note muted">
       {judged.verdict === 'run' ? 'Ran without asking' : 'Not run'} · your rule: “{judged.quote}” (
       {JUDGED_FROM[judged.source]})
+    </div>
+  )
+}
+
+/** A push or a pull request let go (`OnYourWords`): where the judge could not look, said so; else the sentence the
+ *  judge quoted - or that its yes quoted none -, and the sub-agent that pushed from its worktree. */
+function Pushed({ judged }: { judged: NonNullable<Command['judged']> }) {
+  const by =
+    (judged.by ? ` · by ${judged.by}` : '') +
+    (judged.secrets?.length ? ` · sent files named like secrets: ${judged.secrets.join(', ')}` : '')
+  if (judged.unjudged)
+    return (
+      <div className="tool-row-note muted">
+        {`KOLONİ's judge could not look at this ${judged.pr ? 'pull request' : 'push'} (${judged.unjudged}): it went on the Orchestrator's own reading of the user's words${by}`}
+      </div>
+    )
+  // (a judge's "fine" of an ordinary command says nothing here: only a push's yes is of `source` message)
+  if (!judged.quote && judged.source !== 'message') return null
+  return (
+    <div className="tool-row-note muted" title={judged.model || undefined}>
+      {judged.quote ? (
+        <>Ran on KOLONİ's judge's reading - it quoted: “{judged.quote}”</>
+      ) : (
+        "Ran on KOLONİ's judge's yes"
+      )}
+      {judged.why ? ` · judge: ${judged.why}` : ''}
+      {by}
     </div>
   )
 }
@@ -76,11 +103,37 @@ function JudgedRisky({ command }: { command: Command }) {
   const judged = command.judged
   if (judged?.kind !== 'risk' || command.status === 'proposed') return null
   if (judged.verdict !== 'risky' && judged.verdict !== 'refuse') return null
+  // (a push refused - the push question's no, or KOLONİ's own hold: KOLONİ's words, 0.2.1)
+  if (judged.not_pushed)
+    return (
+      <div className="tool-row-note muted" title={judged.model || undefined}>
+        {`Not pushed: ${judged.why}`}
+      </div>
+    )
   return (
     <div className="tool-row-note muted" title={judged.model || undefined}>
       {`KOLONİ's judge${judged.verdict === 'refuse' ? ' refused' : ''}: ${judged.why || 'it gave no reason'}`}
     </div>
   )
+}
+
+/** How a pull request's row starts what it sends (`cards.PR_SHOWN_HEAD`): KOLONİ's line, then the pull request's title
+ *  and body as they are sent - the Orchestrator's words, shown quoted, never as KOLONİ's note. */
+export const PR_SAYS = 'It reaches beyond this machine (gh) and opens this pull request, as it is sent:'
+
+/** What a pull request sends, as it was sent (0.2.1, gate (f)): its title and body, quoted under its row. */
+export function PrSentBlock({ said }: { said: string }) {
+  return (
+    <pre className="mono cmd-approval-command cmd-approval-sent" aria-label="The pull request it sends">
+      {said.slice(PR_SAYS.length + 1)}
+    </pre>
+  )
+}
+
+/** A pull request's row once it is decided: what it sent - its card, while it waits, shows the same. */
+function PrSent({ command }: { command: Command }) {
+  if (command.status === 'proposed' || !command.danger.startsWith(PR_SAYS)) return null
+  return <PrSentBlock said={command.danger} />
 }
 
 /** Coordination §4: a delete that ran with no card, as KOLONİ found it disposable where the app's settings allow such deletes - and, where it then failed, that it did (nothing may have gone: PowerShell's error for `rm -rf`, B). */

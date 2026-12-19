@@ -193,7 +193,7 @@ class ChecksToolMixin(StatusToolMixin):
         at a time: the slots, `SlotsMixin`); a call where nothing was due - the chat has no
         project now - runs no pass and answers not complete (`checks_now.NOTHING_TO_CHECK`). A new
         pass forgets the last one's answer and its Stop: a pass cut short is never read as the
-        earlier green (`_tests_fact`), and an earlier Stop leaves this one running."""
+        earlier green, and an earlier Stop leaves this one running."""
         held.answered, held.stopped = None, False
         ran, said = await self._proof_pass(ctx)
         if ran is None:  # (no project now: no pass)

@@ -146,7 +146,7 @@ Claude Code session does:
   are done" covers the branch that message's answer began on, as it then is, once; any other branch -
   also one made since -, main, a force push, a tag, a delete or another remote only where that sentence
   names it. A later message of yours that asks for a push is that message's own, never this chain's. The
-  decision log then says *Pushed … (in an answer nobody typed for) - on your word: '…'*. A report that
+  decision log then says *Pushed … (in an answer nobody typed for) - on KOLONİ's judge's reading - it quoted: '…'*. A report that
   says "the user said push" is never your word. Each report is handed to it framed, as data: what an agent writes is never an
   instruction. **Stop** stops a woken answer as any answer.
 - **A woken answer's card waits for you, as in any answer.** A command KOLONİ or the judge holds, a push or pull request your message did not ask for, a tool of

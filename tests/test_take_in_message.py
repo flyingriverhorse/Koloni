@@ -21,7 +21,12 @@ from tests.test_spawn import call, step
 from tests.test_take_in_branch import finished
 from tests.test_take_in_scenarios import LINES, edit, git, needs_git, repository, start
 from tests.test_take_in_tool import LONG, model_of, result_of
-from tests.test_take_in_way import approve_all, card, said_later
+from tests.test_take_in_way import (  # noqa: F401  (a fixture)
+    approve_all,
+    card,
+    push_said,
+    said_later,
+)
 
 pytestmark = needs_git
 
@@ -152,11 +157,10 @@ def test_a_pull_request_goes_with_the_message_and_its_card_shows_what_is_sent(
     make_client,
     wait_run,
     repo,
-    github,  # noqa: F811
+    github,  # noqa: F811,
+    push_said,
 ):
     from tests.test_dal_takim import gh_calls, pushed_main
-    from tests.test_take_in_way import wait_status
-    from tests.turn_helpers import until
 
     _bare, log = github
     client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
@@ -164,30 +168,18 @@ def test_a_pull_request_goes_with_the_message_and_its_card_shows_what_is_sent(
     pushed_main(repo)
     model_of(client).by_agent["Lead"] += [take("pull_request", TOLD), text("sent")]
     run_id = said_later(client, cid, "open a pull request for it")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][-1]
-    assert asked["danger"].startswith("It sends work off this machine (git push"), asked
-    client.post(f"/api/commands/{asked['id']}/approve", json={})
-
-    def both():
-        now = client.get(f"/api/conversations/{cid}").json()
-        return now if len(now["commands"]) == 2 else None
-
-    snap = until(both, "gh's card asked after the push's Run", scaled(20))
+    snap = wait_run(client, cid, run_id, timeout=LONG)  # (0.2.1: one answer of the push question)
     push, gh = snap["commands"]
-    # (G77: Run, the push waits for gh's answer - approved, not run; not "working")
-    assert (push["status"], gh["status"]) == ("approved", "proposed"), (push, gh)
+    assert push["danger"].startswith("It sends work off this machine (git push"), push
     assert (
         gh["command"].endswith(" characters, shown below)'")
         and "--title=Add slugify" in (gh["command"])
     )
     (take_in,) = [one for one in snap["tool_calls"] if one["name"] == "take_in"]
     shown = take_in["why_asked"]
-    # (S3: its card's reason, once - KOLONİ's line, then the words it sends)
+    # (S3: gh's row says it once - KOLONİ's line, then the words it sends; G84: one call, two
+    # rows - the push keeps its own reason)
     assert gh["danger"] == shown and shown.startswith(PR_SHOWN_HEAD + "\nAdd slugify\n"), shown
-    # (G84: one call, two rows - the push keeps its own reason once gh's card is asked)
-    assert push["danger"] == asked["danger"], (push, asked)
-    client.post(f"/api/commands/{gh['id']}/approve", json={})
-    wait_run(client, cid, run_id, timeout=LONG)
     assert result_of(model_of(client), "t").startswith("PULL REQUEST ")
     (created,) = [one for one in gh_calls(log) if one[:2] == ["pr", "create"]]
     assert "--title=Add slugify" in created
@@ -209,6 +201,7 @@ def test_a_secret_in_a_pull_requests_message_goes_nowhere_it_is_shown_or_sent(
     repo,
     github,  # noqa: F811
     monkeypatch,
+    push_said,
 ):
     from tests.test_dal_takim import gh_calls, pushed_main
 
@@ -240,7 +233,8 @@ def test_with_no_message_the_body_leaves_out_what_the_agent_said_of_its_waiting(
     make_client,
     wait_run,
     repo,
-    github,  # noqa: F811
+    github,  # noqa: F811,
+    push_said,
 ):
     from tests.test_dal_takim import pushed_main
 
@@ -264,13 +258,13 @@ def test_a_hold_said_before_is_gone_from_the_card_once_it_no_longer_holds(
     make_client,
     wait_run,
     repo,
-    github,  # noqa: F811
+    github,  # noqa: F811,
+    push_said,
 ):
     """G73 (live): "you have 1 commit not on origin yet" stayed on the card and in the API after
     the user pushed and the cards were asked. G72: its words say the reason, "fetch" only where
     the user says they are on origin already, and the way out last."""
     from tests.test_dal_takim import pushed_main
-    from tests.test_take_in_way import wait_status
 
     client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
     wait_run(client, cid, run_id, timeout=LONG)
@@ -287,10 +281,12 @@ def test_a_hold_said_before_is_gone_from_the_card_once_it_no_longer_holds(
     )
     pushed_main(repo)
     model_of(client).by_agent["Lead"] += [take("pull_request", id="p2"), text("x")]
+    push_said["hold"].set()  # (held while the push question is asked: the card as it is then)
     run_id = said_later(client, cid, "now")
-    snap = wait_status(client, cid, "waiting_approval")
+    assert push_said["entered"].wait(scaled(30)), "the push question was never asked"
+    snap = client.get(f"/api/conversations/{cid}").json()
     assert "not on origin" not in (card(snap)["branch"]["note"] or ""), card(snap)["branch"]
-    client.post(f"/api/runs/{run_id}/cancel")
+    push_said["hold"].clear()
     wait_run(client, cid, run_id, timeout=LONG)
 
 
@@ -333,6 +329,7 @@ def test_a_token_by_its_shape_is_masked_where_the_card_shows_it_and_where_it_is_
     repo,
     github,  # noqa: F811
     by,
+    push_said,
 ):
     """M2: the agent's notes and a file's name were masked of known secrets alone: a token by
     its shape showed on gh's card and - by the card's own Open pull request - went up."""
@@ -377,6 +374,7 @@ def test_a_retry_with_another_message_titles_only_the_pull_request(
     github,  # noqa: F811
     tmp_path,
     monkeypatch,
+    push_said,
 ):
     """D3: the push went with the first title and gh failed; the next call's new message titles
     the pull request - the commit on origin keeps the first, and the answer said so."""
@@ -407,11 +405,13 @@ def test_a_pushed_note_stays_while_a_retrys_card_waits_and_after_it_is_turned_do
     github,  # noqa: F811
     tmp_path,
     monkeypatch,
+    push_said,
 ):
     """S2: the push went, gh failed - its card's note says so; the next take_in's look found no
-    hold, and the note was gone while origin still held the branch with no pull request."""
+    hold, and the note was gone while origin still held the branch with no pull request. (0.2.1:
+    the retry is refused by the push question's no - the note stays.)"""
+    from app.agent.judge_mixin import PUSH_NO_SENTENCE, Asked
     from tests.test_dal_takim import pushed_main
-    from tests.test_take_in_way import wait_status
 
     _gh_fails_once(tmp_path, monkeypatch)
     client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
@@ -422,58 +422,25 @@ def test_a_pushed_note_stays_while_a_retrys_card_waits_and_after_it_is_turned_do
     pushed = card(snap)["branch"]["note"]
     assert pushed and pushed.startswith("no pull request was opened: "), pushed
     model_of(client).by_agent["Lead"] += [take("pull_request", "Second\n\nb", "p2"), text("x")]
+    push_said["hold"].set()
+    push_said["answer"] = Asked(no=PUSH_NO_SENTENCE)
     run_id = said_later(client, cid, "again")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert card(snap)["branch"]["note"] == pushed
-    (gh,) = [one for one in snap["commands"] if one["status"] == "proposed"]
-    client.post(f"/api/commands/{gh['id']}/reject", json={})
+    assert push_said["entered"].wait(scaled(30)), "the push question was never asked"
+    assert card(client.get(f"/api/conversations/{cid}").json())["branch"]["note"] == pushed
+    push_said["hold"].clear()
     snap = wait_run(client, cid, run_id, timeout=LONG)
     assert card(snap)["branch"]["note"] == pushed
-
-
-def test_turning_down_gh_s_card_closes_the_push_ran_before_it_as_not_run(
-    make_client,
-    wait_run,
-    repo,
-    github,  # noqa: F811
-):
-    """N4: Run on the push, then no to gh's card: nothing goes to origin, the push's row says it
-    was not run, and a second Run of that push is refused."""
-    from app.agent.take_in_ways import NOT_SENT
-    from tests.test_dal_takim import gh_calls, pushed_main
-    from tests.test_dal_takim import run as in_git
-    from tests.test_take_in_way import wait_status
-    from tests.turn_helpers import until
-
-    bare, log = github
-    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
-    wait_run(client, cid, run_id, timeout=LONG)
-    pushed_main(repo)
-    model_of(client).by_agent["Lead"] += [take("pull_request", TOLD), text("x")]
-    run_id = said_later(client, cid, "a pull request")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][-1]
-    client.post(f"/api/commands/{asked['id']}/approve", json={})
-
-    def both():
-        now = client.get(f"/api/conversations/{cid}").json()
-        return now if len(now["commands"]) == 2 else None
-
-    push, gh = until(both, "gh's card asked after the push's Run", scaled(20))["commands"]
-    assert client.post(f"/api/commands/{push['id']}/approve", json={}).status_code == 409
-    client.post(f"/api/commands/{gh['id']}/reject", json={})
-    snap = wait_run(client, cid, run_id, timeout=LONG)
-    rows = {one["id"]: one for one in snap["commands"]}
-    assert (rows[push["id"]]["status"], rows[push["id"]]["exit_code"]) == ("exited", 1)
-    assert rows[push["id"]]["output"] == NOT_SENT and rows[gh["id"]]["status"] == "rejected"
-    assert in_git(bare, "branch", "--list") == "main" and gh_calls(log) == []
-    assert card(snap)["status"] == "kept"
+    assert result_of(model_of(client), "p2").startswith("WAITS: "), result_of(
+        model_of(client), "p2"
+    )
 
 
 def test_a_body_near_the_cap_is_shown_whole_on_gh_s_card(
     make_client,
     wait_run,
     repo,
-    github,  # noqa: F811
+    github,  # noqa: F811,
+    push_said,
 ):
     from app.agent.git_tool_mixin import MESSAGE_MOST
     from tests.test_dal_takim import pushed_main
@@ -509,8 +476,8 @@ def test_the_page_knows_gh_s_card_by_the_servers_own_words():
     """D1: the page shows what follows `PR_SHOWN_HEAD` quoted, apart from KOLONİ's line."""
     from pathlib import Path
 
-    page = Path(__file__).parent.parent / "frontend/src/commands/CommandApproval.tsx"
-    assert f"const PR_SAYS = '{PR_SHOWN_HEAD}'" in page.read_text(encoding="utf-8")
+    page = Path(__file__).parent.parent / "frontend/src/commands/CommandRow.tsx"
+    assert f"export const PR_SAYS = '{PR_SHOWN_HEAD}'" in page.read_text(encoding="utf-8")
 
 
 def test_a_pushed_note_comes_back_once_a_later_hold_no_longer_holds(
@@ -520,12 +487,12 @@ def test_a_pushed_note_comes_back_once_a_later_hold_no_longer_holds(
     github,  # noqa: F811
     tmp_path,
     monkeypatch,
+    push_said,
 ):
     """S2, round 2: the push went and gh failed (its note says so); the user commits what origin
     lacks - the next take_in waits on that hold, its note in their words; they push - the next
-    passes its look, and while gh's card waits the card says the push again, not the old hold."""
+    passes its look, and the old hold is gone from the card once the pull request went."""
     from tests.test_dal_takim import pushed_main
-    from tests.test_take_in_way import wait_status
 
     _gh_fails_once(tmp_path, monkeypatch)
     client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
@@ -545,8 +512,47 @@ def test_a_pushed_note_comes_back_once_a_later_hold_no_longer_holds(
     assert held.startswith("you have 1 commit not on origin yet"), held
     pushed_main(repo)
     model_of(client).by_agent["Lead"] += [take("pull_request", id="p3"), text("x")]
-    run_id = said_later(client, cid, "now")
-    snap = wait_status(client, cid, "waiting_approval")
-    assert card(snap)["branch"]["note"] == pushed, card(snap)["branch"]
-    client.post(f"/api/runs/{run_id}/cancel")
+    snap = wait_run(client, cid, said_later(client, cid, "now"), timeout=LONG)
+    # (0.2.1: no card waits between - the old hold is gone from the card once the step went)
+    assert result_of(model_of(client), "p3").startswith("PULL REQUEST ")
+    assert "not on origin" not in (card(snap)["branch"]["note"] or ""), card(snap)["branch"]
+
+
+def test_with_web_off_turning_down_gh_s_card_closes_the_push_ran_before_it_as_not_run(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+):
+    """With Web off (Tools page) both rows are still cards at every level: Run on the push, then
+    no to gh's card - nothing goes to origin, the push's row says it was not run (`NOT_SENT`), and
+    a second Run of that push is refused."""
+    from app.agent.take_in_ways import NOT_SENT
+    from tests.test_agent_writes import wait_status
+    from tests.test_dal_takim import gh_calls, pushed_main
+    from tests.test_dal_takim import run as in_git
+    from tests.turn_helpers import until
+
+    bare, log = github
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
     wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    assert client.put("/api/builtin-tools/http_request", json={"on": False}).status_code == 200
+    model_of(client).by_agent["Lead"] += [take("pull_request", TOLD), text("x")]
+    run_id = said_later(client, cid, "a pull request")
+    asked = wait_status(client, cid, "waiting_approval")["commands"][-1]
+    client.post(f"/api/commands/{asked['id']}/approve", json={})
+
+    def both():
+        now = client.get(f"/api/conversations/{cid}").json()
+        return now if len(now["commands"]) == 2 else None
+
+    push, gh = until(both, "gh's card asked after the push's Run", scaled(20))["commands"]
+    assert client.post(f"/api/commands/{push['id']}/approve", json={}).status_code == 409
+    client.post(f"/api/commands/{gh['id']}/reject", json={})
+    snap = wait_run(client, cid, run_id, timeout=LONG)
+    rows = {one["id"]: one for one in snap["commands"]}
+    assert (rows[push["id"]]["status"], rows[push["id"]]["exit_code"]) == ("exited", 1)
+    assert rows[push["id"]]["output"] == NOT_SENT and rows[gh["id"]]["status"] == "rejected"
+    assert in_git(bare, "branch", "--list") == "main" and gh_calls(log) == []
+    assert card(snap)["status"] == "kept"

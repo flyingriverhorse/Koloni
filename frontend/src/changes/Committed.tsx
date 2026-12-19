@@ -22,9 +22,15 @@ const pullRequest = (offer: Offer, name: string) => (
       {offer.url}
     </a>
     . Nothing was merged here, and KOLONİ never merges it.
+    {offer.pushed_title && <div>Its pushed commit keeps the title “{offer.pushed_title}” of the first try.</div>}
     {offer.notes?.map(note => (
       <div key={note}>{note}.</div>
     ))}
+    {offer.body && (
+      <pre className="cmd-approval-command mono" aria-label="The pull request's text, as sent">
+        {offer.body}
+      </pre>
+    )}
   </div>
 )
 

@@ -7,6 +7,7 @@ measured again."""
 
 from app.shell.cards import PR_SHOWN_HEAD
 from app.toolbox.tools import _fn
+from app.toolbox.tools_at_work import PR_WORDS
 
 TAKE_IN_SCHEMA = _fn(
     "take_in",
@@ -17,7 +18,8 @@ TAKE_IN_SCHEMA = _fn(
     "into the project's branch here as one commit. way pull_request pushes its branch to origin "
     "on GitHub as one commit and opens a pull request into the project's branch; nothing is "
     "merged here, the branch stays here unless its commits hold a secret KOLONİ knows, and the "
-    "push is asked about as any push is. way "
+    "push goes only where the user's words in this chat ask for a pull request or a push of "
+    "this work. way "
     "discard leaves the work out of the project: its branch stays in git with all its commits, "
     "and only its worktree folder is removed, with what git ignores there - a folder that holds "
     "files not committed, or a project with no git, keeps its folder on disk. "
@@ -60,7 +62,7 @@ TAKE_IN_SCHEMA = _fn(
             "and body (the rest), which KOLONİ puts under the agent, its branch and the files "
             "changed. Where the user gave a message, theirs - but for invisible signs and a "
             "secret KOLONİ masks; else one line that says what the work does. Left out, KOLONİ "
-            "writes one from the task. A discard makes neither and does not read it.",
+            "writes one from the task. A discard makes neither and does not read it. " + PR_WORDS,
         },
     },
     ["agent"],
@@ -153,6 +155,11 @@ SENT = (
     "PULL REQUEST {url}: {branch} was pushed to origin as one commit and a pull request opened "
     "into {into}; nothing was merged here."
 )
+# ...where its push went in an earlier try with another title (`_pull_request`'s `pushed_title`).
+KEPT_TITLE = (
+    'Its pushed commit keeps the title "{title}" of the first try: the new message titled only '
+    "the pull request."
+)
 # ...where its branch stays here (`keep_branch`: not where a secret KOLONİ knows is in its commits).
 STAYS_HERE = "The branch stays here, with all its commits."
 # ...the push went, `gh pr create` did not (`_pr_waiting`): the next call opens it, no second push.
@@ -168,10 +175,6 @@ PUSHED_ONLY = (
 PR_SHOWN = PR_SHOWN_HEAD + "\n{title}\n\n{body}"
 # ...and on the push's own command row, which went (its exit 0).
 PUSHED_ROW = "Pushed {branch} to origin as one commit {sha}."
-# ...the reason on its push's card where the branch changes a file under .github (`steering`).
-PUSH_GITHUB = (
-    "it pushes {files} to GitHub - workflows and actions there run by themselves once pushed"
-)
 # ...way discard: where the work is now (k-take-in-way, 0.2.1: the Orchestrator's discard destroys
 # nothing that holds work - the branch stays, a folder holding what git does not is kept on disk).
 DISCARDED = "DISCARDED: {name}'s work is not in the project. {where}"
@@ -271,10 +274,18 @@ HELD_CARD = (
     "or your own file there: only they stay out, by name; KOLONİ does not look for that secret "
     "elsewhere on the branch after it finished. Press again to go on"
 )
-# ...where the agent's own commits on its branch hold a file named as a secret (`_named_in`): never
-# take_in's (NAMED_THEIRS); said on the card before the user's Merge (NAMED_CARD), whose click is
-# then theirs - nothing rewrites the agent's commits. Names only, never a value.
-NAMED_THEIRS = "its branch's own commits hold {files}, named as a secret: " + THE_USERS_ALONE
+# ...where the agent's own commits on its branch hold a file named as a secret (`_named_in`; for a
+# pull request `secret_in_push`): the Orchestrator's to decide (the owner, 21 Dec 2026: "the model
+# decides - a filled .env can go to .gitignore") - take_in's first call of such a card at its tip
+# tells it the names and takes nothing in (NAMED_TOLD, `_told_once`); its next goes on. Said on
+# the card before the user's Merge (NAMED_CARD). Names only, never a value.
+NAMED_TOLD = (
+    "this work holds files named like secrets: {files} - decide before it goes in: where such a "
+    "file should not be in the project's history or leave the machine, have it left out (tell the "
+    "agent, or have it added to .gitignore and taken out of the commits); take it in as it is "
+    "only where it is meant to be there (an example file, a test fixture). Said once: call "
+    "take_in again to take it in as it is, or deal with the file first"
+)
 NAMED_CARD = (
     "The agent's own commits on this branch hold {files}, named as a secret: Merge brings them "
     "into your branch's history."
@@ -287,10 +298,3 @@ FROM_HEAD_FACT = (
 )
 # ...on a merged card, where its worktree held what the merge did not take (the user's to look at).
 WORKTREE_KEPT = "Its worktree is kept in {folder}: it holds what the merge did not take"
-# Each answer, in the Orchestrator's instructions where take_in is offered, of a project whose
-# stored `finish_way` is "pull_request" (the Project page's row, gone in 0.2.0): a choice told, not
-# a rule kept - the user's message overrides it, and take_in does what its `way` says.
-PR_WAY_TOLD = (
-    "Earlier, the user chose that this project's finished work goes in as pull requests, not "
-    "merged here. Unless their message says otherwise, that is take_in's way pull_request."
-)

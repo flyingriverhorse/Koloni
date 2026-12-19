@@ -100,9 +100,9 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
   passed, what did not, and "Not checked" where nothing ran. It runs your own test command, your CI's
   lines you approved, or one the Orchestrator names from the project - it never guesses one - and green
   needs a count of tests that ran, unless the command is yours or an approved CI line. Fewer tests than at the last passing run is said by KOLONİ as a fact, whatever the agent says. [What KOLONİ checked](docs/use/checked.md)
-- **Control**: cards for changes, commands, web and HTTP; a send off the machine, a force push and a
-  delete out of the project or of all of it ask at every level (at Full auto a push goes only on your word: a sentence
-  you typed asking for it, read by a judge model measured for that question, beside the judge's "fine"); a delete
+- **Control**: cards for changes, commands, web and HTTP; a send off the machine and a delete out of the project
+  or of all of it ask at every level (at Full auto a push goes only on your word, with no card: a sentence you typed
+  asking for this very push, as your judge model reads it - else it is refused, the agent told why); a delete
   KOLONİ checks is disposable (a build folder git ignores, a merged branch) goes unasked where you let it;
   **Full auto's judge** (a small model, on by default) looks at the rest - a plain delete in the
   project and git work thrown away too - and refuses one it finds risky, the agent going on another way
@@ -137,8 +137,8 @@ your code to its own service, as it always did. KOLONİ is an alpha: expect roug
 - **Git and GitHub**: a branch per agent, started from your folder as it is (uncommitted work too), its
   worktree in your project's `.koloni/worktrees/`, and merged or sent as a pull request from the card,
   carrying the agent's work alone; "take that back" and the Orchestrator's git tool reverts the commit; a
-  push or a pull request is a card, and at Full auto a push you typed for goes with no card where your
-  judge model was measured for that question; a chat started from
+  push or a pull request at Full auto goes with no card where a sentence you typed asks for it (else it is
+  refused); a chat started from
   a GitHub issue with your own `gh`. [Branches](docs/use/workspace.md#branches)
 - **Money**: tokens and credits per run, plan meters for each CLI, and one monthly budget for all of KOLONİ.
   [Usage and budgets](docs/money/usage.md)

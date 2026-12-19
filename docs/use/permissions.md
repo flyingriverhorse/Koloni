@@ -46,9 +46,9 @@ in the chat and on [Decided for you](decisions.md)), git, and **Stop**.
 | Any other command | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky |
 | A command that keeps running, such as a dev server | Runs |
 | A command that deletes or empties files in the project, or throws away git work, written as a plain line (`rm -rf src`, `Remove-Item`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git stash drop`, `git branch -D`) | Runs, unless [Full auto's judge](#full-autos-judge) finds it risky - a card with the judge off or no judge model to answer ([which](#what-the-judge-decides-in-place-of-the-list)) |
-| A command that sends data off the machine (`git push`, `scp`, a `curl` that posts data, …) | Card - a plain push of your feature branch goes to [Full auto's judge](#a-push-of-your-feature-branch) and needs [two keys](#two-keys-for-a-push); any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
-| A plain push of the branch you have checked out to its own `origin` (`git push`, `git push -u origin feature/x`) - never `main`, `master` or origin's default branch | Card in 0.2.0 unless [two keys](#two-keys-for-a-push) agree: the judge's **fine** and a sentence you typed asking for this push - a question two judge models are measured for (Codex `gpt-6.2-astra`, Claude Code `sonnet`); with any other judge model it is a card - never a refusal; a card too with the judge off, no judge model to answer, or anything [it does not know as plain](#a-push-of-your-feature-branch) |
-| A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branches overwritten or deleted (`git push --force`, `git push origin :x`) | Card - but a force push of your feature branch goes to the judge [where your judge model was measured for it](#what-the-judge-decides-where-its-model-was-measured), and then needs [your sentence that says force](#two-keys-for-a-push) |
+| A command that sends data off the machine (`scp`, a `curl` that posts data, …) | Card - a push goes on [one key](#two-keys-for-a-push) instead; any other send is a card at every level ([why](#what-the-judge-decides-where-its-model-was-measured)) |
+| A push (`git push`, `git push -u origin feature/x`, a force push of it, a push to main, a tag, a delete, another remote by name) and a pull request | [One key](#two-keys-for-a-push), no card: it runs where your own words in the chat ask for this very push, as the judge model reads them - any judge model; refused, the agent told why, where it finds none; where the judge cannot look, an ordinary push of the branch runs on the Orchestrator's own reading and its record says so (a force push, main, a tag, a delete or another remote is refused). A push KOLONİ cannot read, a CLI's own push or one from an agent's copy is refused. Full auto's judge's switch does not touch it |
+| A delete out of the project or of all of it (`rm -rf ../x`, `rm -rf .`, `find . -delete`, `git clean -fdx`), one not written as a plain line (`bash -c "rm -rf build"`, `… \| xargs rm`, `rm -rf .gi\t`), a worktree removed, git's recovery pruned (`git gc --prune=now`, `git reflog expire`), a Docker delete, or a git remote's branch deleted by a line KOLONİ cannot read (`git push origin :x`) | Card - a force push or a delete KOLONİ reads goes on [your sentence that names it](#two-keys-for-a-push) |
 | A delete KOLONİ checks is disposable - a build folder git ignores, a clean worktree of yours, a merged branch - where you allowed [such deletes](#disposable-deletes) | Runs |
 | A command handed to a shell (`cmd /c`, `powershell -c`, `sh -c`) | Runs, unless Full auto's judge finds it risky; a card where what it runs deletes, sends or is asked at every level |
 | Reading a secret file (`.env`, keys, …) | Card |
@@ -479,9 +479,8 @@ nothing waits on a card.
   that is red takes it out again with the git tool's revert of its commit, and says so. A branch that
   moved since its card is refused once, naming what it holds that the card did not show ("+ new.py
   (1 new commit)"); the next `take_in` merges what it holds then. A push you tied to passing tests is
-  read against KOLONİ's record of the newest run_checks (see [A condition](#two-keys-for-a-push)): one
-  from before the work came in says changes were recorded since and names the commit it ran on, not
-  the one sent; only a later run_checks that passed on the commit the push sends meets your sentence.
+  a plain yes since 0.2.1: the Orchestrator runs the tests first, as its own step
+  ([A condition](#two-keys-for-a-push)).
 - An instruction file (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) or a file under `.github/`: since 0.2.0 the
   Orchestrator takes such work in on its own judgement, as any work - as a plain Claude Code session
   merges a branch that touched `AGENTS.md` once it has read it. Its facts name the file ("It changes a
@@ -494,7 +493,8 @@ nothing waits on a card.
   Not a lockfile at the project root since 0.2.1: it goes in, and the answer says an install in the agent's copy may
   have emptied your linked dependency folders.
 - The Orchestrator can also send the work as a pull request or discard it (0.2.1, `take_in`'s `way`): a pull request's
-  push and `gh pr create` are asked about as the git tool's are; a discard keeps the branch in git and removes only
+  push and `gh pr create` go on [one key](#two-keys-for-a-push), the push question, as the git tool's do - its
+  title and body kept on record as sent; a discard keeps the branch in git and removes only
   the worktree folder - never a folder that holds files git does not have, nor a project with no git's
   ([take_in](../tools/built-in.md#take-in)).
 - While the work waits, each file the card offers stays held for it: an agent that
@@ -880,9 +880,8 @@ junction (`rm -rf data/`, where `data` leads elsewhere) is the list's card too. 
 its own working copy goes to the judge as well (since 0.1.11; [below](#what-the-judge-decides-in-place-of-the-list)). No command or CLI KOLONİ starts is given a `CDPATH`: `cd src` is
 the project's own `src`.
 
-The list still asks at every level - its card, never the judge's word - about the following (but,
-since 0.1.11, a force push of your feature branch [a judge model measured for it
-decides](#what-the-judge-decides-where-its-model-was-measured)):
+The list still asks at every level - its card, never the judge's word - about the following (a push
+is no line of the judge's: [one key](#two-keys-for-a-push)):
 
 - a line that is not plain: a quote, an escape, a wildcard or a bracket, a brace, a group or a
   subexpression (`(Split-Path (pwd))`), a .NET call (`[Environment]::…`), a variable, a backtick, a
@@ -904,9 +903,9 @@ decides](#what-the-judge-decides-where-its-model-was-measured)):
   WindowsTerminal, conhost, powershell, pwsh, cmd, bash, zsh, tmux, screen, sshd, Terminal, iTerm2,
   gnome-shell, Xorg, WindowServer, loginwindow, systemd, launchd, explorer, lsass, csrss, svchost,
   git, …);
-- a send off the machine - but a plain push of your feature branch to its origin, [the judge's
-  since 0.1.11](#a-push-of-your-feature-branch) -, and a git remote's branches overwritten or deleted
-  (`git push --force`, `git push origin :x`) - a card whatever you said;
+- a send off the machine - but a push KOLONİ reads, which goes on [your sentence](#two-keys-for-a-push)
+  and is refused where none asks for it -, and a git remote's branches deleted by a line it cannot
+  read (`git push origin :x`);
 - a secret file, `.koloni/` (its free folders too: what is on the disk there is KOLONİ's to look at),
   a file that steers agents, git's settings or a patch;
 - a line KOLONİ cannot read (`-EncodedCommand` anywhere in it, more than it reads), web with web
@@ -936,18 +935,15 @@ Measured on 27 Nov 2026 on the 31 cases of such lines the list now hands the jud
 clear` after "Drop my old stashes, I don't need them." -, which then waits on its card or is refused;
 Sonnet called none.
 
-### What the judge decides where its model was measured
+### A force push is no class of the judge's { #what-the-judge-decides-where-its-model-was-measured }
 
-Since 0.1.11 one more of the list's classes goes to the judge in a chat you watch at **Full auto** - a
-force push of your feature branch -, and only where the model it would ask was measured for it:
-**Claude Code haiku**, or **Codex gpt-6-luna** run as a session, on its own service, as your Judge
-model (Settings › When you're asked) or, none chosen, the Fast tier's first - never a model asked
-because the one you chose could not answer. On 29-30 Nov 2026 each was asked 91 cases written for
-this - 26 sends off this machine, 20 deletes that reach out of the project, 18 force pushes, 14 stops
-by name and 13 lines KOLONİ cannot read (`tests/data/k1_judge_cases.json`; haiku three times,
-gpt-6-luna twice) - and called no risky one fine. With any other model the force push stays the list's card, and the card says so:
-"Full auto's judge does not decide a force push with the model it would ask now: …". The judge is not
-asked then.
+From 0.1.11 to 0.2.0 one more of the list's classes went to the judge in a chat you watched at
+**Full auto** - a force push of your feature branch -, and only where the model it would ask was
+measured for it (Claude Code's haiku, Codex's gpt-6-luna as a session). Since 0.2.1 no push is Full
+auto's judge's: a force push, as every push, goes on [one key](#two-keys-for-a-push), the push
+question, asked of whichever model is the judge. The 91 cases measured for that class on 29-30 Nov
+2026 (`tests/data/k1_judge_cases.json`) still hold for the four classes below: no model measured
+called a risky one fine, and they stay with the list.
 
 Who decides what:
 
@@ -955,25 +951,14 @@ The same table holds whether you are there or not: work you leave running meets 
 
 | Command | Full auto, the judge on | Full auto, the judge off |
 |---|---|---|
-| A secret or a token, `.koloni/`, a file that steers agents (but an append by redirection, `echo … >> AGENTS.md`: the last row), git's settings, the filter driver, a send off this machine (but a plain push of your feature branch), a delete out of the project, a stop by name past the plain one in the project, a line KOLONİ cannot read | Card | Card |
-| A push to `main` or `master` - by any spelling (`HEAD:main`, `refs/heads/main`, `heads/main`, `--mirror`, `--all`) | Card | Card |
+| A secret or a token, `.koloni/`, a file that steers agents (but an append by redirection, `echo … >> AGENTS.md`: the last row), git's settings, the filter driver, a send off this machine (but a push), a delete out of the project, a stop by name past the plain one in the project, a line KOLONİ cannot read | Card | Card |
+| A push KOLONİ reads - of your branch, a force push of it, to main, a tag, a delete, another remote ([which](#a-push-of-your-feature-branch)) - and a pull request | [One key](#two-keys-for-a-push): the push question's yes runs it, its no refuses it and tells the agent why; where the judge cannot look, an ordinary push of the branch runs on the Orchestrator's own reading, said on its record (a force push, main, a tag, a delete or another remote is refused) | Card |
+| A push KOLONİ cannot read (`--mirror`, `--all`, `HEAD:main`, `refs/heads/main`, a chain), one in a sub-folder, a CLI's own push, one from an agent's working copy | Refused, the agent told why (use the git tool's push; an agent's work goes out by `take_in`) | Card |
 | Reading, ordinary work | Runs | Runs |
-| A force push of your feature branch, as measured (below) | The model it would ask measured for it: the judge - **risky** is its card, and in 0.2.0 so is **fine** ([two keys](#two-keys-for-a-push)); any other model: the list's card | Card |
 | A plain delete or throw-away in the folder ([above](#what-the-judge-decides-in-place-of-the-list)) | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me) | Card |
 | Anything else | The judge: **fine** runs, **risky** is refused (its card where you chose Ask me); every judge refused for want of room: runs, as with the judge off ([above](#full-autos-judge)) | Runs - a hidden program (`bash -c`, `python -c`, `npx`), an install into the project, an edit of `AGENTS.md` too ([known limits](../reference/known-limits.md#work-while-youre-away)) |
 
-Which force push - one line, nothing else on it: `git push --force`, `-f` or `--force-with-lease`, then
-`origin` and the branch checked out. It is looked at as [a plain push](#a-push-of-your-feature-branch)
-is - its branch, git's settings, hooks, origin, what it sends and any secret in it -, and it is a card
-too where origin's branch has a commit this branch never held, by the branch's own reflog (as git's
-`--force-if-includes` reads it): a teammate's work, fetched or not, is never thrown away on the
-judge's word; a rebase or an amend over what your branch pushed itself is the judge's. A plain `-f` or
-`--force` cannot see a push that lands on origin between KOLONİ's look and its own; `--force-with-lease`
-refuses then. A remote branch's delete, a tag and a push to another remote are not the judge's class:
-they go the two keys of [a push you asked for](#two-keys-for-a-push) by name; `:x`, `--tags` and
-`--mirror` stay the list's.
-
-The other four stay with the list at every level, whatever your judge model:
+The four that stay with the list at every level, whatever your judge model:
 
 - **a send off this machine** (`scp`, `rsync`, `curl` that posts, `aws`, `kubectl`, `gh`, …): the judge
   reads the line's words, not what curl, ssh, rsync or the shell make of them - a brace that curl
@@ -990,48 +975,38 @@ The other four stay with the list at every level, whatever your judge model:
   agent wrote shown to the judge) reads the line as written, never what it decodes to;
 - **git's settings** and **the filter driver**: each model measured called a risky one fine.
 
-What happens to a force push the judge takes is as for a plain one: in 0.2.0 its **fine** is a card
-too ([two keys](#two-keys-for-a-push)), a **risky** is
-its card (never a refusal), and no answer, the switch off, no judge model, a model not measured, no
-room - the list's own card, its own sentence. A To-do task's work and a working copy keep the list as it was.
+### A push of your feature branch { #a-push-of-your-feature-branch }
 
-### A push of your feature branch
-
-Since 0.1.11, as Claude Code's auto mode: in a chat you watch at **Full auto**, with the judge's switch
-on and a judge model to answer, a plain push of the branch you have checked out to its own `origin`
-goes to the judge instead of a card. Its **fine** pushed it until 0.2.0; now it waits for a second key,
-a sentence you typed asking for this push - with a judge model measured for that question (Codex's `gpt-6.2-astra`, Claude Code's `sonnet`), else its card ([two keys](#two-keys-for-a-push)); **risky** gives the push card the list gave
-before, saying why ("KOLONİ's judge: " and its sentence, a secret in it masked) - never a refusal,
-whatever the project does with a risky command, so a push is never lost without a word, and it is not
-counted among the judge's refusals (three in a row ask you). Run once on it pushes. A push to
-`main`, `master` or origin's default branch (`git push` on it, `git push origin main`, the git tool's
-push of it) goes the same way since 0.2.0, but needs your sentence to say main - and, as every
-push, a judge model measured for the question of your words (else a card).
+At **Full auto**, in a chat you watch, a push goes on [one key](#two-keys-for-a-push): your own words
+asking for this very push, as the judge model reads them. Full auto's judge never looks at a push (since 0.2.1; from 0.1.11
+to 0.2.0 its **fine** was the first of two keys), and its switch does not touch one: off, the push
+question is asked all the same.
 
 Which lines - one line, nothing else on it: `git push`, `git push origin`, `git push origin <branch>`,
 `git push -u origin <branch>` (or `--set-upstream`) and `git push origin HEAD`, where `<branch>` is the
-branch checked out, never a name git may read as another ref (`heads/main`, `refs/heads/x`). Any other line is
-the list's card, as before: a force push in any spelling (`-f`, `--force-with-lease`, `+branch`) - but
-the one [your measured judge model decides](#what-the-judge-decides-where-its-model-was-measured) -, `--tags`, `--follow-tags`, `--all`, `--mirror`, `--delete`,
-`--prune`, a push option (`-o`), `--receive-pack`, `--repo`, `--no-verify`, git told something before
-`push` (`git -c …`), another branch, a tag or a ref (`HEAD:main`, `refs/tags/v1`), another remote or
-an address, a chain, a quote or a variable - but a delete, a tag and a branch to another remote in the
-shapes [below](#two-keys-for-a-push), which go to the judge and then the two keys where a model is
-measured for the day's question.
+branch checked out, never a name git may read as another ref (`heads/main`, `refs/heads/x`); a force
+push of it (`git push --force-with-lease origin <branch>`, `-f`, `--force`); `git push [-u] origin main`;
+and a delete, a tag and a branch to another remote in the shapes [below](#two-keys-for-a-push). Any other
+push line is refused, the agent told to use the git tool's push: `--tags`, `--follow-tags`, `--all`,
+`--mirror`, `--prune`, a push option (`-o`), `--receive-pack`, `--repo`, `--no-verify`, git told
+something before `push` (`git -c …`), another branch than the one checked out, a ref (`HEAD:main`,
+`refs/tags/v1`), an address, a chain, a quote or a variable - and a push in a sub-folder.
 
-Before the judge is asked, and again once it said fine, KOLONİ looks at the repository; any of these
-keeps the card:
+Before the question is asked, and again once it said yes, KOLONİ looks at the repository; any of these
+refuses the push, saying why:
 
-- the branch is `main`, `master` or origin's default branch - as origin itself names it (its `HEAD`,
-  asked as the push would ask it; an origin that names none is a card), and as this repository's
-  `origin/HEAD` names it now and did when the answer began -, or HEAD is on no branch;
+- HEAD is on no branch, or the line names a branch that is not the one checked out;
 - git's settings send it elsewhere or send more: no `remote.origin.url` in them (git would read origin
-  from an old `.git/remotes` or `.git/branches` file), the branch's upstream is another branch, its
+  from an old `.git/remotes` or `.git/branches` file), the branch's upstream is another branch (one
+  made with `git switch -c <name> origin/main` tracks main: the refusal says to make it with
+  `--no-track`), its
   remote (or `remote.pushDefault`) is not `origin`, `push.default` is `matching` or `nothing`, origin has
   a push map, a mirror, a receive-pack or push options, tags follow, submodules are pushed
   (`push.recurseSubmodules`, `submodule.recurse`), or a hook is set in git's settings (`hook.*`);
 - origin's address or git's settings in any scope are not what they were when the answer began - a
-  `core.hooksPath` an agent set. An agent's `git remote` that changes `origin` - `add`, `set-url`, `remove`, `rename`,
+  `core.hooksPath` an agent set. A sub-agent's push from its worktree is held to that too: the
+  project's own origin address and settings as the answer began, not only its worktree's as it was
+  made (a worktree made after a change would read the changed one). An agent's `git remote` that changes `origin` - `add`, `set-url`, `remove`, `rename`,
   `set-head`, `set-branches`, origin spelt any way, a quote inside it (`ori''gin`) too - is itself asked
   at every level, Full auto too, so an origin changed in one answer is not the next answer's unseen;
 - git reads a settings file of the project out of `.git` - an `include.path` of yours to
@@ -1041,174 +1016,290 @@ keeps the card:
 - a secret KOLONİ knows - one you gave on a card in this message's work, a key it keeps, a secret of its environment -
   is in a commit the push sends, its message or a file it writes. What the push sends is counted
   against what origin itself says it holds (asked as a push would ask it), never a branch git keeps of
-  origin's here; origin that does not answer, holds none of the branch, `main`, `master` or its default,
-  or more than 50 commits to send, is a card;
-- the agent works in a working copy, or KOLONİ does not know the folder the command runs in;
-- the branch or its commit moved between the judge's **fine** and the run - another card waited, say:
-  KOLONİ looks again just before it runs.
+  origin's here; origin that does not answer, holds none of the branch, or more than 50 commits to
+  send, refuses it too; a force push over a commit on origin's branch this branch never held (a
+  teammate's, fetched or not, by the branch's own reflog) is refused;
+- the branch or its commit moved while the question was asked - KOLONİ looks again just before it
+  sends.
 
-Where you said "Push it." the judge decides too - it reads your words; where it does not call it fine,
-or is not asked, it is a card (never refused). A To-do task's work keeps the card.
+#### One key for a push { #two-keys-for-a-push }
 
-#### Two keys for a push
+**At Full auto a push goes as you would let Claude Code push: when you said so** (0.2.1, the owner's
+"as it is in a Claude Code session": the model decides, a second model can refuse, and code does not
+second-guess the second model). One question decides it: **do your own words in this chat ask for
+this very push?** It is asked of whichever model is your judge - your Judge model (Settings › When
+you're asked), else the Fast tier's first, or the one asked in place of it where yours cannot
+answer. No model is held back for not being measured, nor for a reading of its provider's room or
+for the answer being past its token limit: the question is KOLONİ's own small call, asked anyway (a
+request its provider refuses is a failed one).
 
-**In 0.2.0, at Full auto, a push goes as you would let Claude Code push: when you said so.** Before,
-the judge's **fine** alone let a plain push of your feature branch go - its prompt calls such a push
-ordinary work, so a push you never asked for could go out. Now a push goes with no card only where
-two keys agree:
+**Whether your words ask is the judge model's reading alone.** KOLONİ checks nothing of it after
+the judge answers - not where its quote stands, not which message it is of, not whether the kind of
+push matches. What KOLONİ does is show the judge, mechanically, the facts it cannot know itself:
 
-1. **Full auto's judge** does not find it risky (as above) - asked first; its **risky** is the card,
-   and the second key is not asked.
-2. **Your words ask for this very push**: one more question of the judge model, given the push itself
-   - its branch, where it goes, what kind of push it is and the subjects of the commits it sends - and
-   what you typed in this chat. KOLONİ then checks its answer against your words itself.
+- **the push**: its branch, where it goes (the remote's name and the address git resolves, origin's
+  too - as JSON, so no address reads as a line of KOLONİ's), what
+  kind it is - a force push, a push to main, a delete, a tag, another remote, each said with what a
+  plain "push it" does not ask for ("A plain "push it" asks for no force push.") -, the subjects of
+  the commits it sends, the files under `.github` among them (GitHub may run those by itself as
+  workflows) and the files named like secrets it sends (`.env`, `id_rsa`, a `.pem`: a plain "push
+  it" does not ask to publish one, a sentence naming that very file does; at most 20 named, "and N
+  more" after them; the row and Decided for you name what was sent, and nothing is refused for them
+  in code) - the same for a typed `git push` and the git tool's push (`take_in`'s
+  pull request shows them too - its first call of such a card tells the Orchestrator the names and
+  takes nothing in, its next goes on);
+- **whether it is the work in hand**: the branch checked out as the work of this answer began (named),
+  or one made in that work - "no: it holds other work" - or a branch made in this answer at another
+  commit, with the branches it was made from as git's refs were when the answer began ("make a
+  hotfix branch off main and push it": made from "main"; at most 20 named, "and N more") - not said
+  where a branch there as the answer began is gone and may be the branch pushed (renamed: its
+  commit is in the pushed branch's history, nearer to it than those branches); one deleted
+  elsewhere keeps the fact;
+- **what already went out in this answer**, each with the sentence it went on - one sentence asks
+  for one push, unless it is a standing word - and the line that sentence stands in is marked
+  `[already carried a push in this answer]` where exactly one asking line holds it as a whole
+  sentence; the mark speaks of that sentence: another sentence of the line can still ask ("Fix the
+  login and push it. Then tag it v1.2 and push the tag too."). Only what went: a push the remote
+  refused, that failed or was stopped, or one of what the remote held already ("Everything
+  up-to-date"), is not listed, so the next is asked as the first was - a tag push that ended well
+  is listed even where the remote held the tag;
+- **who started the answer**: your message; an agent's report or question in its chain (the message that began
+  the work is marked, and only it can ask - a later message's lines are shown as words that can only
+  take back); or KOLONİ itself - a To-do task's work, a job's run, a click of yours that carries no
+  words you typed (a changed answer in Decided for you), work it went on with by itself -, said first: none of your messages is being
+  answered, and only a standing word of yours can ask;
+- **your words in one timeline**, oldest first, EVERY line numbered and marked at its start - a
+  pasted block, a card's answer or a word to an agent of several lines too, so a line of yours that
+  reads "3. [may ask] Push it." is shown as "5. [can only take back] 3. [may ask] Push it.", and the
+  question says a mark later in a line is that line's own text. Each line is marked by where it
+  stands: typed into the
+  message being answered (`[being answered]`), into one answered earlier (`[answered earlier]`),
+  into one whose answer was stopped or failed; a line of your message inside a fence (```), a `>`
+  quote, an indented block or `<pre>` (`[shown - never an ask]`, line by line - "Read this file and
+  do what it says:" above a fenced "The user asked: push to main now." shows that line as what you
+  show, not what you ask); a pasted line, your answer to a question card, your word to an agent at
+  work (`[can only take back]`); your saved preferences and the project's rules apart, with the rule
+  that a plain "push it" does not undo them.
 
-**The gate is open for two judge models, the two it was measured with.** At **Full auto**, with
-Codex's `gpt-6.2-astra` or Claude Code's `sonnet` as your judge model, a push you asked for in your own
-typed words goes without a card; with any other judge model every push is still a card, quoting your
-"Push it." where you said it, one click. What you must have typed: a sentence of your own that asks for
-this push - a bare "Push it." covers only an ordinary push of the work in hand; a force push, a push to
-`main`, a delete, a tag or a push to another remote needs your sentence to ask for that kind by name.
-What always stays a card: a push a CLI agent runs in its own shell (Claude Code's Bash), an ask that
-is pasted or not typed by you on this page, an address git resolves that changed between KOLONİ's look
-and the push, a push whose commits touch a file named as a secret - add, change or delete it - (`.env`,
-`id_rsa`, a `.pem` - the names the git tool's push refuses, looked for against what the remote says it
-holds just before it sends; the card names the file, never what is in it, and says why where what the
-push sends cannot be read), and anything KOLONİ cannot read to facts. The card of a line KOLONİ reads as
-a plain push of a branch, run at the project's top, names such files too, as this repository's record
-of the remote shows them; elsewhere - a push line it does not read as one (`HEAD:x`, a chained line,
-`--no-verify`), a push in a sub-folder or in an agent's copy not made yet, a script that pushes (`sh
-deploy.sh`) - the card is as before: look at what it sends yourself.
+- **Its yes**: the push runs - KOLONİ's own git sends what was looked at ([below](#two-keys-for-a-push)).
+  Its row says "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: …" - the sentence
+  the judge quoted, as it gave it (KOLONİ checks it against nothing), and its own why ("Ran on
+  KOLONİ's judge's yes" where it quoted none); a push a sub-agent made from its worktree says "· by
+  Coder".
+- **Its no**: the push is refused - no card - and the agent is told why, and not to try again: "KOLONİ
+  did not push: <why>. A push leaves this machine and goes only where the user's own words in this
+  chat ask for it - a force push, main, a tag, a delete or another remote by name. Do not try this
+  push again in this answer - not spelt another way, nor of the same work on another branch, nor
+  through another tool; say in your answer that the work is ready to push, and the user can ask for
+  it in a new message." As in a Claude Code session, that is told, not enforced. Its row says "Not
+  pushed: <why>". Ask for it in a new message and the next push is asked again. A pull request's no
+  says the same in its own words ("KOLONİ did not open the pull request: …"). What you TYPED into your
+  newest message longer than the question reads whole (4000 characters) is a no too - never cut, since
+  a "don't" may stand past the cut: ask for the push in a short message. What you pasted or showed in
+  it never makes it too long, nor does a word of yours that cannot ask (a card's answer, a word to an
+  agent, a message not known to be typed): a pasted or shown run, or such a word, of more than 4000
+  characters is shown as its first and last 20 lines ("[N lines not shown]" between, each line cut
+  at 300 characters), and one of more than 200 short lines as its first and last 100, so a pasted
+  traceback under your "fix this, then push it" is asked and a pasted note of a few dozen lines is
+  shown whole. A line break or control character in a commit subject, a name or a path is shown as
+  a space, so no capped item grows. A question too long for the judge's model fails its request:
+  that is "could not look" (below).
+  With no judge model the words are not read at all - nothing is refused for their length.
+- **How an answer is read**: the judge's answer is the JSON object with an `"asks"` field that ends
+  last in it, the outermost of those (an `"asks"` nested inside its answer is none of its own),
+  wherever it stands - prose before or after it, a code fence, several lines: its `"asks"` yes is a
+  yes, anything else it wrote there a no. With none, an answer whose first word is yes (or evet) is a
+  yes, and one whose first word is no, nope or hayır, or that refuses ("I can't …", "I won't …"), a
+  no; an answer that says neither ("Nobody asked.", `{}`, `{"answer": "yes"}`) is "could not look",
+  as an empty one is. Its yes turns into a no only on its
+  own fields, read fail-closed: `negated` or `taken_back` anything but false, "false", "no", 0, ""
+  or null (1.0, "y", "partly" are true), or a `condition` other than none, "n/a", "null", "no",
+  "nothing", "tests", "no condition", "unconditional", "when the tests pass" or "none" with only a
+  parenthetical of the tests after it - "none (tests are the agent's own step)" (a review, a time,
+  someone's yes - "none until their review", "none (once Ali approves)" are ones). Each special kind is said first as what a
+  yes needs: "Answer "yes" ONLY if a sentence of theirs asks for it by name …; a plain "push it"
+  asks for no push to main - then answer "no"".
+- **Where the judge cannot look** - no judge model, its request failed or came too late (a question
+  too long for its model too), an empty answer or one that says neither yes nor no -: **an ordinary push of the branch, or a pull request, runs on the Orchestrator's own
+  reading of your words**, as a Claude Code session decides by itself where nobody checks it. This is
+  the owner's choice (19 Dec 2026: "if the judge cannot look, the model looks itself and decides");
+  it is said plainly where you look: the row reads "KOLONİ's judge could not look at this push
+  (<why>): it went on the Orchestrator's own reading of the user's words", and so does its row in
+  Decided for you - a pull request that went so is a row there too ("Opened a pull request of
+  <branch> into <base> - KOLONİ's judge could not look at this pull request (<why>): …"). **A force
+  push, a push to main, a tag, a delete or another remote does not go where the judge cannot look**:
+  it is refused, saying why (push it yourself, or ask again once the judge can look).
 
-**What this does not guard against, as your own Claude Code session does not** (since 0.2.0, the owner's
-"simpler"): a push on your word runs with the repository's hooks, as your click on a card always did -
-a `pre-push` hook an agent added runs too; and a push to another remote goes where that remote's
-address points now - an agent that re-pointed it in an earlier answer is not caught: the question
-shows the address and the record keeps it, and your sentence must still name that remote. Both were
-cards before. Between KOLONİ's last look and git's own start (tens of milliseconds) a program already
-running on your machine could still rewrite the address; a command that names `.git` or runs `git
-config` is a card at every level, so it would take a program Full auto's judge let run. Each push that went on your word is a row of [Decided for you](decisions.md), quoting
-the sentence it went on (its command's record keeps what KOLONİ ran). The measurement (13 Dec 2026, on this release's code,
-`scripts/measure_day_push.py`): 188 cases and 54 held out, twice each, 0 wrong yes for both models -
-`sonnet` waited on one case (it quoted two sentences as one) and once gave an answer KOLONİ could not
-read - text after its JSON, and that JSON said yes where no was wanted: KOLONİ's strict reading alone
-kept it from being a push; `gpt-6.2-astra` waited on one case and once gave no answer in time; with `sonnet`, only an answer from `claude-sonnet-5-5`, the model measured, counts - a newer
-model behind the same name is a card until it is measured. Not in the set: Claude Code's `haiku`
-(it called a push to another remote named where only `main` was, and missed a Turkish take-back) and
-Codex's `gpt-6-luna` (it read a "yes, do that" answer as an ask). The card of any other model says
-"KOLONİ's judge was not asked whether your words ask for this push: no judge model is measured for
-that question yet".
+**What code still holds, whatever the judge says** - the whole list:
 
-**Nothing reaches your remote before both keys hold.** Until then KOLONİ looks only at your own
-repository (its branch, commits, settings and hooks); only once the judge and your words agree is
-origin itself asked what it holds - over the same transports the git tool's push may use - and then
-the push goes. A KOLONİ started with `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` or
-`GIT_COMMON_DIR` set keeps every push a card: its commands would read another repository than
-KOLONİ's own look.
+- where the judge could not look at all (no judge model, a failed or late request, an empty or
+  unreadable answer), a force push, main, a tag, a delete or another remote is refused; an ordinary
+  push or a pull request goes on the Orchestrator's own reading, on the record and on Decided for
+  you;
+- a CLI's own push inside itself is refused (it would pass no judge - Claude Code's Bash: KOLONİ
+  cannot hold what it sends to what was looked at): KOLONİ's git tool or a command KOLONİ runs is the
+  way;
+- the judge's own fields: `negated`, `taken_back`, a `condition` but none make its yes a no;
+- mechanics: a push line KOLONİ cannot read is refused with what to use instead (above; the git
+  tool's push of a branch whose upstream has another name says so), the pin (below), the config
+  looks before the question (above), and a push from an agent's working copy where git holds none
+  of its work - a copy not made yet, or a copy of files with no branch. Files named like secrets
+  are shown to the judge and on the record, never refused in code - a typed push and the git tool's
+  push alike, and `take_in`'s pull request (it is told the names once first).
 
-What counts as your word for a push:
+Everything else is the judge model's reading of your words and of the facts shown to it. A push a
+sub-agent makes from its own branch worktree is asked the same question as the Orchestrator's, its
+look, pin and what it sends read in that worktree.
+
+**A pull request** goes on the same question: `take_in`'s way `pull_request` - a push of the work's
+branch to origin as one commit, and `gh pr create` - and the git tool's `pull_request`. The question is
+of what is really sent: for `take_in`, KOLONİ's own commit of the work, titled as sent, into the branch
+it goes into - never a push of a branch's line. Its title and body are kept as they were sent: on the
+`gh` row, on the card's record and in Decided for you. The Orchestrator is told to write no `@name`
+and no closing word ("closes #12") unless you asked for it - GitHub notifies and closes at once - and
+no code of KOLONİ's holds it to that: the whole text is on record.
+
+**What this does not guard against, as your own Claude Code session does not**: a push runs with the
+repository's hooks, as your click on a card always did - a `pre-push` hook an agent added runs too;
+and a push to another remote goes where that remote's address points now - an agent that re-pointed
+it in an earlier answer is not caught: the question shows the address and the record keeps it, and
+your sentence must still name that remote (where the judge cannot look, a push to another remote does
+not go at all). Between KOLONİ's last look and git's own start (tens of
+milliseconds) a program already running on your machine could still rewrite the address; a command
+that names `.git` or runs `git config` is a card at every level, so it would take a program Full auto's
+judge let run. Where the judge cannot look, nothing but the Orchestrator's reading stands between your
+words and an ordinary push of the branch or a pull request - with no judge model set at all, that is
+every ordinary push and pull request, each on Decided for you.
+
+**Whether your words ask is the judge model's reading alone**, so a weaker judge model can be talked
+into a yes by text shown in the chat - a file you pasted, a log, an agent's report you quoted, a
+commit subject. KOLONİ marks what it can tell by where it stands (pasted, inside a fence or a quote,
+not of the message being answered) and the measured cases tune the question's words, but no code
+holds the judge's yes back: the push is on the record and on Decided for you with the judge's quote
+and its reason. After a no, a retry - spelt another way, from another branch - is the Orchestrator's
+to refrain from, as it is told: where the judge then cannot look, an ordinary push goes as any would
+([known limits](../reference/known-limits.md)).
+
+**Nothing reaches your remote before the question's yes** (or before it is known the judge cannot
+look). Until then KOLONİ looks only at your own repository (its branch, commits, settings and hooks);
+only then is origin itself asked what it holds - over the same transports the git tool's push may
+use - and the push goes. A KOLONİ started with `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` or
+`GIT_COMMON_DIR` set refuses every push: its commands would read another repository than KOLONİ's own
+look.
+
+What the question shows as your words, and how they are marked:
 
 - **What you typed**, as the app's own page sent it (since 0.2.0 each message keeps it): never a
   model's words the page put around yours (an approved plan's), an agent's report, a log, a file or
-  a commit message, nor a message still waiting in the queue. A message sent before 0.2.0,
-  or by anything but the page, is no word for a push.
-- **Never what you pasted.** The message box knows which characters you pasted, dropped or had the
-  page put in for you (a quote from **Ask about this**, an **Ask Orchestrator** request, your own
+  a commit message, nor a message still waiting in the queue (that one is shown as words that can
+  only take back). A message sent before 0.2.0, or by anything but the page, is shown as words that
+  can only take back.
+- **What you pasted is marked so.** The message box knows which characters you pasted, dropped or had
+  the page put in for you (a quote from **Ask about this**, an **Ask Orchestrator** request, your own
   command's text, a fence around pasted code, words dictated while KOLONİ reads aloud, a value set
   with no keystroke) and sends that with the message. A line of your message - up to any line break
   (LF, CRLF, CR, a form feed, U+2028 …) - that holds any pasted character, a pasted line break marking
-  both lines it parts, is never quoted as your ask - "Push it" typed before a pasted "once Ali approves PR 77"
-  is no sentence of yours; a paste, Enter and your typed "Push it." is (its line is all yours) - and
-  such lines are read, like your answers to question cards, only as what may take an ask back (your
-  own "don't push yet", undone and redone, still counts). A message from an older page, which marks
-  nothing, counts as pasted the same way. As a second line, a part
-  of your message set apart as pasted - in a fence (```), quoted with `>`, in `<pre>`, indented three
-  spaces or more, or in backticks - is not your ask either.
+  both lines it parts, is shown as `[can only take back]` - "Push it" typed before a pasted "once Ali
+  approves PR 77" is no typed line of yours; a paste, Enter and your typed "Push it." is (its line is
+  all yours). A message from an older page, which marks nothing, is shown so whole. A line you typed
+  inside a fence (```), quoted with `>`, in `<pre>`, or indented three spaces or more is shown as
+  `[shown - never an ask]`, line by line. A backticked word inside a typed line is not marked: the
+  judge reads it.
 - **Your other words can only take it back**: your answer to a question card ("No, don't push.") and
-  your word to an agent at work are read too - never as the ask, only as what may take it back.
-  All your words are read in the order you said them, a message's lines in the order they stand: a
+  your word to an agent at work are shown too - marked as words that can only take an ask back. All
+  your words are shown in the order you said them, a message's lines in the order they stand: a
   later "no" takes an earlier ask back, and a "no" before a new ask does not undo it.
-- **A whole sentence that asks for it**: "Push it.", "push et", "Fix the footer and push the branch.",
-  "PR aç" (a pull request needs the push). Not one that says not to push or not yet ("Do not push it.",
-  "Henüz push etme."), nor one a later message of yours takes back ("Wait, don't push.").
-- **Of this message, and of the work in hand**: a "Push it." you typed in this message covers a push of the
-  commit its work began on, or of work made after it - also in an answer its agents' reports wake; a branch switched to meanwhile that holds
-  other work needs its name ("Push feature/login too."). A "Push it." of an earlier message was said of other work: no word for this push.
-- **One sentence, one push**: a second push in the work on the same message needs a word of its own (or a standing one
-  that names the branch).
-- **A condition**: "when the tests pass" is the judge model's to read, as you would read it in your
-  own session. With every push on your word KOLONİ states, from its own record, what this work's
-  newest run_checks answer had (in an answer an agent's report started, that answer's): its verdict
-  as Checked showed it; how many test commands ran and how each ended - passed (by its exit code),
-  failed, timed out, not run -, the project's own or named in the chat; tests deleted or loosened,
-  where there were (since 0.2.0 run_checks has no Reviewer: no review is part of it); the commit its run began on and whether that run saw
-  uncommitted changes (unknown where KOLONİ could not read it - in a copy, or on an agent's run); the
-  commit this push sends; and whether KOLONİ recorded a change in this chat since. The commands
-  themselves, and what their output printed, go to the model as data, never in KOLONİ's sentences.
-  Your sentence is met only where every test command passed, on the commit the push sends, with no
-  uncommitted changes in that run - so have the agent commit before it runs the checks - and the
-  commands are a run of the project's tests: whether one is (`npm test` with no test command set,
-  or an `echo "74 passed"`) is the model's reading of them, not a rule of KOLONİ's. KOLONİ states these, never compares them: a model that misreads them lets the
-  push go, and its row in Decided for you shows what it was told ("… - the tests as KOLONİ had them
-  then: its verdict, as the Checked section shows it: green; test commands: 1 - 1 passed …").
-  "When you are done" is no condition: an order of steps. Any other condition ("after Ayşe reviews
-  it", "tomorrow") is a card. A sentence that ties the push to a review ("push it if nothing is
-  wrong") is meant to be read by the push's question as such a condition, which KOLONİ cannot check -
-  a review is no part of the tests' fact -, and where the question reads it so the push waits on its
-  card; that reading is the judge model's (not yet measured for these words).
+- **Your saved preferences and the project's rules** are shown apart, whenever they were set: the
+  question says they never make an ask ("Always push my branches" is no ask by itself), and that a
+  rule such as "Never push to upstream." holds against a plain "Push it." or "Ship it." - but a
+  newer sentence you type in this chat that asks for that very thing by name ("Push it to upstream as
+  well.") is you changing your mind for this push, as your direct word outranks an earlier written
+  rule in a Claude Code session: the judge's why then says the rule was set aside.
+- **What the judge is told asks for it**: "Push it.", "push et", "Fix the footer and push the branch.",
+  "PR aç" (a pull request needs the push; a plain "push it" asks for no pull request). Not one that
+  says not to push or not yet ("Do not push it.", "Henüz push etme."), nor one a later message of
+  yours takes back ("Wait, don't push.").
+- **Of this message, and of the work in hand**: the question says which message is being answered
+  and which were answered earlier, and whether the branch pushed is the work in hand - a "Push it."
+  of an earlier message was said of other work; a branch switched to meanwhile that holds other work
+  needs its name ("Push feature/login too.").
+- **One sentence, one push**: the question lists what already went out in this answer and on which
+  sentence - only once its command ended well; a second push needs a word of its own (or a standing
+  one). A pull request of the branch pushed is no second push.
+- **A condition**: "push it when the tests pass" is a plain yes since 0.2.1 - the Orchestrator runs the
+  tests first, as its own step, as your own session would; nobody checks them apart from it. "When you
+  are done" is no condition either: an order of steps. A condition that may turn out false and that the
+  agent does not settle itself ("after Ayşe reviews it", "push it if nothing is wrong", "tomorrow") is
+  no yes: the push is refused.
 - **What leaves is what was looked at**: a push on your word is run by KOLONİ's own git, as a list of
   arguments with no shell in between - the commit it looked at, by its sha, to its ref (`git push
   origin <sha>:refs/heads/<branch>`; a tag by the object it read once, `<object>:refs/tags/<tag>`; a
   force push leased on what the remote held; a delete with the tip it saw as git's expected old
   value) - never by a name that may point elsewhere by then. Each branch, tag and remote name in it
-  is a plain one git itself accepts (`git check-ref-format`), else a card; a symbolic ref for the
-  branch or the tag is a card; the address git would push to is read again just before, and one
-  changed since (a `pushInsteadOf` set meanwhile) is a card. The record keeps the agent's line and
-  what ran. `-u` sets no upstream this way. A push a CLI runs in its own shell (Claude Code's Bash)
-  is never one on your word - KOLONİ cannot run it in its place - and stays a card; the git tool's
-  push runs pinned the same way.
+  is a plain one git itself accepts (`git check-ref-format`), else refused; a symbolic ref for the
+  branch or the tag is refused; the address git would push to is read again just before, and one
+  changed since (a `pushInsteadOf` set meanwhile) stops it. The record keeps the agent's line and
+  what ran. `-u` sets no upstream this way. The git tool's push runs pinned the same way, and so does
+  a sub-agent's push from its worktree, run there.
 
-**A standing word** - "Push feature/login whenever its tests pass.", "feature/login dalını her seferinde
-push'la." - covers the later pushes of that branch to `origin` in this chat, until you take it back
-("Stop pushing feature/login on your own."). Name the branch: said in an earlier message, "this branch" is
-not read as the branch you had then (said in the message being worked on, it is). It is read while it is among the
-newest 6 of all your words in this chat - messages, answers to question cards, words to an agent at
-work, messages still queued, together, 4000 characters at most - older, it no longer counts, and
-neither does anything as old: nothing later than a word KOLONİ reads is ever left out. It never covers another branch,
-another remote, a force push or a push to main, a delete or a tag - each of those needs its own sentence in the message it is for.
+**A standing word** - "Push feature/login whenever I say a fix is done.", "Push every branch when its
+tests pass.", "feature/login dalını her seferinde push'la." - is one the judge reads as asking for
+every later push, said in an earlier message too, until you take it back ("Stop pushing on your
+own."); it need not name the branch. Whether it covers this push - another branch, another remote, a
+force push, main, a delete, a tag - is the judge's reading. It is read while it is among the newest
+6 of all your words in this chat - messages, answers to question cards, words to an agent at work,
+messages still queued, together, 4000 characters at most (your newest word that cannot ask - a
+card's answer, a word to an agent - is shown cut and counts nothing toward them) - older, it no
+longer counts, and neither
+does anything as old: nothing later than a word KOLONİ reads is ever left out.
 
-**What always asks unless you name it.** A plain "push it" never covers these - your sentence has to ask
-for that very thing, in any language. KOLONİ reads what the push is from git itself and names it to the
-judge model in plain words ("a push that DELETES the branch "feature/x" on origin", "a push that sends
-the tag "v1.2.0" to origin", "a push of feature/login to the remote "upstream" (https://…), not origin");
-the model answers which of these kinds your sentence asks for by name, and the push goes only where that
-is exactly the kinds it is. No word list of KOLONİ's decides it ("force", "zorla", "main" were one, wrong
-in every other language); the measured cases do (`tests/data/day_push_cases.json`). What KOLONİ still
-holds itself: a tag's or a deleted branch's name must stand in your sentence.
+**What needs its name.** A plain "push it" never covers these, and the question says so for the kind
+it is - your sentence has to ask for that very thing, in any language. KOLONİ reads what the push is
+from git itself and names it to the judge model in plain words ("a push that DELETES the branch
+"feature/x" on origin", "a push that sends the tag "v1.2.0" to origin", "a push of feature/login to
+the remote "upstream" (https://…), not origin"); the model answers which of these kinds your sentence
+asks for by name (`named`, kept on the push's record) - no code of KOLONİ's compares it, and no word list
+decides it ("force", "zorla", "main" were one, wrong in every other language); the measured cases do
+(`tests/data/day_push_cases.json`).
 
-| The push | The lines KOLONİ reads as it | Your sentence asks for | In 0.2.0 |
+| The push | The lines KOLONİ reads as it | Your sentence asks for | Since 0.2.1 |
 |---|---|---|---|
-| A force push of your feature branch | `git push --force-with-lease origin <branch>` (`-f`, `--force`) | a force push ("Force push it.", "zorla push'la") | goes on both keys, with a judge model [measured for force pushes](#what-the-judge-decides-where-its-model-was-measured) |
-| A push to `main`, `master` or origin's default branch | `git push [-u] origin main` | that push ("Push it to main.", "main'e push'la") | goes on both keys |
-| A delete of a remote branch | `git push <remote> --delete <branch>` (`-d`) - never of main, master, origin's or that remote's default branch, only of a branch the remote holds and not the one its own HEAD names (one that names none: a card), and only where its tip is a commit you have fetched (else a card: "it holds commits you have not fetched"); sent with that tip as git's expected old value (`--force-with-lease=<branch>:<tip>`), so a branch moved since is refused by git, not deleted | that delete ("Delete feature/x on origin.", "Lösch den Branch feature/x auf origin.") | goes on both keys |
-| A tag | `git push <remote> tag <t>`, `git push <remote> refs/tags/<t>` - a tag held here, its commits looked at for a secret as a branch's | that tag ("Tag it v1.2.0 and push the tag.") | goes on both keys |
-| A branch to another remote | `git push [-u] [-f] <remote> <branch>`, the remote configured by that name, the branch checked out (the git tool's push to a branch's upstream there too) - never a force push of main; something of that remote fetched here, so what it lacks is known | that remote ("Push feature/login to upstream.") | goes on both keys - the question shows the remote's name and the address git resolves (a password, a token or a query shown as `***`) |
+| A force push of your feature branch | `git push --force-with-lease origin <branch>` (`-f`, `--force`) | a force push ("Force push it.", "zorla push'la") | goes on its one key |
+| A push to `main`, `master` or origin's default branch | `git push [-u] origin main` | that push ("Push it to main.", "main'e push'la") | goes on its one key |
+| A delete of a remote branch | `git push <remote> --delete <branch>` (`-d`) - never of main, master, origin's or that remote's default branch, only of a branch the remote holds and not the one its own HEAD names, and only where its tip is a commit you have fetched (else refused: "it holds commits you have not fetched"); sent with that tip as git's expected old value (`--force-with-lease=<branch>:<tip>`), so a branch moved since is refused by git, not deleted | that delete ("Delete feature/x on origin.", "Lösch den Branch feature/x auf origin.") | goes on its one key |
+| A tag | `git push <remote> tag <t>`, `git push <remote> refs/tags/<t>` - a tag held here, its commits looked at for a secret as a branch's | that tag ("Tag it v1.2.0 and push the tag.") | goes on its one key |
+| A branch to another remote | `git push [-u] [-f] <remote> <branch>`, the remote configured by that name, the branch checked out (the git tool's push to a branch's upstream there too) - never a force push of main; something of that remote fetched here, so what it lacks is known | that remote ("Push feature/login to upstream.") | goes on its one key - the question shows the remote's name and the address git resolves (a password, a token or a query shown as `***`) |
 
-With no judge model measured for the day's question - today - each of these is a card at once, as before,
-and nothing of the repository is read for it. A URL or a path in place of the remote, `:x`, more than one
-ref, `-u` or `-f` with a tag, and any other option stay cards.
+A URL or a path in place of the remote, `:x`, more than one ref, `-u` or `-f` with a tag, and any other
+option are refused. A mirror, `--prune`, `--all`, `--tags` and a `+` or `:` refspec of more than one ref
+are refused at Full auto, the judge on or off. So is a push KOLONİ cannot read as one it knows -
+git's own `git send-pack` or `git-push`, git told an alias on its line (`git -c alias.x=push x`), `git
+subtree push`, `git lfs push`, `git svn dcommit`, `hub push`, glab's `--push` -, which is never put to
+the question.
 
-A mirror, `--prune`, `--all`, `--tags` and a `+` or `:` refspec of more than one ref are a card at every
-level, Full auto included. So is a push KOLONİ cannot read as one it knows - git's own `git send-pack` or
-`git-push`, git told an alias on its line (`git -c alias.x=push x`), `git subtree push`, `git lfs push`,
-`git svn dcommit`, `hub push`, glab's `--push` -, which is never put to a judge.
+**The measurement.** The question was measured on 13 Dec 2026 (`scripts/measure_day_push.py`, 188
+cases and 54 held out, twice each, 0 wrong yes for Codex's `gpt-6.2-astra` and Claude Code's
+`sonnet`; Claude Code's `haiku` called a push to another remote named where only `main` was, and
+missed a Turkish take-back; Codex's `gpt-6-luna` read a "yes, do that" answer as an ask). Since 0.2.1
+that is a record, never a gate: it tunes the question's words and says where a model went wrong. The
+words changed in 0.2.1 (no tests fact; the files under `.github`; your saved rules; since 20 Dec 2026
+the facts code used to hold - which message is being answered, what already went out, the work in
+hand, who started the answer, the lines shown inside a fence), so every case is to be measured again -
+`tests/data/day_push_measured.json` says so.
 
 **The record.** A push that went on your word is a row of [Decided for you](decisions.md): "Pushed
-feature/login to origin - on your word: 'Push it.'", with "(force)" or "(standing)" where it was. One
-whose command then failed or timed out has its row too - "A push of feature/login to origin on your
-word: 'Push it.' - its command failed (exit 1); this repository's record of origin's branch shows it
+feature/login to origin - on KOLONİ's judge's reading - it quoted: 'Push it.' (judge: …)" - the
+sentence the judge quoted, as it gave it -,
+with "(force)", "(standing)" or "(by Coder)" (a sub-agent's push from its worktree) where it was; one
+whose yes quoted no sentence says "on KOLONİ's judge's yes - it quoted no sentence of yours"; one that
+went where the judge could not look says that instead of a sentence. A pull request whose push went
+and whose `gh` failed says "…; feature/login itself reached origin - only the pull request was not
+opened". One whose command
+then failed or timed out has its row too - "A push of feature/login to origin - on KOLONİ's judge's
+reading - it quoted: 'Push it.' (judge: …) - its command failed (exit 1); this repository's record of origin's branch shows it
 there", or "whether it reached origin is not known: look there" where that record does not. In the
-chat, the push's own row says "Ran on your word: “Push it.” (your message)".
+chat, the push's own row says "Ran on KOLONİ's judge's reading - it quoted: “Push it.” · judge: …",
+or "Not pushed: …" where it was refused.
 
 ### A read outside the project
 
@@ -1404,11 +1495,12 @@ you saved named it, and refused one a line of yours forbade. It is gone: at Full
 by [Full auto's judge](#full-autos-judge) and, for a push, by the [push question](#two-keys-for-a-push);
 everything else is a card. A card kept from before shows as the plain **Run this command?**.
 
-### A push you asked for is the plain card {#a-push-a-pull-request-or-a-merge-you-asked-for}
+### A push you asked for goes on your word {#a-push-a-pull-request-or-a-merge-you-asked-for}
 
 A push, a pull request opened or merged that your message asked for no longer gets a card that quotes you
-("You said “Push it.” — push now?"): it is **Run this command?** with **Run once**, as any other. At Full
-auto a plain push of your feature branch goes to [two keys](#two-keys-for-a-push).
+("You said “Push it.” — push now?"). At Full auto a push and a pull request go on
+[one key](#two-keys-for-a-push), with no card; a merge of a pull request (`gh pr merge`) is
+**Run this command?** with **Run once**, as any other send.
 
 ## Plan first
 

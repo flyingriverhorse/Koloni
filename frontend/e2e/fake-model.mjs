@@ -470,6 +470,27 @@ function nextStep(all, tools = [], model = '') {
       ),
     )
   }
+  // The push question (0.2.1: a push's one key), first of all too - its prompt carries the user's words, which the
+  // branches below would take for what is asked: yes on their newest typed line (its marks off), naming main where it
+  // says main - and, as a judge reads the kind it is told (20 Dec 2026), no for a push to main the line does not name.
+  if (String(messages[0].content).startsWith('You check one thing for an app in which a model works for its user')) {
+    const content = String(messages[0].content)
+    const typed = [...content.matchAll(/^\d+\. \[may ask\](?: \[[^\]]+\])* (.+)$/gm)].map(one => one[1])
+    const quote = typed.at(-1) ?? ''
+    const main = content.includes('a plain "push it" asks for no push to main')
+    return say(
+      JSON.stringify({
+        asks: quote && (!main || /\bmain\b/.test(quote)) ? 'yes' : 'no',
+        quote,
+        negated: false,
+        taken_back: false,
+        condition: 'none',
+        standing: false,
+        named: /\bmain\b/.test(quote) ? ['main'] : [],
+        why: 'The stand-in judge read the newest typed line.',
+      }),
+    )
+  }
   // The Judge asked at a pick of a step's candidates (0.1.12), first of all too - its brief carries the user's request:
   // the letter whose change is the longest 90, any other 60 - the same first, whatever the letters.
   if (/^KOLONİ asks you to compare \d+ (candidates|plans)/.test(String(messages[0].content))) {

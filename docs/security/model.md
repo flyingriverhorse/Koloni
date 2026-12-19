@@ -19,16 +19,16 @@ way, and where that ends.
   sending data off the machine) is a courtesy for honest commands, not a wall: a command written to hide
   what it does is not seen. [Full auto's judge](../use/permissions.md#full-autos-judge), on by default,
   also asks a small model about each command that list does not stop - since 0.1.10 a delete in the
-  project, git work thrown away and a stop by name too, which the list asked of before, and since
-  0.1.11 [a plain push of your feature branch](../use/permissions.md#a-push-of-your-feature-branch) to
-  its origin (a force push of it only where the judge's model was measured for it -
-  [which](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured); since 0.2.0 a
-  push also needs a sentence you typed asking for it - by name for a force push or one to `main` -, a
-  question open only with a judge model measured for it (Codex's `gpt-6.2-astra`, Claude Code's
-  `sonnet`; any other: every push at Full auto waits on its card) -
-  [two keys](../use/permissions.md#two-keys-for-a-push)) - and refuses one it
-  finds risky (**Refuse and go on**, a new KOLONİ's default since 0.1.13; one you upgrade keeps its choice)
-  or puts it on a card (**Ask me**).
+  project, git work thrown away and a stop by name too, which the list asked of before - and refuses
+  one it finds risky (**Refuse and go on**, a new KOLONİ's default since 0.1.13; one you upgrade keeps
+  its choice) or puts it on a card (**Ask me**). A push is not its (0.2.1): it goes on
+  [one key](../use/permissions.md#two-keys-for-a-push), a question of whichever model is the judge -
+  do your own words in this chat ask for this very push (by name for a force push, `main`, a tag,
+  a delete or another remote)? That is the judge model's reading alone, shown the facts KOLONİ knows.
+  Its yes runs the push, its no refuses it with no card; where the judge cannot look (no model, a
+  failure, an empty answer) an ordinary push of the branch or a pull request goes on the
+  Orchestrator's own reading of your words, and its record says so - a force push, `main`, a tag, a
+  delete or another remote does not.
   It catches more, and it is a net, not a wall either: a model can call a risky command fine, and
   then it runs. Use Full auto only for work you are ready to let run.
 - Since 0.1.12, at Full auto in a chat you watch, the judge also decides an agent's read **outside the
@@ -232,7 +232,7 @@ commit-hook settings (`.pre-commit-config.yaml`, `lefthook.yml`, `.lintstagedrc`
 in `site-packages`, and `.koloni/`. `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` ask too, except at Full
 auto. So does setting git's settings (`git config` with a value), and since 0.1.11 a `git remote` that
 changes `origin` - `add`, `set-url`, `remove` / `rm`, `rename`, `set-head`, `set-branches` -, where a
-push of your feature branch goes ([Full auto's judge](../use/permissions.md#a-push-of-your-feature-branch));
+push of your feature branch goes ([one key](../use/permissions.md#a-push-of-your-feature-branch));
 another remote's (`git remote add upstream …`) does not. A project's own `gradlew` or `mvnw` does not:
 `./gradlew test` is ordinary work. On Windows, device names (`CON`, `COM1`) and file streams
 (`a.txt:x`) are never written.
@@ -470,21 +470,39 @@ What is not framed:
   change a command made there, a `pip install`, is not seen); and for a CLI run **Native** it sees only the
   command the CLI reports. Everything but your own words reaches it marked as an agent's data, but text
   written to steer a model can still sway one.
-- Since 0.1.11 the judge also decides, in a chat you watch at Full auto, one more of the list's
-  classes - [a force push of your feature
-  branch](../use/permissions.md#what-the-judge-decides-where-its-model-was-measured), in the shape its
-  measured cases have (`tests/data/k1_judge_cases.json`), and only where the model it would ask was
-  measured for it (Claude Code haiku, Codex gpt-6-luna as a session); with any other it is the list's
-  card. KOLONİ looks at the repository first, as for a plain push, and keeps the card where origin's
-  branch has a commit this branch never held (its reflog): the judge reads the line, not whose work
-  the push throws away. A plain `-f` cannot see a push that lands between that look and its own;
-  `--force-with-lease` can. What stays on the list at every level, whatever the model: a send off this
-  machine - the judge reads its words, not what curl, ssh, rsync or the shell make of them (a glob, a
-  protocol, a quote: a security review of this slice made seven sends run what nobody read) -, a
-  delete that reaches out of the project (a mistake there cannot be undone), a stop by name past a
-  plain one in the project, a line KOLONİ cannot read (`-EncodedCommand`: its own looks read the line,
-  never what it decodes to), git's settings and the filter driver (each model measured missed one of
-  these), secrets and tokens, a push to `main` by any spelling.
+- A push at Full auto goes on [one key](../use/permissions.md#two-keys-for-a-push) (0.2.1): the
+  question whether your own typed words in this chat ask for this very push, asked of whichever model
+  is the judge - no model held back for not being measured. Whether your words ask is that model's
+  reading alone (20 Dec 2026): KOLONİ shows it the facts it cannot know - which message is being
+  answered, what already went out, the work in hand, who started the answer, what you pasted or showed
+  in a fence - and turns its yes into a no only on its own fields; a weaker judge model can be talked
+  into a yes by text shown in the chat, and the push is on the record with its quote and reason. Code
+  holds what leaves the machine as mechanics: a secret's value it knows in what it sends (a file named
+  like a secret is shown to the judge, and refused only where the last look finds one it was not
+  shown), a line KOLONİ cannot read, git's settings or origin's
+  address changed in the answer, a symbolic ref, an origin in the project, another branch than the one
+  checked out, a force push over a commit this branch never held, a CLI's own push, a push from an
+  agent's copy where git holds none of its work - each refused, saying why; and what leaves is what was
+  looked at (KOLONİ's own git sends that commit by its sha). The question's "no" refuses the push and
+  tells the agent why and not to try it again another way - told, not enforced; **where the judge
+  cannot look - no judge model, its request failed or came too late, an empty answer - an ordinary push
+  of the branch or a pull request goes on the Orchestrator's own reading of your words** (the owner's
+  choice, 19 Dec 2026, "as it is in a Claude Code session"), said plainly on its row and in Decided for
+  you (your newest message longer than the question reads whole is a no, never cut). There, nothing but
+  that model's reading stands between your words and the push. A force push, `main`, a tag, a delete or
+  another remote is refused where the judge cannot look. Full auto's judge's switch does
+  not touch it. What stays on the list at every level, whatever the model: a send off this machine -
+  the judge reads its words, not what curl, ssh, rsync or the shell make of them (a glob, a protocol, a
+  quote: a security review made seven sends run what nobody read) -, a delete that reaches out of the
+  project (a mistake there cannot be undone), a stop by name past a plain one in the project, a line
+  KOLONİ cannot read (`-EncodedCommand`: its own looks read the line, never what it decodes to), git's
+  settings and the filter driver (each model measured missed one of these), secrets and tokens.
+- A pull request's words - its title and body, which the Orchestrator writes - are masked of each secret
+  KOLONİ knows as they are sent, and that is all code does with them. The mask can miss a secret it does
+  not know (one never given to KOLONİ, one spelt another way) and an `@name` or a closing word ("closes
+  #12") GitHub acts on at once: no code holds those back - the Orchestrator is told to write neither
+  unless you asked for it, and the whole text, as sent, is on record (the `gh` row, the card, Decided for
+  you), so what went out can be seen and the pull request edited or closed on GitHub.
 - A command that names a secret file, or searches the whole folder when the folder holds one, is asked
   about at every level; a search inside a script block, a loop's body or header, brackets or a line
   handed to a shell counts as one of the whole folder, whatever the block is fed. Exceptions: when it

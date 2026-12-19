@@ -228,11 +228,14 @@ card's buttons do, by its `way` (0.2.1):
   stash origin lacks (as your repository last fetched it - the answer says to fetch only where you say they are on
   origin already, and ends on the way out: push them first, or press **Open pull request** on the card), a branch begun from your uncommitted work, a file named as a
   secret, git's settings changed - and answers `WAITS` before anyone is asked. Then the push and the `gh pr create`
-  (its repository and title on the line; its title and description whole on gh's card, as they are sent) are asked about as the
-  [git tool](../use/source-control.md#the-orchestrators-git-tool)'s push and pull request are - today that is a card
-  for each, at every level, which you **Run** or turn down; where the branch sends a file under `.github/`, the push's
-  card says that workflows and actions there run by themselves once pushed. Where the push went but the pull request
-  did not open, the answer says so, and the next call asks only for `gh pr create`.
+  (its repository and title on the line; its title and description whole on gh's row, as they are sent) go on
+  [one key](../use/permissions.md#two-keys-for-a-push), as the
+  [git tool](../use/source-control.md#the-orchestrators-git-tool)'s push and pull request do (0.2.1, no card): one
+  question, whether your own words in this chat ask for a pull request or a push of this work - of what is really
+  sent, KOLONİ's one commit titled as sent, the files under `.github/` among it named (GitHub may run them by itself as
+  workflows). Its yes runs both; its no answers `WAITS` with why, nothing sent; where the judge cannot look, both run
+  on the Orchestrator's own reading, said on their rows. Where the push went but the pull request did not open, the
+  answer says so, and the next call has only `gh pr create`.
 - **discard** - unlike **Discard**, it deletes nothing that holds work: the branch stays in git with all its commits
   (delete it in Source Control when you want), only its worktree folder is removed, with what git ignores there. A
   worktree holding files git does not have or a commit on no branch, and a project with no git, keep their folder on
@@ -247,13 +250,15 @@ message, for **pull_request** the pull request's title (its first line) and desc
 KOLONİ knows (the agent, its branch, that it went as one commit, the files changed), the Orchestrator's words under it.
 Ask for your own ("merge it with the message: Add slugify") and it passes your words, but for invisible signs (a control
 or format character, a zero-width joiner too) and a secret KOLONİ masks; otherwise it writes one line of what the work
-does. Left out, KOLONİ titles it from the agent's task - "Merge koloni/coder-3f2a91: <the task's first line>", cut at a
+does. It is told to write no `@name` and no closing word ("closes #12", "fixes #12") unless you asked for it - GitHub
+notifies and closes at once -; no code holds it to that: the text, as sent, is on record. Left out, KOLONİ titles it from the agent's task - "Merge koloni/coder-3f2a91: <the task's first line>", cut at a
 word within 72 characters - and a pull request's description is the task, the facts and what the agent's report says it
 did and met (its *Done* and *Known problems*). Every secret KOLONİ knows, and a token or password by its shape alone, is
-masked in all a pull request says, before gh's card shows it - the card shows what is sent; at most 20,000 characters,
+masked in all a pull request says, before gh's row shows it - the row shows what is sent; at most 20,000 characters,
 a pull request's title at most 200. A discard makes neither and does not read it. The title it went in with is on the
-card (cut at 200 characters there) and in Decided for you; after a push whose pull request did not open, a new message
-titles only the pull request - the commit pushed keeps its first title.
+card (cut at 200 characters there) and in Decided for you, and since 0.2.1 a pull request's description too, as it was
+sent; after a push whose pull request did not open, a new message titles only the pull request - the commit pushed keeps
+its first title, and the answer and the card say so ("Its pushed commit keeps the title "…" of the first try").
 
 The Orchestrator is told the facts of each piece of work with its agent's report ("WAITS: Coder's work is
 not in the project - 2 files on koloni/coder-3f2a91; clashes: none. …"), and each later answer is told what
@@ -279,12 +284,12 @@ the Orchestrator reads: a branch whose agent's own commits hold a file named as 
 `id_rsa`, a `.pem`), a card that held a file back, one whose agent was given a secret while it worked,
 a file that clashes with your own change, a link or a submodule, or a steering file (but an instruction file or one
 under `.github/`, which `take_in` takes in as any file, its facts naming it). Its pull request waits on the first
-three; a clash, a link or a steering file does not hold it - nothing enters your project by it, and its push's card
-names a file under `.github/`. Its discard waits on the first three alone (their card is the only place that says a
+three; a clash, a link or a steering file does not hold it - nothing enters your project by it, and the push question
+is told of a file under `.github/` it sends. Its discard waits on the first three alone (their card is the only place that says a
 secret is on the branch); any other card it may discard - it destroys nothing. A lockfile at the project root is no hold since 0.2.1: it goes in as any file, and the
 `MERGED` line says that an install in the agent's working copy may have emptied your linked dependency folders
-(`node_modules`, `.venv`). Where a project had chosen pull requests before 0.2.0, the Orchestrator is told so each
-answer - that is its `pull_request` way - unless your message says otherwise. Nothing is merged while the agent is at work again, while
+(`node_modules`, `.venv`). A project that had chosen pull requests before 0.2.0 is told nothing of it since 0.2.1 -
+no screen showed that choice: say "open a pull request" in your message. Nothing is merged while the agent is at work again, while
 your uncommitted changes are in the way, or where the branch does not merge cleanly - then the answer says
 to tell the agent to bring its branch up to date first
 ([A finished branch waits on its card](../use/workspace.md#a-finished-branch-waits-on-its-card)).
@@ -339,7 +344,7 @@ in, the origin is not the repository `gh` opens pull requests on, or the branch 
 request, it says so. Everything GitHub says is data: masked as a command's output is (the checks'
 names too), fenced, marked where it reads like orders - and the chat warns you then, as it does for a
 pull request's comments. It only reads - no card, no judge. On red the Orchestrator may fix what
-failed and push again: that push goes through the **git** tool and is asked about as any push is.
+failed and push again: that push goes through the **git** tool and on [one key](../use/permissions.md#two-keys-for-a-push), as any push.
 
 ## Big files
 

@@ -31,7 +31,7 @@ auto is the one level, and every chat is at it after the upgrade - Settings' lev
 KOLONİ opens itself or one asked for from outside its page. An ordinary command runs without a card; Full auto's
 judge looks at the rest ([Permission levels](../use/permissions.md)). What still asks is what Full auto asked
 before: a secret file or a command that names one, a file that steers agents (`AGENTS.md` alone does not), `.koloni/`,
-a send off the machine and a push (its two keys), a delete out of the project, a change outside the project, a read
+a send off the machine, a delete out of the project, a change outside the project, a read
 outside it with the judge off (with the judge on, the judge decides), a web request that sends data, an MCP tool you did not let run, an **Ask first** site and a form, sign-in or
 payment in the agents' browser, a new skill, another folder, a sub-agent's opening where Settings say so, a paid
 model and Plan first's plan. A recipe step's Ask me is now **Ask the Orchestrator**, and a sub-agent's question
@@ -85,7 +85,7 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
       **Learn** were refused; they are not now;
     - your MCP servers' tools are offered to its agents, a skill's scripts run, and a command may keep running
       (a dev server);
-    - at Full auto a plain push of your feature branch goes to the judge, as in any other project;
+    - at Full auto a push goes on your word, as in any other project ([one key](../use/permissions.md#two-keys-for-a-push));
     - its secret files are no longer emptied for commands: **Hide secret files from commands** covers
       Copilot's sandbox alone;
     - a container a command of the older KOLONİ left running is not stopped at the first start; `docker ps`
@@ -148,6 +148,29 @@ and its Project page › **Commands** › **Run commands on** has **Docker conta
   own Claude Code setup** (a pull request, a chat post), for every agent that may both write and run commands,
   as in a Claude Code session: where an Orchestrator that handed code on used to ask, it now goes unasked, on the
   agent's record. An agent without those tiles is still refused it in words.
+- **A push at Full auto goes on one key, with no card.** Until 0.2.0 a push went with no
+  card only on two keys - Full auto's judge's **fine** and a sentence you typed asking for it -, and only with a
+  judge model measured for that second question (Codex's `gpt-6.2-astra`, Claude Code's `sonnet`); with any other,
+  and wherever either key was missing, it waited on its card. Now one question decides it, asked of whichever model
+  is your judge: do your own words in this chat ask for this very push? **Whether they do is the judge model's
+  reading alone**: KOLONİ shows it the facts (the push's kind, the work in hand, what already went out in the
+  answer, who started it, which message each line is of, what you pasted or showed in a fence) and checks
+  nothing of its yes but its own fields. Its yes runs the push; its **no refuses it - no card -** and the agent
+  is told why and not to try it again another way in that answer; you can ask for it in a new message.
+  **Where the judge cannot look** - no judge model, a failed or late request, an empty answer - **an ordinary
+  push of the branch, or a pull request, goes on the Orchestrator's own reading of your words**, said plainly
+  on its row and in Decided for you (a force push, main, a tag, a delete or another remote is refused); a
+  newest message longer than the question reads whole is a no (ask in a short message). A push KOLONİ cannot
+  read and a CLI's own push (Claude Code's Bash: use the git tool's push) are refused, saying why; a
+  sub-agent's push from its own branch worktree, and one in an answer KOLONİ started, are asked the same
+  question. `take_in`'s pull request and the git tool's go on the same question, of what is really sent, and keep
+  their title and body on record as sent. **"Push it when the tests pass" is a plain yes now**: the Orchestrator runs
+  the tests first, as its own step - KOLONİ no longer states a tests fact to the question nor holds a push where
+  tests went away. Your saved preferences and the project's rules are shown to the question as words that can only
+  take an ask back. Full auto's judge's switch does not touch a push: off, the push question is asked all the same
+  ([One key for a push](../use/permissions.md#two-keys-for-a-push)).
+- **A project that chose pull requests before 0.2.0 is told nothing of it.** The Orchestrator was told that choice
+  each answer; no screen showed it, so it is read no more: say "open a pull request" in your message.
 - **A folder's `.koloni/settings.json` is read no more.** It held only where commands run; the file is left as
   it is, and you may delete it. A page left open from before that saves one of those settings is refused by
   name: reload it.

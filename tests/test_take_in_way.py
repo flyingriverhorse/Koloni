@@ -2,13 +2,18 @@
 Merge, Open pull request and Discard do, as the Orchestrator's decision on record. Its discard
 destroys nothing that holds work: the branch stays in git at its tip, only the worktree folder
 goes; a folder holding what git does not, or a project with no git, keeps its folder. Its pull
-request goes the git tool's own way: its push and its `gh pr create` are asked as the git tool's
-are - at this commit, a card at every level."""
+request goes the git tool's own way: its push and its `gh pr create` go on one answer of the push
+question (0.2.1: no card) - its yes runs both, its no refuses them and the card waits. The question
+itself is `test_push_leave`'s: here its answer is set (`push_said`)."""
 
+import asyncio
+import threading
 from pathlib import Path
 
 import pytest
 
+from app.agent import AgentRunner
+from app.agent.judge_mixin import PUSH_NO_SENTENCE, Asked
 from app.agent.take_in_texts import (
     DISCARDED,
     LEFT_BOTH,
@@ -19,10 +24,10 @@ from app.agent.take_in_texts import (
     STAYS_HERE,
     WAITS,
 )
-from app.agent.take_in_ways import NOT_SENT
 from app.judge import masking
+from app.judge.push_ask import Leave
+from app.judge.push_judge import PR_NO
 from tests.conftest import scaled
-from tests.test_agent_writes import wait_status
 from tests.test_chat_flow import text
 from tests.test_dal_takim import github, on_branch, repo  # noqa: F401  (fixtures)
 from tests.test_spawn import call, step
@@ -48,6 +53,34 @@ def said_later(client, cid, content):
 def card(snap):
     (merge,) = snap["merges"]
     return merge
+
+
+QUOTE = "Open a pull request for it."
+YES = Asked(leave=Leave(QUOTE, False, "They asked for a pull request."), digest="d")
+
+
+@pytest.fixture
+def push_said(monkeypatch):
+    """The push question's answer for take_in's pull request (`JudgeMixin._push_leave`, asked in
+    `test_push_leave`): `answer` (a yes on `QUOTE` unless set), each push it was asked of in
+    `asked`; with `hold` set, it waits until that is cleared (`entered` set as it waits)."""
+    said: dict = {
+        "answer": YES,
+        "asked": [],
+        "hold": threading.Event(),
+        "entered": threading.Event(),
+    }
+
+    async def leave(_self, _ctx, push):
+        said["asked"].append(push)
+        said["entered"].set()
+        while said["hold"].is_set():
+            await asyncio.sleep(0.01)
+        return said["answer"]
+
+    monkeypatch.setattr(AgentRunner, "_push_leave", leave)
+    monkeypatch.setattr(AgentRunner, "_push_words_still", lambda _self, _ctx, _digest: True)
+    return said
 
 
 # --- discard ---------------------------------------------------------------------------------
@@ -176,40 +209,47 @@ def test_a_secret_on_the_branch_is_still_refused(make_client, wait_run, project_
 # --- pull request ----------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("mode", ["full_auto"])
-def test_the_orchestrators_pull_request_is_asked_as_the_git_tools_push_is(
+def test_the_orchestrators_pull_request_goes_on_one_answer_of_the_push_question(
     make_client,
     wait_run,
     repo,
-    github,
-    mode,  # noqa: F811
+    github,  # noqa: F811
+    push_said,
 ):
     from tests.test_dal_takim import gh_calls, pushed_main
 
     bare, log = github
     client, cid, run_id = on_branch(
-        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")], permission_mode=mode
+        make_client, repo, [step(edit("two", "TWO-agent")), text("A done")]
     )
     wait_run(client, cid, run_id, timeout=LONG)
     pushed_main(repo)
     tip = git(repo, "rev-parse", "koloni/fix")
     model_of(client).by_agent["Lead"] += [take("pull_request"), text("sent")]
     run_id = said_later(client, cid, "open a pull request for it")
-    snap = wait_status(client, cid, "waiting_approval")
-    asked = snap["commands"][-1]
-    assert (asked["command"], asked["status"]) == ("git push origin koloni/fix", "proposed")
-    assert git(bare, "branch", "--list") == "main" and gh_calls(log) == []  # (nothing went up)
-    client.post(f"/api/commands/{asked['id']}/approve", json={})
-    snap = wait_status(client, cid, "waiting_approval")
-    asked = snap["commands"][-1]
-    # (9: what runs - the repository, the title, the body's length - as the git tool's own line)
-    gh = "gh pr create --repo=owner/repo --head koloni/fix --base main '--title=fix two' "
-    assert asked["command"].startswith(gh) and asked["command"].endswith(
-        " characters, shown below)'"
-    ), asked["command"]
-    assert git(bare, "branch", "--list") == "main" and gh_calls(log) == []
-    client.post(f"/api/commands/{asked['id']}/approve", json={})
     snap = wait_run(client, cid, run_id, timeout=LONG)
+    # (one question, of what is sent: KOLONİ's one commit titled as sent, into main - gate (e):
+    # never a pinned push of the line's branch; the work in hand, the card's)
+    (asked,) = push_said["asked"]
+    assert (asked["branch"], asked["pr"], asked["commits"]) == ("koloni/fix", "main", ["fix two"])
+    assert (asked["tip"], asked["in_hand"], asked["github"]) == (tip, True, [])
+    push, gh = snap["commands"][-2:]
+    assert push["command"] == "git push origin koloni/fix", push
+    # (9: what runs - the repository, the title, the body's length - as the git tool's own line)
+    line_ = "gh pr create --repo=owner/repo --head koloni/fix --base main '--title=fix two' "
+    assert gh["command"].startswith(line_) and gh["command"].endswith(" characters, shown below)'")
+    # (on record on both rows: the sentence it went on and the judge's why; no pin to the line)
+    for one in (push, gh):
+        assert (one["status"], one["exit_code"]) == ("exited", 0), one
+        judged = one["judged"]
+        assert (judged["verdict"], judged["quote"], judged["why"]) == (
+            "fine",
+            QUOTE,
+            "They asked for a pull request.",
+        ), judged
+    # (f: gh's row keeps its title and body as they were sent)
+    assert gh["danger"].startswith("It reaches beyond this machine (gh) and opens this pull")
+    assert "\nfix two\n\n" in gh["danger"], gh["danger"]
     url = "https://github.com/owner/repo/pull/7"
     told = SENT.format(url=url, branch="koloni/fix", into="main")
     assert result_of(model_of(client), "t") == f"{told} {STAYS_HERE}"
@@ -219,13 +259,11 @@ def test_the_orchestrators_pull_request_is_asked_as_the_git_tools_push_is(
     assert git(repo, "rev-parse", "koloni/fix") == tip
     merge = card(snap)
     assert merge["status"] == "applied" and merge["commit"]["state"] == "pull_request"
+    assert merge["commit"]["body"] == gh["danger"].split("\nfix two\n\n", 1)[1]  # (f: as sent)
     assert merge["taken"]["by"] == "orchestrator"
     assert git(bare, "rev-parse", "refs/heads/koloni/fix") == merge["commit"]["sha"]
     assert lines(repo)[1] == "two"  # (nothing merged here)
-    assert [(one["status"], one["exit_code"]) for one in snap["commands"][-2:]] == [
-        ("exited", 0),
-        ("exited", 0),
-    ]
+    assert len([one for one in gh_calls(log) if one[:2] == ["pr", "create"]]) == 1
 
 
 def test_a_refused_push_sends_nothing_and_the_card_still_waits(
@@ -233,21 +271,27 @@ def test_a_refused_push_sends_nothing_and_the_card_still_waits(
     wait_run,
     repo,
     github,  # noqa: F811
+    push_said,
 ):
     from tests.test_dal_takim import gh_calls, pushed_main
 
+    push_said["answer"] = Asked(no=PUSH_NO_SENTENCE, model="haiku")
     bare, log = github
     client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
     wait_run(client, cid, run_id, timeout=LONG)
     pushed_main(repo)
     model_of(client).by_agent["Lead"] += [take("pull_request"), text("not sent")]
     run_id = said_later(client, cid, "open a pull request for it")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][-1]
-    client.post(f"/api/commands/{asked['id']}/reject", json={})
     snap = wait_run(client, cid, run_id, timeout=LONG)
     answer = result_of(model_of(client), "t")
-    assert answer.startswith("WAITS: git push origin koloni/fix was not run - rejected"), answer
+    # (the push question's no: refused, no card - told why and the user's way out, R4; in a pull
+    # request's words, k-push review point 7)
+    told = PR_NO.format(why=PUSH_NO_SENTENCE).rstrip(".")
+    assert answer.startswith(f"WAITS: git push origin koloni/fix was not run - {told}"), answer
     assert answer.endswith(WAITS.split("{why}")[1])
+    (push,) = snap["commands"]
+    assert push["status"] == "refused" and push["judged"]["not_pushed"], push
+    assert push["judged"]["why"] == PUSH_NO_SENTENCE
     assert git(bare, "branch", "--list") == "main" and gh_calls(log) == []
     assert card(snap)["status"] == "kept"
 
@@ -356,9 +400,11 @@ def test_a_push_that_went_is_told_and_the_next_call_only_opens_the_request(
     github,  # noqa: F811
     tmp_path,
     monkeypatch,
+    push_said,
 ):
     """2: the push goes, `gh pr create` fails once: the answer says it was pushed, the push's row
-    closes 0 and gh's 1; the next call asks gh alone and opens it - no second push."""
+    closes 0 and gh's 1; the next call has gh alone and opens it - no second push. (j: its pushed
+    commit keeps the first title - here the same, so nothing more is said.)"""
     from app.agent.take_in_texts import PUSHED_ONLY
     from tests.test_dal_takim import gh_calls, pushed_main
 
@@ -382,22 +428,90 @@ def test_a_push_that_went_is_told_and_the_next_call_only_opens_the_request(
         (["gh", "pr"], 1),
     ]
     model_of(client).by_agent["Lead"] += [take("pull_request", id="p2"), text("sent")]
-    snap, ran = approve_all(client, cid, said_later(client, cid, "again"), wait_run)
-    assert [one.split()[:2] for one in ran] == [["gh", "pr"]]  # (no second push asked)
+    snap, _ran = approve_all(client, cid, said_later(client, cid, "again"), wait_run)
+    assert [one["command"].split()[:2] for one in snap["commands"][2:]] == [["gh", "pr"]]
     assert result_of(model_of(client), "p2").startswith("PULL REQUEST ")
+    assert "first try" not in result_of(model_of(client), "p2")
     assert git(bare, "rev-parse", "refs/heads/koloni/fix") == sha
     assert len([one for one in gh_calls(log) if one[:2] == ["pr", "create"]]) == 2
 
 
-def test_a_push_of_a_workflow_file_says_so_on_its_card(
+def test_a_retry_with_another_title_says_the_title_its_pushed_commit_kept(
     make_client,
     wait_run,
     repo,
     github,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+    push_said,
 ):
-    """6: nothing enters the local project by a pull request, so a workflow file is pushed - its
-    push's card says that it runs by itself on GitHub once pushed."""
-    from app.agent.take_in_texts import PUSH_GITHUB
+    """j (0.2.1): a retry reuses what was pushed - the commit keeps the first call's title: the
+    answer says so, and the card keeps it beside the pull request's own title and body as sent."""
+    from app.agent.take_in_texts import KEPT_TITLE
+    from tests.test_dal_takim import pushed_main
+
+    bare, _log = github
+    once = tmp_path / "fail-once"
+    once.write_text("x")
+    monkeypatch.setenv("FAKE_GH_FAIL_ONCE", str(once))
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("half")]
+    wait_run(client, cid, said_later(client, cid, "a pull request"), timeout=LONG)
+    sha = git(bare, "rev-parse", "refs/heads/koloni/fix")
+    again = call(
+        "take_in", {"agent": "Coder", "way": "pull_request", "message": "Fix two, now"}, "p2"
+    )
+    model_of(client).by_agent["Lead"] += [step(again), text("sent")]
+    snap = wait_run(client, cid, said_later(client, cid, "again"), timeout=LONG)
+    answer = result_of(model_of(client), "p2")
+    assert answer.startswith("PULL REQUEST ") and KEPT_TITLE.format(title="fix two") in answer
+    commit = card(snap)["commit"]
+    assert (commit["message"], commit["pushed_title"]) == ("Fix two, now", "fix two"), commit
+    assert commit["body"] and git(bare, "rev-parse", "refs/heads/koloni/fix") == sha
+
+
+def test_with_the_project_on_the_cards_branch_its_pull_request_waits_before_any_ask(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    push_said,
+    monkeypatch,
+):
+    """Gate (e) of 0.2.1: with the project checked out on the agent's own branch, its pull
+    request is off the branch the card was made for - it waits before the push question is asked,
+    nothing pushed, no pinned push run. (Where it asks, the question is of `git.push_one`'s own
+    commit, never a pinned push of the line's branch: `test_the_orchestrators_pull_request_goes_on
+    _one_answer_of_the_push_question`.)"""
+    from app.judge import push_judge
+    from tests.test_dal_takim import gh_calls, pushed_main
+
+    pinned_ran: list = []
+    monkeypatch.setattr(push_judge, "run_pinned", lambda *a: pinned_ran.append(a) or (1, "x"))
+    bare, log = github
+    client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    # (git keeps a branch to one worktree: the user would have to force it - as here)
+    git(repo, "switch", "-q", "--ignore-other-worktrees", "koloni/fix")
+    model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
+    snap = wait_run(client, cid, said_later(client, cid, "open a pull request"), timeout=LONG)
+    assert result_of(model_of(client), "t").startswith("WAITS: "), result_of(model_of(client), "t")
+    assert push_said["asked"] == [] and pinned_ran == [] and snap["commands"] == []
+    assert git(bare, "branch", "--list") == "main" and gh_calls(log) == []
+
+
+def test_a_push_of_a_workflow_file_is_named_to_the_push_question(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    push_said,
+):
+    """6 (gate (d) of 0.2.1): nothing enters the local project by a pull request, so a workflow file
+    is pushed - the push question is told so, as a fact (GitHub may run it by itself), no card."""
     from tests.test_claim_scenarios import write
     from tests.test_dal_takim import pushed_main
 
@@ -410,11 +524,73 @@ def test_a_push_of_a_workflow_file_says_so_on_its_card(
     pushed_main(repo)
     model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
     run_id = said_later(client, cid, "a pull request")
-    snap = wait_status(client, cid, "waiting_approval")
-    (call,) = [one for one in snap["tool_calls"] if one["name"] == "take_in"]
-    assert PUSH_GITHUB.format(files=".github/workflows/ci.yml") in call["why_asked"], call
-    client.post(f"/api/runs/{run_id}/cancel")
     wait_run(client, cid, run_id, timeout=LONG)
+    (asked,) = push_said["asked"]
+    assert asked["github"] == [".github/workflows/ci.yml"], asked
+    assert result_of(model_of(client), "t").startswith("PULL REQUEST ")
+
+
+def test_a_file_named_like_a_secret_for_a_push_is_told_once_then_shown_to_the_judge(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    push_said,
+):
+    """The owner, 21 Dec 2026: a file only a push's own check names a secret (`credentials.py`)
+    is the Orchestrator's to decide - take_in's first pull request call tells it the names and
+    asks nothing (`take_in_mixin._told_once`); its next goes to the push question, which is shown
+    the names as a typed push's (`"secrets"`)."""
+    from app.agent.take_in_texts import NAMED_TOLD
+    from tests.test_claim_scenarios import write
+    from tests.test_dal_takim import pushed_main
+
+    coder = [step(write("credentials.py", "KEY = 'x'\n", "w"), edit("two", "TWO-x")), text("A")]
+    client, cid, run_id = on_branch(make_client, repo, coder)
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    lead = [take("pull_request"), take("pull_request", id="t2"), text("x")]
+    model_of(client).by_agent["Lead"] += lead
+    run_id = said_later(client, cid, "a pull request")
+    wait_run(client, cid, run_id, timeout=LONG)
+    first = result_of(model_of(client), "t")
+    assert NAMED_TOLD.split("{files}")[0] + "credentials.py" in first, first
+    (asked,) = push_said["asked"]
+    assert asked["secrets"] == ["credentials.py"], asked
+    assert result_of(model_of(client), "t2").startswith("PULL REQUEST ")
+
+
+def test_with_no_judge_model_take_ins_pull_request_keeps_the_names_on_its_records_and_rows(
+    make_client,
+    wait_run,
+    repo,
+    github,  # noqa: F811
+    monkeypatch,
+):
+    # (k-push review 7, 1 and 3: nobody could look, so the record is the only place the user learns
+    # what went - each command's, the pull request's row and take_in's)
+    from app.db.models import Command, Project
+    from app.nights import decisions
+    from tests.test_claim_scenarios import write
+    from tests.test_dal_takim import pushed_main
+
+    monkeypatch.setattr("app.agent.judge_mixin.judge_pick", lambda *_a, **_k: None)
+    coder = [step(write("credentials.py", "KEY = 'x'\n", "w"), edit("two", "TWO-x")), text("A")]
+    client, cid, run_id = on_branch(make_client, repo, coder)
+    wait_run(client, cid, run_id, timeout=LONG)
+    pushed_main(repo)
+    lead = [take("pull_request"), take("pull_request", id="t2"), text("x")]
+    model_of(client).by_agent["Lead"] += lead
+    wait_run(client, cid, said_later(client, cid, "Open a pull request."), timeout=LONG)
+    assert result_of(model_of(client), "t2").startswith("PULL REQUEST ")
+    with client.app.state.session_factory() as session:
+        sent = [one.judged or {} for one in session.query(Command).all()]
+        pid = session.query(Project).one().id
+        rows = [one.what for one in decisions.of(session, pid).rows]
+    assert sent and all(one.get("secrets") == ["credentials.py"] for one in sent), sent
+    mark = "(files named like secrets: credentials.py)"
+    assert [one for one in rows if one.startswith("Opened a pull request") and mark in one], rows
+    assert [one for one in rows if one.startswith("Sent Coder") and mark in one], rows
 
 
 def test_a_discard_keeps_a_worktree_whose_head_is_a_commit_on_no_branch(
@@ -516,8 +692,9 @@ def test_decided_for_you_says_a_discard_and_a_pull_request_by_what_was_done(
     wait_run,
     repo,
     github,  # noqa: F811
+    push_said,
 ):
-    """13: the decision rows of the model's pull request and discard."""
+    """13: the decision rows of the model's pull request and discard - its text as sent too (f)."""
     from tests.test_dal_takim import pushed_main
 
     client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
@@ -532,11 +709,10 @@ def test_decided_for_you_says_a_discard_and_a_pull_request_by_what_was_done(
         if r["kind"] == "take_in"
     ]
     url = "https://github.com/owner/repo/pull/7"
-    assert (
-        row["what"]
-        == f'Sent Coder\'s work as a pull request ({url}), titled "fix two" - quoting words it '
-        "gave as yours"
-    )
+    assert row["what"].startswith(
+        f'Sent Coder\'s work as a pull request ({url}), titled "fix two", its text "'
+    ), row["what"]
+    assert row["what"].endswith('" - quoting words it gave as yours'), row["what"]
     assert row["undo_reason"] == "the pull request is on GitHub: close it there"
 
 
@@ -555,29 +731,31 @@ def test_decided_for_you_says_a_discard_left_the_branch(make_client, wait_run, p
     assert row["undo_reason"] == "it was left on branch koloni/two when it was discarded"
 
 
-def test_a_stop_between_the_two_asks_closes_the_allowed_push_as_not_run(
+def test_a_stop_while_the_push_question_is_asked_sends_nothing(
     make_client,
     wait_run,
     repo,
     github,  # noqa: F811
+    push_said,
 ):
-    """12: a Stop while gh's card waits: the push Run before it never ran - its row says so."""
-    from tests.test_dal_takim import pushed_main
+    """12 (0.2.1: both rows go on one answer, nothing waits between them): a Stop while the push
+    question is asked - no row is let go, nothing is sent, the card still waits."""
+    from tests.test_dal_takim import gh_calls, pushed_main
 
-    bare, _log = github
+    bare, log = github
     client, cid, run_id = on_branch(make_client, repo, [step(edit("two", "TWO-agent")), text("A")])
     wait_run(client, cid, run_id, timeout=LONG)
     pushed_main(repo)
     model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
+    push_said["hold"].set()
     run_id = said_later(client, cid, "a pull request")
-    asked = wait_status(client, cid, "waiting_approval")["commands"][-1]
-    client.post(f"/api/commands/{asked['id']}/approve", json={})
-    wait_status(client, cid, "waiting_approval")
+    assert push_said["entered"].wait(scaled(30)), "the push question was never asked"
     client.post(f"/api/runs/{run_id}/cancel")
     snap = wait_run(client, cid, run_id, timeout=LONG)
-    (push,) = [one for one in snap["commands"] if one["id"] == asked["id"]]
-    assert (push["status"], push["exit_code"], push["output"]) == ("exited", 1, NOT_SENT), push
-    assert git(bare, "branch", "--list") == "main" and card(snap)["status"] == "kept"
+    push_said["hold"].clear()
+    assert [one for one in snap["commands"] if one["status"] not in ("refused",)] == []
+    assert git(bare, "branch", "--list") == "main" and gh_calls(log) == []
+    assert card(snap)["status"] == "kept"
 
 
 def test_a_refused_merge_after_a_push_that_went_says_why_the_merge_waits(
@@ -587,6 +765,7 @@ def test_a_refused_merge_after_a_push_that_went_says_why_the_merge_waits(
     github,  # noqa: F811
     tmp_path,
     monkeypatch,
+    push_said,
 ):
     """2nd re-check, 1: the push went, gh failed (PUSHED); the user then commits a clashing change
     and the model merges: its own WAITS, never "PUSHED ... call pull_request again"."""
@@ -616,9 +795,10 @@ def test_a_steering_file_beside_claude_settings_does_not_hold_the_pull_request(
     wait_run,
     repo,
     github,  # noqa: F811
+    push_said,
 ):
     """2nd re-check, 2: a pull request brings nothing into the project - only the secret kinds
-    hold it; AGENTS.md beside .claude/settings.json is sent once both cards are Run."""
+    hold it; AGENTS.md beside .claude/settings.json is sent on the push question's yes."""
     from tests.test_claim_scenarios import write
     from tests.test_dal_takim import pushed_main
 
@@ -670,8 +850,9 @@ def test_a_card_the_user_discarded_while_the_asks_waited_is_told_as_decided(
     wait_run,
     repo,
     github,  # noqa: F811
+    push_said,
 ):
-    """2nd re-check, 9: the user's own Discard while the model's push card waited."""
+    """2nd re-check, 9: the user's own Discard while the push question was asked."""
     from app.agent.take_in_texts import DECIDED
     from tests.test_dal_takim import pushed_main
 
@@ -680,10 +861,12 @@ def test_a_card_the_user_discarded_while_the_asks_waited_is_told_as_decided(
     snap = wait_run(client, cid, run_id, timeout=LONG)
     pushed_main(repo)
     model_of(client).by_agent["Lead"] += [take("pull_request"), text("x")]
+    push_said["hold"].set()
     run_id = said_later(client, cid, "a pull request")
-    wait_status(client, cid, "waiting_approval")
+    assert push_said["entered"].wait(scaled(30)), "the push question was never asked"
     assert client.post(f"/api/merges/{card(snap)['id']}/reject").status_code == 200
-    approve_all(client, cid, run_id, wait_run)
+    push_said["hold"].clear()
+    wait_run(client, cid, run_id, timeout=LONG)
     answer = result_of(model_of(client), "t")
     assert answer == DECIDED.format(name="Coder", how="discarded"), answer
     assert git(bare, "branch", "--list") == "main"
