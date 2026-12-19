@@ -515,6 +515,7 @@ def test_no_reminder_while_the_orchestrators_own_question_waits_on_its_card(
 
     class Runner:
         _factory = client.app.state.runner._factory
+        _answers = client.app.state.runner._answers  # (the live waits of the user's cards)
 
         def _send(self, _ctx, _to, said, **_how):
             sent.append(said)
@@ -534,6 +535,15 @@ def test_no_reminder_while_the_orchestrators_own_question_waits_on_its_card(
     lead_questions.unanswered(Runner(), lead)  # (its steps end, its own card open)
     lead_questions.unanswered(Runner(), lead)
     assert sent == []
+    # (review: a card whose wait is gone - cancelled as its CLI failed - holds nothing back,
+    # though its row stays pending till the answer ends: else nothing reminds, nothing lets the
+    # Coder go, and the answer hangs)
+    gone = Runner()
+    gone._answers = {}
+    lead_questions.unanswered(gone, lead)
+    assert len(sent) == 1 and question.reminded
+    sent.clear()
+    question.reminded = False
     answer_question(client, cid, "strict")
     wait_run(client, cid, run_id)
     lead_questions.unanswered(Runner(), lead)  # (its card answered, the Coder's question not)

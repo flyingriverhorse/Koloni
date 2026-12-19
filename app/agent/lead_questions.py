@@ -595,22 +595,22 @@ def unanswered(runner: AgentRunner, ctx: Ctx) -> None:
 
 
 def _asking(runner: AgentRunner, ctx: Ctx) -> bool:
-    """Whether the Orchestrator's own ask_user waits on the user's card in this answer. G99 (live):
-    a CLI's let go of while the card waited, the reminder came, and it asked the user again - a
-    second card of the same question."""
+    """Whether the Orchestrator's own ask_user waits on the user's card in this answer - its wait
+    still live (`_answers`: a wait cancelled, its CLI failed, leaves the row pending till the
+    answer ends), never KOLONİ's own card (`leave`). G99 (live): a CLI's let go of while the card
+    waited, the reminder came, and it asked the user again - a second card of the same question."""
     with runner._factory() as session:
-        return (
-            session.scalar(
-                select(Question.id)
-                .where(
-                    Question.run_id == ctx.run_id,
-                    Question.agent_id == ctx.agent_id,
-                    Question.status == "pending",
-                )
-                .limit(1)
+        pending = session.scalars(
+            select(Question.id).where(
+                Question.run_id == ctx.run_id,
+                Question.agent_id == ctx.agent_id,
+                Question.status == "pending",
+                Question.leave.is_(False),
             )
-            is not None
-        )
+        ).all()
+    return any(
+        (wait := runner._answers.get(one)) is not None and not wait.done() for one in pending
+    )
 
 
 def turn_over(runner: AgentRunner, run_id: str, cid: str | None) -> None:
