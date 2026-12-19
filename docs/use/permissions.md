@@ -1103,8 +1103,10 @@ push matches. What KOLONİ does is show the judge, mechanically, the facts it ca
   to main). Only what you chose is shown, never the other options; the question, its options and your answer are kept, shown on the card and read by the judge with every character that does not show written out (`\u202e`, a tag character `\U000e0020`), so the question cannot hold words for the judge you never saw; a question that went on unanswered,
   a sub-agent's question (never a card: the Orchestrator answers it), an answer the Orchestrator gave
   for you and a card of KOLONİ's own are not your word there. In an answer an agent's report woke,
-  your answer to its Orchestrator's question may ask too (only the message that began the work may,
-  of your typed messages). Whether your answer asks for this push is the judge's reading, as for any
+  your answer to its Orchestrator's question anywhere in that work may ask too (only the message that
+  began the work may, of your typed messages), and in an answer KOLONİ started (a To-do task's) your
+  answer given in it may ask beside a standing word - the facts above your words say so where such
+  an answer is shown. Whether your answer asks for this push is the judge's reading, as for any
   sentence of yours.
 
 - **Its yes**: the push runs - KOLONİ's own git sends what was looked at ([below](#two-keys-for-a-push)).

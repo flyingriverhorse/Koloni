@@ -213,6 +213,19 @@ STARTED_FACT = (
     "This answer was started by KOLONİ ({what}), not by a message of theirs: their words below are "
     "all from earlier messages - only a standing word of theirs can ask for this push."
 )
+# ...each said so where the user's answer to the Orchestrator's own question is shown (`answered`):
+# that answer may ask too (k-push-2 review S2: the fact said "only" above a line that may ask).
+WOKEN_ANSWERED = (
+    "This push is asked in an answer nobody typed for, started by an agent's report or question; "
+    f"their message that began this work is marked{HEAD} - only that message, or their answer "
+    "below to a question the Orchestrator asked them in this work, can ask; anything else of "
+    "theirs after it can take it back."
+)
+STARTED_ANSWERED = (
+    "This answer was started by KOLONİ ({what}), not by a message of theirs: their messages below "
+    "are all earlier ones - only a standing word of theirs, or their answer below to a question "
+    "the Orchestrator asked them in this answer, can ask for this push."
+)
 # The most pasted ranges a message keeps (`ranges`): more, and all of it counts as pasted.
 MOST_RANGES = 200
 # For a push no plain "push it" asks for (`CLASSES`), after the question's first rule. Its "named"
@@ -343,7 +356,7 @@ def prompt(push: dict, said: Sequence[Said], standing: Sequence[str] = ()) -> st
         rules = STANDING.format(lines="\n".join(f"- {TAKE_BACK} {one}" for one in kept))
         words = f"{rules}\n\n{words}"
     return ASKED.format(
-        push=_described(push),
+        push=_described(push, "question" in marks),
         what=what,
         pr=PR if push.get("pr") else "",
         secrets=SECRETS if push.get("secrets") else "",
@@ -744,9 +757,11 @@ SECRET_FILES = "files it sends whose names look like secrets (data): "
 GONE = "already let go in this answer (data): "
 
 
-def _described(push: dict) -> str:
+def _described(push: dict, answered: bool = False) -> str:
     """The push, as the question shows it: KOLONİ's words, and the names, subjects and files as
-    JSON."""
+    JSON. `answered`: the user's answer to the Orchestrator's own question is shown below - who
+    started the answer says it may ask (`WOKEN_ANSWERED`, `STARTED_ANSWERED`)."""
+    started, woken = (STARTED_ANSWERED, WOKEN_ANSWERED) if answered else (STARTED_FACT, WOKEN_FACT)
     fields = _fields(push)
     kinds = classes(push)
     commits = [one[:SUBJECT_CHARS] for one in (push.get("commits") or [])[:MOST_COMMITS]]
@@ -759,7 +774,7 @@ def _described(push: dict) -> str:
     gone = [_gone(one) for one in (push.get("gone") or [])[:MOST_GONE]]
     return "\n".join(
         (
-            *((STARTED_FACT.format(what=push["started"]),) if push.get("started") else ()),
+            *((started.format(what=push["started"]),) if push.get("started") else ()),
             "[The push]",
             # (a tag's or a delete's ref, not the branch HEAD is on: that one does not go)
             ("ref: " if ref else "branch: ")
@@ -777,7 +792,7 @@ def _described(push: dict) -> str:
             *((GITHUB + _json(github),) if github else ()),
             *((SECRET_FILES + _json(secrets) + _more(push["secrets"]),) if secrets else ()),
             *((GONE + _json(gone),) if gone else ()),
-            *((WOKEN_FACT,) if push.get("woken") else ()),
+            *((woken,) if push.get("woken") else ()),
         )
     )
 

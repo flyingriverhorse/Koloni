@@ -671,32 +671,56 @@ def test_the_users_answer_on_the_page_lets_the_push_to_main_it_names_go(
     assert f"{push_ask.ASKED_MARK} Where should I commit and push the tested change?" in asked
 
 
+@pytest.mark.parametrize("where", ["the woken answer", "an earlier woken answer of the chain"])
 def test_in_a_woken_answer_the_users_answer_to_the_orchestrators_question_may_ask(
     measured,  # noqa: F811
     pushed,  # noqa: F811
+    where,
 ):
     # (an answer an agent's report woke asks the user "where do I push?": their answer is their
-    # word there too - given in the chain head's answer or in the woken one, `also`)
+    # word there too - given anywhere in the chain, head -> B -> C, it is of the work being answered
+    # (security review S2: given in B, it was [answered earlier] in C); the woken fact says so)
     from app.agent import push_words
+    from app.agent.chain import chain_of
     from app.db.models import Agent, Question
 
     client, *_ = measured([text("ok")], [], [])
     _, cid, head = go(client, pushed, "Add a helper, test it, commit it and push it.")
     with client.app.state.session_factory() as session:
-        woken = Run(conversation_id=cid, status="running", woken=True)
-        session.add(woken)
+        b = Run(conversation_id=cid, status="completed", woken=True, woken_by=head)
+        session.add(b)
         session.commit()
-        woken_id = woken.id
+        c = Run(conversation_id=cid, status="running", woken=True, woken_by=b.id)
+        session.add(c)
+        session.commit()
+        asked_in = c.id if where == "the woken answer" else b.id
         agent = session.query(Agent).filter_by(run_id=head, depth=0).first()
         fields = {"options": [], "status": "answered", "answered_at": now()}
         session.add(
-            Question(run_id=woken_id, agent_id=agent.id, question=ASKED, answer=CHOSEN, **fields)
+            Question(run_id=asked_in, agent_id=agent.id, question=ASKED, answer=CHOSEN, **fields)
         )
         session.commit()
-        said, short = push_words.read(session, cid, head, True, woken_id)
+        chain = chain_of(session, c.id)
+        assert chain == [head, b.id, c.id], chain
+        said, short = push_words.read(session, cid, head, True, chain)
     asked = push_ask.prompt({"branch": "main", "to": "main", "main": True, "woken": True}, said)
     assert f"[may ask] [being answered]{push_ask.ANSWER_MARK} {CHOSEN}\n" in asked, asked
     assert "1. [may ask] [began this work] Add a helper" in asked, asked
+    assert push_ask.WOKEN_ANSWERED in asked and push_ask.WOKEN_FACT not in asked
+    assert push_ask.EARLIER_NO not in asked
+
+
+def test_who_started_the_answer_says_an_answer_below_may_ask_only_where_one_is_shown():
+    # (security review S2: "only a standing word" / "only that message" stood above a line that may
+    # ask; with no such line, the fact is as it was)
+    answer = push_ask.answered("Push it to origin?", "Yes, push it", "now")
+    typed = [push_ask.Said(True, "Push it.", when="earlier")]
+    started = {"branch": BRANCH, "started": "a To-do task's work"}
+    shown = push_ask.prompt(started, answer)
+    assert push_ask.STARTED_ANSWERED.format(what="a To-do task's work") in shown
+    plain = push_ask.prompt(started, typed)
+    assert push_ask.STARTED_FACT.format(what="a To-do task's work") in plain
+    assert "the Orchestrator asked them" not in plain
 
 
 def test_a_long_question_beside_the_answer_never_pushes_the_asking_message_out(

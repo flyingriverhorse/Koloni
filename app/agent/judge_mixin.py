@@ -471,7 +471,9 @@ class JudgeMixin:
         being answered."""
         texts, also, _leave = self._words_read(session, ctx, project)
         woken = turn is not None and turn != ctx.run_id
-        said, short = push_words.read(session, ctx.cid, turn or ctx.run_id, woken, ctx.run_id)
+        # (an answer given anywhere in a woken answer's chain is of the work being answered)
+        chain = chain_of(session, ctx.run_id) if woken else [ctx.run_id]
+        said, short = push_words.read(session, ctx.cid, turn or ctx.run_id, woken, chain)
         standing = [*texts["preferences"], *texts["rules"]]
         return said, push_words.digest(said, also), short, standing
 

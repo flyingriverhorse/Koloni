@@ -13,6 +13,7 @@ that question (k-push-2 G103: `_others`)."""
 
 import hashlib
 import json
+from collections.abc import Sequence
 
 from sqlalchemy import and_, literal_column, or_, select
 
@@ -68,7 +69,7 @@ def _rows(session, cid: str) -> list:
 
 
 def read(
-    session, cid: str, run_id: str, woken: bool = False, also: str = ""
+    session, cid: str, run_id: str, woken: bool = False, chain: Sequence[str] = ()
 ) -> tuple[list[push_ask.Said], bool]:
     """What the question reads of chat `cid` (`JudgeMixin._push_words`): all their words in one
     timeline (`timeline`), `run_id`'s message marked as the one being answered - of ONE window,
@@ -81,7 +82,8 @@ def read(
     message may ask (no other is a yes's), and it is marked in the timeline (`push_ask.HEAD`) -
     but the user's answer to the Orchestrator's own question, which may ask wherever it stands
     (`push_ask.answered`), of the message being answered where it was given in `run_id`'s answer
-    or in `also` (the woken answer's own: `JudgeMixin._push_words`)."""
+    or in one of `chain` (a woken answer's chain: its head, each answer its reports woke -
+    `JudgeMixin._push_words`)."""
     items = _once(
         [
             (
@@ -100,7 +102,7 @@ def read(
             for id_, turn, typed, pasted, content, status, at, by_user, _click in [row]
         ]
     )
-    items += [(at, id_, parts, None) for at, id_, parts in _others(session, cid, run_id, also)]
+    items += [(at, id_, parts, None) for at, id_, parts in _others(session, cid, run_id, chain)]
     kept, size, short = [], 0, False
     for item in sorted(items, key=lambda one: (one[0], one[1]), reverse=True):
         # (the Orchestrator's question beside their answer is a model's words: it counts nothing)
@@ -165,7 +167,7 @@ def timeline(session, cid: str) -> list[push_ask.Said]:
     return read(session, cid, "")[0]
 
 
-def _others(session, cid: str, run_id: str = "", also: str = "") -> list:
+def _others(session, cid: str, run_id: str = "", chain: Sequence[str] = ()) -> list:
     """Their answers to questions in chat `cid` (not the Orchestrator's for them) and their words
     to an agent at work, newest first, at most `judge.MOST_MESSAGES` of each: (at, id, the parts
     the timeline shows). An answer the user gave on the page to a question the Orchestrator itself
@@ -205,7 +207,13 @@ def _others(session, cid: str, run_id: str = "", also: str = "") -> list:
     ).all()
     return [
         *(
-            (at, id_, push_ask.answered(asked, text or "", _when(status, turn in (run_id, also))))
+            (
+                at,
+                id_,
+                push_ask.answered(
+                    asked, text or "", _when(status, turn == run_id or turn in chain)
+                ),
+            )
             if own
             else (at, id_, [push_ask.Said(False, push_ask.cut_words(text or ""))])
             for at, id_, text, asked, own, turn, status in answers
