@@ -690,6 +690,7 @@ class AtWorkMixin:
         (`_door_closes`). Into the turn of a CLI that takes it while it works, at once.
         `spoken`: what it asked of a spoken answer, kept for a turn of its own (`_requeue`)."""
         self._unheard.setdefault(run_id, []).append(message_id)
+        self._back_at_screen(run_id)  # (a question that went on may be asked of them again)
         if spoken:  # (rare: kept only where it asked for one)
             self._word_spoken[message_id] = spoken
         self._word.setdefault(run_id, asyncio.Event()).set()
@@ -1090,7 +1091,7 @@ class AtWorkMixin:
         `unless`, a default spawn's (`_background`) agent that may not outlive the answer."""
         if request.name != "spawn_agent" or ctx.answering or ctx.discussion:
             return await self._run_call(ctx, call_id, request)
-        told = self._opening[call_id] = asyncio.get_running_loop().create_future()
+        told = lead_questions.opening(self, call_id)
         work = asyncio.ensure_future(
             self._said_at_once(ctx, call_id, request, told)
             if self._background_offered(ctx)
@@ -1111,6 +1112,7 @@ class AtWorkMixin:
                 raise
             finally:
                 self._opening.pop(call_id, None)
+                one = lead_questions.one_place(self, call_id)  # (a question alone lets it go)
             if work.done() or not told.done():
                 return await work
             with self._factory() as session:
@@ -1118,9 +1120,9 @@ class AtWorkMixin:
                     select(Agent.id, Agent.name).where(Agent.tool_call_id == call_id)
                 ).one()
             if (
-                unless
-                and (held or not self._outlives(ctx, self._ctxs.get(child_id)))
-                and not await self._word_first(ctx, child_id, work, held)
+                (unless or one)
+                and (held or one or not self._outlives(ctx, self._ctxs.get(child_id)))
+                and not await self._word_first(ctx, child_id, work, held or one)
             ):
                 return await work
         later = asyncio.ensure_future(self._comes_later(ctx, child_id, name, work))
@@ -1347,8 +1349,8 @@ class AtWorkMixin:
         self._close_cards(run_id, list(line), word)
 
     def _close_cards(self: "AgentRunner", run_id: str, agents: list[str], word: str) -> None:
-        """The recipe cards these agents' calls wait on, answered `word` by KOLONİ - not the
-        user's answer (`_who_answered`); and their questions with the Orchestrator closed."""
+        """The recipe cards these agents' calls wait on, answered `word` by KOLONİ; and their
+        questions with the Orchestrator closed."""
         lead_questions.stopped(self, agents)
         with self._factory() as session:
             asked = session.scalars(
@@ -1362,8 +1364,7 @@ class AtWorkMixin:
                 )
             ).all()
         for question_id in asked:
-            if self.answer_question(question_id, word):  # (not one the user answered first)
-                self._closed_cards.add((run_id, question_id))
+            self.answer_question(question_id, word)  # (not one the user answered first)
 
     def stop_team(self: "AgentRunner", cid: str, team_id: str, finish: bool = False) -> str | None:
         """The user's Stop on a team of the chat: its row stops, and so does each of its

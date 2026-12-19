@@ -221,8 +221,6 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   seenTask(taskId: string): Promise<void>
   /** What the user typed, written as tasks by a model asked once ("Write it with the Hive keeper"); nothing is saved. Throws ApiError. */
   draftTasks(text: string): Promise<BacklogDraft>
-  /** You type an answer to a question: the Orchestrator does not decide it for you meanwhile (at most once in 30 s). */
-  typing(questionId: string): void
   /** Your word on a Project notes offer (K-bilgi 6): the lines its card showed and those ticked (none: Not now). Throws ApiError; the offers are read again either way. */
   /** Write a note on a turn's shared notebook. Throws ApiError. */
   writeNote(runId: string, content: string): Promise<void>
@@ -485,9 +483,8 @@ export interface AppStore extends TeamActions, RecipeActions, CategoryActions, M
   finishTeam(teamId: string): Promise<void>
   /** Answer a question an agent is waiting on. Throws ApiError. */
   answerQuestion(questionId: string, answer: string): Promise<void>
-  /** "Decided for you" (K-vekil-karar): OK to what the Lead answered for you, or your own answer in its place. Throws ApiError. */
+  /** "Decided for you" (K-vekil-karar): OK to what the Lead answered for you (an old row's). Throws ApiError. */
   decidedOk(questionId: string): Promise<void>
-  decidedChange(questionId: string, answer: string): Promise<void>
   /** K-yargıç: OK to a command Full auto's check of your words let run with no card. Throws ApiError. */
   commandSeen(commandId: string): Promise<void>
   /** Save the current project's settings (the Project page's Save). Throws ApiError. */
@@ -537,8 +534,6 @@ let conversationsAsked = 0
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let memoryReads = 0
 let backlogReads = 0
-// When each question's answer was last said to be typed (`typing`): once in 30 s is enough to hold it.
-const typed = new Map<string, number>()
 // The Board row each of `readyChats` was read for: read again when it changes.
 const readyRows = new Map<string, string>()
 let readyReads = 0
@@ -939,13 +934,6 @@ export const useApp = create<AppStore>()((set, get) => {
         text,
         conversation_id: openChatId(get()),
       }),
-
-    typing(questionId) {
-      const now = Date.now()
-      if (now - (typed.get(questionId) ?? -Infinity) < 30_000) return
-      typed.set(questionId, now)
-      void api.post('/questions/' + questionId + '/typing').catch(() => {})
-    },
 
     async approveMemory(memoryId, text) {
       await api.post('/memory/' + memoryId + '/approve', text === undefined ? {} : { text })
@@ -1937,11 +1925,6 @@ export const useApp = create<AppStore>()((set, get) => {
 
     async decidedOk(questionId) {
       const question = await api.post<Question>(`/questions/${questionId}/ok`, {})
-      set(s => (s.conv ? { conv: applyEvent(s.conv, null, 'question.updated', question) } : s))
-    },
-
-    async decidedChange(questionId, answer) {
-      const question = await api.post<Question>(`/questions/${questionId}/change`, { answer })
       set(s => (s.conv ? { conv: applyEvent(s.conv, null, 'question.updated', question) } : s))
     },
 

@@ -134,6 +134,7 @@ const UNFOLDED = [
   /^.+'s .+ recipe was not used in this answer: /,
   /^.+'s question got no answer from the Orchestrator: /,
   /^.+ asked while the Orchestrator waited for its reply: /,
+  /^You did not answer the Orchestrator's question in /,
 ]
 
 /** A turn's end as a card that only tells: a failure is said at once - an alert - with the one thing to do about it. */

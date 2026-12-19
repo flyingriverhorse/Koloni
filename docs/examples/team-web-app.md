@@ -12,8 +12,8 @@ A small web app, built by the ready **Web app** team, from the first message to 
    test." With **Plan first** on, you approve a plan first.
 5. **Watch the canvas.** It draws the team as a frame with its steps and agents, their tools, commands
    and files. Answer the cards as they come; **Work** on the rail counts what waits. After **Write the
-   spec**, a card asks **Go on with the recipe?**: **Go on**, **Ask for changes** (with what to change)
-   or **Stop**.
+   spec** - marked **Ask the Orchestrator** - the team's lead asks the Orchestrator whether the spec is
+   approved: it answers from your words, or asks you with its own question.
 6. **Preview it.** An agent can start a dev server and show the page; running servers are listed under **Previews** in the Workspace.
 7. **Take it in.** When the recipe ends, the lead reports and the team's work waits on one card, the
    lead's: **Merge koloni/… into main?**. The Orchestrator reads the lead's report and takes the work

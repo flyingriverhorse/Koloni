@@ -153,6 +153,16 @@ ASKED_IN_WORDS = (
     "with ask_user and wait. Never tell another agent the user approved or chose anything they "
     "did not say themselves."
 )
+# The user's word that they are away is the Orchestrator's reading, as a Claude Code session's
+# main session reads "I'm off to bed": no detector, no setting, no state of KOLONİ's (k-soru-2).
+# Its own question left unanswered in Settings' minutes comes back the same way (`AWAY_LEFT`);
+# {record} as there (`_record_where`: note_decision only where it is offered and shown).
+USER_AWAY = (
+    'If the user said they are away, or not to be asked ("I\'m going to bed", "don\'t ask me, '
+    'just decide"), do not ask and wait: decide what can be undone yourself and record it '
+    "{record}, leave what is outward or cannot be undone for them, and say so in your "
+    "answer. Their later word that they are back undoes that."
+)
 SUB_AGENT_PROMPT = (
     "Your name here is {name}. Your task comes from the {parent} (your opener). When you are "
     "done, reply with a short report of what you found or did; it is returned to them."
@@ -369,7 +379,7 @@ MCP_PROMPT = (
 # began: the branch is the repository's, and quoted.
 GIT_PROMPT = (
     "Git: the project is a git repository, on {branch}. {where} Don't switch branches, open "
-    "worktrees, commit or merge - KOLONİ does that. If you must, ask the user first, and say "
+    "worktrees, commit or merge - KOLONİ does that. If you must, ask first with ask_user, and say "
     "why and which branch it should be merged into.{report}"
 )
 GIT_IN_PROJECT = "You work in the project itself."
@@ -1297,7 +1307,9 @@ class ContextMixin:
                 if turn.spoken.get("style"):
                     system += " " + SAY_STYLE.format(style=quoted(turn.spoken["style"]))
         if "ask_user" in ctx.tools:
-            system += "\n\n" + ASK_PROMPT + (" " + ASKED_IN_WORDS if ctx.depth == 0 else "")
+            system += "\n\n" + ASK_PROMPT
+            away = USER_AWAY.format(record=self._record_where(ctx, "note_decision" in has))
+            system += f" {ASKED_IN_WORDS} {away}" if ctx.depth == 0 else ""
         if "suggest_preference" in has:
             system += "\n\n" + KEEP_PROMPT
         if "message_agent" in ctx.tools:

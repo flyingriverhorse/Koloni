@@ -167,7 +167,7 @@ class TiersMixin:
         still = [
             (who, question)
             for who, question, asked in self._users_awaited.pop(cid, [])
-            if not asked.done() and asked not in self._lead_taking
+            if not asked.done()
         ]
         if not still or self.bus.looking(cid) or not self._toasts.take(cid):
             return  # (herdr's rule: told only where nobody looks at the chat)

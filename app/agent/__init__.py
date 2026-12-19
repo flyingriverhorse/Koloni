@@ -5,7 +5,7 @@ What is here, by module (what other code takes from them is importable from `app
 - `__init__` (this file): the constants, `AgentRunner`, and the helpers not moved out yet.
 - `ctx`: `Ctx`, a turn's transcript and watch state objects, `TERMINAL`, `announce`.
 - `words`: words and limits more than one module reads.
-- `cards`: card and permission helpers (`sandbox_denied`, `lead_pick`).
+- `cards`: card and permission helpers (`sandbox_denied`).
 - `merge`: a copy's files against the project's: merge, Take in, recovery at start-up.
 - `summary`: history cut to fit (summaries, compaction) and the findings read from a report.
 - `<topic>_mixin`: `AgentRunner`'s methods by topic, a mixin class each (`AgentRunner` derives
@@ -63,7 +63,6 @@ from sqlalchemy import and_, func, literal_column, or_, select, true, update
 from sqlalchemy.orm import Session
 
 from app import git
-from app import memory as kept
 from app.agent import (
     candidates_pick,
     candidates_plans,
@@ -104,7 +103,6 @@ from app.agent.cards import (
 )
 from app.agent.cards import _then as _then
 from app.agent.cards import folders_of as folders_of
-from app.agent.cards import lead_pick as lead_pick
 from app.agent.cards import sandbox_denied as sandbox_denied
 from app.agent.chain import branch_held as branch_held
 from app.agent.chat_rows_mixin import ChatRowsMixin
@@ -140,10 +138,10 @@ from app.agent.ctx import (
     _NobodyToAsk,
     _Slow,
     _Watch,
-    announce_memory,
 )
 from app.agent.ctx import TERMINAL as TERMINAL
 from app.agent.ctx import announce as announce
+from app.agent.ctx import announce_memory as announce_memory
 from app.agent.discussions_mixin import DiscussionsMixin
 from app.agent.found_mixin import FoundMixin
 from app.agent.judge_mixin import JudgeMixin
@@ -200,10 +198,7 @@ from app.agent.observe_mixin import ObserveMixin
 from app.agent.outside_mixin import OUTSIDE_REJECTED as OUTSIDE_REJECTED
 from app.agent.outside_mixin import OutsideMixin
 from app.agent.proof_mixin import Proof, ProofMixin
-from app.agent.questions_mixin import DELEGABLE as DELEGABLE
-from app.agent.questions_mixin import LEAD_ANSWERED as LEAD_ANSWERED
 from app.agent.questions_mixin import LEAD_TOLD as LEAD_TOLD
-from app.agent.questions_mixin import USER_CHANGED as USER_CHANGED
 from app.agent.questions_mixin import USER_TOLD as USER_TOLD
 from app.agent.questions_mixin import QuestionsMixin
 from app.agent.record_mixin import RecordMixin
@@ -292,7 +287,6 @@ from app.db.models import (
     Message,
     Project,
     Provider,
-    Question,
     Role,
     Run,
     Team,
@@ -318,7 +312,6 @@ from app.shapes.serialize import (
     conversation_out,
     file_change_out,
     merge_out,
-    question_out,
     tool_call_out,
 )
 from app.shell import disposable
@@ -406,8 +399,6 @@ CUT_BY_END = "{name} {how}: the answer ended at {at}"
 # What the agent is told when it goes on (its card's words: `GO_ON_AT`, `RECONNECT`).
 GO_ON_WORDS = "KOLONİ: your provider can be used again: go on with your task where you left off."
 RESET_MARGIN = 5  # seconds
-# An Ask me step's card: anything the user says but Go on or Stop asks for changes.
-ASK_ME = ["Go on", "Ask for changes", "Stop"]
 # A failed step's plain card, which is KOLONİ's own word (`_on_row`) - said to the step's
 # opener, as nobody is asked.
 FAILED_WORDS = frozenset({"Try again", "Skip", "Stop"})
@@ -415,19 +406,20 @@ FULL_AUTO_STEP = (
     "\n\nFull auto: no card (a failed step: tried once more, then skipped). KOLONİ's word on "
     "{card!r}: {word}."
 )
-# Its card again, where the files of its step changed after the user said Go on.
-CHANGED_SINCE = "Its files changed since you said Go on: {files} — asked again. "
-# The user's Ask for changes at a recipe's card reaches its runner as a message of the
-# user's (`_nudge`) - in a tool's result a Lead took it for injected text - and its words the
-# step's agents with their task; the result itself says only where the recipe goes.
-CARD_ANSWER = "{who} answered KOLONİ's card ({card}): {word}"
-LEAD_ASK_ME = ASK_ME[:2]  # (Stop is the user's)
-# Why the Lead answers, as a card says it (`LETS_FULL_AUTO`: `questions_mixin`).
-HOW_FULL_AUTO = "at Full auto, by their rule"
+# What a recipe's runner is told where a step marked Ask the Orchestrator (`ask_me`) is done:
+# the approval is the Orchestrator's to give or to ask the user for - no card of KOLONİ's.
+ASK_ME_STEP = (
+    "{step} is marked Ask the Orchestrator: before you open the next step, ask the Orchestrator "
+    "with ask_user whether its work is approved, and go on or have the step done again as it "
+    "answers."
+)
+# ...where it was the recipe's last step: before the lead's report.
+ASK_ME_LAST = (
+    "{step} is marked Ask the Orchestrator: before you report, ask the Orchestrator with ask_user "
+    "whether its work is approved, and report or have the step done again as it answers."
+)
 # A chat's title before a message names it.
 NEW_CONVERSATION = "New conversation"
-# Who answered a card the Lead answered for the user (`CARD_ANSWER`; `how`: `HOW_FULL_AUTO`).
-LEAD_FOR_USER = "The Orchestrator, for the user {how},"
 # The tools that send something out, where the planted test key is looked for (MCP's too, by "__").
 CANARY_WATCHED = frozenset(("run_command", "run_skill_script", *WEB_SCHEMAS, *BROWSER_TOOLS))
 CANARY_COMMANDS = frozenset(("run_command", "run_skill_script", "run_checks"))
@@ -444,8 +436,6 @@ CARD_DECIDES = (
     "still waits for them or they already decided it - an answer here takes nothing "
     "in. Ask only what that card does not ask, without those options"
 )
-GOES_AGAIN = "Ask for changes at the card: {step} goes again. Open {roles} again for it{told}."
-WORDS_TOLD = " - KOLONİ adds the user's words to its task"
 OUTRUN_REOPEN = "{role} is not opened: {step} was its branch, and " + OUTRUN_TOLD
 # How a turn ends that keeps a candidate's work (Stop too).
 KEEPS = ("completed", "failed", "cancelled")
@@ -942,11 +932,6 @@ class AgentRunner(
         self._toasts, self._toast_turn = web.Rate(6), asyncio.Lock()
         # Conversation -> who waits for the user, and on what, till its notice
         self._users_awaited: dict[str, list[tuple[str, bool, asyncio.Future]]] = {}
-        # ...and the questions the Lead answers at once for them (Full auto): not told
-        self._lead_taking: set[asyncio.Future] = set()
-        # Question id -> the loop's time the user last typed its answer (`typing`), let go as
-        # its card stands down.
-        self._typing_at: dict[str, float] = {}
         # proposed agent id -> future resolved with "approve" or "reject"
         self._spawn_decisions: dict[str, asyncio.Future[str]] = {}
         # PAID_SWITCH: (turn, provider id) -> the user's word on a move onto it; and a proposed
@@ -1190,13 +1175,6 @@ class AgentRunner(
         # where nothing moves (`_arm_todo_deadline`), and it waits for its checks before its end
         # (`_answer_waits`).
         self._todo_turns: set[str] = set()
-        self._lead_slots: dict[str, asyncio.Semaphore] = {}  # (`LEAD_AT_ONCE` a turn)
-        self._lead_spent: dict[str, int] = {}  # (`LEAD_CLI_MOST` a turn)
-        # run -> (agent, question, options) -> the answer, and the Lead's why (None: the
-        # user's own, by Change).
-        self._lead_said: dict[
-            str, dict[tuple[str, str, tuple[str, ...]], tuple[str, str | None]]
-        ] = {}
         # run -> (agent, question, options) -> how often it was asked, and its answer.
         self._asked_again: dict[str, dict[tuple[str, str, tuple[str, ...]], tuple[int, str]]] = {}
         # Full auto's judge: run -> a line's key -> its record or "approved"; -> why it stood aside
@@ -1297,11 +1275,8 @@ class AgentRunner(
         self._heard_later: dict[str, list[str]] = {}
         # agent id -> the user's queued messages it was handed instead of asking
         self._read_first: dict[str, set[str]] = {}
-        # The questions whose Change is on its way to the agent, and the agents a `steer` is on
-        # its way to (one at a time; ids of both are uuids, never the same).
+        # The agents a `steer` is on its way to (one at a time).
         self._changing: set[str] = set()
-        # (turn, question id) of KOLONİ's cards answered by KOLONİ itself (`_close_cards`).
-        self._closed_cards: set[tuple[str, str]] = set()
         # An agent at wait_for_team -> (turn, its team id, the team id it waits on).
         self._waiting_on: dict[str, tuple[str, str, str]] = {}
         # The Lead -> the teams' leads (casefolded) asked for in its turn, by its own
@@ -1320,6 +1295,10 @@ class AgentRunner(
         # A CLI's spawn_agent over MCP -> what it is answered at once (`_run_from_cli`); a
         # turn -> its openers and the work of each such call, stopped with them (`_end_later`).
         self._opening: dict[str, asyncio.Future[str]] = {}
+        # ...the CLI's own spawn_agent calls (not the leads opened beside them), True for one whose
+        # agent works in the Orchestrator's own place, both CLIs with tools of their own: waited for
+        # till a question comes (`lead_questions.opening`, `one_place`).
+        self._one_place: dict[str, bool] = {}
         self._slot_lent: set[str] = set()  # (`_lend_slot`)
         # (project as it resolves, path) -> the digest of what KOLONİ wrote there for an agent
         # (None: removed), until it is seen to hold anything else (`_seen_by_watchers`) or no
@@ -4264,7 +4243,6 @@ class AgentRunner(
                     "why": None,
                     "steps": [],
                     "agents": [],
-                    **self._carried(session, row, found, ctx.run_id),
                 }
                 keep_turn(row)
                 changed = True
@@ -4273,18 +4251,6 @@ class AgentRunner(
             session.commit()
             payload = conversation_out(session.get_one(Conversation, ctx.cid))
         self.bus.emit(ctx.cid, None, "conversation.updated", payload)
-
-    @staticmethod
-    def _carried(
-        session, row: ConversationTeam, found: tuple[str, RecipeGraph] | None, run_id: str
-    ) -> dict:
-        """What a row's run begun anew in turn `run_id` keeps of its earlier one
-        (`recipe_run.carried`): only in the same topic, the work that turn went on with ({} else).
-        shortcut: a message about other work in the same topic gets them too; tell them apart
-        if that is seen."""
-        old = session.get(Run, (row.state or {}).get("run_id") or "")
-        same = old is not None and old.topic_id == session.get_one(Run, run_id).topic_id
-        return recipe_run.carried(row.state, found) if same else {}
 
     def _runs(self, session, ctx: Ctx) -> list[tuple[ConversationTeam, Team]]:
         """The chat's rows this agent runs in this turn (`_runs_it`)."""
@@ -4502,13 +4468,7 @@ class AgentRunner(
                     f"the {name} recipe of {team.name} cannot run: {'; '.join(wrong)}. The "
                     "user changes it on the Agents page (Recipes or Roles)"
                 )
-            # (The user's Ask for changes words, a turn ended before their part ran again: kept
-            # for it, and given its agents once this run is there - `_spawn_one`.)
-            carried = self._carried(session, row, found, ctx.run_id)
-            self._save_row(row, team, {**state, **carried})
-            if carried:  # (to the Orchestrator as the user's own, not as KOLONİ's claim of them)
-                _part, words, name = carried["carried"]
-                self._users_card(ctx, f"an earlier turn, for {name}", f"Ask for changes: {words}")
+            self._save_row(row, team, state)
             started = True
         if started:
             # The chat's other teams are shown waiting in this turn till they start.
@@ -4527,7 +4487,6 @@ class AgentRunner(
                         team,
                         {
                             **waiting,
-                            **self._carried(session, row, found, ctx.run_id),
                             "status": recipe_run.WAITING,
                             "at": None,
                         },
@@ -5023,10 +4982,6 @@ class AgentRunner(
         next_part = recipe_run.ahead(state)
         for slot, _at, _roles in recipe_run.unchecked(next_part):
             recipe_run.checks(state, next_part["at"], slot)
-        state.pop("approved", None)
-        state.pop("words", None)  # (the user's for the part done: `_spawn_one`)
-        if (state.get("carried") or [None])[0] == state["at"]:
-            del state["carried"]
         lead = self._copies.get(self._lead_copy_of(child.agent_id, child.run_id))  # (its opener's)
         return recipe_run.advance(state, bool(lead and lead.branch))
 
@@ -5072,20 +5027,6 @@ class AgentRunner(
             state["why"] = f"{step.name}: {child.name} failed"
         elif failed:
             ask = self._failure_card(child, team, step, state, offer, cant)
-        elif (words := state.pop("changes", None)) is not None:
-            # The user's own words at its Ask me - its step again, with them (their
-            # latest answer's alone: `_spawn_one`; a turn ended first, the next run's
-            # agents of this part: `recipe_run.carried`).
-            state.pop("carried", None)
-            if words:
-                state["words"] = words
-            else:
-                state.pop("words", None)
-            said = GOES_AGAIN.format(
-                step=recipe_run.name_of(graph, state["at"]),
-                roles=", ".join(recipe_run.open_to(state)),
-                told=WORDS_TOLD if words else "",
-            )
         elif (
             (cand := recipe_run.pick_due(state)) is not None
             and entry["step"] == cand.id
@@ -5099,18 +5040,17 @@ class AgentRunner(
                 if recipe_run.lost(state)
                 else "The step goes on once its other agents are done."
             )
-        elif state.get("approved") != state["at"] and any(
-            s.ask_me for s in recipe_run.steps_of(graph, state["at"])
-        ):
-            # (With the part's agents: their files are what the card's yes is bound to.)
-            ask = (
-                f"{team.name}: {recipe_run.name_of(graph, state['at'])} is done. Go on "
-                f"with the {state['recipe']} recipe?",
-                ASK_ME,
-                [e["agent"] for e in state["here"]],
-            )
         else:
+            # (Ask the Orchestrator is the runner's own question - `ASK_ME_STEP` -, its row showing
+            # the step as asking the Orchestrator till the next part's roles open: `opened`.)
+            part = state["at"]
+            asks = any(s.ask_me for s in recipe_run.steps_of(graph, part))
+            name = recipe_run.name_of(graph, part)
             said = self._part_over(child, state)
+            if asks:
+                recipe_run.asking(state, part)
+                told = ASK_ME_STEP if state["status"] == recipe_run.RUNNING else ASK_ME_LAST
+                said = f"{told.format(step=name)} {said}".rstrip()
         return said, ask
 
     def _on_row(
@@ -5170,68 +5110,6 @@ class AgentRunner(
         self._close_cards(child.run_id, closing, "Skip")
         return out[0] + self._none_picked(child), out[1]
 
-    def _work_digest(self, ctx: Ctx, agents: list[str]) -> dict[str, str | None]:
-        """Each file a step's agents - and the agents they opened - changed in the turn, with a
-        digest of it as it is now where the recipe's work is: its copy, or the project - and in the
-        recipe's copy every file it changes (one a command wrote is on no record; without it, the
-        card is not asked again), but those any other agent of the turn has on record.
-        shortcut: the copy is gone through on the event loop, at the card and at its Go on; hand it
-        to a thread if a large copy is felt."""
-        with self._factory() as session:
-            parents = dict(
-                session.execute(
-                    select(Agent.id, Agent.parent_agent_id).where(Agent.run_id == ctx.run_id)
-                )
-                .tuples()
-                .all()
-            )
-            line, more = set(agents), set(agents)
-            while more:
-                more = {one for one, parent in parents.items() if parent in more} - line
-                line |= more
-            paths = set(
-                session.scalars(
-                    select(FileChange.path).where(
-                        FileChange.run_id == ctx.run_id, FileChange.agent_id.in_(line)
-                    )
-                )
-            )
-            # (The copy is the turn's, every team's: a file another row's agents have on record
-            # is theirs - their writes would supersede this card's Go on again and again.)
-            # shortcut: a file another team's command wrote is on no record, and still counts.
-            theirs = (
-                set(
-                    session.scalars(
-                        select(FileChange.path).where(
-                            FileChange.run_id == ctx.run_id, FileChange.agent_id.not_in(line)
-                        )
-                    )
-                )
-                - paths
-            )
-        copy = self._copy_of(ctx)
-        if copy is not None:
-            paths |= {path for path, _kind, _state in copy.changes()} - theirs
-        paths = sorted(paths)
-        ws = self._ws(ctx)
-
-        def now(path: str) -> str | None:
-            try:
-                return copies.digest(ws.resolve(path), follow=True)
-            except WorkspaceError:
-                return "unreadable"
-
-        return {path: now(path) for path in paths}
-
-    def _supersede(self, ctx: Ctx, question_id: str) -> None:
-        """An Ask me card answered Go on whose work changed since it asked: no longer current."""
-        with self._factory() as session:
-            question = session.get_one(Question, question_id)
-            question.status = "superseded"
-            session.commit()
-            payload = question_out(question)
-        self.bus.emit(ctx.cid, ctx.run_id, "question.updated", payload)
-
     def _word_heard(
         self,
         child: Ctx,
@@ -5240,10 +5118,9 @@ class AgentRunner(
         word: str | None,
         options: list[str],
         offer: tuple | None,
-        changes: list[tuple[str, str]],
     ) -> None:
         """The word at a row's card (`_step_over`), taken into the row's state (a pick's:
-        `candidates_pick.heard`). `changes`: the user's Ask for changes goes in, with its step."""
+        `candidates_pick.heard`)."""
         if candidates_pick.heard(self, child, state, word, options):  # (or not running)
             return
         if word is None:
@@ -5267,13 +5144,6 @@ class AgentRunner(
             # (A check skipped found nothing - nor checked: a step after it that runs
             # only on a problem says so, `recipe_run.NOT_CHECKED`.)
             entry["ok"], entry["found"], entry["unchecked"] = True, False, True
-        elif entry["ok"] is not False and word == "Go on":
-            state["approved"] = state["at"]
-        elif entry["ok"] is not False and options == ASK_ME:
-            # (A reasoned "no" is no question asked again: it is Ask for changes.)
-            state["here"] = []
-            state["changes"] = word.removeprefix("Ask for changes").lstrip(":").strip()
-            changes.append((recipe_run.name_of(recipe_run.graph_of(state), state["at"]), word))
 
     async def _gone_on(
         self, ctx: Ctx, child: Ctx, word: str, cant: tuple[str, str | None, datetime | None] | None
@@ -5293,51 +5163,29 @@ class AgentRunner(
 
     async def _step_over(self, ctx: Ctx, child: Ctx, first: Callable[[dict, dict], None]) -> str:
         """A sub-agent of a row's step is done: the row moves on - back along a loop, to the
-        next step, or to its end - and its opener is told where the recipe is. Where the step
-        asks the user (Ask me, a failure that asks, a candidates' pick), the card is put in the
-        call that finished it, and the row waits for the word: at Ask me any other word is Ask for
-        changes; else only one of its own choices is, anything else is asked again. With nobody to
-        ask the row stops. A card with one option is KOLONİ's word, asked of
-        nobody (`_on_row`). A review's report that could not be read is no pass:
+        next step, or to its end - and its opener is told where the recipe is (a step marked Ask
+        the Orchestrator: to ask it for approval itself, `ASK_ME_STEP`). Where the step asks the
+        user (a failure that asks, a candidates' pick), the card is put in the call that finished
+        it, and the row waits for the word: only one of its own choices is, anything else is
+        asked again. With nobody to ask the row stops. A card with one option is KOLONİ's word,
+        asked of nobody (`_on_row`). A review's report that could not be read is no pass:
         it counts as findings left. `first`: what became of the agent. Go on or Reconnect on a
         failure's card has the same agent go on (`_go_on_again`), its step heard from again."""
         offer, cant = self._elsewhere(child), self._cant_run(child)
         said, ask = self._on_row(child, first, offer, cant)
         went = ""
-        changes: list[tuple[str, str]] = []  # (the user's Ask for changes, as `heard` took it)
-        changed = ""
         while ask is not None:
             if ask[1] == [candidates_pick.JUDGE_DUE]:  # (the Judge asked, the card built again)
                 await self._judge_now(ctx, child)
                 said, ask = self._on_row(child, lambda _state, _entry: None, offer, cant)
                 continue
-            held = self._work_digest(ctx, ask[2]) if ask[2:] else {}
-            ids: list[str] = []
             if candidates_pick.no_card(ask[1]):
                 # (KOLONİ's one word on a pick, its line told; on a failed step.)
                 word = ask[1][0]
                 said = f"\n\n{ask[0]}" if child.run_id in self._pick_names else ""
                 went += said or FULL_AUTO_STEP.format(card=ask[0], word=word)
             else:
-                # (Of a row's cards the Orchestrator may answer Ask me for the user while they
-                # are away. Ask me where the user said not to ask them is no card: `_ask_row`.)
-                word = await self._ask_row(
-                    ctx,
-                    child,
-                    changed + ask[0],
-                    ask[1],
-                    ids,
-                    kind="ask_me" if ask[1] == ASK_ME else None,
-                )
-            changed = ""
-            now = self._work_digest(ctx, ask[2]) if ask[2:] and word == "Go on" and ids else held
-            if moved := sorted(
-                path for path in held.keys() | now.keys() if held.get(path) != now.get(path)
-            ):
-                # A yes is to the work as the card showed it - changed since, asked again.
-                self._supersede(ctx, ids[0])
-                changed = CHANGED_SINCE.format(files=", ".join(moved))
-                continue
+                word = await self._ask_row(ctx, child, ask[0], ask[1])
             if word and word in ask[1] and (word == RECONNECT or word.startswith(GO_ON_AT)):
                 gone, found, more = await self._gone_on(ctx, child, word, cant)
                 went += more
@@ -5365,14 +5213,9 @@ class AgentRunner(
                 options: list[str] = ask[1],
                 offer: tuple | None = offer,
             ) -> None:
-                self._word_heard(child, state, entry, word, options, offer, changes)
+                self._word_heard(child, state, entry, word, options, offer)
 
             said, ask = self._on_row(child, heard, offer, cant)
-            if changes:
-                step, given = changes.pop()
-                self._users_card(
-                    ctx, f"Ask me: {step}", given, self._who_answered(ctx, ids), role=child.role
-                )
         # The last agent at work of a lead that ended may be back now - its opener's, or a
         # lead opened again after it, which owns the row (`_row_taken_over`).
         for gone in [
@@ -5383,85 +5226,6 @@ class AgentRunner(
             self._lead_ended(gone, self._leads_gone[gone.agent_id])
             self._row_end_note(gone)
         return went + said
-
-    def _users_card(
-        self, ctx: Ctx, card: str, word: str, who: str = "The user", role: str | None = None
-    ) -> None:
-        """The user's Ask for changes at a recipe's card (`card`: which, "Ask me: <its step>" or
-        Ready for you), to its runner as the user's own message - from its next step on, and a CLI's
-        next session - not only in a tool's result; told afresh what is left, as at a new start
-        (`_left_to_do`). `role`: the role whose work the card asked about, given at a fresh card:
-        the user's own words there go into the project's memory (`_feedback`) - not words carried
-        from an earlier turn, which went in then, nor the Orchestrator's for the user."""
-        self._tell(ctx, CARD_ANSWER.format(who=who, card=card, word=word))
-        self._told_left.pop(ctx.agent_id, None)
-        words = word.removeprefix("Ask for changes").lstrip(":").strip()
-        if role and who == "The user" and word.startswith("Ask for changes") and words:
-            self._feedback(ctx, words, role)
-
-    def _feedback(self, ctx: Ctx, words: str, role: str) -> None:
-        """The user's words at a card asking for changes go into the core as a fact of their
-        own - on the first file the turn's agents changed, else on the role asked about - so
-        that the next agent on that file or role is given them (`app.memory.briefing`) and does
-        not do again what the user corrected; none in a chat with no project. Nothing is read
-        into the words: every Ask for changes with words is one. Their words as they are,
-        cut to a record's size, never refused for what they say.
-        shortcut: the subject is the turn's first changed file, not the step's, and the
-        other files are on no fact; take the step's files (`_work_digest`) if a correction
-        is seen to miss its file."""
-        with self._factory() as session:
-            project = self._project(session, ctx.cid)
-            if project is None:
-                return
-            first = session.scalar(
-                select(FileChange.path)
-                .where(FileChange.run_id == ctx.run_id)
-                .order_by(FileChange.created_at, literal_column("file_changes.rowid"))
-                .limit(1)
-            )
-            try:
-                kept.keep_fact(
-                    session,
-                    project.id,
-                    kept.one_line(words)[: kept.MAX_TEXT],
-                    (kept.FEEDBACK + (first or role))[: kept.MAX_ABOUT],
-                    how="feedback",
-                )
-            except kept.Refused as exc:
-                # (The same words are on record already, or the core is full.)
-                # shortcut: the user is not told on the card when the core is full and their
-                # words were not kept; say it on the card if that is met.
-                log.info(
-                    "run %s: the user's words at the card were not kept in memory: %s",
-                    ctx.run_id,
-                    exc,
-                )
-                return
-            project_id = project.id
-        self.bus.emit(ctx.cid, ctx.run_id, "memory.changed", {"project_id": project_id})
-        announce_memory(self._factory, self.bus, project_id, but=ctx.cid)
-
-    def _who_answered(self, ctx: Ctx, ids: list[str]) -> str:
-        """Who answered KOLONİ's card whose question is in `ids` (`_ask_user`): the user, or
-        the Orchestrator for them - or KOLONİ, which
-        closed it as its agent was stopped (`_close_cards`)."""
-        if ids and (ctx.run_id, ids[0]) in self._closed_cards:
-            return "KOLONİ"
-        with self._factory() as session:
-            by_lead = ids and session.get_one(Question, ids[0]).lead_why is not None
-        return LEAD_FOR_USER.format(how=self._how_lead(ctx)) if by_lead else "The user"
-
-    def _how_lead(self, ctx: Ctx) -> str:
-        """Why the Orchestrator answers for the user, as the agents are told it: at Full auto, by
-        the user's rule."""
-        return HOW_FULL_AUTO
-
-    def _tell(self, ctx: Ctx, words: str) -> None:
-        """`words` to an agent from its next step on (`_nudge`) - and, where it is a sub-agent
-        (a team's lead that runs a row), to the Orchestrator too, as theirs."""
-        self._nudge(ctx, words)
-        if ctx.depth and (lead := self._lead_of(ctx.run_id)) is not None:
-            self._nudge(lead, words)
 
     async def _go_on_again(
         self, ctx: Ctx, child: Ctx, resets: datetime | None
@@ -5563,6 +5327,9 @@ class AgentRunner(
             lost = "" if self._closing else cut(state)
             if not self._ends_with(state, lead_id):
                 return False
+            # (A step's approval still asked for - a Stop before its lead asked, a lead gone before
+            # its last step's agent: let go, no "asking" left on the strip.)
+            had = recipe_run.let_go_ended(state, said=status != "cancelled")
             if state["status"] != recipe_run.RUNNING:
                 # (Stopped already - its lead ended with its group open: who the end cut, too.)
                 if (
@@ -5570,7 +5337,7 @@ class AgentRunner(
                     or not lost
                     or lost in (state.get("why") or "")
                 ):
-                    return False
+                    return had
                 state["why"] = "; ".join(filter(None, [state.get("why"), lost]))
                 return True
             if self._closing:  # (KOLONİ closed is no Stop)
@@ -5627,8 +5394,7 @@ class AgentRunner(
         skipped, said in the row's why (`recipe_run.reported`; the recipe is its instructions, its
         report says why) - not one sent back for findings (`found_left`), nor one that ended with
         its step's agents at work, whose report came before theirs, nor one that opened no step's
-        agent, nor one whose row holds the user's Ask for changes words (carried to the next turn
-        from a stopped row)."""
+        agent."""
         with self._factory() as session:
             said = ok and bool((session.get_one(Agent, lead_ctx.agent_id).report or "").strip())
 
@@ -5642,16 +5408,16 @@ class AgentRunner(
                 return False
             late = self._leads_gone.pop(lead_ctx.agent_id, None) is not None
             if state["status"] != recipe_run.RUNNING:
-                return False
+                # (Its last step's approval, asked or not: said where it was not.)
+                return recipe_run.let_go_ended(state)
+            recipe_run.let_go(state)  # (said by `reported` and `skip`, below)
             # (Measured, not read in its words: a step's agent was opened - one that opened nobody
-            # did not run the recipe - and no Ask for changes of the user's waits, carried to the
-            # next turn from a stopped row alone: `recipe_run.carried`.)
+            # did not run the recipe.)
             if (
                 said
                 and not late
                 and recipe_run.found_left(state) is None
                 and recipe_moves.ran(state)
-                and not state.get("words")
             ):
                 recipe_run.reported(state)
                 return True

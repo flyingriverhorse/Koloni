@@ -217,8 +217,8 @@ def test_full_preferences_refuse_the_tool_and_leave_no_record(make_client, wait_
 
 
 def test_what_decides_reads_only_the_preferences_the_user_confirmed():
-    # (Your preferences whole: the page and every agent's instructions; what decides - the judges,
-    # the Orchestrator answering for the user - reads `confirmed`)
+    # (Your preferences whole: the page and every agent's instructions; what decides - the
+    # judges - reads `confirmed`)
     from tests.test_judge_scenarios import where
 
     assert where(r"\b(?:kept|memory)\.preferences\b") == [
@@ -237,7 +237,5 @@ def test_what_decides_reads_only_the_preferences_the_user_confirmed():
     ]
     # (every agent's instructions, where the preferences are a wish: the memory mixin alone)
     assert where(r"\bkept\.briefing\(|\bmemory\.briefing\(") == ["agent/memory_mixin.py"]
-    assert where(r"preference_words\.confirmed\b") == [
-        "agent/judge_mixin.py",
-        "agent/questions_mixin.py",
-    ]
+    # (k-soru-2: the Orchestrator's own answer for the user is gone - the judges alone)
+    assert where(r"preference_words\.confirmed\b") == ["agent/judge_mixin.py"]

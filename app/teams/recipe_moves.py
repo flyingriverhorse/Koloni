@@ -81,6 +81,14 @@ def passed_roles(state: dict) -> set[str]:
     return {role.casefold() for part in state.get("skipped", ()) for role in roles_at(state, part)}
 
 
+def asked_roles(state: dict) -> set[str]:
+    """The roles (casefolded) of the part whose approval its runner asks the Orchestrator for
+    (`state["asks"]`, a step marked Ask the Orchestrator): open till the next part's roles open, so
+    the step can be done again as the Orchestrator answers - as the row's agents in no step."""
+    asks = state.get("asks")
+    return {role.casefold() for role in roles_at(state, asks)} if asks else set()
+
+
 def toward(state: dict | None, role: str) -> dict | None:
     """`state` as an agent of `role` opened now finds it: a copy moved on to its part (`later`),
     else itself - what its opener is told and held to before it opens (`AgentRunner._in_run`)."""

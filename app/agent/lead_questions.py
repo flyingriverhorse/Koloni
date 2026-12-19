@@ -6,8 +6,9 @@ question is on record for it, so nothing reads it as what the user said. What it
 asks the user with its own ask_user, and passes on. A sub-agent's question never makes a card for
 the user: only the Orchestrator's own ask_user asks them.
 
-It never waits silently. A spawn the Orchestrator waits for (`background: false`, a plan turn's) is
-let go by the question (`held`, `_word_first`): the call says who asks, the report comes later. An
+It never waits silently. A spawn the Orchestrator waits for (`background: false`, a plan turn's, a
+CLI's beside it in its own place) is let go by the question (`held`, `one_place`, `_word_first`):
+the call says who asks, the report comes later. An
 answer over is woken for it (`_wake`), one that ends with an asker that outlives it too
 (`turn_over`). Where the Orchestrator waits on the asker's own line where it cannot be let go
 (`hears`), the asker is told to ask in its reply, which the Orchestrator reads as it ends
@@ -65,8 +66,10 @@ QUESTION_FOR_YOU = (
     "your words, not the user's. Answer what you know from this chat and the user's own words; "
     "what you do not know, or what the user said they want to be asked about, ask the user with "
     "ask_user, "
-    'then send {name} their answer. Never answer "ask the user" - ask them yourself. If you do '
-    "not answer, {name} goes on without an answer."
+    'then send {name} their answer. Never answer "ask the user" - ask them yourself. Where it asks '
+    "you to approve a recipe step's work, approve it yourself where the user's words or "
+    "instructions cover it; where they want to see or decide it themselves, ask them with your "
+    "own ask_user. If you do not answer, {name} goes on without an answer."
 )
 # ...once more, where its steps ended with the question read and no answer (`unanswered`).
 REMINDER = (
@@ -157,9 +160,10 @@ def hears(runner: AgentRunner, ctx: Ctx) -> str:
     """Nothing ("") where the Orchestrator can hear `ctx`'s question: it waits now, in a call no
     question lets go of, for no agent on the asker's own line, the asker included (`_waited_on`:
     a CLI's message_agent reply turn, an earlier turn's agent gone on with, a spawn it waits for
-    in an answer's call or with two CLIs in one place). Else what the asker is told at once
-    (`IN_REPLY`): its reply or report is where it asks. A spawn it waits for that a question
-    lets go of (`held`) and its API reply turn (`reply_turn`) are no such waits."""
+    in an answer's call, a lead opened beside its CLI's spawn with two CLIs in one place). Else
+    what the asker is told at once (`IN_REPLY`): its reply or report is where it asks. A spawn it
+    waits for that a question lets go of (`held`, `one_place`) and its API reply turn
+    (`reply_turn`) are no such waits."""
     one: Ctx | None = ctx
     while one is not None:
         if one.agent_id in runner._waited_on:
@@ -188,6 +192,26 @@ def held(runner: AgentRunner, ctx: Ctx, request: ToolCallRequest) -> bool:
         return parse_arguments(request.arguments).get("background") is False
     except ToolError:
         return False
+
+
+def opening(runner: AgentRunner, call_id: str) -> asyncio.Future[str]:
+    """`_cli_call`'s spawn_agent `call_id`: what it is answered at once (`_opening`), and the call
+    put down as one `one_place` reads (not a lead opened beside it: that one is waited for)."""
+    told = runner._opening[call_id] = asyncio.get_running_loop().create_future()
+    runner._one_place[call_id] = False
+    return told
+
+
+def one_place(runner: AgentRunner, call_id: str) -> bool:
+    """Whether the CLI Orchestrator's spawn_agent `call_id` opened a CLI with tools of its own in
+    the Orchestrator's own place (`_see_through_told`; taken off once read): one such CLI works
+    there at a time, so the Orchestrator waits for it - as for a held spawn, its wait let go by a
+    question of its line (`_word_first`). Let go, its MCP call answers and it takes its place back
+    while the asker waits on ask_user, away from it (`native_mixin`'s `hold.away`): the place's
+    lock still keeps the two from working at once, and each takes in, unreported, what changed
+    while it was away. The asker's ask_user answered, it waits for the place till the
+    Orchestrator steps away again (its next call of KOLONİ's, its step's end)."""
+    return runner._one_place.pop(call_id, False)
 
 
 async def stop_held(work: asyncio.Future, held: bool) -> bool:
@@ -328,12 +352,18 @@ def _said_unanswered(
     runner: AgentRunner, ctx: Ctx, name: str, text: str, in_reply: bool = False
 ) -> None:
     """KOLONİ's line in the chat for a question that got no answer (`in_reply`: told to ask in its
-    reply): the words masked - a secret given on a card this turn too -, on one line, cut - the
-    user may answer them in a message."""
-    shown = OutputMask(runner.given_spellings(ctx.run_id)).hide(" ".join(text.split()))
-    shown = shown if len(shown) <= SHOWN_MOST else shown[: SHOWN_MOST - 1] + "…"
+    reply) - the user may answer it in a message."""
     line = IN_REPLY_LINE if in_reply else NO_ANSWER_LINE
-    runner._koloni_line(ctx.cid, ctx.run_id, line.format(name=name, question=quoted(shown)))
+    runner._koloni_line(
+        ctx.cid, ctx.run_id, line.format(name=name, question=shown(runner, ctx, text))
+    )
+
+
+def shown(runner: AgentRunner, ctx: Ctx, text: str) -> str:
+    """A question as KOLONİ's line in the chat quotes it: masked - a secret given on a card this
+    turn too -, on one line, cut."""
+    said = OutputMask(runner.given_spellings(ctx.run_id)).hide(" ".join(text.split()))
+    return quoted(said if len(said) <= SHOWN_MOST else said[: SHOWN_MOST - 1] + "…")
 
 
 def _ended(runner: AgentRunner, asked: _Asked) -> None:

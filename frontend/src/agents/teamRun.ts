@@ -6,6 +6,8 @@ import type { ConvState } from '../state/applyEvent'
 export const READY_FOR_YOU = 'Ready for you'
 /** How a question of a ☾ Away job (before 0.2.0) parked for the morning ended: that list is gone. */
 export const PARKED_ENDED = 'not answered: it waited for a ☾ Away morning - ask again in a new message'
+/** The Orchestrator's own question you did not answer in Settings' minutes (k-soru-2): it went on. */
+export const WENT_ON = 'went on without your answer - the Orchestrator decided: see its answer'
 /** That card's title as shown (sample A): "Ready for you" is left to the panel; the card is still known by its prefix. */
 export const TEAMS_READY = "Teams' work is ready"
 /** KOLONİ's own Ready for you card: KOLONİ's (`leave`), and by its prefix - an agent's question that starts so is the agent's. */

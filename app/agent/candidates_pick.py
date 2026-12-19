@@ -355,7 +355,7 @@ def _recipe_moved(runner: "AgentRunner", run_id: str, here: list[str]) -> list[s
     shortcut: a candidate's code runs as the user does, so it could reach KOLONİ's own database
     file and forge a record - as it could another candidate's copy - until candidates run kept
     apart. shortcut: the worktree is walked once a seed, where it is called (`card`: on the event
-    loop, as `_work_digest` does)."""
+    loop)."""
     recipe = runner._copies.get(runner._lead_copy_of(here[0], run_id)) if here else None
     seeds = [runner._seeded[agent][1] for agent in here if agent in runner._seeded]
     if recipe is None or not seeds:

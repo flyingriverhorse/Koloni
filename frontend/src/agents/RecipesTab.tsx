@@ -421,7 +421,7 @@ function Board(props: BoardProps) {
       title: nameOf(graph, id),
       chip,
       sub: step
-        ? `${sub}${step.ask_me ? ' · ask me to approve it' : ''}${step.when ? ' · only if the step before found a problem' : ''}`
+        ? `${sub}${step.ask_me ? ' · ask the Orchestrator' : ''}${step.when ? ' · only if the step before found a problem' : ''}`
         : sub,
       problem: problems[id]?.join(' · '),
       warn:
@@ -759,8 +759,9 @@ function PartPanel({ graph, id, roles, teams, problems, readOnly, onChange, onCh
         </select>
       </label>
       <label className="choice recipe-row-wide">
+        {/* (`ask_me`: the stored key keeps its old name - saved recipes read as they were.) */}
         <input type="checkbox" checked={step.ask_me} onChange={e => change({ ask_me: e.target.checked })} />
-        <span>Ask me to approve its work before it goes on</span>
+        <span>Ask the Orchestrator to approve its work before the next step</span>
       </label>
       <label className="choice recipe-row-wide">
         <input

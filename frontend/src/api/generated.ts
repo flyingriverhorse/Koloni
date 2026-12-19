@@ -4238,27 +4238,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/questions/{question_id}/change": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Change
-         * @description The user's own answer in place of the Lead's, to the agent that asked while it is at
-         *     work; on record as the user's (the next turn's Lead reads it so), and looked at, as with OK.
-         */
-        post: operations["change_api_questions__question_id__change_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/questions/{question_id}/ok": {
         parameters: {
             query?: never;
@@ -4273,27 +4252,6 @@ export interface paths {
          * @description The user's OK of what the Lead answered for them: it leaves "Decided for you".
          */
         post: operations["ok_api_questions__question_id__ok_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/questions/{question_id}/typing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Typing
-         * @description Away: the user types this question's answer - the Lead does not decide it for them
-         *     until `TYPING_HOLD_SECONDS` after the last such word (a ping nobody waits on is nothing).
-         */
-        post: operations["typing_api_questions__question_id__typing_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10506,7 +10464,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "parked";
+            status: "pending" | "answered" | "cancelled" | "interrupted" | "superseded" | "parked" | "went_on";
             /** Tool Call Id */
             tool_call_id: string | null;
         };
@@ -10748,6 +10706,11 @@ export interface components {
          *     steps at once, or its end ("You", "Report").
          */
         RecipePart: {
+            /**
+             * Asks
+             * @default false
+             */
+            asks: boolean;
             /** Best */
             best?: number | null;
             /** Best Said */
@@ -19596,41 +19559,6 @@ export interface operations {
             };
         };
     };
-    change_api_questions__question_id__change_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnswerIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuestionOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     ok_api_questions__question_id__ok_post: {
         parameters: {
             query?: never;
@@ -19650,35 +19578,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["QuestionOut"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    typing_api_questions__question_id__typing_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                question_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {

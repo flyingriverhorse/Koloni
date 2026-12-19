@@ -25,7 +25,7 @@ from app.agent import (
     REPORT_ONCE,
     shell_note,
 )
-from app.agent.context_mixin import ASKED_IN_WORDS
+from app.agent.context_mixin import ASKED_IN_WORDS, USER_AWAY
 from app.agent.words import CHECKS_NO_TOOL, CHECKS_YOURS, OWN_TESTS, REVIEW_YOURS, RUN_CHECKS_LEAD
 from app.config import load_settings
 from app.db.models import Memory, Project
@@ -156,6 +156,8 @@ def plain(value, root: str):
             " " + handoff.REPORT_PROMPT,
             "\n\n" + handoff.HEAD,
             " " + ASKED_IN_WORDS,
+            # (k-soru-2: the user's word that they are away - how it records, as {roles} is)
+            " " + USER_AWAY.replace("{record}", "{roles}"),
             *("\n\n" + CHECKS_YOURS, "\n\n" + CHECKS_NO_TOOL, " " + REVIEW_YOURS),  # (0.2.0)
             " " + RUN_CHECKS_LEAD,
             "\n\n" + OWN_TESTS,
@@ -2511,8 +2513,9 @@ def test_what_was_looked_up_in_an_earlier_turn_is_not_replayed_as_it_stood(
 
 
 def test_the_users_words_at_a_card_are_a_fact_on_the_file_or_role_and_reach_the_next_agent(mem):
-    # K-devir-2: what the user said at a card asking for changes, as `AgentRunner._feedback`
-    # writes it, is given to the next agent whose work names that file or role.
+    # K-devir-2: what the user said at a card asking for changes, as KOLONİ wrote it (Ask for
+    # changes and its writer went in k-soru-2; such a fact on record still reads), is given to
+    # the next agent whose work names that file or role.
     def given(work):
         with mem.factory() as session:
             return kept.briefing(session, session.get_one(Project, mem.pid), work)

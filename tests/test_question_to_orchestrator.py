@@ -1222,7 +1222,7 @@ def test_a_team_lead_that_stops_for_want_of_an_answer_and_reports_ends_its_row(
     if opened:
         assert (state["status"], state["why"]) == (
             "done",
-            "Write the spec (its Ask me not asked) and UI review were not run as steps",
+            "Write the spec (the Orchestrator was not asked) and UI review were not run as steps",
         ), state
         assert strip(state) == [
             ("spec", "skipped", 0),

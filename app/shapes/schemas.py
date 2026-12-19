@@ -112,6 +112,9 @@ class RecipePart(BaseModel):
     own_check: bool = False
     # The names of its steps the user's choice on a card left out.
     left_out: list[str] = []
+    # Its Ask the Orchestrator (`RecipeStep.ask_me`): done, its runner asks the Orchestrator for
+    # approval (ask_user) before the next step opens.
+    asks: bool = False
     # A group: its steps run at once.
     group: bool = False
     # Skipped as its condition was not met (`RecipeStep.when`): why, as the strip says it.
@@ -2038,7 +2041,10 @@ class QuestionOut(Out):
     options: list[str]
     # KOLONİ's own question, not the agent's: leave for a tool; its options are the only answers.
     leave: bool
-    status: Literal["pending", "answered", "cancelled", "interrupted", "superseded", "parked"]
+    # "went_on": the Orchestrator's own question, unanswered in Settings' minutes - it went on.
+    status: Literal[
+        "pending", "answered", "cancelled", "interrupted", "superseded", "parked", "went_on"
+    ]
     answer: str | None
     created_at: datetime
     answered_at: datetime | None
@@ -2527,7 +2533,9 @@ class RecipeStep(Shut):
     # "done": its agents say they are; "no_findings": a review that leaves no finding.
     done_when: Literal["done", "no_findings"] = "done"
     if_fails: Literal["ask", "stop"] = "ask"
-    # The user is asked to approve its work before the recipe goes on.
+    # Ask the Orchestrator: its runner asks the Orchestrator (ask_user) to approve its work before
+    # the next step; the Orchestrator answers from the user's words or asks them. (The key keeps
+    # its old name, "Ask me": saved recipes read as they were, no migration.)
     ask_me: bool = False
     # The group it runs in, at the same time as the group's other steps.
     group: NodeId | None = None

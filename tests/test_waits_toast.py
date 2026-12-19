@@ -11,17 +11,19 @@ from app.agent.tiers_mixin import WAITS_SECONDS
 from tests.test_agent_writes import wait_status
 from tests.test_backlog_auto import until
 from tests.test_chat_flow import text
-from tests.test_lead_decides import (
-    OWN,
-    ask,
-    asked_me,
-    fire,
-    held,
-    lead_timers,
-    question_of,
-    says,
-)
 from tests.test_spawn import call, step
+from tests.turn_helpers import fire, held, lead_timers
+
+OWN = {"Origin": "http://127.0.0.1:8790"}
+
+
+def ask(question="Sort the list by date or by name?", options=("by date", "by name"), id="q1"):
+    return step(call("ask_user", {"question": question, "options": list(options)}, id))
+
+
+def question_of(client, cid):
+    (found,) = client.get(f"/api/conversations/{cid}").json()["questions"]
+    return found
 
 
 @pytest.fixture
@@ -160,57 +162,6 @@ def desktop_on(project_dir):
         assert patched.status_code == 200
 
     return on
-
-
-# (k-soru: a sub-agent's question goes to the Orchestrator's own session - what it still takes
-# for the user is a recipe's Ask me, the team's lead's card)
-@pytest.mark.parametrize(
-    "lead_says, told", [("go on", []), ("by size", ["Web app lead asks you a question"])]
-)
-def test_at_full_auto_a_question_the_lead_takes_is_told_only_once_it_did_not_answer(
-    make_client, wait_run, project_dir, shown, lead_says, told
-):
-    client, model, clock, cid, run_id = asked_me(
-        make_client,
-        project_dir,
-        [says(lead_says), text("its lead reports")],
-        before=desktop_on(project_dir),
-    )
-    (waits,) = until(lambda: lead_timers(clock, WAITS_SECONDS))
-    clock.set.remove(waits)
-    fire(client, waits)  # (before the Lead has answered: not told)
-    fire(client, until(lambda: lead_timers(clock, 0.0))[0])
-    until(lambda: not client.app.state.runner._lead_taking)  # (the Lead is done with it)
-    if told:
-        assert [said for _title, said in tell(client, clock, shown)] == told
-        client.post(
-            f"/api/questions/{question_of(client, cid)['id']}/answer",
-            json={"answer": "Go on"},
-            headers=OWN,
-        )
-    wait_run(client, cid, run_id)
-    assert [said for _title, said in shown] == told
-
-
-def test_a_question_the_lead_gave_up_before_its_notice_is_told_once(
-    make_client, wait_run, project_dir, shown
-):
-    client, model, clock, cid, run_id = asked_me(
-        make_client,
-        project_dir,
-        [says("by size"), text("its lead reports")],
-        before=desktop_on(project_dir),
-    )
-    fire(client, until(lambda: lead_timers(clock, 0.0))[0])  # (it gives it up within the 2 s)
-    until(lambda: not client.app.state.runner._lead_taking)
-    told = tell(client, clock, shown)
-    assert [said for _title, said in told] == ["Web app lead asks you a question"]
-    client.post(
-        f"/api/questions/{question_of(client, cid)['id']}/answer",
-        json={"answer": "Go on"},
-        headers=OWN,
-    )
-    wait_run(client, cid, run_id)
 
 
 def test_a_spawn_card_in_a_to_do_tasks_turn_is_told_on_the_desktop(make_client, project_dir, shown):
