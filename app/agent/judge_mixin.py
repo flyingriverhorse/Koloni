@@ -107,7 +107,7 @@ def _said_of(answer: str) -> dict:
     got = push_ask.answer_of(answer)
     if got is None:
         return {"text": masked(answer)[: risk_judge.WHY_CHARS]}
-    kept = {
+    kept: dict[str, object] = {
         key: masked(str(got.get(key) or ""))[: risk_judge.WHY_CHARS]
         for key in ("asks", "quote", "condition", "why")
     }
