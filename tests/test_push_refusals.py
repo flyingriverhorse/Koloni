@@ -250,7 +250,7 @@ def test_a_push_the_judge_said_no_to_is_said_at_the_answers_end(judging, wait_ru
     _, cid, run_id = go(client, pushed, "Fix the login.")
     (ran,) = wait_run(client, cid, run_id)["commands"]
     assert ran["status"] == "refused", ran
-    line = f"Not pushed: {BRANCH} → origin - your messages here did not ask for it. Ask for it in a new message to push it."
+    line = f"Not pushed: {BRANCH} → origin - KOLONİ's judge read no ask for it in your messages. Ask for it in a new message to push it."
     assert koloni_lines(client, cid) == [line]
 
 
@@ -262,10 +262,12 @@ def test_a_push_to_main_not_named_says_what_to_say_to_the_model_and_in_the_line(
     _, cid, run_id = go(client, pushed, "Push it.")
     wait_run(client, cid, run_id)
     told = lead.calls[1][-1]["content"]
-    assert 'the user did not name main as where it goes: they can say "push it to main"' in told
+    said = 'it read no sentence of theirs naming main as where it goes: the user can say "push it to main"'
+    assert said in told, told
     assert koloni_lines(client, cid) == [
-        "Not pushed: main → origin - not asked for by name in your messages. Ask for it in a new "
-        "message, and name it there (for example: push it to main)."
+        "Not pushed: main → origin - KOLONİ's judge read no ask naming main as where it goes in "
+        "your messages. Ask for it in a new message, and name it there (for example: push it to "
+        "main)."
     ]
 
 
@@ -296,7 +298,7 @@ def test_the_line_lists_each_refused_push_once_and_none_sent_after():
     )
     assert said is not None and said.count("feat → origin") == 1, said
     assert "the tag v1 → mirror - " + "x" * 199 + "…" in said, said
-    assert "a pull request of feat into main - your messages" in said, said
+    assert "a pull request of feat into main - KOLONİ's judge read no ask for it" in said, said
     # (the tag's hold is no judge's no: no "name it" for it)
     assert said.endswith("Ask for it in a new message to push it."), said
     # (a refusal of another kind - no `not_pushed` - is none)
@@ -369,8 +371,8 @@ def test_an_unread_push_is_taken_as_sent_by_another_branchs_push_that_went():
     )[1]
     assert "again" not in no
     assert push_ask.not_pushed([(no, False), (unread, False), (y, True)]) == (
-        "Not pushed: x → origin - your messages here did not ask for it. Ask for it in a new "
-        "message to push it."
+        "Not pushed: x → origin - KOLONİ's judge read no ask for it in your messages. Ask for it "
+        "in a new message to push it."
     )
     # (one told how to send x, x named: only x's own push drops it - "x" stays when y went)
     ahead = push_judge.ORIGIN_AHEAD.format(name="x", remote="origin")
@@ -389,8 +391,8 @@ def test_a_later_refusal_told_how_to_send_it_never_stands_in_for_the_judges_no()
     no = refuse(push_ask.NO_SENTENCE, "m", no=True, push=x)[1]
     said = push_ask.not_pushed([(no, False)])
     assert said == (
-        "Not pushed: x → origin - your messages here did not ask for it. Ask for it in a new "
-        "message to push it."
+        "Not pushed: x → origin - KOLONİ's judge read no ask for it in your messages. Ask for it "
+        "in a new message to push it."
     )
     upstream = refuse(push_judge.OTHER_UPSTREAM, push=x)[1]
     y = {"verdict": "fine", "push": {"branch": "y", "to": "y", "remote": "origin"}}
@@ -479,7 +481,9 @@ def test_a_push_names_to_the_judge_every_file_a_branchs_commit_calls_a_secret(tm
 
 def test_what_the_user_can_say_names_every_kind_of_the_push():
     cases = {
-        "force push it to mirror": {"branch": "x", "force": True, "remote": "mirror"},
+        # (the branch by its name where it does not go to main: k-push-3, G112)
+        "force push x to mirror": {"branch": "x", "force": True, "remote": "mirror"},
+        "force push feature/last-word": {"branch": "feature/last-word", "force": True},
         "force push it to main": {"branch": "main", "to": "main", "main": True, "force": True},
         "push the tag v1 to mirror": {"branch": "x", "tag": "v1", "remote": "mirror"},
         "delete old on origin": {"branch": "x", "to": "old", "delete": True},
@@ -487,7 +491,7 @@ def test_what_the_user_can_say_names_every_kind_of_the_push():
     }
     cases["push it to main on m"] = cases.pop("push it to main on mirror")
     for said, push in cases.items():
-        assert push_ask.not_named(push).endswith(f'they can say "{said}"'), (said, push)
+        assert push_ask.not_named(push).endswith(f'the user can say "{said}"'), (said, push)
         assert push_ask.refused_push(push)["say"] == said
 
 

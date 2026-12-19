@@ -78,6 +78,7 @@ class Asked(NamedTuple):
     model: str = ""
     held: bool = False  # (a no of KOLONİ's own, no answer of the judge's: `NOT_LOOKED_KIND`)
     secrets: tuple[str, ...] = ()  # (the files named like secrets it sends: on its record)
+    said: dict | None = None  # (the judge's own fields of its no: `_said_of`, on its record)
 
 
 def _answered(answer: str | None, model: str) -> Asked:
@@ -92,9 +93,29 @@ def _answered(answer: str | None, model: str) -> Asked:
     leave, why = push_ask.says(answer)
     if leave is None and not why:
         return Asked(not_looked=PUSH_UNREAD, model=model)
-    return (
-        Asked(leave=leave, model=model) if leave is not None else Asked(no=masked(why), model=model)
-    )
+    if leave is not None:
+        return Asked(leave=leave, model=model)
+    return Asked(no=masked(why), model=model, said=_said_of(answer))
+
+
+def _said_of(answer: str) -> dict:
+    """The judge's own fields of its no (`push_ask.answer_of`), kept on the refused command's record
+    as a yes's are (`RiskJudgeMixin._judges_yes`: a model's words, masked and cut) - so that a wrong
+    no can be seen and counted (k-push-3, G112: the same sentence read both ways); with no answer
+    object, its first words."""
+    got = push_ask.answer_of(answer)
+    if got is None:
+        return {"text": masked(answer)[: risk_judge.WHY_CHARS]}
+    kept = {
+        key: masked(str(got.get(key) or ""))[: risk_judge.WHY_CHARS]
+        for key in ("asks", "quote", "condition", "why")
+    }
+    kept |= {key: push_ask._true(got.get(key)) for key in ("negated", "taken_back", "standing")}
+    named = got.get("named")
+    return {
+        **kept,
+        "named": [one for one in push_ask.CLASSES if isinstance(named, list) and one in named],
+    }
 
 
 def _secrets_sent(root: Path, sends: str, remote: str) -> list[str]:

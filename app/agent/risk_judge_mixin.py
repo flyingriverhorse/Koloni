@@ -723,14 +723,21 @@ class RiskJudgeMixin(JudgeRoomMixin):
 
     @staticmethod
     def _push_refused(
-        why: str, model: str = "", no: bool = False, pr: bool = False, push: dict | None = None
+        why: str,
+        model: str = "",
+        no: bool = False,
+        pr: bool = False,
+        push: dict | None = None,
+        said: dict | None = None,
     ) -> tuple[str, dict]:
         """A push refused (0.2.1: never a card): `push_judge.refusal` - the push question's no
-        (`no`, `model` answered it) or KOLONİ's hold, told as one that says how to send it where
-        its why does (`push_judge.tells_a_way`, a line not read, a CLI's own); `pr`: a pull
-        request's; `push`: what was looked at, for the answer's end line (`_not_pushed_said`)."""
+        (`no`, `model` answered it; `said`: its own fields, kept as `judge_said`) or KOLONİ's hold,
+        told as one that says how to send it where its why does (`push_judge.tells_a_way`, a line
+        not read, a CLI's own); `pr`: a pull request's; `push`: what was looked at, for the
+        answer's end line (`_not_pushed_said`)."""
         again = why in (NOT_READ_PUSH, CLI_PUSH, WORDS_MOVED_PUSH)
-        return "", push_judge.refusal(why, model, no, pr, again, push)
+        record = push_judge.refusal(why, model, no, pr, again, push)
+        return "", {**record, "judge_said": said} if said else record
 
     async def _push_takes(
         self: "AgentRunner",
@@ -843,7 +850,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
         asked = await self._push_leave(ctx, pushed)
         if asked.no:
             log.info("run %s: a push is refused: %s", ctx.run_id, asked.no)
-            return self._push_refused(asked.no, asked.model, no=not asked.held, push=pushed)
+            no = not asked.held
+            return self._push_refused(asked.no, asked.model, no, push=pushed, said=asked.said)
         again = await self._push_takes(
             ctx, command, cwd, root, found, known, remote=True, tool=tool
         )
@@ -898,7 +906,8 @@ class RiskJudgeMixin(JudgeRoomMixin):
             return self._push_refused(held, pr=True)
         asked = await self._push_leave(ctx, push)
         if asked.no:
-            return self._push_refused(asked.no, asked.model, no=not asked.held, pr=True, push=push)
+            no = not asked.held
+            return self._push_refused(asked.no, asked.model, no, True, push, asked.said)
         pr = {"branch": push["branch"], "into": push["pr"]}
         record: dict = {"kind": "risk", "verdict": "fine", "model": asked.model, "pr": pr}
         record |= {"secrets": list(asked.secrets)} if asked.secrets else {}

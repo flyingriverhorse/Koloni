@@ -628,19 +628,24 @@ def _what(push: dict, kind: str) -> str:
 # What the user would say to ask for a push of a kind a plain "push it" does not (`not_named`,
 # `not_pushed`) - k-push-2 G104: a model that did not say the push did not go could not tell them.
 _SAY = {"delete": "delete {to} on {remote}", "tag": "push the tag {tag}"}  # (and `_say`)
-NOT_NAMED = 'the user did not name {needs}: they can say "{say}"'
+# ...said as the judge's reading, never as a fact of the user's words (k-push-3, G112: the same
+# sentence was read both ways).
+NOT_NAMED = 'it read no sentence of theirs naming {needs}: the user can say "{say}"'
 
 
 def _say(push: dict) -> str:
     """What the user can say to ask for a push by its every kind (`classes`): "force push it to
-    main", "push the tag v1 to mirror", "delete old on origin" - "" for an ordinary push."""
+    main", "push the tag v1 to mirror", "delete old on origin" - "" for an ordinary push. The
+    branch by its name where one is known and it does not go to main ("force push feature/x": G112,
+    a bare "Force push it." after another topic was read as of another branch)."""
     kinds, fields = classes(push), _fields(push)
     if not kinds:
         return ""
     if "tag" in kinds or "delete" in kinds:
         said = _SAY["tag" if "tag" in kinds else "delete"].format(**fields)
         return said + (f" to {fields['remote']}" if "tag" in kinds and "remote" in kinds else "")
-    said = "force push it" if "force" in kinds else "push it"
+    name = "it" if "main" in kinds or not fields["to"] else fields["to"]
+    said = f"force push {name}" if "force" in kinds else f"push {name}"
     said += " to main" if "main" in kinds else ""
     return said + (
         f" {'on' if 'main' in kinds else 'to'} {fields['remote']}" if "remote" in kinds else ""
@@ -654,9 +659,12 @@ def not_named(push: dict) -> str:
     kinds, fields = classes(push), _fields(push)
     if not kinds or push.get("pr"):
         return ""
-    return NOT_NAMED.format(
-        needs=" and ".join(_NEEDS[one].format(**fields) for one in kinds), say=_say(push)
-    )
+    return NOT_NAMED.format(needs=_needs(kinds, fields), say=_say(push))
+
+
+def _needs(kinds: list[str], fields: dict) -> str:
+    """What a sentence must name for each of a push's kinds (`_NEEDS`), joined."""
+    return " and ".join(_NEEDS[one].format(**fields) for one in kinds)
 
 
 # KOLONİ's line at an answer's end where a push or a pull request was refused in it and none of the
@@ -671,13 +679,15 @@ ASK_NAMED = " Ask for it in a new message, and name it there (for example: {say}
 # its branch was read): listed without a branch - dropped only where it was told how to send it and
 # a later push went (`not_pushed`). A hold after the branch was read names it (`_push_takes`).
 SOME_PUSH = "a push whose branch KOLONİ did not read"
-# The push question's no, in a few words of the user's side (`not_pushed`).
+# The push question's no, in a few words of the user's side (`not_pushed`) - the judge's reading,
+# said as one (k-push-3, G112).
 _REASONS = {
-    NO_SENTENCE: "your messages here did not ask for it",
-    SAYS_NO: "your words said not to, or took it back",
-    OTHER_CONDITION: "your words set a condition first",
+    NO_SENTENCE: "KOLONİ's judge read no ask for it in your messages",
+    SAYS_NO: "KOLONİ's judge read your words as saying not to, or taking it back",
+    OTHER_CONDITION: "KOLONİ's judge read a condition in your words that comes first",
     SAID_NO: "KOLONİ's judge answered no",
 }
+NOT_NAMED_REASON = "KOLONİ's judge read no ask {naming} in your messages"
 REASON_CHARS = 200
 
 
@@ -692,6 +702,7 @@ def refused_push(push: dict) -> dict:
         "delete": bool(push.get("delete")),
         "pr": fields["pr"],
         "say": _say(push),
+        "needs": _needs(classes(push), fields) if not push.get("pr") else "",
     }
 
 
@@ -763,7 +774,8 @@ def _one_not_pushed(one: dict, why: str) -> str:
     )
     reason = _REASONS.get(why) or _clean(why)
     if one.get("say") and why == NO_SENTENCE:
-        reason = "not asked for by name in your messages"
+        needs = _clean(one.get("needs"))  # (none on a record kept before k-push-3)
+        reason = NOT_NAMED_REASON.format(naming=f"naming {needs}" if needs else "for it by name")
     cut = reason if len(reason) <= REASON_CHARS else reason[: REASON_CHARS - 1].rstrip() + "…"
     return f"{what} - {cut.rstrip('. ')}"
 
