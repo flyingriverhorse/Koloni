@@ -4,11 +4,12 @@ it, take_in's first call tells the Orchestrator its names and takes nothing in, 
 work in as it is; the card names it before the user's Merge, which is then the user's decision.
 Names only - never a value."""
 
+import json
 from pathlib import Path
 
 import pytest
 
-from app.db.models import Agent
+from app.db.models import Agent, Merge, Message, ToolCall
 from tests.conftest import Gate
 from tests.test_chat_flow import text
 from tests.test_claim_scenarios import write
@@ -42,6 +43,21 @@ def secrets_written(tree, commit=False):
         git(tree, "-c", "user.email=a@b.c", "-c", "user.name=agent", "commit", "-q", "-m", "mine")
 
 
+def nowhere_a_model_or_a_record_sees(client):
+    """The value of a file named as a secret, now on the agent's branch (k-push-2 (6)): in no
+    message, tool call, card or model call - names only (its card's rows show no text of it)."""
+    model = model_of(client)
+    with client.app.state.session_factory() as session:
+        said = [m.content or "" for m in session.query(Message).all()]
+        said += [f"{c.arguments} {c.result}" for c in session.query(ToolCall).all()]
+        said += [
+            json.dumps([m.files, m.branch, m.taken, m.check], default=str)
+            for m in session.query(Merge).all()
+        ]
+    said += [json.dumps(calls, default=str) for calls in model.calls_of.values()]
+    assert not [one for one in said if SECRET in one]
+
+
 def coder_with_a_sample_env(project_dir, make_client, lead):
     """The live scenario of k-push-2 (6): a Coder writes lib/config.js and a test, and a sample
     lib/.env on disk (a command of its own, never KOLONİ's write tool) - none of it committed by
@@ -55,7 +71,7 @@ def coder_with_a_sample_env(project_dir, make_client, lead):
     client, _pid, cid, run_id = start(make_client, project_dir, coder, lead=lead)
     held.wait_partial()
     tree, _branch = tree_of(client)
-    (Path(tree) / "lib" / ".env").write_text("PORT=3000\n")
+    (Path(tree) / "lib" / ".env").write_text(f"PORT=3000\nKEY={SECRET}\n")
     held.release()
     return client, cid, run_id
 
@@ -79,6 +95,7 @@ def test_a_secret_named_file_the_agent_left_uncommitted_is_told_once_then_taken_
     assert second.startswith("MERGED "), second
     assert "TWO-agent" in (project_dir / "lines.txt").read_text()
     assert (project_dir / "lib" / "config.js").exists() and (project_dir / "lib" / ".env").exists()
+    nowhere_a_model_or_a_record_sees(client)
 
 
 def test_the_chat_row_counts_a_secret_named_file_that_waits(make_client, wait_run, project_dir):
@@ -93,6 +110,7 @@ def test_the_chat_row_counts_a_secret_named_file_that_waits(make_client, wait_ru
     (line,) = landed()
     assert line.startswith("Not in the project yet: ") and "lib/.env" in line, line
     assert "lib/config.js" in line, line
+    nowhere_a_model_or_a_record_sees(client)
 
 
 @pytest.mark.parametrize("how", ["take_in", "woken"])
